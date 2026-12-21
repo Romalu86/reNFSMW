@@ -2,7 +2,7 @@
 
 C++ source project for Need for Speed: Most Wanted (2005). Requires the original game data.
 
-The code comparison found no instruction differences in **87.7%** of 21,952 tracked entries. Functional parity has not been measured.
+The code comparison found no instruction differences in **87.7%** of 21,952 tracked entries.
 
 ## Build
 
