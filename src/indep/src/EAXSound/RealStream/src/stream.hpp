@@ -1,0 +1,30 @@
+#pragma once
+
+typedef int STREAMHANDLE;
+typedef int STREAMREQUESTID;
+struct STREAMCHUNKHDR { int type,size; };
+enum STREAMSTATE { STREAM_IDLE=0,STREAM_RUNNING=1,STREAM_STOPPED=2 };
+enum STREAMREQUESTSTATE { STREAMREQUEST_FREE=0,STREAMREQUEST_PENDING=1,STREAMREQUEST_EXECUTING=2,STREAMREQUEST_COMPLETED=3,STREAMREQUEST_CANCELED=4 };
+
+int STREAM_overhead(int requests,int filters,int taps);
+STREAMHANDLE STREAM_create(int requests,int filters,int taps,void* buffer,int size);
+void STREAM_setfilter(STREAMHANDLE,int filter,int mask,int value,int tap);
+void STREAM_setpriority(STREAMHANDLE,int low,int high);
+void STREAM_setgreedystate(STREAMHANDLE,int);
+void STREAM_setgreedylevel(STREAMHANDLE,int);
+STREAMHANDLE STREAM_taphandle(STREAMHANDLE,int tap);
+int STREAM_tapnum(STREAMHANDLE);
+int STREAM_gettable(STREAMHANDLE);
+STREAMSTATE STREAM_state(STREAMHANDLE);
+int STREAM_bufferusage(STREAMHANDLE);
+int STREAM_buffersize(STREAMHANDLE);
+bool STREAM_isendofstream(STREAMHANDLE);
+STREAMREQUESTSTATE STREAM_requeststate(STREAMHANDLE,STREAMREQUESTID);
+STREAMREQUESTID STREAM_taprequestid(STREAMHANDLE);
+STREAMREQUESTID STREAM_queuefile(STREAMHANDLE,const char*,int offset,int endchunk);
+STREAMREQUESTID STREAM_queuemem(STREAMHANDLE,void*,int bytes,int endchunk);
+STREAMCHUNKHDR* STREAM_get(STREAMHANDLE);
+void STREAM_release(STREAMHANDLE,STREAMCHUNKHDR*);
+void STREAM_cancelrequest(STREAMHANDLE,STREAMREQUESTID);
+void STREAM_kill(STREAMHANDLE);
+void STREAM_destroy(STREAMHANDLE);

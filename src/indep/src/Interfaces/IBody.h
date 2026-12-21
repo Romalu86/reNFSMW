@@ -1,0 +1,30 @@
+#pragma once
+#include "../../libs/support/utility/UCOM.h"
+#include "../../libs/support/utility/UMath.h"
+namespace Attrib { class Instance; }
+class IBody : public UTL::COM::IUnknown {
+public:
+    static void* _IHandle();
+    virtual void GetTransform(UMath::Matrix4&) const=0;
+    virtual void GetLinearVelocity(UMath::Vector3&) const=0;
+    virtual void GetAngularVelocity(UMath::Vector3&) const=0;
+    virtual void GetDimension(UMath::Vector3&) const=0;
+    virtual const Attrib::Instance& GetAttributes() const=0;
+    virtual unsigned int GetWorldID() const=0;
+protected:
+    IBody(UTL::COM::Object*);
+    virtual ~IBody();
+private:
+    IBody(const IBody&);
+    IBody& operator=(const IBody&);
+};
+
+
+inline void* IBody::_IHandle() { return reinterpret_cast<void*>(&IBody::_IHandle); }
+
+
+inline IBody::IBody(UTL::COM::Object* object)
+    : UTL::COM::IUnknown(object, _IHandle()) {}
+
+
+inline IBody::~IBody() {}

@@ -1,0 +1,17 @@
+; Import manifest: exact names from speed.exe, original DLL only.
+; Stack bytes below come from the native x86 stdcall callers.
+LIBRARY d3dx9_26.dll
+EXPORTS
+    D3DXMatrixMultiply              ; STDCALL_BYTES 12
+    D3DXVec4Transform               ; STDCALL_BYTES 12
+    D3DXVec3Transform               ; STDCALL_BYTES 12
+    D3DXMatrixInverse               ; STDCALL_BYTES 12
+    D3DXCreateEffectFromResourceA   ; STDCALL_BYTES 36
+    D3DXCreateEffectPool            ; STDCALL_BYTES 4
+    D3DXMatrixOrthoLH               ; STDCALL_BYTES 20
+    D3DXMatrixPerspectiveLH         ; STDCALL_BYTES 20
+    D3DXMatrixTranslation           ; STDCALL_BYTES 16
+    D3DXVec3TransformCoordArray     ; STDCALL_BYTES 24
+    D3DXVec3Normalize               ; STDCALL_BYTES 8
+    D3DXVec3TransformNormal         ; STDCALL_BYTES 12
+    D3DXMatrixTranspose             ; STDCALL_BYTES 8
