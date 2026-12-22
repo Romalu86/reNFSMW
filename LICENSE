@@ -1,0 +1,16 @@
+License notices
+
+Rights to the original Need for Speed: Most Wanted (2005) game code,
+assets and trademarks remain with their respective owners. No project-wide
+license grant is included in the reNFSMW source materials.
+
+Third-party licenses
+
+- Lua 5.0.1 is distributed under the MIT License.
+  See src/dependencies/lua-5.0.1/COPYRIGHT.
+- The bundled Python 3.12 runtime is distributed under the Python Software
+  Foundation License Version 2. See tools/python/LICENSE.txt for the
+  license text and additional notices.
+
+The Microsoft Visual C++ 7.1 toolchain and DirectX 9 SDK are separate
+build dependencies governed by their respective license terms.
