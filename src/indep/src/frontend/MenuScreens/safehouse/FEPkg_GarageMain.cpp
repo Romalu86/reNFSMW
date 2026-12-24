@@ -45,10 +45,10 @@ static float cam_blur;
 
 static void SetGarageMatrixIdentity(bMatrix4& matrix)
 {
-    { const bVector4 initial = {1.0f,0.0f,0.0f,0.0f}; PcCopyVector4Snapshot(&matrix.v0, &initial); }
-    { const bVector4 initial = {0.0f,1.0f,0.0f,0.0f}; PcCopyVector4Snapshot(&matrix.v1, &initial); }
-    { const bVector4 initial = {0.0f,0.0f,1.0f,0.0f}; PcCopyVector4Snapshot(&matrix.v2, &initial); }
-    { const bVector4 initial = {0.0f,0.0f,0.0f,1.0f}; PcCopyVector4Snapshot(&matrix.v3, &initial); }
+    matrix.v0={1.0f,0.0f,0.0f,0.0f};
+    matrix.v1={0.0f,1.0f,0.0f,0.0f};
+    matrix.v2={0.0f,0.0f,1.0f,0.0f};
+    matrix.v3={0.0f,0.0f,0.0f,1.0f};
 }
 
 static unsigned short GarageAngleFromDegrees(float degrees)
@@ -72,7 +72,7 @@ private:
 };
 
 GarageMainScreen::GarageMainScreen(ScreenConstructorData* sd,int view,RideInfo* ride,int player)
-    : MenuScreen(sd),LoadingReason(SET_RIDE_INFO_REASON_LOAD_CAR),RenderingCar(0)
+    : MenuScreen(sd),LoadingReason(SET_RIDE_INFO_REASON_LOAD_CAR),RenderingCar(nullptr)
 {
     static_assert(sizeof(GarageMainScreen)==140,"Garage screen fields");
     static_assert(sizeof(ActionQueue)==0x28C,"Garage input queue fields");
@@ -102,11 +102,11 @@ GarageMainScreen::GarageMainScreen(ScreenConstructorData* sd,int view,RideInfo* 
     SetRideInfo(ride,LoadingReason);
     CarState=0;
     void* memory=::operator new[](sizeof(FrontEndRenderingCar));
-    try { RenderingCar=memory?::new(memory) FrontEndRenderingCar(0,ViewID):0; }
+    try { RenderingCar=memory?::new(memory) FrontEndRenderingCar(nullptr,ViewID):nullptr; }
     catch(...) { ::operator delete[](memory);throw; }
     static_assert(sizeof(SelectCarCameraMover)==0x140,"Garage camera fields");
     memory=::operator new[](sizeof(SelectCarCameraMover));
-    try { pCameraMover=memory?::new(memory) SelectCarCameraMover(ViewID):0; }
+    try { pCameraMover=memory?::new(memory) SelectCarCameraMover(ViewID):nullptr; }
     catch(...) { ::operator delete[](memory);throw; }
     mGeometryModels.Init(const_cast<char*>("BACKDROP"));
     char name[32];
@@ -126,7 +126,7 @@ GarageMainScreen::~GarageMainScreen()
     if(mActionQ[1])
     {
         delete mActionQ[1];
-        mActionQ[1]=0;
+        mActionQ[1]=nullptr;
     }
 }
 
@@ -270,7 +270,6 @@ float GarageMainScreen::GetCarRotationX()
     switch(FEManager::Get()->GetGarageType())
     {
     case GARAGETYPE_CAREER_SAFEHOUSE:
-        return 0.0f;
     case GARAGETYPE_CUSTOMIZATION_SHOP:
         return 0.0f;
     case GARAGETYPE_CAR_LOT:
@@ -285,7 +284,6 @@ float GarageMainScreen::GetCarRotationY()
     switch(FEManager::Get()->GetGarageType())
     {
     case GARAGETYPE_CAREER_SAFEHOUSE:
-        return 0.0f;
     case GARAGETYPE_CUSTOMIZATION_SHOP:
         return 0.0f;
     case GARAGETYPE_CAR_LOT:
@@ -300,7 +298,6 @@ float GarageMainScreen::GetCarRotationZ()
     switch(FEManager::Get()->GetGarageType())
     {
     case GARAGETYPE_CAREER_SAFEHOUSE:
-        return 304.96978759765625f;
     case GARAGETYPE_CUSTOMIZATION_SHOP:
         return 304.96978759765625f;
     case GARAGETYPE_CAR_LOT:
@@ -315,7 +312,6 @@ float GarageMainScreen::GetGeometryYPos()
     switch(FEManager::Get()->GetGarageType())
     {
     case GARAGETYPE_CAREER_SAFEHOUSE:
-        return 0.0f;
     case GARAGETYPE_CUSTOMIZATION_SHOP:
         return 0.0f;
     case GARAGETYPE_CAR_LOT:
@@ -394,7 +390,7 @@ static unsigned int FindScreenInfo(const char* screenName,int category)
             bSPrintf(attributeName,"%s_%d",base,category);
         }
         const unsigned int key=Attrib::StringToLowerCaseKey(attributeName);
-        Attrib::Gen::frontend attributes(key,0,0);
+        Attrib::Gen::frontend attributes(key,0,nullptr);
         if(attributes.IsValid()) return key;
         if(category>-1) return FindScreenInfo(screenName,-1);
     }
@@ -408,15 +404,15 @@ static unsigned int FindScreenInfo(const char* screenName,int category)
     else if(mode&eFE_GAME_MODE_CAREER_MANAGER) bStrCat(attributeName,"career_","manager");
     else bStrCat(attributeName,"",name);
     const unsigned int key=Attrib::StringToLowerCaseKey(attributeName);
-    Attrib::Gen::frontend attributes(key,0,0);
+    Attrib::Gen::frontend attributes(key,0,nullptr);
     return attributes.IsValid()?key:0x3B5AEA62u;
 }
 
 static unsigned int FindScreenCameraInfo(unsigned int key)
 {
-    Attrib::Gen::frontend screen(key,0,0);
+    Attrib::Gen::frontend screen(key,0,nullptr);
     if(!screen.IsValid()) return 0xF907E767u;
-    Attrib::Gen::frontend camera(screen.cam_angle(),0,0);
+    Attrib::Gen::frontend camera(screen.cam_angle(),0,nullptr);
     return camera.GetCollection();
 }
 
@@ -431,7 +427,7 @@ void GarageMainScreen::HandleTick(unsigned int)
         {
             RenderingCar->ReInit(ride);
             RenderingCar->Visible=1;
-            cFEng::Get()->QueuePackageMessage(0x913FA282u,0,0);
+            cFEng::Get()->QueuePackageMessage(0x913FA282u,nullptr,nullptr);
         }
     }
     HandleJoyEvents();
@@ -449,12 +445,12 @@ void GarageMainScreen::HandleTick(unsigned int)
             bAutoMovement=true;
         }
     }
-    FEPackage* package=cFEng::Get()->FindPackageWithControl();
+    FEPackage* package=cFEng::Get()->FindPackageAtBase();
     if(package)
     {
         const unsigned int key=FindScreenInfo(package->GetName(),mCustomizationCategory);
-        Attrib::Gen::frontend camera(FindScreenCameraInfo(key),0,0);
-        Attrib::Gen::frontend screen(key,0,0);
+        Attrib::Gen::frontend camera(FindScreenCameraInfo(key),0,nullptr);
+        Attrib::Gen::frontend screen(key,0,nullptr);
         if(key!=mScreenKeyCamIsSetTo || returnToScreen)
         {
             const long long ticks=static_cast<long long>(static_cast<double>(camera.cam_anim_speed())*60.0);
@@ -503,7 +499,7 @@ void GarageMainScreen::UpdateRenderingCarParameters(FrontEndRenderingCar* car)
     for(unsigned int wheel=0;wheel<4;++wheel)
     {
         if(!car->LookupWheelPosition(wheel,&wheelPositions[wheel]))
-            { const bVector4 initial = {0.0f,0.0f,0.0f,1.0f}; wheelPositions[wheel] = initial; }
+            wheelPositions[wheel]={0.0f,0.0f,0.0f,1.0f};
         if(!car->LookupWheelRadius(wheel,wheelRadii[wheel])) wheelRadii[wheel]=1.5f;
         radiusSum+=wheelRadii[wheel];
         wheelPositions[wheel].w=1.0f;
@@ -575,7 +571,7 @@ static unsigned int FindGarageCameraInfo(const char* prefix)
     char angle[64];bStrCpy(angle,prefix);
     bStrCat(angle,angle,GetCurrentGarageName());
     unsigned int key=Attrib::StringToLowerCaseKey(angle);
-    Attrib::Gen::frontend attributes(key,0,0);
+    Attrib::Gen::frontend attributes(key,0,nullptr);
     if(attributes.mCollection) return key;
     return 0xF907E767;
 }
@@ -601,7 +597,7 @@ void GarageMainScreen::SetRideInfo(RideInfo* ride,eSetRideInfoReasons)
     if(TheGarageCarLoader->GetCurrentRideInfo() && TheGarageCarLoader->GetCurrentRideInfo()->Type!=ride->Type)
     {
         if(RenderingCar) RenderingCar->Visible=0;
-        cFEng::Get()->QueuePackageMessage(0xA05A328E,0,0);
+        cFEng::Get()->QueuePackageMessage(0xA05A328E,nullptr,nullptr);
     }
     char name[32];
     FEngSNPrintf(name,32,"CAR_NAME_%s",CarTypeInfoArray[static_cast<int>(ride->Type)].CarTypeName);
@@ -611,12 +607,12 @@ void GarageMainScreen::SetRideInfo(RideInfo* ride,eSetRideInfoReasons)
 void GarageMainScreen::UpdateCurrentCameraView(bool bForce)
 {
     if(!CameraPushRequested && !bForce) return;
-    Attrib::Gen::frontend current(FindGarageEntryCameraInfo(),0,0);
+    Attrib::Gen::frontend current(FindGarageEntryCameraInfo(),0,nullptr);
     bVector3 currentOrbit,currentLookAt;
     currentOrbit.z=current.cam_orbit_radius();currentOrbit.x=current.cam_orbit_vertical();currentOrbit.y=current.cam_orbit_horizontal();
     currentLookAt.x=current.cam_lookat_x();currentLookAt.z=current.cam_lookat_z();currentLookAt.y=current.cam_lookat_y();
     pCameraMover->SetCurrentOrientation(currentOrbit,current.cam_roll_angle(),current.cam_fov(),currentLookAt);
-    Attrib::Gen::frontend desired(FindGarageFinalCameraInfo(),0,0);
+    Attrib::Gen::frontend desired(FindGarageFinalCameraInfo(),0,nullptr);
     bVector3 desiredOrbit,desiredLookAt;
     desiredOrbit.z=desired.cam_orbit_radius();desiredOrbit.x=desired.cam_orbit_vertical();desiredOrbit.y=desired.cam_orbit_horizontal();
     desiredLookAt.x=desired.cam_lookat_x();desiredLookAt.z=desired.cam_lookat_z();desiredLookAt.y=desired.cam_lookat_y();
@@ -655,13 +651,13 @@ void FEGeometryModels::Render(eView* view,bMatrix4* local,unsigned int render_fl
     for(int i=0;i<mNumModels;++i)
     {
         bool renderModel=true;
-        if((render_flags&4u) && !(mModelCastsShadowMapFlags&(1u << i)))
+        if((render_flags&4u) && !(mModelCastsShadowMapFlags&(1u<<(i&31))))
             renderModel=false;
-        if((render_flags&1u) && (mModelNextGenOnly&(1u << i)))
+        if((render_flags&1u) && (mModelNextGenOnly&(1u<<(i&31))))
             renderModel=false;
-        if((render_flags&2u) && (mModelCurrGenOnly&(1u << i)))
+        if((render_flags&2u) && (mModelCurrGenOnly&(1u<<(i&31))))
             renderModel=false;
-        if(renderModel) view->Render(&mModels[i],local,0,4u,0);
+        if(renderModel) view->Render(&mModels[i],local,nullptr,4u,nullptr);
     }
 }
 
@@ -676,7 +672,7 @@ void GarageMainScreen::HandleRender(unsigned int render_flags)
     {
         PcIdentityMatrix4(local);
         eRotateZ(local,local,static_cast<unsigned short>(
-            static_cast<int>(static_cast<float>(GetGeometryZAngle())*65536.0f)/360));
+            static_cast<int>(static_cast<long double>(GetGeometryZAngle())*65536.0f)/360));
         local->v3.x=GetGeometryXPos();
         local->v3.y=GetGeometryYPos();
         local->v3.z=GetGeometryZPos();
@@ -705,7 +701,7 @@ void FEGeometryModels::Init(char* prefix) {
 }
 void FEGeometryModels::UnInit() {
     delete[] mModels;
-    mModels=0;
+    mModels=nullptr;
     mModelCastsShadowMapFlags=0;
     mModelCurrGenOnly=0;
     mModelNextGenOnly=0;
