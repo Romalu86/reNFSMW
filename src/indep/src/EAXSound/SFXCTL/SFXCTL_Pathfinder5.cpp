@@ -54,8 +54,9 @@ int SFXCTL_Pathfinder::m_curinteractive;
 
 SFXCTL_Pathfinder::SFXCTL_Pathfinder()
 {
+    m_UGL=static_cast<eAemsUpgradeLevel>(0);
     m_projrefcnt=0;
-    m_curinteractive=0;
+    g_pSFXCTL_Pathfinder=0;
     for (int index=0; index<4; ++index) {
         if (m_PFStrmImp[index]) m_PFStrmImp[index]=0;
     }
@@ -258,7 +259,7 @@ SndBase* SFXCTL_Pathfinder::CreateObject(unsigned int allocator)
 
 // Existing R25 native PATH boundary and distinct PC project selector.
 
-extern eINTERACTIVE_PROJ_ID gPcCurrentInteractiveProject;
+// Native 009121E8: shared with CrossMapNodeParam and SFXObj_PFEATrax.
 
 // R25 complete PC reconstruction; see lane/evidence audit.
 #pragma optimize("y", off)
@@ -266,7 +267,7 @@ void SFXCTL_Pathfinder::EventActionCallback(int trackhandle , int cbID, int parm
 {
     switch (cbID) {
     case 0: {
-        const int nativeProject = static_cast<int>(gPcCurrentInteractiveProject);
+        const int nativeProject = m_curinteractive;
         PATH_setnamedvalue(m_pPFParms[0]->PATH_TRACK, "PursuitID", nativeProject);
         break;
     }

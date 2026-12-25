@@ -748,7 +748,8 @@ void SFXObj_PFEATrax::PcMessageSwapInteractive(const MControlPathfinder& message
 
 // R25 dependency-only native SDK boundary; original spelling remains unconfirmed.
 
-// Native global009121E8, original spelling unconfirmed; initializer is not claimed.
+// Native 009121E8 is SFXCTL_Pathfinder::m_curinteractive, shared by callbacks.
+// Preserve the previously certified standalone storage contribution; no executable code may reference it.
 eINTERACTIVE_PROJ_ID gPcCurrentInteractiveProject=PF_INTERACTIVE_00;
 extern int GameFlowSndState[15];
 
@@ -798,7 +799,7 @@ SndBase* SFXObj_PFEATrax::CreateObject(unsigned int allocator)
 void SFXObj_PFEATrax::InitSFX()
 {
     SndBase::InitSFX();
-    gPcCurrentInteractiveProject = m_InteractiveProj;
+    SFXCTL_Pathfinder::m_curinteractive = static_cast<int>(m_InteractiveProj);
     PATH_setnamedvalue(m_PFParms[0].PATH_TRACK, "PursuitID", static_cast<int>(m_InteractiveProj) + 1);
     if (!IsAudioStreamingEnabled) return;
     if (!(m_Flags & 8u)) {
@@ -832,7 +833,7 @@ void SFXObj_PFEATrax::UpdateParams(float t)
     if ((flags & 0x10u) && g_pEAXSound->GetSndGameMode() != SND_FRONTEND &&
         !(flags & 2u) && !(flags & 0x800u)) {
         m_InteractiveProj = static_cast<eINTERACTIVE_PROJ_ID>((static_cast<unsigned int>(m_InteractiveProj) + 1u) & 3u);
-        gPcCurrentInteractiveProject = m_InteractiveProj;
+        SFXCTL_Pathfinder::m_curinteractive = static_cast<int>(m_InteractiveProj);
         PATH_setnamedvalue(m_PFParms[0].PATH_TRACK, "PursuitID", static_cast<int>(m_InteractiveProj) + 1);
         m_Flags &= ~0x10u;
     }
