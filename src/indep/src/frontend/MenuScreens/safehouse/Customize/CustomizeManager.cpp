@@ -1,3 +1,6 @@
+#include "../../../../Identifiers/Gameplay.hpp"
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "CustomizeManager.hpp"
 #include <new>
 #include <utility>
@@ -10,20 +13,15 @@
 #include "../../../database/FEDatabase.hpp"
 #include "../../../../misc/EasterEggs.hpp"
 
-// Whole native constructor007B57C0..007B5818: only the attribute, record
-// and list members are initialized. Scalar members remain untouched.
 CarCustomizeManager::CarCustomizeManager()
     : ThePVehicle(static_cast<const Attrib::Collection*>(0),0,0),PreviewRecord(),ShoppingCart()
 {
-    static_assert(sizeof(CarCustomizeManager)==0x1C4,"Native customization manager extent");
-    static_assert(offsetof(CarCustomizeManager,ThePVehicle)==8 && offsetof(CarCustomizeManager,PreviewRecord)==0x1C,"Native manager attribute/record");
-    static_assert(offsetof(CarCustomizeManager,ShoppingCart)==0x1B4 && offsetof(CarCustomizeManager,NumPartsInCart)==0x1BC && offsetof(CarCustomizeManager,TheTempColoredPart)==0x1C0,"Native manager cart/temp ownership");
+
 }
 
-// Original static constructor88DAC0 and destructor88F130 own this object.
 CarCustomizeManager gCarCustomizeManager;
-bool g_bCustomizeManagerHasControl=false; //009B9E8C, own01A69DF8
-bool g_bTestCareerCustomization=false;    //009B9E8D, own01A69E04
+bool g_bCustomizeManagerHasControl=false;
+bool g_bTestCareerCustomization=false;
 
 void CarCustomizeManager::ClearTempColoredPart()
 {
@@ -31,12 +29,12 @@ void CarCustomizeManager::ClearTempColoredPart()
     TheTempColoredPart = 0;
 }
 
-CarPart* CarCustomizeManager::GetStockCarPart(unsigned int slot)
+CarPart* CarCustomizeManager::GetStockCarPart(unsigned int slot_id)
 {
     RideInfo ride;
     FEDatabase->GetPlayerCarStable(0)->BuildRideForPlayer(TuningCar->Handle, 0, &ride);
     ride.SetStockParts();
-    return ride.GetPart(slot);
+    return ride.GetPart(slot_id);
 }
 
 CarPart* CarCustomizeManager::GetInstalledCarPart(int slot_id)
@@ -46,36 +44,36 @@ CarPart* CarCustomizeManager::GetInstalledCarPart(int slot_id)
     return actual_record->GetInstalledPart(TuningCar->GetType(), slot_id);
 }
 
-void CarCustomizeManager::PreviewPerfPkg(Physics::Upgrades::Type type, int level)
+void CarCustomizeManager::PreviewPerfPkg(Physics::Upgrades::Type part_type, int level)
 {
-    if (level == 7) PreviewRecord.SetInstalledJunkman(type, true);
-    else PreviewRecord.SetInstalledPhysics(type, level);
+    if (level == 7) PreviewRecord.SetInstalledJunkman(part_type, true);
+    else PreviewRecord.SetInstalledPhysics(part_type, level);
     PreviewRecord.WriteRecordIntoPhysics(ThePVehicle);
 }
 
 #pragma inline_depth(0)
-void CarCustomizeManager::InstallPerfPkg(Physics::Upgrades::Type type, int level)
+void CarCustomizeManager::InstallPerfPkg(Physics::Upgrades::Type part_type, int level)
 {
     FECustomizationRecord* record = FEDatabase->GetPlayerCarStable(0)->GetCustomizationRecordByHandle(TuningCar->Customization);
     if (level == 7)
     {
-        record->SetInstalledJunkman(type, true);
+        record->SetInstalledJunkman(part_type, true);
         if (!record->WriteRecordIntoPhysics(ThePVehicle))
         {
-            record->SetInstalledJunkman(type, false);
+            record->SetInstalledJunkman(part_type, false);
             record->WriteRecordIntoPhysics(ThePVehicle);
         }
     }
     else
     {
-        record->SetInstalledPhysics(type, level);
+        record->SetInstalledPhysics(part_type, level);
         if (!record->WriteRecordIntoPhysics(ThePVehicle))
         {
-            record->SetInstalledPhysics(type, 0);
+            record->SetInstalledPhysics(part_type, 0);
             record->WriteRecordIntoPhysics(ThePVehicle);
         }
     }
-    PreviewPerfPkg(type, level);
+    PreviewPerfPkg(part_type, level);
 }
 #pragma inline_depth()
 
@@ -84,9 +82,6 @@ bool CarCustomizeManager::IsJunkmanInstalled(Physics::Upgrades::Type type)
     if (!(FEDatabase->GetPlayerCarStable(0)->GetCustomizationRecordByHandle(TuningCar->Customization)->GetInstalledJunkman(type))) return false;
     return true;
 }
-
-// Definition compiled in pc/src/FrontendAliasDefinitions.cpp with its isolated alias mode.
-
 
 int CarCustomizeManager::GetNumPackages(Physics::Upgrades::Type type)
 {
@@ -168,30 +163,28 @@ bool CarCustomizeManager::IsRotaryCar()
     return false;
 }
 
-
-ShoppingCartItem* CarCustomizeManager::IsPartInCart(SelectablePart* part)
+ShoppingCartItem* CarCustomizeManager::IsPartInCart(SelectablePart* to_find)
 {
     for (ShoppingCartItem* item = ShoppingCart.GetHead(); item != ShoppingCart.EndOfList(); item = item->GetNext())
     {
         SelectablePart* buying = item->GetBuyingPart();
-        if (part->IsPerformancePkg())
+        if (to_find->IsPerformancePkg())
         {
-            if (buying->GetPhysicsType() == part->GetPhysicsType() && buying->GetUpgradeLevel() == part->GetUpgradeLevel()) return item;
+            if (buying->GetPhysicsType() == to_find->GetPhysicsType() && buying->GetUpgradeLevel() == to_find->GetUpgradeLevel()) return item;
         }
-        else if (buying->GetPart() == part->GetPart() && buying->GetSlotID() == part->GetSlotID()) return item;
+        else if (buying->GetPart() == to_find->GetPart() && buying->GetSlotID() == to_find->GetSlotID()) return item;
     }
     return 0;
 }
 
 #pragma inline_depth(1)
-CarPart* CarCustomizeManager::GetActivePartFromSlot(unsigned int slot)
+CarPart* CarCustomizeManager::GetActivePartFromSlot(unsigned int slot_id)
 {
-    ShoppingCartItem* item = gCarCustomizeManager.IsPartTypeInCart(slot);
+    ShoppingCartItem* item = gCarCustomizeManager.IsPartTypeInCart(slot_id);
     if (item) return item->GetBuyingPart()->GetPart();
-    return gCarCustomizeManager.GetInstalledCarPart(slot);
+    return gCarCustomizeManager.GetInstalledCarPart(slot_id);
 }
 #pragma inline_depth()
-
 
 #include "../../../../physics/PhysicsInfo.hpp"
 
@@ -441,13 +434,8 @@ float CarCustomizeManager::GetCartHeat()
 #include "../../../FEPackageManager.hpp"
 extern RideInfo TopOrFullScreenRide;
 extern eSetRideInfoReasons TopOrFullScreenLoadingReason;
-bool DoesStringExist(unsigned int);
-unsigned int GetVinylLayerHash(CarPart*, CarType, int);
-
-
-// Definition compiled in pc/src/FrontendAliasDefinitions.cpp with its isolated alias mode.
-
-
+bool DoesStringExist(unsigned int label);
+unsigned int GetVinylLayerHash(CarPart* part, CarType carType, int skinType);
 
 #pragma optimize("y", off)
 #pragma inline_depth(0)
@@ -467,7 +455,6 @@ void CarCustomizeManager::PreviewPart(int slot,CarPart* part)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 void CarCustomizeManager::ResetToStockCarParts()
 {
     RideInfo ride;
@@ -480,7 +467,6 @@ void CarCustomizeManager::ResetToStockCarParts()
     TopOrFullScreenLoadingReason=SET_RIDE_INFO_REASON_LOAD_CAR;
     if(garage) garage->SetRideInfo(&TopOrFullScreenRide,SET_RIDE_INFO_REASON_LOAD_CAR);
 }
-
 
 void CarCustomizeManager::ResetPreview()
 {
@@ -502,8 +488,7 @@ void CarCustomizeManager::ResetPreview()
     }
 }
 
-
-unsigned int CarCustomizeManager::GetUnlockHash(eCustomizeCategory category,int level)
+unsigned int CarCustomizeManager::GetUnlockHash(eCustomizeCategory category,int upgrade_lvl)
 {
     const char* type;
     switch(category) {
@@ -520,42 +505,38 @@ unsigned int CarCustomizeManager::GetUnlockHash(eCustomizeCategory category,int 
         if(category>=CC_VINYL_GROUP_FLAME&&category<=CC_VINYL_GROUP_CONTEST) type="VISUAL_VINYLS";
         else if((category>=CC_DECAL_WINDSHIELD&&category<=CC_DECAL_RIGHT_QP)||(category>=CC_DECAL_SLOT_1&&category<=CC_DECAL_SLOT_6)) type="VISUAL_DECALS";
         else if(category>=CC_RIM_BRAND_STOCK&&category<=CC_RIM_BRAND_ROJA) type="PARTS_RIMS";
-        else return 0x9BB9CCC3u;
+        else return FE_TEXT_FENG_DEFAULT_STRING_ERROR;
         break;
     }
-    if(level==0) return 0x9BB9CCC3u;
-    char name[100];FEngSNPrintf(name,100,"CUSTOMIZATION_%s_%d",type,level);
+    if(upgrade_lvl==0) return FE_TEXT_FENG_DEFAULT_STRING_ERROR;
+    char name[100];FEngSNPrintf(name,100,"CUSTOMIZATION_%s_%d",type,upgrade_lvl);
     unsigned int hash=FEngHashString(name);
-    return DoesStringExist(hash)==true?hash:0x9BB9CCC3u;
+    return DoesStringExist(hash)==true?hash:FE_TEXT_FENG_DEFAULT_STRING_ERROR;
 }
-
-
-
 
 namespace
 {
 template<class T, class A0>
-T* AllocateCustomizationObject(A0 a0)
+T* AllocateCustomizationObject(A0 constructorArg1)
 {
     void* memory = ::operator new[](sizeof(T));
-    return memory ? ::new(memory) T(a0) : 0;
+    return memory ? ::new(memory) T(constructorArg1) : 0;
 }
 template<class T, class A0, class A1>
-T* AllocateCustomizationObject(A0 a0, A1 a1)
+T* AllocateCustomizationObject(A0 constructorArg1, A1 constructorArg2)
 {
     void* memory = ::operator new[](sizeof(T));
-    return memory ? ::new(memory) T(a0, a1) : 0;
+    return memory ? ::new(memory) T(constructorArg1, constructorArg2) : 0;
 }
 template<class T, class A1, class A2, class A3, class A4, class A5, class A6, class A7>
-T* AllocateCustomizationObject(CarPart* a0, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5, A6 a6, A7 a7)
+T* AllocateCustomizationObject(CarPart* carPart, A1 constructorArg2, A2 constructorArg3, A3 constructorArg4, A4 constructorArg5, A5 constructorArg6, A6 constructorArg7, A7 constructorArg8)
 {
     void* memory = ::operator new[](sizeof(T));
-    return memory ? ::new(memory) T(a0, a1, a2, a3, a4, a5, a6, a7) : 0;
+    return memory ? ::new(memory) T(carPart, constructorArg2, constructorArg3, constructorArg4, constructorArg5, constructorArg6, constructorArg7, constructorArg8) : 0;
 }
 
 }
 
-// The trade-in predicate excludes painted layers, decals and HUD parts.
 bool CustomizationPartAllowsTradeIn(SelectablePart* part)
 {
     if (part->IsPerformancePkg()) return false;
@@ -606,16 +587,16 @@ unsigned int CustomizationRimBrandHash(unsigned int category)
 {
     switch (category)
     {
-    case CC_RIM_BRAND_5_ZIGEN: return 0x352D08D1u;
-    case CC_RIM_BRAND_ADR: return 0x00009136u;
-    case CC_RIM_BRAND_BBS: return 0x00009536u;
-    case CC_RIM_BRAND_ENKEI: return 0x02B77FEBu;
-    case CC_RIM_BRAND_KONIG: return 0x0324AC97u;
-    case CC_RIM_BRAND_LOWENHART: return 0x48E25793u;
-    case CC_RIM_BRAND_RACING_HART: return 0xDD544A02u;
-    case CC_RIM_BRAND_OZ: return 0x00000648u;
-    case CC_RIM_BRAND_VOLK: return 0x001E6A3Bu;
-    case CC_RIM_BRAND_ROJA: return 0x001C386Bu;
+    case CC_RIM_BRAND_5_ZIGEN: return FE_KEY_RIM_BRAND_FIVE_ZIGEN;
+    case CC_RIM_BRAND_ADR: return FE_KEY_ADR;
+    case CC_RIM_BRAND_BBS: return FE_KEY_BBS;
+    case CC_RIM_BRAND_ENKEI: return FE_KEY_ENKEI;
+    case CC_RIM_BRAND_KONIG: return FE_KEY_KONIG;
+    case CC_RIM_BRAND_LOWENHART: return FE_KEY_LOWENHART;
+    case CC_RIM_BRAND_RACING_HART: return FE_KEY_RIM_BRAND_RACING_HART;
+    case CC_RIM_BRAND_OZ: return FE_KEY_OZ;
+    case CC_RIM_BRAND_VOLK: return FE_KEY_VOLK;
+    case CC_RIM_BRAND_ROJA: return FE_KEY_ROJA;
     default: return 0;
     }
 }
@@ -663,14 +644,12 @@ bool CustomizationVinylCategoryLocked(CarCustomizeManager& manager, unsigned int
 
 }
 
-// Original905E40 descriptor and905EA0 pointer. The observed four-word BSS
-// fallback is independent of graphicsDeviceAllocation's existing owner.
 namespace { unsigned int CustomizationInitialPerformanceData[4]={}; }
 extern "C" {
-SelectablePart* CustomizationTemporaryPaintAllocations[3]={}; //009B9E3C..009B9E48
+SelectablePart* CustomizationTemporaryPaintAllocations[3]={};
 unsigned int* CustomizationPerformanceAllocation=CustomizationInitialPerformanceData;
 EncodedIntegerMutation CustomizationPerformanceMutation={
-    {0x69241641u,0u},3u,0x20u,0x21u,0x22u,0u,0u,1u,0,4u,2u,1u
+    {FE_CUSTOM_STAGE_INITIAL_REGISTRATION,0u},3u,FE_CUSTOM_STAGE_MUTATION_OPERATION,FE_CUSTOM_STAGE_MUTATION_RESET,FE_CUSTOM_STAGE_MUTATION_SUPPRESS,0u,0u,1u,0,4u,2u,1u
 };
 }
 
@@ -823,7 +802,7 @@ void CarCustomizeManager::GetCarPartList(int slot, bTList<SelectablePart>& parts
             }
             else if (IsInBackRoom())
                 include = UnlockSystem::IsCarPartUnlocked(UNLOCK_CAREER_MODE, slot, carPart, 0, true);
-            else if ((FEDatabase->GetCareerSettings()->SpecialFlags & 0x4000u) == 0)
+            else if ((FEDatabase->GetCareerSettings()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION) == 0)
                 include = carPart->GetUpgradeLevel() != 7;
             if (include)
             {
@@ -842,7 +821,7 @@ void CarCustomizeManager::GetCarPartList(int slot, bTList<SelectablePart>& parts
         carPart = CarPartDB.NewGetNextCarPart(carPart, type, slot, 0, -1);
     }
 }
-void CarCustomizeManager::GetPerformancePartsList(Physics::Upgrades::Type type, bTList<SelectablePart>& parts)
+void CarCustomizeManager::GetPerformancePartsList(Physics::Upgrades::Type type, bTList<SelectablePart>& the_list)
 {
     const int count = static_cast<int>(static_cast<unsigned int>(GetNumPackages(type)) * CustomizationPerformanceAllocation[2]);
     for (int index = 0; index < count; ++index)
@@ -857,7 +836,7 @@ void CarCustomizeManager::GetPerformancePartsList(Physics::Upgrades::Type type, 
         else if (IsPartInCart(part)) state |= CPS_IN_CART;
         part->SetPartState(state);
         part->SetPrice(gCarCustomizeManager.GetPartPrice(part));
-        parts.AddTail(part);
+        the_list.AddTail(part);
     }
 }
 void CarCustomizeManager::MaxOutPerformance()
@@ -884,7 +863,7 @@ void CarCustomizeManager::MaxOutPerformance()
         }
         SelectablePart* part = AllocateCustomizationObject<SelectablePart>(0, 0,
             static_cast<unsigned int>(highestUnlocked), type, true, CPS_AVAILABLE, 0, false);
-        // The native second query uses the initial package count, not the chosen level.
+
         const int unlockLevel = GetMaxPackages(type) + packageCount - GetNumPackages(type) + 1;
         unsigned int state = CPS_AVAILABLE;
         if (IsPartLocked(part, unlockLevel)) state = CPS_LOCKED;
@@ -928,25 +907,25 @@ void CarCustomizeManager::Checkout()
     ShoppingCart.DeleteAllElements();
     ResetPreview();
 }
-void CarCustomizeManager::TakeControl(eCustomizeEntryPoint entry, FECarRecord* car)
+void CarCustomizeManager::TakeControl(eCustomizeEntryPoint entry_point, FECarRecord* tuning_car)
 {
     if (g_bCustomizeManagerHasControl) return;
     EncodedIntegerRegistration registration = {&CustomizationPerformanceMutation, &CustomizationPerformanceAllocation};
     const unsigned int registrationAddress = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(&registration));
-    ApplyRegionStageCommand(0xCDA340F8u, EncodeRegionStagePointer(registrationAddress, registrationAddress));
+    ApplyRegionStageCommand(FE_CUSTOM_STAGE_REGISTER_POINTER, EncodeRegionStagePointer(registrationAddress, registrationAddress));
     FEDatabase->SetGameMode(eFE_GAME_MODE_CUSTOMIZE);
     g_bCustomizeManagerHasControl = true;
-    unsigned int index = 0x9B35FE3Au;
-    while (LessEncodedRegionStages(index, 0xEFF164CBu) != 0x9B35FE3Au)
+    unsigned int index = FE_CUSTOM_STAGE_INITIAL_INDEX;
+    while (LessEncodedRegionStages(index, FE_CUSTOM_STAGE_LIMIT) != FE_CUSTOM_STAGE_INITIAL_INDEX)
     {
         CustomizationTemporaryPaintAllocations[DecodeRegionStage(index, index)] = 0;
-        index = AddEncodedRegionStages(index, 0x1974FF09u);
+        index = AddEncodedRegionStages(index, FE_CUSTOM_STAGE_INCREMENT);
     }
-    ApplyRegionStageCommand(0x6FE3E0FCu, EncodeRegionStagePointer(33u, 33u));
-    const unsigned int completedIndex = MultiplyEncodedRegionStages(index, 0x1974FF09u);
-    EntryPoint = entry;
+    ApplyRegionStageCommand(FE_CUSTOM_STAGE_REGISTER_SLOTS, EncodeRegionStagePointer(33u, 33u));
+    const unsigned int completedIndex = MultiplyEncodedRegionStages(index, FE_CUSTOM_STAGE_INCREMENT);
+    EntryPoint = entry_point;
     TheTempColoredPart = 0;
-    TuningCar = car;
+    TuningCar = tuning_car;
     FEPlayerCarDB* stable = FEDatabase->GetPlayerCarStable(0);
     PreviewRecord = *stable->GetCustomizationRecordByHandle(TuningCar->Customization);
     Attrib::Gen::pvehicle vehicle(TuningCar->VehicleKey, 0, 0);
@@ -961,6 +940,6 @@ void CarCustomizeManager::TakeControl(eCustomizeEntryPoint entry, FECarRecord* c
     TopOrFullScreenLoadingReason = SET_RIDE_INFO_REASON_LOAD_CAR;
     if (garage) garage->SetRideInfo(&TopOrFullScreenRide, SET_RIDE_INFO_REASON_LOAD_CAR);
     NumPartsInCart = 0;
-    AddEncodedRegionStages(completedIndex, 0x6FE3E0FCu);
-    ApplyRegionStageCommand(0x98667B3Eu, EncodeRegionStagePointer(3u, 3u));
+    AddEncodedRegionStages(completedIndex, FE_CUSTOM_STAGE_REGISTER_SLOTS);
+    ApplyRegionStageCommand(FE_CUSTOM_STAGE_REGISTER_GROUPS, EncodeRegionStagePointer(3u, 3u));
 }

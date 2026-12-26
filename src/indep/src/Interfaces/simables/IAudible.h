@@ -5,17 +5,15 @@ public:
     static void* _IHandle();
     virtual bool IsAudible() const=0;
 protected:
-    IAudible(UTL::COM::Object*);
+    IAudible(UTL::COM::Object* object);
     virtual ~IAudible() {}
 private:
-    IAudible(const IAudible&);
-    IAudible& operator=(const IAudible&);
+    IAudible(const IAudible& audible);
+    IAudible& operator=(const IAudible& other);
 };
-
 
 inline void* IAudible::_IHandle() { return reinterpret_cast<void*>(&IAudible::_IHandle); }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 inline IAudible::IAudible(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle())
 {

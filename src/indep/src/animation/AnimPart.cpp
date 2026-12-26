@@ -22,21 +22,13 @@ void CloseAnimPartSlotPool()
     AnimPartSlotPool = 0;
     AnimPartSlotPoolInitialized = false;
 }
-void* CAnimPart::operator new(std::size_t,const char*)
+void* CAnimPart::operator new(std::size_t size,const char* allocationName)
 {
     InitAnimPartSlotPool();
     return bOMalloc(AnimPartSlotPool);
 }
 void CAnimPart::operator delete(void* ptr) { bFree(AnimPartSlotPool,ptr); }
 
-// Whole PC0044AAD0..0044AB0A; named Purge source operation, also used by
-// CAnimPart destructor unwind tails00869A66/00869AD6. SDK Free receives64.
-
-
-
-
-// Whole PC0044AB10..0044AC26. Native zeroing precedes the SQTs null test;
-// preserve that order rather than inventing an allocation-failure shortcut.
 int CAnimPart::Init(CAnimSkeleton* skeleton)
 {
     Purge();

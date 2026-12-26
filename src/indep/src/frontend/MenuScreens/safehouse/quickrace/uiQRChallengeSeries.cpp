@@ -1,8 +1,9 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiQRChallengeSeries.hpp"
 #include <new>
-// Identical original CPP-local subtitle declaration, needed before the tutorial consumer header.
+
 class FEString;
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
+
 #include "../../../SubTitle.hpp"
 #include "../../common/FEAnyTutorialScreen.hpp"
 #include "../../../database/FEDatabase.hpp"
@@ -14,8 +15,8 @@ class FEString;
 #include "../../../../eaxsound/EAXSound.hpp"
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstdarg>
-int GetMikeMannBuild();char* GetLocalizedString(unsigned int);unsigned int FEngHashString(const char*,...);
-int FEngMapJoyParamToJoyport(int);
+int GetMikeMannBuild();char* GetLocalizedString(unsigned int string_label);unsigned int FEngHashString(const char* fmt,...);
+int FEngMapJoyParamToJoyport(int feng_param);
 extern const char* gTUTORIAL_MOVIE_TOLLBOOTH;
 #include "../../../RaceStarter.hpp"
 GRaceParameters* theChallengeRace=0;
@@ -54,20 +55,17 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-
 void ChallengeDatum::NotificationMessage(unsigned int msg,FEObject* pObj ,unsigned int param1 ,unsigned int param2 )
 {
-    if(msg==0x0C407210u) theChallengeRace=!IsLocked()?race:0;
+    if(msg==FE_KEY_BUTTON_PRESSED) theChallengeRace=!IsLocked()?race:0;
 }
-
 
 void UIQRChallengeSeries::ChooseTransmission()
 {
     eDialogFirstButtons first_button=first_dialog_button1;
     if (!FEDatabase->GetPlayerSettings(0)->Transmission) first_button=first_dialog_button2;
-    DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_confirmation,0x317D3005u,0x8CD532A0u,0x5F5E3886u,0x1A2826E1u,0x34DC1BCFu,first_button,0x6F5401D1u);
+    DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_confirmation,FE_KEY_COMMON_MANUAL,FE_KEY_COMMON_AUTO,FE_KEY_TRANSMISSION_MANUAL,FE_CAR_SELECT_TRANSMISSION,dialog_message_no,first_button,FE_KEY_COMMON_TRANSMISSION);
 }
-
 
 bool UIQRChallengeSeries::IsRaceValidForMike(GRaceParameters* parms)
 {
@@ -76,7 +74,6 @@ bool UIQRChallengeSeries::IsRaceValidForMike(GRaceParameters* parms)
     if(GetMikeMannBuild()==2) return bStrICmp(parms->GetEventID(),"19.8.15")==0 || bStrICmp(parms->GetEventID(),"19.8.45")==0;
     return true;
 }
-
 
 void UIQRChallengeSeries::Setup()
 {
@@ -91,49 +88,48 @@ void UIQRChallengeSeries::Setup()
             if(GRaceDatabase::Get().CheckRaceScoreFlags(hash,GRaceDatabase::kCompleted_ContextQuickRace)) GetDatumAt(GetNumDatum()-1)->SetChecked(true);
         }
     }
-    SetDescLabel(0x0790CE49u);SetInitialPosition(0);RefreshHeader();
+    SetDescLabel(FE_KEY_CHALLENGE_DESCRIPTION);SetInitialPosition(0);RefreshHeader();
 }
-
 
 void UIQRChallengeSeries::RefreshHeader()
 {
     ArrayScrollerMenu::RefreshHeader();if(!GetCurrentDatum()) return;
-    const char* package=GetPackageName();int number=GetCurrentDatumNum()+1;FEPrintf(package,0x5A856A34u,"%d",number);
-    package=GetPackageName();number=GetNumDatum();FEPrintf(package,0x2D4D22C8u,"%d",number);
+    const char* package=GetPackageName();int number=GetCurrentDatumNum()+1;FEPrintf(package,FE_REP_SHEET_CURRENT_ENTRY,"%d",number);
+    package=GetPackageName();number=GetNumDatum();FEPrintf(package,FE_REP_SHEET_ENTRY_TOTAL,"%d",number);
     GRaceParameters* race=static_cast<ChallengeDatum*>(GetCurrentDatum())->race;
     if(race && prev_race_hash==race->GetEventHash()) return;
-    prev_race_hash=race->GetEventHash();package=GetPackageName();float cash=race->GetCashValue();FEPrintf(package,0x0013C45Eu,"%.0f",static_cast<double>(cash));
-    const char* distUnits=GetLocalizedString(FEDatabase->GetGameplaySettings()->SpeedoUnits==1?0x8569A26Au:0x867DCFD9u);
+    prev_race_hash=race->GetEventHash();package=GetPackageName();float cash=race->GetCashValue();FEPrintf(package,FE_KEY_CASH,"%.0f",static_cast<double>(cash));
+    const char* distUnits=GetLocalizedString(FEDatabase->GetGameplaySettings()->SpeedoUnits==1?FE_KEY_HUD_KMS:FE_KEY_HUD_MILES);
     package=GetPackageName();int laps=race->GetNumLaps();double length=race->GetRaceLengthMeters()*static_cast<double>(0.0010000000474974513f);
-    FEPrintf(package,0x080C9DAAu,"%$0.1f %s - %d laps",length,distUnits,laps);
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0xBBF970CDu));
+    FEPrintf(package,FE_KEY_DISTANCE,"%$0.1f %s - %d laps",length,distUnits,laps);
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_EVENT_ID));
     unsigned int type=race->GetChallengeType(),hash;
-    if(type==0) { hash=0x65818EE8u;cFEng::Get()->QueuePackageMessage(0xB295482Eu,GetPackageName(),0); }
-    else { hash=FEDatabase->GetMilestoneIconHash(type,true);cFEng::Get()->QueuePackageMessage(0x0F7B54C7u,GetPackageName(),0); }
-    FEngSetTextureHash(FEngFindImage(GetPackageName(),0xA018DE49u),hash);
+    if(type==0) { hash=FE_KEY_CHALLENGE_DEFAULT_ICON;cFEng::Get()->QueuePackageMessage(FE_KEY_CHALLENGE_STANDARD,GetPackageName(),0); }
+    else { hash=FEDatabase->GetMilestoneIconHash(type,true);cFEng::Get()->QueuePackageMessage(FE_KEY_CHALLENGE_MILESTONE,GetPackageName(),0); }
+    FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_CHALLENGE_ICON),hash);
     float goal=race->GetChallengeGoal();type=race->GetChallengeType();
     bool timeFormat=FEDatabase->IsMilestoneTimeFormat(static_cast<int>(type));double formattedGoal=goal;
     if(timeFormat) formattedGoal*=static_cast<double>(0.01666666753590107f);
     char buf[32];bSNPrintf(buf,32,"%$0.0f",formattedGoal);
     package=GetPackageName();int id=race->GetLocalizationTag();hash=FEDatabase->GetChallengeDescHash(id);
-    const char* format=GetLocalizedString(hash);FEPrintf(package,0x7B230D64u,format,buf,buf);
+    const char* format=GetLocalizedString(hash);FEPrintf(package,FE_KEY_CHALLENGE_DETAIL,format,buf,buf);
     if(GetCurrentDatum()->IsLocked()) {
-        cFEng::Get()->QueuePackageMessage(0xC5DD9D68u,GetPackageName(),0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_SHOW_LOCK,GetPackageName(),0);
         int index=GetCurrentDatumNum()+1;int page=index/5;int mod=index%5;
         package=GetPackageName();
-        if(index>60) { format=GetLocalizedString(0xCED8931Eu);FEPrintf(package,0x68215623u,format,index-1); }
-        else if(mod==1||mod==2) { format=GetLocalizedString(0xCED8931Eu);FEPrintf(package,0x68215623u,format,page*5); }
-        else if(mod==3||mod==4) { format=GetLocalizedString(0xCED8931Du);FEPrintf(package,0x68215623u,format,page*5+1,page*5+2); }
-        else { format=GetLocalizedString(0xCED8931Du);FEPrintf(package,0x68215623u,format,page*5-2,page*5-1); }
-    } else cFEng::Get()->QueuePackageMessage(0x38091FA1u,GetPackageName(),0);
+        if(index>60) { format=GetLocalizedString(FE_TEXT_COMPLETE_PRIOR_CHALLENGE);FEPrintf(package,FE_KEY_CHALLENGE_UNLOCK,format,index-1); }
+        else if(mod==1||mod==2) { format=GetLocalizedString(FE_TEXT_COMPLETE_PRIOR_CHALLENGE);FEPrintf(package,FE_KEY_CHALLENGE_UNLOCK,format,page*5); }
+        else if(mod==3||mod==4) { format=GetLocalizedString(FE_TEXT_COMPLETE_EITHER_CHALLENGE);FEPrintf(package,FE_KEY_CHALLENGE_UNLOCK,format,page*5+1,page*5+2); }
+        else { format=GetLocalizedString(FE_TEXT_COMPLETE_EITHER_CHALLENGE);FEPrintf(package,FE_KEY_CHALLENGE_UNLOCK,format,page*5-2,page*5-1); }
+    } else cFEng::Get()->QueuePackageMessage(FE_KEY_HIDE_LOCK,GetPackageName(),0);
     for(int i=0;i<GetNumSlots();++i) {
         ChallengeDatum* datum=static_cast<ChallengeDatum*>(GetDatumAt(GetStartDatumNum()+i));
         unsigned int check_hash=FEngHashString("CHECK_%d",i+1);
         if(datum && datum->IsLocked()) {
-            FEngSetScript(GetPackageName(),check_hash,0x5079C8F8u,true);FEngSetTextureHash(FEngFindImage(GetPackageName(),check_hash),0x0018ED48u);
+            FEngSetScript(GetPackageName(),check_hash,FE_KEY_APPEAR,true);FEngSetTextureHash(FEngFindImage(GetPackageName(),check_hash),FE_KEY_LOCK);
         } else if(datum && datum->IsChecked()) {
-            FEngSetScript(GetPackageName(),check_hash,0x5079C8F8u,true);FEngSetTextureHash(FEngFindImage(GetPackageName(),check_hash),0x028FEADDu);
-        } else FEngSetScript(GetPackageName(),check_hash,0x0016A259u,true);
+            FEngSetScript(GetPackageName(),check_hash,FE_KEY_APPEAR,true);FEngSetTextureHash(FEngFindImage(GetPackageName(),check_hash),FE_KEY_CHECK);
+        } else FEngSetScript(GetPackageName(),check_hash,FE_KEY_HIDE,true);
     }
     TrackMapStreamer.Init(race,TrackMap,0,0);
 }
@@ -146,35 +142,34 @@ static __forceinline void StartChallengeRace(GRaceParameters* parameters)
     RaceStarter::StartRace();
 }
 
-
 void UIQRChallengeSeries::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     ArrayScrollerMenu::NotificationMessage(msg,obj,param1,param2);
     switch(msg) {
-    case 0xC98356BAu:TrackMapStreamer.UpdateAnimation();break;
-    case 0x0C407210u:
+    case FE_KEY_INPUT_NOTIFICATION:TrackMapStreamer.UpdateAnimation();break;
+    case FE_KEY_BUTTON_PRESSED:
         if(!theChallengeRace) { g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(7));return; }
-        DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,0x70E01038u,0x417B25E4u,0xD05FC3A3u,0x34DC1BCFu,0x34DC1BCFu,first_dialog_button2,0x77CF03C5u);return;
-    case 0x1A2826E1u:
+        DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,dialog_message_yes,dialog_message_no,dialog_message_no,first_dialog_button2,FE_TEXT_CONFIRM_LAUNCH_EVENT);return;
+    case FE_CAR_SELECT_TRANSMISSION:
         FEDatabase->GetPlayerSettings(0)->Transmission = 0;
         StartChallengeRace(theChallengeRace);
         return;
-    case 0x5F5E3886u:
+    case FE_KEY_TRANSMISSION_MANUAL:
         FEDatabase->GetPlayerSettings(0)->Transmission = 1;
         StartChallengeRace(theChallengeRace);
         return;
-    case 0xD05FC3A3u: {
+    case dialog_message_yes: {
         int joyPort=FEngMapJoyParamToJoyport(param1);FEDatabase->SetPlayersJoystickPort(0,static_cast<signed char>(joyPort));
         if(FEDatabase->GetPlayerSettings(0)->TransmissionPromptOn) { ChooseTransmission();return; }
         StartChallengeRace(theChallengeRace);
         return;
     }
-    case 0x911AB364u:cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false);return;
-    case 0xC3960EB9u:FEngSetScript(GetPackageName(),0x99344537u,0x001744B3u,true);return;
-    case 0xC519BFC3u: {
+    case FE_KEY_PAD_BACK:cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false);return;
+    case FE_KEY_MOVIE_PLAYBACK_FINISHED:FEngSetScript(GetPackageName(),FE_KEY_MOVIE_FINISHED_SCRIPT,FE_KEY_INIT,true);return;
+    case FE_MSG_PAD_BUTTON4: {
         GRaceParameters* race=static_cast<ChallengeDatum*>(GetCurrentDatum())->race;
         if(race->GetChallengeType()==0) {
-            FEngSetScript(GetPackageName(),0x99344537u,0x0016A259u,true);
+            FEngSetScript(GetPackageName(),FE_KEY_MOVIE_FINISHED_SCRIPT,FE_KEY_HIDE,true);
             const char* package=GetPackageName();const char* movie=gTUTORIAL_MOVIE_TOLLBOOTH;FEAnyTutorialScreen::LaunchMovie(movie,package);
         }
         break;
@@ -183,11 +178,10 @@ void UIQRChallengeSeries::NotificationMessage(unsigned int msg,FEObject* obj,uns
     }
 }
 
-
 eMenuSoundTriggers UIQRChallengeSeries::NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe)
 {
     ArrayScrollerMenu::NotifySoundMessage(msg,maybe);
-    return msg==0x480C9A58u?static_cast<eMenuSoundTriggers>(5):maybe;
+    return msg==FE_MSG_DISMISS_DIALOG?static_cast<eMenuSoundTriggers>(5):maybe;
 }
 
 #include "../../../../feng/FEMultiImage.h"
@@ -213,7 +207,7 @@ UIQRChallengeSeries::~UIQRChallengeSeries()
 void UIQRChallengeSeries::AddRace(GRaceParameters* race)
 {
     unsigned int type=race->GetChallengeType();
-    unsigned int hash=type==0?0x65818EE8u:FEDatabase->GetMilestoneIconHash(type,true);
+    unsigned int hash=type==0?FE_KEY_CHALLENGE_DEFAULT_ICON:FEDatabase->GetMilestoneIconHash(type,true);
     ChallengeDatum* datum = ::new ("ChallengeDatum", 0) ChallengeDatum(hash,
         FEDatabase->GetChallengeHeaderHash(race->GetLocalizationTag()), race);
     AddDatum(datum);

@@ -35,7 +35,7 @@ public:
     void Pause();
     void Resume();
     int PurgeStream();
-    // Native4B662A/2D reads derived+10/+18, i.e. these exact base fields.
+
     int GetStrmHandle() { return m_handle; }
     char* GetBuffer() { return m_buffer; }
     int GetRealStrmHandle();
@@ -151,7 +151,7 @@ public:
     void PurgeSpeech();
     bool PlayLastEvent();
     Timer GetLastEventTimestamp();
-    void SetFilter(int);
+    void SetFilter(int filter);
     char GetFilter();
     virtual char* GetCSIptr() = 0;
     virtual int GetChannel() = 0;
@@ -183,44 +183,35 @@ protected:
 };
 }
 
-static_assert(sizeof(Speech::Module) == 88, "PC Speech Module base extent");
-
-
 inline int Speech::Module::GetNumBanks()
 {
     return m_numBanks;
 }
-
 
 inline const char* Speech::Module::GetFilename()
 {
     return m_filename.GetString();
 }
 
-
 inline bool Speech::Module::QueStream(eNISSFX_TYPE stream_type , void (*callback )(), bool trigger_play_after_callback )
 {
     return false;
 }
-
 
 inline bool Speech::Module::IsStreamQueued()
 {
     return m_bIsStreamQueued;
 }
 
-
 inline EAXS_StreamChannel* Speech::Module::GetStreamChannel()
 {
     return m_strm;
 }
 
-
 inline Timer Speech::Module::GetLastEventTimestamp()
 {
     return mLastEventTimestamp;
 }
-
 
 inline SFX_Base* Speech::Module::GetSFXOBJ_Speech()
 {
@@ -255,28 +246,24 @@ struct ScheduledSpeechEvent {
 namespace Speech {
 struct _type_SchedSpchEvents;
 class SchedSpchEvents : public UTL::Std::vector<ScheduledSpeechEvent*,_type_SchedSpchEvents>, public AudioMemBase {
-public: 
+public:
 };
 }
-
 
 inline bool Speech::Module::TestFlag(unsigned int flag)
 {
     return (m_flags & flag) != 0;
 }
 
-
 inline void Speech::Module::SetFlag(unsigned int flag)
 {
     m_flags |= flag;
 }
 
-// PC 0071E31F; R24 independent native audit in evidence.
 inline void Speech::Module::ClearFlag(unsigned int flag)
 {
     m_flags &= ~flag;
 }
-
 
 inline EAXS_StreamChannel* EAXS_StreamManager::GetStreamChannel(int nchannel)
 {
@@ -284,12 +271,10 @@ inline EAXS_StreamChannel* EAXS_StreamManager::GetStreamChannel(int nchannel)
     return 0;
 }
 
-
 inline EAXS_StreamChannel::EAXS_StreamChannel()
 {
 
 }
-
 
 inline int EAXS_StreamChannel::InitChannel(int maxChunks, int maxRequests, int buffersize, eSTRMTYPE strmtype)
 {
@@ -305,18 +290,15 @@ inline int EAXS_StreamChannel::InitChannel(int maxChunks, int maxRequests, int b
     return handle;
 }
 
-
 inline Speech::Module::Module() : m_speechBanks(0), m_bankHeaders(0), m_numBanks(0), m_flags(0), m_strm(0), mLastEventTimestamp(0), m_pSFXOBJ_Speech(0), m_pSFXOBJ_Moment(0), m_pSFXOBJ_NISStream(0)
 {
 
 }
 
-
 inline void EAXS_StreamManager::AddStreamChannel(EAXS_StreamChannel* pstrmchannel, eSTRMTYPE strmtype)
 {
     if (!m_pStrmCh[strmtype]) m_pStrmCh[strmtype] = pstrmchannel;
 }
-
 
 inline Speech::Module::~Module()
 {

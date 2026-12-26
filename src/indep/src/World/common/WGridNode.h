@@ -1,6 +1,6 @@
 #pragma once
 #include "../../../libs/support/utility/UStandard.h"
-// Original resource layout is20bytes; historical list ABI remains pending.
+
 typedef unsigned int WGridNodeElemTag;
 enum WGridNode_ElemType
 {
@@ -47,7 +47,7 @@ public:
     { return reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this+1)+fElemOffsets[type]); }
     unsigned int GetElemType(unsigned int index,WGridNode_ElemType type) const
     { return GetElemTypePtr(type)[index]; }
-    unsigned int GetDynamicElemTypeCount(WGridNode_ElemType) const;
+    unsigned int GetDynamicElemTypeCount(WGridNode_ElemType wGridNode_ElemType) const;
     class iterator
     {
     public:

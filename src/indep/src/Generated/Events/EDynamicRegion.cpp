@@ -21,11 +21,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F9F30.
 class EDynamicRegion : public Event
 {
 public:
-    // Original nested type record 0x011F9F24.
+
     struct StaticData : public Event::StaticData
     {
         int fOn;
@@ -41,7 +40,6 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 00621720; PC world-to-track coordinates and original continuation search.
 #pragma optimize("w", on)
 EDynamicRegion::~EDynamicRegion()
 {
@@ -54,7 +52,6 @@ EDynamicRegion::~EDynamicRegion()
 }
 #pragma optimize("", on)
 
-// PC 0x006216A0; PS2 procedure 0x011F9F60.
 EDynamicRegion::EDynamicRegion(int pOn, UMath::Vector4 pPosition, UMath::Vector4 pVector, UMath::Vector4 pVelocity, unsigned int phSimable)
     : Event(64),
       fOn(pOn),
@@ -65,18 +62,15 @@ EDynamicRegion::EDynamicRegion(int pOn, UMath::Vector4 pPosition, UMath::Vector4
 {
 }
 
-// PC 0x006217C0; PS2 procedure 0x011FA314.
 const char* EDynamicRegion::GetEventName() const
 {
     return "EDynamicRegion";
 }
 
-// PC 0x006217D0; PS2 procedure 0x011FA4A0.
-void EDynamicRegion_ResolveEvent_Callback(void* data , const UGroup* context )
+void EDynamicRegion_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062BDA0; PS2 procedure 0x011FA38C.
 void EDynamicRegion_MakeEvent_Callback(const void* staticData)
 {
     const EDynamicRegion::StaticData* data = static_cast<const EDynamicRegion::StaticData*>(staticData);
@@ -86,7 +80,6 @@ void EDynamicRegion_MakeEvent_Callback(const void* staticData)
         ::new (memory) EDynamicRegion(data->fOn, gEventDynamicData.fPosition, gEventDynamicData.fVector, gEventDynamicData.fVelocity, gEventDynamicData.fhSimable);
 }
 
-// PC 0x0062BE40; PS2 procedure 0x011FA404.
 int EDynamicRegion_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 1)

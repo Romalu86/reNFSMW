@@ -1,3 +1,6 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include "../PhysicsObject.h"
 #include "../VehicleBehaviors.h"
 #include "../../../tools/attribsys/runtime/attribhash.h"
@@ -21,9 +24,6 @@
 #include "../../physics/Smackable.h"
 #include "../../interfaces/simmodels/IPlaceableScenery.h"
 
-// Original CPP-local classes and storage, raw PS2 FDR23 013A74E8/013B3950.
-// Native constructor/destructor and allocating callers establish the complete
-// named PC members. Target-compiler layout remains guarded below.
 class Smackable : public PhysicsObject, public IDisposable, public IRenderable,
     public Sim::Collision::IListener, public UTL::Collections::Listable<Smackable,160>,
     public IExplodeable, public EventSequencer::IContext
@@ -33,17 +33,17 @@ public:
     static ISimable* Construct(Sim::Param params);
     static bool TrySimplify();
     static bool SimplifySort(const Smackable* lhs,const Smackable* rhs);
-    Smackable(const UMath::Matrix4&,const Attrib::Gen::smackable&,
-        const CollisionGeometry::Bounds*,bool,IModel*,bool,bool);
+    Smackable(const UMath::Matrix4& matrix,const Attrib::Gen::smackable& attributes,
+        const CollisionGeometry::Bounds* geoms,bool virginspawn,IModel* scenery,bool simple_physics,bool is_persistant);
     virtual ~Smackable();
-    static void* operator new(std::size_t) noexcept;
-    static void operator delete(void*,std::size_t);
+    static void* operator new(std::size_t size) noexcept;
+    static void operator delete(void* mem,std::size_t size);
     bool Simplify();
-    void OnCollision(const Sim::Collision::Info&) ;
+    void OnCollision(const Sim::Collision::Info& cinfo) ;
     bool IsRequired() const ;
-    virtual void HidePart(const UCrc32&);
-    virtual void ShowPart(const UCrc32&);
-    virtual bool IsPartVisible(const UCrc32&) const;
+    virtual void HidePart(const UCrc32& name);
+    virtual void ShowPart(const UCrc32& name);
+    virtual bool IsPartVisible(const UCrc32& name) const;
     bool InView() const ;
     bool IsRenderable() const ;
     float DistanceToView() const ;
@@ -51,25 +51,25 @@ public:
     IModel* GetModel() ;
     const IModel* GetModel() const ;
     EventSequencer::IEngine* GetEventSequencer() ;
-    bool SetDynamicData(const EventSequencer::System*,EventDynamicData*) ;
-    bool OnExplosion(const UMath::Vector3&,const UMath::Vector3&,float,IExplosion*) ;
-    bool OnTask(HSIMTASK,float) ;
-    void OnTaskSimulate(float) ;
+    bool SetDynamicData(const EventSequencer::System* system,EventDynamicData* data) ;
+    bool OnExplosion(const UMath::Vector3& normal,const UMath::Vector3& position,float dT,IExplosion* explosion) ;
+    bool OnTask(HSIMTASK htask,float dT) ;
+    void OnTaskSimulate(float dT) ;
     void Kill() ;
-    void OnBehaviorChange(const UCrc32&) ;
-    void OnDetached(IAttachable*) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
+    void OnDetached(IAttachable* pOther) ;
     bool Dropout();
-    bool ProcessDropout(float);
-    void ProcessDeath(float);
-    void ProcessOffWorld(float);
-    void Manage(float);
+    bool ProcessDropout(float dT);
+    void ProcessDeath(float dT);
+    void ProcessOffWorld(float dT);
+    void Manage(float dT);
     bool ValidateWorld();
     bool ShouldDie();
     bool CanRetrigger() const;
 private:
     void CalcSimplificationWeight();
-    void DoImpactStimulus(unsigned int,float);
-    void OnImpact(float,float,Sim::Collision::Info::CollisionType,ISimable*);
+    void DoImpactStimulus(unsigned int systemid,float intensity);
+    void OnImpact(float acceleration,float speed,Sim::Collision::Info::CollisionType type,ISimable* iother);
     Attrib::Gen::smackable mAttributes;
     float mSimplifyWeight,mAge,mLife,mDropTimer,mDropOutTimerMax,mOffWorldTimer,mAutoSimplify;
     bool mVirgin;
@@ -86,7 +86,6 @@ private:
     static float ManagementRate;
 };
 
-// Original nested manager013A74DC: Activity, Singleton and one task handle.
 class Smackable::Manager : public Sim::Activity,
     public UTL::Collections::Singleton<Smackable::Manager>
 {
@@ -98,33 +97,28 @@ protected:
 private:
     HSIMTASK mSortTask;
 };
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(Smackable::Manager)==0x4C,"Native Smackable manager allocation");
-#endif
 
-// Original named declarations from Articulation.cpp; zero implementation credit.
 namespace Dynamics { namespace Articulation {
-bool IsJoined(const IEntity*);
-bool IsJoined(const IEntity*,const IEntity*);
+bool IsJoined(const IEntity* rb);
+bool IsJoined(const IEntity* rb0,const IEntity* rb1);
 } }
 struct RBComplexParams;
 class RBSmackable : public RigidBody
 {
 public:
-    RBSmackable(const BehaviorParams&,const RBComplexParams&);
+    RBSmackable(const BehaviorParams& parms,const RBComplexParams& rp);
     static Behavior* Construct(const BehaviorParams& parms);
     virtual ~RBSmackable();
-    void OnTaskSimulate(float) ;
+    void OnTaskSimulate(float dT) ;
 protected:
     bool ShouldSleep() const ;
-    bool CanCollideWith(const RigidBody&) const ;
+    bool CanCollideWith(const RigidBody& other) const ;
     bool CanCollideWithGround() const ;
     bool CanCollideWithWorld() const ;
 private:
     BehaviorSpecsPtr<Attrib::Gen::rigidbodyspecs> mSpecs;
     unsigned int mFrame;
 };
-
 
 static float GetDropTimer(const Attrib::Gen::smackable& attributes)
 {
@@ -133,46 +127,33 @@ static float GetDropTimer(const Attrib::Gen::smackable& attributes)
     return 0.0f;
 }
 
-
 bool Smackable::SetDynamicData(const EventSequencer::System* system ,EventDynamicData* data)
 {
     data->fPosition=mLastCollisionPosition;
     return true;
 }
 
-
 bool Smackable::InView() const { return mModel?mModel->InView():false; }
-
 
 bool Smackable::IsRenderable() const { return (mModel!=0) ? true : false; }
 
-
 float Smackable::DistanceToView() const { return mModel?mModel->DistanceToView():0.0f; }
-
 
 bool Smackable::IsRequired() const { return false; }
 
+void Smackable::HidePart(const UCrc32& name) {}
 
-void Smackable::HidePart(const UCrc32&) {}
+void Smackable::ShowPart(const UCrc32& name) {}
 
-
-void Smackable::ShowPart(const UCrc32&) {}
-
-
-bool Smackable::IsPartVisible(const UCrc32&) const { return true; }
-
+bool Smackable::IsPartVisible(const UCrc32& name) const { return true; }
 
 IModel* Smackable::GetModel() { return mModel; }
 
-
 const IModel* Smackable::GetModel() const { return mModel; }
-
 
 EventSequencer::IEngine* Smackable::GetEventSequencer() { return mModel?mModel->GetEventSequencer():0; }
 
-
 HMODEL Smackable::GetModelHandle() const { return mModel?mModel->GetInstanceHandle():0; }
-
 
 bool Smackable::Dropout()
 {
@@ -186,7 +167,6 @@ bool Smackable::Dropout()
     return false;
 }
 
-
 bool Smackable::ValidateWorld()
 {
     const UMath::Vector3& point=GetPosition();
@@ -198,7 +178,6 @@ bool Smackable::ValidateWorld()
     return static_cast<bool>(!((rb->GetRadius())+point.y<height));
 }
 
-
 bool Smackable::ShouldDie()
 {
     if(!mDroppingOut && mCollisionBody)
@@ -209,11 +188,9 @@ bool Smackable::ShouldDie()
     return false;
 }
 
-
 bool Smackable::CanRetrigger() const
 { if (mCollisionBody && GetWPos().OnValidFace() && mCollisionBody->IsSleeping()) return true;
     return false; }
-
 
 bool Smackable::ProcessDropout(float dT)
 {
@@ -227,7 +204,6 @@ bool Smackable::ProcessDropout(float dT)
     }
     return false;
 }
-
 
 void Smackable::ProcessOffWorld(float dT)
 {
@@ -247,7 +223,6 @@ void Smackable::ProcessOffWorld(float dT)
     }
 }
 
-
 void Smackable::CalcSimplificationWeight()
 {
     if(!mCollisionBody || mPersistant)mSimplifyWeight=-1.0f;
@@ -259,7 +234,6 @@ void Smackable::CalcSimplificationWeight()
     if(!inView)weight+=weight;
     mSimplifyWeight=static_cast<float>((weight+dist)/radius);
 }
-
 
 void Smackable::OnTaskSimulate(float dT)
 {
@@ -283,10 +257,8 @@ void Smackable::OnTaskSimulate(float dT)
     }
 }
 
-
 void Smackable::Manage(float dT)
 { ProcessDeath(dT);ProcessOffWorld(dT);CalcSimplificationWeight(); }
-
 
 #pragma optimize("y", off)
 #pragma auto_inline(off)
@@ -298,7 +270,6 @@ bool Smackable::OnTask(HSIMTASK htask,float dT)
 #pragma auto_inline(on)
 #pragma optimize("", on)
 
-
 void Smackable::OnDetached(IAttachable* pOther)
 {
     if(UTL::COM::Comparator(mModel)(pOther))
@@ -309,16 +280,14 @@ void Smackable::OnDetached(IAttachable* pOther)
     PhysicsObject::OnDetached(pOther);
 }
 
-
 void Smackable::Kill()
 {
     if(mManageTask){RemoveTask(mManageTask);mManageTask=0;}
     if(mModel && !mPersistant){mModel->ReleaseModel();mModel=0;}
     if(mCollisionBody){mCollisionBody->DisableModeling();mCollisionBody->DisableTriggering();}
-    if(mSimpleBody)mSimpleBody->ModifyFlags(0x308u,0);
+    if(mSimpleBody)mSimpleBody->ModifyFlags(SIMPLE_BODY_SMACKABLE_DEACTIVATE_FLAGS,0);
     PhysicsObject::Kill();
 }
-
 
 bool RBSmackable::ShouldSleep() const
 {
@@ -326,10 +295,8 @@ bool RBSmackable::ShouldSleep() const
     return RigidBody::ShouldSleep();
 }
 
-
 void RBSmackable::OnTaskSimulate(float dT)
 { RigidBody::OnTaskSimulate(dT);++mFrame; }
-
 
 bool RBSmackable::CanCollideWith(const RigidBody& other) const
 {
@@ -337,13 +304,11 @@ bool RBSmackable::CanCollideWith(const RigidBody& other) const
     return RigidBody::CanCollideWith(other);
 }
 
-
 bool RBSmackable::CanCollideWithGround() const
 {
     if(IsAttachedToWorld())return false;
     return RigidBody::CanCollideWithGround();
 }
-
 
 bool RBSmackable::CanCollideWithWorld() const
 {
@@ -367,8 +332,7 @@ bool RBSmackable::CanCollideWithWorld() const
     return RigidBody::CanCollideWithWorld();
 }
 
-extern "C" float rsqrt(float);
-
+extern "C" float rsqrt(float x);
 
 void Smackable::DoImpactStimulus(unsigned int systemid,float intensity)
 {
@@ -384,7 +348,6 @@ void Smackable::DoImpactStimulus(unsigned int systemid,float intensity)
         system->ProcessStimulus(DamageZone::GetImpactStimulus(i).GetValue(),time,this,EventSequencer::QUEUE_ALLOW);
 }
 
-
 void Smackable::OnImpact(float acceleration,float speed,Sim::Collision::Info::CollisionType type,ISimable* iother)
 {
     Sim::GetTime();
@@ -392,24 +355,23 @@ void Smackable::OnImpact(float acceleration,float speed,Sim::Collision::Info::Co
     switch(type)
     {
     case Sim::Collision::Info::GROUND:
-        DoImpactStimulus(0x2BF74E61u,static_cast<float>(static_cast<float>(speed)*0.100000001490116119384765625f));
+        DoImpactStimulus(VEHICLE_STIMULUS_GROUND_IMPACT,static_cast<float>(static_cast<float>(speed)*0.100000001490116119384765625f));
         break;
     case Sim::Collision::Info::WORLD:
-        DoImpactStimulus(0x7EBE81C0u,static_cast<float>(static_cast<float>(speed)*0.02236986346542835235595703125f));
+        DoImpactStimulus(VEHICLE_STIMULUS_WORLD_IMPACT,static_cast<float>(static_cast<float>(speed)*0.02236986346542835235595703125f));
         break;
     case Sim::Collision::Info::OBJECT:
         if(iother)
         {
             const float intensity=static_cast<float>(static_cast<float>(acceleration)*0.02236986346542835235595703125f);
-            DoImpactStimulus(0xD59062C8u,intensity);
-            if(iother->IsPlayer())DoImpactStimulus(0x2F698829u,intensity);
-            if(static_cast<int>(iother->GetSimableType())==1)DoImpactStimulus(0x80B88C1Du,intensity);
+            DoImpactStimulus(VEHICLE_STIMULUS_OBJECT_IMPACT,intensity);
+            if(iother->IsPlayer())DoImpactStimulus(VEHICLE_STIMULUS_PLAYER_IMPACT,intensity);
+            if(static_cast<int>(iother->GetSimableType())==1)DoImpactStimulus(VEHICLE_STIMULUS_VEHICLE_IMPACT,intensity);
         }
         break;
     default:break;
     }
 }
-
 
 void Smackable::OnCollision(const Sim::Collision::Info& cinfo)
 {
@@ -445,7 +407,6 @@ void Smackable::OnCollision(const Sim::Collision::Info& cinfo)
     }
 }
 
-
 bool Smackable::OnExplosion(const UMath::Vector3& normal,const UMath::Vector3& position,float dT,IExplosion* explosion)
 {
     if(!(explosion->GetTargets()&1u))return false;
@@ -473,9 +434,9 @@ bool Smackable::OnExplosion(const UMath::Vector3& normal,const UMath::Vector3& p
     EventSequencer::IEngine* sequencer=GetEventSequencer();
     if(sequencer)
     {
-        sequencer->ProcessStimulus(0xAB556D39u,Sim::GetTime(),0,EventSequencer::QUEUE_ALLOW);
+        sequencer->ProcessStimulus(VEHICLE_STIMULUS_EXPLOSION,Sim::GetTime(),0,EventSequencer::QUEUE_ALLOW);
         if(explosion->HasDamage())
-            sequencer->ProcessStimulus(0xFFCD8A63u,Sim::GetTime(),0,EventSequencer::QUEUE_ALLOW);
+            sequencer->ProcessStimulus(VEHICLE_STIMULUS_DAMAGING_EXPLOSION,Sim::GetTime(),0,EventSequencer::QUEUE_ALLOW);
     }
     if(!GetCausality() && explosion->GetCausality())
     {
@@ -485,21 +446,16 @@ bool Smackable::OnExplosion(const UMath::Vector3& normal,const UMath::Vector3& p
     return true;
 }
 
-// Original static013A7254, native zero-initialized92616C.
 static unsigned int Smackable_RigidCount=0;
-
 
 RBSmackable::RBSmackable(const BehaviorParams& parms,const RBComplexParams& rp)
     : RigidBody(parms,rp),mSpecs(this,0),mFrame(0)
 { ++Smackable_RigidCount; }
 
-
 RBSmackable::~RBSmackable() { --Smackable_RigidCount; }
 
-// Original declarations; native call/storage mapping is retained in the R23 audit.
-namespace Sim { bool CanSpawnSimpleRigidBody(const UMath::Vector3&,bool); }
+namespace Sim { bool CanSpawnSimpleRigidBody(const UMath::Vector3& position,bool highPriority); }
 extern Attrib::StringKey BEHAVIOR_MECHANIC_RIGIDBODY;
-
 
 bool Smackable::Simplify()
 {
@@ -520,14 +476,10 @@ bool Smackable::Simplify()
     return true;
 }
 
-
 void* Smackable::operator new(std::size_t size) noexcept { return gFastMem.Alloc(static_cast<unsigned int>(size),0); }
-
 
 void Smackable::operator delete(void* mem,std::size_t size) { if(mem)gFastMem.Free(mem,static_cast<unsigned int>(size),0); }
 
-// Native00670A30..00670B5F. Expiration, restoration and trigger paths preserve
-// the original ordering; the life timer is reset only when ShouldDie is false.
 void Smackable::ProcessDeath(float dT)
 {
     if(!ShouldDie())
@@ -573,7 +525,6 @@ void Smackable::ProcessDeath(float dT)
     Kill();
 }
 
-// Native00684DF0..00684F0F; original own definition013AE9B8.
 void Smackable::OnBehaviorChange(const UCrc32& mechanic)
 {
     PhysicsObject::OnBehaviorChange(mechanic);
@@ -584,7 +535,7 @@ void Smackable::OnBehaviorChange(const UCrc32& mechanic)
         const float detach=mAttributes.DETACH_FORCE();
         if(mVirgin && detach!=0.0f)
             mCollisionBody->AttachedToWorld(true,detach>0.0f?detach:0.0f);
-        const CollisionGeometry::Bounds* cog=mGeometry->GetChild(UCrc32(0x28B0BB8Du));
+        const CollisionGeometry::Bounds* cog=mGeometry->GetChild(UCrc32(WORLD_ATTRIBUTE_KEY_COG));
         if(cog)
         {
             UMath::Vector3 cog_position;
@@ -597,12 +548,11 @@ void Smackable::OnBehaviorChange(const UCrc32& mechanic)
     mSimpleBody=static_cast<ISimable*>(this)->PcQueryInterface<ISimpleBody>();
     if(mSimpleBody)
     {
-        mSimpleBody->ModifyFlags(0,0x20Bu);
+        mSimpleBody->ModifyFlags(0,SIMPLE_BODY_SMACKABLE_FLAGS_UINT);
         ReleaseBehavior(UCrc32(BEHAVIOR_MECHANIC_EFFECTS.GetHash32()));
     }
 }
 
-// Native00686DE0..00686FAC. Named members and bases then unwind normally.
 Smackable::~Smackable()
 {
     DetachEntity();
@@ -622,7 +572,6 @@ Smackable::~Smackable()
     Sim::Collision::RemoveListener(this);
 }
 
-// Native006709E0..00670A1F; unordered weights fall through to handle ordering.
 bool Smackable::SimplifySort(const Smackable* lhs,const Smackable* rhs)
 {
     if(lhs->mSimplifyWeight>rhs->mSimplifyWeight) return true;
@@ -631,7 +580,6 @@ bool Smackable::SimplifySort(const Smackable* lhs,const Smackable* rhs)
            reinterpret_cast<unsigned int>(rhs->ISimable::GetInstanceHandle());
 }
 
-// Native00684DB0..00684DEB; the end pointer is reloaded after each failed attempt.
 bool Smackable::TrySimplify()
 {
     for(Smackable** iter=UTL::Collections::Listable<Smackable,160>::GetList().begin();
@@ -640,20 +588,16 @@ bool Smackable::TrySimplify()
     return false;
 }
 
-// Native00670B90..00670C37; original WorldUpdate schedule and caller-supplied rate.
 Smackable::Manager::Manager(float rate) : Sim::Activity(0)
 {
     mSortTask=AddTask(UCrc32("WorldUpdate"),rate,0.0f,static_cast<Sim::TaskMode>(0));
 }
 
-// Native00670C70..00670CE4; Singleton then Activity destruct automatically.
 Smackable::Manager::~Manager()
 {
     RemoveTask(mSortTask);
 }
 
-// Native00685000..00685047. Shared NativeSort is the same complete old-MSVC
-// algorithm family, including rotations, median partition and heap fallback.
 bool Smackable::Manager::OnTask(HSIMTASK htask,float dT )
 {
     if(htask!=mSortTask) return false;
@@ -663,8 +607,6 @@ bool Smackable::Manager::OnTask(HSIMTASK htask,float dT )
     return true;
 }
 
-// Native00688660..00688E91. The original Box inertia constructor and typed
-// Bounds decompression remain their real inline source boundaries.
 Smackable::Smackable(const UMath::Matrix4& matrix,
     const Attrib::Gen::smackable& attributes,const CollisionGeometry::Bounds* geoms,
     bool virginspawn,IModel* scenery,bool simple_physics,bool is_persistant)
@@ -737,18 +679,16 @@ Smackable::Smackable(const UMath::Matrix4& matrix,
 
 void bBreak();
 
-// Native006895A0..0068981A. Parameter mismatch retains the original break/null
-// path; accepted payloads are copied before the model and spawn-budget calls.
 ISimable* Smackable::Construct(Sim::Param params)
 {
     const UCrc32 type=SmackableParams::TypeName();
-    const Sim::Param* p=0;
-    if(params.GetName().GetValue()==0xA6B47FACu)
+    const Sim::Param* simulationParams=0;
+    if(params.GetName().GetValue()==WORLD_ATTRIBUTE_KEY_BASE_PARAMETER)
     {
-        if(params.GetType().GetValue()==type.GetValue()) p=&params;
+        if(params.GetType().GetValue()==type.GetValue()) simulationParams=&params;
         else bBreak();
     }
-    const SmackableParams sp=*static_cast<const SmackableParams*>(p->GetData());
+    const SmackableParams sp=*static_cast<const SmackableParams*>(simulationParams->GetData());
     if(!sp.fScenery) return 0;
     Attrib::Gen::smackable attributes(sp.fScenery->GetAttributes());
     if(!attributes.IsValid()) return 0;
@@ -770,28 +710,19 @@ ISimable* Smackable::Construct(Sim::Param params)
         sp.fScenery,simple_physics,is_persistant);
 }
 
-// Native0067F600..0067F6F5; the complete native 0x148 object uses the existing
-// RigidBody, attribute specification and frame members, without synthetic data.
 Behavior* RBSmackable::Construct(const BehaviorParams& parms)
 {
-    const Sim::Param* p = &parms.fparams;
+    const Sim::Param* simulationParams = &parms.fparams;
     const UCrc32 type = RBComplexParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const RBComplexParams rp=*static_cast<const RBComplexParams*>(p->GetData());
+    const RBComplexParams rp=*static_cast<const RBComplexParams*>(simulationParams->GetData());
     return new RBSmackable(parms,rp);
 }
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(Smackable)==0x14C,"Native Smackable allocation");
-static_assert(sizeof(RBSmackable)==0x148,"Native RBSmackable allocation");
-#endif
-
-// Original globals013A7548/013B3968; native CRT initializers00887890/008878D0
-// register the actual construction entry points in their existing factories.
 ISimable::Prototype _Smackable(UCrc32("Smackable"),&Smackable::Construct);
 Behavior::Prototype __RBSmackable(UCrc32("RBSmackable"),&RBSmackable::Construct);

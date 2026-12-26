@@ -1,6 +1,4 @@
 #pragma once
-// Original template names and own scopes; float PC implementations are the behavior evidence.
-
 
 template <typename T>
 inline T smooth(T curr, T target, T delta)
@@ -9,7 +7,6 @@ inline T smooth(T curr, T target, T delta)
     if (target < curr - delta) return curr - delta;
     return target;
 }
-
 
 template <typename T>
 inline T smooth(T curr, T target, T deltaUp, T deltaDown)

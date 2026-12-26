@@ -1,16 +1,13 @@
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Resources.hpp"
 #include "../../../indep/src/ecstasy/Ecstasy.hpp"
 
-// Original source owner is the PS2 debug path; these are the PC x86 behaviors.
-// PC 006BE430..006BE436. PS2 FixPlatInfo__19eSolidPlatInterface.
 int eSolidPlatInterface::FixPlatInfo() { return 1; }
 
-// Whole native006BE580..006BE583: RET4, with no writes or callee effects.
-void eSolidPlatInterface::ApplyDamagePlat(eDamageInfo*) {}
+void eSolidPlatInterface::ApplyDamagePlat(eDamageInfo* damageInfo) {}
 
-// PC 006BE570..006BE573. PS2 SetSmoothVertex__19eSolidPlatInterfaceUifff.
-void eSolidPlatInterface::SetSmoothVertex(unsigned int,float,float,float) {}
+void eSolidPlatInterface::SetSmoothVertex(unsigned int vertex_offset,float nx,float ny,float nz) {}
 
-// PC 006BE460..006BE483. PS2 eLoadSolidListPlatChunks__FP6bChunk.
 int eLoadSolidListPlatChunks(bChunk* chunk)
 {
     const unsigned int size=chunk->Size;
@@ -21,7 +18,6 @@ int eLoadSolidListPlatChunks(bChunk* chunk)
     return 1;
 }
 
-// PC 006BE490..006BE4B3. PS2 eUnloadSolidListPlatChunks__FP6bChunk.
 int eUnloadSolidListPlatChunks(bChunk* chunk)
 {
     const unsigned int size=chunk->Size;
@@ -31,7 +27,6 @@ int eUnloadSolidListPlatChunks(bChunk* chunk)
         child=reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(child+1)+child->Size);
     return 1;
 }
-
 
 #include "../../../pc/src/ecstasy/GraphicsSubmission.hpp"
 #include "../../../pc/src/ecstasy/GraphicsEffect.hpp"
@@ -45,8 +40,7 @@ typedef std::pair<const unsigned int,Attrib::Gen::lightmaterials> GeometryMateri
 typedef UTL::Std::NativeTree<unsigned int,GeometryMaterialValue,
     UTL::Std::PairTreeKey<unsigned int,Attrib::Gen::lightmaterials>,
     std::less<unsigned int>,UTL::Std::StlAllocator<GeometryMaterialValue> > GeometryMaterialMap;
-static_assert(sizeof(GeometryMaterialValue)==24 && sizeof(GeometryMaterialMap)==12,
-              "Solid material cache records");
+
 static GeometryMaterialMap geometryMaterials;
 static bool geometryBufferSharingEnabled;
 
@@ -78,13 +72,13 @@ int eSolidPlatInterface::LoaderPlatChunks(bChunk* chunk)
     {
         switch (part->GetID())
         {
-        case 0x134900:
+        case CHUNK_SOLID_PLATFORM_INFO:
             platform=reinterpret_cast<eSolidPlatInfo*>(part->GetAlignedData(16));
             GetGeometryIndexData(platform).UploadState=0;
             PlatInfo=platform;
             geometryPlatformResources.AddTail(reinterpret_cast<bNode*>(platform));
             break;
-        case 0x134B02:
+        case CHUNK_GEOMETRY_MESHES:
         {
             platform=PlatInfo;
             GeometryMeshTable& table=GetGeometryMeshTable(platform);
@@ -96,7 +90,7 @@ int eSolidPlatInterface::LoaderPlatChunks(bChunk* chunk)
             }
             break;
         }
-        case 0x134B03:
+        case CHUNK_GEOMETRY_INDICES:
         {
             platform=PlatInfo;
             GeometryIndexData& data=GetGeometryIndexData(platform);
@@ -118,7 +112,7 @@ int eSolidPlatInterface::LoaderPlatChunks(bChunk* chunk)
             }
             break;
         }
-        case 0x134B01:
+        case CHUNK_GEOMETRY_VERTICES:
         {
             platform=PlatInfo;
             const unsigned int bytes=part->GetAlignedSize(128);
@@ -128,7 +122,7 @@ int eSolidPlatInterface::LoaderPlatChunks(bChunk* chunk)
             GeometryVertexData& owner=first.Vertices();
             owner.Source=part->GetAlignedData(128);
             owner.ByteCount=bytes;
-            const bool deferred=geometryBufferSharingEnabled && !(table.Flags&0x80);
+            const bool deferred=geometryBufferSharingEnabled && !(table.Flags&MODEL_DISABLE_DEFERRED_VERTEX_BUFFER);
             if (deferred)
             {
                 GeometryIndexData& data=GetGeometryIndexData(platform);
@@ -149,7 +143,7 @@ int eSolidPlatInterface::LoaderPlatChunks(bChunk* chunk)
             }
             break;
         }
-        case 0x134C02:
+        case CHUNK_MATERIAL_NAME:
         {
             GeometryVertexData& vertices=GetGeometryMeshTable(platform).Mesh(materialMesh++).Vertices();
             vertices.MaterialName=part->GetData();
@@ -170,7 +164,7 @@ int eSolidPlatInterface::LoaderPlatChunks(bChunk* chunk)
     return 1;
 }
 
-int eSolidPlatInterface::UnloaderPlatChunks(bChunk*)
+int eSolidPlatInterface::UnloaderPlatChunks(bChunk* chunk)
 {
     eSolidPlatInfo* platform=PlatInfo;
     GeometryIndexData& data=GetGeometryIndexData(platform);

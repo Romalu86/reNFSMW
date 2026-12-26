@@ -15,7 +15,6 @@ void ExtractQuatTrans(const UMath::Matrix4& m, UMath::Vector4& q, UMath::Vector3
 void ExtractQuatTrans(const UMath::Matrix4& m, UMath::Vector4& q, UMath::Vector4& t);
 void OrthoInverse(UMath::Matrix4& m);
 
-// A06 original UVectorMath definitions.
 void VU0_ExtractXAxis3FromQuat(const UMath::Vector4& q, UMath::Vector3& result);
 void VU0_ExtractXAxis4FromQuat(const UMath::Vector4& q, UMath::Vector4& result);
 void VU0_ExtractYAxis3FromQuat(const UMath::Vector4& q, UMath::Vector3& result);
@@ -39,5 +38,4 @@ void VU0_QuatToEuler(const UMath::Vector4& q, UMath::Vector3& result);
 void VU0_EulerToQuat(const UMath::Vector3& angles, UMath::Vector4& result);
 void VU0_Matrix4ToEuler(const UMath::Matrix4& m, UMath::Vector3& result);
 
-// Original BuildRotate FDR15 01076054; corresponding PC caller004FEF87.
 void BuildRotate(UMath::Matrix4& m,float r,float x,float y,float z);

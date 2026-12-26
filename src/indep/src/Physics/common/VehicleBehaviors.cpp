@@ -1,4 +1,3 @@
-
 #include "../VehicleBehaviors.h"
 #include "../../interfaces/simables/ISimable.h"
 #include "../../interfaces/simables/IVehicle.h"

@@ -1,3 +1,4 @@
+#include "../Identifiers/Events.hpp"
 #include "GMilestone.h"
 #include "GManager.h"
 #include "GRaceDatabase.h"
@@ -9,11 +10,10 @@
 void Game_AwardPlayerBounty(int bounty);
 void Game_ChallengeCompleted();
 
-// Original event declaration, identical to its generated translation unit.
 class EReportMilestoneAtStake : public Event
 {
 public:
-    // Original nested type record 0x01224AAC.
+
     struct StaticData : public Event::StaticData
     {
         GMilestone* fMilestonePtr;
@@ -24,7 +24,6 @@ public:
 private:
     GMilestone* fMilestonePtr;
 };
-
 
 GMilestone::GMilestone()
     : mTypeKey(0), mChallengeKey(0), mState(0), mFlags(0), mBinNumber(0),
@@ -117,7 +116,7 @@ void GMilestone::NotifyPursuitOver(bool escaped)
         mRecordedValue = value;
         mState = 4;
         Attrib::Gen::milestonetypes type(typeKey, 0, 0);
-        MNotifyMilestoneReached(type.CollectionName(), value).Post(UCrc32(0x20D60DBFu));
+        MNotifyMilestoneReached(type.CollectionName(), value).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         Attrib::Gen::gameplay attributes(mChallengeKey, 0, 0);
         GRaceBin* bin = GRaceDatabase::Get().GetBinNumber(mBinNumber);
         if (bin)

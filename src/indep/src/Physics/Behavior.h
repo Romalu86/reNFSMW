@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/Attributes.hpp"
 #include <cstddef>
 #include "../Sim/SimObject.h"
 #include "../interfaces/simables/ISimable.h"
@@ -20,10 +21,10 @@ struct BehaviorParams
 class Behavior : public Sim::Object,
     public UTL::COM::Factory<const BehaviorParams&, Behavior, UCrc32>
 {
-    // Native vehicle-AI construction explicitly resets the inherited profile.
+
     friend class AIVehicle;
 public:
-    // Original public destruction contract; the virtual destructor is protected.
+
     static void Destroy(Behavior* b);
     static void* operator new(std::size_t size) noexcept
     { return gFastMem.Alloc(static_cast<unsigned int>(size), 0); }
@@ -38,8 +39,8 @@ public:
     ISimable* GetOwner() const;
     virtual void Reset() = 0;
     virtual int GetPriority() const;
-    virtual void OnOwnerAttached(IAttachable* other);
-    virtual void OnOwnerDetached(IAttachable* other);
+    virtual void OnOwnerAttached(IAttachable* pOther);
+    virtual void OnOwnerDetached(IAttachable* pOther);
 protected:
     void EnableProfile(const char* name);
     virtual void OnTaskSimulate(float dT);
@@ -58,18 +59,15 @@ private:
     HSIMPROFILE mProfile;
 };
 
-// Native00410500..00410512; original Behavior.h destructor has no own cleanup.
 inline Behavior::~Behavior()
 {
 }
 
-// Full native inline0067DD28..0067DD34.
 inline void Behavior::Destroy(Behavior* b)
 {
     delete b;
 }
 
-// Native inline00684BD5..00684BDA reads the original signature at+3C.
 inline const UCrc32& Behavior::GetSignature() const
 {
     return mSignature;
@@ -86,48 +84,40 @@ extern Attrib::StringKey BEHAVIOR_MECHANIC_AUDIO;
 extern Attrib::StringKey BEHAVIOR_MECHANIC_EFFECTS;
 extern Attrib::StringKey BEHAVIOR_MECHANIC_RESET;
 
-// PC 00403BF0; explicit original method definition.
-inline void Behavior::OnOwnerAttached(IAttachable* other )
+inline void Behavior::OnOwnerAttached(IAttachable* pOther )
 {
-    
+
 }
 
-// PC 00403C00; explicit original method definition.
-inline void Behavior::OnOwnerDetached(IAttachable* other )
+inline void Behavior::OnOwnerDetached(IAttachable* pOther )
 {
-    
+
 }
 
-// PC 00403C20; explicit original method definition.
 inline void Behavior::OnBehaviorChange(const UCrc32& mechanic )
 {
-    
+
 }
 
-// PC 00410520; explicit original method definition.
 inline int Behavior::GetPriority() const
 {
     return mPriority;
 }
 
-// PC 00410530; explicit original method definition.
 inline void Behavior::OnTaskSimulate(float dT )
 {
-    
+
 }
 
-// PC 00410540; explicit original method definition.
 inline void Behavior::OnPause()
 {
-    
+
 }
 
-// PC 00410550; explicit original method definition.
 inline void Behavior::OnUnPause()
 {
-    
-}
 
+}
 
 inline ISimable* Behavior::GetOwner() const
 {
@@ -136,21 +126,17 @@ inline ISimable* Behavior::GetOwner() const
 
 template<class T> class BehaviorSpecsPtr : public AttributeStructPtr<T> {
 public:
-    BehaviorSpecsPtr(Behavior*,int);
-    BehaviorSpecsPtr(ISimable*,int);
+    BehaviorSpecsPtr(Behavior* behavior,int index);
+    BehaviorSpecsPtr(ISimable* simable,int index);
 private:
-    unsigned int LookupKey(const ISimable*,int);
+    unsigned int LookupKey(const ISimable* simable,int index);
 };
-
 
 inline void Behavior::DoSimulate(float dT) { if (!mPaused) OnTaskSimulate(dT); }
 
-
 inline void Behavior::BehaviorChanged(const UCrc32& mechanic) { OnBehaviorChange(mechanic); }
 
-
 inline bool Behavior::IsPaused() const { return mPaused; }
-
 
 template<class T> BehaviorSpecsPtr<T>::BehaviorSpecsPtr(Behavior* behavior,int index)
     : AttributeStructPtr<T>(LookupKey(behavior->GetOwner(),index)) {}
@@ -159,14 +145,12 @@ template<class T> BehaviorSpecsPtr<T>::BehaviorSpecsPtr(ISimable* owner,int inde
     : AttributeStructPtr<T>(LookupKey(owner,index))
 {}
 
-// Native00674C40..00674D20. The attribute's copied reference, when present,
-// selects a collection key; an absent reference uses the owner's own key.
 template<class T>
 unsigned int BehaviorSpecsPtr<T>::LookupKey(const ISimable* owner,int index)
 {
     const Attrib::Instance& owneratr=owner->GetAttributes();
     if (!owneratr.IsValid())
-        return 0xEEC2271Au;
+        return ATTR_COLLECTION_DEFAULT_COLLECTION;
     Attrib::Attribute attrib=owneratr.Get(AttributeStructPtr<T>::GetClassKey());
     Attrib::RefSpec refspec;
     if (attrib.Get(static_cast<unsigned int>(index),refspec))
@@ -174,7 +158,6 @@ unsigned int BehaviorSpecsPtr<T>::LookupKey(const ISimable* owner,int index)
     return owneratr.GetCollection();
 }
 
-// Original Behavior.h line130; the PC release build clears the profile handle.
 inline void Behavior::EnableProfile(const char* name )
 {
     mProfile=0;

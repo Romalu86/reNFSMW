@@ -4,7 +4,6 @@
 #include "../eaxsound/EAXSound.hpp"
 #include "../frontend/database/FEDatabase.hpp"
 
-// R25 provisional global spelling; native dword 0x009922AC.
 int gPcMusicFlowSuppressed;
 #include "PursuitFlow.h"
 #include "RoadblockFlow.h"
@@ -18,30 +17,25 @@ int gPcMusicFlowSuppressed;
 #include "../interfaces/simables/ISimable.h"
 #include "../interfaces/simentities/IPlayer.h"
 
-
 bool Speech::MusicFlow::IsTransitionable()
 {
     return false;
 }
-
 
 void Speech::MusicFlow::MessageTerminate(const MNotifyMusicFlow& message )
 {
     ChangeStateTo(kTerminal);
 }
 
-
 void Speech::MusicFlow::MessageDone(const MNotifyMusicFlow& message )
 {
     Reset();
 }
 
-
 void Speech::MusicFlow::Terminal()
 {
     if (mCurrentPart < 5 || mCurrentPart > 7) Reset();
 }
-
 
 float Speech::MusicFlow::UpdateIntensity(float adjustment)
 {
@@ -51,7 +45,6 @@ float Speech::MusicFlow::UpdateIntensity(float adjustment)
     mIntensity = bMath::Clamp(mIntensity,0.0f,1.0f);
     return mIntensity;
 }
-
 
 void Speech::MusicFlow::MessageNewPart(const MNotifyMusicFlow& message)
 {
@@ -66,7 +59,6 @@ void Speech::MusicFlow::MessageNewPart(const MNotifyMusicFlow& message)
         default: break;
     }
 }
-
 
 void Speech::MusicFlow::ChangeStateTo(int new_state)
 {
@@ -106,7 +98,6 @@ void Speech::MusicFlow::ChangeStateTo(int new_state)
     MControlPathfinder(false, event, 0, 0).Send(port);
 }
 
-
 void Speech::MusicFlow::Elude()
 {
     SoundAI* ai = SoundAI::Get();
@@ -131,7 +122,6 @@ void Speech::MusicFlow::Elude()
     }
 }
 
-
 void Speech::MusicFlow::Reacquire()
 {
     SoundAI* ai = SoundAI::Get();
@@ -146,7 +136,6 @@ void Speech::MusicFlow::Reacquire()
         }
     } else if (mState == kNeutral) mIntensity = 1.0f;
 }
-
 
 void Speech::MusicFlow::Lose()
 {
@@ -185,7 +174,6 @@ void Speech::MusicFlow::Lose()
     }
 }
 
-
 void Speech::MusicFlow::Reset()
 {
     mTimer = Timer(0);
@@ -200,7 +188,6 @@ void Speech::MusicFlow::Reset()
     mState = kTransition;
 }
 
-
 Speech::MusicFlow::~MusicFlow()
 {
     if (mMsgNewPart) Hermes::Handler::Destroy(mMsgNewPart);
@@ -210,7 +197,6 @@ Speech::MusicFlow::~MusicFlow()
     if (mPcUserMusicHandler) Hermes::Handler::Destroy(mPcUserMusicHandler);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void Speech::MusicFlow::UpdateWaitingTimer()
@@ -226,7 +212,6 @@ void Speech::MusicFlow::UpdateWaitingTimer()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void Speech::MusicFlow::RequestMusicSwap()
@@ -240,7 +225,6 @@ void Speech::MusicFlow::RequestMusicSwap()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::MusicFlow::UpdateMusicStateTwo()
 {
     SoundAI* ai = SoundAI::Get();
@@ -285,7 +269,6 @@ void Speech::MusicFlow::UpdateMusicStateTwo()
     if (mBusy == 0 && mElapsed > 90.0f) ChangeStateTo(kNeutral);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma inline_depth(0)
 void Speech::MusicFlow::UpdateMusicStateZero()
 {
@@ -356,7 +339,6 @@ void Speech::MusicFlow::UpdateMusicStateZero()
 }
 #pragma inline_depth()
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::MusicFlow::Update()
 {
     if (g_pEAXSound->GetCurMusicVolume() == 0.0f ||
@@ -403,13 +385,11 @@ void Speech::MusicFlow::Update()
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::MusicFlow::MessageUserMusicEnabled(const MNotifyMusicFlow& message)
 {
     mPcUserMusicEnabled = message.GetPart() > 0;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::MusicFlow::MessageInitFlow(const MNotifyMusicFlow& message)
 {
     ChangeStateTo(kWaiting);
@@ -423,7 +403,6 @@ void Speech::MusicFlow::MessageInitFlow(const MNotifyMusicFlow& message)
     mPcInitialPart = message.GetPart();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 Speech::MusicFlow::MusicFlow() : SpeechFlow(), mblockevent(false), mPcInitialPart(0), mTimer(0), mBoostTimer(0), mPcSwapTimer(0), mElapsed(0.0f), mIntensity(0.0f), mAvgNumCopsInForm(0.0f), mAvgNumCopsLOS(0.0f), mAvgPlayerSpeed(0.0f), mAvgPursuitDist(0.0f), mCurrentPart(-1), mRestrained(true), mTopSpeed(0.0f), mPcUserMusicEnabled(false)
 {
     mMsgNewPart = Hermes::Handler::PcCreateMember<MNotifyMusicFlow>(

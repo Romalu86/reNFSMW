@@ -2,8 +2,6 @@
 #include "VehicleRenderConn.h"
 #include "../Render/RenderConn.h"
 
-// Original named layout. The native Win32 layout probe verifies matrices+70,
-// geometry matrix+170 and frame/distance/shadow fields+1B0..1BC.
 class HeliRenderConn : public VehicleRenderConn
 {
 public:

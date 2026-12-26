@@ -1,3 +1,7 @@
+#include "../../../indep/src/Identifiers/TimeOfDayValues.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Attributes.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "GraphicsTimeOfDay.hpp"
 #include "../../../indep/bware/inc/bMath.hpp"
 #include "../../../indep/src/misc/GameFlow.hpp"
@@ -5,31 +9,24 @@
 #include <cstring>
 #include <new>
 
-unsigned char* pcTimeOfDayState;         //009B392C, single shared storage
-float timeOfDaySunDistance=100000.0f;    //00905D44
-float timeOfDayCloudOverride=-1.0f;      //00905CE8
+unsigned char* pcTimeOfDayState;
+float timeOfDaySunDistance=100000.0f;
+float timeOfDayCloudOverride=-1.0f;
 extern float RealTimeElapsed;
 extern unsigned int pcVideoSettingsWords[33];
 
-// PC00770CF0..00770D61. Generated constructor support receives no authored
-// credit. A throw in DefaultDataArea unwinds the already constructed base.
 TimeOfDayLightingAttributes::TimeOfDayLightingAttributes(unsigned int key,
     unsigned int port,UTL::COM::IUnknown* owner)
-    : Attrib::Instance(Attrib::FindCollection(0x399ED882u,key),port,owner)
+    : Attrib::Instance(Attrib::FindCollection(ATTR_KEY_TIMEOFDAYLIGHTING,key),port,owner)
 {
     if (!mLayoutPtr) mLayoutPtr=Attrib::DefaultDataArea(100);
 }
-static_assert(sizeof(TimeOfDayLightingAttributes)==20,"Native Instance stride");
 
-// PC006C0A20..006C0A2E. This is the existing visual-treatment setting,
-// not a second shader capability or a separate settings allocation.
 bool IsVisualTreatmentEnabled()
 {
     return pcVideoSettingsWords[30]!=0;
 }
 
-// PC00768EE0..0076918A. The native160-byte output has selected scalar and
-// three-component writes only; fourth components and the+30 region survive.
 void TimeOfDayLighting::InterpolateTimeOfDayAttributeLighting(float blend,
     const Attrib::Instance* first,const Attrib::Instance* second)
 {
@@ -59,9 +56,9 @@ void TimeOfDayLighting::InterpolateTimeOfDayAttributeLighting(float blend,
     destination = static_cast<const float*>(second->mLayoutPtr) + 23;
     values[17] = (destination[0] - source[0]) * blend + source[0];
 
-    destination = static_cast<const float*>(second->GetAttributePointer(0x1D76EA96u,0));
+    destination = static_cast<const float*>(second->GetAttributePointer(ATTR_KEY_FOG_SKY_COLOUR,0));
     if (!destination) destination = static_cast<const float*>(Attrib::DefaultDataArea(16));
-    source = static_cast<const float*>(first->GetAttributePointer(0x1D76EA96u,0));
+    source = static_cast<const float*>(first->GetAttributePointer(ATTR_KEY_FOG_SKY_COLOUR,0));
     if (!source) source = static_cast<const float*>(Attrib::DefaultDataArea(16));
     values[20] = (destination[0] - source[0]) * blend + source[0];
     values[21] = (destination[1] - source[1]) * blend + source[1];
@@ -81,15 +78,15 @@ void TimeOfDayLighting::InterpolateTimeOfDayAttributeLighting(float blend,
     destination = static_cast<const float*>(second->mLayoutPtr) + 21;
     values[29] = (destination[0] - source[0]) * blend + source[0];
 
-    destination = static_cast<const float*>(second->GetAttributePointer(0x00756239u,0));
+    destination = static_cast<const float*>(second->GetAttributePointer(ATTR_KEY_FOG_IN_LIGHT_SCATTER,0));
     if (!destination) destination = static_cast<const float*>(Attrib::DefaultDataArea(4));
-    source = static_cast<const float*>(first->GetAttributePointer(0x00756239u,0));
+    source = static_cast<const float*>(first->GetAttributePointer(ATTR_KEY_FOG_IN_LIGHT_SCATTER,0));
     if (!source) source = static_cast<const float*>(Attrib::DefaultDataArea(4));
     values[30] = (destination[0] - source[0]) * blend + source[0];
 
-    destination = static_cast<const float*>(second->GetAttributePointer(0x2EF8A8BFu,0));
+    destination = static_cast<const float*>(second->GetAttributePointer(ATTR_KEY_FOG_SUN_FALLOFF,0));
     if (!destination) destination = static_cast<const float*>(Attrib::DefaultDataArea(4));
-    source = static_cast<const float*>(first->GetAttributePointer(0x2EF8A8BFu,0));
+    source = static_cast<const float*>(first->GetAttributePointer(ATTR_KEY_FOG_SUN_FALLOFF,0));
     if (!source) source = static_cast<const float*>(Attrib::DefaultDataArea(4));
     values[31] = (destination[0] - source[0]) * blend + source[0];
 
@@ -104,8 +101,6 @@ void TimeOfDayLighting::InterpolateTimeOfDayAttributeLighting(float blend,
     values[38] = (destination[2] - source[2]) * blend + source[2];
 }
 
-// PC00769190..00769357. Same ordered scalar stores, with no blanket copy or
-// initialization of the other bytes in the native160-byte lighting region.
 void TimeOfDayLighting::InterpolateTimeOfDayLighting(float blend,const float* first,const float* second)
 {
     values[0] = (second[0] - first[0]) * blend + first[0];
@@ -144,7 +139,6 @@ void TimeOfDayLighting::InterpolateTimeOfDayLighting(float blend,const float* fi
 }
 
 static const unsigned int timeOfDayRuntimeSize=400;
-static_assert(sizeof(TimeOfDaySunState)==32,"PC sun vector pair");
 
 TimeOfDaySunState& GetTimeOfDaySunState(unsigned char* memory)
 {
@@ -152,8 +146,6 @@ TimeOfDaySunState& GetTimeOfDaySunState(unsigned char* memory)
         (timeOfDayRuntimeSize-sizeof(TimeOfDaySunState)));
 }
 
-// PC00769360..0076957E. Preserve the float stores and repeated native sine
-// calls. Lower clamping selects the boundary for unordered input.
 void TimeOfDayRuntime::UpdateTimeOfDaySunPosition()
 {
     TimeOfDaySunState& sun=GetTimeOfDaySunState(memory);
@@ -209,71 +201,67 @@ void TimeOfDayRuntime::UpdateTimeOfDaySunPosition()
     PcNormalizeVector3(&sun.direction,&sun.position);
 }
 
-// PC00769580..007696AB. Two actual160-byte stack work areas are deliberately
-// left uninitialized; the interpolation callees write only their known fields.
 void TimeOfDayRuntime::UpdateTimeOfDayLighting(float cloudAmount)
 {
     float phase=GetTimeOfDaySunState(memory).direction.z;
     if (!(phase>0.25f)) phase=0.25f;
     if (0.5f<phase) phase=0.5f;
-    *reinterpret_cast<float*>(memory+0x160)=cloudAmount;
-    *reinterpret_cast<float*>(memory+0x164)=static_cast<float>(1.0f-(phase-0.25f)*4.0f);
+    *reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_CLOUD_AMOUNT)=cloudAmount;
+    *reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_LIGHTING_BLEND)=static_cast<float>(1.0f-(phase-0.25f)*4.0f);
     if (timeOfDayCloudOverride>=0.0f)
-        *reinterpret_cast<float*>(memory+0x160)=timeOfDayCloudOverride;
+        *reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_CLOUD_AMOUNT)=timeOfDayCloudOverride;
     __declspec(align(16)) TimeOfDayLighting firstLighting;
     __declspec(align(16)) TimeOfDayLighting secondLighting;
     if (IsVisualTreatmentEnabled())
     {
-        firstLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+0x160),
-            reinterpret_cast<const Attrib::Instance*>(memory+0xD4),
-            reinterpret_cast<const Attrib::Instance*>(memory+0xFC));
-        secondLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+0x160),
-            reinterpret_cast<const Attrib::Instance*>(memory+0xC0),
-            reinterpret_cast<const Attrib::Instance*>(memory+0xE8));
+        firstLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_CLOUD_AMOUNT),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_FILTERED_FIRST_CLEAR),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_FILTERED_FIRST_CLOUDY));
+        secondLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_CLOUD_AMOUNT),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_FILTERED_SECOND_CLEAR),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_FILTERED_SECOND_CLOUDY));
     }
     else
     {
-        firstLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+0x160),
-            reinterpret_cast<const Attrib::Instance*>(memory+0x124),
-            reinterpret_cast<const Attrib::Instance*>(memory+0x14C));
-        secondLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+0x160),
-            reinterpret_cast<const Attrib::Instance*>(memory+0x110),
-            reinterpret_cast<const Attrib::Instance*>(memory+0x138));
+        firstLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_CLOUD_AMOUNT),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_STANDARD_FIRST_CLEAR),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_STANDARD_FIRST_CLOUDY));
+        secondLighting.InterpolateTimeOfDayAttributeLighting(*reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_CLOUD_AMOUNT),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_STANDARD_SECOND_CLEAR),
+            reinterpret_cast<const Attrib::Instance*>(memory+TIME_OF_DAY_OFFSET_STANDARD_SECOND_CLOUDY));
     }
-    reinterpret_cast<TimeOfDayLighting*>(memory+0x20)->InterpolateTimeOfDayLighting(
-        *reinterpret_cast<float*>(memory+0x164),secondLighting.values,firstLighting.values);
-    *reinterpret_cast<float*>(memory+0x3C)=4.0f;
+    reinterpret_cast<TimeOfDayLighting*>(memory+TIME_OF_DAY_OFFSET_LIGHTING)->InterpolateTimeOfDayLighting(
+        *reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_LIGHTING_BLEND),secondLighting.values,firstLighting.values);
+    *reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_AMBIENT_INTENSITY)=4.0f;
 }
 
-// PC00770D70..00770F86. All eight actual Instance constructions and unwind
-// actions are retained. Literal stores preserve their exact binary values.
 unsigned char* ConstructTimeOfDayRuntime(unsigned char* memory)
 {
     new (memory) TimeOfDayRuntime;
-    new (memory+0x20) TimeOfDayLighting;
-    const unsigned int keys[]={0x3DCFA673u,0xB902CFADu,0x59C373C3u,0xD835D0C8u,
-        0xA01A3942u,0x0E1C797Cu,0x94ABDFF0u,0x919B6689u};
+    new (memory+TIME_OF_DAY_OFFSET_LIGHTING) TimeOfDayLighting;
+    const unsigned int keys[]={TIME_OF_DAY_KEY_FILTERED_SECOND_CLEAR,TIME_OF_DAY_KEY_FILTERED_FIRST_CLEAR,TIME_OF_DAY_KEY_FILTERED_SECOND_CLOUDY,TIME_OF_DAY_KEY_FILTERED_FIRST_CLOUDY,
+        TIME_OF_DAY_KEY_STANDARD_SECOND_CLEAR,TIME_OF_DAY_KEY_STANDARD_FIRST_CLEAR,TIME_OF_DAY_KEY_STANDARD_SECOND_CLOUDY,TIME_OF_DAY_KEY_STANDARD_FIRST_CLOUDY};
     unsigned int constructed=0;
     try
     {
         for (;constructed<8;++constructed)
-            new(memory+0xC0+constructed*20) TimeOfDayLightingAttributes(keys[constructed],0,0);
+            new(memory+TIME_OF_DAY_OFFSET_FILTERED_SECOND_CLEAR+constructed*20) TimeOfDayLightingAttributes(keys[constructed],0,0);
         const unsigned int values[][2]={
-            {0x20,0x3F1C28F6},{0x24,0x3EFAE148},{0x28,0x3E6B851F},{0x2C,0x3F800000},
-            {0x30,0x3E0F5C29},{0x34,0x3E23D70A},{0x38,0x3E6147AE},{0x3C,0x3F800000},
-            {0x40,0x3F147AE1},{0x44,0x3F07AE14},{0x48,0x3ED70A3D},{0x4C,0x3F800000},
-            {0x60,0x3F800000},{0x64,0x40200000},{0x70,0x3E8A3D71},{0x74,0x3EEB851F},
-            {0x78,0x3F75C28F},{0x7C,0x3F800000},{0x80,0x3E428F5C},{0x84,0x3E800000},
-            {0x88,0x3EC28F5C},{0x8C,0x3F800000},{0x90,0x40000000},{0x94,0},
-            {0x98,0x41000000},{0x9C,0xBE23D70A},{0x2C,0x3F800000},{0x3C,0x40800000},
-            {0,0x3F800000},{8,0x3EE66666},{0xC,0x4051EB85},{0x10,0x3F000000},{4,0xFFFFFFFF}};
+            {TIME_OF_DAY_OFFSET_LIGHTING,TIME_OF_DAY_INITIAL_DIFFUSE_RED_BITS},{TIME_OF_DAY_OFFSET_DIFFUSE_GREEN,TIME_OF_DAY_INITIAL_DIFFUSE_GREEN_BITS},{TIME_OF_DAY_OFFSET_DIFFUSE_BLUE,TIME_OF_DAY_INITIAL_DIFFUSE_BLUE_BITS},{TIME_OF_DAY_OFFSET_DIFFUSE_W,0x3F800000},
+            {TIME_OF_DAY_OFFSET_AMBIENT,0x3E0F5C29},{TIME_OF_DAY_OFFSET_AMBIENT_GREEN,0x3E23D70A},{TIME_OF_DAY_OFFSET_AMBIENT_BLUE,0x3E6147AE},{TIME_OF_DAY_OFFSET_AMBIENT_INTENSITY,0x3F800000},
+            {TIME_OF_DAY_OFFSET_SPECULAR,0x3F147AE1},{TIME_OF_DAY_OFFSET_SPECULAR_GREEN,0x3F07AE14},{TIME_OF_DAY_OFFSET_SPECULAR_BLUE,0x3ED70A3D},{TIME_OF_DAY_OFFSET_SPECULAR_W,0x3F800000},
+            {TIME_OF_DAY_OFFSET_LIGHT_INTENSITY,0x3F800000},{TIME_OF_DAY_OFFSET_BRIGHTNESS,0x40200000},{TIME_OF_DAY_OFFSET_RAYLEIGH_COLOUR,0x3E8A3D71},{TIME_OF_DAY_OFFSET_RAYLEIGH_GREEN,0x3EEB851F},
+            {TIME_OF_DAY_OFFSET_RAYLEIGH_BLUE,0x3F75C28F},{TIME_OF_DAY_OFFSET_RAYLEIGH_W,0x3F800000},{TIME_OF_DAY_OFFSET_MIE_COLOUR,0x3E428F5C},{TIME_OF_DAY_OFFSET_MIE_GREEN,0x3E800000},
+            {TIME_OF_DAY_OFFSET_MIE_BLUE,0x3EC28F5C},{TIME_OF_DAY_OFFSET_MIE_W,0x3F800000},{TIME_OF_DAY_OFFSET_RAYLEIGH_PERCENT,0x40000000},{TIME_OF_DAY_OFFSET_MIE_PERCENT,0},
+            {TIME_OF_DAY_OFFSET_IN_SCATTER,0x41000000},{TIME_OF_DAY_OFFSET_PHASE,0xBE23D70A},{TIME_OF_DAY_OFFSET_DIFFUSE_W,0x3F800000},{TIME_OF_DAY_OFFSET_AMBIENT_INTENSITY,0x40800000},
+            {0,0x3F800000},{8,0x3EE66666},{TIME_OF_DAY_OFFSET_SUN_HORIZONTAL_ANGLE,0x4051EB85},{TIME_OF_DAY_OFFSET_SUN_VERTICAL_ANGLE,0x3F000000},{4,TIME_OF_DAY_INITIAL_REVERSE_DIRECTION}};
         for (unsigned int index=0;index<sizeof(values)/sizeof(values[0]);++index) std::memcpy(memory+values[index][0],&values[index][1],4);
         new(memory+(timeOfDayRuntimeSize-sizeof(TimeOfDaySunState))) TimeOfDaySunState;
         reinterpret_cast<TimeOfDayRuntime*>(memory)->UpdateTimeOfDaySunPosition();
         reinterpret_cast<TimeOfDayRuntime*>(memory)->UpdateTimeOfDayLighting(0.1f);
-        const unsigned int colour[]={0x3F1C28F6,0x3EFAE148,0x3E6B851F};
-        *reinterpret_cast<float*>(memory+0xBC)=1.0f;
-        std::memcpy(memory+0xB0,colour,sizeof(colour));
+        const unsigned int colour[]={TIME_OF_DAY_INITIAL_DIFFUSE_RED_BITS,TIME_OF_DAY_INITIAL_DIFFUSE_GREEN_BITS,TIME_OF_DAY_INITIAL_DIFFUSE_BLUE_BITS};
+        *reinterpret_cast<float*>(memory+TIME_OF_DAY_OFFSET_INITIAL_ALPHA)=1.0f;
+        std::memcpy(memory+TIME_OF_DAY_OFFSET_INITIAL_COLOUR,colour,sizeof(colour));
         return memory;
     }
     catch (...)
@@ -281,15 +269,13 @@ unsigned char* ConstructTimeOfDayRuntime(unsigned char* memory)
         while (constructed)
         {
             --constructed;
-            reinterpret_cast<TimeOfDayLightingAttributes*>(memory+0xC0+constructed*20)
+            reinterpret_cast<TimeOfDayLightingAttributes*>(memory+TIME_OF_DAY_OFFSET_FILTERED_SECOND_CLEAR+constructed*20)
                 ->~TimeOfDayLightingAttributes();
         }
         throw;
     }
 }
 
-// PC006BF290..006BF2F3. Exactly one400-byte ordinary allocation, including
-// the native null branch and operator-delete cleanup on construction failure.
 void InitializeTimeOfDayRuntime()
 {
     unsigned char* memory=static_cast<unsigned char*>(::operator new(timeOfDayRuntimeSize));

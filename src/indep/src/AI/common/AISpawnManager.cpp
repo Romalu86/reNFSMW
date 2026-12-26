@@ -11,7 +11,6 @@ float AISpawnManager::mMaxGatherDist=0.0f;
 int AISpawnManager::mSpawnSegment[AISpawnManager::kMaxSpawnSegments];
 int AISpawnManager::mNumSpawnSegments=0;
 
-
 AISpawnManager::AISpawnManager(float minSpawnDist,float maxSpawnDist)
     : mMinSpawnDist(minSpawnDist),mMaxSpawnDist(maxSpawnDist)
 {
@@ -19,9 +18,7 @@ AISpawnManager::AISpawnManager(float minSpawnDist,float maxSpawnDist)
     for (int i=0;i<kMaxSpawnSegments;++i) mSpawnSegment[i]=-1;
 }
 
-
 AISpawnManager::~AISpawnManager() {}
-
 
 #pragma optimize("y", off)
 #pragma inline_depth(0)
@@ -37,7 +34,6 @@ void AISpawnManager::GetBasePosition(UMath::Vector3& basePos)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 #pragma optimize("y", off)
 #pragma inline_depth(0)
 void AISpawnManager::GetBaseForwardVector(UMath::Vector3& baseForwardVec)
@@ -51,7 +47,6 @@ void AISpawnManager::GetBaseForwardVector(UMath::Vector3& baseForwardVec)
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 #pragma optimize("y", off)
 bool AISpawnManager::GetSpawnPointOnSegment(short& segInd,char& laneInd,float& timeStep)
@@ -67,26 +62,17 @@ bool AISpawnManager::GetSpawnPointOnSegment(short& segInd,char& laneInd,float& t
 }
 #pragma optimize("", on)
 
-
-// Whole native spawn search, road scanning and visibility checks. Native
-// object/data geometry is retained; source-only bindings add no game fields.
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../world/TrackPath.hpp"
 #include <new>
-extern "C" float rsqrt(float);
-float PcDistanceSquaredUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-
-
-
-
-
-
+extern "C" float rsqrt(float x);
+float PcDistanceSquaredUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
 
 #include "../../interfaces/simables/IRigidBody.h"
 
-bool AISpawnManager::RespawnAvailable(const UMath::Vector3& position,float time )
+bool AISpawnManager::RespawnAvailable(const UMath::Vector3& position,float radius )
 {
     UMath::Vector3 base;
     GetBasePosition(base);
@@ -108,17 +94,17 @@ bool AISpawnManager::RespawnAvailable(const UMath::Vector3& position,float time 
 }
 
 #pragma optimize("y", off)
-bool AISpawnManager::CheckSpawnPosition(const UMath::Vector3& position,bool checkTraffic,
-                                       int lane,int node,bool checkDistance)
+bool AISpawnManager::CheckSpawnPosition(const UMath::Vector3& checkPos,bool checkLane,
+                                       int laneInd,int nodeInd,bool bCheckDist)
 {
     UMath::Vector3 base;
     GetBasePosition(base);
-    const long double dx=(base.x)-position.x;
-    const long double dz=(base.z)-position.z;
+    const long double dx=(base.x)-checkPos.x;
+    const long double dz=(base.z)-checkPos.z;
     const float squared=static_cast<float>(dx*dx+dz*dz);
     const long double distance=rsqrt(squared);
-    if (checkDistance && (!(distance>=mMinSpawnDist) || distance>mMaxSpawnDist)) return false;
-    const bVector2 point(position.z, -position.x);
+    if (bCheckDist && (!(distance>=mMinSpawnDist) || distance>mMaxSpawnDist)) return false;
+    const bVector2 point(checkPos.z, -checkPos.x);
     if (TheTrackPathManager.FindZone(&point,TRACK_PACH_ZONE_NO_COP_SPAWN,0)) return false;
     const IVehicle::List& vehicles=IVehicle::GetList(VEHICLE_ALL);
     for (IVehicle* const* it=vehicles.begin();it!=vehicles.end();++it) {
@@ -130,10 +116,10 @@ bool AISpawnManager::CheckSpawnPosition(const UMath::Vector3& position,bool chec
         WRoadNav* nav=ai->GetDriveToNav();
         if (!nav) continue;
         const UMath::Vector3 other_position=simable->GetRigidBody()->GetPosition();
-        const float distance_squared=PcDistanceSquaredUMathVector3(position,other_position);
+        const float distance_squared=PcDistanceSquaredUMathVector3(checkPos,other_position);
         float exclusion_squared=1600.0f;
-        if (checkTraffic && nav->GetNavType()==WRoadNav::kTypeTraffic) {
-            const bool same_lane=(nav->GetLaneInd()==lane || nav->GetToLaneInd()==lane) && nav->GetNodeInd()==node;
+        if (checkLane && nav->GetNavType()==WRoadNav::kTypeTraffic) {
+            const bool same_lane=(nav->GetLaneInd()==laneInd || nav->GetToLaneInd()==laneInd) && nav->GetNodeInd()==nodeInd;
             exclusion_squared=vehicle->IsDestroyed() || same_lane?225.0f:25.0f;
         }
         if (distance_squared<exclusion_squared) return false;

@@ -1,11 +1,11 @@
 #include "FETypes.h"
 
-FEColor::FEColor(unsigned int color)
+FEColor::FEColor(unsigned int Col)
 {
-    a = color >> 24;
-    r = (color >> 16) & 255;
-    g = (color >> 8) & 255;
-    b = color & 255;
+    a = Col >> 24;
+    r = (Col >> 16) & 255;
+    g = (Col >> 8) & 255;
+    b = Col & 255;
 }
 
 FEColor::operator unsigned int() const
@@ -35,7 +35,6 @@ FEColor FEColor::operator+(const FEColor& color) const
     result.a = a + color.a;
     return result;
 }
-
 
 FEColor FEColor::operator-(const FEColor& color) const
 {

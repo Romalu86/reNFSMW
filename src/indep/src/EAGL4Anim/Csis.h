@@ -5,14 +5,14 @@ struct CsisMetaData { int mEventId; unsigned short mNumParams; unsigned short mI
 struct CsisDictionary {
     static const char* Name;
     int GetNumCsisMetaData() const;
-    void SetNumCsisMetaData(int);
+    void SetNumCsisMetaData(int numCsisMetaData);
     int GetEventId(unsigned short index) const { return mMetaData[index].mEventId; }
-    void SetEventIdByIndex(unsigned short,int);
+    void SetEventIdByIndex(unsigned short index,int eventId);
     int GetEventNumParams(unsigned short index) const { return mMetaData[index].mNumParams; }
     unsigned short GetEventInterfaceCRC(unsigned short index) const { return mMetaData[index].mInterfaceCRC; }
     int GetEventParamStartValue(unsigned short index,unsigned short paramIndex) const { return mParamStartValue[mMetaData[index].mParamIdx+paramIndex]; }
     int GetEventParamNumBits(unsigned short index,unsigned short paramIndex) const { return mParamNumBits[mMetaData[index].mParamIdx+paramIndex]; }
-    static int ComputeSize(int,int);
+    static int ComputeSize(int eventCount,int parameterCount);
     int mNumCsis;
     int* mParamStartValue;
     unsigned char* mParamNumBits;

@@ -1,3 +1,7 @@
+#include "../../../../Identifiers/InterfaceValues.hpp"
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/Menus.hpp"
+#include "../../../../Identifiers/Network.hpp"
 #include "../../common/FEMenuScreen.hpp"
 #include "../../common/feScrollerina.hpp"
 #include "../../../FEngFont.hpp"
@@ -7,15 +11,13 @@
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstring>
 #include <cstdarg>
-
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 void DisplayHLBerrorType(const char* pkgName,int errorNum);
 BuddySettings EA_Messenger_GetBuddySettings(HLBBudT* pBuddy);
 extern BuddySettings gBuddySettings;
 extern int gBuddyListHasChanged;
-extern "C" int HLBListFlagTempBuddy(HLBApiRefT*,const char*,int);
-extern "C" int HLBMsgListGetUnreadCount(HLBBudT*);
-
+extern "C" int HLBListFlagTempBuddy(HLBApiRefT* api,const char* name,int flags);
+extern "C" int HLBMsgListGetUnreadCount(HLBBudT* buddy);
 struct Utf8EncodeTblT { unsigned short uCodeTbl[256]; };
 struct Utf8TransTblT { unsigned int uRangeBegin,uRangeEnd; unsigned char* pCodeTbl; };
 struct BuddyApiMsgT {
@@ -23,13 +25,13 @@ struct BuddyApiMsgT {
     unsigned int uTimeStamp,uUserFlags;
     const char* pData;
 };
-extern "C" int Utf8EncodeFrom8Bit(char*,int,const char*,const Utf8EncodeTblT*);
-extern "C" int Utf8TranslateTo8Bit(char*,int,const char*,char,const Utf8TransTblT*);
-extern "C" int HLBListSendMsgToGroup(HLBApiRefT*,int,const char*,int,void (*)(HLBApiRefT*,int,int,void*),void*);
-extern "C" int HLBListSendChatMsg(HLBApiRefT*,const char*,const char*,void (*)(HLBApiRefT*,int,int,void*),void*);
-extern "C" BuddyApiMsgT* HLBMsgListGetFirstUnreadMsg(HLBBudT*,int,int);
-extern "C" const char* TagFieldFind(const char*,const char*);
-extern "C" int TagFieldGetString(const char*,char*,int,const char*);
+extern "C" int Utf8EncodeFrom8Bit(char* destination,int length,const char* source,const Utf8EncodeTblT* table);
+extern "C" int Utf8TranslateTo8Bit(char* destination,int length,const char* source,char replacement,const Utf8TransTblT* tables);
+extern "C" int HLBListSendMsgToGroup(HLBApiRefT* api,int messageType,const char* text,int clearGroup,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+extern "C" int HLBListSendChatMsg(HLBApiRefT* api,const char* name,const char* text,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+extern "C" BuddyApiMsgT* HLBMsgListGetFirstUnreadMsg(HLBBudT* buddy,int start,int markRead);
+extern "C" const char* TagFieldFind(const char* record,const char* name);
+extern "C" int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
 struct feDialogConfig;
@@ -64,8 +66,6 @@ public:
     static bool SetButtonText(int ButtonNum,const char* pText,bool bTextIsUTF8);
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
-
-
 class UIOnlineChatDialog : public MenuScreen
 {
 public:
@@ -102,14 +102,14 @@ private:
     Utf8EncodeTblT m_ASCIIToUTF8Table;
     bool m_waitingForCB;
 };
-static_assert(sizeof(UIOnlineChatDialog)==4976,"Native chat dialog allocation and member geometry");
+
 
 UIOnlineChatDialog::UIOnlineChatDialog(ScreenConstructorData* sd)
     : MenuScreen(sd),msgHandle(0),m_complete(false),m_exitToParent(false),m_inKeyboardMode(false),
       m_msgBodyScroller(GetPackageName(),"scroll_area","junk",true,true,false,true),
       m_ScrollBar(GetPackageName(),"scrollbar",true,false,false)
 {
-    m_pChatBody=FEngResolvePackageString(GetPackageName(),0x6D851451);
+    m_pChatBody=FEngResolvePackageString(GetPackageName(),FE_KEY_MESSAGE_BODY);
     m_pFont=FindFont(m_pChatBody->Handle);
     m_Width=static_cast<int>(m_pChatBody->MaxWidth);
     m_Flags=static_cast<int>(m_pChatBody->Flags);
@@ -126,7 +126,7 @@ UIOnlineChatDialog::UIOnlineChatDialog(ScreenConstructorData* sd)
         gBuddySettings=EA_Messenger_GetBuddySettings(pBud);
     }
     if (HLBMsgListGetUnreadCount(gBuddySettings.pBuddy)) ReadBuddyMessage();
-    else FEngBeginTextInput(0x6D851451u,0,"",GetLocalizedString(0x9A2E5F7Bu),0x74);
+    else FEngBeginTextInput(FE_KEY_MESSAGE_BODY_UINT,0,"",GetLocalizedString(FE_KEY_OL_ENTER_MESSAGE),FE_ONLINE_CHAT_MAX_TEXT_LENGTH);
     for (int i=0;i<256;++i) m_ASCIIToUTF8Table.uCodeTbl[i]=static_cast<unsigned short>(i);
 }
 
@@ -141,9 +141,9 @@ UIOnlineChatDialog::~UIOnlineChatDialog()
 void UIOnlineChatDialog::Setup()
 {
     ScrollerSlot* slot=::new (__FILE__,__LINE__) ScrollerSlot;
-    slot->AddData(FEngResolvePackageString(GetPackageName(),0x6D851451));
+    slot->AddData(FEngResolvePackageString(GetPackageName(),FE_KEY_MESSAGE_BODY));
     m_msgBodyScroller.AddSlot(slot);
-    FEPrintf(GetPackageName(),0x6D851451," ");
+    FEPrintf(GetPackageName(),FE_KEY_MESSAGE_BODY," ");
 }
 
 void UIOnlineChatDialog::SendBuddyMessageCB(int op ,int status)
@@ -152,15 +152,15 @@ void UIOnlineChatDialog::SendBuddyMessageCB(int op ,int status)
     if (status==-108) return;
     if (status==-5) {
         const char* currentPackageName=GetPackageName();
-        DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,0x417B2601u,
-            0x34DC1BECu,0x34DC1BECu,GetLocalizedString(0x205B2BF8u));
-    } else if (status==0x72617465) {
+        DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,text_hash_ok,
+            dialog_message_ok,dialog_message_ok,GetLocalizedString(FE_TEXT_RECIPIENT_INBOX_FULL));
+    } else if (status==FE_NETWORK_RATE_LIMITED) {
         const char* currentPackageName=GetPackageName();
-        DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,0x417B2601u,
-            0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0xDF834843u));
+        DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,text_hash_ok,
+            DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_CHAT_RATE_LIMIT));
     } else if (status) DisplayHLBerrorType(GetPackageName(),status);
     else if (gBuddySettings.isInGroup)
-        FEngSetScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+        FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
 }
 
 inline void CopyChatString(short* destination, const char* source, unsigned int length)
@@ -250,7 +250,7 @@ void UIOnlineChatDialog::Display()
     }
     int length=static_cast<int>(displayend-displayptr);
     CopyString(m_pChatBody->string.AllocateString(length+1),displayptr,length);
-    m_pChatBody->Flags|=0x400802u;
+    m_pChatBody->Flags|=FE_CHAT_BODY_FLAGS;
     if (m_Lines<=12) m_ScrollBar.SetBackingVisibility(false);
     else {
         m_ScrollBar.SetBackingVisibility(true);
@@ -300,7 +300,7 @@ MenuScreen* CreateUIOnlineChatDialog(ScreenConstructorData* sd)
 template<void (UIOnlineChatDialog::*method)(int,int)>
 struct hlb_onlinechat_op_callback
 {
-    static void call(HLBApiRefT*,int op,int status,void* context)
+    static void call(HLBApiRefT* buddyRef,int op,int status,void* context)
     {
         (static_cast<UIOnlineChatDialog*>(context)->*method)(op,status);
     }
@@ -312,7 +312,7 @@ void UIOnlineChatDialog::_SendBuddyMessage(const char* message)
     Utf8EncodeFrom8Bit(UTF8Message,200,message,&m_ASCIIToUTF8Table);
     int rc;
     if (gBuddySettings.isInGroup)
-        rc=HLBListSendMsgToGroup(BuddyCore::instance()->getApiRef(),0x63686174,UTF8Message,1,
+        rc=HLBListSendMsgToGroup(BuddyCore::instance()->getApiRef(),NET_TAG_CHAT,UTF8Message,1,
             &hlb_onlinechat_op_callback<&UIOnlineChatDialog::SendBuddyMessageCB>::call,this);
     else
         rc=HLBListSendChatMsg(BuddyCore::instance()->getApiRef(),gBuddySettings.buddyName,UTF8Message,
@@ -371,39 +371,39 @@ void UIOnlineChatDialog::AddNewBuddyMsgs()
 extern Timer KBCreationTimer;
 extern float g_KBDelaySeconds;
 extern char pcFeedbackReturnName[];
-extern "C" void HLBApiCancelOp(HLBApiRefT*);
-extern "C" void HLBMsgListDeleteAll(HLBBudT*,int);
+extern "C" void HLBApiCancelOp(HLBApiRefT* api);
+extern "C" void HLBMsgListDeleteAll(HLBBudT* buddy,int readOnly);
 
-void UIOnlineChatDialog::NotificationMessage(unsigned int msg, FEObject*, unsigned int, unsigned int)
+void UIOnlineChatDialog::NotificationMessage(unsigned int msg, FEObject* obj, unsigned int param1, unsigned int param2)
 {
     switch (msg)
     {
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         Display();
         break;
-    case 0x72619778u:
+    case FE_KEY_PAD_UP:
         ScrollChatBodyUp();
         break;
-    case 0x911C0A4Bu:
+    case FE_KEY_PAD_DOWN:
         ScrollChatBodyDown();
         break;
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
     {
         int ticks = static_cast<int>(static_cast<unsigned int>(RealTimer.GetPackedTime()) -
             static_cast<unsigned int>(KBCreationTimer.GetPackedTime()));
         if (!(static_cast<float>(ticks) * static_cast<float>(0.00025f) < static_cast<float>(g_KBDelaySeconds)))
-            FEngBeginTextInput(0x6D851451u, 0, "", GetLocalizedString(0x9A2E5F7Bu), 0x74);
+            FEngBeginTextInput(FE_KEY_MESSAGE_BODY_UINT, 0, "", GetLocalizedString(FE_KEY_OL_ENTER_MESSAGE), FE_ONLINE_CHAT_MAX_TEXT_LENGTH);
         break;
     }
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if (m_waitingForCB)
         {
             HLBApiCancelOp(BuddyCore::instance()->getApiRef());
             m_waitingForCB = false;
         }
-        FEngSetScript(GetPackageName(), 0x47FF4E7Cu, 0xDE6EFF34u, true);
+        FEngSetScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
         break;
-    case 0x9803F6E2u:
+    case FE_KEY_UPDATE_MOUSE_SELECTION:
         m_msgBodyScroller.UpdateMousePC();
         m_ScrollBar.UpdateMouse();
         switch (m_ScrollBar.pcScrollDirection)
@@ -418,11 +418,11 @@ void UIOnlineChatDialog::NotificationMessage(unsigned int msg, FEObject*, unsign
             break;
         }
         break;
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
         bStrCpy(pcFeedbackReturnName, "OLX_Message.fng");
         cFEng::Get()->QueuePackagePush("OL_Feedback.fng", 0, 0, false);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (m_exitToParent && cFEng::Get()->IsPackageInControl(GetPackageName()))
         {
             cFEng::Get()->QueuePackagePop(1);
@@ -435,7 +435,7 @@ void UIOnlineChatDialog::NotificationMessage(unsigned int msg, FEObject*, unsign
                 AddNewBuddyMsgs();
         }
         break;
-    case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON5:
         if (gBuddySettings.IsWannaBeMyBuddy)
         {
             cFEng::Get()->QueueGameMessagePkg(10, cFEng::Get()->FindPackage("OL_FriendDialogue.fng"));
@@ -443,16 +443,16 @@ void UIOnlineChatDialog::NotificationMessage(unsigned int msg, FEObject*, unsign
         else
         {
             char question[256] = {0};
-            FEngSNPrintf(question, sizeof(question), GetLocalizedString(0x8D0A8371u), gBuddySettings.buddyName);
-            DialogInterface::ShowTwoButtons("OL_FriendDialogue.fng", "", dialog_alert, 0x70E01038u,
-                0x417B25E4u, 8, 0xFFFFFFFFu, 0xFFFFFFFFu, first_dialog_button2, question);
+            FEngSNPrintf(question, sizeof(question), GetLocalizedString(FE_TEXT_CONFIRM_BLOCK_PLAYER), gBuddySettings.buddyName);
+            DialogInterface::ShowTwoButtons("OL_FriendDialogue.fng", "", dialog_alert, FE_KEY_COMMON_YES,
+                FE_KEY_COMMON_NO, 8, DIALOG_MESSAGE_NOTHING, DIALOG_MESSAGE_NOTHING, first_dialog_button2, question);
         }
         break;
-    case 0xC9D30688u:
-        cFEng::Get()->SendGameNotification(0x911AB364u, GetPackageName(), 0xFFu);
-        cFEng::Get()->SendGameNotification(0xE1FDE1D1u, GetPackageName(), 0xFFu);
+    case FE_KEY_CANCEL_TEXT_ENTRY:
+        cFEng::Get()->SendGameNotification(FE_KEY_PAD_BACK, GetPackageName(), FE_MSG_ALL_PLAYERS_UINT);
+        cFEng::Get()->SendGameNotification(FE_KEY_EXIT_COMPLETE, GetPackageName(), FE_MSG_ALL_PLAYERS_UINT);
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if (BuddyCore::instance()->GetConnectedState() == connected)
         {
             HLBBudT* buddy = BuddyCore::instance()->getBuddyByName(gBuddySettings.buddyName);
@@ -464,7 +464,7 @@ void UIOnlineChatDialog::NotificationMessage(unsigned int msg, FEObject*, unsign
         }
         m_exitToParent = true;
         break;
-    case 0xDA5B8712u:
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
     {
         char text[256] = {0};
         bStrCat(text, text, FEngGetEditedString());

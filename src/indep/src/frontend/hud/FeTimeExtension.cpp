@@ -1,26 +1,27 @@
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeTimeExtension.hpp"
 
-// PC 005A0060 | PS2 __13TimeExtensionPQ33UTL3COM6ObjectPCci
 TimeExtension::TimeExtension(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,0x02000000ULL), ITimeExtension(owner), mPlayerLapTime(0.0f), mTimeToShow(0.0f), mScriptHash(0) {}
+: HudElement(package,HUD_FEATURE_TIME_EXTENSION), ITimeExtension(owner), mPlayerLapTime(0.0f), mTimeToShow(0.0f), mScriptHash(0) {}
 
 #include "../../interfaces/simentities/IPlayer.h"
-void TimeExtension::RequestTimeExtensionMessage(IPlayer* player, float time)
+void TimeExtension::RequestTimeExtensionMessage(IPlayer* iplayer, float timeToShow)
 {
     IGenericMessage* message;
-    player->GetHud()->PcQueryInterface<IGenericMessage>(&message);
+    iplayer->GetHud()->PcQueryInterface<IGenericMessage>(&message);
     if (message && message->IsGenericMessageShowing())
-        message->RequestGenericMessageZoomOut(0xE1C034FCu);
-    mTimeToShow = time;
+        message->RequestGenericMessageZoomOut(FE_KEY_ZOOMOUT);
+    mTimeToShow = timeToShow;
     mScriptHash = 0;
 }
 
 #include "../../Gameplay/GRaceStatus.h"
 #include "../../../bware/inc/bware.hpp"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 
 void TimeExtension::Update(IPlayer* player)
 {
@@ -36,9 +37,9 @@ void TimeExtension::Update(IPlayer* player)
         Timer time(static_cast<int>(static_cast<long long>(
             (static_cast<float>(GRaceStatus::Get().GetRaceTimeRemaining()) - mTimeToShow) * 4000.0f + 0.5f)));
         time.PrintToString(timeText, 4);
-        bSNPrintf(displayText, 64, "%s\n+%s", GetTranslatedString(0x1C074E14), timeText);
-        message->RequestGenericMessage(displayText, false, 0x8AB83EDBu,
-            bStringHash("TIMER_ICON"), 0x609F6B15u, GenericMessage_Priority_3);
+        bSNPrintf(displayText, 64, "%s\n+%s", GetTranslatedString(FE_KEY_HUD_TIME_BONUS), timeText);
+        message->RequestGenericMessage(displayText, false, FE_KEY_ZOOM_IN,
+            bStringHash("TIMER_ICON"), FE_KEY_TIME_BONUS, GenericMessage_Priority_3);
         mTimeToShow = 0.0f;
         return;
     }
@@ -52,8 +53,8 @@ void TimeExtension::Update(IPlayer* player)
         return;
     }
     if (!(mPlayerLapTime > 0.0f)) return;
-    if (mPlayerLapTime > 10.0f && (static_cast<unsigned int>(mScriptHash) == 0x821E6378u ||
-                                 static_cast<unsigned int>(mScriptHash) == 0x4F79CBA2u))
+    if (mPlayerLapTime > 10.0f && (static_cast<unsigned int>(mScriptHash) == FE_KEY_TIME_EXTENSION_START ||
+                                 static_cast<unsigned int>(mScriptHash) == FE_KEY_TIME_EXTENSION_END))
     {
         mScriptHash = 0;
         now = WorldTimer;
@@ -62,12 +63,12 @@ void TimeExtension::Update(IPlayer* player)
     {
         Timer time(static_cast<int>(static_cast<long long>(static_cast<float>(mPlayerLapTime) * 4000.0f + 0.5f)));
         time.PrintToString(timeText, 4);
-        bSNPrintf(displayText, 64, "%s!\n%s", GetTranslatedString(static_cast<int>(0x862A0519u)), timeText);
+        bSNPrintf(displayText, 64, "%s!\n%s", GetTranslatedString(static_cast<int>(FE_KEY_HUD_HURRY)), timeText);
         if (mPlayerLapTime <= 5.0f)
         {
-            if (!mScriptHash || static_cast<unsigned int>(mScriptHash) == 0x821E6378u) mScriptHash = 0x4F79CBA2;
+            if (!mScriptHash || static_cast<unsigned int>(mScriptHash) == FE_KEY_TIME_EXTENSION_START) mScriptHash = FE_KEY_TIME_EXTENSION_END_INT;
         }
-        else if (!mScriptHash) mScriptHash = static_cast<int>(0x821E6378u);
+        else if (!mScriptHash) mScriptHash = static_cast<int>(FE_KEY_TIME_EXTENSION_START);
         IGenericMessage* message;
         if (player->GetHud()->PcQueryInterface(&message))
             message->RequestGenericMessage(displayText, true, static_cast<unsigned int>(mScriptHash),
@@ -86,13 +87,13 @@ void TimeExtension::Update(IPlayer* player)
         mScriptHash = 0;
         return;
     }
-    mScriptHash = static_cast<int>(0x8AB83EDBu);
+    mScriptHash = static_cast<int>(FE_KEY_ZOOM_IN);
     Timer time;
     time.SetTime(GRaceStatus::Get().GetRaceTimeRemaining());
     time.PrintToString(timeText, 4);
-    bSNPrintf(displayText, 64, "%s\n%s", GetTranslatedString(0x171471B4), timeText);
+    bSNPrintf(displayText, 64, "%s\n%s", GetTranslatedString(FE_KEY_HUD_NEXT_TOLLBOOTH), timeText);
     IGenericMessage* message;
     if (player->GetHud()->PcQueryInterface(&message))
         message->RequestGenericMessage(displayText, true, static_cast<unsigned int>(mScriptHash),
-            bStringHash("TIMER_ICON"), 0x609F6B15u, GenericMessage_Priority_3);
+            bStringHash("TIMER_ICON"), FE_KEY_TIME_BONUS, GenericMessage_Priority_3);
 }

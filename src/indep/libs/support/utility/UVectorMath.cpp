@@ -1,9 +1,6 @@
 #include "UMath.h"
 #include "../../../bware/inc/bMath.hpp"
 
-// PC 005CB5D0..005CB65E; PS2 VU0_Atan2__Fff, record 01086BCC.
-// This PC version uses bATan's signed 16-bit turn value after the observed
-// epsilon filter; no PS2 vector-unit algorithm is carried over.
 float VU0_Atan2(float opposite, float adjacent)
 {
     float x = (adjacent < 0.0f ? -adjacent : adjacent) > 9.999999974752427e-7f ? adjacent : 0.0f;
@@ -11,11 +8,9 @@ float VU0_Atan2(float opposite, float adjacent)
     return static_cast<short>(bATan(x, y)) * 1.52587890625e-5f;
 }
 
-// A06 original UVectorMath definitions.
 #include "UVectorMath.h"
 #include <math.h>
 
-// PC 005CA6F0..005CA747
 void VU0_ExtractXAxis3FromQuat(const UMath::Vector4& quat, UMath::Vector3& result)
 {
     const float xy = (quat.x * quat.y) + (quat.x * quat.y);
@@ -29,7 +24,6 @@ void VU0_ExtractXAxis3FromQuat(const UMath::Vector4& quat, UMath::Vector3& resul
     result.z = xz - wy;
 }
 
-// PC 005CA750..005CA7A7
 void VU0_ExtractXAxis4FromQuat(const UMath::Vector4& quat, UMath::Vector4& result)
 {
     const float xy = (quat.x * quat.y) + (quat.x * quat.y);
@@ -43,7 +37,6 @@ void VU0_ExtractXAxis4FromQuat(const UMath::Vector4& quat, UMath::Vector4& resul
     result.z = xz - wy;
 }
 
-// PC 005CA7B0..005CA80C
 void VU0_ExtractYAxis3FromQuat(const UMath::Vector4& quat, UMath::Vector3& result)
 {
     const float xx = (quat.x * quat.x) + (quat.x * quat.x);
@@ -57,7 +50,6 @@ void VU0_ExtractYAxis3FromQuat(const UMath::Vector4& quat, UMath::Vector3& resul
     result.z = yz + wx;
 }
 
-// PC 005CA810..005CA86C
 void VU0_ExtractYAxis4FromQuat(const UMath::Vector4& quat, UMath::Vector4& result)
 {
     const float xx = (quat.x * quat.x) + (quat.x * quat.x);
@@ -71,7 +63,6 @@ void VU0_ExtractYAxis4FromQuat(const UMath::Vector4& quat, UMath::Vector4& resul
     result.z = yz + wx;
 }
 
-// PC 005CA870..005CA8C0
 void VU0_ExtractZAxis3FromQuat(const UMath::Vector4& quat, UMath::Vector3& result)
 {
     const float xx = (quat.x * quat.x) + (quat.x * quat.x);
@@ -85,7 +76,6 @@ void VU0_ExtractZAxis3FromQuat(const UMath::Vector4& quat, UMath::Vector3& resul
     result.z = 1.0f - (yy + xx);
 }
 
-// PC 005CA8C0..005CA910
 void VU0_ExtractZAxis4FromQuat(const UMath::Vector4& quat, UMath::Vector4& result)
 {
     const float xx = (quat.x * quat.x) + (quat.x * quat.x);
@@ -99,7 +89,6 @@ void VU0_ExtractZAxis4FromQuat(const UMath::Vector4& quat, UMath::Vector4& resul
     result.z = 1.0f - (yy + xx);
 }
 
-// PC 005CA910..005CA9EE
 void VU0_quattom4(const UMath::Vector4& quat, UMath::Matrix4& result)
 {
     const float xx = (quat.x * quat.x) + (quat.x * quat.x);
@@ -129,7 +118,6 @@ void VU0_quattom4(const UMath::Vector4& quat, UMath::Matrix4& result)
     result.v3.w = 1.0f;
 }
 
-// PC 005CA9F0..005CAAF6
 void VU0_SQTquattom4(const UMath::Vector4& s, const UMath::Vector4& quat, const UMath::Vector4& t, UMath::Matrix4& result)
 {
     const float xx = (quat.x * quat.x) + (quat.x * quat.x);
@@ -159,28 +147,26 @@ void VU0_SQTquattom4(const UMath::Vector4& s, const UMath::Vector4& quat, const 
     result.v3.w = 1.0f;
 }
 
-// PC 005CAB00..005CABC5
 #pragma optimize("y", off)
 void VU0_MATRIX4_mult(const UMath::Matrix4& m1, const UMath::Matrix4& m2, UMath::Matrix4& result)
 {
     UMath::Vector4 product[4];
-    const UMath::Vector4* p = &m1.v0;
+    const UMath::Vector4* firstMatrixRows = &m1.v0;
     UMath::Vector4* output = product;
     int rows = 4;
     do
     {
-        output->x = ((m2.v3.x * p->w + m2.v1.x * p->y) + m2.v2.x * p->z) + p->x * m2.v0.x;
-        output->y = ((p->x * m2.v0.y + p->w * m2.v3.y) + m2.v2.y * p->z) + p->y * m2.v1.y;
-        output->z = ((m2.v0.z * p->x + p->w * m2.v3.z) + m2.v2.z * p->z) + p->y * m2.v1.z;
-        output->w = ((m2.v3.w * p->w + m2.v1.w * p->y) + m2.v2.w * p->z) + p->x * m2.v0.w;
-        ++p;
+        output->x = ((m2.v3.x * firstMatrixRows->w + m2.v1.x * firstMatrixRows->y) + m2.v2.x * firstMatrixRows->z) + firstMatrixRows->x * m2.v0.x;
+        output->y = ((firstMatrixRows->x * m2.v0.y + firstMatrixRows->w * m2.v3.y) + m2.v2.y * firstMatrixRows->z) + firstMatrixRows->y * m2.v1.y;
+        output->z = ((m2.v0.z * firstMatrixRows->x + firstMatrixRows->w * m2.v3.z) + m2.v2.z * firstMatrixRows->z) + firstMatrixRows->y * m2.v1.z;
+        output->w = ((m2.v3.w * firstMatrixRows->w + m2.v1.w * firstMatrixRows->y) + m2.v2.w * firstMatrixRows->z) + firstMatrixRows->x * m2.v0.w;
+        ++firstMatrixRows;
         ++output;
     } while (--rows);
     std::memcpy(&result, product, sizeof(product));
 }
 #pragma optimize("", on)
 
-// PC 005CACB0..005CAE92
 void VU0_MATRIX3x4_mult(const UMath::Matrix4& m1, const UMath::Matrix4& m2, UMath::Matrix4& result)
 {
     UMath::Vector4 left[3] = {m1.v0, m1.v1, m1.v2};
@@ -199,7 +185,6 @@ void VU0_MATRIX3x4_mult(const UMath::Matrix4& m1, const UMath::Matrix4& m2, UMat
     result.v0.w = 0.0f;
 }
 
-// PC 005CAEA0..005CAFDF
 void VU0_v3quatrotate(const UMath::Vector4& q, const UMath::Vector3& v, UMath::Vector3& result)
 {
     const UMath::Vector3 firstCross = {
@@ -227,7 +212,6 @@ void VU0_v3quatrotate(const UMath::Vector4& q, const UMath::Vector3& v, UMath::V
     result.z = (product.z * w + projection.z) - crossProduct.z;
 }
 
-// PC 005CB0B0..005CB20D
 void VU0_v3quatrotate_xlate(const UMath::Vector4& q, const UMath::Vector3& v, const UMath::Vector3& t, UMath::Vector3& result)
 {
     const UMath::Vector3 firstCross = {
@@ -258,7 +242,6 @@ void VU0_v3quatrotate_xlate(const UMath::Vector4& q, const UMath::Vector3& v, co
     result.z = result.z + t.z;
 }
 
-// PC 005CB300..005CB3A1
 #pragma optimize("s", on)
 void VU0_MATRIX4_3x3transpose(const UMath::Matrix4& m, UMath::Matrix4& result)
 {
@@ -302,7 +285,6 @@ void VU0_MATRIX4_3x3transpose(const UMath::Matrix4& m, UMath::Matrix4& result)
 }
 #pragma optimize("", on)
 
-// PC 005CB3B0..005CB41D
 void VU0_MATRIX4setxrot(UMath::Matrix4& dest, float xangle)
 {
     xangle *= 6.2831854820251465f;
@@ -318,7 +300,6 @@ void VU0_MATRIX4setxrot(UMath::Matrix4& dest, float xangle)
     dest.v2.y = -sine;
 }
 
-// PC 005CB420..005CB48C
 void VU0_MATRIX4setyrot(UMath::Matrix4& dest, float yangle)
 {
     yangle *= 6.2831854820251465f;
@@ -334,7 +315,6 @@ void VU0_MATRIX4setyrot(UMath::Matrix4& dest, float yangle)
     dest.v2.x = sine;
 }
 
-// PC 005CB490..005CB4FA
 void VU0_MATRIX4setzrot(UMath::Matrix4& dest, float zangle)
 {
     zangle *= 6.2831854820251465f;
@@ -350,7 +330,6 @@ void VU0_MATRIX4setzrot(UMath::Matrix4& dest, float zangle)
     dest.v1.x = -sine;
 }
 
-// PC 005CB510..005CB5C6
 void VU0_EulerToMatrix4(const UMath::Vector3& e, UMath::Matrix4& m)
 {
     const float cosx = static_cast<float>(cos(e.x * 6.2831854820251465f));
@@ -373,7 +352,6 @@ void VU0_EulerToMatrix4(const UMath::Vector3& e, UMath::Matrix4& m)
     m.v2.z = cosy * cosx;
 }
 
-// PC 005D2B90..005D2D25
 void VU0_fastqslerp(const UMath::Vector4& b, const UMath::Vector4& a, UMath::Vector4& result, float t)
 {
     const float u = 1.0f - t;
@@ -405,7 +383,6 @@ void VU0_fastqslerp(const UMath::Vector4& b, const UMath::Vector4& a, UMath::Vec
     result.w *= scale;
 }
 
-// PC 005D06A0..005D0828
 void VU0_m4toquat(const UMath::Matrix4& mat, UMath::Vector4& result)
 {
     const float diagonal = mat.v1.y + mat.v2.z;
@@ -452,7 +429,6 @@ void VU0_m4toquat(const UMath::Matrix4& mat, UMath::Vector4& result)
     }
 }
 
-// PC 005D0830..005D0989
 void VU0_QuatToEuler(const UMath::Vector4& q, UMath::Vector3& e)
 {
     UMath::Matrix4 m;
@@ -477,7 +453,6 @@ void VU0_QuatToEuler(const UMath::Vector4& q, UMath::Vector3& e)
     }
 }
 
-// PC 005D0990..005D0A63
 void VU0_EulerToQuat(const UMath::Vector3& e, UMath::Vector4& q)
 {
     UMath::Matrix4 m;
@@ -501,7 +476,6 @@ void VU0_EulerToQuat(const UMath::Vector3& e, UMath::Vector4& q)
     VU0_m4toquat(m, q);
 }
 
-// PC 005D0A70..005D0BD2
 void VU0_Matrix4ToEuler(const UMath::Matrix4& m, UMath::Vector3& e)
 {
     float sine = m.v0.z;
@@ -525,8 +499,6 @@ void VU0_Matrix4ToEuler(const UMath::Matrix4& m, UMath::Vector3& e)
     }
 }
 
-
-// R26 native 005CAFE0..005CB0AD.
 void VU0_v4quatrotate(const UMath::Vector4& q, const UMath::Vector4& v, UMath::Vector4& result)
 {
     UMath::Vector4 firstCross, secondCross;
@@ -553,7 +525,6 @@ void VU0_v4quatrotate(const UMath::Vector4& q, const UMath::Vector4& v, UMath::V
     result.z = static_cast<float>(finalZ);
 }
 
-// R26 native 005CB210..005CB2FC.
 void VU0_v4quatrotate_xlate(const UMath::Vector4& q, const UMath::Vector4& v, const UMath::Vector4& t, UMath::Vector4& result)
 {
     UMath::Vector4 firstCross, secondCross;

@@ -29,16 +29,16 @@ class FETypeNode : public FENode
     FEMinList Fields;
     unsigned int TypeID;
 public:
-    void InsertField(FEFieldNode*, FEFieldNode*);
-    void AppendField(FEFieldNode* field) { Fields.AddTail(field); UpdateOffsets(); }
-    void RemoveField(FEFieldNode*);
+    void InsertField(FEFieldNode* previousField, FEFieldNode* newField);
+    void AppendField(FEFieldNode* pField) { Fields.AddTail(pField); UpdateOffsets(); }
+    void RemoveField(FEFieldNode* feFieldNode);
     void AddField(const char* name, int type);
     void UpdateOffsets();
     int GetFieldCount() { return static_cast<int>(Fields.GetNumElements()); }
     FEFieldNode* GetField(const char* name);
     FEFieldNode* GetField(int index) { unsigned int current=0; FEMinNode* node=Fields.GetHead(); while(node) { if(current==static_cast<unsigned int>(index)) break; node=node->GetNext(); ++current; } return static_cast<FEFieldNode*>(node); }
     FEFieldNode* GetFirstField() { return static_cast<FEFieldNode*>(Fields.GetHead()); }
-    int GetFieldIndex(FEFieldNode*);
+    int GetFieldIndex(FEFieldNode* feFieldNode);
     unsigned int GetID() { return TypeID; }
     void SetID(unsigned int value) { TypeID = value; }
     unsigned int GetTypeSize();

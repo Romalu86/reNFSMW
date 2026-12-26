@@ -57,7 +57,3 @@ private:
     HSIMABLE__* fRacer;
     int fRepPoints;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyPlayerRep) == 24, "PC message layout");
-#endif

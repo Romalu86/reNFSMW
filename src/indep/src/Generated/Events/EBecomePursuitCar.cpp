@@ -22,11 +22,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F25E0.
 class EBecomePursuitCar : public Event
 {
 public:
-    // Original nested type record 0x011F25D4.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -37,7 +36,6 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 0x00620C80; PS2 procedure 0x011F2610.
 #pragma optimize("w", on)
 EBecomePursuitCar::EBecomePursuitCar(unsigned int phSimable)
     : Event(16),
@@ -46,18 +44,15 @@ EBecomePursuitCar::EBecomePursuitCar(unsigned int phSimable)
 }
 #pragma optimize("", on)
 
-// PC 0x00620CA0; PS2 procedure 0x011F2B14.
 const char* EBecomePursuitCar::GetEventName() const
 {
     return "EBecomePursuitCar";
 }
 
-// PC 0x00620CB0; PS2 procedure 0x011F2CA0.
-void EBecomePursuitCar_ResolveEvent_Callback(void* data , const UGroup* context )
+void EBecomePursuitCar_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062AE70; PS2 procedure 0x011F2B8C.
 void EBecomePursuitCar_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -66,7 +61,6 @@ void EBecomePursuitCar_MakeEvent_Callback(const void* staticData )
         ::new (memory) EBecomePursuitCar(gEventDynamicData.fhSimable);
 }
 
-// PC 0x0062AEA0; PS2 procedure 0x011F2C04.
 int EBecomePursuitCar_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)
@@ -79,7 +73,6 @@ int EBecomePursuitCar_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// R26 complete event executor; native 00640340..00640402.
 EBecomePursuitCar::~EBecomePursuitCar()
 {
     ISimable* isimable = ISimable::FindInstance(reinterpret_cast<HSIMABLE>(fhSimable));
@@ -88,8 +81,8 @@ EBecomePursuitCar::~EBecomePursuitCar()
         isimable->PcQueryInterface(&pursuit);
         if (pursuit) {
             pursuit->EndPursuit();
-            ISimable* target = IPlayer::First(PLAYER_LOCAL)->GetSimable();
-            pursuit->StartPursuit(0, target);
+            ISimable* simable = IPlayer::First(PLAYER_LOCAL)->GetSimable();
+            pursuit->StartPursuit(0, simable);
         }
     }
 }

@@ -1,8 +1,5 @@
 #pragma once
-// Original EA interface. The defaulted lifetime operations contain no payload
-// work; native bMemoryAllocator construction/destruction only changes vtables.
-// SDK lifetime completion has zero recovered engine-function credit.
-// This case spelling occurs verbatim in PS2 N_SOL source records.
+
 namespace EA
 {
 struct TagValuePair

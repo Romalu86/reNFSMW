@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "DrawVehicle.h"
 #include "../../Sim/SimEffect.h"
 #include "../../generated/attribsys/classes/effects.h"
@@ -10,7 +11,7 @@
 class IAIHelicopter;
 class IVehicle;
 class ICollisionBody;
-// Original class and named members; complete native factory allocates0x10C.
+
 class DrawHeli : public DrawVehicle
 {
 public:
@@ -30,7 +31,7 @@ protected:
     virtual void OnTaskSimulate(float dT ) {}
     virtual bool OnService(HSIMSERVICE service, Sim::Packet* packet);
     virtual void OnBehaviorChange(const UCrc32& mechanic);
-    virtual bool OnTask(HSIMTASK task, float dT);
+    virtual bool OnTask(HSIMTASK hTask, float dT);
     void OnService(RenderConn::Pkt_Heli_Service& packet);
 private:
     HSIMSERVICE mRenderService;
@@ -53,12 +54,11 @@ DrawHeli::DrawHeli(const BehaviorParams& params)
     RenderConn::Pkt_Heli_Open packet(model,GetOwner()->GetWorldID(),GetVehicle()->IsSpooled());
     mWashTask=AddTask(UCrc32("Physics"),1.0f,0.0f,Sim::TASK_FRAME_VARIABLE);
     Sim::ProfileTask(mWashTask,"HeliWash");
-    mRenderService=OpenService(UCrc32(0x804C146Eu),&packet);
+    mRenderService=OpenService(UCrc32(WORLD_SERVICE_KEY_RENDER_SERVICE),&packet);
     mIVehicle=GetOwner()->PcQueryInterface<IVehicle>();
     mCollisionBody=GetOwner()->PcQueryInterface<ICollisionBody>();
 }
 Behavior* DrawHeli::Construct(const BehaviorParams& params) { return new DrawHeli(params); }
-static_assert(sizeof(DrawHeli)==0x10C,"PC helicopter-draw complete allocation extent");
 
 DrawHeli::~DrawHeli()
 {
@@ -83,10 +83,10 @@ bool DrawHeli::OnService(HSIMSERVICE service, Sim::Packet* packet)
 #include "../../World/WWorldPos.h"
 #include "../../../bware/inc/bMath.hpp"
 
-bool DrawHeli::OnTask(HSIMTASK task,float dT)
+bool DrawHeli::OnTask(HSIMTASK hTask,float dT)
 {
     (void)dT;
-    if (task!=mWashTask) return false;
+    if (hTask!=mWashTask) return false;
     if (IsHidden() || !mCollisionBody) {
         mEffect.Stop();
         return true;

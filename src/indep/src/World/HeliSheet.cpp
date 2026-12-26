@@ -1,14 +1,12 @@
+#include "../Identifiers/Resources.hpp"
 #include "HeliSheet.hpp"
 #include "VisibleSection.hpp"
 #include "../../bware/inc/bChunk.hpp"
 
 HeliSheetManager gHeliSheetManager;
-// PC0088CEE0: literal registration ID and original callback order.
-// The original macro spelling is not needed to preserve the native identifier.
-bChunkLoader bChunkLoaderHeliSheet(0x00034159u,LoaderHeliSheet,UnloaderHeliSheet);
 
-// PC0073D1B0: original inlined GetVertex component calculations. Each three
-// component snapshot precedes output writes; no fourth storage word is written.
+bChunkLoader bChunkLoaderHeliSheet(WORLD_CHUNK_HELICOPTER_SHEET,LoaderHeliSheet,UnloaderHeliSheet);
+
 void HeliPoly::GetVertices(bVector3* vertices)
 {
     for (int n=0;n<3;++n)
@@ -31,16 +29,14 @@ void HeliPoly::GetVertices(bVector3* vertices)
     }
 }
 
-// PC0073D2A0: the PC performs no byte swaps.
 void HeliSection::EndianSwap() { EndianSwapped=1; }
 
-// PC0075A5A0/0075A5B0: original bTList member construction/destruction.
 HeliSheetManager::HeliSheetManager() {}
 HeliSheetManager::~HeliSheetManager() {}
 
 int HeliSheetManager::Loader(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x00034159u) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_HELICOPTER_SHEET) return 0;
     HeliSection* heli_section=reinterpret_cast<HeliSection*>(chunk->GetAlignedData(16));
     heli_section->PolyTable=reinterpret_cast<HeliPoly*>(heli_section+1);
     if (!heli_section->EndianSwapped) heli_section->EndianSwap();
@@ -50,7 +46,7 @@ int HeliSheetManager::Loader(bChunk* chunk)
 
 int HeliSheetManager::Unloader(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x00034159u) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_HELICOPTER_SHEET) return 0;
     reinterpret_cast<HeliSection*>(chunk->GetAlignedData(16))->Remove();
     return 1;
 }
@@ -88,8 +84,7 @@ HeliPoly* HeliSheetManager::FindHeliPoly(const bVector2& point)
         if (y>pc_max_y || y<pc_min_y) continue;
 
         bVector3 vertices[3];
-        // The native GetVertex calls are completely inlined. The three unused
-        // vector storage words remain uninitialized, as in the PC body.
+
         for (int i=0;i<3;++i)
         {
             vertices[i].x=static_cast<float>(heli_poly->VertexX[i])*0.25f;
@@ -104,7 +99,6 @@ HeliPoly* HeliSheetManager::FindHeliPoly(const bVector2& point)
 int LoaderHeliSheet(bChunk* chunk) { return gHeliSheetManager.Loader(chunk); }
 int UnloaderHeliSheet(bChunk* chunk) { return gHeliSheetManager.Unloader(chunk); }
 
-
 bVector3 HeliPoly::GetVertex(int n)
 {
     bVector3 result;
@@ -114,7 +108,6 @@ bVector3 HeliPoly::GetVertex(int n)
     return result;
 }
 
-// Complete native vehicle behavior chain; current typed code/data owners only.
 #include "../AI/VehicleBehaviorBindings.hpp"
 
 float HeliSheetCoordinate::GetElevation(const bVector2& point,bVector3* NormalOut,bool* ppoint_valid)

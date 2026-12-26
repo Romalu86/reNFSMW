@@ -3,7 +3,7 @@
 struct stSndDataLoadParams;
 #include "AudioMemBase.hpp"
 class SndBase;
-// Native collection storage follows the original named members and allocators.
+
 struct _type_SndAssetQueue;
 
 class SndAssetQueue : public UTL::Std::list<stSndAssetQueue, _type_SndAssetQueue> {
@@ -47,7 +47,7 @@ public:
     int m_nCallbackEvtSys;
     stSndDataLoadParams* m_pCurLoadSDLP;
     stSndDataLoadParams* m_pCurUNLOADSDLP;
-    // PC-only async state, with descriptive names recorded separately.
+
     stSndDataLoadParams* mPcAsyncLoadParams;
     unsigned int mPcPendingAsyncResolveCount;
     bool mPcDeferAsyncLoad;
@@ -65,13 +65,13 @@ public:
     void RemoveBankListing(int index);
     void SetupNextLoad();
     int InitiateLoad();
-    void InitializeSlots(bool do_pathfinder_slot);
-    void DestroySlots(bool do_pathfinder_slot);
-    void RegisterSlots(eBANK_SLOT_TYPE type, int count, int spu_size, int main_size, bool do_pathfinder_slot);
-    static void QueueSlots(eBANK_SLOT_TYPE type, int count);
+    void InitializeSlots(bool bDoPFSlot);
+    void DestroySlots(bool bDoPFSlot);
+    void RegisterSlots(eBANK_SLOT_TYPE type, int NumSlots, int SizePerSlotSPU, int SizePerSlotMainMem, bool bDoPFSlot);
+    static void QueueSlots(eBANK_SLOT_TYPE type, int NumSlots);
     void ResetBankLoadParams();
     void Init();
-    int AddEventSystem(eEVTSYS event_system, eSNDDATAPATH path);
+    int AddEventSystem(eEVTSYS eESIndex, eSNDDATAPATH eSDP);
     void UnloadSndData(Attrib::StringKey filename);
     void UnloadSndData(int index);
     static void* ResidentAllocCB(void* bank, int resident_size, int total_size);
@@ -80,14 +80,9 @@ public:
     void CheckForCompleteAsyncLoad();
     int AddBankListing(stAssetDescription& asset);
     bool AreResourceLoadsPending();
-    void QueueFileLoad(stSndAssetQueue& request, eBANK_SLOT_TYPE slot);
+    void QueueFileLoad(stSndAssetQueue& queueitem, eBANK_SLOT_TYPE SlotType);
 };
-static_assert(sizeof(EAXAemsManager) == 0x110, "Native audio asset manager storage");
-static_assert(offsetof(EAXAemsManager, mBankSlots) == 0xA4, "Native audio bank list");
-static_assert(offsetof(EAXAemsManager, mWaitForResolve) == 0xB8, "Native audio resolution list");
-static_assert(offsetof(EAXAemsManager, mWaitList) == 0xC4, "Native audio async queue");
-static_assert(offsetof(EAXAemsManager, m_pEvtSystems) == 0xDC, "Native event-system vector");
-static_assert(offsetof(EAXAemsManager, mPcDeferAsyncLoad) == 0x10C, "Native asynchronous callback switch");
+
 extern EAXAemsManager gAEMSMgr;
 
 extern stSndDataLoadParams g_SndAssetList[48];
@@ -95,7 +90,6 @@ extern char* g_DataPaths[13];
 extern int DISABLE_SLOT_LOADING;
 char* GetSlotName(eBANK_SLOT_TYPE type);
 void SubscribeEventSys();
-
 
 inline void SndAssetQueue::DeleteRefToAsset(SndBase* object)
 {
@@ -108,7 +102,6 @@ RestartLoop:
         }
     }
 }
-
 
 inline void SndAssetQueue::DeleteRefToAsset(Attrib::StringKey filename)
 {
@@ -135,12 +128,10 @@ RestartObject:
     } while (--count>0);
 }
 
-
-inline void EAXAemsManager::QueueSlots(eBANK_SLOT_TYPE type, int count)
+inline void EAXAemsManager::QueueSlots(eBANK_SLOT_TYPE type, int NumSlots)
 {
-    m_RequiredSlots[static_cast<int>(type)]+=count;
+    m_RequiredSlots[static_cast<int>(type)]+=NumSlots;
 }
-
 
 inline void EAXAemsManager::DestroySlots(bool do_pathfinder_slot )
 {

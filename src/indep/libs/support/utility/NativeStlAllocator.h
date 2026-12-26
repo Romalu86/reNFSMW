@@ -1,7 +1,5 @@
 #pragma once
 
-// VC7.1's default character allocator uses the game's STL memory category.
-// This policy must precede every basic_string instantiation in the PC build.
 #if defined(_MSC_VER) && _MSC_VER == 1310
 #include "FastMem.h"
 #include <xmemory>

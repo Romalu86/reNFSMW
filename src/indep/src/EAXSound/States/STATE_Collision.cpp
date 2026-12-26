@@ -1,22 +1,18 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../SoundCollision.hpp"
 #include "STATE_Collision.hpp"
 
-// PC StateInfo 0x8ef9c4; all four original fields traced.
-CSTATE_Base::StateInfo CSTATE_Collision::s_StateInfo = {static_cast<int>(0x70000u), "CSTATE_Collision", &CSTATE_Base::s_StateInfo, &CSTATE_Collision::CreateState};
-
+CSTATE_Base::StateInfo CSTATE_Collision::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_COLLISION), "CSTATE_Collision", &CSTATE_Base::s_StateInfo, &CSTATE_Collision::CreateState};
 
 CSTATE_Base::StateInfo* CSTATE_Collision::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* CSTATE_Collision::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
-
-
 
 CSTATE_Collision::~CSTATE_Collision()
 {
@@ -27,13 +23,11 @@ CSTATE_Collision::~CSTATE_Collision()
     }
 }
 
-
-void CSTATE_Collision::Attach(void* attachment)
+void CSTATE_Collision::Attach(void* pAttachment)
 {
-    m_pCollisionEvent=static_cast<Sound::CollisionEvent*>(attachment);
-    CSTATE_Base::Attach(attachment);
+    m_pCollisionEvent=static_cast<Sound::CollisionEvent*>(pAttachment);
+    CSTATE_Base::Attach(pAttachment);
 }
-
 
 bool CSTATE_Collision::Detach()
 {
@@ -45,7 +39,6 @@ bool CSTATE_Collision::Detach()
     }
     return true;
 }
-
 
 CSTATE_Base* CSTATE_Collision::CreateState(unsigned int allocator)
 {

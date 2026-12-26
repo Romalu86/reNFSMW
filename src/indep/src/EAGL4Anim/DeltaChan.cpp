@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationValues.hpp"
 #include "../eagl4anim/DeltaChan.h"
 #include "../eagl4anim/AnimUtil.h"
 #include "../eagl4anim/MemoryPoolManager.h"
@@ -65,7 +66,7 @@ bool FnDeltaLerpChan::EvalVel2D(float currTime,float* vel) { Eval(currTime,currT
 }
 
 namespace EAGL4Anim {
-// PC 004A1400; full operation audit in R22 evidence.
+
 void FnDeltaChan::EvalToPrevValues(int frame) {
     DeltaChan *deltaChan = reinterpret_cast<DeltaChan *>(mpAnim);
     DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
@@ -84,8 +85,8 @@ void FnDeltaChan::EvalToPrevValues(int frame) {
 }
 
 namespace EAGL4Anim {
-// PC 004A1440; full operation audit in R22 evidence.
-void FnDeltaChan::EvalToPrevValues(int frame, int numDofPerBone, int, const unsigned short *) {
+
+void FnDeltaChan::EvalToPrevValues(int frame, int numDofPerBone, int boneCount, const unsigned short * boneIndices) {
     DeltaChan *deltaChan = reinterpret_cast<DeltaChan *>(mpAnim);
     DeltaCompressedData *deltaData = deltaChan->GetDeltaData();
     const int numFrames = deltaChan->GetNumFrames();
@@ -102,7 +103,7 @@ void FnDeltaChan::EvalToPrevValues(int frame, int numDofPerBone, int, const unsi
 }
 
 namespace EAGL4Anim {
-// PC 004A1A30; full operation audit in R22 evidence.
+
 void FnKeyDeltaChan::EvalToPrevValues(int key) {
     KeyDeltaChan *keyChan = reinterpret_cast<KeyDeltaChan *>(mpAnim);
     DeltaCompressedData *deltaData = keyChan->GetDeltaData();
@@ -114,8 +115,8 @@ void FnKeyDeltaChan::EvalToPrevValues(int key) {
 }
 
 namespace EAGL4Anim {
-// PC 004A1A60; full operation audit in R22 evidence.
-void FnKeyDeltaChan::EvalToPrevValues(int key, int numDofPerBone, int, const unsigned short *) {
+
+void FnKeyDeltaChan::EvalToPrevValues(int key, int numDofPerBone, int boneCount, const unsigned short * boneIndices) {
     KeyDeltaChan *keyChan = reinterpret_cast<KeyDeltaChan *>(mpAnim);
     DeltaCompressedData *deltaData = keyChan->GetDeltaData();
 
@@ -125,7 +126,7 @@ void FnKeyDeltaChan::EvalToPrevValues(int key, int numDofPerBone, int, const uns
 }
 
 namespace EAGL4Anim {
-// PC 004A1490; full operation audit in R22 evidence.
+
 void FnDeltaLerpChan::Eval(float prevTime , float currTime, float *evalBuffer) {
     int floorFrame = static_cast<int>(currTime);
     int ceilFrame = floorFrame + 1;
@@ -149,7 +150,7 @@ void FnDeltaLerpChan::Eval(float prevTime , float currTime, float *evalBuffer) {
 }
 
 namespace EAGL4Anim {
-// PC 004A88E0; full operation audit in R22 evidence.
+
 bool FnDeltaLerpChan::EvalSQT(float currTime, float *sqt, const BoneMask *boneMask) {
     if (!boneMask) {
         if (mBoneMask) {
@@ -182,7 +183,7 @@ bool FnDeltaLerpChan::EvalSQT(float currTime, float *sqt, const BoneMask *boneMa
 }
 
 namespace EAGL4Anim {
-// PC 004A15C0; full operation audit in R22 evidence.
+
 bool FnDeltaLerpChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *boneMask) {
     if (boneMask != mBoneMask) {
         mPrevFrame = -1;
@@ -200,7 +201,7 @@ bool FnDeltaLerpChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *bo
     if (mDofMask == 0 && numDofs != 0) {
         mDofMask = reinterpret_cast<unsigned short *>(MemoryPoolManager::NewBlock(numDofs * sizeof(*mDofMask)));
         for (idof = 0; idof < numDofs; idof++) {
-            boneIdx = (dofIndices[idof] / 0xCu) & 0xFF;
+            boneIdx = (dofIndices[idof] / EAGL_DOFS_PER_BONE) & EAGL_BONE_INDEX_MASK;
             if (boneMask->GetBone(boneIdx)) {
                 mDofMask[mNumDofs++] = static_cast<unsigned short>(idof);
             }
@@ -225,7 +226,7 @@ bool FnDeltaLerpChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *bo
 }
 
 namespace EAGL4Anim {
-// PC 004A1740; full operation audit in R22 evidence.
+
 void FnDeltaQuatChan::Eval(float prevTime , float currTime, float *evalBuffer) {
     int floorFrame = static_cast<int>(currTime);
     int ceilFrame = floorFrame + 1;
@@ -252,7 +253,7 @@ void FnDeltaQuatChan::Eval(float prevTime , float currTime, float *evalBuffer) {
 }
 
 namespace EAGL4Anim {
-// PC 004A8A50; full operation audit in R22 evidence.
+
 bool FnDeltaQuatChan::EvalSQT(float currTime, float *sqt, const BoneMask *boneMask) {
     if (!boneMask) {
         if (mBoneMask) {
@@ -289,7 +290,7 @@ bool FnDeltaQuatChan::EvalSQT(float currTime, float *sqt, const BoneMask *boneMa
 }
 
 namespace EAGL4Anim {
-// PC 004A1830; full operation audit in R22 evidence.
+
 bool FnDeltaQuatChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *boneMask) {
     if (boneMask != mBoneMask) {
         mPrevFrame = -1;
@@ -309,7 +310,7 @@ bool FnDeltaQuatChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *bo
     if (mDofMask == 0 && numDofs != 0) {
         mDofMask = reinterpret_cast<unsigned short *>(MemoryPoolManager::NewBlock(numDofs * sizeof(*mDofMask)));
         for (iquat = 0, idof = 0; iquat < numDofs; iquat += 4, idof++) {
-            boneIdx = (dofIndices[idof] / 0xCu) & 0xFF;
+            boneIdx = (dofIndices[idof] / EAGL_DOFS_PER_BONE) & EAGL_BONE_INDEX_MASK;
             if (boneMask->GetBone(boneIdx)) {
                 mDofMask[mNumDofs++] = static_cast<unsigned short>(idof);
             }
@@ -334,7 +335,7 @@ bool FnDeltaQuatChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *bo
 }
 
 namespace EAGL4Anim {
-// PC 004A8BA0; full operation audit in R22 evidence.
+
 bool FnKeyLerpChan::EvalSQT(float currTime, float *sqt, const BoneMask *boneMask) {
     if (!boneMask) {
         if (mBoneMask) {
@@ -374,7 +375,7 @@ bool FnKeyLerpChan::EvalSQT(float currTime, float *sqt, const BoneMask *boneMask
 }
 
 namespace EAGL4Anim {
-// PC 004A1AA0; full operation audit in R22 evidence.
+
 bool FnKeyLerpChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *boneMask) {
     if (boneMask != mBoneMask) {
         mPrevKey = -1;
@@ -393,7 +394,7 @@ bool FnKeyLerpChan::EvalSQTMask(float currTime, float *sqt, const BoneMask *bone
     if (mDofMask == 0 && numDofs != 0) {
         mDofMask = reinterpret_cast<unsigned short *>(MemoryPoolManager::NewBlock(numDofs * sizeof(*mDofMask)));
         for (idof = 0; idof < numDofs; idof++) {
-            boneIdx = (dofIndices[idof] / 0xCu) & 0xFF;
+            boneIdx = (dofIndices[idof] / EAGL_DOFS_PER_BONE) & EAGL_BONE_INDEX_MASK;
             if (boneMask->GetBone(boneIdx)) {
                 mDofMask[mNumDofs++] = static_cast<unsigned short>(idof);
             }

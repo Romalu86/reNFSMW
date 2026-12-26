@@ -51,8 +51,6 @@ void EGTriggerInternal_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EGTriggerInternal))) EGTriggerInternal(gEventDynamicData.fhSimable, gEventDynamicData.fTriggerStimulus, data->fTriggerKey);
 }
 
-
-
 EGTriggerInternal::EGTriggerInternal(unsigned int phSimable, int pTriggerStimulus, unsigned int pTriggerKey)
     : Event(32), fhSimable(phSimable), fTriggerStimulus(pTriggerStimulus), fTriggerKey(pTriggerKey)
 {

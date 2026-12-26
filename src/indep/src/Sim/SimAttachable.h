@@ -2,7 +2,7 @@
 #include "../interfaces/IAttachable.h"
 #include <cstddef>
 namespace Sim {
-// Original members; historic list storage remains an explicit ABI gate.
+
 class Attachments
 {
 public:
@@ -11,7 +11,7 @@ public:
     bool IsAttached(const UTL::COM::IUnknown* object) const;
     void DetachAll();
     virtual ~Attachments();
-    Attachments(IAttachable* owner);
+    Attachments(IAttachable* pOwner);
     const IAttachable::List& GetList() const;
     static void* operator new(std::size_t size) noexcept;
     static void operator delete(void* memory, std::size_t size);

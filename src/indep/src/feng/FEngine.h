@@ -13,20 +13,20 @@ class FEObjectMouseState;
 class FEMatrix4;
 class FEMessageResponse;
 
-#define MsgTarget_All ((FEObject *)0)                 
-#define MsgTarget_Game ((FEObject *)-1)               
-#define MsgTarget_Global ((FEObject *)-2)             
-#define MsgTarget_Package ((FEObject *)-3)            
-#define MsgTarget_PackageAndContents ((FEObject *)-4) 
-#define MsgTarget_Sound ((FEObject *)-5)              
-#define MsgTarget_Input ((FEObject *)-6)              
-#define MsgTargetValue_All 0                          
-#define MsgTargetValue_Game -1                        
-#define MsgTargetValue_Global -2                      
-#define MsgTargetValue_Package -3                     
-#define MsgTargetValue_PackageAndContents -4          
-#define MsgTargetValue_Sound -5                       
-#define MsgTargetValue_Input -6                       
+#define MsgTarget_All ((FEObject *)0)
+#define MsgTarget_Game ((FEObject *)-1)
+#define MsgTarget_Global ((FEObject *)-2)
+#define MsgTarget_Package ((FEObject *)-3)
+#define MsgTarget_PackageAndContents ((FEObject *)-4)
+#define MsgTarget_Sound ((FEObject *)-5)
+#define MsgTarget_Input ((FEObject *)-6)
+#define MsgTargetValue_All 0
+#define MsgTargetValue_Game -1
+#define MsgTargetValue_Global -2
+#define MsgTargetValue_Package -3
+#define MsgTargetValue_PackageAndContents -4
+#define MsgTargetValue_Sound -5
+#define MsgTargetValue_Input -6
 
 enum FE_PACKAGE_PRIORITY {
     FE_PACKAGE_PRIORITY_FIFTH_CLOSEST = 100,
@@ -38,71 +38,71 @@ enum FE_PACKAGE_PRIORITY {
 };
 
 struct FEPackageButtonRec {
-    unsigned int PackageHash; 
-    unsigned int ButtonGUID;  
+    unsigned int PackageHash;
+    unsigned int ButtonGUID;
 };
 
 class FEPackageCommand : public FENode {
   public:
-    FEPackageCommand() : iCommand(0), uControlMask(0), pPackage(0) {} 
+    FEPackageCommand() : iCommand(0), uControlMask(0), pPackage(0) {}
 
-    int iCommand;        
-    unsigned int uControlMask;    
-    FEPackage *pPackage; 
+    int iCommand;
+    unsigned int uControlMask;
+    FEPackage *pPackage;
 };
 
 class FEngine {
   private:
-    bool bExecuting;       
-    bool bMouseActive;     
-    bool bLoadObjectNames; 
-    bool bLoadScriptNames; 
+    bool bExecuting;
+    bool bMouseActive;
+    bool bLoadObjectNames;
+    bool bLoadScriptNames;
 
-    FEJoyPad *pJoyPad; 
-    FEMouse Mouse;     
+    FEJoyPad *pJoyPad;
+    FEMouse Mouse;
 
-    unsigned int FastRep, FastRepCache; 
-    unsigned int PadHoldRegistered;     
-    unsigned int HoldDecrement[19];     
-    FEObject *HeldButtons[19]; 
-    FEButtonWrapMode WrapMode; 
+    unsigned int FastRep, FastRepCache;
+    unsigned int PadHoldRegistered;
+    unsigned int HoldDecrement[19];
+    FEObject *HeldButtons[19];
+    FEButtonWrapMode WrapMode;
 
-    unsigned int NumJoyPads;    
-    unsigned short uGroupContext; 
+    unsigned int NumJoyPads;
+    unsigned short uGroupContext;
 
-    FEPackageList PackList; 
-    FEList IdleList;        
+    FEPackageList PackList;
+    FEList IdleList;
 
-    FEList LibraryList;          
-    FEGameInterface *pInterface; 
+    FEList LibraryList;
+    FEGameInterface *pInterface;
 
-    FEObjectSorter<1024> Sorter; 
-    FEMinList MsgQ;              
-    FEList PackageCommands;      
+    FEObjectSorter<1024> Sorter;
+    FEMinList MsgQ;
+    FEList PackageCommands;
 
-    FETypeLib TypeLib; 
+    FETypeLib TypeLib;
 
-    int CurrentPackageRecordIndex;      
-    char RecordedPackageNames[16][256]; 
+    int CurrentPackageRecordIndex;
+    char RecordedPackageNames[16][256];
 
-    int NextButtonRecordIndex;                     
-    FEPackageButtonRec RecordedPackageButtons[32]; 
+    int NextButtonRecordIndex;
+    FEPackageButtonRec RecordedPackageButtons[32];
 
-    bool bErrorScreenMode; 
+    bool bErrorScreenMode;
 
-    bool bRenderedRecently; 
+    bool bRenderedRecently;
 
-    static unsigned int SysGUID; 
+    static unsigned int SysGUID;
 
-    bool bDebugMessages; 
+    bool bDebugMessages;
   private:
     void RenderGroup(FEGroup *pGroup, FEMatrix4 &stParent, FEMatrix4 &stView, unsigned short uContext);
     void RenderObject(FEObject *pObj, FEMatrix4 &stView, unsigned short uContext);
-    void ProcessPadsForPackage(FEPackage *pPackage);                                      
-    void ProcessMouseForPackage(FEPackage *pPackage);                                     
-    void UpdateMouseState(FEPackage *pkg, FEObjectMouseState *state, float mx, float my); 
+    void ProcessPadsForPackage(FEPackage *pPackage);
+    void ProcessMouseForPackage(FEPackage *pPackage);
+    void UpdateMouseState(FEPackage *pkg, FEObjectMouseState *state, float mx, float my);
   private:
-    void ProcessMessageQueue(); 
+    void ProcessMessageQueue();
   private:
     bool ProcessListBoxResponses(FEObject *pObj, FEPackage *pPack, unsigned int MsgID);
 
@@ -115,11 +115,11 @@ class FEngine {
     void ProcessResponses(FEMessageResponse *pRespList, FEObject *pObj, FEPackage *pPack, unsigned int ControlMask);
 
   private:
-    FEPackage *FindPackageWithControl(); 
+    FEPackage *FindPackageWithControl();
 
-    FEPackageCommand *FindQueuedNodeWithControl(); 
+    FEPackageCommand *FindQueuedNodeWithControl();
 
-    void ProcessPackageCommands(); 
+    void ProcessPackageCommands();
 
   public:
     void ToggleErrorScreenMode(bool b) { bErrorScreenMode = b; }
@@ -128,34 +128,34 @@ class FEngine {
 
     FEObjectSorter<1024> &GetSorter();
 
-    FEngine(); 
+    FEngine();
     ~FEngine();
-    void ReleaseAll(); 
+    void ReleaseAll();
 
     FEPackage *LoadPackage(const void *pPackageData, bool bLoadAsLibrary);
-    bool UnloadPackage(FEPackage *pPackage);        
-    void UnloadLibraryPackage(FEPackage *pLibPack); 
+    bool UnloadPackage(FEPackage *pPackage);
+    void UnloadLibraryPackage(FEPackage *pLibPack);
 
-    void SetExecution(bool bProcessEverything);          
-    void SetProcessInput(FEPackage *pkg, bool bProcess); 
+    void SetExecution(bool bProcessEverything);
+    void SetProcessInput(FEPackage *pkg, bool bProcess);
 
-    void SetInitialState(); 
+    void SetInitialState();
 
     void SetNumJoyPads(unsigned char Count);
     FEJoyPad *GetJoyPad(unsigned char Index) ;
-    void SetUseMouse(bool bUseMouse) ; 
-    FEMouse *GetMouse() ;              
+    void SetUseMouse(bool bUseMouse) ;
+    FEMouse *GetMouse() ;
 
-    FETypeLib &GetTypeLib() { return TypeLib; } 
+    FETypeLib &GetTypeLib() { return TypeLib; }
 
-    void SetLoadObjectNames(bool bLoadNames) ; 
+    void SetLoadObjectNames(bool bLoadNames) ;
     bool GetLoadObjectNames() const ;
 
-    void SetLoadScriptNames(bool bLoadNames) ; 
+    void SetLoadScriptNames(bool bLoadNames) ;
     bool GetLoadScriptNames() const ;
 
-    void SetWrapMode(FEButtonWrapMode NewMode) ; 
-    FEButtonWrapMode GetWrapMode() ;             
+    void SetWrapMode(FEButtonWrapMode NewMode) ;
+    FEButtonWrapMode GetWrapMode() ;
 
     static unsigned int GetNextGUID() { return SysGUID++; }
     static unsigned int GetSysGUID() ;
@@ -164,25 +164,25 @@ class FEngine {
 
     void SetInterface(FEGameInterface *pNewInterface) { pInterface = pNewInterface; }
 
-    void FlushRenderCache(); 
+    void FlushRenderCache();
 
-    void ResetState(); 
+    void ResetState();
 
     void Update(const int tDeltaTicks, unsigned int lock);
 
-    void Render(); 
+    void Render();
 
     FEPackage *GetFirstIdle() const;
 
-    void AddToIdleList(FEPackage *pPack);      
-    void RemoveFromIdleList(FEPackage *pPack); 
+    void AddToIdleList(FEPackage *pPack);
+    void RemoveFromIdleList(FEPackage *pPack);
 
     FEPackage *FindIdlePackage(const char *pName) const;
 
     FEPackage *GetFirstLibrary() const;
 
-    void AddToLibraryList(FEPackage *pPack);      
-    void RemoveFromLibraryList(FEPackage *pPack); 
+    void AddToLibraryList(FEPackage *pPack);
+    void RemoveFromLibraryList(FEPackage *pPack);
 
     FEPackage *FindLibraryPackage(const char *pFilename) const;
 
@@ -200,7 +200,7 @@ class FEngine {
 
     void QueuePackagePush(const char *pPackageName, unsigned int ControlMask);
 
-    void QueuePackagePop(); 
+    void QueuePackagePop();
 
     void QueuePackageUserTransfer(FEPackage *pFrom, bool bToChild, unsigned int ControlMask);
 
@@ -214,7 +214,7 @@ class FEngine {
 
     FEPackageList *GetPackageList() { return &PackList; }
 
-    bool ForAllObjects(FEObjectCallback &Callback); 
+    bool ForAllObjects(FEObjectCallback &Callback);
 
     bool IsPackageBeingPopped(const char *pPackageName);
 
@@ -226,7 +226,7 @@ class FEngine {
 
     unsigned int RecallLastPackageButton(unsigned int PackageHash);
 
-    void ClearRememberedPackageButtons(); 
+    void ClearRememberedPackageButtons();
 
     bool RecordPackageMarker(const char *pPackageName);
 
@@ -234,14 +234,13 @@ class FEngine {
 
     const char *GetPackageMarker(unsigned int Index) const ;
 
-    const char *RecallPackageMarker(); 
+    const char *RecallPackageMarker();
 
-    void ClearPackageMarkers(); 
+    void ClearPackageMarkers();
 
-    void DebugMessages(bool bDebug) ; 
+    void DebugMessages(bool bDebug) ;
 };
 
-// Original SetUseMouse contract, inlined PC00516944..0051694E.
 inline void FEngine::SetUseMouse(bool useMouse) { bMouseActive=useMouse; }
 
 inline void FEngine::QueuePackagePush(const char* name,unsigned int controlMask)

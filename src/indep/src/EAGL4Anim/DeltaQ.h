@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/AnimationValues.hpp"
 #include "AnimMemoryMap.h"
 #include "../../libs/support/utility/UMath.h"
 #include <cstdint>
@@ -20,7 +21,7 @@ struct DeltaQMinRange {
 struct DeltaQPhysical {
     unsigned short mW:1; unsigned short mX:15;
     unsigned short mY; unsigned short mZ;
-    void UnQuantize(UMath::Vector4&);
+    void UnQuantize(UMath::Vector4& value);
 };
 struct DeltaQDelta {
     unsigned char mW:1; unsigned char mX:7;
@@ -30,7 +31,7 @@ struct DeltaQDelta {
         q.x=static_cast<float>(static_cast<float>(mX)*minRangef.mRange.x*0.007874015718698502f+minRangef.mMin.x);
         q.y=static_cast<float>(static_cast<float>(mY)*minRangef.mRange.y*0.003921568859368563f+minRangef.mMin.y);
         q.z=static_cast<float>(static_cast<float>(mZ)*minRangef.mRange.z*0.003921568859368563f+minRangef.mMin.z);
-        // The native delta decoder deliberately leaves q.w untouched.
+
     }
 };
 class DeltaQ : public AnimMemoryMap {
@@ -39,7 +40,7 @@ public:
     ~DeltaQ();
     unsigned int GetBinLength() const { return 1u << mBinLengthPower; }
     unsigned int GetBinLengthPower() const { return mBinLengthPower; }
-    unsigned int GetBinLengthModMask() const { return 0x7fffffffu >> (31u - mBinLengthPower); }
+    unsigned int GetBinLengthModMask() const { return EAGL_BIN_LENGTH_VALUE_MASK >> (31u - mBinLengthPower); }
     void GetArrays(DeltaQMinRange*& minRanges,unsigned char*& bins,unsigned char*& constBoneIdxs,DeltaQPhysical*& constPhysical)
     {
         minRanges=GetMinRange();
@@ -55,8 +56,8 @@ public:
     {
         return reinterpret_cast<unsigned char*>(reinterpret_cast<std::uintptr_t>(GetMinRange())+mNumBones*sizeof(DeltaQMinRange)+static_cast<unsigned int>(binIdx)*static_cast<unsigned int>(GetBinSize()));
     }
-    DeltaQPhysical* GetPhysical(unsigned char*);
-    DeltaQDelta* GetDelta(unsigned char*,int);
+    DeltaQPhysical* GetPhysical(unsigned char* binData);
+    DeltaQDelta* GetDelta(unsigned char* binData,int frameIdx);
     unsigned char* GetConstBoneIdx()
     {
         unsigned int binLength=GetBinLength();
@@ -70,17 +71,16 @@ public:
     {
         return reinterpret_cast<DeltaQPhysical*>((reinterpret_cast<std::uintptr_t>(GetConstBoneIdx())+mNumConstBones+1u)&~std::uintptr_t(1));
     }
-    static int ComputeSize(int,int,int,int,bool);
+    static int ComputeSize(int frameCount,int boneCount,int constantBoneCount,int binLengthPower,bool includeAttributes);
     unsigned short mNumKeys;
     unsigned char mNumBones;
     unsigned char mNumConstBones;
     unsigned short* mTimes;
     unsigned char* mBoneIdxs;
     unsigned char mBinLengthPower;
-    unsigned char mPadding[1]; // Original field. Payload starts at byte18, before sizeof20 tail alignment.
+    unsigned char mPadding[1];
 };
 }
-
 
 #include "../../bware/inc/bMath.hpp"
 namespace EAGL4Anim {

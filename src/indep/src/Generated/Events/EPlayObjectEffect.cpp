@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../../Main/Event.h"
 #include "../../interfaces/simmodels/IModel.h"
 #include "../../Physics/Bounds.h"
@@ -100,12 +101,10 @@ void EPlayObjectEffect_ResolveEvent_Callback(void* staticData, const UGroup* con
     new (&data->fEffect) CARP::TagReference(context);
 }
 
-
-
 EPlayObjectEffect::~EPlayObjectEffect()
 {
     if (!fEffect) return;
-    const Attrib::Collection* effect=Attrib::FindCollection(0xEBCEE74Cu,Attrib::StringToKey(fEffect));
+    const Attrib::Collection* effect=Attrib::FindCollection(ATTR_CLASS_EFFECTS,Attrib::StringToKey(fEffect));
     if (!effect || !fhModel) return;
     IModel* model=IModel::FindInstance(reinterpret_cast<HMODEL>(fhModel));
     if (!model || (!fAllowHiddenSpawn && model->IsHidden())) return;

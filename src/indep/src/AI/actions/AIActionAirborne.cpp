@@ -9,16 +9,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionAirborne : public AIAction {
   public:
     AIActionAirborne(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
 
     bool IsFinished();
@@ -38,24 +35,20 @@ class AIActionAirborne : public AIAction {
     float mAirborneTimer;
 };
 
-
 void AIActionAirborne::BeginAction(float dT )
 {
 
 }
-
 
 void AIActionAirborne::FinishAction(float dT )
 {
 
 }
 
-
 AIAction* AIActionAirborne::Construct(AIActionParams* params)
 {
     return new AIActionAirborne(params, 0.0f);
 }
-
 
 bool AIActionAirborne::CanBeAttempted(float dT)
 {
@@ -72,12 +65,10 @@ bool AIActionAirborne::CanBeAttempted(float dT)
     return false;
 }
 
-
 bool AIActionAirborne::IsFinished()
 {
     return !mIsAirborne;
 }
-
 
 void AIActionAirborne::Update(float dT )
 {
@@ -89,7 +80,6 @@ void AIActionAirborne::Update(float dT )
     mIsAirborne = mISuspension->GetNumWheelsOnGround() == 0;
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionAirborne(UCrc32("AIActionAirborne"), AIActionAirborne::Construct);
 
 #include "../../interfaces/simables/ISimable.h"

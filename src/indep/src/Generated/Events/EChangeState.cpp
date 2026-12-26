@@ -18,11 +18,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F4F8C.
 class EChangeState : public Event
 {
 public:
-    // Original nested type record 0x011F4F80.
+
     struct StaticData : public Event::StaticData
     {
         unsigned int fActivityKey;
@@ -36,7 +35,6 @@ private:
     unsigned int fStateKey;
 };
 
-// PC 00621090; both lookups occur before either null test.
 #pragma optimize("w", on)
 EChangeState::~EChangeState()
 {
@@ -47,7 +45,6 @@ EChangeState::~EChangeState()
 }
 #pragma optimize("", on)
 
-// PC 0x00621070; PS2 procedure 0x011F4FBC.
 EChangeState::EChangeState(unsigned int pActivityKey, unsigned int pStateKey)
     : Event(16),
       fActivityKey(pActivityKey),
@@ -55,14 +52,11 @@ EChangeState::EChangeState(unsigned int pActivityKey, unsigned int pStateKey)
 {
 }
 
-// PC 0x00621110; PS2 procedure 0x011F52E0.
 const char* EChangeState::GetEventName() const
 {
     return "EChangeState";
 }
 
-
-// PC 0x0062B3F0; PS2 procedure 0x011F5358.
 void EChangeState_MakeEvent_Callback(const void* staticData)
 {
     const EChangeState::StaticData* data = static_cast<const EChangeState::StaticData*>(staticData);

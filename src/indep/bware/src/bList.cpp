@@ -1,19 +1,17 @@
 #include "../inc/bList.hpp"
 
-// PC 0045D380..0045D39E. An out-of-range index returns the sentinel.
-bNode* bList::GetNode(int number)
+bNode* bList::GetNode(int ordinal_number)
 {
     bNode* node = HeadNode.Next;
     int index = 0;
     while (node != &HeadNode) {
-        if (index == number) break;
+        if (index == ordinal_number) break;
         node = node->Next;
         ++index;
     }
     return node;
 }
 
-// PC 0045D3A0..0045D3C4. nullptr requests the element count.
 int bList::TraversebList(bNode* match_node)
 {
     bNode* node = HeadNode.Next;
@@ -27,79 +25,74 @@ int bList::TraversebList(bNode* match_node)
     return number;
 }
 
-// PC 0045D3D0..0045D3F5.
 void bList::AddTail(bList* list)
 {
-    bNode* first = list->HeadNode.Next;
+    bNode* listNode = list->HeadNode.Next;
     bNode* last = list->HeadNode.Prev;
-    if (first != &list->HeadNode) {
+    if (listNode != &list->HeadNode) {
         bNode* previous = HeadNode.Prev;
         last->Next = &HeadNode;
-        first->Prev = previous;
-        previous->Next = first;
+        listNode->Prev = previous;
+        previous->Next = listNode;
         HeadNode.Prev = last;
         list->HeadNode.Next = &list->HeadNode;
         list->HeadNode.Prev = &list->HeadNode;
     }
 }
 
-// PC 0045D400..0045D424.
 void bList::AddHead(bList* list)
 {
-    bNode* first = list->HeadNode.Next;
+    bNode* listNode = list->HeadNode.Next;
     bNode* last = list->HeadNode.Prev;
-    if (first != &list->HeadNode) {
+    if (listNode != &list->HeadNode) {
         bNode* following = HeadNode.Next;
-        first->Prev = &HeadNode;
+        listNode->Prev = &HeadNode;
         last->Next = following;
         following->Prev = last;
-        HeadNode.Next = first;
+        HeadNode.Next = listNode;
         list->HeadNode.Next = &list->HeadNode;
         list->HeadNode.Prev = &list->HeadNode;
     }
 }
 
-// PC 0045D430..0045D480. Zero means insert before the examined node.
-bNode* bList::AddSorted(int (*compare)(bNode*, bNode*), bNode* node)
+bNode* bList::AddSorted(int (*check_flip)(bNode*, bNode*), bNode* node)
 {
     bNode* position = HeadNode.Next;
     while (position != &HeadNode) {
-        if (compare(node, position) == 0)
+        if (check_flip(node, position) == 0)
             return node->AddBefore(position);
         position = position->Next;
     }
     return AddTail(node);
 }
 
-// PC 00462830..0046288B. One adjacent pass precedes the merge pass.
-void bList::Sort(int (*compare)(bNode*, bNode*))
+void bList::Sort(int (*check_flip)(bNode*, bNode*))
 {
-    bNode* first = HeadNode.Next;
-    bNode* second = first->Next;
+    bNode* listNode = HeadNode.Next;
+    bNode* second = listNode->Next;
     int swaps = 0;
-    if (first == &HeadNode) return;
-    while (first != &HeadNode && second != &HeadNode) {
-        if (compare(first, second) == 0) {
+    if (listNode == &HeadNode) return;
+    while (listNode != &HeadNode && second != &HeadNode) {
+        if (check_flip(listNode, second) == 0) {
             bNode* following = second->Next;
             bNode* previous = second->Prev;
             previous->Next = following;
             following->Prev = previous;
-            previous = first->Prev;
+            previous = listNode->Prev;
             previous->Next = second;
-            first->Prev = second;
+            listNode->Prev = second;
             second->Prev = previous;
-            second->Next = first;
-            second = first->Next;
+            second->Next = listNode;
+            second = listNode->Next;
             ++swaps;
         } else {
-            first = second;
+            listNode = second;
             second = second->Next;
         }
     }
-    if (swaps != 0) MergeSort(compare);
+    if (swaps != 0) MergeSort(check_flip);
 }
 
-// PC 0045D490..0045D5E2. The callback's positive result selects the left run.
 void bList::MergeSort(int (*compare)(bNode*, bNode*))
 {
     bNode* head = HeadNode.Next;
@@ -165,11 +158,9 @@ void bList::MergeSort(int (*compare)(bNode*, bNode*))
 
 #include "../inc/bSlotPool.hpp"
 
-// Original globals at PC 0090E648 and 0090E64C respectively.
 SlotPool* bPNodeSlotPool;
 int bPListWantToClose;
 
-// PC 00466370..004663CC. PS2 bPListInit__Fi.
 void bPListInit(int num_expected_bpnodes)
 {
     if (bPNodeSlotPool != 0) return;
@@ -191,7 +182,6 @@ void bPListInit(int num_expected_bpnodes)
     bPListWantToClose = 0;
 }
 
-// PC 004663D0..00466400. PS2 bPListClose__Fv.
 void bPListClose()
 {
     if (bPNodeSlotPool != 0) {
@@ -202,14 +192,12 @@ void bPListClose()
     }
 }
 
-// PC 00466410..00466430 (tail JMP). PS2 Malloc__6bPNode.
 void* bPNode::Malloc()
 {
     if (bPNodeSlotPool == 0) bPListInit(256);
     return bPNodeSlotPool->Malloc();
 }
 
-// PC 00466440..00466499. PS2 Free__6bPNodePv.
 void bPNode::Free(void* ptr)
 {
     SlotPoolEntry* slot = static_cast<SlotPoolEntry*>(ptr);

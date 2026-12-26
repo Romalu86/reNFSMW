@@ -1,23 +1,19 @@
+#include "../../../src/Identifiers/RandomState.hpp"
 #include "UMath.h"
 #include <math.h>
 #include <string.h>
 
-// Original C-linkage names are emitted without C++ mangling in PS2 debug.
 extern "C" {
 
-// PC 005C5E40..005C5E65.
 float v4dotprod(const UMath::Vector4* v1, const UMath::Vector4* v2)
 {
     return ((v1->z * v2->z + v1->y * v2->y) + v1->x * v2->x) / (v1->w * v2->w);
 }
 
-// PC 005C5E70..005C5E80; inverse-turn constant from PC 008A2F98.
 float rasin(float a) { return asinf(a) * 0.15915493667125702f; }
 
-// PC 005C5E80..005C5E87.
 #if defined(_MSC_VER) && defined(_M_IX86)
-// Keep the square-root result in the x87 return register until its caller
-// consumes it. Modern sqrtf otherwise inserts a single-precision spill.
+
 #pragma intrinsic(sqrt)
 #if _MSC_VER >= 1400
 #pragma float_control(precise, off, push)
@@ -30,7 +26,6 @@ float rsqrt(float x) { return static_cast<float>(sqrt(static_cast<double>(x))); 
 float rsqrt(float x) { return sqrtf(x); }
 #endif
 
-// PC 005C5E90..005C5EB5.
 float v3length(const UMath::Vector3* v)
 {
     const float z = v->z;
@@ -39,7 +34,6 @@ float v3length(const UMath::Vector3* v)
     return sqrtf((x * x + y * y) + z * z);
 }
 
-// PC 005C5EC0..005C5EDF; radians-per-turn from PC 008A2F94.
 void rsincos(const float* ang, float* s, float* c)
 {
     const float radians = (*ang) * 6.2831854820251465f;
@@ -47,7 +41,6 @@ void rsincos(const float* ang, float* s, float* c)
     *c = static_cast<float>(cosl(radians));
 }
 
-// PC 005C6340..005C639C. The original loop repeatedly uses the same p/output.
 void m3xform(int num, const UMath::Vector3* p, const UMath::Matrix3* mat, UMath::Vector3* xformed)
 {
     do
@@ -59,7 +52,6 @@ void m3xform(int num, const UMath::Vector3* p, const UMath::Matrix3* mat, UMath:
     } while (num);
 }
 
-// PC 005C63A0..005C6420. The input vector stays fixed; output advances by vertexsize.
 void m3xformxlatev(int num, const UMath::Vector3* p, const UMath::Matrix3* mat,
                    const UMath::Vector3* t, UMath::Vector3* result, int vertexsize)
 {
@@ -76,7 +68,6 @@ void m3xformxlatev(int num, const UMath::Vector3* p, const UMath::Matrix3* mat,
     } while (--num);
 }
 
-// PC 005C6420..005C645D. All products precede output writes, including aliases.
 void v3crossprod(const UMath::Vector3* p1, const UMath::Vector3* p2, UMath::Vector3* result)
 {
     float y = p2->x * p1->z - p2->z * p1->x;
@@ -87,13 +78,11 @@ void v3crossprod(const UMath::Vector3* p1, const UMath::Vector3* p2, UMath::Vect
     result->z = z;
 }
 
-// PC 005C6460..005C647D.
 float v3dotprod(const UMath::Vector3* v1, const UMath::Vector3* v2)
 {
     return (v1->z * v2->z + v1->y * v2->y) + v1->x * v2->x;
 }
 
-// PC 005C6480..005C64C3.
 void m3setyrot(UMath::Matrix3* mat, float ybangle)
 {
     const float angle = (ybangle) * 6.2831854820251465f;
@@ -109,7 +98,6 @@ void m3setyrot(UMath::Matrix3* mat, float ybangle)
     mat->v2.z = static_cast<float>(c);
 }
 
-// PC 005C64D0..005C6515.
 void m3setzrot(UMath::Matrix3* mat, float zbangle)
 {
     const float angle = (zbangle) * 6.2831854820251465f;
@@ -122,7 +110,6 @@ void m3setzrot(UMath::Matrix3* mat, float zbangle)
     mat->v1.y = static_cast<float>(c);
 }
 
-// PC 005C6520..005C6563.
 void m3setxrot(UMath::Matrix3* mat, float xbangle)
 {
     const float angle = (xbangle) * 6.2831854820251465f;
@@ -137,7 +124,6 @@ void m3setxrot(UMath::Matrix3* mat, float xbangle)
     mat->v2.z = static_cast<float>(c);
 }
 
-// PC 005C67F0..005C6853.
 void v3unit(const UMath::Vector3* v, UMath::Vector3* result)
 {
     const float z = v->z;
@@ -157,7 +143,6 @@ void v3unit(const UMath::Vector3* v, UMath::Vector3* result)
     }
 }
 
-// PC 005C6860..005C6899.
 void v3sub(int num, const UMath::Vector3* src, const UMath::Vector3* vtosub, UMath::Vector3* results)
 {
     if (num > 0)
@@ -173,7 +158,6 @@ void v3sub(int num, const UMath::Vector3* src, const UMath::Vector3* vtosub, UMa
     }
 }
 
-// PC 005C68A0..005C68D8.
 void v3dot(int num, const UMath::Vector3* src, const UMath::Vector3* vtodot, float* results)
 {
     if (num > 0)
@@ -187,14 +171,12 @@ void v3dot(int num, const UMath::Vector3* src, const UMath::Vector3* vtodot, flo
     }
 }
 
-// PC 005C69A0..005C69D1.
 float v3distance(const UMath::Vector3* p1, const UMath::Vector3* p2)
 {
     float x = p2->x - p1->x, y = p2->y - p1->y, z = p2->z - p1->z;
     return sqrtf((z * z + y * y) + x * x);
 }
 
-// PC 005C6AA0..005C6AD9.
 void v3add(int num, const UMath::Vector3* src, const UMath::Vector3* vtoadd, UMath::Vector3* results)
 {
     if (num > 0)
@@ -210,7 +192,6 @@ void v3add(int num, const UMath::Vector3* src, const UMath::Vector3* vtoadd, UMa
     }
 }
 
-// PC 005C6D50..005C6D8D. Diagonal writes precede the three cached off-diagonal swaps.
 void m3transpose(const UMath::Matrix3* mat, UMath::Matrix3* result)
 {
     result->v0.x = mat->v0.x;
@@ -221,7 +202,6 @@ void m3transpose(const UMath::Matrix3* mat, UMath::Matrix3* result)
     { float y = mat->v1.z; result->v1.z = mat->v2.y; result->v2.y = y; }
 }
 
-// PC 005C7210..005C7248.
 void v3scale(int num, const UMath::Vector3* src, float scaleby, UMath::Vector3* results)
 {
     if (num > 0)
@@ -237,7 +217,6 @@ void v3scale(int num, const UMath::Vector3* src, float scaleby, UMath::Vector3* 
     }
 }
 
-// PC 005C7250..005C727B, original ftol2 result low dword.
 int v2angledirection(const UMath::Vector2* vertex, const UMath::Vector2* p1, const UMath::Vector2* p2)
 {
     return static_cast<int>(static_cast<long long>(
@@ -245,7 +224,6 @@ int v2angledirection(const UMath::Vector2* vertex, const UMath::Vector2* p1, con
         (p1->y - vertex->y) * (p2->x - vertex->x)));
 }
 
-// PC 005C7280..005C72C6.
 void v4unit(const UMath::Vector4* v, UMath::Vector4* result)
 {
     const float z = v->z;
@@ -257,7 +235,6 @@ void v4unit(const UMath::Vector4* v, UMath::Vector4* result)
     result->w = v->w;
 }
 
-// PC 005C72D0..005C736A; original local names wratio and lastw.
 void v4add(int num, const UMath::Vector4* src, const UMath::Vector4* vtoadd, UMath::Vector4* results)
 {
     float wratio = 0.0f;
@@ -286,7 +263,6 @@ void v4add(int num, const UMath::Vector4* src, const UMath::Vector4* vtoadd, UMa
     }
 }
 
-// PC 005C7370..005C73B0.
 void v4scale(int num, const UMath::Vector4* src, float scaleby, UMath::Vector4* results)
 {
     if (num > 0)
@@ -303,11 +279,9 @@ void v4scale(int num, const UMath::Vector4* src, float scaleby, UMath::Vector4* 
     }
 }
 
-// Names: PS2 01067198 / 010671A4; initial words from PC 008F5934..008F594C.
-static unsigned int seedarray[6] = {0xF22D0E56u, 0x883126E9u, 0xC624DD2Fu, 0x0702C49Cu, 0x9E353F7Du, 0x6FDF3B64u};
+static unsigned int seedarray[6] = {EA_RANDOM_INITIAL_WORD_0, EA_RANDOM_INITIAL_WORD_1, EA_RANDOM_INITIAL_WORD_2, EA_RANDOM_INITIAL_WORD_3, EA_RANDOM_INITIAL_WORD_4, EA_RANDOM_INITIAL_WORD_5};
 static unsigned int seed;
 
-// PC 005C73B0..005C7455.
 unsigned int random()
 {
     unsigned int ax = seedarray[4] + seedarray[5];
@@ -333,25 +307,22 @@ unsigned int random()
     return ax;
 }
 
-// PC 005C7460..005C74A8.
 void seedrandom(unsigned int SEED)
 {
-    unsigned int ax = SEED - 0x0DD2F1AAu;
+    unsigned int ax = SEED - EA_RANDOM_INITIAL_BIAS;
     seedarray[0] = ax;
-    ax -= 0x69FBE76Du; seedarray[1] = ax;
-    ax += 0x3DF3B646u; seedarray[2] = ax;
-    ax += 0x40DDE76Du; seedarray[3] = ax;
-    ax -= 0x68CD851Fu; seedarray[4] = ax;
-    ax += 0xD1A9FBE7u; seedarray[5] = ax;
+    ax -= EA_RANDOM_WORD_1_DECREMENT; seedarray[1] = ax;
+    ax += EA_RANDOM_WORD_2_INCREMENT; seedarray[2] = ax;
+    ax += EA_RANDOM_WORD_3_INCREMENT; seedarray[3] = ax;
+    ax -= EA_RANDOM_WORD_4_DECREMENT; seedarray[4] = ax;
+    ax += EA_RANDOM_WORD_5_INCREMENT; seedarray[5] = ax;
     seed = SEED;
 }
 
-} // extern "C"
+}
 
-// A05 additional PC matrix bodies.
 extern "C" {
 
-// PC 005C5EE0..005C5FFD.
 void MATRIX4_vect4mult(const UMath::Vector4* v, const UMath::Matrix4* m4, UMath::Vector4* result)
 {
     const float first = ((m4->v1.x * v->y + m4->v2.x * v->z) + m4->v3.x * v->w) + v->x * m4->v0.x;
@@ -373,7 +344,6 @@ void MATRIX4_vect4mult(const UMath::Vector4* v, const UMath::Matrix4* m4, UMath:
     }
 }
 
-// PC 005C6000..005C60D1.
 void MATRIX4_vect4mult3(const UMath::Vector4* v, const UMath::Matrix4* m4, UMath::Vector3* result)
 {
     const float first = ((m4->v1.x * v->y + m4->v2.x * v->z) + m4->v3.x * v->w) + v->x * m4->v0.x;
@@ -393,7 +363,6 @@ void MATRIX4_vect4mult3(const UMath::Vector4* v, const UMath::Matrix4* m4, UMath
     }
 }
 
-// PC 005C69E0..005C6A98.
 void MATRIX4_vect3mult3(const UMath::Vector3* v, const UMath::Matrix4* m4, UMath::Vector3* result)
 {
     if (static_cast<const void*>(v) == static_cast<const void*>(result))
@@ -412,7 +381,6 @@ void MATRIX4_vect3mult3(const UMath::Vector3* v, const UMath::Matrix4* m4, UMath
     }
 }
 
-// PC 005C6570..005C6612.
 void m3multxrot(const UMath::Matrix3* mat, float angle, UMath::Matrix3* result)
 {
     UMath::Matrix3 copy;
@@ -434,7 +402,6 @@ void m3multxrot(const UMath::Matrix3* mat, float angle, UMath::Matrix3* result)
     result->v2.z = static_cast<float>(c * source->v2.z - s * source->v1.z);
 }
 
-// PC 005C6620..005C66C3.
 void m3multyrot(const UMath::Matrix3* mat, float angle, UMath::Matrix3* result)
 {
     UMath::Matrix3 copy;
@@ -455,7 +422,6 @@ void m3multyrot(const UMath::Matrix3* mat, float angle, UMath::Matrix3* result)
     result->v2.z = static_cast<float>(termz + c * source->v2.z);
 }
 
-// PC 005C66D0..005C6771.
 void m3multzrot(const UMath::Matrix3* mat, float angle, UMath::Matrix3* result)
 {
     UMath::Matrix3 copy;
@@ -477,7 +443,6 @@ void m3multzrot(const UMath::Matrix3* mat, float angle, UMath::Matrix3* result)
     result->v2.z = source->v2.z;
 }
 
-// PC 005C6780..005C67EE. The first x-rotation is inlined in the PC body.
 void xyzrottom3(float rx, float ry, float rz, UMath::Matrix3* result)
 {
     const float angle = (rx) * 6.2831854820251465f;
@@ -492,7 +457,6 @@ void xyzrottom3(float rx, float ry, float rz, UMath::Matrix3* result)
     m3multzrot(&temporary, rz, result);
 }
 
-// PC 005C68E0..005C699B.
 void MATRIX4_multxlate(const UMath::Matrix4* m4, const UMath::Vector4* xlate, UMath::Matrix4* resultm)
 {
     const volatile UMath::Vector4& translation = *xlate;
@@ -515,7 +479,6 @@ void MATRIX4_multxlate(const UMath::Matrix4* m4, const UMath::Vector4* xlate, UM
     resultm->v3.w = translation.w * m4->v3.w;
 }
 
-// PC 005C6AE0..005C6BA5; one source component is cached per row for aliasing.
 void MATRIX4_multxrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* resultm)
 {
     const float radians = (angle) * 6.2831854820251465f;
@@ -543,7 +506,6 @@ void MATRIX4_multxrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* res
       resultm->v3.w = m4->v3.w; }
 }
 
-// PC 005C6BB0..005C6C77; one source component is cached per row for aliasing.
 void MATRIX4_multyrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* resultm)
 {
     const float radians = (angle) * 6.2831854820251465f;
@@ -571,7 +533,6 @@ void MATRIX4_multyrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* res
       resultm->v3.w = m4->v3.w; }
 }
 
-// PC 005C6C80..005C6D45; one source component is cached per row for aliasing.
 void MATRIX4_multzrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* resultm)
 {
     const float radians = (angle) * 6.2831854820251465f;
@@ -600,7 +561,6 @@ void MATRIX4_multzrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* res
       resultm->v3.w = m4->v3.w; }
 }
 
-// PC 005C6D90..005C6EB5. One temporary backs either/both aliased inputs.
 void m3mult(const UMath::Matrix3* m1, const UMath::Matrix3* m2, UMath::Matrix3* m1m2)
 {
     UMath::Matrix3 copy;
@@ -626,7 +586,6 @@ void m3mult(const UMath::Matrix3* m1, const UMath::Matrix3* m2, UMath::Matrix3* 
     m1m2->v2.z = (((m1->v2.x * m2->v0.z) + (m2->v2.z * m1->v2.z)) + (m2->v1.z * m1->v2.y));
 }
 
-// PC 005C6EC0..005C70FD. A temporary output is used when either input aliases it.
 void MATRIX4_mult(const UMath::Matrix4* m1m, const UMath::Matrix4* m2m, UMath::Matrix4* resultm)
 {
     UMath::Matrix4 temporary;
@@ -651,13 +610,11 @@ void MATRIX4_mult(const UMath::Matrix4* m1m, const UMath::Matrix4* m2m, UMath::M
     result->v3.w = ((static_cast<double>(firstMatrix.v3.y) * m2m->v1.w + secondMatrix.v0.w * m1m->v3.x) + firstMatrix.v3.z * m2m->v2.w) + secondMatrix.v3.w * m1m->v3.w;
     if (result == &temporary) *resultm = temporary;
 }
-} // extern "C"
+}
 
 float VU0_Atan2(float opposite, float adjacent);
 extern "C" {
 
-// PC 005C60E0..005C626A. Output order and the three nonpositive-trace branches
-// follow the original PC x87 comparisons.
 void m3toquat(const UMath::Matrix3* mat, UMath::Quaternion* result)
 {
     const volatile float& zz = mat->v2.z;
@@ -705,7 +662,6 @@ void m3toquat(const UMath::Matrix3* mat, UMath::Quaternion* result)
     }
 }
 
-// PC 005C6270..005C6339. Original local names from PS2 declaration records.
 void quattom3(const UMath::Quaternion* quat, UMath::Matrix3* result)
 {
     float twoxsq = quat->x * quat->x; twoxsq += twoxsq;
@@ -728,7 +684,6 @@ void quattom3(const UMath::Quaternion* quat, UMath::Matrix3* result)
     result->v2.z = (1.0f - twoxsq) - twoysq;
 }
 
-// PC 005CE6D0..005CE7F2.
 void m3toxyzrot(const UMath::Matrix3* mat, float* rx, float* ry, float* rz)
 {
     float sy = -mat->v2.x;
@@ -752,7 +707,6 @@ void m3toxyzrot(const UMath::Matrix3* mat, float* rx, float* ry, float* rz)
     *rz = angle; if (angle < 0.0f) *rz = angle + 1.0f;
 }
 
-// PC 005CE800..005CE84E.
 void v3unitcrossprod(const UMath::Vector3* p1, const UMath::Vector3* p2, UMath::Vector3* result)
 {
     const double leftComponent = p2->z;
@@ -764,7 +718,6 @@ void v3unitcrossprod(const UMath::Vector3* p1, const UMath::Vector3* p2, UMath::
     v3unit(&cross, result);
 }
 
-// PC 005C7100..005C7205.
 void MATRIX4_axisrotate(const UMath::Vector4* axis, float bangle, UMath::Matrix4* resultm)
 {
     UMath::Vector3 u;
@@ -796,7 +749,6 @@ void MATRIX4_axisrotate(const UMath::Vector4* axis, float bangle, UMath::Matrix4
     resultm->v2.z = static_cast<float>(((u.z) * t) * u.z + c);
 }
 
-// PC 005CE850..005CE912. Normalized temporary components are float fields.
 float v4angle(const UMath::Vector4* v1, const UMath::Vector4* v2)
 {
     UMath::Vector4 u1, u2;
@@ -805,4 +757,4 @@ float v4angle(const UMath::Vector4* v1, const UMath::Vector4* v2)
     return acosf(((u1.y * u2.y + u1.z * u2.z) + u1.x * u2.x) / (u1.w * u2.w)) * 0.15915493667125702f;
 }
 
-} // extern "C"
+}

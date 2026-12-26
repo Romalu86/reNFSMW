@@ -14,7 +14,6 @@ enum SimableType { SIMABLE_INVALID=0,SIMABLE_VEHICLE=1,SIMABLE_SMACKABLE=2,
     SIMABLE_EXPLOSION=3,SIMABLE_HUMAN=4,SIMABLE_WEAPON=5,SIMABLE_NEWTON=6,
     SIMABLE_SENTRY=7,SIMABLE_FRAGMENT=8 };
 
-// Original virtual method declarations only. No guessed PC vtable slots.
 class ISimable : public UTL::COM::IUnknown, public UTL::Collections::Instanceable<HSIMABLE, ISimable, 160>, public UTL::COM::Factory<Sim::Param, ISimable, UCrc32>
 {
 public:
@@ -58,16 +57,13 @@ protected:
     ISimable(UTL::COM::Object* owner);
     virtual ~ISimable();
 private:
-    ISimable(const ISimable&);
-    ISimable& operator=(const ISimable&);
+    ISimable(const ISimable& simable);
+    ISimable& operator=(const ISimable& other);
 };
-
 
 inline void* ISimable::_IHandle() { return reinterpret_cast<void*>(&ISimable::_IHandle); }
 
-
 inline ISimable::ISimable(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline ISimable::~ISimable() {}

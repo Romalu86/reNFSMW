@@ -27,18 +27,14 @@ private:
     unsigned int mCRC;
 };
 
-
 inline bool operator==(const UCrc32& first, const UCrc32& second)
 { return first.GetValue()==second.GetValue(); }
-
 
 inline bool operator!=(const UCrc32& first, const UCrc32& second)
 { return first.GetValue()!=second.GetValue(); }
 
-
 inline bool operator!=(const UCrc32& first, const char* text)
 { const unsigned int hash=stringhash32(text); return first.GetValue()!=hash; }
-
 
 inline bool operator==(const char* text, const UCrc32& second)
 { const unsigned int hash=stringhash32(text); return hash==second.GetValue(); }

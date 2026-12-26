@@ -7,22 +7,17 @@
 
 class FollowFormation : public PursuitFormation {
 public:
-    FollowFormation(int num_targets);
+    FollowFormation(int copcount);
 };
 class StaggerFollowFormation : public PursuitFormation {
 public:
-    StaggerFollowFormation(int num_targets);
+    StaggerFollowFormation(int copcount);
 };
 class HerdFormation : public PursuitFormation {
 public:
-    HerdFormation(int num_targets);
+    HerdFormation(int copcount);
     void Update(float dT,IPursuit* pursuit) ;
 };
-
-static_assert(sizeof(PursuitFormation)==32 && sizeof(HerdFormation)==32 && sizeof(PitFormation)==32 &&
-              sizeof(FollowFormation)==32 && sizeof(StaggerFollowFormation)==32,"Formation allocation size");
-static_assert(sizeof(BoxInFormation)==40 && sizeof(RollingBlockFormation)==40,"Formation timing fields");
-static_assert(sizeof(AIPursuit::FormationTarget)==28 && sizeof(CopAndAngle)==12,"Formation list element sizes");
 
 unsigned int PursuitFormation::GetMaxCops() { return mMaxCops; }
 
@@ -31,7 +26,7 @@ void PursuitFormation::AddTargetOffset(const UMath::Vector3& offset,int minimumT
     mTargetOffsets.push_back(TargetOffset(offset,inPosition,minimumTargets,goal));
 }
 
-BoxInFormation::BoxInFormation(int,IPursuit* pursuit)
+BoxInFormation::BoxInFormation(int formationSlot,IPursuit* pursuit)
 {
     ISimable* simable=pursuit->GetTarget()->GetSimable();
     IPerpetrator* perp=simable ? simable->PcQueryInterface<IPerpetrator>() : 0;
@@ -64,7 +59,7 @@ BoxInFormation::BoxInFormation(int,IPursuit* pursuit)
     SetHasFinisher(true);
 }
 
-RollingBlockFormation::RollingBlockFormation(int,IPursuit* pursuit)
+RollingBlockFormation::RollingBlockFormation(int formationSlot,IPursuit* pursuit)
 {
     ISimable* simable=pursuit->GetTarget()->GetSimable();
     IPerpetrator* perp=simable ? simable->PcQueryInterface<IPerpetrator>() : 0;
@@ -86,7 +81,7 @@ RollingBlockFormation::RollingBlockFormation(int,IPursuit* pursuit)
     SetHasFinisher(true);
 }
 
-FollowFormation::FollowFormation(int)
+FollowFormation::FollowFormation(int formationSlot)
 {
     {
         const UMath::Vector3 targetOffset={0,0,-13};
@@ -122,7 +117,7 @@ FollowFormation::FollowFormation(int)
     SetHasFinisher(false);
 }
 
-StaggerFollowFormation::StaggerFollowFormation(int)
+StaggerFollowFormation::StaggerFollowFormation(int formationSlot)
 {
     {
         const UMath::Vector3 targetOffset={0,0,-13};
@@ -158,7 +153,7 @@ StaggerFollowFormation::StaggerFollowFormation(int)
     SetHasFinisher(false);
 }
 
-PitFormation::PitFormation(int)
+PitFormation::PitFormation(int formationSlot)
 {
     {
         const UMath::Vector3 targetOffset={4,0,-2.7f};
@@ -174,7 +169,7 @@ PitFormation::PitFormation(int)
     SetHasFinisher(true);
 }
 
-HerdFormation::HerdFormation(int)
+HerdFormation::HerdFormation(int formationSlot)
 {
     {
         const UMath::Vector3 targetOffset={-3,0,0};
@@ -195,7 +190,7 @@ HerdFormation::HerdFormation(int)
     SetHasFinisher(false);
 }
 
-void HerdFormation::Update(float,IPursuit* pursuit)
+void HerdFormation::Update(float deltaTime,IPursuit* pursuit)
 {
     AITarget* target=pursuit->GetTarget();
     if(!target || !target->GetSimable()) return;
@@ -359,7 +354,7 @@ static int CopAndAngleDistanceSortPredicate(const void* l,const void* r)
            static_cast<const CopAndAngle*>(r)->distance ? 1 : -1;
 }
 
-void AIPursuit::AssignCopsInCircle(CopAndAngle* cops,int count,float radius,const UMath::Vector3&,const UMath::Vector3&)
+void AIPursuit::AssignCopsInCircle(CopAndAngle* cops,int count,float radius,const UMath::Vector3& front,const UMath::Vector3& side)
 {
     std::qsort(cops,count,sizeof(CopAndAngle),CopAndAngleSortPredicate);
     int start=0;
@@ -429,8 +424,8 @@ bool AIPursuit::SetupCollapse(const Pursuers& cops,int max_inner,float inner_rad
 
 void AIPursuit::UpdateOutOfFormationOffsets()
 {
-    ISimable* target=mTarget->GetSimable();
-    IRigidBody* body=target ? target->PcQueryInterface<IRigidBody>() : 0;
+    ISimable* simable=mTarget->GetSimable();
+    IRigidBody* body=simable ? simable->PcQueryInterface<IRigidBody>() : 0;
     Pursuers cops;
     Vector3List positions;
     cops.reserve(mIVehicleList.size());

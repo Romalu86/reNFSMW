@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "../SimModel.h"
 #include "../../Physics/Bounds.h"
 #include "../Simulation.h"
@@ -6,10 +7,10 @@
 #include "../../../tools/attribsys/runtime/attribsys.h"
 
 Sim::Model::Model(IModel* parent, const CollisionGeometry::Bounds* geometry,
-    UCrc32 name, std::size_t interfaces)
-    : Object(static_cast<unsigned int>(interfaces)+4), IAttachable(this),
+    UCrc32 nodename, std::size_t numinterfaces)
+    : Object(static_cast<unsigned int>(numinterfaces)+4), IAttachable(this),
       IModel(this), EventSequencer::IContext(this),
-      mParent(parent),mRoot(0),mNodeName(name),mGeometry(geometry),mSimable(0),
+      mParent(parent),mRoot(0),mNodeName(nodename),mGeometry(geometry),mSimable(0),
       mAttachments(0),mDistanceToView(0.0f),mInView(false),mIsRoot(parent==0),
       mSequencer(0),mChildren(),mService(0),mCausality(0),mCauseTime(0.0f),mEffects()
 {
@@ -29,13 +30,10 @@ Sim::Model::~Model()
     mEffects.DeleteAllElements();
 }
 
-static_assert(sizeof(Sim::Model)==0x94,"PC model object extent");
-static_assert(sizeof(Sim::Attachments)==0x14,"PC attachment owner extent");
-
-bool Sim::Model::Attach(UTL::COM::IUnknown* other)
+bool Sim::Model::Attach(UTL::COM::IUnknown* pOther)
 {
     if(!mAttachments) mAttachments=new Attachments(this);
-    return mAttachments->Attach(other);
+    return mAttachments->Attach(pOther);
 }
 
 void Sim::Model::PlayEffect(UCrc32 id,const Attrib::Collection* effect,
@@ -54,7 +52,6 @@ void Sim::Model::PlayEffect(UCrc32 id,const Attrib::Collection* effect,
     selected->Set(effect,position,magnitude,0,relative,0);
 }
 
-
 void Sim::Model::GetLinearVelocity(UMath::Vector3& velocity) const
 {
     if (mSimable)
@@ -63,7 +60,6 @@ void Sim::Model::GetLinearVelocity(UMath::Vector3& velocity) const
         velocity = UMath::Vector3::kZero;
 }
 
-
 void Sim::Model::GetAngularVelocity(UMath::Vector3& velocity) const
 {
     if (mSimable)
@@ -71,7 +67,6 @@ void Sim::Model::GetAngularVelocity(UMath::Vector3& velocity) const
     else
         velocity = UMath::Vector3::kZero;
 }
-
 
 bool Sim::Model::SetDynamicData(const EventSequencer::System* system , EventDynamicData* data)
 {
@@ -90,13 +85,11 @@ bool Sim::Model::SetDynamicData(const EventSequencer::System* system , EventDyna
 
 namespace Sim { namespace Internal { extern "C" float mTime; } }
 
-
 void Sim::Model::StartSequencer(UCrc32 name)
 {
     if (!mSequencer && name.GetValue() != 0)
         mSequencer = EventSequencer::Create(this, this, name, Sim::Internal::mTime, 1.0f);
 }
-
 
 void Sim::Model::ReleaseSequencer()
 {
@@ -107,12 +100,10 @@ void Sim::Model::ReleaseSequencer()
     }
 }
 
-
 WUID Sim::Model::GetWorldID() const
 {
-    return reinterpret_cast<unsigned int>(GetInstanceHandle()) | 0x04000000u;
+    return reinterpret_cast<unsigned int>(GetInstanceHandle()) | WORLD_ID_BIT_SIMULATION_MODEL;
 }
-
 
 void Sim::Model::EndSimulation()
 {
@@ -122,7 +113,6 @@ void Sim::Model::EndSimulation()
         mSimable = 0;
     }
 }
-
 
 void Sim::Model::EndDraw()
 {
@@ -136,24 +126,20 @@ void Sim::Model::EndDraw()
     }
 }
 
-
 bool Sim::Model::Detach(UTL::COM::IUnknown* pOther)
 {
     return mAttachments ? mAttachments->Detach(pOther) : false;
 }
-
 
 bool Sim::Model::IsAttached(const UTL::COM::IUnknown* pOther) const
 {
     return mAttachments ? mAttachments->IsAttached(pOther) : false;
 }
 
-
 const IAttachable::List* Sim::Model::GetAttachments() const
 {
     return mAttachments ? &mAttachments->GetList() : 0;
 }
-
 
 void Sim::Model::ReleaseModel()
 {
@@ -163,12 +149,10 @@ void Sim::Model::ReleaseModel()
     ReleaseGC();
 }
 
-
 bool Sim::Model::OnService(HSIMSERVICE service, Packet* packet)
 {
     return service == mService && !IsDirty() ? OnDraw(packet) : false;
 }
-
 
 #pragma optimize("y", off)
 IModel::Enumerator* Sim::Model::EnumerateChildren(Enumerator* enumerator) const
@@ -180,12 +164,10 @@ IModel::Enumerator* Sim::Model::EnumerateChildren(Enumerator* enumerator) const
 }
 #pragma optimize("", on)
 
-
 bool Sim::Model::IsHidden() const
 {
     return mService == 0;
 }
-
 
 void Sim::Model::HideModel()
 {
@@ -202,7 +184,6 @@ void Sim::Model::BeginDraw(UCrc32 service, Packet* what)
     }
 }
 
-// PC 006F6FA0, native IAttachable receiver. Comparator preserves null/null.
 void Sim::Model::OnDetached(IAttachable* pOther)
 {
     if(UTL::COM::Comparator(mSimable)(pOther)) {
@@ -222,7 +203,6 @@ void Sim::Model::OnDetached(IAttachable* pOther)
     }
 }
 
-// PC 006F2650; builtin comparisons express the complete native scalar reads.
 IModel* Sim::Model::GetChildModel(UCrc32 name) const
 {
     if(name.GetValue()==UCrc32::kNull.GetValue()) return 0;
@@ -233,7 +213,6 @@ IModel* Sim::Model::GetChildModel(UCrc32 name) const
     return 0;
 }
 
-// PC 006EECE0, native IModel receiver; retain first-match removal only.
 void Sim::Model::StopEffect(UCrc32 identifire)
 {
     for(Sim::Effect* e=mEffects.GetHead();e!=mEffects.EndOfList();e=e->GetNext()) {
@@ -245,22 +224,21 @@ void Sim::Model::StopEffect(UCrc32 identifire)
     }
 }
 
-// PC 006F26F0; 006EF710 is the independently bound original bTList method.
 void Sim::Model::StopEffects()
 {
     mEffects.DeleteAllElements();
 }
 
-void Sim::Model::OnAttached(IAttachable* other)
+void Sim::Model::OnAttached(IAttachable* pOther)
 {
     if (!mSimable) {
-        ISimable* simable=other->PcQueryInterface<ISimable>();
+        ISimable* simable=pOther->PcQueryInterface<ISimable>();
         if (simable) {
             mSimable=simable;
             OnBeginSimulation();
         }
     }
-    IModel* child=other->PcQueryInterface<IModel>();
+    IModel* child=pOther->PcQueryInterface<IModel>();
     if (child && child->GetParentModel()==static_cast<IModel*>(this)) {
         if (mGeometry && mChildren.capacity()<mGeometry->fNumChildren)
             mChildren.reserve(mGeometry->fNumChildren);

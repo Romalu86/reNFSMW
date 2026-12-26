@@ -1,3 +1,5 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Attributes.hpp"
 #include "SimpleRigidBody.h"
 #include "RigidBody.h"
 #include "../../Sim/OBB.h"
@@ -19,18 +21,15 @@ SimpleRigidBody* SimpleRigidBody::mMaps[96];
 #pragma bss_seg()
 SimCollisionMap SimpleRigidBody::mCollisionMap[96]={};
 
-
 ISimable* SimpleRigidBody::GetOwner() const
 {
     return Behavior::GetOwner();
 }
 
-
 void SimpleRigidBody::OnDebugDraw()
 {
 
 }
-
 
 void SimpleRigidBody::PlaceObject(const UMath::Matrix4& orientMat,const UMath::Vector3& initPos)
 {
@@ -40,39 +39,34 @@ void SimpleRigidBody::PlaceObject(const UMath::Matrix4& orientMat,const UMath::V
     SetLinearVelocity(UMath::Vector3::kZero);
 }
 
-
 void SimpleRigidBody::Resolve(const UMath::Vector3& force,const UMath::Vector3& torque )
 {
     ResolveForce(force);
 }
-
 
 void SimpleRigidBody::ResolveForce(const UMath::Vector3& force,const UMath::Vector3& point )
 {
     ResolveForce(force);
 }
 
-
 void SimpleRigidBody::ResolveTorque(const UMath::Vector3& torque )
 {
 
 }
 
-
 unsigned int SimpleRigidBody::GetTriggerFlags() const
 {
     if(!CanHitTrigger()) return 0;
     const bool player=GetOwner()->IsPlayer();
-    unsigned int flags=0x40;
-    if(GetOwner()->GetSimableType()==static_cast<SimableType>(3)) flags=0x50;
+    unsigned int flags=WORLD_TRIGGER_BODY_ACTIVATED_INT;
+    if(GetOwner()->GetSimableType()==static_cast<SimableType>(3)) flags=WORLD_TRIGGER_BODY_OR_EXPLOSION;
     if(GetOwner()->GetSimableType()==static_cast<SimableType>(4)) {
-        flags|=0x10000;
+        flags|=WORLD_TRIGGER_HUMAN_ACTIVATED;
         if(!player) flags|=8;
     }
     if(player) flags|=4;
     return flags;
 }
-
 
 IRigidBody* SimpleRigidBody::Get(unsigned int index)
 {
@@ -80,49 +74,41 @@ IRigidBody* SimpleRigidBody::Get(unsigned int index)
     return mMaps[index];
 }
 
-
 unsigned int SimpleRigidBody::AssignSlot()
 {
     for(unsigned int i=0;i<96;++i) if(!mMaps[i]) return i;
     return ~0u;
 }
 
-
 void SimpleRigidBody::RecalcOrientMat(UMath::Matrix4& resultMat4) const
 {
     VU0_quattom4(mData->orientation,resultMat4);
 }
-
 
 void SimpleRigidBody::GetForwardVector(UMath::Vector3& vec) const
 {
     VU0_ExtractZAxis3FromQuat(mData->orientation,vec);
 }
 
-
 void SimpleRigidBody::GetRightVector(UMath::Vector3& vec) const
 {
     VU0_ExtractXAxis3FromQuat(mData->orientation,vec);
 }
-
 
 void SimpleRigidBody::GetUpVector(UMath::Vector3& vec) const
 {
     VU0_ExtractYAxis3FromQuat(mData->orientation,vec);
 }
 
-
 void SimpleRigidBody::SetOrientation(const UMath::Matrix4& orientMat)
 {
     VU0_m4toquat(orientMat,mData->orientation);
 }
 
-
 void SimpleRigidBody::SetOrientation(const UMath::Vector4& orientation)
 {
     mData->orientation=orientation;
 }
-
 
 float SimpleRigidBody::GetScalarVelocity() const
 {
@@ -132,7 +118,6 @@ float SimpleRigidBody::GetScalarVelocity() const
     const float& x=v.x;
     return rsqrt(static_cast<const float&>((x*x+y*y)+z*z));
 }
-
 
 void SimpleRigidBody::Accelerate(const UMath::Vector3& acceleration,float step)
 {
@@ -144,7 +129,6 @@ void SimpleRigidBody::Accelerate(const UMath::Vector3& acceleration,float step)
     }
 }
 
-
 void SimpleRigidBody::ApplyFriction()
 {
     Volatile& data=*mData;
@@ -154,13 +138,11 @@ void SimpleRigidBody::ApplyFriction()
     }
 }
 
-
 void SimpleRigidBody::SetCanHitTrigger(bool canHit)
 {
-    if(canHit) mData->flags|=0x100;
-    else mData->flags&=static_cast<unsigned short>(~0x100u);
+    if(canHit) mData->flags|=SIMPLE_BODY_CAN_HIT_TRIGGER;
+    else mData->flags&=static_cast<unsigned short>(~SIMPLE_BODY_CAN_HIT_TRIGGER_UINT);
 }
-
 
 #pragma inline_depth(0)
 void SimpleRigidBody::GetPointVelocity(const UMath::Vector3& worldPt,UMath::Vector3& pv) const
@@ -177,7 +159,6 @@ void SimpleRigidBody::GetPointVelocity(const UMath::Vector3& worldPt,UMath::Vect
 }
 #pragma inline_depth()
 
-
 void SimpleRigidBody::ConvertLocalToWorld(UMath::Vector3& val,bool translate) const
 {
     const Volatile& data=*mData;
@@ -189,7 +170,6 @@ void SimpleRigidBody::ConvertLocalToWorld(UMath::Vector3& val,bool translate) co
     }
 }
 
-
 void SimpleRigidBody::ConvertWorldToLocal(UMath::Vector3& val,bool translate) const
 {
     const Volatile& data=*mData;
@@ -198,7 +178,6 @@ void SimpleRigidBody::ConvertWorldToLocal(UMath::Vector3& val,bool translate) co
     inverse.x=-data.orientation.x;inverse.y=-data.orientation.y;inverse.z=-data.orientation.z;inverse.w=data.orientation.w;
     VU0_v3quatrotate(inverse,val,val);
 }
-
 
 void SimpleRigidBody::ResolveForce(const UMath::Vector3& force)
 {
@@ -210,7 +189,6 @@ void SimpleRigidBody::ResolveForce(const UMath::Vector3& force)
     }
 }
 
-
 SimpleRigidBody::~SimpleRigidBody()
 {
     bNode::Remove();
@@ -218,7 +196,6 @@ SimpleRigidBody::~SimpleRigidBody()
     mMaps[mData->index]=0;
     --mCount;
 }
-
 
 SimpleRigidBody::SimpleRigidBody(const BehaviorParams& params,const RBSimpleParams& initial)
     : Behavior(params,0),IRigidBody(params.fowner),ISimpleBody(params.fowner)
@@ -237,7 +214,6 @@ SimpleRigidBody::SimpleRigidBody(const BehaviorParams& params,const RBSimplePara
     VU0_m4toquat(initial.finitMat,mData->orientation);
 }
 
-
 void SimpleRigidBody::DoIntegration(float timeStep)
 {
     Volatile& data=*mData;
@@ -248,7 +224,7 @@ void SimpleRigidBody::DoIntegration(float timeStep)
         data.position.y=static_cast<float>(static_cast<float>(timeStep)*data.linearVel.y+data.position.y);
         data.position.z=static_cast<float>(static_cast<float>(timeStep)*data.linearVel.z+data.position.z);
     }
-    if (data.flags&0x200u)
+    if (data.flags&SIMPLE_BODY_INTEGRATE_ROTATION)
     {
         const bQuaternion velocity={
             static_cast<float>(static_cast<float>(timeStep)*data.angularVel.x),
@@ -265,8 +241,7 @@ void SimpleRigidBody::DoIntegration(float timeStep)
     }
 }
 
-
-void SimpleRigidBody::Update(float timeStep, void* context )
+void SimpleRigidBody::Update(float timeStep, void* workspace )
 {
     SimpleRigidBody* const head=TheSimpleBodies.GetHead();
     SimpleRigidBody* const end=TheSimpleBodies.EndOfList();
@@ -284,10 +259,9 @@ void SimpleRigidBody::Update(float timeStep, void* context )
     }
 }
 
-
 void SimpleRigidBody::DoSRBCollisions(SimpleRigidBody* other)
 {
-    if (((mData->flags|other->mData->flags)&0x4000u)&&other->GetSimableType()==GetSimableType())
+    if (((mData->flags|other->mData->flags)&SIMPLE_BODY_IGNORE_SAME_TYPE)&&other->GetSimableType()==GetSimableType())
         return;
     SimCollisionMap& cmap=mCollisionMap[GetIndex()];
     SimCollisionMap& cmapother=mCollisionMap[other->GetIndex()];
@@ -303,7 +277,7 @@ void SimpleRigidBody::DoSRBCollisions(SimpleRigidBody* other)
     const long double radiusSum=static_cast<float>(radius)+otherRadius;
     if (!((dz*dz+dy*dy)+dx*dx<radiusSum*radiusSum))
         return;
-    if ((mData->flags&0x80u)&&(other->mData->flags&0x80u))
+    if ((mData->flags&SIMPLE_BODY_TEST_ORIENTED_BOX_PAIR)&&(other->mData->flags&SIMPLE_BODY_TEST_ORIENTED_BOX_PAIR))
     {
         OBB obbThis,obbOther;
         UMath::Matrix4 orientThis,orientOther;
@@ -333,7 +307,6 @@ void SimpleRigidBody::DoSRBCollisions(SimpleRigidBody* other)
 
 extern bTList<RigidBody> TheRigidBodies;
 
-
 void SimpleRigidBody::DoRBCollisions(float timeStep)
 {
     SimCollisionMap& cmap=mCollisionMap[GetIndex()];
@@ -343,7 +316,7 @@ void SimpleRigidBody::DoRBCollisions(float timeStep)
     const float radius=value<0.25f?0.25f:value;
     UMath::Vector3 dimension;
     dimension.x=radius;dimension.y=radius;dimension.z=radius;
-    if (data.flags&0x8000u)
+    if (data.flags&SIMPLE_BODY_SWEEP_SPHERE)
     {
         const UMath::Vector3& velocity=GetLinearVelocity();
         UMath::Vector3 delta;
@@ -352,7 +325,7 @@ void SimpleRigidBody::DoRBCollisions(float timeStep)
         delta.z=static_cast<float>(static_cast<float>(velocity.z)*timeStep);
         geometry.Set(UMath::Matrix4::kIdentity,GetPosition(),dimension,Dynamics::Collision::Geometry::SPHERE,delta);
     }
-    else if (data.flags&0x40u)
+    else if (data.flags&SIMPLE_BODY_SWEEP_BOX)
     {
         UMath::Matrix4 orientation;
         VU0_quattom4(GetOrientation(),orientation);
@@ -368,7 +341,7 @@ void SimpleRigidBody::DoRBCollisions(float timeStep)
     {
         if (!body->IsModeling())
             continue;
-        const bool precise=(data.flags&0x8040u)!=0;
+        const bool precise=(data.flags&SIMPLE_BODY_PRECISE_COLLISION_MASK)!=0;
         float motionRadius;
         if (precise)
         {
@@ -412,21 +385,18 @@ void SimpleRigidBody::DoRBCollisions(float timeStep)
 #include "../VehicleBehaviors.h"
 void bBreak();
 
-// Native006B79C0..006B7A96; the copied parameter object and nonthrowing
-// behavior allocation retain the original failure and exception paths.
 Behavior* SimpleRigidBody::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = RBSimpleParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const RBSimpleParams rp=*static_cast<const RBSimpleParams*>(p->GetData());
+    const RBSimpleParams rp=*static_cast<const RBSimpleParams*>(simulationParams->GetData());
     return new SimpleRigidBody(params,rp);
 }
 
-// Original named registration; native static initializer00887EC0..00887EF1.
 Behavior::Prototype __SimpleRigidBody(UCrc32("SimpleRigidBody"),&SimpleRigidBody::Construct);

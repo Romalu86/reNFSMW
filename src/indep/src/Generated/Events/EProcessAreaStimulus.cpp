@@ -20,11 +20,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x0121D060.
 class EProcessAreaStimulus : public Event
 {
 public:
-    // Original nested type record 0x0121D054.
+
     struct StaticData : public Event::StaticData
     {
         UCrc32 fSystemName;
@@ -43,7 +42,6 @@ private:
     UMath::Vector4 fPosition;
 };
 
-// PC 0x00623E70; PS2 procedure 0x0121D090.
 #pragma optimize("w", on)
 EProcessAreaStimulus::EProcessAreaStimulus(UCrc32 pSystemName, UCrc32 pStimulus, UCrc32 pQueueMode, float pRadius, UMath::Vector4 pPosition)
     : Event(48),
@@ -56,25 +54,21 @@ EProcessAreaStimulus::EProcessAreaStimulus(UCrc32 pSystemName, UCrc32 pStimulus,
 }
 #pragma optimize("", on)
 
-// PC 0x00623EC0; PS2 procedure 0x0121D8A0.
 const char* EProcessAreaStimulus::GetEventName() const
 {
     return "EProcessAreaStimulus";
 }
 
-// PC 0x00623ED0; PS2 procedure 0x0121DF84.
-void EProcessAreaStimulus_ResolveEvent_Callback(void* data , const UGroup* context )
+void EProcessAreaStimulus_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062FB90; PS2 procedure 0x0121D918.
 void EProcessAreaStimulus_MakeEvent_Callback(const void* staticData)
 {
     const EProcessAreaStimulus::StaticData* data = static_cast<const EProcessAreaStimulus::StaticData*>(staticData);
     new (gCreationPoint) EProcessAreaStimulus(data->fSystemName, data->fStimulus, data->fQueueMode, data->fRadius, gEventDynamicData.fPosition);
 }
 
-// PC 0x0062FC20; PS2 procedure 0x0121DB40.
 int EProcessAreaStimulus_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 4)
@@ -84,11 +78,10 @@ int EProcessAreaStimulus_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// Existing native call boundaries; declarations add no definition credit.
 class EProcessStimulus : public Event
 {
 public:
-    // Original nested type record 0x0121D03C.
+
     struct StaticData : public Event::StaticData
     {
         UCrc32 fSystemName;
@@ -106,7 +99,6 @@ private:
     unsigned int fEventSeqSystem;
 };
 
-// R26 complete event executor; native 0062FA50..0062FB8E.
 EProcessAreaStimulus::~EProcessAreaStimulus()
 {
     const float r2 = fRadius * fRadius;

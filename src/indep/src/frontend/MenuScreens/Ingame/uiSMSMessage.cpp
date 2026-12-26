@@ -1,19 +1,18 @@
-
+#include "../../../Identifiers/Menus.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../Common/feWidget.hpp"
 class SMSMessage;
-// NativeCTextScroller2C..7F, extraFEScrollBar80..DB, SMS pointerDC.
-// FEScrollBar inherited declaration still has unresolved word+58: ABI partial.
+
 class uiSMSMessage : public MenuScreen
 {
 public:
-    uiSMSMessage(ScreenConstructorData*);~uiSMSMessage() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiSMSMessage(ScreenConstructorData* sd);~uiSMSMessage() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 private:
     void Setup();void RefreshHeader();
     CTextScroller m_TextScroller;FEScrollBar messageScrollBar_;SMSMessage* the_msg;
 };
- 
+
 #include <cstdint>
 #include "../../database/FEDatabase.hpp"
 #include "../../FEngFont.hpp"
@@ -61,7 +60,7 @@ public:
 class ESndGameState : public Event
 {
 public:
-    // Original nested type record 0x011FF0D8.
+
     struct StaticData : public Event::StaticData
     {
         int fState;
@@ -74,7 +73,7 @@ private:
     int fState;
     bool fTurningOn;
 };
-void SoundPause(bool,eSNDPAUSE_REASON);void SetSoundControlState(bool,eSNDCTLSTATE,char*);
+void SoundPause(bool bpause,eSNDPAUSE_REASON esndpause);void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
 
 uiSMSMessage::uiSMSMessage(ScreenConstructorData* sd) : MenuScreen(sd),m_TextScroller(),messageScrollBar_(sd->PackageFilename,"scrollbar",true,true,false),the_msg(reinterpret_cast<SMSMessage*>(static_cast<unsigned int>(sd->Arg)))
 {
@@ -102,8 +101,8 @@ void uiSMSMessage::Setup()
     m_TextScroller.SetTextHash(the_msg->GetMsgHash());
     if(!the_msg->IsVoice())
     {
-        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),0x2A631207));
-        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),0x914614E5));
+        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),FE_KEY_SMS_FIRST_LABEL));
+        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),FE_KEY_SMS_SECOND_LABEL));
     }
     Speech::Module* module=Speech::Manager::GetSpeechModule(1);
     if(module) { module->ReleaseResource();Speech::Manager::ClearPlayback(); }
@@ -112,8 +111,8 @@ void uiSMSMessage::Setup()
 
 void uiSMSMessage::RefreshHeader()
 {
-    FEngSetLanguageHash(GetPackageName(),0xFECED617,the_msg->GetFromHash());
-    FEngSetLanguageHash(GetPackageName(),0x2C167533,the_msg->GetSubjectHash());
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_SMS_SENDER,the_msg->GetFromHash());
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_SMS_SUBJECT,the_msg->GetSubjectHash());
 }
 
 void uiSMSMessage::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
@@ -121,7 +120,7 @@ void uiSMSMessage::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned 
     m_TextScroller.HandleNotificationMessage(msg);
     switch(msg)
     {
-    case 0xC519BFC3:
+    case FE_MSG_PAD_BUTTON4_NATIVE:
         if(the_msg->IsVoice())
         {
             Speech::Module* module=Speech::Manager::GetSpeechModule(1);
@@ -129,18 +128,18 @@ void uiSMSMessage::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned 
             MiscSpeech::SMSCellCall(the_msg->Handle);
         }
         return;
-    case 0x35F8620B:
+    case FE_KEY_INIT_COMPLETE_INT:
         if(the_msg->IsVoice() && the_msg->IsUnRead()) MiscSpeech::SMSCellCall(the_msg->Handle);
         the_msg->Flags=0;the_msg->Flags|=4;return;
-    case 0xC519BFC4:
-        DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_alert,0x70E01038,0x417B25E4,0xD05FC3A3,0x34DC1BCF,0x34DC1BCF,first_dialog_button2,0x8C3C2171u);return;
-    case 0xE1FDE1D1:
+    case FE_MSG_PAD_BUTTON5_NATIVE:
+        DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_alert,FE_KEY_COMMON_YES_INT,FE_KEY_COMMON_NO_INT,dialog_message_yes_NATIVE,dialog_message_no_INT,dialog_message_no_INT,first_dialog_button2,FE_TEXT_CONFIRM_DELETE_SMS);return;
+    case FE_KEY_EXIT_COMPLETE_NATIVE:
     {
         Speech::Module* module=Speech::Manager::GetSpeechModule(1);
         if(module) { module->ReleaseResource();Speech::Manager::ClearPlayback(); }
         cFEng::Get()->QueuePackagePop(1);return;
     }
-    case 0xD05FC3A3:
-        the_msg->Flags=0;cFEng::Get()->SendPackageNotification(0x911AB364,GetPackageName(),0);return;
+    case dialog_message_yes_NATIVE:
+        the_msg->Flags=0;cFEng::Get()->SendPackageNotification(FE_KEY_PAD_BACK_NATIVE,GetPackageName(),0);return;
     }
 }

@@ -1,39 +1,40 @@
+#include "../Identifiers/MenuFlags.hpp"
 #include "FEKeyTrack.h"
 #include "FEScript.h"
 #include "FEObject.h"
 
-void FEInterpNone(FEScript*,unsigned char,int,void*);
-void FEInterpNone(FEKeyTrack*,int,void*);
-void FEInterpLinear(FEScript*,unsigned char,int,void*);
-void FEInterpLinear(FEKeyTrack*,int,void*);
+void FEInterpNone(FEScript* pScript,unsigned char TrackNum,int tTime,void* pOutData);
+void FEInterpNone(FEKeyTrack* pTrack,int tTime,void* pOutDataPtr);
+void FEInterpLinear(FEScript* pScript,unsigned char TrackNum,int tTime,void* pOutData);
+void FEInterpLinear(FEKeyTrack* pTrack,int tTime,void* pOutDataPtr);
 
-void FEKeyInterp(FEScript* script,unsigned char trackNumber,int time,FEObject* output)
+void FEKeyInterp(FEScript* pScript,unsigned char TrackNum,int tTime,FEObject* pOutObj)
 {
-    FEKeyTrack* track=script->pTracks+trackNumber;
-    switch (script->pTracks[trackNumber].InterpType)
+    FEKeyTrack* track=pScript->pTracks+TrackNum;
+    switch (pScript->pTracks[TrackNum].InterpType)
     {
-        case 0: track=script->pTracks+trackNumber; FEInterpNone(track,time,reinterpret_cast<unsigned char*>(output->pData)+track->LongOffset*4); break;
+        case 0: track=pScript->pTracks+TrackNum; FEInterpNone(track,tTime,reinterpret_cast<unsigned char*>(pOutObj->pData)+track->LongOffset*4); break;
         case 1:
-        case 3: FEInterpLinear(track,time,reinterpret_cast<unsigned char*>(output->pData)+track->LongOffset*4); break;
+        case 3: FEInterpLinear(track,tTime,reinterpret_cast<unsigned char*>(pOutObj->pData)+track->LongOffset*4); break;
     }
 }
-void FEKeyInterp(FEKeyTrack* track,int time,void* output)
+void FEKeyInterp(FEKeyTrack* pTrack,int tTime,void* pOutDataPtr)
 {
-    switch (track->InterpType)
+    switch (pTrack->InterpType)
     {
-        case 0: FEInterpNone(track,time,output); break;
+        case 0: FEInterpNone(pTrack,tTime,pOutDataPtr); break;
         case 1:
-        case 3: FEInterpLinear(track,time,output); break;
+        case 3: FEInterpLinear(pTrack,tTime,pOutDataPtr); break;
     }
 }
-void FEKeyInterpFast(FEKeyTrack* track,int time,void* output)
+void FEKeyInterpFast(FEKeyTrack* pTrack,int tTime,void* pOutDataPtr)
 {
-    if (track->InterpAction&0x80) return;
-    switch (track->InterpType)
+    if (pTrack->InterpAction&FE_TRACK_INTERPOLATION_DONE) return;
+    switch (pTrack->InterpType)
     {
-        case 0: FEInterpNone(track,time,output); break;
+        case 0: FEInterpNone(pTrack,tTime,pOutDataPtr); break;
         case 1:
-        case 3: FEInterpLinear(track,time,output); break;
+        case 3: FEInterpLinear(pTrack,tTime,pOutDataPtr); break;
     }
-    if (track->DeltaKeys.GetNumElements()==0) track->InterpAction|=0x80;
+    if (pTrack->DeltaKeys.GetNumElements()==0) pTrack->InterpAction|=FE_TRACK_INTERPOLATION_DONE;
 }

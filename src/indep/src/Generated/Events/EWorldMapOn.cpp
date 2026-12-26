@@ -15,37 +15,29 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01239C38.
-
-
-// PC 0x00625B50; PS2 procedure 0x01239F14.
 #pragma optimize("w", on)
 EWorldMapOn::~EWorldMapOn()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x00625B60; PS2 procedure 0x01239F8C.
 const char* EWorldMapOn::GetEventName() const
 {
     return "EWorldMapOn";
 }
 
-// PC 0x00625B70; PS2 procedure 0x0123A118.
-void EWorldMapOn_ResolveEvent_Callback(void* data , const UGroup* context )
+void EWorldMapOn_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00632370; PS2 procedure 0x0123A004.
 void EWorldMapOn_MakeEvent_Callback(const void* staticData )
 {
     new (static_cast<int>(sizeof(EWorldMapOn))) EWorldMapOn();
 }
 
-// PC 0x006323C0; PS2 procedure 0x0123A07C.
-int EWorldMapOn_MakeEvent_LuaBinding(lua_State* L)
+int EWorldMapOn_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 0)
+    if (lua_gettop(luaState) == 0)
     {
         new (static_cast<int>(sizeof(EWorldMapOn))) EWorldMapOn();
     }
@@ -56,7 +48,7 @@ int EWorldMapOn_MakeEvent_LuaBinding(lua_State* L)
 #include "../../frontend/database/FEDatabase.hpp"
 #include "../../frontend/fenginterfaces/FEngInterface.hpp"
 int FEngMapJoyportToJoyParam(int joyport);
-// PC00625AD0..00625B4D.
+
 EWorldMapOn::EWorldMapOn() : Event(16)
 {
     if(!FEManager::IsOkayToRequestPauseSimulation(0,true,false)) return;

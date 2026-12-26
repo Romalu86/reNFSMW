@@ -1,21 +1,19 @@
+#include "../../Identifiers/Vehicles.hpp"
 #include "../AIVehiclePursuit.h"
 #include "../../Physics/PhysicsObject.h"
 #include "../AITarget.h"
 #include "../../interfaces/simables/IVehicle.h"
 
-
 void AIVehiclePursuit::EndPursuit()
 {
     SetInPursuit(false);
-    GetVehicle()->GlareOff(static_cast<VehicleFX::ID>(0x7000));
+    GetVehicle()->GlareOff(static_cast<VehicleFX::ID>(MW_LIGHT_COPS));
 }
-
 
 void AIVehiclePursuit::SetSupportGoal(UCrc32 sg)
 {
     mSupportGoal = sg;
 }
-
 
 AITarget* AIVehiclePursuit::GetPursuitTarget()
 {
@@ -24,14 +22,12 @@ AITarget* AIVehiclePursuit::GetPursuitTarget()
     return 0;
 }
 
-
 AITarget* AIVehiclePursuit::PursuitRequest()
 {
     if (!GetInPursuit() && GetTarget()->IsValid())
         return GetTarget();
     return 0;
 }
-
 
 void AIVehiclePursuit::StartPatrol()
 {
@@ -40,12 +36,10 @@ void AIVehiclePursuit::StartPatrol()
     SetGoal(UCrc32("AIGoalPatrol"));
 }
 
-
 void AIVehiclePursuit::DoInPositionGoal()
 {
     SetGoal(mInPositionGoal);
 }
-
 
 void AIVehiclePursuit::ResetInternals()
 {
@@ -119,7 +113,7 @@ namespace VehicleClass { extern const UCrc32 CHOPPER; }
 #pragma optimize("y", off)
 void AIVehiclePursuit::StartFlee()
 {
-    GetVehicle()->GlareOff(static_cast<VehicleFX::ID>(0x7000));
+    GetVehicle()->GlareOff(static_cast<VehicleFX::ID>(MW_LIGHT_COPS));
     UCrc32 goal("AIGoalFleePursuit");
     IVehicle* vehicle;
     GetSimable()->PcQueryInterface(&vehicle);
@@ -134,7 +128,7 @@ void AIVehiclePursuit::StartFlee()
 
 void AIVehiclePursuit::StartRoadBlock()
 {
-    GetVehicle()->GlareOn(static_cast<VehicleFX::ID>(0x7000));
+    GetVehicle()->GlareOn(static_cast<VehicleFX::ID>(MW_LIGHT_COPS));
     SetInPursuit(true);
     GetTarget()->Clear();
     if(GetVehicle()->GetVehicleClass().GetValue()==VehicleClass::CHOPPER.GetValue())
@@ -143,16 +137,15 @@ void AIVehiclePursuit::StartRoadBlock()
         SetGoal(UCrc32("AIGoalStaticRoadBlock"));
 }
 
-// Complete native vehicle behavior chain; current typed code/data owners only.
 #include "../VehicleBehaviorBindings.hpp"
-// Integer-only view of the existing SoundAI singleton; no additional storage.
+
 SoundAI* __cdecl ReadCurrentSoundAI() { return SoundAI::Get(); }
 
 #include "../../Interfaces/simables/ICollisionBody.h"
 
 void AIVehiclePursuit::StartPursuit(AITarget* target,ISimable* itargetSimable)
 {
-    GetVehicle()->GlareOn(static_cast<VehicleFX::ID>(0x7000));
+    GetVehicle()->GlareOn(static_cast<VehicleFX::ID>(MW_LIGHT_COPS));
     if (target)
     {
         AITarget* destination=GetTarget();
@@ -172,7 +165,6 @@ void AIVehiclePursuit::StartPursuit(AITarget* target,ISimable* itargetSimable)
     SetGoal(UCrc32(GetVehicle()->GetVehicleClass()==VehicleClass::CHOPPER?"AIGoalHeliPursuit":"AIGoalPursuit"));
 }
 
-// PC 00416B90, slot +0x50 in the Sim::IServiceable table.
 void AIVehiclePursuit::UpdateSiren(float dT)
 {
     IPursuit* ipursuit=GetPursuit();
@@ -220,9 +212,9 @@ void AIVehiclePursuit::UpdateSiren(float dT)
             }
         }
 
-        if (!cop_car->IsGlareOn(static_cast<VehicleFX::ID>(0x7000)))
+        if (!cop_car->IsGlareOn(static_cast<VehicleFX::ID>(MW_LIGHT_COPS)))
         {
-            // PC 00416E41 stores DIE before the shared assignment at 00416E4B.
+
             const Sound::SirenState state = cop_car->IsDestroyed()
                 ? (mSirenState = Sound::SIREN_DIE) : Sound::SIREN_OFF;
             mSirenState=state;
@@ -231,7 +223,7 @@ void AIVehiclePursuit::UpdateSiren(float dT)
         if (doAI) {
             Timer now(static_cast<int>(static_cast<const volatile Timer&>(WorldTimer).GetPackedTime()));
             const float t_start=(now-mT_siren[0]).GetSeconds();
-            // PC 00416E7D calls SoundAI::IsHighIntensity at 00701510.
+
 #pragma inline_depth(0)
             const bool high_heat=soundai->IsHighIntensity();
 #pragma inline_depth()

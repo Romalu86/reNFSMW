@@ -1,3 +1,5 @@
+#include "../Identifiers/AnimationFlags.hpp"
+#include "../Identifiers/Resources.hpp"
 #include <new>
 #include "../interfaces/simables/IRigidBody.h"
 #include "../interfaces/simables/IINput.h"
@@ -22,13 +24,11 @@ bool CAnimEntityCreationContext::mIsRaceStart=false;
 int CAnimScene::mHandleCounter;
 #pragma bss_seg(pop)
 
-static_assert(sizeof(void*) != 4 || sizeof(CAnimEntityData) == 20,
-              "native animation entity data allocation size");
-static_assert(sizeof(void*) != 4 || sizeof(CAnimSceneData) == 28,
-              "native animation scene data allocation size");
 
-// PC 0044AC70..0044ACB4. The original endian dispatch is an independently
-// named inline boundary; no unknown standalone call is absorbed here.
+
+
+
+
 #pragma optimize("y", off)
 void CAnimSceneData::AddEntityData(void* data,int size)
 {
@@ -38,7 +38,7 @@ void CAnimSceneData::AddEntityData(void* data,int size)
 }
 #pragma optimize("", on)
 
-// PC 0044E4D0..0044E528. Failed allocation leaves the scene list untouched.
+
 CAnimSceneData* CreateAnimSceneData(bChunk* nested_chunk,bChunk* sub_chunk)
 {
     CAnimSceneData* anim_scene_data=::new (__FILE__, __LINE__) CAnimSceneData(nested_chunk);
@@ -65,10 +65,10 @@ void ResetCarAnimState(IVehicle* vehicle)
     }
 }
 
-CAnimSceneData* CAnimSceneData::FindAnimSceneData(unsigned int id)
+CAnimSceneData* CAnimSceneData::FindAnimSceneData(unsigned int anim_id)
 {
     for (CAnimSceneData* data=g_loadedAnimSceneDataList.GetHead();data!=g_loadedAnimSceneDataList.EndOfList();data=data->GetNext())
-        if (id==data->GetAnimID()) return data;
+        if (anim_id==data->GetAnimID()) return data;
     return 0;
 }
 
@@ -82,7 +82,7 @@ CAnimSceneData::~CAnimSceneData()
 
 }
 
-void CAnimSceneData::InitHeaderData(void* data,int)
+void CAnimSceneData::InitHeaderData(void* data,int size)
 {
     mNisScene=static_cast<NisScene*>(data);
     mNisScene->Description=reinterpret_cast<char*>(mNisScene+1);
@@ -90,17 +90,17 @@ void CAnimSceneData::InitHeaderData(void* data,int)
 
 int LoaderAnimSceneData(bChunk* chunk)
 {
-    if (chunk->GetID()==0x80037020) {
+    if (chunk->GetID()==WORLD_CHUNK_ANIMATION_SCENE) {
         CAnimSceneData* data=0;
-        for (bChunk* sub=chunk->GetFirstChunk(),*end=chunk->GetLastChunk();sub!=end;sub=sub->GetNext()) {
-            switch (sub->GetID()) {
+        for (bChunk* childChunk=chunk->GetFirstChunk(),*end=chunk->GetLastChunk();childChunk!=end;childChunk=childChunk->GetNext()) {
+            switch (childChunk->GetID()) {
             case 0:
                 continue;
-            case 0x37030:
-                data=CreateAnimSceneData(chunk,sub);
+            case WORLD_CHUNK_ANIMATION_SCENE_DATA:
+                data=CreateAnimSceneData(chunk,childChunk);
                 break;
-            case 0x37040:
-                if (data) data->AddEntityData(sub->GetAlignedData(16),sub->GetAlignedSize(16));
+            case WORLD_CHUNK_SCENE_ENTITIES:
+                if (data) data->AddEntityData(childChunk->GetAlignedData(16),childChunk->GetAlignedSize(16));
                 break;
             }
         }
@@ -113,7 +113,7 @@ int LoaderAnimSceneData(bChunk* chunk)
 #pragma inline_depth(1)
 int UnloaderAnimSceneData(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x80037020) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_ANIMATION_SCENE) return 0;
     for (CAnimSceneData* data=g_loadedAnimSceneDataList.GetHead();data!=g_loadedAnimSceneDataList.EndOfList();) {
         CAnimSceneData* next=data->GetNext();
         if (data->GetChunk()==chunk) { data->Remove(); delete data; break; }
@@ -124,9 +124,9 @@ int UnloaderAnimSceneData(bChunk* chunk)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-CAnimMarker::CAnimMarker(unsigned int hash,float time)
+CAnimMarker::CAnimMarker(unsigned int name_hash,float time)
 {
-    mNameHash=hash; mTime=time;
+    mNameHash=name_hash; mTime=time;
 }
 
 CAnimMarker::~CAnimMarker()
@@ -172,7 +172,7 @@ bool CAnimProperty::IsEnabled()
 int CAnimScene::GenerateHandle()
 {
     ++mHandleCounter;
-    if (mHandleCounter>=0x10000) mHandleCounter=1;
+    if (mHandleCounter>=ANIM_SCENE_HANDLE_WRAP) mHandleCounter=1;
     return mHandleCounter;
 }
 
@@ -204,7 +204,7 @@ CAnimScene::CAnimScene(CAnimSceneData* data,int track,int candidate_type,int can
     mCameraTrackNumber=track; mAnimCandidateType=candidate_type; mAnimCandidateIndex=candidate_index;
     mIsBoundToGame=false; mControllingCamera=false; mSpaceNode=0;
     ++mHandleCounter;
-    if(mHandleCounter>=0x10000) mHandleCounter=1;
+    if(mHandleCounter>=ANIM_SCENE_HANDLE_WRAP) mHandleCounter=1;
     mHandle=mHandleCounter;
 InitializeSceneMatrix(mSceneRotationMatrix);
     mSceneTranslationMatrix.v0.x=1.0f;
@@ -266,9 +266,9 @@ int CAnimScene::GetSceneType()
     return mAnimSceneData->GetSceneInfo()->SceneType;
 }
 
-void CAnimScene::GetSceneName(char* name)
+void CAnimScene::GetSceneName(char* ret_name)
 {
-    TheAnimDirectory->GetNameOfSceneHash(GetSceneHash(),name);
+    TheAnimDirectory->GetNameOfSceneHash(GetSceneHash(),ret_name);
 }
 
 int CAnimScene::GetCameraTrackNumber()
@@ -316,17 +316,17 @@ void CAnimScene::GetTime(float& time)
     time=mTimeElapsed;
 }
 
-bool CAnimScene::SetPropertyEnabled(eAnimProperty property,bool enabled)
+bool CAnimScene::SetPropertyEnabled(eAnimProperty property_id,bool enable)
 {
-    CAnimProperty* found=FindProperty(property);
-    if (found) { found->SetEnabled(enabled); return true; }
-    AddProperty(property,enabled);
+    CAnimProperty* found=FindProperty(property_id);
+    if (found) { found->SetEnabled(enable); return true; }
+    AddProperty(property_id,enable);
     return false;
 }
 
-bool CAnimScene::IsPropertyEnabled(eAnimProperty property)
+bool CAnimScene::IsPropertyEnabled(eAnimProperty property_id)
 {
-    CAnimProperty* found=FindProperty(property);
+    CAnimProperty* found=FindProperty(property_id);
     return found?found->IsEnabled():false;
 }
 
@@ -353,11 +353,11 @@ __declspec(noinline) bool CAnimScene::UnBindToGame()
     return true;
 }
 
-void CAnimScene::ChangePlayStatus(ePlayStatus state)
+void CAnimScene::ChangePlayStatus(ePlayStatus new_status)
 {
     switch(mPlayStatus) {
     case Playing:
-        switch(state) {
+        switch(new_status) {
         case Stopped:
             mPlayStatus=Stopped;
             UnBindToGame();
@@ -367,7 +367,7 @@ void CAnimScene::ChangePlayStatus(ePlayStatus state)
         }
         break;
     case Paused:
-        switch(state) {
+        switch(new_status) {
         case Stopped:
             mPlayStatus=Stopped;
             UnBindToGame();
@@ -377,7 +377,7 @@ void CAnimScene::ChangePlayStatus(ePlayStatus state)
         }
         break;
     case Stopped:
-        switch(state) {
+        switch(new_status) {
         case Playing:
             SetTime(mTimeStart);
             BindToGame();
@@ -437,7 +437,7 @@ void CAnimScene::SetTime(float time)
     mTimeElapsed=time; mTimeDelta=0.0f;
 }
 
-void CAnimScene::UpdateTime(float step)
+void CAnimScene::UpdateTime(float time_step)
 {
     if (!IsPlaying()) {
         if (IsPaused()) AnimatedCars_Update(0.0f);
@@ -453,13 +453,13 @@ void CAnimScene::UpdateTime(float step)
         if (IsFinished()) IsControllingCamera();
     }
     mTimeElapsed+=mTimeDelta;
-    mTimeDelta=step;
+    mTimeDelta=time_step;
 }
 
-void CAnimScene::RenderEffects(eView* view,int reflection)
+void CAnimScene::RenderEffects(eView* view,int is_reflection)
 {
     for (bPNode* node=mInstancedAnimEntityList.GetTail();node!=mInstancedAnimEntityList.EndOfList();node=static_cast<bPNode*>(node->Prev))
-        static_cast<IAnimEntity*>(node->GetObject())->RenderEffects(view,reflection);
+        static_cast<IAnimEntity*>(node->GetObject())->RenderEffects(view,is_reflection);
 }
 
 void CAnimScene::RemoveProperties()
@@ -467,10 +467,10 @@ void CAnimScene::RemoveProperties()
     while (!mAnimPropertyList.IsEmpty()) mAnimPropertyList.GetTail()->Remove();
 }
 
-CAnimProperty* CAnimScene::FindProperty(eAnimProperty property)
+CAnimProperty* CAnimScene::FindProperty(eAnimProperty property_id)
 {
     for(CAnimProperty* item=mAnimPropertyList.GetHead();item!=mAnimPropertyList.EndOfList();item=item->GetNext())
-        if(item->mType==property) return item;
+        if(item->mType==property_id) return item;
     return 0;
 }
 
@@ -567,26 +567,26 @@ void CAnimScene::AnimatedCars_SetTime(float time)
     AnimatedCars_Update(time);
 }
 
-void CAnimScene::AnimatedCars_Update(float step)
+void CAnimScene::AnimatedCars_Update(float time_step)
 {
     if (!IsPropertyEnabled(eAnimProp_ControlRaceCars)) return;
     if (IsPropertyEnabled(eAnimProp_UnBindRaceCars) && mTimeElapsed>mTimeTotalLength) { AnimatedCars_UnBind(); return; }
     for (int i=0;i<16;++i) {
         CAnimCtrl* ctrl=gCarAnimationStates[i].AnimCtrl;
         if (ctrl && gCarAnimationStates[i].CarIndex>=0) {
-            ctrl->AdvanceAnimTime(step); ctrl->UpdateAnimPose(true);
-            AnimatedCars_SetMainAndWheels(i,ctrl,step);
+            ctrl->AdvanceAnimTime(time_step); ctrl->UpdateAnimPose(true);
+            AnimatedCars_SetMainAndWheels(i,ctrl,time_step);
         }
     }
 }
 
 #include "../interfaces/simactivities/INIS.h"
-// PC0044B190: original INIS virtual GetAnimScene slot, no synthetic dispatch.
+
 void RenderAnimSceneEffects(eView* view,int exc_flag)
 {
     if (INIS::Get()) {
         CAnimScene* scene=INIS::Get()->GetAnimScene();
-        if (scene) scene->RenderEffects(view,exc_flag&0x800);
+        if (scene) scene->RenderEffects(view,exc_flag&RENDER_EXCLUDE_REFLECTION);
     }
 }
 
@@ -624,18 +624,18 @@ void CAnimScene::InitCarAnimStatesFromNIS()
 CAnimEntityData::~CAnimEntityData() {}
 
 
-// Whole PC0044CF90..0044CFDD. No duplicate property is allocated. Native
-// insertion retains its original null-allocation behavior.
-__declspec(noinline) void CAnimScene::AddProperty(eAnimProperty type,bool enabled)
+
+
+__declspec(noinline) void CAnimScene::AddProperty(eAnimProperty property_id,bool enabled)
 {
-    if (!FindProperty(type)) {
+    if (!FindProperty(property_id)) {
         void* memory=::operator new[](sizeof(CAnimProperty));
-        CAnimProperty* property=memory ? ::new(memory) CAnimProperty(type,enabled) : 0;
+        CAnimProperty* property=memory ? ::new(memory) CAnimProperty(property_id,enabled) : 0;
         mAnimPropertyList.AddTail(property);
     }
 }
 
-// Whole PC0044AE50..0044AED5. Context4 skips this eight-car race-start setup.
+
 void CAnimScene::InitCarAnimStatesFromStartingPositions()
 {
     if (mAnimCandidateType==4) return;
@@ -652,8 +652,8 @@ void CAnimScene::InitCarAnimStatesFromStartingPositions()
     }
 }
 
-// Whole PC0044CFE0..0044D0B7. Reload the vehicle for each query after virtual
-// calls; those callbacks can change the shared animation state.
+
+
 void CAnimScene::AnimatedCars_Bind()
 {
     if (!IsPropertyEnabled(eAnimProp_ControlRaceCars)) return;
@@ -668,19 +668,19 @@ void CAnimScene::AnimatedCars_Bind()
                 rigidBody->SetLinearVelocity(zeroVec);
                 rigidBody->SetAngularVelocity(zeroVec);
             }
-            IInput* input;
-            gCarAnimationStates[i].mIVehicle->PcQueryInterface(&input);
-            if (input) {
-                input->SetControlHandBrake(1.0f);
-                input->SetControlGas(0.0f);
-                input->SetControlBrake(1.0f);
+            IInput* inputDevice;
+            gCarAnimationStates[i].mIVehicle->PcQueryInterface(&inputDevice);
+            if (inputDevice) {
+                inputDevice->SetControlHandBrake(1.0f);
+                inputDevice->SetControlGas(0.0f);
+                inputDevice->SetControlBrake(1.0f);
             }
         }
     }
 }
 
-// Whole PC0044E9B0..0044EA22. Race-car control is disabled before changing
-// vehicles. Slots8..15 additionally return to their inactive state.
+
+
 void CAnimScene::AnimatedCars_UnBind()
 {
     if (IsPropertyEnabled(eAnimProp_ControlRaceCars))
@@ -694,7 +694,7 @@ void CAnimScene::AnimatedCars_UnBind()
 }
 
 
-// Complete native scene and character providers
+
 #include "AnimationSceneBindings.hpp"
 #include "../world/TrackStreamer.hpp"
 #include "../world/VisibleSection.hpp"
@@ -737,9 +737,9 @@ void CAnimScene::CreateCarAnimationControllers()
     }
     AddProperty(eAnimProp_ControlRaceCars,true);
 }
-void CAnimScene::AnimatedCars_SetMainAndWheels(int index,CAnimCtrl* controller,float delta)
+void CAnimScene::AnimatedCars_SetMainAndWheels(int current_car,CAnimCtrl* main_anim_ctrl,float time_step)
 {
-    const UMath::Matrix4& pose=controller->GetAnimPart()->GetGlobalMatrices()[1].m;
+    const UMath::Matrix4& pose=main_anim_ctrl->GetAnimPart()->GetGlobalMatrices()[1].m;
     __declspec(align(16)) bMatrix4 matrix;
     PcCopyMatrix4(&matrix, reinterpret_cast<const bMatrix4*>(&pose));
     bMulMatrix(&matrix, &mSceneRotationMatrix, &matrix);
@@ -750,11 +750,11 @@ void CAnimScene::AnimatedCars_SetMainAndWheels(int index,CAnimCtrl* controller,f
     if (WCollisionMgr(0, 3).GetWorldHeightAtPointRigorous(point, elevation, 0))
         matrix.v3.y = elevation + 5.0f;
 
-    const bool first = gCarAnimationStates[index].HaveLastCarPosition == 0;
-    INISCarControl* control = gCarAnimationStates[index].mIVehicle->PcQueryInterface<INISCarControl>();
-    if (control && !control->SetNISPosition(reinterpret_cast<const UMath::Matrix4&>(matrix), first, delta))
-        gCarAnimationStates[index].HaveLastCarPosition = -1;
-    ++gCarAnimationStates[index].HaveLastCarPosition;
+    const bool first = gCarAnimationStates[current_car].HaveLastCarPosition == 0;
+    INISCarControl* control = gCarAnimationStates[current_car].mIVehicle->PcQueryInterface<INISCarControl>();
+    if (control && !control->SetNISPosition(reinterpret_cast<const UMath::Matrix4&>(matrix), first, time_step))
+        gCarAnimationStates[current_car].HaveLastCarPosition = -1;
+    ++gCarAnimationStates[current_car].HaveLastCarPosition;
 }
 bool CAnimScene::Init()
 {

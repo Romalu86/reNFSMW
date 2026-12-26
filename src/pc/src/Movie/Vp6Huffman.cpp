@@ -1,7 +1,7 @@
 #include "Vp6Decoder.hpp"
 #include <cstring>
 
-void VP6_ReconstructBlock(PB_INSTANCE*,int);
+void VP6_ReconstructBlock(PB_INSTANCE* pbi,int block);
 extern const int VP6_Mode2Frame[16];
 
 namespace {

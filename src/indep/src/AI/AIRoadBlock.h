@@ -3,8 +3,6 @@
 #include "../interfaces/simables/IAI.h"
 #include "../../libs/support/utility/UMath.h"
 
-// Original class/type and own methods. PC IRoadBlock receiver is full object+48;
-// named storage is recovered, while inherited/container ABI remains partial.
 class AIRoadBlock : public Sim::Activity, public IRoadBlock
 {
 public:

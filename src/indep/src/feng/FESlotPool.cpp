@@ -16,9 +16,9 @@ unsigned char* FESlotNode::AllocBlock()
     return pData + static_cast<unsigned int>(SlotSize) * index;
 }
 
-void FESlotNode::FreeBlock(unsigned char* block)
+void FESlotNode::FreeBlock(unsigned char* pSlot)
 {
-    unsigned int index = (reinterpret_cast<std::uintptr_t>(block) -
+    unsigned int index = (reinterpret_cast<std::uintptr_t>(pSlot) -
         reinterpret_cast<std::uintptr_t>(pData)) / SlotSize;
     --SlotsUsed;
     SlotMask[index >> 3] &= static_cast<unsigned char>(~(1U << (index & 7)));
@@ -38,14 +38,14 @@ unsigned char* FESlotPool::Alloc()
     return node->AllocBlock();
 }
 
-bool FESlotPool::Free(unsigned char* block)
+bool FESlotPool::Free(unsigned char* pSlot)
 {
     FESlotNode* node = static_cast<FESlotNode*>(Slots.GetHead());
-    while (node && !node->Contains(block))
+    while (node && !node->Contains(pSlot))
         node = node->GetNext();
     if (!node)
         return false;
-    node->FreeBlock(block);
+    node->FreeBlock(pSlot);
     if (node->IsEmpty())
     {
         Slots.RemNode(node);
@@ -70,14 +70,14 @@ unsigned char* FEMultiPool::Alloc(unsigned int size)
     return pool->Alloc();
 }
 
-void FEMultiPool::Free(unsigned char* block)
+void FEMultiPool::Free(unsigned char* pSlot)
 {
-    if (!block)
+    if (!pSlot)
         return;
     FESlotPool* pool = static_cast<FESlotPool*>(Pools.GetHead());
-    while (pool && !pool->Free(block))
+    while (pool && !pool->Free(pSlot))
         pool = pool->GetNext();
-    // The PC dereferences pool even when no pool recognized block.
+
     if (pool->IsEmpty())
     {
         Pools.RemNode(pool);

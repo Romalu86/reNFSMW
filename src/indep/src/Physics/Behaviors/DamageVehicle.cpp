@@ -1,3 +1,5 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include "../Behavior.h"
 #include "../Behaviors/DamageVehicle.h"
 #include "../../Main/EventDynamicData.h"
@@ -8,7 +10,7 @@
 class EVehicleDestroyed : public Event
 {
 public:
-    // Original nested type record 0x01237EA4.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -19,7 +21,6 @@ public:
 private:
     HSIMABLE__* fhSimable;
 };
-
 
 bool DamageVehicle::SetDynamicData(const EventSequencer::System* system ,EventDynamicData* data)
 {
@@ -32,7 +33,6 @@ bool DamageVehicle::SetDynamicData(const EventSequencer::System* system ,EventDy
     return true;
 }
 
-
 void DamageVehicle::OnTaskSimulate(float dT)
 {
     if(mShockTimer>0.0f && mSpecs->SHOCK_TIME()>0.0f) {
@@ -42,23 +42,20 @@ void DamageVehicle::OnTaskSimulate(float dT)
     mShockTimer=0.0f;
 }
 
-
 void DamageVehicle::Reset()
 {
     mShockTimer=0.0f;
 }
 
-
 void DamageVehicle::SetShockForce(float f)
 {
     if(f>0.0f && mSpecs->SHOCK_FORCE()>0.0f) {
-        ISimable* owner=GetOwner();
-        float mass=owner->GetRigidBody()->GetMass();
+        ISimable* simable=GetOwner();
+        float mass=simable->GetRigidBody()->GetMass();
         float inverseForce=1.0f/mSpecs->SHOCK_FORCE();
         SetInShock(inverseForce*(f/mass));
     }
 }
-
 
 void DamageVehicle::SetInShock(float scale)
 {
@@ -68,7 +65,6 @@ void DamageVehicle::SetInShock(float scale)
         mShockTimer=result<1.0f ? result : 1.0f;
     }
 }
-
 
 void DamageVehicle::Destroy()
 {
@@ -109,13 +105,10 @@ void DamageVehicle::OnBehaviorChange(const UCrc32& mechanic)
 
 #include "../PhysicsObject.h"
 
-
-
 #include "../../../libs/support/utility/UVector.h"
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../interfaces/simables/IEngineDamage.h"
 #include "../../interfaces/simables/IArticulatedVehicle.h"
-
 
 void DamageVehicle::ResetParts()
 {
@@ -128,7 +121,6 @@ void DamageVehicle::ResetParts()
     }
 }
 
-
 void DamageVehicle::ResetDamage()
 {
     ResetParts();
@@ -138,7 +130,7 @@ void DamageVehicle::ResetDamage()
     mDamageTotal=0.0f;
     EventSequencer::IEngine* sequencer=GetOwner()->GetEventSequencer();
     if (sequencer)
-        sequencer->ProcessStimulus(0x98C52567u,Sim::GetTime(),this,EventSequencer::QUEUE_ALLOW);
+        sequencer->ProcessStimulus(VEHICLE_STIMULUS_RESET_DAMAGE,Sim::GetTime(),this,EventSequencer::QUEUE_ALLOW);
     IEngineDamage* engineDamage;
     GetOwner()->PcQueryInterface(&engineDamage);
     if (engineDamage)
@@ -157,7 +149,6 @@ void DamageVehicle::ResetDamage()
         }
     }
 }
-
 
 #pragma optimize("y", off)
 void DamageVehicle::OnCollision(const Sim::Collision::Info& collision)
@@ -208,10 +199,8 @@ void DamageVehicle::OnCollision(const Sim::Collision::Info& collision)
 #include "../../generated/attribsys/classes/smackable.h"
 #include <cstdint>
 #include <cstring>
-// Native zero-filled .data virtual tail at938674. The original spelling and
-// source placement remain provisional (R26_AUDIO_T0273).
-DamageScaleRecord gPcDefaultDamageScale={0.0f,0.0f};
 
+DamageScaleRecord gPcDefaultDamageScale={0.0f,0.0f};
 
 const DamageScaleRecord& DamageVehicle::PcDamageScale(DamageZone::ID zone) const
 {
@@ -231,15 +220,14 @@ const DamageScaleRecord& DamageVehicle::PcDamageScale(DamageZone::ID zone) const
     }
 }
 
-
-void DamageVehicle::OnImpact(const UMath::Vector3& point, const UMath::Vector3& normal, float force, float closingSpeed , const SimSurface& surface , ISimable* other)
+void DamageVehicle::OnImpact(const UMath::Vector3& arm, const UMath::Vector3& normal, float force, float closingSpeed , const SimSurface& mysurface , ISimable* iother)
 {
     const float suppressDistance=mSpecs->SUPPRESS_DIST();
     if (suppressDistance>0.0f&&Sim::DistanceToCamera(mRB->GetPosition())>suppressDistance)
         return;
-    if (other&&static_cast<int>(other->GetSimableType())==2)
+    if (iother&&static_cast<int>(iother->GetSimableType())==2)
     {
-        Attrib::Gen::smackable specs(other->GetAttributes());
+        Attrib::Gen::smackable specs(iother->GetAttributes());
         if (specs.NO_CAR_EFFECT())
             return;
     }
@@ -252,26 +240,26 @@ void DamageVehicle::OnImpact(const UMath::Vector3& point, const UMath::Vector3& 
     mRB->ConvertWorldToLocal(localNormal,false);
     DamageZone::ID zone;
     const float halfZ=static_cast<float>(dimension.z)*0.5f;
-    if (halfZ<point.z)
+    if (halfZ<arm.z)
     {
         const float halfX=static_cast<float>(dimension.x)*0.5f;
-        if (halfX<point.x&&localNormal.x<-0.8f) zone=DamageZone::DZ_RFRONT;
-        else if (-halfX>point.x&&localNormal.x>0.8f) zone=DamageZone::DZ_LFRONT;
+        if (halfX<arm.x&&localNormal.x<-0.8f) zone=DamageZone::DZ_RFRONT;
+        else if (-halfX>arm.x&&localNormal.x>0.8f) zone=DamageZone::DZ_LFRONT;
         else zone=DamageZone::DZ_FRONT;
     }
-    else if (-halfZ>point.z)
+    else if (-halfZ>arm.z)
     {
         const float halfX=static_cast<float>(dimension.x)*0.5f;
-        if (halfX<point.x&&localNormal.x<-0.8f) zone=DamageZone::DZ_RREAR;
-        else if (-halfX>point.x&&localNormal.x>0.8f) zone=DamageZone::DZ_LREAR;
+        if (halfX<arm.x&&localNormal.x<-0.8f) zone=DamageZone::DZ_RREAR;
+        else if (-halfX>arm.x&&localNormal.x>0.8f) zone=DamageZone::DZ_LREAR;
         else zone=DamageZone::DZ_REAR;
     }
     else
     {
         const float halfY=static_cast<float>(dimension.y)*0.5f;
-        if (halfY<point.y&&localNormal.y<-0.8f) zone=DamageZone::DZ_TOP;
-        else if (-halfY>point.y&&localNormal.y>0.8f) zone=DamageZone::DZ_BOTTOM;
-        else zone=point.x>0.0f?DamageZone::DZ_RIGHT:DamageZone::DZ_LEFT;
+        if (halfY<arm.y&&localNormal.y<-0.8f) zone=DamageZone::DZ_TOP;
+        else if (-halfY>arm.y&&localNormal.y>0.8f) zone=DamageZone::DZ_BOTTOM;
+        else zone=arm.x>0.0f?DamageZone::DZ_RIGHT:DamageZone::DZ_LEFT;
     }
     const DamageScaleRecord& scale=PcDamageScale(zone);
     const float visualScale=scale.VisualScale;
@@ -304,15 +292,15 @@ void DamageVehicle::OnImpact(const UMath::Vector3& point, const UMath::Vector3& 
         zoneSystem=sequencer->FindSystem(DamageZone::GetSystemName(zone).GetHash32());
         if (zoneSystem)
         {
-            zoneSystem->ProcessStimulus(0x1EA131B8u,time,this,EventSequencer::QUEUE_ALLOW);
+            zoneSystem->ProcessStimulus(VEHICLE_STIMULUS_COLLISION_KEY,time,this,EventSequencer::QUEUE_ALLOW);
             IVehicle* vehicle;
-            if (other&&other->PcQueryInterface(&vehicle))
+            if (iother&&iother->PcQueryInterface(&vehicle))
             {
-                zoneSystem->ProcessStimulus(0x1E3A3751u,time,this,EventSequencer::QUEUE_ALLOW);
+                zoneSystem->ProcessStimulus(VEHICLE_STIMULUS_VEHICLE_COLLISION,time,this,EventSequencer::QUEUE_ALLOW);
                 if (vehicle->GetDriverClass()==DRIVER_COP)
-                    zoneSystem->ProcessStimulus(0xE8D20C6Bu,time,this,EventSequencer::QUEUE_ALLOW);
-                if (other->IsPlayer())
-                    zoneSystem->ProcessStimulus(0xB13E6C7Eu,time,this,EventSequencer::QUEUE_ALLOW);
+                    zoneSystem->ProcessStimulus(VEHICLE_STIMULUS_POLICE_COLLISION,time,this,EventSequencer::QUEUE_ALLOW);
+                if (iother->IsPlayer())
+                    zoneSystem->ProcessStimulus(VEHICLE_STIMULUS_PLAYER_COLLISION,time,this,EventSequencer::QUEUE_ALLOW);
             }
             for (int i=0;i<impactCount;++i)
                 zoneSystem->ProcessStimulus(DamageZone::GetImpactStimulus(static_cast<unsigned int>(i)).GetValue(),time,this,EventSequencer::QUEUE_ALLOW);
@@ -331,7 +319,6 @@ void DamageVehicle::OnImpact(const UMath::Vector3& point, const UMath::Vector3& 
     }
 }
 
-// Native006B87D0..006B8907. Member/base destruction follows in reverse order.
 DamageVehicle::~DamageVehicle()
 {
     Sim::Collision::RemoveListener(this);
@@ -340,21 +327,18 @@ DamageVehicle::~DamageVehicle()
 
 void bBreak();
 
-// Native006BACC0..006BAD56. The trivial dp copy is dead in the PC emission:
-// the complete DamageVehicle constructor never reads the parameter.
 Behavior* DamageVehicle::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = DamageParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const DamageParams dp=*static_cast<const DamageParams*>(p->GetData());
+    const DamageParams dp=*static_cast<const DamageParams*>(simulationParams->GetData());
     return new DamageVehicle(params,dp);
 }
 
-// Original global0148A060; native CRT00888260..00888291.
 Behavior::Prototype __DamageVehicle(UCrc32("DamageVehicle"),&DamageVehicle::Construct);

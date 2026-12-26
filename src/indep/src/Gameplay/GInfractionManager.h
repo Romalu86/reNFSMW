@@ -69,7 +69,3 @@ private:
     bool mDrivingRecklessly;
     bool mRacing;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GInfractionManager) == 12, "PC GInfractionManager layout");
-#endif

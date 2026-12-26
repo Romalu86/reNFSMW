@@ -52,7 +52,7 @@ const char* EBailPursuit::GetEventName() const
     return "EBailPursuit";
 }
 
-void EBailPursuit_ResolveEvent_Callback(void* data , const UGroup* context )
+void EBailPursuit_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -65,16 +65,14 @@ void EBailPursuit_MakeEvent_Callback(const void* staticData)
         ::new (memory) EBailPursuit(data->fPlayAudio, data->fDisperseCops);
 }
 
-int EBailPursuit_MakeEvent_LuaBinding(lua_State* L)
+int EBailPursuit_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 2)
+    if (lua_gettop(luaState) == 2)
     {
-        new (gCreationPoint) EBailPursuit(static_cast<int>(lua_tonumber(L, 1)), static_cast<int>(lua_tonumber(L, 2)));
+        new (gCreationPoint) EBailPursuit(static_cast<int>(lua_tonumber(luaState, 1)), static_cast<int>(lua_tonumber(luaState, 2)));
     }
     return 0;
 }
-
-
 
 EBailPursuit::~EBailPursuit()
 {

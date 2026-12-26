@@ -4,13 +4,11 @@
 #include "../../libs/support/utility/FastMem.h"
 class ISimable;
 namespace UTL { namespace COM { class IUnknown; } }
-// Original raw AITarget type 00707C0C. PC00418000/00423830 prove
-// the complete 64-byte x86 payload: polymorphic bTNode base plus named fields.
+
 class AITarget : public bTNode<AITarget>
 {
 public:
-    // Host allocation binding for the observed64-byte native allocation and
-    // deleting destructor. This adds no original authored allocation identity.
+
     static void* operator new(std::size_t size) noexcept
     {
         return gFastMem.Alloc(static_cast<unsigned int>(size),0);
@@ -55,42 +53,35 @@ private:
     float mDistTo;
 };
 
-
 inline bool AITarget::IsValid() const
 {
     return mValid;
 }
-
 
 inline bool AITarget::IsSimable() const
 {
     return mTargetSimable != 0;
 }
 
-
 inline ISimable* AITarget::GetSimable() const
 {
     return mTargetSimable;
 }
-
 
 inline const UMath::Vector3& AITarget::GetPosition() const
 {
     return mTargetPosition;
 }
 
-
 inline const UMath::Vector3& AITarget::GetDirection() const
 {
     return mTargetDirection;
 }
-
 
 inline void AITarget::GetForwardVector(UMath::Vector3& dir) const
 {
     dir = mTargetDirection;
 }
 
-// Native x86 target-relative cached direction and distance.
 inline const UMath::Vector3& AITarget::GetDirTo() const { return mDirTo; }
 inline float AITarget::GetDistTo() const { return mDistTo; }

@@ -1,3 +1,8 @@
+#include "../Identifiers/GameplayFlags.hpp"
+#include "../Identifiers/NetworkFlags.hpp"
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Network.hpp"
 #include "../eaxsound/EAXSound.hpp"
 #include "OnlineManager.hpp"
 
@@ -80,13 +85,17 @@ void OnlineManager::EndSimFrame()
         return;
     }
 
-    if (ConnectionCore::Instance().GetPlayer(0)
-        && ConnectionCore::Instance().GetPlayer(0)->GameInfo.eStatus == CONNAPI_STATUS_ACTV)
+    ConnectionCore& connection=ConnectionCore::Instance();
+    if (connection.GetPlayer(0))
     {
-        NetworkLinkStatistics* statistics = NetGameLinkStatus(
-            ConnectionCore::Instance().GetPlayer(0)->pGameLinkRef);
-        LobbyGameSessions::Instance().SetSessionLatency(static_cast<int>(statistics->peerLatency));
-        return;
+        ConnectionCore& activeConnection=ConnectionCore::Instance();
+        if (activeConnection.GetPlayer(0)->GameInfo.eStatus == CONNAPI_STATUS_ACTV)
+        {
+            ConnectionCore& peer=ConnectionCore::Instance();
+            NetworkLinkStatistics* statistics = NetGameLinkStatus(peer.GetPlayer(0)->pGameLinkRef);
+            LobbyGameSessions::Instance().SetSessionLatency(static_cast<int>(statistics->peerLatency));
+            return;
+        }
     }
     LobbyGameSessions::Instance().SetSessionLatency(-1);
 }
@@ -143,10 +152,10 @@ bool OnlineManager::IsRestartRequested()
 {
     return RestartRequested;
 }
-float OnlineManager::GetStartRaceTime(unsigned int tick)
+float OnlineManager::GetStartRaceTime(unsigned int fromtick)
 {
     if (mStartRaceIsSet) {
-        return mStartRaceTime-bGetTickerDifference(mStartRaceTick,tick)*0.001f;
+        return mStartRaceTime-bGetTickerDifference(mStartRaceTick,fromtick)*0.001f;
     }
     return 2.0f;
 }
@@ -369,7 +378,7 @@ void OnlineRacer::Finish(int nRank, bool bBlinkBlinkPoof, int raceFinishReason)
     CameraAI::StartCinematicSlowdown(static_cast<EVIEW_ID>(1),0.75f);
     SetSoundControlState(true,static_cast<eSNDCTLSTATE>(15),const_cast<char*>("CinemSlow"));
     new EMomentStrm(UMath::Vector4::kZero,UMath::Vector4::kZero,
-                   UMath::Vector4::kZero,0,0,0x9FE1EE17);
+                   UMath::Vector4::kZero,0,0,GAMEPLAY_MOMENT_ONLINE_RACE_FINISH);
     TheICEManager.SetUseRealTime(true);
 }
 
@@ -412,12 +421,12 @@ bool OnlineManager::FinishDriver(int driver_number, int nRank,
     return finished;
 }
 
-void OnlineManager::EndOnlineRace(bool forced)
+void OnlineManager::EndOnlineRace(bool bForced)
 {
     const eOnlineRaceEndReason reason=static_cast<const volatile eOnlineRaceEndReason&>(RaceEndReason);
     bool showPostRace=true;
     if(reason==OEND_NO_PLAYERS) showPostRace=false;
-    MNotifyOnlineRaceOver(showPostRace).Post(UCrc32(0x20D60DBFu));
+    MNotifyOnlineRaceOver(showPostRace).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     if (pCurrentWorld)
         TheAnimPlayer.EndOnlinePause();
     if (FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING)
@@ -429,7 +438,7 @@ void OnlineManager::EndOnlineRace(bool forced)
     const eOnlineState currentState=GetState();
     if (currentState==OLS_RACING || currentState==OLS_RACE_LOAD_TRACK || currentState==OLS_RACE_START_LINE)
     {
-        if (forced)
+        if (bForced)
         {
             OnlineRacer* local=pLocalRacer;
             if (local)
@@ -463,30 +472,30 @@ void OnlineManager::EndOnlineRace(bool forced)
         if (OnlineIsServer)
         {
             const float now=WorldTimer.GetSeconds();
-            int count=0;
-            int first=-1;
+            int numDiscAtCurrentTime=0;
+            int index=-1;
             for (int i=0;i<4;++i)
             {
-                OnlineRacer* racer=GetOnlineRacer(i);
-                if (!racer || racer==pLocalRacer)
+                OnlineRacer* r=GetOnlineRacer(i);
+                if (!r || r==pLocalRacer)
                     continue;
-                if (!(std::fabs(racer->DisconnectTime.GetSeconds()-now)<=0.3f))
+                if (!(std::fabs(r->DisconnectTime.GetSeconds()-now)<=0.3f))
                     continue;
-                ++count;
-                if (count>1)
+                ++numDiscAtCurrentTime;
+                if (numDiscAtCurrentTime>1)
                 {
-                    if (OnlineRacerDataAccess::State(racer)!=OPS_DISCONNECTED)
-                        racer->State=OPS_DISCONNECTED;
-                    if (first>=0)
+                    if (OnlineRacerDataAccess::State(r)!=OPS_DISCONNECTED)
+                        r->State=OPS_DISCONNECTED;
+                    if (index>=0)
                     {
-                        if (OnlineRacerDataAccess::State(pRacers[first])!=OPS_DISCONNECTED)
-                            pRacers[first]->State=OPS_DISCONNECTED;
-                        first=-1;
+                        if (OnlineRacerDataAccess::State(pRacers[index])!=OPS_DISCONNECTED)
+                            pRacers[index]->State=OPS_DISCONNECTED;
+                        index=-1;
                     }
                 }
-                else first=i;
+                else index=i;
             }
-            if (count>1 && pLocalRacer->State!=OPS_LOST_CONNECTION)
+            if (numDiscAtCurrentTime>1 && pLocalRacer->State!=OPS_LOST_CONNECTION)
                 pLocalRacer->State=OPS_LOST_CONNECTION;
         }
         CalculateFinishOrder();
@@ -519,7 +528,7 @@ void OnlineManager::EndOnlineRace(bool forced)
             Scheduler::Get().Synchronize(Timer(elapsedSeconds));
         }
     } };
-    if (!forced && State!=OLS_RACE_END)
+    if (!bForced && State!=OLS_RACE_END)
     {
         Transition::apply(State,OLS_RACE_END);
         return;
@@ -538,8 +547,17 @@ void OnlineManager::EndOnlineRace(bool forced)
 void OnlineManager::PrintQuantizersUsageReport()
 {
     unsigned char* object=reinterpret_cast<unsigned char*>(this);
-    const unsigned int offsets[]={0xB4C,0xC98,0xDE4,0xF30,0x1314,
-                                  0x11C8,0x1460,0x107C,0x15AC};
+    const unsigned int offsets[] = {
+        offsetof(OnlineManager, PositionQuantizerX),
+        offsetof(OnlineManager, PositionQuantizerY),
+        offsetof(OnlineManager, PositionQuantizerZ),
+        offsetof(OnlineManager, VelocityQuantizer),
+        offsetof(OnlineManager, AccelerationQuantizer),
+        offsetof(OnlineManager, AngleQuantizer),
+        offsetof(OnlineManager, AVelocityQuantizer),
+        offsetof(OnlineManager, MatrixQuantizer),
+        offsetof(OnlineManager, ControlQuantizer)
+    };
     for (unsigned int i=0;i<9;++i)
         reinterpret_cast<FloatQuantizer*>(object+offsets[i])->PrintUsageReport();
 }
@@ -596,71 +614,78 @@ extern int NetworkUseLobbies;
 
 void OnlineManager::SendEndOfRaceResults()
 {
-    unsigned char mode=0xFF;
-    const int raceMode=static_cast<int>(FEDatabase->GetOnlineSettings()->RaceMode);
-    if (raceMode==1) mode=0;
-    else if (raceMode==0) mode=1;
-    else if (raceMode==2) mode=2;
+    unsigned char race_mode=ONLINE_RACE_MODE_UNSET;
+    const int ugmMode=static_cast<int>(FEDatabase->GetOnlineSettings()->RaceMode);
+    if (ugmMode==1) race_mode=0;
+    else if (ugmMode==0) race_mode=1;
+    else if (ugmMode==2) race_mode=2;
 
     SmartBitStream data;
     data.AddByte(3);
     data.AddByte(static_cast<unsigned char>(GetNumRacers()));
-    data.AddByte(mode);
+    data.AddByte(race_mode);
     data.AddByte(static_cast<unsigned char>(OnlineRacerDataAccess::PlayerID(pLocalRacer)));
     data.AddShort(static_cast<short>(TheRaceParameters.TrackNumber));
     data.AddByte(static_cast<unsigned char>(TheRaceParameters.TrackDirection));
     data.AddByte(static_cast<unsigned char>(TheRaceParameters.NumLapsInRace));
 
-    IPlayer** current=IPlayer::GetList(PLAYER_ALL).begin();
-    while (current!=IPlayer::GetList(PLAYER_ALL).end())
+    IPlayer** iter=IPlayer::GetList(PLAYER_ALL).begin();
+    while (iter!=IPlayer::GetList(PLAYER_ALL).end())
     {
-        IPlayer* player=*current;
+        IPlayer* player=*iter;
         IOnlinePlayer* online=player->PcQueryInterface<IOnlinePlayer>();
         if (!online)
             break;
         OnlineRacer* racer=online->GetOnlineRacer();
-        GRaceStatus& status=GRaceStatus::Get();
-        GRacerInfo* info=status.GetRacerInfo(player->GetSimable());
+        GRaceStatus& raceStatus=GRaceStatus::Get();
+        GRacerInfo* racerInfo=raceStatus.GetRacerInfo(player->GetSimable());
+        FinishedRaceStatsEntry local_frs;
+        local_frs.LongestPowerSlide=0.0f;
 
         data.AddByte(static_cast<unsigned char>(OnlineRacerDataAccess::PlayerID(racer)));
-        data.AddByte(static_cast<unsigned char>(info->GetRanking()));
+        data.AddByte(static_cast<unsigned char>(racerInfo->GetRanking()));
         data.AddByte(static_cast<unsigned char>(OnlineRacerDataAccess::Stats(racer).FinishReason));
         data.AddByte(0);
-        data.AddFloat(static_cast<float>(info->GetLapsCompleted()));
-        data.AddFloat(info->GetRaceTime());
-        data.AddFloat(info->GetLapsCompleted()!=0?
-            GRaceStatus::Get().GetBestLapTime(info->GetIndex()):0.0f);
-        data.AddFloat(info->CalcAverageSpeed());
-        data.AddFloat(info->GetTopSpeed());
-        data.AddFloat(info->GetZeroToSixtyTime());
-        data.AddFloat(info->GetQuarterMileTime());
+        data.AddFloat(static_cast<float>(racerInfo->GetLapsCompleted()));
+        data.AddFloat(racerInfo->GetRaceTime());
+        if (racerInfo->GetLapsCompleted()!=0)
+            data.AddFloat(GRaceStatus::Get().GetBestLapTime(racerInfo->GetIndex()));
+        else
+            data.AddFloat(0.0f);
+        data.AddFloat(racerInfo->CalcAverageSpeed());
+        data.AddFloat(racerInfo->GetTopSpeed());
+        data.AddFloat(racerInfo->GetZeroToSixtyTime());
+        data.AddFloat(racerInfo->GetQuarterMileTime());
         data.AddFloat(OnlineRacerDataAccess::Stats(racer).QuarterMileSpeed);
         data.AddFloat(OnlineRacerDataAccess::Stats(racer).LongestJump);
-        data.AddFloat(0.0f);
-        data.AddFloat(info->GetPoundsNOSUsed());
+        data.AddFloat(local_frs.LongestPowerSlide);
+        data.AddFloat(racerInfo->GetPoundsNOSUsed());
 
-        unsigned char endReason=0;
+        unsigned char lostconnection;
         const eOnlineRacerState state=racer->GetState();
-        if (state==OPS_LOST_CONNECTION) endReason=1;
-        else if (state==OPS_QUIT) endReason=2;
-        else if (state==OPS_DISCERROR) endReason=3;
-        data.AddByte(endReason);
-        unsigned short mask=0;
+        switch(state) {
+        case OPS_LOST_CONNECTION: lostconnection=1;break;
+        case OPS_QUIT: lostconnection=2;break;
+        case OPS_DISCERROR: lostconnection=3;break;
+        default: lostconnection=0;break;
+        }
+        data.AddByte(lostconnection);
+        unsigned short cheat_bitmask=0;
         for (int i=0;i<16;++i)
             if (OnlineRacerDataAccess::CheatTallies(racer)[i]>0)
-                mask=static_cast<unsigned short>(mask|(1u<<i));
-        data.AddShort(static_cast<short>(mask));
+                cheat_bitmask|=1<<i;
+        data.AddShort(static_cast<short>(cheat_bitmask));
         for (int i=0;i<16;++i)
             if (OnlineRacerDataAccess::CheatTallies(racer)[i]>0)
                 data.AddShort(static_cast<short>(OnlineRacerDataAccess::CheatTallies(racer)[i]));
-        ++current;
+        ++iter;
     }
     const unsigned long byteLength=static_cast<unsigned long>(data.GetByteLength());
     if (NetworkUseLobbies)
     {
-        char results[1024];
-        Base64::Encode(data.GetBuffer(),byteLength,results,sizeof(results),true);
-        LobbyCore::Instance().SaveRaceResults(results);
+        char b64encoded[1024];
+        Base64::Encode(data.GetBuffer(),byteLength,b64encoded,sizeof(b64encoded),true);
+        LobbyCore::Instance().SaveRaceResults(b64encoded);
     }
 }
 
@@ -683,7 +708,7 @@ void OnlineManager::PurgeDisconnectedRacers()
     }
 }
 
-void OnlineManager::Disconnect(bool forced)
+void OnlineManager::Disconnect(bool forceDisconnect)
 {
     if (Online::IsInitialized())
         Online::Close();
@@ -692,7 +717,7 @@ void OnlineManager::Disconnect(bool forced)
     for (int i=0;i<4;++i)
         if (pRacers[i] && pRacers[i]->State!=OPS_DISCONNECTED)
             pRacers[i]->State=OPS_DISCONNECTED;
-    if (State==OLS_RACE_DATA_SYNC && NetworkUseLobbies && !forced)
+    if (State==OLS_RACE_DATA_SYNC && NetworkUseLobbies && !forceDisconnect)
         State=OLS_LOBBY_IN_LOBBY;
     else if (State!=OLS_DISCONNECTED)
     {
@@ -759,17 +784,17 @@ OnlineManager::OnlineManager() : RestartingRace(false),RestartRequested(false)
     for(int i=0;i<8;++i) pAnimWorldObjects[i]=0;
 }
 OnlineManager::~OnlineManager() {}
-// Native88B470 and88ECF0 establish construction and exit of this sole object.
+
 #pragma bss_seg(push, ".bss$W59")
 OnlineManager TheOnlineManager;
 #pragma bss_seg(pop)
 
-OnlineRacer::OnlineRacer(signed char driver,bool server,const char* persona)
+OnlineRacer::OnlineRacer(signed char driver_number,bool is_server,const char* persona)
     : ExtrapolatedCar(0),GraceCountdown(0),BadnessCountdown(0),DisconnectTime(0)
 {
-    static_assert(sizeof(FinishedRaceStats)==192,"Native whole stats extent");
-    DriverNumber=driver;
-    bIsServer=server;
+
+    DriverNumber=driver_number;
+    bIsServer=is_server;
     PlayerID=-1;
     Reputation=100;
     RaceScore=0;
@@ -787,16 +812,13 @@ OnlineRacer::OnlineRacer(signed char driver,bool server,const char* persona)
     std::memset(&FinishedRaceStats,0,sizeof(FinishedRaceStats));
     extern int SkipFE;
     if(SkipFE) {
-        // Original8B5364 contains the complete sixteen-byte fallback persona.
+
         static const unsigned char fallback[16]={0x53,0x6B,0x69,0x70,0x46,0x45,0,0,0,0,0xFA,0x42,0x43,0x55,0x4C,0x4C};
         std::memcpy(Persona,fallback,sizeof(Persona));
     }
     else if(persona) std::memcpy(Persona,persona,sizeof(Persona));
     else std::memset(Persona,0,sizeof(Persona));
 }
-
-
-
 
 void OnlineManager::SetStartRaceTime(unsigned int tick,float startTime,float ping,unsigned int sunPhaseTime)
 {
@@ -815,9 +837,9 @@ void OnlineManager::SetStartRaceTime(unsigned int tick,float startTime,float pin
     mStartRaceIsSet=true;
 }
 
-void OnlineManager::DriverLeft(int driver,bool disconnected)
+void OnlineManager::DriverLeft(int driver_number,bool he_quit)
 {
-    OnlineRacer* racer=pRacers[driver];
+    OnlineRacer* racer=pRacers[driver_number];
     if(!racer) return;
     extern const float onlineTimerTicksPerSecond;
     const float seconds=WorldTimer.GetSeconds();
@@ -826,7 +848,7 @@ void OnlineManager::DriverLeft(int driver,bool disconnected)
     if(State==OLS_RACE_DATA_SYNC)
         racer->ChangeState(OPS_DISCONNECTED);
     else
-        racer->ChangeState(disconnected?OPS_QUIT:OPS_LOST_CONNECTION);
+        racer->ChangeState(he_quit?OPS_QUIT:OPS_LOST_CONNECTION);
     if(racer->bIsServer) {
         for(int i=0;i<4;++i)
             if(pRacers[i] && pRacers[i]!=racer) pRacers[i]->ChangeState(OPS_DISCONNECTED);
@@ -837,8 +859,8 @@ extern __declspec(selectany) const float onlineTimerTicksPerSecond=4000.0f;
 
 OnlineRacer* OnlineManager::GetServerRacer()
 {
-    for(int i=0;i<4;++i) {
-        if(pRacers[i] && pRacers[i]->bIsServer) return pRacers[i];
+    for (int i=0; i<4; ++i) {
+        if (GetOnlineRacer(i) && GetOnlineRacer(i)->bIsServer) return pRacers[i];
     }
     return 0;
 }
@@ -851,31 +873,39 @@ int OnlineManager::RaceStartAborted()
             return 1;
         if(OnlineRacerDataAccess::State(pLocalRacer)==OPS_QUIT) return 1;
         const long finish=static_cast<const volatile Timer&>(TimeRaceFinished).GetPackedTime();
-        if(finish && finish!=0x7fffffff && (WorldTimer-TimeRaceFinished).GetSeconds()>3.0f) return 1;
+        if(finish && finish!=TIMER_HIGH_RESET_VALUE && (WorldTimer-TimeRaceFinished).GetSeconds()>3.0f) return 1;
         return 0;
     }
     return State==OLS_DISCONNECTED;
 }
 
-void OnlineManager::SignalRestartLoad(int driver)
+void OnlineManager::SignalRestartLoad(int driver_num)
 {
-    OnlineRacer* racer=pRacers[driver];
+    OnlineRacer* racer=pRacers[driver_num];
     if(racer) racer->ChangeState(OPS_CONNECTED);
 }
 
-void OnlineManager::SignalSyncAnimationMessage(SmartBitStream&) {}
-void OnlineManager::SignalScoreMessage(SmartBitStream&) {}
+void OnlineManager::SignalSyncAnimationMessage(SmartBitStream& data) {}
+void OnlineManager::SignalScoreMessage(SmartBitStream& data) {}
 
 void OnlineManager::SetupStartingPositions() {}
 
-void OnlineManager::CreateOnlineRacer(int driver,SmartBitStream*,bool server,const char* persona)
+inline void* OnlineRacer::operator new(std::size_t size) throw()
+{
+    return bMalloc(static_cast<int>(size),8);
+}
+
+inline void OnlineRacer::operator delete(void* memory) throw()
+{
+    bFree(memory);
+}
+
+void OnlineManager::CreateOnlineRacer(int driver_num,SmartBitStream* pdata,bool is_server,const char* persona)
 {
     PurgeDisconnectedRacers();
-    OnlineRacer*& racer=pRacers[driver];
+    OnlineRacer*& racer=pRacers[driver_num];
     if(!racer) {
-        void* memory=bMalloc(sizeof(OnlineRacer),8);
-        try { racer=memory?::new(memory) OnlineRacer(static_cast<signed char>(driver),server,persona):0; }
-        catch(...) { bFree(memory);throw; }
+        racer=new OnlineRacer(static_cast<signed char>(driver_num),is_server,persona);
         racer->ChangeState(OPS_CONNECTED);
         ++NumRacers;
     } else if(racer->bIsServer) std::memcpy(racer->Persona,persona,sizeof(racer->Persona));
@@ -885,7 +915,7 @@ void OnlineRacer::DetectedCheat(eOnlineCheatReason reason)
 {
     if(!(FEDatabase->GetOnlineSettings()->RankedGame || SkipFE) || TheOnlineManager.FrameRateIsTooLow) return;
     unsigned short& tally=CheatTally[reason];
-    if(tally<0xFE01) ++tally;
+    if(tally<ONLINE_CHEAT_TALLY_LIMIT) ++tally;
 }
 
 void OnlineManager::SignalDataCRCMessage(SmartBitStream& data)
@@ -906,9 +936,9 @@ void OnlineManager::SignalDataCRCMessage(SmartBitStream& data)
 #include "../online/ingame/server.hpp"
 #include <new>
 
-extern unsigned char pcRaceResultsBlockFlag;
-extern unsigned int pcRaceResultsBlockState;
-bool ShowOnlineConnectionError(unsigned int);
+extern unsigned char pcOnlineErrorPending;
+extern unsigned int pcOnlineErrorDialogHandle;
+bool ShowOnlineConnectionError(unsigned int messageHash);
 
 void OnlineManager::MapRacers2PlayerIDs()
 {
@@ -1001,17 +1031,17 @@ bool OnlineManager::HandleNetworkDisconnect()
     return true;
 }
 
-void OnlineManager::Update(bool enabled)
+void OnlineManager::Update(bool receive)
 {
     Online::ShowDiagnostics();
-    const unsigned int now=NetworkCore::Instance().GetTime();
-    if(now-mLastUpdateTime>100) NetworkCore::Instance().GetTime();
-    mLastUpdateTime=now;
-    if(TheGameFlowManager.IsInGame() && pcRaceResultsBlockFlag && !pcRaceResultsBlockState) {
+    const unsigned int time=NetworkCore::Instance().GetTime();
+    if(time-mLastUpdateTime>100) NetworkCore::Instance().GetTime();
+    mLastUpdateTime=time;
+    if(TheGameFlowManager.IsInGame() && pcOnlineErrorPending && !pcOnlineErrorDialogHandle) {
         ShowOnlineConnectionError(0);
         return;
     }
-    if((bOnlineRace || Online::IsInitialized()) && State!=OLS_RACE_END && !OnlineIsServer && !pcRaceResultsBlockFlag) {
+    if((bOnlineRace || Online::IsInitialized()) && State!=OLS_RACE_END && !OnlineIsServer && !pcOnlineErrorPending) {
         ConnectionCore& connection=ConnectionCore::Instance();
         if(!connection.GetPlayer(0)) {
             if(TheGameFlowManager.IsInGame()) ShowOnlineConnectionError(0);
@@ -1058,7 +1088,7 @@ void OnlineManager::Update(bool enabled)
         break;
     case OLS_RACING: {
         if(!TheGameFlowManager.IsInGame()) break;
-        if(HandleNetworkDisconnect()==true && !pcRaceResultsBlockFlag) {
+        if(HandleNetworkDisconnect()==true && !pcOnlineErrorPending) {
             ConnectionCore::Instance().SetCallback(0,0);
             EndOnlineRace(false);
             ShowOnlineConnectionError(0);
@@ -1088,7 +1118,7 @@ void OnlineManager::Update(bool enabled)
             if(all_finished) {
                 if(all_disconnected && RaceEndReason==OEND_RACE_FINISHED) RaceEndReason=OEND_NO_PLAYERS;
                 EndOnlineRace(false);
-                if(all_disconnected && !pcRaceResultsBlockFlag) ShowOnlineConnectionError(0);
+                if(all_disconnected && !pcOnlineErrorPending) ShowOnlineConnectionError(0);
             } else {
                 if(OnlineIsServer && !CountdownSyncAnims.CountDown(RealTimeElapsed)) {
                     SendSyncAnimations();
@@ -1127,10 +1157,9 @@ void OnlineManager::Update(bool enabled)
         break;
     default: break;
     }
-    if(enabled && Online::IsInitialized()) Online::ReadIncomingPackets();
+    if(receive && Online::IsInitialized()) Online::ReadIncomingPackets();
 }
 
-// PC 00735650. The start-line timeout requires an active connection and peers.
 bool OnlineManager::HasLostRaceConnection()
 {
     if(NetworkCore::Instance().GetConnectionStatusPC()) return true;
@@ -1139,7 +1168,7 @@ bool OnlineManager::HasLostRaceConnection()
 
 #include "../frontend/RaceStarter.hpp"
 #include "../generated/attribsys/classes/pvehicle.h"
-extern "C" int LobbyApiInfo(LobbyApiRefT*,int);
+extern "C" int LobbyApiInfo(LobbyApiRefT* lobby,int kind);
 unsigned int onlineCopMessageState=0;
 extern const char* SkipFEPlayerCar;
 
@@ -1152,7 +1181,7 @@ inline LobbyApiRefT* GetRaceLobbyRef()
 void OnlineManager::SetupRaceParams()
 {
     OnlineRaceParameters* race=FEDatabase->GetOnlineSettings()->GetRaceSettings();
-    const unsigned int seconds=static_cast<unsigned int>(LobbyApiInfo(GetRaceLobbyRef(),0x7374696D));
+    const unsigned int seconds=static_cast<unsigned int>(LobbyApiInfo(GetRaceLobbyRef(),NET_TAG_SERVER_TIME));
     const unsigned int milliseconds=(seconds%3600u)*1000u;
     float phase=static_cast<float>(milliseconds)*5.555555731007189e-7f;
     if(!(phase<1.0f)) phase=2.0f-phase;
@@ -1199,12 +1228,12 @@ void OnlineManager::StartOnlineRace()
     }
 }
 
-void OnlineManager::ExportRaceParams(int driver,SmartBitStream& data)
+void OnlineManager::ExportRaceParams(int server_driver_number,SmartBitStream& data)
 {
     if(!pLocalRacer) {
-        if(driver) { pRacers[driver]=pRacers[0];pRacers[0]=0; }
-        pLocalRacer=pRacers[driver];
-        pLocalRacer->DriverNumber=static_cast<signed char>(driver);
+        if(server_driver_number) { pRacers[server_driver_number]=pRacers[0];pRacers[0]=0; }
+        pLocalRacer=pRacers[server_driver_number];
+        pLocalRacer->DriverNumber=static_cast<signed char>(server_driver_number);
     }
     cOnlineSettings* settings=FEDatabase->GetOnlineSettings();
     OnlineRaceParameters* race=settings->GetRaceSettings();
@@ -1219,7 +1248,7 @@ void OnlineManager::ExportRaceParams(int driver,SmartBitStream& data)
     data.AddByte(0);
 }
 
-void OnlineManager::ImportRaceParams(int driver,int serverDriver,SmartBitStream& data)
+void OnlineManager::ImportRaceParams(int local_driver_number,int server_driver_number,SmartBitStream& data)
 {
     cOnlineSettings* settings=FEDatabase->GetOnlineSettings();
     OnlineRaceParameters* race=settings->GetRaceSettings();
@@ -1232,42 +1261,42 @@ void OnlineManager::ImportRaceParams(int driver,int serverDriver,SmartBitStream&
     race->CopDensity=data.GetByte();
     race->SunPhase=data.GetFloat();
     SetupRaceParams();
-    if(driver) { pRacers[driver]=pRacers[0];pRacers[0]=0; }
-    pLocalRacer=pRacers[driver];
-    pLocalRacer->DriverNumber=static_cast<signed char>(driver);
-    CreateOnlineRacer(serverDriver,0,true,0);
+    if(local_driver_number) { pRacers[local_driver_number]=pRacers[0];pRacers[0]=0; }
+    pLocalRacer=pRacers[local_driver_number];
+    pLocalRacer->DriverNumber=static_cast<signed char>(local_driver_number);
+    CreateOnlineRacer(server_driver_number,0,true,0);
     data.GetByte();
 }
 
-void OnlineManager::ExportDriverInfo(int driver,SmartBitStream& data)
+void OnlineManager::ExportDriverInfo(int driver_number,SmartBitStream& data)
 {
-    OnlineRacer* racer=pRacers[driver];
+    OnlineRacer* racer=GetOnlineRacer(driver_number);
     data.AddTerminatedString(racer->GetPersona());
     racer->IsCustomCar=false;
-    const char* name=SkipFEPlayerCar;
-    if(!SkipFE || !name || !name[0]) {
+    const char* carType=SkipFEPlayerCar;
+    if(!SkipFE || !carType || !carType[0]) {
         RaceSettings* settings=FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11));
         FEPlayerCarDB* stable=FEDatabase->GetPlayerCarStable(0);
-        FECarRecord* car=stable->GetCarRecordByHandle(settings->SelectedCar[0]);
-        name=car->GetDebugName();
-        FECustomizationRecord* customization=stable->GetCustomizationRecordByHandle(car->Customization);
+        FECarRecord* record=stable->GetCarRecordByHandle(settings->GetSelectedCar(0));
+        carType=record->GetDebugName();
+        FECustomizationRecord* customization=stable->GetCustomizationRecordByHandle(record->Customization);
         if(customization) {
             racer->IsCustomCar=true;
             std::memcpy(&racer->CarCustomization,customization,sizeof(racer->CarCustomization));
         }
     }
-    racer->CarTypeKey=Attrib::StringToKey(name);
+    racer->CarTypeKey=Attrib::StringToKey(carType);
     data.AddRawData(reinterpret_cast<const char*>(&racer->CarTypeKey),sizeof(racer->CarTypeKey));
     data.AddBool(racer->IsCustomCar);
     if(racer->IsCustomCar) data.AddRawData(reinterpret_cast<const char*>(&racer->CarCustomization),sizeof(racer->CarCustomization));
 }
 
-void OnlineManager::ImportDriverInfo(int driver,SmartBitStream& data)
+void OnlineManager::ImportDriverInfo(int driver_number,SmartBitStream& data)
 {
     char persona[16];
     data.GetTerminatedString(persona,sizeof(persona));
-    CreateOnlineRacer(driver,0,false,persona);
-    OnlineRacer* racer=pRacers[driver];
+    CreateOnlineRacer(driver_number,0,false,persona);
+    OnlineRacer* racer=pRacers[driver_number];
     data.GetRawData(reinterpret_cast<char*>(&racer->CarTypeKey),sizeof(racer->CarTypeKey));
     racer->IsCustomCar=data.GetBits(1)!=0;
     if(racer->IsCustomCar) data.GetRawData(reinterpret_cast<char*>(&racer->CarCustomization),sizeof(racer->CarCustomization));
@@ -1276,34 +1305,33 @@ void OnlineManager::ImportDriverInfo(int driver,SmartBitStream& data)
 
 #include "../frontend/fenginterfaces/FEngInterface.hpp"
 
-
-void OnlineRacer::UpdateLocal(float)
+void OnlineRacer::UpdateLocal(float t)
 {
     if(!GRaceStatus::Exists()) return;
     BadnessReason=0;
     EndRaceCountdown=-1;
     IPlayer* player=IPlayer::First(PLAYER_LOCAL);
-    GRacerInfo* info=GRaceStatus::Get().GetRacerInfo(player->GetSimable());
+    GRacerInfo* racerInfo=GRaceStatus::Get().GetRacerInfo(player->GetSimable());
     if(TheOnlineManager.RaceStartAborted() || !TheOnlineManager.TimeupStartTime.IsSet()) return;
     const unsigned int elapsed=NetworkCore::Instance().GetTime()-TheOnlineManager.mMasterTime;
     const float elapsedSeconds=static_cast<float>(elapsed)*0.001f;
     const Timer now(elapsedSeconds);
     EndRaceCountdown=TheOnlineManager.TimeupLength-(now-TheOnlineManager.TimeupStartTime).GetSeconds();
-    if(!(EndRaceCountdown<=0) || info->IsFinishedRacing() || IsFinishedRacing()) return;
+    if(!(EndRaceCountdown<=0) || racerInfo->IsFinishedRacing() || IsFinishedRacing()) return;
     if(cFEng::Get()->IsPackagePushed("Pause_Main.fng")) new EUnPause;
-    Finish(info->GetRanking(),false,11);
+    Finish(racerInfo->GetRanking(),false,11);
 }
 
-void OnlineManager::ExportPositionData(int driver,SmartBitStream& data,ePosDataPriorityMask mask)
+void OnlineManager::ExportPositionData(int driver_number,SmartBitStream& data,ePosDataPriorityMask priority_mask)
 {
-    OnlineRacer* racer=pRacers[driver];
-    if(racer && pCurrentWorld) racer->ExportStream(data,mask);
+    OnlineRacer* racer=pRacers[driver_number];
+    if(racer && pCurrentWorld) racer->ExportStream(data,priority_mask);
 }
 
-void OnlineManager::ImportPositionData(int driver,SmartBitStream& data,ePosDataPriorityMask mask)
+void OnlineManager::ImportPositionData(int driver_number,SmartBitStream& data,ePosDataPriorityMask priority_mask)
 {
-    OnlineRacer* racer=pRacers[driver];
-    if(racer && data.GetByteLengthRemaining()>1) racer->ImportStream(data,mask);
+    OnlineRacer* racer=pRacers[driver_number];
+    if(racer && data.GetByteLengthRemaining()>1) racer->ImportStream(data,priority_mask);
 }
 
 #include "../Interfaces/simables/ISimable.h"
@@ -1320,8 +1348,8 @@ private:
 
 void OnlineManager::SignalDriverFinish(SmartBitStream& data)
 {
-    const unsigned char driver=data.GetByte();
-    if(pRacers[driver]) pRacers[driver]->SignalFinish(data);
+    const unsigned char drivernum=data.GetByte();
+    if(OnlineRacer* racer=GetOnlineRacer(drivernum)) racer->SignalFinish(data);
 }
 
 void OnlineRacer::SignalFinish(SmartBitStream& data)
@@ -1332,33 +1360,33 @@ void OnlineRacer::SignalFinish(SmartBitStream& data)
     unsigned short tallies[16];
     data.GetRawData(reinterpret_cast<char*>(tallies),sizeof(tallies));
     ISimable* simable;
-    GRacerInfo* info=FindRacerInfo(&simable);
-    if(info) {
+    GRacerInfo* racerInfo=FindRacerInfo(&simable);
+    if(racerInfo) {
         switch(reason) {
         case 8:
             if(simable) new EEngineBlown(simable->GetInstanceHandle());
             break;
         case 9:
-            info->TotalVehicle();
+            racerInfo->TotalVehicle();
             break;
         case 11:
             break;
         default:
-            info->FinishRace();
+            racerInfo->FinishRace();
             break;
         }
     }
     if(data.GetBool()) {
-        if(info) {
-            OnlineRacerStatisticsAccess::Read(*info,data);
+        if(racerInfo) {
+            OnlineRacerStatisticsAccess::Read(*racerInfo,data);
             GRaceParameters* parameters=GRaceStatus::Get().GetRaceParameters();
             if(parameters && static_cast<int>(parameters->GetRaceType())==1) {
                 for(int lap=0;lap<GRaceStatus::Get().GetRaceParameters()->GetNumLaps();++lap)
-                    GRaceStatus::Get().SetLapTime(lap,info->GetIndex(),data.GetFloat());
+                    GRaceStatus::Get().SetLapTime(lap,racerInfo->GetIndex(),data.GetFloat());
             } else {
                 for(int split=0;split<4;++split) {
-                    info->mNativeProgressTimes[split]=data.GetFloat();
-                    info->mNativeProgressPositions[split]=data.GetInt();
+                    racerInfo->mNativeProgressTimes[split]=data.GetFloat();
+                    racerInfo->mNativeProgressPositions[split]=data.GetInt();
                 }
             }
         } else {
@@ -1379,10 +1407,9 @@ void OnlineRacer::SignalFinish(SmartBitStream& data)
         CheatTally[reasonIndex]=static_cast<unsigned short>(received<=previous?previous:received);
     }
     if(State!=OPS_FINISHED) State=OPS_FINISHED;
-    TheOnlineManager.FinishDriver(info->GetIndex(),info->GetRanking(),false,reason);
+    TheOnlineManager.FinishDriver(racerInfo->GetIndex(),racerInfo->GetRanking(),false,reason);
 }
 
-// PC 00741360. The loading task can be polled repeatedly, including on restart.
 void OnlineManager::ReadyStartLine()
 {
     if (State != OLS_RACE_LOAD_TRACK)

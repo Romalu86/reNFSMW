@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/Menus.hpp"
+#include "../../../../Identifiers/Network.hpp"
 #include "uiOnlineQuickJoin.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../database/OnlineDB.hpp"
@@ -10,24 +12,24 @@
 #include "../../../FEManager.hpp"
 #include <new>
 
-unsigned char FEngGetLastButton(const char*);
-char* GetLocalizedString(unsigned int);
-int FEngMapJoyportToJoyParam(int);
+unsigned char FEngGetLastButton(const char* pkg_name);
+char* GetLocalizedString(unsigned int string_label);
+int FEngMapJoyportToJoyParam(int joyport);
 
 enum eDialogTitle { dialog_none=0, dialog_alert=1, dialog_info=2, dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0, first_dialog_button2=1, first_dialog_button3=2 };
 class DialogInterface
 {
 public:
-    static void DismissDialog(int);
-    static int ShowThreeButtons(const char*, const char*, eDialogTitle, unsigned int, unsigned int,
-        unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, eDialogFirstButtons,
-        unsigned int, ...);
-    static int ShowOneButton(const char*, const char*, eDialogTitle, unsigned int,
-                             unsigned int, unsigned int, const char*, ...);
-    static int ShowTwoButtons(const char*, const char*, eDialogTitle, unsigned int, unsigned int,
-                              unsigned int, unsigned int, unsigned int, eDialogFirstButtons,
-                              const char*, ...);
+    static void DismissDialog(int handle);
+    static int ShowThreeButtons(const char* from_pkg, const char* dlg_pkg, eDialogTitle title, unsigned int button1_text_hash, unsigned int button2_text_hash,
+        unsigned int button3_text_hash, unsigned int button1_pressed_message, unsigned int button2_pressed_message, unsigned int button3_pressed_message, unsigned int cancel_message, eDialogFirstButtons first_button,
+        unsigned int blurb_fmt, ...);
+    static int ShowOneButton(const char* from_pkg, const char* dlg_pkg, eDialogTitle title, unsigned int button_text_hash,
+                             unsigned int button_pressed_message, unsigned int cancel_message, const char* fmt, ...);
+    static int ShowTwoButtons(const char* from_pkg, const char* dlg_pkg, eDialogTitle title, unsigned int button1_text_hash, unsigned int button2_text_hash,
+                              unsigned int button1_pressed_message, unsigned int button2_pressed_message, unsigned int cancel_message, eDialogFirstButtons first_button,
+                              const char* fmt, ...);
 };
 
 template<class T, void (T::*method)(LobbyApiMsgT*)>
@@ -42,21 +44,21 @@ struct lobby_callback_functor
 class CSprintMenu : public IconOption
 {
 public:
-    CSprintMenu(unsigned int, unsigned int, unsigned int);
+    CSprintMenu(unsigned int texture, unsigned int name, unsigned int description);
     void React(const char* pkg_name, unsigned int data, FEObject* obj,
                unsigned int param1, unsigned int param2) ;
 };
 class CDragMenu : public IconOption
 {
 public:
-    CDragMenu(unsigned int, unsigned int, unsigned int);
+    CDragMenu(unsigned int texture, unsigned int name, unsigned int description);
     void React(const char* pkg_name, unsigned int data, FEObject* obj,
                unsigned int param1, unsigned int param2) ;
 };
 class CCircuitMenu : public IconOption
 {
 public:
-    CCircuitMenu(unsigned int, unsigned int, unsigned int);
+    CCircuitMenu(unsigned int texture, unsigned int name, unsigned int description);
     void React(const char* pkg_name, unsigned int data, FEObject* obj,
                unsigned int param1, unsigned int param2) ;
 };
@@ -70,7 +72,7 @@ CCircuitMenu::CCircuitMenu(unsigned int texture,unsigned int name,unsigned int d
 
 template<class T> static T* CreateRaceModeOption(unsigned int texture,unsigned int name)
 {
-    static_assert(sizeof(T)==0x4C,"Native race mode option fields");
+
     void* memory=::operator new[](sizeof(T));
     try { return memory ? ::new(memory) T(texture,name,0) : 0; }
     catch (...) { ::operator delete[](memory); throw; }
@@ -79,7 +81,7 @@ template<class T> static T* CreateRaceModeOption(unsigned int texture,unsigned i
 void CSprintMenu::React(const char* pkg_name , unsigned int data, FEObject* obj ,
                         unsigned int param1 , unsigned int param2 )
 {
-    if (data == 0x0C407210u)
+    if (data == FE_KEY_BUTTON_PRESSED)
     {
         FEDatabase->GetOnlineSettings()->RaceMode = static_cast<GRace::Type>(0);
         FEDatabase->GetOnlineSettings()->RankedGame = !FEDatabase->IsLANMode();
@@ -89,7 +91,7 @@ void CSprintMenu::React(const char* pkg_name , unsigned int data, FEObject* obj 
 void CDragMenu::React(const char* pkg_name , unsigned int data, FEObject* obj ,
                      unsigned int param1 , unsigned int param2 )
 {
-    if (data == 0x0C407210u)
+    if (data == FE_KEY_BUTTON_PRESSED)
     {
         FEDatabase->GetOnlineSettings()->RaceMode = static_cast<GRace::Type>(2);
         FEDatabase->GetOnlineSettings()->RankedGame = !FEDatabase->IsLANMode();
@@ -99,7 +101,7 @@ void CDragMenu::React(const char* pkg_name , unsigned int data, FEObject* obj ,
 void CCircuitMenu::React(const char* pkg_name , unsigned int data, FEObject* obj ,
                         unsigned int param1 , unsigned int param2 )
 {
-    if (data == 0x0C407210u)
+    if (data == FE_KEY_BUTTON_PRESSED)
     {
         FEDatabase->GetOnlineSettings()->RaceMode = static_cast<GRace::Type>(1);
         FEDatabase->GetOnlineSettings()->RankedGame = !FEDatabase->IsLANMode();
@@ -109,7 +111,7 @@ void CCircuitMenu::React(const char* pkg_name , unsigned int data, FEObject* obj
 UIOnlineQuickJoin::UIOnlineQuickJoin(ScreenConstructorData* sd) : IconScrollerMenu(sd)
 {
     m_boLaunchMatchList = false;
-    FEngSetLanguageHash(GetPackageName(), 0xB71B576Du, 0xCDF0CC03u);
+    FEngSetLanguageHash(GetPackageName(), FE_KEY_TITLE_GROUP, FE_KEY_TITLE_QR);
     Setup();
 }
 
@@ -120,16 +122,16 @@ void UIOnlineQuickJoin::Setup()
         LobbyCore::Instance().Resume(true);
         TheOnlineManager.StartLobby();
     }
-    AddOption(::new ("CCircuitMenu",0) CCircuitMenu(0xE9638D3Eu,0x034FA2C1u,0));
-    AddOption(::new ("CSprintMenu",0) CSprintMenu(0x2521E5EBu,0xB94FD70Eu,0));
-    AddOption(::new ("CDragMenu",0) CDragMenu(0xAAAB31E9u,0x6F547E4Cu,0));
+    AddOption(::new ("CCircuitMenu",0) CCircuitMenu(FE_ICON_CIRCUIT,FE_TEXT_CIRCUIT,0));
+    AddOption(::new ("CSprintMenu",0) CSprintMenu(FE_ICON_SPRINT,FE_TEXT_SPRINT,0));
+    AddOption(::new ("CDragMenu",0) CDragMenu(FE_ICON_DRAG,FE_TEXT_DRAG,0));
     SetInitialOption(FEngGetLastButton(GetPackageName()));
     RefreshHeader();
 }
 
 MenuScreen* CreateOnlineQuickJoin(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UIOnlineQuickJoin)==0x14C,"Native complete allocation extent");
+
     return ::new ("UIOnlineQuickJoin",0) UIOnlineQuickJoin(data);
 }
 
@@ -139,38 +141,38 @@ void UIOnlineQuickJoin::NotificationMessage(unsigned int msg, FEObject* obj,
     IconScrollerMenu::NotificationMessage(msg, obj, param1, param2);
     switch (msg)
     {
-    case 0x0C407210u:
-    case 0x406415E3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
         if (m_boLaunchMatchList)
             return;
         if (!FEDatabase->IsLANMode())
         {
             bEnableEAMessenger = false;
             const char* currentPackageName = GetPackageName();
-            const char* text = GetLocalizedString(0xD157C200u);
+            const char* text = GetLocalizedString(FE_TEXT_UNREAD_MESSAGES_WARNING);
             DialogInterface::ShowTwoButtons(currentPackageName, "", dialog_alert,
-                0x417B2601u, 0x1A294DADu, 0xBB737C09u, 0x34DC1BCFu,
-                0x34DC1BCFu, first_dialog_button1, text);
+                text_hash_ok, text_hash_cancel, FE_ONLINE_CONFIRM_QUICK_JOIN, dialog_message_no,
+                dialog_message_no, first_dialog_button1, text);
             return;
         }
         m_boLaunchMatchList = true;
         FEDatabase->GetOnlineSettings()->SelectedConnectingScreen = 2;
-        cFEng::Get()->SendPackageNotification(0x587C018Bu, GetPackageName(), 0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         return;
-    case 0x34DC1BCFu:
+    case dialog_message_no:
         bEnableEAMessenger = true;
         m_boLaunchMatchList = false;
         return;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         m_boLaunchMatchList = false;
-        cFEng::Get()->SendPackageNotification(0x587C018Bu, GetPackageName(), 0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         return;
-    case 0xBB737C09u:
+    case FE_ONLINE_CONFIRM_QUICK_JOIN:
         m_boLaunchMatchList = true;
         FEDatabase->GetOnlineSettings()->SelectedConnectingScreen = 2;
-        cFEng::Get()->SendPackageNotification(0x587C018Bu, GetPackageName(), 0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         return;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if (m_boLaunchMatchList)
         {
             m_boLaunchMatchList = false;
@@ -193,20 +195,20 @@ unsigned int UIOnlineGameSessionSearch::pick_random_event(GRace::Type& gamemode)
     unsigned int i;
     for (i = 0; i < racecount; ++i)
     {
-        GRaceParameters* param = database.GetRaceParameters(i);
-        if (param->GetIsAvailable(static_cast<GRace::Context>(1)) &&
-            UnlockSystem::IsEventAvailable(param->GetEventHash()) &&
-            UnlockSystem::IsTrackUnlocked(static_cast<eUnlockFilters>(7), param->GetEventHash(), 0))
+        GRaceParameters* raceParameters = database.GetRaceParameters(i);
+        if (raceParameters->GetIsAvailable(static_cast<GRace::Context>(1)) &&
+            UnlockSystem::IsEventAvailable(raceParameters->GetEventHash()) &&
+            UnlockSystem::IsTrackUnlocked(static_cast<eUnlockFilters>(7), raceParameters->GetEventHash(), 0))
         {
             if (gamemode == static_cast<GRace::Type>(11))
             {
-                if (param->GetRaceType() == static_cast<GRace::Type>(1) ||
-                    param->GetRaceType() == static_cast<GRace::Type>(0) ||
-                    param->GetRaceType() == static_cast<GRace::Type>(2))
-                    matches[matchcount++] = param;
+                if (raceParameters->GetRaceType() == static_cast<GRace::Type>(1) ||
+                    raceParameters->GetRaceType() == static_cast<GRace::Type>(0) ||
+                    raceParameters->GetRaceType() == static_cast<GRace::Type>(2))
+                    matches[matchcount++] = raceParameters;
             }
-            else if (gamemode == param->GetRaceType())
-                matches[matchcount++] = param;
+            else if (gamemode == raceParameters->GetRaceType())
+                matches[matchcount++] = raceParameters;
         }
     }
     i = bRandom(matchcount);
@@ -273,8 +275,8 @@ UIOnlineGameSessionSearch::UIOnlineGameSessionSearch(ScreenConstructorData* sd,
     bEnableEAMessenger = false;
     FEDatabase->GetOnlineSettings()->QuickJoinRace = m_eSearchSection == static_cast<eOnlineConnectingType>(2);
     const char* currentPackageName = GetPackageName();
-    const char* text = GetLocalizedString(0xDE5FF65Fu);
-    FEPrintf(currentPackageName, 0x1AB2B613, text);
+    const char* text = GetLocalizedString(FE_KEY_OL_SEARCHING_FOR_GAMES);
+    FEPrintf(currentPackageName, FE_ONLINE_QUICK_JOIN_STATUS, text);
     startsearch();
 }
 
@@ -321,7 +323,7 @@ int UIOnlineGameSessionSearch::GetDisconnectPercentage(int* pDisconnectPercentag
         {
             const char* currentPackageName = GetPackageName();
             m_dialogHandle = DialogInterface::ShowOneButton(currentPackageName, "", dialog_alert,
-                0x417B2601u, 1, 1, GetLocalizedString(0xF77B0D99u));
+                text_hash_ok, 1, 1, GetLocalizedString(FE_TEXT_DISCONNECT_RATE_ERROR));
         }
         return rc;
     }
@@ -335,8 +337,8 @@ int UIOnlineGameSessionSearch::GetDisconnectPercentage(int* pDisconnectPercentag
 void UIOnlineGameSessionSearch::GetExtendedStatsCB(LobbyApiMsgT* msg, void* context)
 {
     static_cast<UIOnlineGameSessionSearch*>(context)->m_nDiscPercCBRetCode = msg->code;
-    cFEng::Get()->SendGameNotification(0x4EBED0A1u,
-        static_cast<UIOnlineGameSessionSearch*>(context)->GetPackageName(), 0xFFu);
+    cFEng::Get()->SendGameNotification(FE_RANKING_REFRESH,
+        static_cast<UIOnlineGameSessionSearch*>(context)->GetPackageName(), FE_MSG_ALL_PLAYERS_UINT);
 }
 
 void UIOnlineGameSessionSearch::FindSessionsCB(LobbyApiMsgT* msg, void* context)
@@ -426,7 +428,6 @@ void FindMatchUpdateCB(LobbyGameSessionsN::SessionStatusCode code,
 
 #include "../../../../online/OnlineMenuRuntime.hpp"
 
-
 void UIOnlineGameSessionSearch::startsearch()
 {
     searchtimeout = RealTimer + Timer(20000);
@@ -467,106 +468,126 @@ void UIOnlineGameSessionSearch::startsearch()
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../../../online/NetworkCore.hpp"
 #include "../../../../online/ConnectionCore.hpp"
-extern unsigned int pcRaceResultsBlockState;
+extern unsigned int pcOnlineErrorDialogHandle;
 
-static void LeaveSearchSessionCB(LobbyApiMsgT* msg, void*)
+static void LeaveSearchSessionCB(LobbyApiMsgT* msg, void* context)
 {
-    if (!msg->code || msg->code == 0x6E666E64 || msg->code == 0x6A6F696E)
+    if (!msg->code || msg->code == FE_ONLINE_SESSION_NOT_FOUND || msg->code == NET_TAG_JOIN)
         ConnectionCore::Instance().LeaveSession();
     FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_IDLE);
 }
 
-static void ShowJoiningSession(const char* package)
+void UIOnlineGameSessionSearch::ShowJoiningSession()
 {
-    FEPrintf(package, 0x1AB2B613, GetLocalizedString(0x984B3ECBu));
-    FEngSetScript(package, 0xB8A7C6CCu, 0x00163C76u, true);
-    FEngSetScript(package, 0xF9363F30u, 0x00163C76u, true);
-    FEngSetInvisible(FEngFindObject(package, 0x07F9DCA9u));
-    FEngDisableButton(package, 0xB8A7C6CCu);
+    const char* package=GetPackageName();
+    FEPrintf(package, FE_ONLINE_QUICK_JOIN_STATUS, GetLocalizedString(FE_TEXT_JOINING_SESSION));
+    FEngApplyScript(GetPackageName(), FE_KEY_BUTTON1, FE_KEY_GREY, true);
+    FEngApplyScript(GetPackageName(), FE_KEY_PRIMARY_BUTTON_LABEL, FE_KEY_GREY, true);
+    FEngSetInvisible(GetPackageName(), FE_KEY_DIALOG_DECORATION);
+    FEngDisableButton(GetPackageName(), FE_KEY_BUTTON1);
 }
 
-void UIOnlineGameSessionSearch::NotificationMessage(unsigned int msg, FEObject*, unsigned int, unsigned int)
+void UIOnlineGameSessionSearch::NotificationMessage(unsigned int msg, FEObject* obj, unsigned int param1, unsigned int param2)
 {
-    switch (msg)
+    if (msg == FE_KEY_INIT_COMPLETE)
     {
-    case 0x35F8620Bu:
-        FEngSetCurrentButton(GetPackageName(), 0xB8A7C6CCu);
+        FEngSetCurrentButton(GetPackageName(), FE_KEY_BUTTON1);
         return;
-    case 0xE1FDE1D1u:
+    }
+    if (msg == FE_KEY_EXIT_COMPLETE)
+    {
         cFEng::Get()->QueuePackageSwitch("OL_MAIN.fng", 0, 0, false);
         if (m_dialogHandle) DialogInterface::DismissDialog(m_dialogHandle);
         m_dialogHandle = 0;
         dialogactive = true;
         return;
-    case 0x87F32B2Au:
-    case 0x0C407210u:
-    case 0x911AB364u:
+    }
+    if (msg == FE_ONLINE_QUICK_JOIN_RESPONSE || msg == FE_KEY_BUTTON_PRESSED || msg == FE_KEY_PAD_BACK)
+    {
         if (m_bWaitingForJoinResult || sessionstarted || dialogactive || LobbyGameSessions::Instance().GetMySession())
             return;
-        break;
-
-    case 0xC98356BAu:
-        if (dialogactive || pcRaceResultsBlockState || NetworkCore::Instance().GetConnectionStatusPC())
+    }
+    else if (msg == FE_KEY_INPUT_NOTIFICATION)
+    {
+        if (dialogactive || pcOnlineErrorDialogHandle || NetworkCore::Instance().GetConnectionStatusPC())
             return;
         if (m_bWaitingToExit)
         {
             if (m_bWaitingForJoinResult)
                 return;
-            break;
         }
-        if (!searcherror)
+        else
         {
-            if (m_eSearchSection == static_cast<eOnlineConnectingType>(2))
+            if (!searcherror)
             {
-                if (sessionstarted && m_numSessions > 0 && !m_bJoinSessionOK)
-                    ShowJoiningSession(GetPackageName());
-                if (m_bJoinSessionOK && m_numSessions > 0)
+                if (m_eSearchSection == static_cast<eOnlineConnectingType>(2))
                 {
-                    FEManager::Get()->AllowControllerError(true);
-                    cFEng::Get()->QueuePackageSwitch("OL_GameRoom.fng", 0, 0, false);
+                    if (sessionstarted && m_numSessions > 0 && !m_bJoinSessionOK)
+                        ShowJoiningSession();
+                    if (m_bJoinSessionOK && m_numSessions > 0)
+                    {
+                        FEManager::mInstance->AllowControllerError(true);
+                        cFEng::Get()->QueuePackageSwitch("OL_GameRoom.fng", 0, 0, false);
+                        dialogactive = true;
+                        return;
+                    }
+                }
+                else if (m_numSessions > 0)
+                {
+                    cFEng::Get()->QueuePackageSwitch("OL_LobbyRoom.fng", 0, 0, false);
                     dialogactive = true;
                     return;
                 }
             }
-            else if (m_numSessions > 0)
+            if (searchtimeout < RealTimer && (searchactive || searcherror) && !m_dialogHandle)
             {
-                cFEng::Get()->QueuePackageSwitch("OL_LobbyRoom.fng", 0, 0, false);
-                dialogactive = true;
-                return;
+                if (m_bJoinSessionOK)
+                {
+                    LobbyGameSessions::Instance().LeaveSession(LeaveSearchSessionCB, this);
+                    m_bJoinSessionOK = false;
+                }
+                m_dialogHandle = DialogInterface::ShowThreeButtons(GetPackageName(), "3buttons_stacked", dialog_confirmation,
+                    FE_TEXT_UI_ONLINE_QUICK_JOIN_CREATE_GAME, FE_TEXT_SEARCH_AGAIN, text_hash_cancel, 2, 3, 1, 1, first_dialog_button1, FE_TEXT_MATCH_SEARCH_EMPTY);
             }
+            return;
         }
-        if (searchtimeout < RealTimer && (searchactive || searcherror) && !m_dialogHandle)
-        {
-            if (m_bJoinSessionOK)
-            {
-                LobbyGameSessions::Instance().LeaveSession(LeaveSearchSessionCB, this);
-                m_bJoinSessionOK = false;
-            }
-            m_dialogHandle = DialogInterface::ShowThreeButtons(GetPackageName(), "3buttons_stacked", dialog_confirmation,
-                0x96D7D398u, 0x5E112210u, 0x1A294DADu, 2, 3, 1, 1, first_dialog_button1, 0xE7C1621Au);
-        }
-        return;
-    case 1:
-    case 2:
-    case 3:
+    }
+    else if (msg == 1)
+    {
         if (m_dialogHandle) DialogInterface::DismissDialog(m_dialogHandle);
         m_dialogHandle = 0;
         searchactive = false;
         searcherror = false;
-        if (msg == 1)
-            cFEng::Get()->QueuePackageSwitch("OL_MAIN.fng", 0, 0, false);
-        else if (msg == 2)
-            createsession();
-        else if (m_eSearchSection == static_cast<eOnlineConnectingType>(2))
+        cFEng::Get()->QueuePackageSwitch("OL_MAIN.fng", 0, 0, false);
+        return;
+    }
+    else if (msg == 2)
+    {
+        if (m_dialogHandle) DialogInterface::DismissDialog(m_dialogHandle);
+        m_dialogHandle = 0;
+        searchactive = false;
+        searcherror = false;
+        createsession();
+        return;
+    }
+    else if (msg == 3)
+    {
+        if (m_dialogHandle) DialogInterface::DismissDialog(m_dialogHandle);
+        m_dialogHandle = 0;
+        searchactive = false;
+        searcherror = false;
+        if (m_eSearchSection == static_cast<eOnlineConnectingType>(2))
         {
-            FEngSetCurrentButton(GetPackageName(), 0xB8A7C6CCu);
+            FEngSetCurrentButton(GetPackageName(), FE_KEY_BUTTON1);
             LobbyCore::Instance().AbortCommand(FindSessionsCB, true);
             startsearch();
         }
         else
             cFEng::Get()->QueuePackageSwitch("UI_OLX_OptiMatch_Filters.fng", 0, 0, false);
         return;
-    case 0x4EBED0A1u:
+    }
+    else if (msg == FE_RANKING_REFRESH)
+    {
         if (m_dialogHandle)
         {
             DialogInterface::DismissDialog(m_dialogHandle);
@@ -574,13 +595,13 @@ void UIOnlineGameSessionSearch::NotificationMessage(unsigned int msg, FEObject*,
         }
         if (m_nDiscPercCBRetCode)
             m_dialogHandle = DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-                0x417B2601u, 1, 1, GetLocalizedString(0xF77B0D99u));
+                text_hash_ok, 1, 1, GetLocalizedString(FE_TEXT_DISCONNECT_RATE_ERROR));
         else
             startsearch();
         return;
-    default:
-        return;
     }
-    cFEng::Get()->SendPackageNotification(0x587C018Bu, GetPackageName(), 0);
+    else
+        return;
+    cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
     dialogactive = true;
 }

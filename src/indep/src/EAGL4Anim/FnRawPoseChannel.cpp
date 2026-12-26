@@ -1,6 +1,6 @@
 #include "../eagl4anim/FnRawPoseChannel.h"
 namespace EAGL4Anim {
-void FnRawPoseChannel::Eval(float,float currentTime,float* outputPose)
+void FnRawPoseChannel::Eval(float previousTime,float currentTime,float* outputPose)
 {
     const bool interp=IsInterp();
     GetRawPoseChannel()->Eval(currentTime,outputPose,interp,0);

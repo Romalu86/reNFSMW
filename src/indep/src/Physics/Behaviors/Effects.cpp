@@ -1,3 +1,5 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Gameplay.hpp"
 #include "../Behavior.h"
 #include "../PhysicsObject.h"
 #include "../../interfaces/simables/ISimable.h"
@@ -9,13 +11,12 @@
 #include "../../Sim/SimEffect.h"
 #include "../../Sim/SimSurface.h"
 #include "../../misc/mwattribusertypes.h"
-// Original collision declarations in this proven source consumer.
-// IListener is reused from the existing IAI.h consumer declaration.
+
 namespace Sim { namespace Collision {
-void AddListener(IListener*, HSIMABLE, const char*);
-void AddListener(IListener*, const UTL::COM::IUnknown*, const char*);
-void RemoveListener(IListener*, const UTL::COM::IUnknown*);
-void RemoveListener(IListener*);
+void AddListener(IListener* listener, HSIMABLE object, const char* debugName);
+void AddListener(IListener* listener, const UTL::COM::IUnknown* object, const char* debugName);
+void RemoveListener(IListener* listener, const UTL::COM::IUnknown* object);
+void RemoveListener(IListener* listener);
 } }
 namespace VehicleSystem { extern float ENABLE_ROLL_STOPS_THRESHOLD; }
 
@@ -66,7 +67,7 @@ void EffectLookup::Init(const SimSurface& surface, const Attrib::Instance& sourc
     if (!list.IsValid())
         return;
     SimSurface current(surface);
-    const EffectLinkageRecord* record = Find(0xEEC2271Au, list);
+    const EffectLinkageRecord* record = Find(ATTR_COLLECTION_DEFAULT_COLLECTION, list);
     if (record)
     {
         mEffect = record->mEffect;
@@ -87,34 +88,32 @@ void EffectLookup::Init(const SimSurface& surface, const Attrib::Instance& sourc
     }
 }
 
-// Original class and named members. Native allocation geometry is recorded in
-// R25; modern compiled legacy COM/container ABI remains unverified.
 class Effects : public Behavior, public Sim::Collision::IListener
 {
 public:
     virtual void OnTaskSimulate(float dT);
     virtual void Reset();
     virtual void OnBehaviorChange(const UCrc32& mechanic);
-    virtual void OnCollision(const COLLISION_INFO& info);
+    virtual void OnCollision(const COLLISION_INFO& cinfo);
 protected:
     explicit Effects(const BehaviorParams& params);
     virtual ~Effects();
-    bool DoHit(const SimSurface&, float, const UMath::Vector3&, const UMath::Vector3&,
-        const UMath::Vector3&, unsigned int, HSIMABLE);
-    bool DoScrape(const SimSurface&, const UMath::Vector3&, const UMath::Vector3&,
-        const UMath::Vector3&, unsigned int, HSIMABLE);
-    virtual void OnHitWorld(const SimSurface&, float, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&);
-    virtual void OnScrapeWorld(const SimSurface&, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&);
-    virtual void OnHitObject(const SimSurface&, float, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&, HSIMABLE);
-    virtual void OnScrapeObject(const SimSurface&, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&, HSIMABLE);
-    virtual void OnHitGround(const SimSurface&, float, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&);
-    virtual void OnScrapeGround(const SimSurface&, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&);
+    bool DoHit(const SimSurface& othersurface, float impact, const UMath::Vector3& position, const UMath::Vector3& velocity,
+        const UMath::Vector3& normal, unsigned int actionkey, HSIMABLE hother);
+    bool DoScrape(const SimSurface& othersurface, const UMath::Vector3& position, const UMath::Vector3& velocity,
+        const UMath::Vector3& normal, unsigned int actionkey, HSIMABLE hother);
+    virtual void OnHitWorld(const SimSurface& othersurface, float impulse, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal);
+    virtual void OnScrapeWorld(const SimSurface& othersurface, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal);
+    virtual void OnHitObject(const SimSurface& othersurface, float impulse, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal, HSIMABLE hother);
+    virtual void OnScrapeObject(const SimSurface& othersurface, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal, HSIMABLE hother);
+    virtual void OnHitGround(const SimSurface& othersurface, float impulse, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal);
+    virtual void OnScrapeGround(const SimSurface& othersurface, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal);
     virtual void OnPause();
 private:
     ICollisionBody* mIRBComplex;
@@ -145,78 +144,78 @@ void Effects::OnTaskSimulate(float dT)
     }
 }
 
-void Effects::OnCollision(const COLLISION_INFO& info)
+void Effects::OnCollision(const COLLISION_INFO& cinfo)
 {
     if (IsPaused())
         return;
-    if (info.type == Sim::Collision::Info::WORLD)
+    if (cinfo.type == Sim::Collision::Info::WORLD)
     {
-        OnHitWorld(SimSurface(info.objBsurface), info.impulseA,
-            info.position, info.closingVel, info.normal);
-        OnScrapeWorld(SimSurface(info.objBsurface),
-            info.position, info.slidingVel, info.normal);
+        OnHitWorld(SimSurface(cinfo.objBsurface), cinfo.impulseA,
+            cinfo.position, cinfo.closingVel, cinfo.normal);
+        OnScrapeWorld(SimSurface(cinfo.objBsurface),
+            cinfo.position, cinfo.slidingVel, cinfo.normal);
     }
-    if (info.type == Sim::Collision::Info::OBJECT)
+    if (cinfo.type == Sim::Collision::Info::OBJECT)
     {
-        UMath::Vector3 normal = info.normal;
-        SimSurface surface(info.objBsurface);
-        float impulse = info.impulseA;
-        HSIMABLE other = info.objB;
+        UMath::Vector3 normal = cinfo.normal;
+        SimSurface surface(cinfo.objBsurface);
+        float impulse = cinfo.impulseA;
+        HSIMABLE other = cinfo.objB;
         if (other == GetOwner()->GetInstanceHandle())
         {
             normal.x *= -1.0f;
             normal.y *= -1.0f;
             normal.z *= -1.0f;
-            surface = SimSurface(info.objAsurface);
-            impulse = info.impulseB;
-            other = info.objA;
+            surface = SimSurface(cinfo.objAsurface);
+            impulse = cinfo.impulseB;
+            other = cinfo.objA;
         }
-        OnHitObject(surface, impulse, info.position, info.closingVel, normal, other);
-        OnScrapeObject(surface, info.position, info.slidingVel, normal, other);
+        OnHitObject(surface, impulse, cinfo.position, cinfo.closingVel, normal, other);
+        OnScrapeObject(surface, cinfo.position, cinfo.slidingVel, normal, other);
     }
-    if (info.type == Sim::Collision::Info::GROUND)
+    if (cinfo.type == Sim::Collision::Info::GROUND)
     {
-        OnHitGround(SimSurface(info.objBsurface), info.impulseA,
-            info.position, info.closingVel, info.normal);
-        OnScrapeGround(SimSurface(info.objBsurface),
-            info.position, info.slidingVel, info.normal);
+        OnHitGround(SimSurface(cinfo.objBsurface), cinfo.impulseA,
+            cinfo.position, cinfo.closingVel, cinfo.normal);
+        OnScrapeGround(SimSurface(cinfo.objBsurface),
+            cinfo.position, cinfo.slidingVel, cinfo.normal);
     }
 }
 
 void Effects::OnScrapeWorld(const SimSurface& othersurface, const UMath::Vector3& position, const UMath::Vector3& velocity, const UMath::Vector3& normal)
 {
-    DoScrape(othersurface, position, velocity, normal, 0x7100960Cu, 0);
+    DoScrape(othersurface, position, velocity, normal, COLLISION_EFFECT_KEY_ON_SCRAPE_WORLD, 0);
 }
 
 void Effects::OnHitWorld(const SimSurface& othersurface, float impulse, const UMath::Vector3& position, const UMath::Vector3& velocity, const UMath::Vector3& normal)
 {
-    DoHit(othersurface, impulse, position, velocity, normal, 0xE3167336u, 0);
+    DoHit(othersurface, impulse, position, velocity, normal, COLLISION_EFFECT_KEY_ON_HIT_WORLD, 0);
 }
 
 void Effects::OnScrapeObject(const SimSurface& othersurface, const UMath::Vector3& position, const UMath::Vector3& velocity, const UMath::Vector3& normal, HSIMABLE hother)
 {
-    DoScrape(othersurface, position, velocity, normal, 0xDACB1C11u, hother);
+    DoScrape(othersurface, position, velocity, normal, COLLISION_EFFECT_KEY_ON_SCRAPE_OBJECT, hother);
 }
 
 void Effects::OnHitObject(const SimSurface& othersurface, float impulse, const UMath::Vector3& position, const UMath::Vector3& velocity, const UMath::Vector3& normal, HSIMABLE hother)
 {
-    DoHit(othersurface, impulse, position, velocity, normal, 0x18915735u, hother);
+    DoHit(othersurface, impulse, position, velocity, normal, COLLISION_EFFECT_KEY_ON_HIT_OBJECT, hother);
 }
 
 void Effects::OnScrapeGround(const SimSurface& othersurface, const UMath::Vector3& position, const UMath::Vector3& velocity, const UMath::Vector3& normal)
 {
-    DoScrape(othersurface, position, velocity, normal, 0xDB823931u, 0);
+    DoScrape(othersurface, position, velocity, normal, COLLISION_EFFECT_KEY_ON_SCRAPE_GROUND, 0);
 }
 
 void Effects::OnHitGround(const SimSurface& othersurface, float impulse, const UMath::Vector3& position, const UMath::Vector3& velocity, const UMath::Vector3& normal)
 {
-    DoHit(othersurface, impulse, position, velocity, normal, 0xD9C6CDFDu, 0);
+    DoHit(othersurface, impulse, position, velocity, normal, COLLISION_EFFECT_KEY_ON_HIT_GROUND, 0);
 }
 
 class EffectsVehicle : public Effects
 {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
     explicit EffectsVehicle(const BehaviorParams& params);
 };
 EffectsVehicle::EffectsVehicle(const BehaviorParams& params) : Effects(params) {}
@@ -224,13 +223,13 @@ class EffectsCar : public EffectsVehicle
 {
 public:
     typedef EffectsVehicle Base;
-    static Behavior* Construct(const BehaviorParams&);
-    explicit EffectsCar(const BehaviorParams&);
-    virtual void OnBehaviorChange(const UCrc32&);
-    virtual void OnHitGround(const SimSurface&, float, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&);
-    virtual void OnScrapeGround(const SimSurface&, const UMath::Vector3&,
-        const UMath::Vector3&, const UMath::Vector3&);
+    static Behavior* Construct(const BehaviorParams& params);
+    explicit EffectsCar(const BehaviorParams& bp);
+    virtual void OnBehaviorChange(const UCrc32& mechanic);
+    virtual void OnHitGround(const SimSurface& othersurface, float impulse, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal);
+    virtual void OnScrapeGround(const SimSurface& othersurface, const UMath::Vector3& position,
+        const UMath::Vector3& velocity, const UMath::Vector3& normal);
 private:
     ISuspension* mSuspension;
 };
@@ -238,28 +237,25 @@ class EffectsPlayer : public EffectsCar
 {
 public:
     typedef EffectsCar Base;
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
     explicit EffectsPlayer(const BehaviorParams& params);
 };
 EffectsPlayer::EffectsPlayer(const BehaviorParams& params) : EffectsCar(params) {}
 class EffectsSmackable : public Effects
 {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
     explicit EffectsSmackable(const BehaviorParams& params);
-    virtual void OnCollision(const COLLISION_INFO&);
+    virtual void OnCollision(const COLLISION_INFO& cinfo);
 };
 EffectsSmackable::EffectsSmackable(const BehaviorParams& params) : Effects(params) {}
 class EffectsFragment : public Effects
 {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
     explicit EffectsFragment(const BehaviorParams& params);
 };
 EffectsFragment::EffectsFragment(const BehaviorParams& params) : Effects(params) {}
-static_assert(sizeof(Effects)==0xEC,"PC collision-effects object extent");
-static_assert(sizeof(EffectsCar)==0xF0,"PC car collision-effects object extent");
-static_assert(sizeof(EffectsSmackable)==0xEC,"PC smackable collision-effects object extent");
 
 void EffectsCar::OnHitGround(const SimSurface& othersurface, float impulse,
     const UMath::Vector3& position, const UMath::Vector3& velocity,
@@ -285,7 +281,7 @@ void EffectsCar::OnHitGround(const SimSurface& othersurface, float impulse,
             point.z = forward.z * rear + point.z;
             const float impact = -((velocity.y * normal.y + velocity.z * normal.z)
                 + velocity.x * normal.x);
-            DoHit(othersurface, impact, point, velocity, normal, 0x31047EBCu, 0);
+            DoHit(othersurface, impact, point, velocity, normal, COLLISION_EFFECT_KEY_ON_BOTTOM_OUT, 0);
             return;
         }
     }
@@ -314,7 +310,7 @@ void EffectsCar::OnScrapeGround(const SimSurface& othersurface,
             point.x = forward.x * rear + point.x;
             point.y = forward.y * rear + point.y;
             point.z = forward.z * rear + point.z;
-            DoScrape(othersurface, point, velocity, normal, 0xFC03AD6Au, 0);
+            DoScrape(othersurface, point, velocity, normal, COLLISION_EFFECT_KEY_ON_BOTTOM_SCRAPE, 0);
             return;
         }
     }
@@ -353,9 +349,7 @@ Behavior* EffectsFragment::Construct(const BehaviorParams& params)
     return new EffectsFragment(params);
 }
 
-// Collision effect selection and execution. All interfaces retain their typed
-// COM query and virtual-call contracts.
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 #include "../../../bware/inc/bMath.hpp"
 
 void Effects::OnBehaviorChange(const UCrc32& mechanic)
@@ -371,14 +365,14 @@ void EffectsCar::OnBehaviorChange(const UCrc32& mechanic)
     Effects::OnBehaviorChange(mechanic);
 }
 
-bool Effects::DoScrape(const SimSurface& surface,const UMath::Vector3& position,
+bool Effects::DoScrape(const SimSurface& othersurface,const UMath::Vector3& position,
     const UMath::Vector3& velocity,const UMath::Vector3& normal,
-    unsigned int key,HSIMABLE actee)
+    unsigned int actionkey,HSIMABLE hother)
 {
     const float speedSquared=(velocity.x*velocity.x+velocity.y*velocity.y)+velocity.z*velocity.z;
     if (!(rsqrt(speedSquared)>1.0f)) return false;
     const float speed=rsqrt((velocity.y*velocity.y+velocity.z*velocity.z)+velocity.x*velocity.x);
-    mScrapeEffects.Init(surface,GetOwner()->GetAttributes(),key);
+    mScrapeEffects.Init(othersurface,GetOwner()->GetAttributes(),actionkey);
     const Attrib::Collection* effect=mScrapeEffects.GetEffect();
     const float minimum=mScrapeEffects.GetMinSpeed();
     const float maximum=mScrapeEffects.GetMaxSpeed();
@@ -386,11 +380,11 @@ bool Effects::DoScrape(const SimSurface& surface,const UMath::Vector3& position,
         const float strength=PcClampScalarUpperFirst((speed-minimum)/(maximum-minimum),0.1f,1.0f);
         const UMath::Vector3 magnitude={normal.x*strength,normal.y*strength,normal.z*strength};
         unsigned int acteeWorldID=0;
-        if (actee) {
-            ISimable* other=ISimable::FindInstance(actee);
+        if (hother) {
+            ISimable* other=ISimable::FindInstance(hother);
             if (other) acteeWorldID=other->GetWorldID();
         }
-        mScrape.Set(effect,position,magnitude,surface.mCollection,acteeWorldID!=0,0);
+        mScrape.Set(effect,position,magnitude,othersurface.mCollection,acteeWorldID!=0,0);
         mScrape.Pause(false);
         mScrapeTimeOut=0.2f;
         return true;
@@ -399,45 +393,45 @@ bool Effects::DoScrape(const SimSurface& surface,const UMath::Vector3& position,
     return false;
 }
 
-bool Effects::DoHit(const SimSurface& surface,float force,const UMath::Vector3& position,
+bool Effects::DoHit(const SimSurface& othersurface,float impact,const UMath::Vector3& position,
     const UMath::Vector3& velocity,const UMath::Vector3& normal,
-    unsigned int key,HSIMABLE actee)
+    unsigned int actionkey,HSIMABLE hother)
 {
     const float speedSquared=(velocity.x*velocity.x+velocity.y*velocity.y)+velocity.z*velocity.z;
     if (!(speedSquared>1.0f)) return false;
-    mHitEffects.Init(surface,GetOwner()->GetAttributes(),key);
+    mHitEffects.Init(othersurface,GetOwner()->GetAttributes(),actionkey);
     const Attrib::Collection* effect=mHitEffects.GetEffect();
     if (!effect) return false;
-    const float strength=PcClampedRangeFraction(force,mHitEffects.GetMinSpeed(),mHitEffects.GetMaxSpeed());
+    const float strength=PcClampedRangeFraction(impact,mHitEffects.GetMinSpeed(),mHitEffects.GetMaxSpeed());
     if (strength<=0.0f) return false;
     unsigned int acteeWorldID=0;
-    if (actee) {
-        ISimable* other=ISimable::FindInstance(actee);
+    if (hother) {
+        ISimable* other=ISimable::FindInstance(hother);
         if (other) acteeWorldID=other->GetWorldID();
     }
     const UMath::Vector3 magnitude={normal.x*strength,normal.y*strength,normal.z*strength};
     const Attrib::Collection* participant=GetOwner()->GetAttributes().GetConstCollection();
     const unsigned int worldID=GetOwner()->GetWorldID();
-    Sim::Effect::Fire(effect,position,magnitude,worldID,participant,surface.mCollection,acteeWorldID);
+    Sim::Effect::Fire(effect,position,magnitude,worldID,participant,othersurface.mCollection,acteeWorldID);
     return true;
 }
 
-void EffectsSmackable::OnCollision(const COLLISION_INFO& info)
+void EffectsSmackable::OnCollision(const COLLISION_INFO& cinfo)
 {
     bool played=false;
     const HSIMABLE owner=GetOwner()->GetInstanceHandle();
-    if (info.objADetached && info.objA==owner) {
-        SimSurface surface(info.objBsurface);
-        const float speed=rsqrt((info.closingVel.x*info.closingVel.x+
-            info.closingVel.y*info.closingVel.y)+info.closingVel.z*info.closingVel.z);
-        played=DoHit(surface,speed,info.position,info.closingVel,info.normal,0xD177BDAAu,info.objB);
+    if (cinfo.objADetached && cinfo.objA==owner) {
+        SimSurface surface(cinfo.objBsurface);
+        const float speed=rsqrt((cinfo.closingVel.x*cinfo.closingVel.x+
+            cinfo.closingVel.y*cinfo.closingVel.y)+cinfo.closingVel.z*cinfo.closingVel.z);
+        played=DoHit(surface,speed,cinfo.position,cinfo.closingVel,cinfo.normal,COLLISION_EFFECT_KEY_ON_DETACHED,cinfo.objB);
     }
-    else if (info.objBDetached && info.objB==owner) {
-        SimSurface surface(info.objAsurface);
-        played=DoHit(surface,PcMagnitudeUMathVector3(info.closingVel),info.position,
-            info.closingVel,info.normal,0xD177BDAAu,info.objA);
+    else if (cinfo.objBDetached && cinfo.objB==owner) {
+        SimSurface surface(cinfo.objAsurface);
+        played=DoHit(surface,PcMagnitudeUMathVector3(cinfo.closingVel),cinfo.position,
+            cinfo.closingVel,cinfo.normal,COLLISION_EFFECT_KEY_ON_DETACHED,cinfo.objA);
     }
-    if (!played) Effects::OnCollision(info);
+    if (!played) Effects::OnCollision(cinfo);
 }
 
 Behavior::Prototype __EffectsVehicle(UCrc32("EffectsVehicle"),&EffectsVehicle::Construct);

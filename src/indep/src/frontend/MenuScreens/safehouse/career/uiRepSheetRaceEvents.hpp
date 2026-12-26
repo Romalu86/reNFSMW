@@ -2,12 +2,12 @@
 #include <cstdint>
 #include "../../common/feArrayScrollerMenu.hpp"
 class GRaceParameters;
-// Native ArrayDatum24 + original race pointer4.
+
 class RaceDatum : public ArrayDatum
 {
 public:
-    RaceDatum(unsigned int,unsigned int,GRaceParameters*); ~RaceDatum() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    RaceDatum(unsigned int hash,unsigned int desc,GRaceParameters* race); ~RaceDatum() ;
+    void NotificationMessage(unsigned int msg,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     GRaceParameters* race;
 };
 extern GRaceParameters* theRace;
@@ -26,13 +26,12 @@ inline RaceDatum::~RaceDatum()
 class UISafehouseRaceSheet : public ArrayScrollerMenu
 {
 public:
-    UISafehouseRaceSheet(ScreenConstructorData*);~UISafehouseRaceSheet() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    UISafehouseRaceSheet(ScreenConstructorData* sd);~UISafehouseRaceSheet() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
 private:
-    void RefreshHeader() ;void Setup();bool AddRace(GRaceParameters*);void ToggleList();
+    void RefreshHeader() ;void Setup();bool AddRace(GRaceParameters* race);void ToggleList();
     UITrackMapStreamer TrackMapStreamer;FEMultiImage* TrackMap;bool bIsInGame,currentEvents;
-    // Observed PC DWORD+1B8: zero in the constructor, then compared with and
-    // assigned the selected index. Original spelling/type remain unconfirmed.
+
     std::uint32_t displayedRaceIndex;
 };

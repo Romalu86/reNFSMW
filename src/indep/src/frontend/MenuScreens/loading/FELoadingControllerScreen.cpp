@@ -1,3 +1,4 @@
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "FELoadingControllerScreen.hpp"
 #include <cstdint>
 #include "../../database/FEDatabase.hpp"
@@ -8,11 +9,11 @@
 #include "../../../ecstasy/Texture.hpp"
 #include "../../../../bware/inc/bware.hpp"
 extern unsigned int Button_Action_Hashes_PC[17][5];
-extern bool gLoadingScreenActivity; // Same registered native byte988E1D.
+extern bool gLoadingScreenActivity;
 #pragma bss_seg(".bss$229")
 void* LoadingControllerScreen::mLoadingControllerScreenPtr;
 #pragma bss_seg(MW_ZERO_SECTION)
-void FinishLoadingControllerTextureCallbackBridge(unsigned int);
+void FinishLoadingControllerTextureCallbackBridge(unsigned int p);
 
 LoadingControllerScreen::LoadingControllerScreen(ScreenConstructorData* sd) : MenuScreen(sd),LoadingFinished(0)
 {
@@ -28,12 +29,12 @@ LoadingControllerScreen::~LoadingControllerScreen()
 
 void LoadingControllerScreen::ShowControllerConfig()
 {
-    FEngSetScript(GetPackageName(),0x3248E720u,0x001CA7C0u,true);
+    FEngSetScript(GetPackageName(),FE_KEY_CONTROL_DIAGRAM,FE_KEY_SHOW,true);
 }
 
 void LoadingControllerScreen::HideControllerConfig()
 {
-    FEngSetScript(GetPackageName(),0x3248E720u,0x0016A259u,true);
+    FEngSetScript(GetPackageName(),FE_KEY_CONTROL_DIAGRAM,FE_KEY_HIDE,true);
     WhichControllerTexture=0;
 }
 
@@ -50,7 +51,7 @@ void FinishLoadingControllerTextureCallbackBridge(unsigned int p)
 void LoadingControllerScreen::PrepToShowControllerConfig()
 {
     WhichControllerTexture=0;
-    FEngSetTextureHash(FEngFindImage(GetPackageName(),static_cast<int>(0x922A39C4u)),0);
+    FEngSetTextureHash(FEngFindImage(GetPackageName(),static_cast<int>(FE_KEY_CONTROLS_IMAGE)),0);
     unsigned int hash=WhichControllerTexture;
     eLoadStreamingTexture(&hash,1,FinishLoadingControllerTextureCallbackBridge,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
 }
@@ -82,47 +83,42 @@ void LoadingControllerScreen::CloseLoadingControllerScreen()
 
 void LoadingControllerScreen::SetupControllerConfig()
 {
-    if (!FEDatabase->IsCareerMode()) cFEng::Get()->QueuePackageMessage(0xDE511657u,GetPackageName(),0);
+    if (!FEDatabase->IsCareerMode()) cFEng::Get()->QueuePackageMessage(FE_KEY_QUICKRACE,GetPackageName(),0);
     int config=static_cast<int>(FEDatabase->GetPlayerSettings(0)->Config);
     char buffer[32];
     for (int i=0;i<17;++i) {
         FEngSNPrintf(buffer,32,"CButton_%d",i+1);unsigned int objectHash=FEHashUpper(buffer);
         FEngSNPrintf(buffer,32,"BUTTON_%d",i+1);unsigned int imageHash=FEHashUpper(buffer);
         unsigned int buttonHash=Button_Action_Hashes_PC[i][config];
-        FEObject* object=FEngFindObject(GetPackageName(),objectHash);
+        FEObject* feObject=FEngFindObject(GetPackageName(),objectHash);
         if (buttonHash) {
-            FEngSetVisible(object);FEngSetLanguageHash(GetPackageName(),objectHash,buttonHash);
+            FEngSetVisible(feObject);FEngSetLanguageHash(GetPackageName(),objectHash,buttonHash);
             FEngSetVisible(FEngFindObject(GetPackageName(),imageHash));
         } else {
-            FEngSetInvisible(object);FEngSetInvisible(FEngFindObject(GetPackageName(),imageHash));
+            FEngSetInvisible(feObject);FEngSetInvisible(FEngFindObject(GetPackageName(),imageHash));
         }
     }
     if (FEDatabase->GetPlayerSettings(0)->DriveWithAnalog)
-        FEngSetTextureHash(FEngFindImage(GetPackageName(),0x4592229Cu),0x00148E38u);
-    else FEngSetButtonTexture(FEngFindImage(GetPackageName(),0x4592229Cu),0x0B30961Bu);
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x0F274B86u));
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x673D77BCu));
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x351AE442u));
+        FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_CONTROL_DPAD),FE_KEY_DPAD);
+    else FEngSetButtonTexture(FEngFindImage(GetPackageName(),FE_KEY_CONTROL_DPAD),FE_KEY_LEFT_ANALOG);
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_CONTROL_SECONDARY_LABEL));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_CONTROL_AUXILIARY_LABEL));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_CONTROL_TERTIARY_LABEL));
 }
 
 #include "../../FEPackageManager.hpp"
 
-// The PC loading package name is a distinct global from LoadingBootName.
-const char* pcLoadingScreenPackageName="PC_Loading.fng"; //008F7EEC.
+const char* pcLoadingScreenPackageName="PC_Loading.fng";
 #pragma bss_seg(".bss$495")
-bool gLoadingScreenActivity; // Existing shared binding00988E1D.
+bool gLoadingScreenActivity;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-// Only the observed MenuScreen prefix and native DWORD+2C are described.
-// This provisional PC screen is never allocated or copied here; unknown tail,
-// exact original class name and lifecycle remain open.
 class PcLoadingScreen : public MenuScreen
 {
 public:
     int loadingFinished;
 };
 
-// Native00597D80..00597DAB, actually called by the inactivity routine.
 void PcFinishLoadingScreen()
 {
     MenuScreen* screen=FEngFindScreen(pcLoadingScreenPackageName);

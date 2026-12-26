@@ -9,16 +9,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionStopShort : public AIAction {
   public:
     AIActionStopShort(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
     bool IsFinished();
 
@@ -34,30 +31,25 @@ class AIActionStopShort : public AIAction {
     IPursuitAI *mPursuitAI;
 };
 
-
 bool AIActionStopShort::CanBeAttempted(float dT )
 {
     return true;
 }
-
 
 void AIActionStopShort::BeginAction(float dT )
 {
 
 }
 
-
 void AIActionStopShort::FinishAction(float dT )
 {
 
 }
 
-
 AIAction* AIActionStopShort::Construct(AIActionParams* params)
 {
     return new AIActionStopShort(params, 0.0f);
 }
-
 
 void AIActionStopShort::Update(float dT )
 {
@@ -69,13 +61,11 @@ void AIActionStopShort::Update(float dT )
     mIInput->SetControlNOS(false);
 }
 
-
 bool AIActionStopShort::IsFinished()
 {
     return (!mPursuitAI->GetBreaker()) ? true : false;
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionStopShort(UCrc32("AIActionStopShort"), AIActionStopShort::Construct);
 
 #include "../../interfaces/simables/ISimable.h"

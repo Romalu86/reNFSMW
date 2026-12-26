@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/FrontEnd.hpp"
 
 char FEUpperCase(char character);
 char FELowerCase(char character);
@@ -16,8 +17,8 @@ protected:
     FEMinNode* next;
     FEMinNode* prev;
 public:
-    FEMinNode() : next(reinterpret_cast<FEMinNode*>(0xabadcafe)), prev(reinterpret_cast<FEMinNode*>(0xabadcafe)) {}
-    FEMinNode(const FEMinNode&);
+    FEMinNode() : next(reinterpret_cast<FEMinNode*>(FE_LIST_INVALID_NODE)), prev(reinterpret_cast<FEMinNode*>(FE_LIST_INVALID_NODE)) {}
+    FEMinNode(const FEMinNode& feMinNode);
     virtual ~FEMinNode() {}
     FEMinNode* GetNext() const { return next; }
     FEMinNode* GetPrev() const { return prev; }
@@ -30,7 +31,7 @@ protected:
     unsigned int nameHash;
 public:
     FENode();
-    FENode(const FENode&);
+    FENode(const FENode& feNode);
     virtual ~FENode();
     bool SetName(const char* string);
     const char* GetName() const { return name; }
@@ -58,9 +59,9 @@ public:
     FEMinNode* GetTail() const { return tail; }
     void AddHead(FEMinNode* node) { AddNode(0, node); }
     void AddTail(FEMinNode* node) { AddNode(tail, node); }
-    void AddNode(FEMinNode* previous, FEMinNode* node);
+    void AddNode(FEMinNode* insertpoint, FEMinNode* node);
     void InsertAfter(FEMinNode* previous, FEMinNode* node);
-    FEMinNode* FindNode(unsigned int index) const;
+    FEMinNode* FindNode(unsigned int ordinalnumber) const;
     void Swap(FEMinNode* first, FEMinNode* second);
     void Purge() { FEMinNode* node; while ((node = RemHead()) != 0) delete node; }
     bool IsListEmpty() const;
@@ -103,7 +104,7 @@ class FEHashNode : public FEMinNode
     FEHashNodePtr* myPtr;
 public:
     FEHashNode();
-    FEHashNode(FEHashNode& other);
+    FEHashNode(FEHashNode& hashnode);
     virtual ~FEHashNode();
     bool SetName(const char* name);
     const char* GetName() const { return Name; }
@@ -120,17 +121,17 @@ class FEHashList
     void RemHashEntry(FEHashNode* node);
 public:
     FEHashList();
-    FEHashList(unsigned int size);
+    FEHashList(unsigned int NewTableSize);
     virtual ~FEHashList();
-    void SetTableSize(int size);
+    void SetTableSize(int NewTableSize);
     int GetTableSize() const;
     void Purge();
     void AddHead(FEHashNode* node);
     void AddTail(FEHashNode* node);
-    void AddNode(FEHashNode* previous, FEHashNode* node);
+    void AddNode(FEHashNode* insertPoint, FEHashNode* node);
     void RemNode(FEHashNode* node);
     FEHashNode* Find(const char* name);
-    void Rename(FEHashNode* node, const char* name);
+    void Rename(FEHashNode* node, const char* NewName);
     unsigned int GetNumElements() const;
     FEHashNode* GetHead() const { return static_cast<FEHashNode*>(NodeList.GetHead()); }
     FEHashNode* GetTail() const;
@@ -185,8 +186,8 @@ inline FEMinNode* FEMinList::Unlink(FEMinNode* node)
             node->prev->next = node->next;
         if (node->next)
             node->next->prev = node->prev;
-        node->next = reinterpret_cast<FEMinNode*>(0xabadcafe);
-        node->prev = reinterpret_cast<FEMinNode*>(0xabadcafe);
+        node->next = reinterpret_cast<FEMinNode*>(FE_LIST_INVALID_NODE);
+        node->prev = reinterpret_cast<FEMinNode*>(FE_LIST_INVALID_NODE);
         --numElements;
     }
     return node;

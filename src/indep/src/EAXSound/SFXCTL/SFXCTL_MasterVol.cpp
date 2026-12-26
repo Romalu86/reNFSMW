@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 extern unsigned int g_ActiveSFXStates;
 #include "../../Generated/Messages/MPursuitBreaker.h"
 #include "../../frontend/hud/FeRadarDetector.hpp"
@@ -8,37 +9,31 @@ extern unsigned int g_ActiveSFXStates;
 #include "../EAXSound.hpp"
 #include "sfxctl_mastervol.hpp"
 
-// PC TypeInfo 0x8ee76c; all four original fields traced.
 #pragma data_seg(push, ".data$W31")
-SndBase::TypeInfo SFXCTL_MasterVol::s_TypeInfo = {static_cast<int>(0x0u), const_cast<char*>("SFXCTL_MasterVol"), &SFXCTL::s_TypeInfo, &SFXCTL_MasterVol::CreateObject};
+SndBase::TypeInfo SFXCTL_MasterVol::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_MASTER_VOL), const_cast<char*>("SFXCTL_MasterVol"), &SFXCTL::s_TypeInfo, &SFXCTL_MasterVol::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXCTL_MasterVol::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_MasterVol::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8ee780; all four original fields traced.
-SndBase::TypeInfo SFXCTL_GameState::s_TypeInfo = {static_cast<int>(0x10u), const_cast<char*>("SFXCTL_GameState"), &SFXCTL::s_TypeInfo, &SFXCTL_GameState::CreateObject};
 
+SndBase::TypeInfo SFXCTL_GameState::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_GAME_STATE), const_cast<char*>("SFXCTL_GameState"), &SFXCTL::s_TypeInfo, &SFXCTL_GameState::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_GameState::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_GameState::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 void SFXCTL_MasterVol::InitSFX()
 {
@@ -46,7 +41,6 @@ void SFXCTL_MasterVol::InitSFX()
 }
 
 int GameFlowSndState[15];
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
@@ -56,7 +50,6 @@ SFXCTL_MasterVol::SFXCTL_MasterVol()
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 #pragma optimize("y", off)
 void SFXCTL_MasterVol::UpdateParams(float t )
@@ -94,24 +87,20 @@ void SFXCTL_MasterVol::UpdateParams(float t )
 }
 #pragma optimize("", on)
 
-
 SFXCTL_MasterVol::~SFXCTL_MasterVol()
 {
 
 }
-
 
 SndBase* SFXCTL_MasterVol::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_MasterVol;
 }
 
-
 SndBase* SFXCTL_GameState::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_GameState;
 }
-
 
 void SFXCTL_GameState::UpdateMixerOutputs()
 {

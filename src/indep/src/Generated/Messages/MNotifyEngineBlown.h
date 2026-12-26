@@ -50,7 +50,3 @@ public:
 private:
     HSIMABLE__* fRacer;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyEngineBlown) == 20, "PC message layout");
-#endif

@@ -6,7 +6,7 @@ extern "C" {
 
 extern char* gCreationPoint;
 #include "../../../libs/support/utility/UMath.h"
-void NIS_NukeSmackablesWithinRange(const UMath::Vector3&,float);
+void NIS_NukeSmackablesWithinRange(const UMath::Vector3& position,float radius);
 
 class WTrigger;
 struct HSIMABLE__;
@@ -20,11 +20,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01210EA4.
 class ENISNukeSmack : public Event
 {
 public:
-    // Original nested type record 0x01210E98.
+
     struct StaticData : public Event::StaticData
     {
         float fPositionX;
@@ -42,7 +41,6 @@ private:
     float fRadius;
 };
 
-// PC 00622FD0; complete event caller, original named NIS boundary.
 #pragma optimize("w", on)
 ENISNukeSmack::~ENISNukeSmack()
 {
@@ -54,7 +52,6 @@ ENISNukeSmack::~ENISNukeSmack()
 }
 #pragma optimize("", on)
 
-// PC 0x00622FA0; PS2 procedure 0x01210ED4.
 ENISNukeSmack::ENISNukeSmack(float pPositionX, float pPositionY, float pPositionZ, float pRadius)
     : Event(32),
       fPositionX(pPositionX),
@@ -64,18 +61,15 @@ ENISNukeSmack::ENISNukeSmack(float pPositionX, float pPositionY, float pPosition
 {
 }
 
-// PC 0x00623040; PS2 procedure 0x012110CC.
 const char* ENISNukeSmack::GetEventName() const
 {
     return "ENISNukeSmack";
 }
 
-// PC 0x00623050; PS2 procedure 0x01211264.
-void ENISNukeSmack_ResolveEvent_Callback(void* data , const UGroup* context )
+void ENISNukeSmack_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062E3F0; PS2 procedure 0x01211144.
 void ENISNukeSmack_MakeEvent_Callback(const void* staticData)
 {
     const ENISNukeSmack::StaticData* data = static_cast<const ENISNukeSmack::StaticData*>(staticData);
@@ -85,7 +79,6 @@ void ENISNukeSmack_MakeEvent_Callback(const void* staticData)
         ::new (memory) ENISNukeSmack(data->fPositionX, data->fPositionY, data->fPositionZ, data->fRadius);
 }
 
-// PC 0x0062E430; PS2 procedure 0x012111BC.
 int ENISNukeSmack_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 4)

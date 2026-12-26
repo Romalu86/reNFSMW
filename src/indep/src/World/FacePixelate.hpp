@@ -3,7 +3,6 @@
 
 class eView;
 
-// Original FacePixelation declaration, FDR30 raw0189476C; PC object size12.
 class FacePixelation
 {
 public:
@@ -16,13 +15,12 @@ public:
         mScreenY=y;
     }
     void Render();
-    // Original FDR11 00C72C38; native inline006DF65F reads this static flag.
+
     bool IsEnabled() { return mPixelationOn; }
     static void SetLocation(bVector3& worldPos);
 private:
-    // The full native screen renderer reads this same original static byte.
-    // Preserve its narrow access relation; original friend syntax is unproved.
-    friend void RenderFacePixelation(eView*,bool);
+
+    friend void RenderFacePixelation(eView* view,bool enabled);
     friend class ENISPixelate;
     friend class NISActivity;
     eView* MyView;

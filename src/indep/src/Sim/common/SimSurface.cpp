@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../SimSurface.h"
 
 static Attrib::Class* TheSurfaceClass = 0;
@@ -62,8 +63,8 @@ void SimSurface::UpdateSystem() {}
 
 void SimSurface::InitSystem()
 {
-    mNullSpec = Attrib::FindCollection(0xFB111FEFu, 0x90A4D09Au);
+    mNullSpec = Attrib::FindCollection(WORLD_ATTRIBUTE_KEY_SIMULATION_SURFACE, WORLD_ATTRIBUTE_KEY_NULL_COLLECTION);
     const_cast<SimSurface&>(kNull).Change(mNullSpec);
-    mUnknown = Attrib::FindCollection(0xFB111FEFu, Attrib::StringToKey("unknown"));
-    TheSurfaceClass = const_cast<Attrib::Class*>(Attrib::Database::Get()->GetClass(0xFB111FEFu));
+    mUnknown = Attrib::FindCollection(WORLD_ATTRIBUTE_KEY_SIMULATION_SURFACE, Attrib::StringToKey("unknown"));
+    TheSurfaceClass = const_cast<Attrib::Class*>(Attrib::Database::Get()->GetClass(WORLD_ATTRIBUTE_KEY_SIMULATION_SURFACE));
 }

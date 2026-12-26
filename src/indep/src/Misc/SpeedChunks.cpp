@@ -1,15 +1,14 @@
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "../../bware/inc/bChunk.hpp"
 #include "../../bware/inc/bware.hpp"
 
-// Native008F7EF8 has exactly one ID/name pair. These PC data spellings are provisional.
 #include "SpeedChunksInternal.hpp"
 PcChunkNameEntry pcChunkNameTable[1]={{0,"BCHUNK_NULL"}};
-char pcUnknownChunkNames[4][20]; // Native00925EA0, zero-fill.
+char pcUnknownChunkNames[4][20];
 #pragma bss_seg(".bss$130")
-unsigned int pcUnknownChunkNameIndex; // Native00925EF0.
+unsigned int pcUnknownChunkNameIndex;
 #pragma bss_seg(MW_ZERO_SECTION)
-
-
 
 int GetChunkID(const char* chunk_name)
 {
@@ -21,13 +20,13 @@ int GetChunkID(const char* chunk_name)
 
 int GetRequiredChunkAlignment(int bchunk_id)
 {
-    if (bchunk_id == 0x33320003) return 4096;
-    if (bchunk_id == 0x33320002) return 128;
-    if (bchunk_id == 0x0003B400) return 128;
-    if (bchunk_id == 0x00134802) return 32;
-    if (bchunk_id == 0x00134B04) return 128;
-    if (bchunk_id == 0x00134B01) return 128;
-    if (bchunk_id == 0x00134B03) return 32;
+    if (bchunk_id == CHUNK_TEXTURE_STREAM_PIXELS) return 4096;
+    if (bchunk_id == CHUNK_TEXTURE_PIXELS) return 128;
+    if (bchunk_id == CHUNK_ALIGNED_WORLD_DATA) return 128;
+    if (bchunk_id == CHUNK_PLATFORM_MESH_DATA) return 32;
+    if (bchunk_id == CHUNK_PLATFORM_GEOMETRY_EXTRAS) return 128;
+    if (bchunk_id == CHUNK_GEOMETRY_VERTICES) return 128;
+    if (bchunk_id == CHUNK_GEOMETRY_INDICES) return 32;
     return 16;
 }
 
@@ -38,7 +37,7 @@ int GetRequiredChunkAlignment(bChunk* chunks,int sizeof_chunks)
     for(bChunk* chunk=chunks;chunk<last_chunk;
         chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size))
     {
-        const int alignment=(chunk->ID&0x80000000u)
+        const int alignment=(chunk->ID&CHUNK_CONTAINER_BIT)
             ? GetRequiredChunkAlignment(chunk->GetFirstChunk(),chunk->GetSize())
             : GetRequiredChunkAlignment(static_cast<int>(chunk->ID));
         if(alignment>max_alignment) max_alignment=alignment;

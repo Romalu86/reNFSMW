@@ -1,59 +1,52 @@
+#include "../../Identifiers/EngineLimits.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include "../States/STATE_Base.hpp"
 #include "sfxctl_helicopter.hpp"
 #include "../EAXCarState.hpp"
 #include "../EAXSndUtil.h"
 #include "../SimStates/EAX_HeliState.hpp"
 
-// PC TypeInfo 0x8eea88; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DHeliPos::s_TypeInfo = {static_cast<int>(0xb0010u), const_cast<char*>("SFXCTL_3DHeliPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DHeliPos::CreateObject};
-
+SndBase::TypeInfo SFXCTL_3DHeliPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_HELI_POS), const_cast<char*>("SFXCTL_3DHeliPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DHeliPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DHeliPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DHeliPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8eea98; all four original fields traced.
-SndBase::TypeInfo SFXCTL_Helicopter::s_TypeInfo = {static_cast<int>(0xb0000u), const_cast<char*>("SFXCTL_Helicopter"), &SFXCTL::s_TypeInfo, &SFXCTL_Helicopter::CreateObject};
 
+SndBase::TypeInfo SFXCTL_Helicopter::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_HELICOPTER), const_cast<char*>("SFXCTL_Helicopter"), &SFXCTL::s_TypeInfo, &SFXCTL_Helicopter::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_Helicopter::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_Helicopter::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_Helicopter::GetController(int index)
 {
     return index == 0 ? 1 : -1;
 }
 
-
 void SFXCTL_Helicopter::SetupSFX(CSTATE_Base* state)
 {
     SndBase::SetupSFX(state);
 }
 
-
-void SFXCTL_Helicopter::AttachController(SFXCTL* control)
+void SFXCTL_Helicopter::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 1: m_p3DHeliPosCtl = static_cast<SFXCTL_3DHeliPos*>(control); break;
+    case 1: m_p3DHeliPosCtl = static_cast<SFXCTL_3DHeliPos*>(psfxctl); break;
     }
 }
-
 
 void SFXCTL_Helicopter::InitSFX()
 {
@@ -62,7 +55,6 @@ void SFXCTL_Helicopter::InitSFX()
     m_p3DHeliPosCtl->AssignVelocityVector(&vHeliVel);
     m_p3DHeliPosCtl->AssignDirectionVector(&vHeliFwd);
 }
-
 
 SFXCTL_Helicopter::SFXCTL_Helicopter()
 {
@@ -75,31 +67,26 @@ SFXCTL_Helicopter::SFXCTL_Helicopter()
     vHeliFwd.z=0.0f;
 }
 
-
 SFXCTL_Helicopter::~SFXCTL_Helicopter()
 {
 
 }
-
 
 SndBase* SFXCTL_3DHeliPos::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_3DHeliPos;
 }
 
-
 SndBase* SFXCTL_Helicopter::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_Helicopter;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SFXCTL_Helicopter::Detach()
 {
     m_pHeliState = 0;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma inline_depth(0)
 void SFXCTL_Helicopter::UpdateParams(float t )
 {
@@ -134,6 +121,6 @@ void SFXCTL_Helicopter::UpdateParams(float t )
         (static_cast<float>(np2h.y) * vHeliFwd.y +
          static_cast<float>(np2h.z) * vHeliFwd.z) +
          static_cast<float>(np2h.x) * vHeliFwd.x);
-    m_Rotation = static_cast<unsigned short>(0x4000u - bASin(nativeDot)) >> 6;
+    m_Rotation = static_cast<unsigned short>(B_ANGLE_QUARTER_TURN_UINT - bASin(nativeDot)) >> 6;
 }
 #pragma inline_depth()

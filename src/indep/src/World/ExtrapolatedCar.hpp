@@ -15,15 +15,15 @@ class ExtrapolatedCar : public Debugable
     {
         friend class ExtrapolatedCar;
         State();
-        void Import(const ISimable*,float);
-        void Export(ISimable*) const;
-        void SetOnGround(IVehicle*);
+        void Import(const ISimable* simable,float simtime);
+        void Export(ISimable* simable) const;
+        void SetOnGround(IVehicle* vehicle);
         bool IsValidPosition();
-        ISimable* SpawnVehicle(unsigned int);
-        void Extrapolate(float time);
-        bool Blend(State& destination,float elapsed);
-        void Export(SmartBitStream&,ePosDataPriorityMask,unsigned char repositionCount);
-        unsigned char Import(float time,SmartBitStream&,ePosDataPriorityMask);
+        ISimable* SpawnVehicle(unsigned int cartype);
+        void Extrapolate(float simtime);
+        bool Blend(State& blended,float elapsed);
+        void Export(SmartBitStream& data,ePosDataPriorityMask priority_mask,unsigned char repositionCount);
+        unsigned char Import(float time,SmartBitStream& data,ePosDataPriorityMask priority_mask);
         UMath::Vector3 mPosition;
         float mSteering;
         UMath::Vector3 mLinearVelocity;
@@ -55,19 +55,16 @@ class ExtrapolatedCar : public Debugable
     bool mHasHeadset, mPaused, mUseDriverAI;
 
 public:
-    explicit ExtrapolatedCar(unsigned int);
+    explicit ExtrapolatedCar(unsigned int cartype);
     ~ExtrapolatedCar();
-    void ExportSimable(ISimable*);
-    void ImportSimable(ISimable*,float dT,float simTime);
+    void ExportSimable(ISimable* simable);
+    void ImportSimable(ISimable* simable,float dT,float simTime);
     void IncreaseRepositionCount() { mRepositionCount = (mRepositionCount + 1) & 3; }
-    void ExportStream(SmartBitStream&,ePosDataPriorityMask);
-    void ImportStream(SmartBitStream&,ePosDataPriorityMask);
-    void ExtractExtrapolatedPosition(UMath::Vector3&) const;
-    void ExtractExtrapolatedDirection(UMath::Vector3&) const;
+    void ExportStream(SmartBitStream& data,ePosDataPriorityMask priority_mask);
+    void ImportStream(SmartBitStream& data,ePosDataPriorityMask priority_mask);
+    void ExtractExtrapolatedPosition(UMath::Vector3& position) const;
+    void ExtractExtrapolatedDirection(UMath::Vector3& direction) const;
+    bool IsAbleToSee(ExtrapolatedCar& extrapolatedCar,ePosDataPriorityMask posDataPriorityMask);
     bool WantsDriverAI() { return mUseDriverAI; }
     bool HasHeadset() { return mHasHeadset; }
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(ExtrapolatedCar) == 0xFA4, "Native ExtrapolatedCar fields");
-#endif

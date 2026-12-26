@@ -32,12 +32,10 @@ void FnDeltaQ::InitBuffersAsRequired()
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
-
 
 #include "BoneMask.h"
 #include "../../bware/inc/bMath.hpp"
@@ -49,49 +47,49 @@ void RestoreDeltaQuaternionHemisphere(UMath::Vector4& value,int negative)
 }
 }
 namespace EAGL4Anim {
-bool FnDeltaQ::EvalSQT(float current,float* output,const BoneMask* mask)
+bool FnDeltaQ::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
 {
-    return EvalSQTMasked(current,mask,output);
+    return EvalSQTMasked(currTime,boneMask,sqt);
 }
-bool FnDeltaQ::EvalSQTMasked(float current,const BoneMask* mask,float* output)
+bool FnDeltaQ::EvalSQTMasked(float currTime,const BoneMask* boneMask,float* sqt)
 {
     InitBuffersAsRequired();
     DeltaQ* animation=static_cast<DeltaQ*>(mpAnim);
     if(animation->mNumBones) {
-        const AnimationKeyInterval interval=FindStatelessKeyInterval(current,animation->mNumKeys,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
+        const AnimationKeyInterval interval=FindStatelessKeyInterval(currTime,animation->mNumKeys,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
         const int key=interval.key,power=animation->GetBinLengthPower(),length=static_cast<int>(animation->GetBinLength());
         const int binIndex=key>>power,offset=key&(length-1);
         unsigned char* bin=mBins+binIndex*mBinSize;
         int previousOffset=0;
         const bool sameBin=mPrevKey>=0 && (mPrevKey>>power)==binIndex;
         if(sameBin && offset && (key>=mPrevKey || FnAnim::IsReverseDeltaSumEnabled())) previousOffset=mPrevKey&(length-1);
-        else for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mBoneIdxs[bone]))) reinterpret_cast<DeltaQPhysical*>(bin)[bone].UnQuantize(mPrevQs[bone]);
+        else for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mBoneIdxs[bone]))) reinterpret_cast<DeltaQPhysical*>(bin)[bone].UnQuantize(mPrevQs[bone]);
         if(previousOffset<offset) {
             for(int frame=previousOffset;frame<offset;++frame) {
-                for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mBoneIdxs[bone]))) {
+                for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mBoneIdxs[bone]))) {
                     DeltaQMinRangef range;mMinRanges[bone].UnQuantize(range);
                     UMath::Vector4 change;(reinterpret_cast<DeltaQDelta*>(bin)+((frame)+2)*animation->mNumBones+bone)->UnQuantize(range,change);
                     UMath::Vector4& value=mPrevQs[bone];
                     value.x+=change.x;value.y+=change.y;value.z+=change.z;
                 }
             }
-            for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mBoneIdxs[bone]))) RestoreDeltaQuaternionHemisphere(mPrevQs[bone],(reinterpret_cast<DeltaQDelta*>(bin)+((offset-1)+2)*animation->mNumBones+bone)->mW);
+            for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mBoneIdxs[bone]))) RestoreDeltaQuaternionHemisphere(mPrevQs[bone],(reinterpret_cast<DeltaQDelta*>(bin)+((offset-1)+2)*animation->mNumBones+bone)->mW);
         } else if(previousOffset>offset) {
             for(int frame=previousOffset-1;frame>=offset;--frame) {
-                for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mBoneIdxs[bone]))) {
+                for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mBoneIdxs[bone]))) {
                     DeltaQMinRangef range;mMinRanges[bone].UnQuantize(range);
                     UMath::Vector4 change;(reinterpret_cast<DeltaQDelta*>(bin)+((frame)+2)*animation->mNumBones+bone)->UnQuantize(range,change);
                     UMath::Vector4& value=mPrevQs[bone];
                     value.x-=change.x;value.y-=change.y;value.z-=change.z;
                 }
             }
-            for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mBoneIdxs[bone]))) {
+            for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mBoneIdxs[bone]))) {
                 const int negative=offset?(reinterpret_cast<DeltaQDelta*>(bin)+((offset-1)+2)*animation->mNumBones+bone)->mW:reinterpret_cast<DeltaQPhysical*>(bin)[bone].mW;
                 RestoreDeltaQuaternionHemisphere(mPrevQs[bone],negative);
             }
         }
         mPrevKey=key;
-        for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mBoneIdxs[bone]))) {
+        for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mBoneIdxs[bone]))) {
             const UMath::Vector4& value=mPrevQs[bone];bQuaternion result={value.x,value.y,value.z,value.w};
             if(interval.interpolate) {
                 UMath::Vector4 next;
@@ -104,16 +102,16 @@ bool FnDeltaQ::EvalSQTMasked(float current,const BoneMask* mask,float* output)
                 const bQuaternion first=result,second={next.x,next.y,next.z,next.w};
                 PcInterpolateNormalizedQuaternion(&first,&second,&result,interval.fraction);
             }
-            float* target=output+animation->mBoneIdxs[bone]*12+4;
+            float* target=sqt+animation->mBoneIdxs[bone]*12+4;
             target[0]=result.x;target[1]=result.y;target[2]=result.z;target[3]=result.w;
         }
     }
     for(int bone=0;bone<animation->mNumConstBones;++bone) {
-        const int index=mConstBoneIdxs[bone];if(mask && !mask->GetBone(index)) continue;
+        const int index=mConstBoneIdxs[bone];if(boneMask && !boneMask->GetBone(index)) continue;
         UMath::Vector4 value;mConstPhysical[bone].UnQuantize(value);
-        float* target=output+index*12+4;target[0]=value.x;target[1]=value.y;target[2]=value.z;target[3]=value.w;
+        float* target=sqt+index*12+4;target[0]=value.x;target[1]=value.y;target[2]=value.z;target[3]=value.w;
     }
-    if(mask) mPrevKey=-1;
+    if(boneMask) mPrevKey=-1;
     return true;
 }
 }

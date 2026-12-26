@@ -35,7 +35,7 @@ public:
 #if defined(__GNUC__) && defined(__i386__) && !defined(_MSC_VER)
 class InputDevice : public UTL::COM::Object
 {
-    // Preserve the factory subobject at its PC location under GNU empty-base optimization.
+
     struct DeviceFactory : UTL::COM::Factory<int, InputDevice, UCrc32> {} mFactory;
 public:
     typedef DeviceFactory::Prototype Prototype;
@@ -54,7 +54,7 @@ private:
     int fDeviceIndex;
     float fControllerCurve;
 public:
-    InputDevice(int index);
+    InputDevice(int deviceIndex);
     virtual ~InputDevice();
     virtual bool IsConnected() { return false; }
     virtual bool IsWheel() { return false; }
@@ -62,15 +62,14 @@ public:
     virtual void PollDevice() = 0;
     virtual int GetNumDeviceScalar() = 0;
     virtual void StartVibration() = 0;
-    // R25: actual extra PC slot+1C; no arguments/result. Original spelling unknown.
-    // Base table8A7B50 and derived table8A7B9C prove this distinct boundary.
+
     virtual void HandleControllerErrorPC() = 0;
     virtual UTL::COM::IUnknown* GetInterfaces() { return 0; }
     virtual UTL::COM::IUnknown* GetSecondaryDevice() { return 0; }
     virtual bool DeviceHasChanged();
     virtual bool DeviceHasAnyActivity();
     virtual float* SaveCurrentState();
-    virtual void RestoreToState(float* state);
+    virtual void RestoreToState(float* currentState);
     DeviceScalar* GetDeviceScalar(int index)
     {
         return index >= 0 && index < GetNumDeviceScalar() ? fDeviceScalar + index : 0;
@@ -78,10 +77,10 @@ public:
     int GetDeviceIndex();
     int PcGetStoredControlByteSize();
     void* PcGetStoredControlData(int index);
-    // Actual native boundaries634DA0/63CD80. Bodies pending; zero credit.
+
     unsigned int PcGetStoredDeviceNameHash(int kind);
     void PcResetStoredControlBindings();
-    void SetControllerCurve(float curve) { fControllerCurve = curve; }
+    void SetControllerCurve(float value) { fControllerCurve = value; }
     float GetControllerCurve();
     void ControllerCurveApply(float& value);
     static void* operator new(unsigned int size);
@@ -91,10 +90,8 @@ protected:
     static void DeadZoneScale(float& value, float lower, float upper);
 };
 
-// R26: complete typed inline operation644A37 in ActionQueue::IO_UpdateFromDevice.
 inline int InputDevice::GetDeviceIndex() { return fDeviceIndex; }
 
-// R26: complete typed read647AF8..647AFB in InputMapping construction.
 inline UCrc32 DeviceScalar::GetDeviceScalarName() { return fName; }
 
 inline DeviceScalar::DeviceScalar()

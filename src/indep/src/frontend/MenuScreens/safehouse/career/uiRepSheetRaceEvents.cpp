@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiRepSheetRaceEvents.hpp"
 #include <new>
 #include "../../../database/FEDatabase.hpp"
@@ -9,8 +10,8 @@
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../../../../misc/Timer.hpp"
-char* GetLocalizedString(unsigned int);
-unsigned int CalcLanguageHash(const char*,GRaceParameters*);
+char* GetLocalizedString(unsigned int string_label);
+unsigned int CalcLanguageHash(const char* prefix,GRaceParameters* pRaceParams);
 extern int iCurrentViewBin;
 #pragma bss_seg(".bss$197")
 GRaceParameters* theRace;
@@ -61,12 +62,11 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-// PC 00551530. The PC version has no ToggleList branch.
 void UISafehouseRaceSheet::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     ArrayScrollerMenu::NotificationMessage(msg,obj,param1,param2);
     switch (msg) {
-    case 0x0C407210u:
+    case FE_KEY_BUTTON_PRESSED:
         if (theRace) {
             if (!bIsInGame) {
                 int port=FEngMapJoyParamToJoyport(static_cast<int>(param1));
@@ -74,26 +74,26 @@ void UISafehouseRaceSheet::NotificationMessage(unsigned int msg,FEObject* obj,un
             }
             const char* dialog=bIsInGame?"InGameDialog.fng":"";
             DialogInterface::ShowTwoButtons(GetPackageName(),dialog,dialog_alert,
-                0x70E01038u,0x417B25E4u,0xD05FC3A3u,0x34DC1BCFu,0x34DC1BCFu,
-                first_dialog_button2,0x77CF03C5u);
+                FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,dialog_message_yes,dialog_message_no,dialog_message_no,
+                first_dialog_button2,FE_TEXT_CONFIRM_LAUNCH_EVENT);
         }
         break;
-    case 0x72619778u:
-    case 0x911C0A4Bu:
-    case 0x9120409Eu:
-    case 0xB5971BF1u:
+    case FE_KEY_PAD_UP:
+    case FE_KEY_PAD_DOWN:
+    case FE_MSG_PAD_LEFT:
+    case FE_MSG_PAD_RIGHT:
         RefreshHeader();
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if (bIsInGame)
             cFEng::Get()->QueuePackageSwitch("InGameReputationOverview.fng",1,0,false);
         else
             cFEng::Get()->QueuePackageSwitch("SafeHouseReputationOverview.fng",0,0,false);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         TrackMapStreamer.UpdateAnimation();
         break;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         if (bIsInGame) {
             new ERaceSheetOff();
             GManager::Get().StartRaceFromInGame(theRace->GetEventHash());
@@ -107,46 +107,45 @@ void UISafehouseRaceSheet::NotificationMessage(unsigned int msg,FEObject* obj,un
     }
 }
 
-// PC 00547730. Native receiver is the ArrayScroller base at screen+2C.
 void UISafehouseRaceSheet::RefreshHeader()
 {
     const volatile float milesPerKilometer = 0.621504008769989f;
     ArrayScrollerMenu::RefreshHeader();
     const char* currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0x5A856A34u),"%d",GetCurrentDatumNum()+1);
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_CURRENT_ENTRY),"%d",GetCurrentDatumNum()+1);
     currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0x2D4D22C8u),"%d",GetNumDatum());
-    unsigned int hash=currentEvents?0xC948EF80u:0x6475236Du;
-    FEngSetLanguageHash(GetPackageName(),0x78008599u,hash);
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_ENTRY_TOTAL),"%d",GetNumDatum());
+    unsigned int hash=currentEvents?FE_TEXT_CURRENT:FE_TEXT_INCOMPLETE;
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_RACE_EVENT_TITLE,hash);
     currentPackageName=GetPackageName();
     unsigned int amount=FEDatabase->GetPlayerCarStable(0)->GetTotalBounty();
-    FEPrintf(currentPackageName,static_cast<int>(0xB514E2D8u),"%s %$d",GetLocalizedString(0xCE6B99B1u),amount);
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_BOUNTY_VALUE),"%s %$d",GetLocalizedString(FE_TEXT_REP_SHEET_BOUNTY_BOUNTY),amount);
     amount=FEDatabase->GetCareerSettings()->CurrentCash;
     currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0xF91A59F6u),"%s %$d",GetLocalizedString(0x073B79E0u),amount);
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_CASH_VALUE),"%s %$d",GetLocalizedString(FE_TEXT_CASH),amount);
     if (!GetCurrentDatum()) return;
     GRaceParameters* race=static_cast<RaceDatum*>(GetCurrentDatum())->race;
     currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0x0013C45Eu),"%.0f",static_cast<double>(race->GetCashValue()));
+    FEPrintf(currentPackageName,static_cast<int>(FE_KEY_CASH),"%.0f",static_cast<double>(race->GetCashValue()));
     const char* distUnits;
     float distance;
     if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) {
-        distUnits=GetLocalizedString(0x8569A26Au);
+        distUnits=GetLocalizedString(FE_KEY_HUD_KMS);
         distance=race->GetRaceLengthMeters()*0.0010000000474974513f;
     } else {
-        distUnits=GetLocalizedString(0x867DCFD9u);
+        distUnits=GetLocalizedString(FE_KEY_HUD_MILES);
         distance=race->GetRaceLengthMeters()*0.0010000000474974513f*milesPerKilometer;
     }
     currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0x0018B36Fu),"%d",race->GetNumLaps());
-    FEPrintf(GetPackageName(),static_cast<int>(0x080C9DAAu),"%$0.1f %s",static_cast<double>(distance),distUnits);
+    FEPrintf(currentPackageName,static_cast<int>(FE_KEY_LAPS),"%d",race->GetNumLaps());
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_DISTANCE),"%$0.1f %s",static_cast<double>(distance),distUnits);
     hash=CalcLanguageHash("TRACKNAME_",race);
-    FEngSetLanguageHash(GetPackageName(),0x0F2CD475u,hash);
-    hash=race->GetCopsEnabled()?0x61D1C5A5u:0x73C615A3u;
-    FEngSetLanguageHash(GetPackageName(),0x00009B21u,hash);
-    FEngSetInvisible(GetPackageName(),0x1C8FC866u);
-    FEngSetInvisible(GetPackageName(),0x7AF67920u);
-    FEngSetInvisible(GetPackageName(),0xBBF970CDu);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TRACKNAME,hash);
+    hash=race->GetCopsEnabled()?FE_KEY_COMMON_MAXIMUM:FE_KEY_COMMON_MINIMUM;
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_COP,hash);
+    FEngSetInvisible(GetPackageName(),FE_REP_SHEET_RACE_PRIMARY);
+    FEngSetInvisible(GetPackageName(),FE_REP_SHEET_RACE_SECONDARY);
+    FEngSetInvisible(GetPackageName(),FE_KEY_EVENT_ID);
     GRaceSaveInfo* info=GRaceDatabase::Get().GetScoreInfo(race->GetEventHash());
     if (race->GetRaceType()==static_cast<GRace::Type>(0) ||
         race->GetRaceType()==static_cast<GRace::Type>(1) ||
@@ -155,45 +154,45 @@ void UISafehouseRaceSheet::RefreshHeader()
         race->GetRaceType()==static_cast<GRace::Type>(4)) {
         if (info->mHighScores.mBestTime==0.0f) {
             currentPackageName=GetPackageName();
-            FEPrintf(currentPackageName,static_cast<int>(0x8FD41BB4u),GetLocalizedString(0x472AA00Au));
+            FEPrintf(currentPackageName,static_cast<int>(FE_KEY_ENGAGE_EVENT_VALUE),GetLocalizedString(FE_TEXT_CAPTION));
         } else {
             Timer t(info->mHighScores.mBestTime);
-            char buf[64];
-            t.PrintToString(buf,0);
-            FEPrintf(GetPackageName(),static_cast<int>(0x8FD41BB4u),"%s",buf);
+            char headerText[64];
+            t.PrintToString(headerText,0);
+            FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_ENGAGE_EVENT_VALUE),"%s",headerText);
         }
     } else {
         currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0x8FD41BB4u),"%s",GetLocalizedString(0x472AA00Au));
+        FEPrintf(currentPackageName,static_cast<int>(FE_KEY_ENGAGE_EVENT_VALUE),"%s",GetLocalizedString(FE_TEXT_CAPTION));
     }
     float avg_speed,top_speed;
     if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) {
-        distUnits=GetLocalizedString(0x8569A25Fu);
+        distUnits=GetLocalizedString(FE_KEY_HUD_KMH);
         avg_speed=static_cast<float>(info->mAverageSpeed)*3.5999999046325684f;
         top_speed=static_cast<float>(info->mTopSpeed)*3.5999999046325684f;
     } else {
-        distUnits=GetLocalizedString(0x8569AB44u);
+        distUnits=GetLocalizedString(FE_KEY_HUD_MPH);
         avg_speed=static_cast<float>(info->mAverageSpeed)*2.236989974975586f;
         top_speed=static_cast<float>(info->mTopSpeed)*2.236989974975586f;
     }
-    FEPrintf(GetPackageName(),static_cast<int>(0xEBD7F926u),"%$0.2f %s",static_cast<double>(avg_speed),distUnits);
-    FEPrintf(GetPackageName(),static_cast<int>(0xDE9145FBu),"%$0.2f %s",static_cast<double>(top_speed),distUnits);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_REP_SHEET_RACE_DISTANCE),"%$0.2f %s",static_cast<double>(avg_speed),distUnits);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_ENGAGE_TOP_SPEED),"%$0.2f %s",static_cast<double>(top_speed),distUnits);
     currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0x763F4B5Bu),"%$0.0f",static_cast<double>(race->GetCashValue()));
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_RACE_REWARD),"%$0.0f",static_cast<double>(race->GetCashValue()));
     currentPackageName=GetPackageName();
     hash=static_cast<unsigned int>(race->GetRaceType());
     hash=FEDatabase->GetRaceIconHash(static_cast<GRace::Type>(hash));
-    FEngSetTextureHash(currentPackageName,0xF97EC5D5u,hash);
+    FEngSetTextureHash(currentPackageName,FE_REP_SHEET_BOUNTY_ICON,hash);
     for (int i=0;i<GetNumSlots();++i) {
         RaceDatum* datum=static_cast<RaceDatum*>(GetDatumAt(GetStartDatumNum()+i));
         unsigned int check_hash=FEngHashString("MEDAL_THUMB_%d",i+1);
         FEngSetInvisible(GetPackageName(),check_hash);
         if (datum && datum->IsLocked()) {
             FEngSetVisible(GetPackageName(),check_hash);
-            FEngSetTextureHash(GetPackageName(),check_hash,0x0018ED48u);
+            FEngSetTextureHash(GetPackageName(),check_hash,FE_KEY_LOCK);
         } else if (datum && datum->IsChecked()) {
             FEngSetVisible(GetPackageName(),check_hash);
-            FEngSetTextureHash(GetPackageName(),check_hash,0x028FEADDu);
+            FEngSetTextureHash(GetPackageName(),check_hash,FE_KEY_CHECK);
         }
     }
     int currentNum=GetCurrentDatumNum();
@@ -203,7 +202,6 @@ void UISafehouseRaceSheet::RefreshHeader()
     }
 }
 
-// PC 0055A760. Full native screen444 and embedded map-streamer208.
 UISafehouseRaceSheet::UISafehouseRaceSheet(ScreenConstructorData* sd)
 : ArrayScrollerMenu(sd,3,3,true)
 {
@@ -223,12 +221,11 @@ UISafehouseRaceSheet::UISafehouseRaceSheet(ScreenConstructorData* sd)
     currentPackageName=GetPackageName();
     lookupHash=FEngHashString("TRACK_MAP");
     TrackMap=static_cast<FEMultiImage*>(FEngLookupObject(currentPackageName,lookupHash));
-    if (bIsInGame) FEngSetLanguageHash(GetPackageName(),0xBDE82FCCu,0x2F32A021u);
-    else FEngSetLanguageHash(GetPackageName(),0xBDE82FCCu,0x84E4A54Cu);
+    if (bIsInGame) FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_BOUNTY_TITLE,FE_TEXT_RACE_EVENTS_UPPER);
+    else FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_BOUNTY_TITLE,FE_TEXT_RACE_EVENTS);
     Setup();
 }
 
-// PC 00547E30. The current-bin and all-bin paths have different database-read order.
 void UISafehouseRaceSheet::Setup()
 {
     ClearData();
@@ -256,14 +253,13 @@ void UISafehouseRaceSheet::Setup()
             }
         }
     }
-    SetDescLabel(0x9BA78BA2u);
+    SetDescLabel(FE_REP_SHEET_RACE_DESCRIPTION);
     if (GetCurrentDatum())
         TrackMapStreamer.Init(static_cast<RaceDatum*>(GetCurrentDatum())->race,TrackMap,0,0);
     SetInitialPosition(0);
     RefreshHeader();
 }
 
-// PC 0051F120. Native allocation precedes the second and third race-type calls.
 bool UISafehouseRaceSheet::AddRace(GRaceParameters* race)
 {
     GRace::Type raceType=race->GetRaceType();
@@ -278,7 +274,7 @@ bool UISafehouseRaceSheet::AddRace(GRaceParameters* race)
 
 void RaceDatum::NotificationMessage(unsigned int msg,FEObject* pObj ,unsigned int param1 ,unsigned int param2 )
 {
-    if (msg==0x0C407210u && !IsLocked()) theRace=race;
+    if (msg==FE_KEY_BUTTON_PRESSED && !IsLocked()) theRace=race;
 }
 
 UISafehouseRaceSheet::~UISafehouseRaceSheet()
@@ -286,10 +282,9 @@ UISafehouseRaceSheet::~UISafehouseRaceSheet()
 
 }
 
-
 eMenuSoundTriggers UISafehouseRaceSheet::NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe)
 {
     eMenuSoundTriggers result=ArrayScrollerMenu::NotifySoundMessage(msg,maybe);
-    if(msg==0x7B6B89D7u && !theRace) result=static_cast<eMenuSoundTriggers>(7);
+    if(msg==FE_SOUND_ACCEPT && !theRace) result=static_cast<eMenuSoundTriggers>(7);
     return result;
 }

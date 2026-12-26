@@ -1,7 +1,6 @@
 #include <new>
 #include <string.h>
 
-// PC 005CBD90..005CBEB6 | PS2 EncryptDecrypt__FPCciPcT0
 void EncryptDecrypt(const char* inBuf, int inLen, char* outBuf, const char* smallKey)
 {
     const unsigned int primes[12] = {

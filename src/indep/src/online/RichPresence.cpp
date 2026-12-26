@@ -1,6 +1,5 @@
 #include "RichPresence.hpp"
-extern "C" char* SocketInAddrGetText(unsigned int);
-
+extern "C" char* SocketInAddrGetText(unsigned int address);
 
 void RichPresence::UpdatePresence()
 {
@@ -8,7 +7,6 @@ void RichPresence::UpdatePresence()
     const RichPresenceMsg message=mCurrentRichPresence;
     BuddyCore::instance()->SetPresence(message,buddyState);
 }
-
 
 void RichPresence::Init()
 {
@@ -18,7 +16,6 @@ void RichPresence::Init()
     UpdatePresence();
 }
 
-
 void RichPresence::SetEventHash(unsigned int eventHash)
 {
     if(mCurrentRichPresence.eventHash!=eventHash) {
@@ -26,7 +23,6 @@ void RichPresence::SetEventHash(unsigned int eventHash)
         UpdatePresence();
     }
 }
-
 
 void RichPresence::SetSession(const char* session)
 {
@@ -36,7 +32,6 @@ void RichPresence::SetSession(const char* session)
     }
 }
 
-
 void RichPresence::SetPassword(const char* password)
 {
     if(bStrCmp(mCurrentRichPresence.password,password)) {
@@ -45,27 +40,12 @@ void RichPresence::SetPassword(const char* password)
     }
 }
 
-
 void RichPresence::SetBuddyState(HLBStatE buddyState)
 {
     mBuddyState=buddyState;
     UpdatePresence();
 }
 
-
-// Definition compiled in pc/src/OnlineAliasDefinitions.cpp with its isolated alias mode.
-
-
-
-// Definition compiled in pc/src/OnlineAliasDefinitions.cpp with its isolated alias mode.
-
-
-
-// Definition compiled in pc/src/OnlineAliasDefinitions.cpp with its isolated alias mode.
-
-
-// Complete native singleton793910..79393F has a116-byte BSS value and an
-// empty destructor registered with atexit. These lifetimes add0 authored effects.
 RichPresence::RichPresence() {}
 RichPresence::~RichPresence() {}
 RichPresence* RichPresence::Instance() { static RichPresence the;return &the; }

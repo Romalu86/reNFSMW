@@ -5,7 +5,6 @@
 
 static const float MIN_StateSustainTime[7] = {1.0f,1.0f,1.0f,1.0f,0.5f,0.5f,0.5f};
 
-
 SndAITrigger::SndAITrigger()
 {
     m_fThreshold = 0.0f;
@@ -19,20 +18,17 @@ SndAITrigger::SndAITrigger()
     fSign = 1.0f;
 }
 
-
 SndAITrigger::~SndAITrigger()
 {
 
 }
 
-
-void SndAITrigger::Initialize(int averageSize)
+void SndAITrigger::Initialize(int AvgSize)
 {
-    AvgMonitor.Init(averageSize);
+    AvgMonitor.Init(AvgSize);
     AvgMonitor.Reset(0.0f);
     CurSustain = t_fSustain;
 }
-
 
 void SndAITrigger::BeginTrigger()
 {
@@ -41,7 +37,6 @@ void SndAITrigger::BeginTrigger()
     CurTriggerLength = length;
 }
 
-
 void SndAITrigger::EndTrigger()
 {
     float sustain = t_fSustain;
@@ -49,10 +44,9 @@ void SndAITrigger::EndTrigger()
     CurSustain = sustain;
 }
 
-
-void SndAITrigger::Update(float value, float time)
+void SndAITrigger::Update(float UpdateVal, float time)
 {
-    AvgMonitor.Record(value);
+    AvgMonitor.Record(UpdateVal);
     AvgMonitor.Recalculate();
     CurValue = AvgMonitor.GetValue();
     if (!bTrigger) {
@@ -76,7 +70,6 @@ void SndAITrigger::Update(float value, float time)
     }
 }
 
-
 SndAIStateManager::SndAIStateManager()
 {
     bTransition = false;
@@ -86,12 +79,10 @@ SndAIStateManager::SndAIStateManager()
     m_pPhysicsCTL = 0;
 }
 
-
 SndAIStateManager::~SndAIStateManager()
 {
 
 }
-
 
 void SndAIStateManager::Initialize(SFXCTL_Physics* control)
 {
@@ -128,27 +119,24 @@ void SndAIStateManager::Initialize(SFXCTL_Physics* control)
     ThrottleMonitor.Initialize(2);
 }
 
-
-void SndAIStateManager::SwitchState(SND_AI_STATE state)
+void SndAIStateManager::SwitchState(SND_AI_STATE NewState)
 {
     SND_AI_STATE previous = CurState;
     m_tLastSwitch = SndBase::m_fRunningTime;
     PrevState = previous;
-    CurState = state;
+    CurState = NewState;
     bTransition = true;
 }
 
-
-void SndAIStateManager::GeneratePotentialStates(bool* states)
+void SndAIStateManager::GeneratePotentialStates(bool* ArrayList)
 {
-    states[SND_AI_STATE_PRERACE] = false;
-    states[SND_AI_STATE_IDLE] = m_pPhysicsCTL->GetPhysCar()->GetVelocityMagnitudeMPH() < 5.0f;
-    states[SND_AI_STATE_ACCEL] = AccelMonitor.IsTriggering();
-    states[SND_AI_STATE_DECEL] = DeccelMonitor.IsTriggering();
-    states[SND_AI_STATE_CORNER_LEFT] = DeccelMonitor.IsTriggering() && SteeringMonitorLeft.IsTriggering();
-    states[SND_AI_STATE_CORNER_RIGHT] = DeccelMonitor.IsTriggering() && SteeringMonitorRight.IsTriggering();
+    ArrayList[SND_AI_STATE_PRERACE] = false;
+    ArrayList[SND_AI_STATE_IDLE] = m_pPhysicsCTL->GetPhysCar()->GetVelocityMagnitudeMPH() < 5.0f;
+    ArrayList[SND_AI_STATE_ACCEL] = AccelMonitor.IsTriggering();
+    ArrayList[SND_AI_STATE_DECEL] = DeccelMonitor.IsTriggering();
+    ArrayList[SND_AI_STATE_CORNER_LEFT] = DeccelMonitor.IsTriggering() && SteeringMonitorLeft.IsTriggering();
+    ArrayList[SND_AI_STATE_CORNER_RIGHT] = DeccelMonitor.IsTriggering() && SteeringMonitorRight.IsTriggering();
 }
-
 
 void SndAIStateManager::UpdateState(float time )
 {
@@ -188,7 +176,6 @@ void SndAIStateManager::UpdateState(float time )
         break;
     }
 }
-
 
 void SndAIStateManager::Update(float time)
 {

@@ -1,4 +1,3 @@
-"""Arrange complete COFF archive members for the x86 linker."""
 import re, struct
 
 def archive_entries(raw):
@@ -20,7 +19,6 @@ def archive_entries(raw):
     return entries
 
 def rebuild_archive(raw,replacements):
-    """Preserve both complete linker directories; only their offsets change."""
     entries=archive_entries(raw);used=set();newpos={};p=8
     for e in entries:
         key=e['name'].lower();body=replacements.get(key,e['body'])if e['name']not in('/','//')else e['body']
@@ -55,7 +53,7 @@ def rebuild_archive(raw,replacements):
         result+=header+body
         if len(body)%2:result+=b'\n'
     result=bytes(result)
-    # Check logical symbol directory identity, not just member byte counts.
+
     after=archive_entries(result)
     if [e['name']for e in entries]!=[e['name']for e in after]:raise ValueError('Archive member order changed')
     old_order={e['pos']:i for i,e in enumerate(entries)};new_order={e['pos']:i for i,e in enumerate(after)}
@@ -68,8 +66,7 @@ def rebuild_archive(raw,replacements):
     return result
 
 def tagged(raw, labels):
-    # Standard x86 COFF, no optional header. Restrict changes to complete
-    # compiler-generated contribution names. Do not edit long-name tables.
+
     machine, count, _, symbols, symbol_count, opt, _ = struct.unpack_from('<HHIIIHH', raw)
     if machine!=0x14c or opt or symbols<20+40*count:
         raise ValueError('Expected an i386 COFF input')
@@ -81,7 +78,7 @@ def tagged(raw, labels):
         start=20+(index-1)*40
         name=raw[start:start+8].rstrip(b'\0').decode('ascii')
         if name.startswith('/') and name[1:].isdigit():
-            # The compiler can put long data group names in the COFF string table.
+
             offset=symbols+18*symbol_count+int(name[1:])
             if not symbols+18*symbol_count+4<=offset<len(raw):
                 raise ValueError('Bad long section name')
@@ -111,7 +108,6 @@ def tagged(raw, labels):
     return bytes(result)
 
 def guid_order(original):
-    """Only reorder the immutable public DirectX identifier records in a copy."""
     data=bytearray(original)
     if original[:8]!=b'!<arch>\n':raise ValueError('Not a COFF library')
     p=8;count=0

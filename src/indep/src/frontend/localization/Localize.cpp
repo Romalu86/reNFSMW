@@ -1,3 +1,8 @@
+#include "../../Identifiers/InterfaceValues.hpp"
+#include "../../Identifiers/TextEncoding.hpp"
+#include "../../Identifiers/MemoryFlags.hpp"
+#include "../../Identifiers/MenuFlags.hpp"
+#include "../../Identifiers/Menus.hpp"
 #include <cstdint>
 #include "../../../bware/inc/bChunk.hpp"
 #include "../../../bware/inc/bware.hpp"
@@ -14,32 +19,32 @@
 
 int DisableWideStringHistogram=0;
 
-bool ConvertUTF8ToUCS2(unsigned short* destination,int capacity,const unsigned char* source)
+bool ConvertUTF8ToUCS2(unsigned short* ucs2_data,int ucs2_data_len,const unsigned char* utf8_data)
 {
-    const int bytes=static_cast<int>(std::strlen(reinterpret_cast<const char*>(source)));
-    int input=0,output=0;
+    const int utf8_data_len=static_cast<int>(std::strlen(reinterpret_cast<const char*>(utf8_data)));
+    int utf8_data_pos=0,ucs2_data_pos=0;
     bool invalid=false;
-    while(input<bytes && output<capacity)
+    while(utf8_data_pos<utf8_data_len && ucs2_data_pos<ucs2_data_len)
     {
-        const unsigned int first=source[input++];
-        unsigned int value=first;
-        if(first>=0x80)
+        const unsigned int first=utf8_data[utf8_data_pos++];
+        unsigned int wdata=first;
+        if(first>=UTF8_SINGLE_BYTE_LIMIT)
         {
-            if((first&0xE0)==0xC0 && input<bytes && (source[input]&0xC0)==0x80)
-                value=((first&0x1F)<<6)+(source[input++]&0x3F);
-            else if((first&0xF0)==0xE0 && input+1<bytes &&
-                (source[input]&0xC0)==0x80 && (source[input+1]&0xC0)==0x80)
+            if((first&UTF8_TWO_BYTE_PREFIX_MASK)==UTF8_TWO_BYTE_PREFIX && utf8_data_pos<utf8_data_len && (utf8_data[utf8_data_pos]&UTF8_CONTINUATION_PREFIX_MASK)==UTF8_CONTINUATION_PREFIX)
+                wdata=((first&UTF8_TWO_BYTE_PAYLOAD_MASK)<<6)+(utf8_data[utf8_data_pos++]&UTF8_CONTINUATION_PAYLOAD_MASK);
+            else if((first&UTF8_THREE_BYTE_PREFIX_MASK)==UTF8_THREE_BYTE_PREFIX && utf8_data_pos+1<utf8_data_len &&
+                (utf8_data[utf8_data_pos]&UTF8_CONTINUATION_PREFIX_MASK)==UTF8_CONTINUATION_PREFIX && (utf8_data[utf8_data_pos+1]&UTF8_CONTINUATION_PREFIX_MASK)==UTF8_CONTINUATION_PREFIX)
             {
-                value=(((first<<6)+(source[input]&0x3F))<<6)+(source[input+1]&0x3F);
-                input+=2;
-                value&=0xFFFF;
-                if(value>=0xFF80) value&=0xFF;
+                wdata=(((first<<6)+(utf8_data[utf8_data_pos]&UTF8_CONTINUATION_PAYLOAD_MASK))<<6)+(utf8_data[utf8_data_pos+1]&UTF8_CONTINUATION_PAYLOAD_MASK);
+                utf8_data_pos+=2;
+                wdata&=0xFFFF;
+                if(wdata>=FE_SIGN_EXTENDED_BYTE_MIN) wdata&=0xFF;
             }
             else invalid=true;
         }
-        destination[output++]=static_cast<unsigned short>(value);
+        ucs2_data[ucs2_data_pos++]=static_cast<unsigned short>(wdata);
     }
-    destination[output]=0;
+    ucs2_data[ucs2_data_pos]=0;
     if (!(!invalid)) return false;
     return true;
 }
@@ -77,14 +82,14 @@ class WideCharHistogram
 {
 public:
     WideCharHistogram();void PlatEndianSwap();
-    bool PackString(char*,int,const unsigned short*);bool UnpackString(unsigned short*,int,const char*);
-    void AddEntry(unsigned short);
+    bool PackString(char* text,int string_size,const unsigned short* wide_string);bool UnpackString(unsigned short* wide_string,int wide_string_size,const char* text);
+    void AddEntry(unsigned short wide_char);
 protected: int NumEntries;unsigned short EntryTable[3072];
 };
 FontNameInfo EuropeanFontNameInfo = {
-    { 0x545570C6u, 0xA87927BEu, 0x5B9D84DBu, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u },
-    { 0x01424892u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u },
-    { 0xAB6215C1u, 0x0920075Cu, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u },
+    { FE_KEY_EUROPEAN_BODY_FONT, FE_KEY_EUROPEAN_CAPTION_FONT, FE_KEY_EUROPEAN_TITLE_FONT, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE },
+    { FE_KEY_EUROPEAN_ALTERNATE_FONT, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE },
+    { FE_KEY_EUROPEAN_PRIMARY_FONT, FE_KEY_EUROPEAN_SECONDARY_FONT, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE, FE_NO_FONT_RESOURCE },
     0, 0, 0
 };
 bPrintfLocaleInfo EnglishLocaleInfo = { 46, 44, 3 };
@@ -125,10 +130,10 @@ WideCharHistogram* pWideCharHistogram;
 #pragma bss_seg(MW_ZERO_SECTION)
 struct FontSizeInfo { unsigned int Hash; int Size; };
 FontSizeInfo FontSizeInfoTable[11] = {
-    {0x545570C6u,0}, {0x0920075Cu,0x40000}, {0x5B9D84DBu,0x10000},
-    {0x9583AA1Au,0x100000}, {0xA87927BEu,0x10000}, {0xAB6215C1u,0x10000},
-    {0xBBBA71C2u,0x4000}, {0xDCA5485Au,0x40000}, {0x833A8678u,0x80000},
-    {0xF88A75F9u,0x40000}, {0x71C777D7u,0x80000}
+    {FE_KEY_EUROPEAN_BODY_FONT,0}, {FE_KEY_EUROPEAN_SECONDARY_FONT,FE_SMALL_FONT_BYTES}, {FE_KEY_EUROPEAN_TITLE_FONT,FE_EUROPEAN_TEXT_FONT_BYTES},
+    {FE_KEY_PRIMARY_REPLACEMENT_FONT,FE_PRIMARY_REPLACEMENT_FONT_BYTES}, {FE_KEY_EUROPEAN_CAPTION_FONT,FE_EUROPEAN_TEXT_FONT_BYTES}, {FE_KEY_EUROPEAN_PRIMARY_FONT,FE_EUROPEAN_TEXT_FONT_BYTES},
+    {FE_KEY_EUROPEAN_FONT_RESOURCE,FE_EUROPEAN_FONT_RESOURCE_BYTES}, {FE_KEY_PRIMARY_SMALL_FONT,FE_SMALL_FONT_BYTES}, {FE_KEY_PRIMARY_LARGE_FONT,FE_LARGE_FONT_BYTES},
+    {FE_KEY_ALTERNATE_SMALL_FONT,FE_SMALL_FONT_BYTES}, {FE_KEY_ALTERNATE_LARGE_FONT,FE_LARGE_FONT_BYTES}
 };
 int LanguageMemoryPoolNumber = -1;
 void* pLanguageMemoryPoolMemory = 0;
@@ -138,7 +143,6 @@ ResourceFile* pLanguageResourceFile = 0;
 eLanguages ExcludeCycleLanguages[1] = {eLANGUAGE_JAPANESE};
 #pragma data_seg(pop)
 
-// PC 0056B7B0 | PS2 GetLanguageInfo__F10eLanguages
 LanguageInfo* GetLanguageInfo(eLanguages language)
 {
     for (int i = 0; i < 10; ++i)
@@ -165,7 +169,7 @@ void InitLocalization()
         if (font_size >= 0) total_font_size += font_size;
         ++n;
     }
-    LanguageMemoryPoolSize = (total_font_size + 0x37FC8) & ~63;
+    LanguageMemoryPoolSize = (total_font_size + LANGUAGE_POOL_BASE_BYTES) & ~63;
     if (LanguageMemoryPoolNumber != 0)
     {
         LanguageMemoryPoolNumber = bGetFreeMemoryPoolNum();
@@ -217,8 +221,8 @@ void LoadLanguageResources(bool load_global, bool load_frontend, bool load_ingam
             pLanguageResourceFile = CreateResourceFile(info->Filename,RESOURCE_FILE_LANGUAGE,0,0,0);
             int pool = 0;
             int file_size = bFileSize(info->Filename);
-            if (bLargestMalloc(LanguageMemoryPoolNumber) >= file_size + 0x80) pool = LanguageMemoryPoolNumber;
-            pLanguageResourceFile->SetAllocationParams((pool & 15) | 0x2000,info->Filename);
+            if (bLargestMalloc(LanguageMemoryPoolNumber) >= file_size + LANGUAGE_POOL_FILE_RESERVE_BYTES) pool = LanguageMemoryPoolNumber;
+            pLanguageResourceFile->SetAllocationParams((pool & 15) | B_MEMORY_ALIGN_128,info->Filename);
             pLanguageResourceFile->BeginLoading(0,0);
             if (blocking) WaitForResourceLoadingComplete();
         }
@@ -287,23 +291,20 @@ void LanguageChangerCallback(int dir)
     }
 }
 
-// PC 0056B7E0 | PS2 GetLanguageName__F10eLanguages
 char* GetLanguageName(eLanguages language)
 {
     LanguageInfo* info = GetLanguageInfo(language);
     return info ? info->Name : const_cast<char*>("UNKNOWN");
 }
 
-// PC 0056BB20 | PS2 GetCurrentLanguage__Fv
 eLanguages GetCurrentLanguage()
 { return CurrentLanguage; }
 
-// PC 0056BB30 | PS2 WideToCharString__FPcUiPCs
-void WideToCharString(char* destination, unsigned int capacity, const short* source)
+void WideToCharString(char* destination, unsigned int destlen, const short* source)
 {
     if (!destination || !source) return;
     unsigned int count = 0;
-    while (*source && count < capacity - 1)
+    while (*source && count < destlen - 1)
     {
         if (*source >= 0 && *source <= 0xFF)
         {
@@ -315,20 +316,17 @@ void WideToCharString(char* destination, unsigned int capacity, const short* sou
     *destination = 0;
 }
 
-// PC 0057E860 | PS2 PackedStringToWideString__FPUsiPCc
-void PackedStringToWideString(unsigned short* destination, int capacity, const char* source)
+void PackedStringToWideString(unsigned short* wide_string, int wide_string_buffer_size, const char* packed_string)
 {
-    if (!pWideCharHistogram) bStrCpy(destination, source);
-    else pWideCharHistogram->UnpackString(destination, capacity, source);
+    if (!pWideCharHistogram) bStrCpy(wide_string, packed_string);
+    else pWideCharHistogram->UnpackString(wide_string, wide_string_buffer_size, packed_string);
 }
 
-// PC 0057E8A0 | PS2 WideStringToPackedString__FPciPCUs
-void WideStringToPackedString(char* destination, int capacity, const unsigned short* source)
+void WideStringToPackedString(char* packed_string, int packed_string_buffer_size, const unsigned short* wide_string)
 {
-    pWideCharHistogram->PackString(destination, capacity, source);
+    pWideCharHistogram->PackString(packed_string, packed_string_buffer_size, wide_string);
 }
 
-// PC 0057E8C0 | PS2 __as__12FEWideStringPCc
 FEWideString& FEWideString::operator=(const char* source)
 {
     short wide[1024];
@@ -337,8 +335,7 @@ FEWideString& FEWideString::operator=(const char* source)
     return *this;
 }
 
-// PC 0056BB80 | PS2 SearchForString__FUi
-static const unsigned char* SearchForString(unsigned int hash)
+static const unsigned char* SearchForString(unsigned int string_label)
 {
     if (!RecordTable) return 0;
     unsigned int top = 0;
@@ -347,55 +344,49 @@ static const unsigned char* SearchForString(unsigned int hash)
     for (;;)
     {
         unsigned int value = RecordTable[middle].Hash;
-        if (value == hash) return RecordTable[middle].PackedString;
+        if (value == string_label) return RecordTable[middle].PackedString;
         if (bottom - top <= 2)
         {
-            if (RecordTable[top].Hash == hash) return RecordTable[top].PackedString;
-            if (value == hash) return RecordTable[middle].PackedString;
-            if (RecordTable[bottom].Hash == hash) return RecordTable[bottom].PackedString;
+            if (RecordTable[top].Hash == string_label) return RecordTable[top].PackedString;
+            if (value == string_label) return RecordTable[middle].PackedString;
+            if (RecordTable[bottom].Hash == string_label) return RecordTable[bottom].PackedString;
         }
         if (middle == top) return 0;
-        if (value > hash) bottom = middle;
-        if (value < hash) top = middle;
+        if (value > string_label) bottom = middle;
+        if (value < string_label) top = middle;
         middle = (bottom + top) >> 1;
     }
 }
 
-// PC 0056BC00 | PS2 DoesStringExist__FUi
-bool DoesStringExist(unsigned int hash)
-{ if (SearchForString(hash)) return true; return false; }
+bool DoesStringExist(unsigned int label)
+{ if (SearchForString(label)) return true; return false; }
 
-// PC 0056BC10 | PS2 GetLocalizedString__FUi
-char* GetLocalizedString(unsigned int hash)
+char* GetLocalizedString(unsigned int string_label)
 {
-    const unsigned char* result = SearchForString(hash);
-    if (!result) result = SearchForString(0x9BB9CCC3u);
+    const unsigned char* result = SearchForString(string_label);
+    if (!result) result = SearchForString(FE_TEXT_FENG_DEFAULT_STRING_ERROR);
     return reinterpret_cast<char*>(const_cast<unsigned char*>(result));
 }
 
-// PC 0056BC30 | PS2 GetLocalizedString__FPcUiUi
-void GetLocalizedString(char* destination, unsigned int capacity, unsigned int hash)
+void GetLocalizedString(char* buffer, unsigned int bufsize, unsigned int string_label)
 {
-    bStrNCpy(destination, GetLocalizedString(hash), static_cast<int>(capacity));
+    bStrNCpy(buffer, GetLocalizedString(string_label), static_cast<int>(bufsize));
 }
 
-// PC 0056BC60 | PS2 GetTranslatedString__Fi
-char* GetTranslatedString(int hash)
-{ return GetLocalizedString(static_cast<unsigned int>(hash)); }
+char* GetTranslatedString(int label_hash)
+{ return GetLocalizedString(static_cast<unsigned int>(label_hash)); }
 
-// PC 0057E920 | PS2 GetLocalizedWideString__FPsiUi
-bool GetLocalizedWideString(short* destination, int capacity, unsigned int hash)
+bool GetLocalizedWideString(short* wide_string, int wide_string_buffer_size, unsigned int string_label)
 {
-    const unsigned char* result = SearchForString(hash);
+    const unsigned char* result = SearchForString(string_label);
     if (!result) return false;
-    PackedStringToWideString(reinterpret_cast<unsigned short*>(destination), capacity, reinterpret_cast<const char*>(result));
+    PackedStringToWideString(reinterpret_cast<unsigned short*>(wide_string), wide_string_buffer_size, reinterpret_cast<const char*>(result));
     return true;
 }
 
-// PC 0057E960 | PS2 LoaderLanguage__FP6bChunk
 int LoaderLanguage(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x39000u) {
+    if (chunk->GetID() == FE_KEY_LANGUAGE_CHUNK) {
         LanguageChunkHeader* header = reinterpret_cast<LanguageChunkHeader*>(chunk->GetData());
         NumStringRecords = static_cast<unsigned int>(header->NumStringRecords);
         pWideCharHistogram = reinterpret_cast<WideCharHistogram*>(reinterpret_cast<char*>(header) + header->HistogramTablePos);
@@ -408,10 +399,9 @@ int LoaderLanguage(bChunk* chunk)
     return 0;
 }
 
-// PC 0056BD10 | PS2 UnloaderLanguage__FP6bChunk
 int UnloaderLanguage(bChunk* chunk)
 {
-    if (chunk->GetID() != 0x39000u) return 0;
+    if (chunk->GetID() != FE_KEY_LANGUAGE_CHUNK) return 0;
     NumStringRecords = 0;
     PackedStringTable = 0;
     RecordTable = 0;
@@ -425,7 +415,6 @@ void LoadCurrentLanguage()
 
 #include "../MenuScreens/Common/feDialogBox.hpp"
 
-// PC 005985C0 | PS2 ShowMessage__15DialogInterfacePCcT112eDialogTitleUie
 int DialogInterface::ShowMessage(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int message_hash,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,message_hash);
@@ -434,7 +423,6 @@ int DialogInterface::ShowMessage(const char* from_pkg,const char* dlg_pkg,eDialo
     va_end(arg_list); return handle;
 }
 
-// PC 00598700 | PS2 ShowOk__15DialogInterfacePCcT112eDialogTitleUie
 int DialogInterface::ShowOk(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int message_hash,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,message_hash);
@@ -443,7 +431,6 @@ int DialogInterface::ShowOk(const char* from_pkg,const char* dlg_pkg,eDialogTitl
     va_end(arg_list); return handle;
 }
 
-// PC 00598850 | PS2 ShowOkCancel__15DialogInterfacePCcT112eDialogTitleUie
 int DialogInterface::ShowOkCancel(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int message_hash,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,message_hash);
@@ -452,7 +439,6 @@ int DialogInterface::ShowOkCancel(const char* from_pkg,const char* dlg_pkg,eDial
     va_end(arg_list); return handle;
 }
 
-// PC 005989B0 | PS2 ShowOneButton__15DialogInterfacePCcT112eDialogTitleUiUiUiUie
 int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int cancel_message,unsigned int blurb_fmt,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,blurb_fmt);
@@ -461,7 +447,6 @@ int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDia
     va_end(arg_list); return handle;
 }
 
-// PC 00598A60 | PS2 ShowOneButton__15DialogInterfacePCcT112eDialogTitleUiUiUie
 int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int blurb_fmt,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,blurb_fmt);
@@ -470,7 +455,6 @@ int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDia
     va_end(arg_list); return handle;
 }
 
-// PC 00598C00 | PS2 ShowTwoButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUiUi19eDialogFirstButtonsUie
 int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,unsigned int cancel_message,eDialogFirstButtons first_button,unsigned int blurb_fmt,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,blurb_fmt);
@@ -479,7 +463,6 @@ int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDi
     va_end(arg_list); return handle;
 }
 
-// PC 00598DD0 | PS2 ShowTwoButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUi19eDialogFirstButtonsUie
 int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,eDialogFirstButtons first_button,unsigned int blurb_fmt,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,blurb_fmt);
@@ -488,7 +471,6 @@ int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDi
     va_end(arg_list); return handle;
 }
 
-// PC 00598FA0 | PS2 ShowThreeButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUiUiUiUi19eDialogFirstButtonsUie
 int DialogInterface::ShowThreeButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button3_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,unsigned int button3_pressed_message,unsigned int cancel_message,eDialogFirstButtons first_button,unsigned int blurb_fmt,...)
 {
     char fmt[512]; GetLocalizedString(fmt,512,blurb_fmt);
@@ -497,14 +479,13 @@ int DialogInterface::ShowThreeButtons(const char* from_pkg,const char* dlg_pkg,e
     va_end(arg_list); return handle;
 }
 
-
 void CareerSettings::Default()
 {
     CurrentCar=0;SpecialFlags=0;CurrentBin=16;AdaptiveDifficulty=0;CurrentCash=0;
     for(int i=0;i<150;++i)
     {
         SMSMessages[i].SetHandle(static_cast<unsigned short>(i));
-        if(!DoesStringExist(SMSMessages[i].GetMsgHash())) SMSMessages[i].SetHandle(0xFF);
+        if(!DoesStringExist(SMSMessages[i].GetMsgHash())) SMSMessages[i].SetHandle(FE_RECORD_INVALID_HANDLE);
         SMSMessages[i].Flags=0;
     }
     smsSortOrder_=0;
@@ -527,9 +508,9 @@ void OnlineHUDSupport::Update(IPlayer* player)
         static_cast<float>(seconds)*4000.0f+0.5f)));
     char timeText[32];
     countdown.PrintToString(timeText,0);
-    bSPrintf(message,"%s!\n%s",GetLocalizedString(0x862A0519u),timeText);
+    bSPrintf(message,"%s!\n%s",GetLocalizedString(FE_KEY_HUD_HURRY),timeText);
     if (seconds>10.0f)
-        mIGenericMessage->RequestGenericMessage(message,true,0x821E6378u,0,0,GenericMessage_Priority_3);
+        mIGenericMessage->RequestGenericMessage(message,true,FE_KEY_TIME_EXTENSION_START,0,0,GenericMessage_Priority_3);
     else
-        mIGenericMessage->RequestGenericMessage(message,true,0x4F79CBA2u,0,0,GenericMessage_Priority_3);
+        mIGenericMessage->RequestGenericMessage(message,true,FE_KEY_TIME_EXTENSION_END,0,0,GenericMessage_Priority_3);
 }

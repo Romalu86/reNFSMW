@@ -51,11 +51,11 @@ void EHideRaceOverMessage_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EHideRaceOverMessage))) EHideRaceOverMessage(data->fPlayer);
 }
 
-int EHideRaceOverMessage_MakeEvent_LuaBinding(lua_State* L)
+int EHideRaceOverMessage_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (static_cast<int>(sizeof(EHideRaceOverMessage))) EHideRaceOverMessage(reinterpret_cast<IPlayer*>(const_cast<char*>(lua_tostring(L, 1))));
+        new (static_cast<int>(sizeof(EHideRaceOverMessage))) EHideRaceOverMessage(reinterpret_cast<IPlayer*>(const_cast<char*>(lua_tostring(luaState, 1))));
     }
     return 0;
 }
@@ -65,8 +65,6 @@ void EHideRaceOverMessage_ResolveEvent_Callback(void* staticData, const UGroup* 
     EHideRaceOverMessage::StaticData* data = static_cast<EHideRaceOverMessage::StaticData*>(staticData);
     new (&data->fPlayer) CARP::TagReference(context);
 }
-
-
 
 EHideRaceOverMessage::EHideRaceOverMessage(IPlayer* pPlayer)
     : Event(16), fPlayer(pPlayer)

@@ -1,3 +1,5 @@
+#include "../Identifiers/InterfaceValues.hpp"
+#include "../Identifiers/FrontEndFlags.hpp"
 #include <cmath>
 #include "FEListBox.h"
 #include "FEWideString.h"
@@ -25,11 +27,11 @@ void FEListBox::Terminate()
     CleanupCells();
 }
 
-void FEListBox::SetColumnWidth(float width)
+void FEListBox::SetColumnWidth(float fWidth)
 {
     FEListEntryData* column = GetPColumnData(mulCurrentColumn);
-    float cumulative = width + column->fCummulativeValue;
-    column->fValue = width;
+    float cumulative = fWidth + column->fCummulativeValue;
+    column->fValue = fWidth;
     for (unsigned int i = mulCurrentColumn + 1; i < mulNumColumns; ++i) {
         column = GetPColumnData(i);
         column->fCummulativeValue = cumulative;
@@ -37,11 +39,11 @@ void FEListBox::SetColumnWidth(float width)
     }
 }
 
-void FEListBox::SetRowHeight(float height)
+void FEListBox::SetRowHeight(float fHeight)
 {
     FEListEntryData* row = GetPRowData(mulCurrentRow);
-    float cumulative = height + row->fCummulativeValue;
-    row->fValue = height;
+    float cumulative = fHeight + row->fCummulativeValue;
+    row->fValue = fHeight;
     for (unsigned int i = mulCurrentRow + 1; i < mulNumRows; ++i) {
         row = GetPRowData(i);
         row->fCummulativeValue = cumulative;
@@ -95,27 +97,27 @@ void FEListBox::IncrementCellByColumn()
     }
 }
 
-void FEListBox::SetAutoWrap(bool wrap)
+void FEListBox::SetAutoWrap(bool bStopWrap)
 {
-    if (wrap) mulFlags &= ~4U;
+    if (bStopWrap) mulFlags &= ~4U;
     else mulFlags |= 4;
 }
 
-void FEListBox::InitializeCell(FEListBoxCell* cells, unsigned int count)
+void FEListBox::InitializeCell(FEListBoxCell* pstCells, unsigned int ulNumCells)
 {
-    for (unsigned int i = 0; i < count; ++i) {
-        cells[i].ulColor = 0xffffffff;
-        cells[i].stScale.h = 1.0f;
-        cells[i].stScale.v = 1.0f;
-        cells[i].stResource.Handle = 0;
-        cells[i].stResource.UserParam = 0;
-        cells[i].stResource.ResourceIndex = 0;
-        cells[i].ulType = 0;
-        cells[i].u.rect.left = 0.0f;
-        cells[i].u.rect.top = 0.0f;
-        cells[i].u.rect.right = 1.0f;
-        cells[i].u.rect.bottom = 1.0f;
-        cells[i].ulJustification = 0;
+    for (unsigned int i = 0; i < ulNumCells; ++i) {
+        pstCells[i].ulColor = FE_COLOR_OPAQUE_WHITE;
+        pstCells[i].stScale.h = 1.0f;
+        pstCells[i].stScale.v = 1.0f;
+        pstCells[i].stResource.Handle = 0;
+        pstCells[i].stResource.UserParam = 0;
+        pstCells[i].stResource.ResourceIndex = 0;
+        pstCells[i].ulType = 0;
+        pstCells[i].u.rect.left = 0.0f;
+        pstCells[i].u.rect.top = 0.0f;
+        pstCells[i].u.rect.right = 1.0f;
+        pstCells[i].u.rect.bottom = 1.0f;
+        pstCells[i].ulJustification = 0;
     }
 }
 
@@ -171,7 +173,7 @@ void FEListBox::RecalculateCummulative()
 void FEListBox::CompleteScroll()
 {
     mstCurrentLocation = mstTargetLocation;
-    mulFlags &= ~0x62U;
+    mulFlags &= ~FE_LIST_SCROLL_STATE;
     if (mulCurrentColumn == 0) {
         mulFlags &= ~8U;
         mstCurrentLocation.h = 0.0f;
@@ -182,29 +184,28 @@ void FEListBox::CompleteScroll()
     }
 }
 
-// PC 005BE270 | PS2 Initialize__9FEListBoxUiUi
-void FEListBox::Initialize(unsigned int columns, unsigned int rows)
+void FEListBox::Initialize(unsigned int ulNumColumns, unsigned int ulNumRows)
 {
     if (mulFlags & 1)
     {
-        SetNumColumns(columns);
-        SetNumRows(rows);
+        SetNumColumns(ulNumColumns);
+        SetNumRows(ulNumRows);
         return;
     }
     mulFlags |= 1;
-    if (columns)
+    if (ulNumColumns)
     {
-        mulNumColumns = columns;
-        mpstColumnData = new FEListEntryData[columns];
-        InitializeListEntry(mpstColumnData, columns);
+        mulNumColumns = ulNumColumns;
+        mpstColumnData = new FEListEntryData[ulNumColumns];
+        InitializeListEntry(mpstColumnData, ulNumColumns);
     }
-    if (rows)
+    if (ulNumRows)
     {
-        mulNumRows = rows;
-        mpstRowData = new FEListEntryData[rows];
-        InitializeListEntry(mpstRowData, rows);
+        mulNumRows = ulNumRows;
+        mpstRowData = new FEListEntryData[ulNumRows];
+        InitializeListEntry(mpstRowData, ulNumRows);
     }
-    unsigned int count = columns * rows;
+    unsigned int count = ulNumColumns * ulNumRows;
     if (count)
     {
         mpstCells = new FEListBoxCell[count];
@@ -212,31 +213,29 @@ void FEListBox::Initialize(unsigned int columns, unsigned int rows)
     }
 }
 
-// PC 005B6630 | PS2 InitializeListEntry__9FEListBoxP15FEListEntryDataUi
-void FEListBox::InitializeListEntry(FEListEntryData* entries, unsigned int count)
+void FEListBox::InitializeListEntry(FEListEntryData* pstEntries, unsigned int ulNumEntries)
 {
-    std::memset(entries, 0, count * sizeof(FEListEntryData));
+    std::memset(pstEntries, 0, ulNumEntries * sizeof(FEListEntryData));
 }
 
-// PC 005BA5D0 | PS2 SetNumColumns__9FEListBoxUi
-void FEListBox::SetNumColumns(unsigned int columns)
+void FEListBox::SetNumColumns(unsigned int ulNumColumns)
 {
-    if (columns == 0)
+    if (ulNumColumns == 0)
     {
         CleanupColumns();
         CleanupCells();
         return;
     }
-    FEListEntryData* entries = new FEListEntryData[columns];
+    FEListEntryData* entries = new FEListEntryData[ulNumColumns];
     unsigned int copied = 0;
     if (mulNumColumns)
     {
-        copied = columns > mulNumColumns ? mulNumColumns : columns;
+        copied = ulNumColumns > mulNumColumns ? mulNumColumns : ulNumColumns;
         std::memcpy(entries, mpstColumnData, copied * sizeof(FEListEntryData));
         delete[] mpstColumnData;
     }
-    InitializeListEntry(entries + copied, columns - copied);
-    unsigned int count = columns * mulNumRows;
+    InitializeListEntry(entries + copied, ulNumColumns - copied);
+    unsigned int count = ulNumColumns * mulNumRows;
     FEListBoxCell* cells = 0;
     if (count)
     {
@@ -245,38 +244,37 @@ void FEListBox::SetNumColumns(unsigned int columns)
         {
             for (unsigned int row = 0; row < mulNumRows; ++row)
             {
-                std::memcpy(cells + row * columns, mpstCells + row * mulNumColumns, copied);
-                InitializeCell(cells + row * columns + copied, columns - copied);
+                std::memcpy(cells + row * ulNumColumns, mpstCells + row * mulNumColumns, copied);
+                InitializeCell(cells + row * ulNumColumns + copied, ulNumColumns - copied);
             }
             delete[] mpstCells;
         }
         else
             InitializeCell(cells, count);
     }
-    mulNumColumns = columns;
+    mulNumColumns = ulNumColumns;
     mpstCells = cells;
     mpstColumnData = entries;
 }
 
-// PC 005BA7E0 | PS2 SetNumRows__9FEListBoxUi
-void FEListBox::SetNumRows(unsigned int rows)
+void FEListBox::SetNumRows(unsigned int ulNumRows)
 {
-    if (rows == 0)
+    if (ulNumRows == 0)
     {
         CleanupRows();
         CleanupCells();
         return;
     }
-    FEListEntryData* entries = new FEListEntryData[rows];
+    FEListEntryData* entries = new FEListEntryData[ulNumRows];
     unsigned int copied = 0;
     if (mulNumRows)
     {
-        copied = rows > mulNumRows ? mulNumRows : rows;
+        copied = ulNumRows > mulNumRows ? mulNumRows : ulNumRows;
         std::memcpy(entries, mpstRowData, copied * sizeof(FEListEntryData));
         delete[] mpstRowData;
     }
-    InitializeListEntry(entries + copied, rows - copied);
-    unsigned int count = rows * mulNumColumns;
+    InitializeListEntry(entries + copied, ulNumRows - copied);
+    unsigned int count = ulNumRows * mulNumColumns;
     FEListBoxCell* cells = 0;
     if (count)
     {
@@ -284,18 +282,17 @@ void FEListBox::SetNumRows(unsigned int rows)
         if (mpstCells)
         {
             std::memcpy(cells, mpstCells, copied * mulNumColumns);
-            InitializeCell(cells + copied * mulNumColumns, (rows - copied) * mulNumColumns);
+            InitializeCell(cells + copied * mulNumColumns, (ulNumRows - copied) * mulNumColumns);
             delete[] mpstCells;
         }
         else
             InitializeCell(cells, count);
     }
-    mulNumRows = rows;
+    mulNumRows = ulNumRows;
     mpstRowData = entries;
     mpstCells = cells;
 }
 
-// PC 005AF530 | PS2 GetFirstVisibleColumn__C9FEListBox
 unsigned int FEListBox::GetFirstVisibleColumn() const
 {
     unsigned int index = 0;
@@ -320,7 +317,6 @@ unsigned int FEListBox::GetFirstVisibleColumn() const
     return index;
 }
 
-// PC 005AF5D0 | PS2 GetFirstVisibleRow__C9FEListBox
 unsigned int FEListBox::GetFirstVisibleRow() const
 {
     unsigned int index = 0;
@@ -345,7 +341,6 @@ unsigned int FEListBox::GetFirstVisibleRow() const
     return index;
 }
 
-// PC 005AF670 | PS2 GetLastVisibleColumn__C9FEListBox
 unsigned int FEListBox::GetLastVisibleColumn() const
 {
     unsigned int index = GetFirstVisibleColumn();
@@ -375,7 +370,6 @@ unsigned int FEListBox::GetLastVisibleColumn() const
     return index + 1;
 }
 
-// PC 005AF770 | PS2 GetLastVisibleRow__C9FEListBox
 unsigned int FEListBox::GetLastVisibleRow() const
 {
     unsigned int index = GetFirstVisibleRow();
@@ -405,26 +399,25 @@ unsigned int FEListBox::GetLastVisibleRow() const
     return index + 1;
 }
 
-// PC 005B5F90 | PS2 GetCellInfo__C9FEListBoxUiUiR6FERectT3R13FEListBoxCellRUi
-bool FEListBox::GetCellInfo(unsigned int column, unsigned int row, FERect& rect, FERect& clipped, FEListBoxCell& cell, unsigned int& justification) const
+bool FEListBox::GetCellInfo(unsigned int ulColumn, unsigned int ulRow, FERect& stCellRect, FERect& stClippedCellRect, FEListBoxCell& stCellInfo, unsigned int& justification) const
 {
     justification = 0;
     const FEListEntryData* entry;
     if (!(mulFlags & 8))
     {
-        entry = GetColumnData(column);
-        rect.left = entry->fCummulativeValue - mstCurrentLocation.h;
+        entry = GetColumnData(ulColumn);
+        stCellRect.left = entry->fCummulativeValue - mstCurrentLocation.h;
     }
     else
     {
         unsigned int real = GetFirstVisibleColumn();
         unsigned int virtualColumn = real;
         entry = GetColumnData(real);
-        rect.left = entry->fCummulativeValue - mstCurrentLocation.h;
+        stCellRect.left = entry->fCummulativeValue - mstCurrentLocation.h;
         unsigned int visited = 0;
-        while (virtualColumn != column && visited < mulNumColumns)
+        while (virtualColumn != ulColumn && visited < mulNumColumns)
         {
-            rect.left += entry->fValue;
+            stCellRect.left += entry->fValue;
             ++virtualColumn;
             if (++real >= mulNumColumns)
                 real = 0;
@@ -432,23 +425,23 @@ bool FEListBox::GetCellInfo(unsigned int column, unsigned int row, FERect& rect,
             ++visited;
         }
     }
-    rect.right = rect.left + entry->fValue;
+    stCellRect.right = stCellRect.left + entry->fValue;
     justification |= entry->ulJustification;
     if (!(mulFlags & 16))
     {
-        entry = GetRowData(row);
-        rect.top = entry->fCummulativeValue - mstCurrentLocation.v;
+        entry = GetRowData(ulRow);
+        stCellRect.top = entry->fCummulativeValue - mstCurrentLocation.v;
     }
     else
     {
         unsigned int real = GetFirstVisibleRow();
         unsigned int virtualRow = real;
         entry = GetRowData(real);
-        rect.top = entry->fCummulativeValue - mstCurrentLocation.v;
+        stCellRect.top = entry->fCummulativeValue - mstCurrentLocation.v;
         unsigned int visited = 0;
-        while (virtualRow != row && visited < mulNumRows)
+        while (virtualRow != ulRow && visited < mulNumRows)
         {
-            rect.top += entry->fValue;
+            stCellRect.top += entry->fValue;
             ++virtualRow;
             if (++real >= mulNumColumns)
                 real = 0;
@@ -456,25 +449,24 @@ bool FEListBox::GetCellInfo(unsigned int column, unsigned int row, FERect& rect,
             ++visited;
         }
     }
-    rect.bottom = rect.top + entry->fValue;
+    stCellRect.bottom = stCellRect.top + entry->fValue;
     justification |= entry->ulJustification;
-    clipped.left = clipped.top = clipped.right = clipped.bottom = 0.0f;
-    if (rect.left >= mstViewDimensions.h || rect.top >= mstViewDimensions.v ||
-        !(rect.right > 0.0f) || !(rect.bottom > 0.0f))
+    stClippedCellRect.left = stClippedCellRect.top = stClippedCellRect.right = stClippedCellRect.bottom = 0.0f;
+    if (stCellRect.left >= mstViewDimensions.h || stCellRect.top >= mstViewDimensions.v ||
+        !(stCellRect.right > 0.0f) || !(stCellRect.bottom > 0.0f))
         return false;
-    clipped.left = rect.left < 0.0f ? 0.0f : rect.left;
-    clipped.top = rect.top < 0.0f ? 0.0f : rect.top;
-    clipped.right = rect.right > mstViewDimensions.h ? mstViewDimensions.h : rect.right;
-    clipped.bottom = rect.bottom > mstViewDimensions.v ? mstViewDimensions.v : rect.bottom;
-    cell = *GetCellData(column % mulNumColumns, row % mulNumRows);
+    stClippedCellRect.left = stCellRect.left < 0.0f ? 0.0f : stCellRect.left;
+    stClippedCellRect.top = stCellRect.top < 0.0f ? 0.0f : stCellRect.top;
+    stClippedCellRect.right = stCellRect.right > mstViewDimensions.h ? mstViewDimensions.h : stCellRect.right;
+    stClippedCellRect.bottom = stCellRect.bottom > mstViewDimensions.v ? mstViewDimensions.v : stCellRect.bottom;
+    stCellInfo = *GetCellData(ulColumn % mulNumColumns, ulRow % mulNumRows);
     return true;
 }
 
-// PC 005B6550 | PS2 Update__9FEListBoxf
 #pragma optimize("y", off)
-void FEListBox::Update(float ticks)
+void FEListBox::Update(float fNumTicks)
 {
-    mfCurrentAlpha += mfAlphaDelta * ticks;
+    mfCurrentAlpha += mfAlphaDelta * fNumTicks;
     if (mfCurrentAlpha < 0.0f)
     {
         mfCurrentAlpha = 0.0f;
@@ -487,7 +479,7 @@ void FEListBox::Update(float ticks)
     }
     if (mulFlags & 2)
     {
-        float distance = std::fabs(mstDirection.h * mstSelectionSpeed.h + mstDirection.v * mstSelectionSpeed.v) * ticks;
+        float distance = std::fabs(mstDirection.h * mstSelectionSpeed.h + mstDirection.v * mstSelectionSpeed.v) * fNumTicks;
         mstCurrentLocation.h += mstDirection.h * distance;
         mstCurrentLocation.v += mstDirection.v * distance;
         if ((mstDirection.h * mstTargetLocation.h + mstDirection.v * mstTargetLocation.v) -
@@ -497,20 +489,19 @@ void FEListBox::Update(float ticks)
 }
 #pragma optimize("", on)
 
-// PC 005B61B0 | PS2 ScrollSelection__9FEListBoxii
-void FEListBox::ScrollSelection(int horizontal, int vertical)
+void FEListBox::ScrollSelection(int lColumnNum, int lRowNum)
 {
-    if ((mulFlags & 0x60) == 0x60)
+    if ((mulFlags & FE_LIST_SCROLL_BOTH) == FE_LIST_SCROLL_BOTH)
         return;
-    if (mulFlags & 0x20)
-        horizontal = 0;
-    if (mulFlags & 0x40)
-        vertical = 0;
-    if (horizontal == 0 && vertical == 0)
+    if (mulFlags & FE_LIST_SCROLL_HORIZONTAL)
+        lColumnNum = 0;
+    if (mulFlags & FE_LIST_SCROLL_VERTICAL)
+        lRowNum = 0;
+    if (lColumnNum == 0 && lRowNum == 0)
         return;
-    if (horizontal != 0 && !(mulFlags & 0x20))
+    if (lColumnNum != 0 && !(mulFlags & FE_LIST_SCROLL_HORIZONTAL))
     {
-        int nextIndex = static_cast<int>(mulCurrentColumn) + horizontal;
+        int nextIndex = static_cast<int>(mulCurrentColumn) + lColumnNum;
         if (mulFlags & 4)
         {
             if (nextIndex >= static_cast<int>(mulNumColumns))
@@ -560,11 +551,11 @@ void FEListBox::ScrollSelection(int horizontal, int vertical)
         }
         else if (remaining < mstViewDimensions.h)
             mulFlags |= 8;
-        mulFlags |= 0x20;
+        mulFlags |= FE_LIST_SCROLL_HORIZONTAL;
     }
-    if (vertical != 0 && !(mulFlags & 0x40))
+    if (lRowNum != 0 && !(mulFlags & FE_LIST_SCROLL_VERTICAL))
     {
-        int nextIndex = static_cast<int>(mulCurrentRow) + vertical;
+        int nextIndex = static_cast<int>(mulCurrentRow) + lRowNum;
         if (mulFlags & 4)
         {
             if (nextIndex >= static_cast<int>(mulNumRows))
@@ -614,7 +605,7 @@ void FEListBox::ScrollSelection(int horizontal, int vertical)
         }
         else if (remaining < mstViewDimensions.v)
             mulFlags |= 16;
-        mulFlags |= 0x40;
+        mulFlags |= FE_LIST_SCROLL_VERTICAL;
     }
     mulFlags |= 2;
     mstDirection.h = mstTargetLocation.h - mstCurrentLocation.h;
@@ -630,7 +621,6 @@ void FEListBox::ScrollSelection(int horizontal, int vertical)
     }
 }
 
-// PC 005C41F0 | PS2 __9FEListBoxRC9FEListBox
 FEListBox::FEListBox(const FEListBox& object)
 : FEObject(object, false), mulFlags(object.mulFlags & 4), mulNumColumns(0), mulNumRows(0),
       mstViewDimensions(0.0f), mstCurrentLocation(0.0f), mpstColumnData(0),

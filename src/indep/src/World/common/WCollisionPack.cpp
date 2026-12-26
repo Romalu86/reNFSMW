@@ -1,3 +1,5 @@
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Resources.hpp"
 #include "../WCollisionPack.h"
 #include "../../../libs/support/utility/UGroup.h"
 WCollisionPack::WCollisionPack(bChunk* chunk)
@@ -11,7 +13,7 @@ void WCollisionPack::DeInit()
 {
     mSectionNumber=0;mInstanceList=0;mObjectList=0;mInstanceNum=0;mObjectNum=0;
 }
-void WCollisionPack::Init(bChunk*)
+void WCollisionPack::Init(bChunk* chunk)
 {
     if(!mCarpChunkHeader->IsResolved())mCarpChunkHeader->PlatformEndianSwap();
     mSectionNumber=mCarpChunkHeader->GetSectionNumber();
@@ -23,19 +25,17 @@ void WCollisionPack::Init(bChunk*)
     const UGroup* group;
     if(mCarpChunkHeader!=mCarpChunkHeader->GetLastAddress())group=UGroup::Deserialize(1,sizes,source,delta);
     else group=static_cast<const UGroup*>(source[0]);
-    const UGroup* tag = group->GroupLocateTag(0x41727469);
+    const UGroup* tag = group->GroupLocateTag(WORLD_DATA_TAG_ARTICLE_INT);
     Resolve(tag, 0);
     mCarpChunkHeader->SetLastAddress(mCarpChunkHeader);
     mCarpChunkHeader->SetResolved();
 }
 const WCollisionObject* WCollisionPack::Object(unsigned short index) const { return &mObjectList[index]; }
 
-// PC007639B0..00763AFB. A zero relocation resolves article tags/surfaces;
-// a nonzero relocation changes existing article pointers without resolving again.
 void WCollisionPack::Resolve(const UGroup* cGroup,unsigned int deltaAddress)
 {
-    const UData* instanceUData=cGroup->DataLocateTag(0x63690000u);
-    const UData* objectUData=cGroup->DataLocateTag(0x636F0000u);
+    const UData* instanceUData=cGroup->DataLocateTag(WORLD_DATA_TAG_COLLISION_INSTANCES);
+    const UData* objectUData=cGroup->DataLocateTag(WORLD_DATA_TAG_COLLISION_OBJECTS);
     if(instanceUData!=(static_cast<const UData*>(cGroup->GetArray()) + (cGroup->fGroupCount + cGroup->fDataCount)))
     {
         mInstanceList=static_cast<const WCollisionInstance*>(instanceUData->GetDataConst());
@@ -54,8 +54,8 @@ void WCollisionPack::Resolve(const UGroup* cGroup,unsigned int deltaAddress)
         if(!deltaAddress)
         {
             const unsigned int articleIndex=instance.fRenderInstanceInd;
-            // Native movzx makes the -1 branch unreachable; keep the observed comparison.
-            const unsigned int tag=articleIndex==0xFFFFFFFFu ? 0x63612020u : 0x63610000u|articleIndex;
+
+            const unsigned int tag=articleIndex==WORLD_ID_ALL_ARTICLES ? WORLD_DATA_TAG_DEFAULT_COLLISION_ARTICLE : WORLD_DATA_TAG_COLLISION_ARTICLE_PREFIX|articleIndex;
             const UData* articleUData=cGroup->DataLocateTag(tag);
             WCollisionArticle* article=articleUData!=(static_cast<const UData*>(cGroup->GetArray()) + (cGroup->fGroupCount + cGroup->fDataCount))
                 ? const_cast<WCollisionArticle*>(static_cast<const WCollisionArticle*>(articleUData->GetDataConst())) : 0;

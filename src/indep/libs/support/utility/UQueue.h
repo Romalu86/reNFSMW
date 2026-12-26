@@ -43,5 +43,4 @@ public:
     int size() const { return Size; }
 };
 
-
 template<class T,int Capacity> inline T& UCircularQueue<T,Capacity>::head() { return Elements[Head]; }

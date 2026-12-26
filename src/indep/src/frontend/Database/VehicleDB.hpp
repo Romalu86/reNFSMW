@@ -1,3 +1,4 @@
+#include "../../Identifiers/FrontEnd.hpp"
 #include <cstring>
 #include "../../../libs/support/utility/FastMem.h"
 #include <cstddef>
@@ -12,10 +13,10 @@ class FEInfractionsData
 {
 public:
     FEInfractionsData();
-    FEInfractionsData(unsigned int);
-    void operator+=(const FEInfractionsData&);
+    FEInfractionsData(unsigned int infractions);
+    void operator+=(const FEInfractionsData& other);
     unsigned short NumInfractions() const;
-    unsigned short GetValue(GInfractionManager::InfractionType) const;
+    unsigned short GetValue(GInfractionManager::InfractionType type) const;
     unsigned int GetFineValue() const;
     unsigned short Speeding, Racing, Reckless, Assault, HitAndRun, Damage, Resist, OffRoad;
 };
@@ -25,7 +26,7 @@ public:
     enum eImpoundReasons { IMPOUND_REASON_NONE, IMPOUND_REASON_BUSTED_BY_CROSS,
         IMPOUND_REASON_STRIKE_LIMIT_REACHED, IMPOUND_REASON_INSUFFICIENT_FUNDS, IMPOUND_RELEASED };
     void Default();
-    void BecomeImpounded(eImpoundReasons);
+    void BecomeImpounded(eImpoundReasons reason);
     bool IsImpounded() const;
     bool IsReleasable() const { return ImpoundedState==IMPOUND_RELEASED; }
     void NotifyPlayerPaidToRelease();
@@ -47,32 +48,32 @@ class FECareerRecord
 public:
     FECareerRecord();
     void Default();
-    void SetVehicleHeat(float);
+    void SetVehicleHeat(float h);
     float GetVehicleHeat();
     void AdjustHeatOnEventWin();
     void AdjustHeatOnMilestoneComplete();
     void AdjustHeatOnEvadePursuit();
-    void AdjustHeatOnVinylApplied(float);
-    void AdjustHeatOnDecalApplied(float);
-    void AdjustHeatOnPaintApplied(float);
-    void AdjustHeatOnBodyKitApplied(float);
-    void AdjustHeatOnHoodApplied(float);
-    void AdjustHeatOnNumbersApplied(float);
-    void AdjustHeatOnRimApplied(float);
-    void AdjustHeatOnRimPaintApplied(float);
-    void AdjustHeatOnRoofScoopApplied(float);
-    void AdjustHeatOnSpoilerApplied(float);
-    void AdjustHeatOnWindowTintApplied(float);
-    void CommitPursuitCarData(unsigned int, unsigned int, bool);
+    void AdjustHeatOnVinylApplied(float extraAdjust);
+    void AdjustHeatOnDecalApplied(float extraAdjust);
+    void AdjustHeatOnPaintApplied(float extraAdjust);
+    void AdjustHeatOnBodyKitApplied(float extraAdjust);
+    void AdjustHeatOnHoodApplied(float extraAdjust);
+    void AdjustHeatOnNumbersApplied(float extraAdjust);
+    void AdjustHeatOnRimApplied(float extraAdjust);
+    void AdjustHeatOnRimPaintApplied(float extraAdjust);
+    void AdjustHeatOnRoofScoopApplied(float extraAdjust);
+    void AdjustHeatOnSpoilerApplied(float extraAdjust);
+    void AdjustHeatOnWindowTintApplied(float extraAdjust);
+    void CommitPursuitCarData(unsigned int infractions, unsigned int accumulated_bounty, bool pursuit_evaded);
     void ServeAllIncractions();
-    void WaiveIncractions(unsigned int);
-    unsigned int GetNumInfraction(GInfractionManager::InfractionType, bool) const;
+    void WaiveIncractions(unsigned int infractions);
+    unsigned int GetNumInfraction(GInfractionManager::InfractionType type, bool get_unserved) const;
     unsigned int GetBounty() const;
     unsigned int GetNumEvadedPursuits() const;
     unsigned int GetNumBustedPursuits() const;
     int GetTimesBusted();
-    FEInfractionsData& GetInfractions(bool) const;
-    void TweakBounty(unsigned int);
+    FEInfractionsData& GetInfractions(bool unserved) const;
+    void TweakBounty(unsigned int bounty);
     unsigned char Handle;
     FEImpoundData TheImpoundData;
     float VehicleHeat;
@@ -94,33 +95,33 @@ private:
     int Preset;
 public:
     unsigned char Handle;
-    // Original allocation declarations013705A0; native PVehicle copy allocation.
+
     static void* operator new(std::size_t size) noexcept
     { return gFastMem.Alloc(static_cast<unsigned int>(size), 0); }
     static void operator delete(void* memory, std::size_t size) noexcept
     { if (memory) gFastMem.Free(memory, static_cast<unsigned int>(size), 0); }
     FECustomizationRecord();
     void Default();
-    // Original own header line69; native inline005E8F83..005E8F8E.
+
     bool IsPreset() const { return Preset != 0; }
     int GetNumInstalledPartNames();
-    bool WriteRecordIntoPhysics(Attrib::Gen::pvehicle&) const;
-    void WritePhysicsIntoRecord(const Attrib::Gen::pvehicle&);
-    void WriteRecordIntoRide(RideInfo*) const;
-    void WriteRideIntoRecord(const RideInfo*);
-    void BecomePreset(PresetCar*);
-    CarPart* GetInstalledPart(CarType, int) const;
-    void SetInstalledPart(int, CarPart*);
-    bool GetInstalledJunkman(Physics::Upgrades::Type);
-    void SetInstalledJunkman(Physics::Upgrades::Type, bool);
-    void SetInstalledPhysics(const Physics::Upgrades::Package&);
-    void SetInstalledPhysics(Physics::Upgrades::Type, int);
+    bool WriteRecordIntoPhysics(Attrib::Gen::pvehicle& attributes) const;
+    void WritePhysicsIntoRecord(const Attrib::Gen::pvehicle& attributes);
+    void WriteRecordIntoRide(RideInfo* ride) const;
+    void WriteRideIntoRecord(const RideInfo* ride);
+    void BecomePreset(PresetCar* preset);
+    CarPart* GetInstalledPart(CarType cartype, int carslotid) const;
+    void SetInstalledPart(int carslotid, CarPart* part);
+    bool GetInstalledJunkman(Physics::Upgrades::Type type);
+    void SetInstalledJunkman(Physics::Upgrades::Type type, bool installed);
+    void SetInstalledPhysics(const Physics::Upgrades::Package& package);
+    void SetInstalledPhysics(Physics::Upgrades::Type type, int level);
     Physics::Upgrades::Package* GetInstalledPhysics() const;
-    void SetTuning(Physics::Tunings::Path, float);
-    void SetTuning(Physics::Tunings::Path, eCustomTuningType, float);
-    float GetTuning(Physics::Tunings::Path) const;
+    void SetTuning(Physics::Tunings::Path id, float value);
+    void SetTuning(Physics::Tunings::Path path, eCustomTuningType type, float value);
+    float GetTuning(Physics::Tunings::Path path) const;
     const Physics::Tunings* GetTunings() const;
-    const Physics::Tunings* GetTunings(unsigned int) const;
+    const Physics::Tunings* GetTunings(unsigned int index) const;
 };
 class FECarRecord
 {
@@ -129,9 +130,9 @@ public:
     unsigned char Customization, CareerHandle;
     unsigned short Padd;
     FECarRecord();
-    FECarRecord& operator=(const FECarRecord&);
+    FECarRecord& operator=(const FECarRecord& other);
     void Default();
-    bool MatchesFilter(int);
+    bool MatchesFilter(int theFilter);
     bool IsValid();
     bool IsCustomized();
     bool IsCareer();
@@ -152,61 +153,61 @@ public:
     FEPlayerCarDB() throw();
     ~FEPlayerCarDB() {}
     void Default();
-    FECarRecord* GetCarByIndex(int);
-    char* SaveToBuffer(char*, int);
-    char* LoadFromBuffer(char*, int);
+    FECarRecord* GetCarByIndex(int index);
+    char* SaveToBuffer(char* buffer, int capacity);
+    char* LoadFromBuffer(char* buffer, int capacity);
     int GetSaveBufferSize();
     void AwardBonusCars();
-    FECarRecord* GetCarRecordByHandle(unsigned int);
-    FECustomizationRecord* GetCustomizationRecordByHandle(unsigned char);
-    FECareerRecord* GetCareerRecordByHandle(unsigned char);
-    FECarRecord* CreateNewCustomCar(unsigned int);
-    void DeleteCustomCar(unsigned int);
-    void DeleteCareerCar(unsigned int, bool);
-    FECarRecord* CreateNewPresetCar(const char*);
-    FECarRecord* CreateNewCareerCar(unsigned int);
-    // Native005A4378 returns the new career FECarRecord in EAX.
-    FECarRecord* AwardRivalCar(unsigned int);
+    FECarRecord* GetCarRecordByHandle(unsigned int handle);
+    FECustomizationRecord* GetCustomizationRecordByHandle(unsigned char handle);
+    FECareerRecord* GetCareerRecordByHandle(unsigned char handle);
+    FECarRecord* CreateNewCustomCar(unsigned int fromCar);
+    void DeleteCustomCar(unsigned int handle);
+    void DeleteCareerCar(unsigned int handle, bool was_sold);
+    FECarRecord* CreateNewPresetCar(const char* preset_name);
+    FECarRecord* CreateNewCareerCar(unsigned int fromCar);
+
+    FECarRecord* AwardRivalCar(unsigned int preset);
     bool CanCreateNewCarRecord();
     bool CanCreateNewCustomizationRecord();
-    bool IsBonusCar(const char*);
-    FECarRecord* GetRandomCar(int);
-    void BuildRideForPlayer(unsigned int, int, RideInfo*);
+    bool IsBonusCar(const char* preset_name);
+    FECarRecord* GetRandomCar(int FilterBits);
+    void BuildRideForPlayer(unsigned int car, int player, RideInfo* ride);
     int GetNumQuickRaceCars();
     int GetNumCareerCars();
     int GetNumAvailableCareerCars();
-    FECarRecord* GetCheapestEarliestReleaseImpoundCar(FECarRecord*);
-    bool WriteRecordIntoPhysics(unsigned int, Attrib::Gen::pvehicle&);
-    void WritePhysicsIntoRecord(unsigned int, const Attrib::Gen::pvehicle&);
-    void SetCarToPreset(unsigned int, PresetCar*);
-    unsigned short GetNumInfraction(GInfractionManager::InfractionType, bool);
-    unsigned short GetNumInfractionsOnCar(unsigned int, bool);
-    unsigned int GetTotalNumInfractions(bool);
+    FECarRecord* GetCheapestEarliestReleaseImpoundCar(FECarRecord* selected_car);
+    bool WriteRecordIntoPhysics(unsigned int handle, Attrib::Gen::pvehicle& attributes);
+    void WritePhysicsIntoRecord(unsigned int car, const Attrib::Gen::pvehicle& attributes);
+    void SetCarToPreset(unsigned int handle, PresetCar* preset);
+    unsigned short GetNumInfraction(GInfractionManager::InfractionType type, bool get_unserved);
+    unsigned short GetNumInfractionsOnCar(unsigned int car_handle, bool get_unserved);
+    unsigned int GetTotalNumInfractions(bool get_unserved);
     unsigned int GetTotalBounty();
     unsigned int GetTotalEvadedPursuits();
     unsigned int GetTotalBustedPursuits();
     unsigned int GetNumImpoundedCars();
     unsigned int GetPreferedCarName();
-    unsigned int GetTotalFines(bool);
+    unsigned int GetTotalFines(bool get_unserved);
     unsigned int GetNumCareerCarsWithARecord();
     class MyCallback
     {
     public:
         virtual ~MyCallback();
-        virtual unsigned int Callback(const FECareerRecord&) const = 0;
+        virtual unsigned int Callback(const FECareerRecord& record) const = 0;
     };
 private:
-    FECarRecord* CreateCar(unsigned int, int);
-    bool DeleteCar(unsigned int, unsigned int, bool);
+    FECarRecord* CreateCar(unsigned int fromCar, int filter);
+    bool DeleteCar(unsigned int handle, unsigned int filter, bool was_sold);
     void DeleteAllCars();
-    int GetNumCars(unsigned int);
+    int GetNumCars(unsigned int filter);
     void DeleteAllCustomizations();
     void DeleteAllCareerRecords();
     FECarRecord* CreateNewCarRecord();
     FECustomizationRecord* CreateNewCustomizationRecord();
     FECareerRecord* CreateNewCareerRecord();
-    unsigned int ForAllCareerRecordsSum(const MyCallback&);
-    void BackupSoldCarHistory(unsigned char);
+    unsigned int ForAllCareerRecordsSum(const MyCallback& callback);
+    void BackupSoldCarHistory(unsigned char sold_car);
     FECarRecord CarTable[200];
     FECustomizationRecord Customizations[75];
     FECareerRecord CareerRecords[25];
@@ -227,28 +228,21 @@ inline FEInfractionsData& FECareerRecord::GetInfractions(bool unserved) const { 
 
 inline bool FEImpoundData::IsImpounded() const { return ImpoundedState != IMPOUND_REASON_NONE; }
 
-inline bool FECarRecord::IsValid() { return Handle != 0xFFFFFFFFu; }
+inline bool FECarRecord::IsValid() { return Handle != FE_CAR_INVALID_HANDLE; }
 
-inline bool FECarRecord::IsCustomized() { return Customization != 0xFF; }
+inline bool FECarRecord::IsCustomized() { return Customization != FE_RECORD_INVALID_HANDLE; }
 
-// PC 0056ED50 | PS2 _$_Q213FEPlayerCarDB10MyCallback
 inline FEPlayerCarDB::MyCallback::~MyCallback()
 {}
 
-// Original global enum name and PC32-bit contract. Its full original header
-// owner is not yet established; this is only an opaque consumer declaration.
 enum POVTypes;
 POVTypes GetPOVTypeFromPlayerCamera(ePlayerSettingsCameras camera);
 bool IsPlayerCameraSelectable(POVTypes camera);
 
-
 inline const Physics::Tunings* FECustomizationRecord::GetTunings() const { return &Tunings[ActiveTuning]; }
-
 
 inline void FECustomizationRecord::SetTuning(Physics::Tunings::Path id,float value) { Tunings[ActiveTuning].Value[id]=value; }
 
-// Original header operations. The native manager/tuning callers inline these
-// accesses at +118/+134/+138 (the complete record is408 bytes).
 inline Physics::Upgrades::Package* FECustomizationRecord::GetInstalledPhysics() const
 { return const_cast<Physics::Upgrades::Package*>(&InstalledPhysics); }
 inline bool FECustomizationRecord::GetInstalledJunkman(Physics::Upgrades::Type type)
@@ -268,33 +262,28 @@ inline void FECustomizationRecord::SetTuning(Physics::Tunings::Path path,eCustom
 
 ePlayerSettingsCameras GetPlayerCameraFromPOVType(POVTypes camera);
 
-// GManager::Init registers this same pointer at PC008F5A50.
 extern unsigned int* gameplayIntegerAllocation;
 inline void FECareerRecord::TweakBounty(unsigned int bounty)
 {
     Bounty = bounty / *gameplayIntegerAllocation;
 }
 
-// PC 0056F140 | PS2 __11FECarRecord
 inline FECarRecord::FECarRecord()
 {
     FEKey = 0;
     VehicleKey = 0;
-    Handle = 0xFFFFFFFFu;
-    Customization = 0xFF;
-    CareerHandle = 0xFF;
+    Handle = FE_CAR_INVALID_HANDLE;
+    Customization = FE_RECORD_INVALID_HANDLE;
+    CareerHandle = FE_RECORD_INVALID_HANDLE;
     FilterBits = 0;
 }
 
-// PC 0056F480 | PS2 NumInfractions__C17FEInfractionsData
 inline unsigned short FEInfractionsData::NumInfractions() const
 { return static_cast<unsigned short>(OffRoad + Resist + Damage + HitAndRun + Assault + Reckless + Racing + Speeding); }
 
-// PC 00590700 | PS2 GetNumCareerCars__13FEPlayerCarDB
 inline int FEPlayerCarDB::GetNumCareerCars()
-{ return GetNumCars(0x000F0002u); }
+{ return GetNumCars(FE_CAR_CAREER_FILTER_UINT); }
 
-// PC 0056F6A0 | PS2 NotifyBusted__13FEImpoundData
 inline bool FEImpoundData::NotifyBusted()
 {
     ++TimesBusted;
@@ -304,10 +293,8 @@ inline bool FEImpoundData::NotifyBusted()
     return false;
 }
 
-// PC 0056F090 | PS2 LoadFromBuffer__13FEPlayerCarDBPci
 inline char* FEPlayerCarDB::LoadFromBuffer(char* buffer, int capacity )
 { std::memcpy(this, buffer, sizeof(*this)); return buffer + sizeof(*this); }
 
-// PC 0056F070 | PS2 SaveToBuffer__13FEPlayerCarDBPci
 inline char* FEPlayerCarDB::SaveToBuffer(char* buffer, int capacity )
 { std::memcpy(buffer, this, sizeof(*this)); return buffer + sizeof(*this); }

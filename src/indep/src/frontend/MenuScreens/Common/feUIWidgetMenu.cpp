@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../../../../../pc/src/Input/PCMouseInput.hpp"
 #include "../../../feng/FEString.h"
 #include "../../../misc/Timer.hpp"
@@ -13,10 +15,8 @@ static bVector2 WidgetVector(float x, float y)
     return result;
 }
 
-
 unsigned int FEngHashString(const char* format, ...);
 
-// PC 00593920 | PS2 __12UIWidgetMenuP21ScreenConstructorData
 #pragma optimize("s", on)
 UIWidgetMenu::UIWidgetMenu(ScreenConstructorData* data)
 : MenuScreen(data), pCurrentOption(0), pViewTop(0), pTitleMaster(0),
@@ -24,29 +24,18 @@ UIWidgetMenu::UIWidgetMenu(ScreenConstructorData* data)
   ScrollBar(GetPackageName(), "scrollbar", true, false, false),
   pTitleName("OPTION_NAME_"), pDataName("OPTION_DATA_"), pDataImageName("OPTION_IMAGE_"),
   pBackingName("OPTION_BACKING_"), pLeftArrowName("LEFT_ARROW_"), pRightArrowName("RIGHT_ARROW_"),
-  pSliderName("SLIDER_"), iIndexToAdd(1), iLastSelectedIndex(1),
+  pSliderName("SLIDER_"),
+  vWidgetStartPos(0.0f,0.0f), vLastWidgetPos(0.0f,0.0f), vWidgetSize(0.0f,0.0f),
+  vMaxTitleSize(175.0f,24.0f), vMaxDataSize(175.0f,24.0f), vDataPos(0.0f,0.0f),
+  vWidgetSpacing(4.0f,0.0f), iIndexToAdd(1), iLastSelectedIndex(1),
   iMaxWidgetsOnScreen(7), iPrevButtonMessage(0), iPrevParam1(0), iPrevParam2(0),
   bScrollWrapped(true), bCurrentOptionSet(false), bHasScrollBar(true), bViewNeedsSync(false), bAllowScroll(true)
 {
-    vWidgetStartPos.x = 0.0f;
-    vWidgetStartPos.y = 0.0f;
-    vLastWidgetPos.x = 0.0f;
-    vLastWidgetPos.y = 0.0f;
-    vWidgetSize.x = 0.0f;
-    vWidgetSize.y = 0.0f;
-    vMaxTitleSize.x = 175.0f;
-    vMaxTitleSize.y = 24.0f;
-    vMaxDataSize.x = 175.0f;
-    vMaxDataSize.y = 24.0f;
-    vDataPos.x = 0.0f;
-    vDataPos.y = 0.0f;
-    vWidgetSpacing.x = 4.0f;
-    vWidgetSpacing.y = 0.0f;
-    pTitleMaster = FEngFindObject(GetPackageName(), 0xA753C46Cu);
-    pDataMaster = FEngFindObject(GetPackageName(), 0xC128B184u);
-    pCursor = FEngFindObject(GetPackageName(), 0x06745352u);
-    pDoneText = FEngFindString(GetPackageName(), 0xF16CF3A9u);
-    pDone = FEngFindObject(GetPackageName(), 0xD79B07A0u);
+    pTitleMaster = FEngFindObject(GetPackageName(), FE_KEY_TITLE_MASTER);
+    pDataMaster = FEngFindObject(GetPackageName(), FE_KEY_DATA_MASTER);
+    pCursor = FEngFindObject(GetPackageName(), FE_KEY_SCROLLER_PARENT_ITEM);
+    pDoneText = FEngFindString(GetPackageName(), FE_KEY_DONE_LABEL);
+    pDone = FEngFindObject(GetPackageName(), FE_KEY_DONE_BUTTON);
     if (pTitleMaster && pDataMaster)
     {
         SetInitialPositions();
@@ -55,15 +44,13 @@ UIWidgetMenu::UIWidgetMenu(ScreenConstructorData* data)
 }
 #pragma optimize("", on)
 
-// PC 00573C60 | PS2 NotifySoundMessage__12UIWidgetMenuUi18eMenuSoundTriggers
 eMenuSoundTriggers UIWidgetMenu::NotifySoundMessage(unsigned int message, eMenuSoundTriggers maybe)
 {
-    if ((message == 0x48122792u || message == 0x4AC5E165u) && pCurrentOption && !pCurrentOption->MovedLastUpdate())
+    if ((message == FE_SOUND_LEFT || message == FE_SOUND_RIGHT) && pCurrentOption && !pCurrentOption->MovedLastUpdate())
         return static_cast<eMenuSoundTriggers>(-1);
     return maybe;
 }
 
-// PC 00573C90 | PS2 StorePrevNotification__12UIWidgetMenuUiP8FEObjectUiUi
 void UIWidgetMenu::StorePrevNotification(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2)
 {
     iPrevButtonMessage = message;
@@ -72,21 +59,18 @@ void UIWidgetMenu::StorePrevNotification(unsigned int message, FEObject* object,
     iPrevParam2 = param2;
 }
 
-// PC 00588280 | PS2 GetWidget__12UIWidgetMenuUi
 FEWidget* UIWidgetMenu::GetWidget(unsigned int id)
 { return id ? static_cast<FEWidget*>(Options.GetNode(id - 1)) : 0; }
 
-// PC 00573CC0 | PS2 GetCurrentFEString__12UIWidgetMenuPCc
-FEString* UIWidgetMenu::GetCurrentFEString(const char* name)
+FEString* UIWidgetMenu::GetCurrentFEString(const char* string_name)
 {
     char format[32], objectName[32];
-    bStrCat(format, name, "%d");
+    bStrCat(format, string_name, "%d");
     FEngSNPrintf(objectName, 32, format, iIndexToAdd);
     const char* package = GetPackageName();
     return FEngFindString(package, FEHashUpper(objectName));
 }
 
-// PC 00573D80 | PS2 GetCurrentFEObject__12UIWidgetMenuPCc
 FEObject* UIWidgetMenu::GetCurrentFEObject(const char* name)
 {
     char format[32], objectName[32];
@@ -96,23 +80,21 @@ FEObject* UIWidgetMenu::GetCurrentFEObject(const char* name)
     return FEngFindObject(package, FEHashUpper(objectName));
 }
 
-// PC 00573D10 | PS2 GetCurrentFEImage__12UIWidgetMenuPCc
-FEImage* UIWidgetMenu::GetCurrentFEImage(const char* name)
+FEImage* UIWidgetMenu::GetCurrentFEImage(const char* img_name)
 {
     char format[32], objectName[32];
-    bStrCat(format, name, "%d");
+    bStrCat(format, img_name, "%d");
     FEngSNPrintf(objectName, 32, format, iIndexToAdd);
     const char* package = GetPackageName();
     FEImage* image = FEngFindImage(package, FEHashUpper(objectName));
     if (!image)
     {
         package = GetPackageName();
-        image = FEngFindImage(package, FEngHashString("%s0", name));
+        image = FEngFindImage(package, FEngHashString("%s0", img_name));
     }
     return image;
 }
 
-// PC 00573DD0 | PS2 SetInitialPositions__12UIWidgetMenu
 void UIWidgetMenu::SetInitialPositions()
 {
     FEngGetTopLeft(pTitleMaster, vWidgetStartPos.x, vWidgetStartPos.y);
@@ -124,11 +106,9 @@ void UIWidgetMenu::SetInitialPositions()
     vWidgetSize.x = std::fabs(vWidgetStartPos.x - (vDataPos.x + vMaxDataSize.x));
 }
 
-// PC 00573E70 | PS2 IncrementStartPos__12UIWidgetMenu
 void UIWidgetMenu::IncrementStartPos()
 { vLastWidgetPos.y = vLastWidgetPos.y + (vWidgetSpacing.y + vWidgetSize.y); vDataPos.y = vLastWidgetPos.y; }
 
-// PC 00588C90 | PS2 ClearWidgets__12UIWidgetMenu
 void UIWidgetMenu::ClearWidgets()
 {
     for (FEWidget* w = Options.GetHead(); w != Options.EndOfList(); w = w->GetNext())
@@ -146,22 +126,19 @@ void UIWidgetMenu::ClearWidgets()
 }
 template void bTList<FEWidget>::DeleteAllElements();
 
-// PC 00588D20 | PS2 RefreshWidgets__12UIWidgetMenu
 void UIWidgetMenu::RefreshWidgets()
 {
     for (FEWidget* option = Options.GetHead(); option != Options.EndOfList(); option = option->GetNext()) option->Draw();
 }
 
-// PC 00588D60 | PS2 GetWidgetIndex__12UIWidgetMenuP8FEWidget
-unsigned int UIWidgetMenu::GetWidgetIndex(FEWidget* option)
+unsigned int UIWidgetMenu::GetWidgetIndex(FEWidget* opt)
 {
     unsigned int index = 1;
     for (FEWidget* current = Options.GetHead(); current != Options.EndOfList(); current = current->GetNext(), ++index)
-        if (option == current) return index;
+        if (opt == current) return index;
     return 0;
 }
 
-// PC 00593B10 | PS2 UpdateCursorPos__12UIWidgetMenu
 void UIWidgetMenu::UpdateCursorPos()
 {
     FEObject* cursor = pCursor;
@@ -171,20 +148,18 @@ void UIWidgetMenu::UpdateCursorPos()
         unsigned int pos=1u-GetWidgetIndex(pViewTop);
         pos+=GetWidgetIndex(current);
         if (pos && pos<=iMaxWidgetsOnScreen) FEngSetScript(pCursor,FEngHashString("POS%d",pos),true);
-        else FEngSetScript(cursor,0x0016A259u,true);
-    } else FEngSetScript(cursor,0x0016A259u,true);
+        else FEngSetScript(cursor,FE_KEY_HIDE,true);
+    } else FEngSetScript(cursor,FE_KEY_HIDE,true);
 }
 
-// PC 0059BFB0 | PS2 SetOption__12UIWidgetMenuP8FEWidget
-void UIWidgetMenu::SetOption(FEWidget* option)
+void UIWidgetMenu::SetOption(FEWidget* opt)
 {
-    if (pCurrentOption != option && pCurrentOption) pCurrentOption->UnsetFocus();
-    pCurrentOption = option;
-    if (option) option->SetFocus(GetPackageName());
+    if (pCurrentOption != opt && pCurrentOption) pCurrentOption->UnsetFocus();
+    pCurrentOption = opt;
+    if (opt) opt->SetFocus(GetPackageName());
     UpdateCursorPos();
 }
 
-// PC 0059BFF0 | PS2 Reposition__12UIWidgetMenu
 void UIWidgetMenu::Reposition()
 {
     unsigned int top = GetWidgetIndex(pViewTop);
@@ -209,7 +184,6 @@ void UIWidgetMenu::Reposition()
     UpdateCursorPos();
 }
 
-// PC 0059C0B0 | PS2 Reset__12UIWidgetMenu
 void UIWidgetMenu::Reset()
 {
     if (!Options.IsEmpty())
@@ -222,7 +196,6 @@ void UIWidgetMenu::Reset()
     }
 }
 
-// PC 0059C100 | PS2 SyncViewToSelection__12UIWidgetMenu
 void UIWidgetMenu::SyncViewToSelection()
 {
     if (Options.IsEmpty()) return;
@@ -246,7 +219,6 @@ void UIWidgetMenu::SyncViewToSelection()
     }
 }
 
-// PC 00588350 | PS2 AddButtonOption__12UIWidgetMenuP14FEButtonWidget
 unsigned int UIWidgetMenu::AddButtonOption(FEButtonWidget* option)
 {
     option->SetTitleObject(GetCurrentFEString(pTitleName));
@@ -286,7 +258,6 @@ static inline float WidgetHeight(FEObject* object)
     return y;
 }
 
-// PC 00588420 | PS2 AddStatOption__12UIWidgetMenuP12FEStatWidget
 unsigned int UIWidgetMenu::AddStatOption(FEStatWidget* option)
 {
     option->SetTitleObject(GetCurrentFEString(pTitleName));
@@ -311,7 +282,6 @@ unsigned int UIWidgetMenu::AddStatOption(FEStatWidget* option)
     return iIndexToAdd - 1;
 }
 
-// PC 00588570 | PS2 AddToggleOption__12UIWidgetMenuP14FEToggleWidgetb
 unsigned int UIWidgetMenu::AddToggleOption(FEToggleWidget* option, bool use_arrow )
 {
     option->SetTitleObject(GetCurrentFEString(pTitleName));
@@ -338,7 +308,6 @@ unsigned int UIWidgetMenu::AddToggleOption(FEToggleWidget* option, bool use_arro
     return iIndexToAdd - 1;
 }
 
-// PC 005886E0 | PS2 AddToggleImageOption__12UIWidgetMenuP19FEToggleImageWidgetb
 unsigned int UIWidgetMenu::AddToggleImageOption(FEToggleImageWidget* option, bool use_arrow )
 {
     option->SetTitleObject(GetCurrentFEString(pTitleName));
@@ -366,7 +335,6 @@ unsigned int UIWidgetMenu::AddToggleImageOption(FEToggleImageWidget* option, boo
     return iIndexToAdd - 1;
 }
 
-// PC 00588860 | PS2 AddSliderOption__12UIWidgetMenuP14FESliderWidgetb
 unsigned int UIWidgetMenu::AddSliderOption(FESliderWidget* option, bool use_arrow )
 {
     char sliderName[64];
@@ -395,7 +363,6 @@ unsigned int UIWidgetMenu::AddSliderOption(FESliderWidget* option, bool use_arro
     return iIndexToAdd - 1;
 }
 
-// PC 005889F0 | PS2 AddInputOption__12UIWidgetMenuP13FEInputWidget
 unsigned int UIWidgetMenu::AddInputOption(FEInputWidget* option)
 {
     option->SetTitleObject(GetCurrentFEString(pTitleName));
@@ -420,7 +387,6 @@ unsigned int UIWidgetMenu::AddInputOption(FEInputWidget* option)
     return iIndexToAdd - 1;
 }
 
-// PC 00588B40 | PS2 AddDateOption__12UIWidgetMenuP12FEDateWidget
 unsigned int UIWidgetMenu::AddDateOption(FEDateWidget* option)
 {
     option->SetTitleObject(GetCurrentFEString(pTitleName));
@@ -445,7 +411,6 @@ unsigned int UIWidgetMenu::AddDateOption(FEDateWidget* option)
     return iIndexToAdd - 1;
 }
 
-// PC 005A58C0 | PS2 Scroll__12UIWidgetMenu10eScrollDir
 void UIWidgetMenu::Scroll(eScrollDir direction)
 {
     if (Options.IsEmpty()) return;
@@ -510,7 +475,6 @@ void UIWidgetMenu::Scroll(eScrollDir direction)
     }
 }
 
-// PC 005A5A90 | PS2 ScrollWrapped__12UIWidgetMenu10eScrollDir
 void UIWidgetMenu::ScrollWrapped(eScrollDir direction)
 {
     if (Options.IsEmpty()) return;
@@ -593,7 +557,6 @@ void UIWidgetMenu::ScrollWrapped(eScrollDir direction)
     }
 }
 
-// PC 005A5D40 | PS2 ScrollView__12UIWidgetMenui
 void UIWidgetMenu::ScrollView(int direction)
 {
     if (Options.IsEmpty() || iIndexToAdd < iMaxWidgetsOnScreen) return;
@@ -629,15 +592,12 @@ void UIWidgetMenu::ScrollView(int direction)
     }
 }
 
-// PC 005A5E40 | PS2 PageUp__12UIWidgetMenu
 void UIWidgetMenu::PageUp()
 { for (unsigned int i = 0; i < iMaxWidgetsOnScreen; ++i) ScrollView(-1); }
 
-// PC 005A5E70 | PS2 PageDown__12UIWidgetMenu
 void UIWidgetMenu::PageDown()
 { for (unsigned int i = 0; i < iMaxWidgetsOnScreen; ++i) ScrollView(1); }
 
-// PC 005A5EA0 | PS2 SetInitialOption__12UIWidgetMenui
 void UIWidgetMenu::SetInitialOption(int number)
 {
     if (!Options.IsEmpty() && !bCurrentOptionSet)
@@ -684,10 +644,9 @@ void UIWidgetMenu::SetInitialOption(int number)
 }
 
 extern Timer KBCreationTimer;
-// Original g_KBDelaySeconds is defined once by the online menu owner.
+
 extern float g_KBDelaySeconds;
 
-// PC005882B0. Real widget prefix and original list iteration; no size inference.
 FEWidget* UIWidgetMenu::FindWidgetAtPC(float x,float y)
 {
     for(FEWidget* widget=Options.GetHead();widget!=Options.EndOfList();widget=widget->GetNext()) {
@@ -701,12 +660,11 @@ FEWidget* UIWidgetMenu::FindWidgetAtPC(float x,float y)
     return 0;
 }
 
-// PC005A8DB0.
 void UIWidgetMenu::UpdateMousePC()
 {
     float x,y,center_x,center_y;
     FEngGetMousePositionPC(x,y);
-    FEngGetCenter(FEngFindObject(GetPackageName(),0x78B4E2A9u),center_x,center_y);
+    FEngGetCenter(FEngFindObject(GetPackageName(),FE_KEY_WIDGET_CENTER),center_x,center_y);
     x=static_cast<float>(static_cast<float>(x)-center_x);
     unsigned char pressed=pcFrontendMouse.GetPrimaryPressed();
     y=static_cast<float>(static_cast<float>(y)-center_y);
@@ -719,11 +677,11 @@ void UIWidgetMenu::UpdateMousePC()
             return;
         }
         if(bAllowScroll && FEngTestForIntersection(x,y,pDone))
-            cFEng::Get()->QueueGameMessage(0x406415E3u,GetPackageName(),0xFFu);
+            cFEng::Get()->QueueGameMessage(FE_MSG_PAD_ACCEPT,GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
         return;
     }
     if(pcFrontendMouse.GetWheelDelta()) {
-        // Native reloads the same signed integer into x87 before comparing.
+
         int wheel=pcFrontendMouse.GetWheelDelta();
         if(wheel>0)ScrollView(-1);
         else if(wheel<0)ScrollView(1);
@@ -740,7 +698,6 @@ void UIWidgetMenu::UpdateMousePC()
     }
 }
 
-// PC005A8F60.
 void UIWidgetMenu::UpdateMouseScrollPC()
 {
     ScrollBar.UpdateMouse();
@@ -754,30 +711,29 @@ void UIWidgetMenu::UpdateMouseScrollPC()
     else ScrollView(direction);
 }
 
-// PC005A96C0.
 void UIWidgetMenu::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
     switch(message) {
-    case 0x72619778u:
+    case FE_KEY_PAD_UP:
         if(bAllowScroll) {
             if(bScrollWrapped)ScrollWrapped(static_cast<eScrollDir>(-1));
             else Scroll(static_cast<eScrollDir>(-1));
         }
         return;
-    case 0x911C0A4Bu:
+    case FE_KEY_PAD_DOWN:
         if(bAllowScroll) {
             if(bScrollWrapped)ScrollWrapped(static_cast<eScrollDir>(1));
             else Scroll(static_cast<eScrollDir>(1));
         }
         return;
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         if(pCurrentOption && pCurrentOption->IsEnabled())SetOption(pCurrentOption);
         return;
-    case 0x81017864u: {
+    case FE_MSG_WIDGET_UPDATE: {
         unsigned int elapsed_bits=static_cast<unsigned int>(RealTimer.GetPackedTime())-
             static_cast<unsigned int>(KBCreationTimer.GetPackedTime());
         float elapsed=static_cast<float>(static_cast<int>(elapsed_bits))*0.00025f;
-        // Native only rejects ordered-less; NaN delay continues.
+
         if(elapsed<g_KBDelaySeconds)return;
         FEInputWidget* input=GetCurrentInputWidget();
         input->SetInputText("");
@@ -785,32 +741,32 @@ void UIWidgetMenu::NotificationMessage(unsigned int message,FEObject* object,uns
         bAllowScroll=false;
         return;
     }
-    case 0x0C407210u:
-    case 0x911AB364u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_KEY_PAD_BACK:
         StorePrevNotification(message,object,param1,param2);
         if(bAllowScroll && pCurrentOption && pCurrentOption->IsEnabled())
             pCurrentOption->Act(GetPackageName(),message);
         return;
-    case 0x9120409Eu:
-    case 0xB5971BF1u:
+    case FE_MSG_PAD_LEFT:
+    case FE_MSG_PAD_RIGHT:
         if(bAllowScroll && pCurrentOption && pCurrentOption->IsEnabled())
             pCurrentOption->Act(GetPackageName(),message);
         return;
-    case 0x92B703B5u:RefreshWidgets();return;
-    case 0xAF0BBD92u:ClearWidgets();Setup();return;
-    case 0x9803F6E2u:UpdateMousePC();return;
-    case 0xC98356BAu:UpdateMouseScrollPC();return;
-    case 0xDA5B8712u: {
+    case FE_MSG_FEMSG_REFRESH_WIDGETS:RefreshWidgets();return;
+    case FE_MSG_REFRESH_WIDGET_MENU:ClearWidgets();Setup();return;
+    case FE_KEY_UPDATE_MOUSE_SELECTION:UpdateMousePC();return;
+    case FE_KEY_INPUT_NOTIFICATION:UpdateMouseScrollPC();return;
+    case FE_KEY_CONFIRM_TEXT_ENTRY: {
         KBCreationTimer=RealTimer;
         FEInputWidget* input=GetCurrentInputWidget();
         input->SetInputText(FEngGetEditedString());
         if(pCurrentOption && pCurrentOption->IsEnabled())
-            pCurrentOption->Act(GetPackageName(),0xDA5B8712u);
+            pCurrentOption->Act(GetPackageName(),FE_KEY_CONFIRM_TEXT_ENTRY);
         input->Draw();
         bAllowScroll=true;
         return;
     }
-    case 0xC9D30688u:bAllowScroll=true;return;
+    case FE_KEY_CANCEL_TEXT_ENTRY:bAllowScroll=true;return;
     default:return;
     }
 }

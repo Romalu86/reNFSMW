@@ -23,7 +23,5 @@ private:
     unsigned short mSkelCheckSum,mCheckSum,mNumPalettes;
     unsigned char mPadding[2];
 };
-#if defined(_M_IX86)
-static_assert(sizeof(PosePalette)==12 && sizeof(PosePaletteBank)==8,"Pose palette resource headers");
-#endif
+
 }

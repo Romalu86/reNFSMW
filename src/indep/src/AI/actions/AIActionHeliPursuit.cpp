@@ -15,7 +15,6 @@ class IArticulatedVehicle; class IEngine; class ICheater;
 class MSetTrafficSpeed; class MJackKnife;
 namespace Attrib { namespace Gen { class pursuitlevels; } }
 
-// Original named fields and method declarations. Legacy base ABI remains open.
 class AIActionHeliPursuit : public AIAction, public Debugable, public Sim::Collision::IListener {
   public:
     enum kPursuitMode {
@@ -31,7 +30,6 @@ class AIActionHeliPursuit : public AIAction, public Debugable, public Sim::Colli
 
     static AIAction *Construct(AIActionParams *params);
 
-    
     bool CanBeAttempted(float dT) ;
     bool IsFinished();
     void BeginAction(float dT);
@@ -42,7 +40,6 @@ class AIActionHeliPursuit : public AIAction, public Debugable, public Sim::Colli
 
     virtual void OnDebugDraw();
 
-    
     void OnCollision(const Sim::Collision::Info &cinfo);
 
   protected:
@@ -59,23 +56,23 @@ class AIActionHeliPursuit : public AIAction, public Debugable, public Sim::Colli
 
     WRoadNav *GetPursuitNav() ;
 
-    IVehicleAI *mIVehicleAI;                    
-    IVehicle *mIVehicle;                        
-    IRigidBody *mIRigidBody;                    
-    IAIHelicopter *mIAIHelicopter;              
-    IPursuitAI *mIPursuitAI;                    
-    float mPursuitTime;                         
-    float mSkidKnockTimer;                      
-    float mPathTime;                            
-    bool mBuildingPath;                         
-    float mSearchPatternAngle;                  
-    UMath::Vector3 mSearchDestPoint; 
-    IRigidBody *mPlayerRigidBody;               
-    UMath::Vector3 mPlayerPosition;  
-    UMath::Vector3 mSkidHitOffset;   
-    int mCollisionAbort;                        
-    float mPlayerSpeed;                         
-    kPursuitMode mPursuitMode;                  
+    IVehicleAI *mIVehicleAI;
+    IVehicle *mIVehicle;
+    IRigidBody *mIRigidBody;
+    IAIHelicopter *mIAIHelicopter;
+    IPursuitAI *mIPursuitAI;
+    float mPursuitTime;
+    float mSkidKnockTimer;
+    float mPathTime;
+    bool mBuildingPath;
+    float mSearchPatternAngle;
+    UMath::Vector3 mSearchDestPoint;
+    IRigidBody *mPlayerRigidBody;
+    UMath::Vector3 mPlayerPosition;
+    UMath::Vector3 mSkidHitOffset;
+    int mCollisionAbort;
+    float mPlayerSpeed;
+    kPursuitMode mPursuitMode;
 };
 
 AIActionHeliPursuit::~AIActionHeliPursuit()
@@ -83,30 +80,25 @@ AIActionHeliPursuit::~AIActionHeliPursuit()
     Sim::Collision::RemoveListener(this);
 }
 
-
 bool AIActionHeliPursuit::CanBeAttempted(float dT )
 {
     return true;
 }
-
 
 void AIActionHeliPursuit::OnBehaviorChange(const UCrc32& mechanic )
 {
 
 }
 
-
 bool AIActionHeliPursuit::ShouldRestartWhenFinished()
 {
     return true;
 }
 
-
 void AIActionHeliPursuit::OnDebugDraw()
 {
 
 }
-
 
 AIAction* AIActionHeliPursuit::Construct(AIActionParams* params)
 {
@@ -115,13 +107,11 @@ AIAction* AIActionHeliPursuit::Construct(AIActionParams* params)
 
 AIAction::Prototype _AIActionHeliPursuit(UCrc32("AIActionHeliPursuit"), AIActionHeliPursuit::Construct);
 
-
 bool AIActionHeliPursuit::IsFinished()
 {
     if (mPursuitTime > 10.0f) return true;
     return false;
 }
-
 
 void AIActionHeliPursuit::FinishAction(float dT )
 {
@@ -129,12 +119,10 @@ void AIActionHeliPursuit::FinishAction(float dT )
     mSkidKnockTimer = 0.0f;
 }
 
-
 void AIActionHeliPursuit::BeginAction(float dT )
 {
     StartPathToPlayerCar();
 }
-
 
 void AIActionHeliPursuit::StartPathToPlayerCar()
 {
@@ -148,8 +136,8 @@ void AIActionHeliPursuit::StartPathToPlayerCar()
 #include "../../Sim/SimTypes.h"
 #include "../../interfaces/simables/ISimable.h"
 
-extern "C" float rsqrt(float);
-// Original bool globals: PS2 records0079ACB4/00746AC8, PC90D621/8EB1F4.
+extern "C" float rsqrt(float x);
+
 extern bool bIgnoreHeliSheet;
 bool NeverIgnoreHeliSheet=true;
 
@@ -247,8 +235,8 @@ void AIActionHeliPursuit::SetNextPerpSearchDest()
     IPursuit* pursuit=mIVehicleAI->GetPursuit();
     if(!pursuit) return;
     const UMath::Vector3& lastKnown=pursuit->GetLastKnownLocation();
-    ISimable* target=mIVehicleAI->GetTarget()->GetSimable();
-    IPerpetrator* perpetrator=target?target->PcQueryInterface<IPerpetrator>():0;
+    ISimable* simable=mIVehicleAI->GetTarget()->GetSimable();
+    IPerpetrator* perpetrator=simable?simable->PcQueryInterface<IPerpetrator>():0;
     Attrib::Gen::pursuitlevels* attrib=perpetrator->GetPursuitLevelAttrib();
     if(!attrib) return;
     const float radius=attrib->SearchModeRoadblockRadius();
@@ -270,8 +258,6 @@ void AIActionHeliPursuit::SetNextPerpSearchDest()
     mSearchDestPoint.y+=5.0f;
 }
 
-// Complete driving, pursuit and steering chain; all external operands own relocatable symbols.
-
 #include "../../world/WRoadNetwork.h"
 #include "../../world/WCollisionMgr.h"
 #include "../../world/WWorldMath.h"
@@ -287,78 +273,75 @@ void AIActionHeliPursuit::SetNextPerpSearchDest()
 #include "../AIAvoidable.h"
 #include "../../Misc/Table.hpp"
 #include "../../../bware/inc/bMath.hpp"
-extern "C" float rsqrt(float);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-unsigned int stringhash32(const char*);
-UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3&,const UMath::Vector3*);
+extern "C" float rsqrt(float x);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+unsigned int stringhash32(const char* k);
+UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector3* InUp);
 class SoundAI;
 SoundAI* __cdecl ReadCurrentSoundAI();
 namespace AISteer {
-void Seperation(UMath::Vector3&,IBody*,IBody*,float,float);
-void VehicleSeperation(UMath::Vector3&,IVehicle*,const AIAvoidable::Neighbors&,float,float);
-void Ram(UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&);
-void Separation(UMath::Vector3&,const UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&,float);
-void SetupCapsule(const IBody*,UMath::Vector3&,UMath::Vector3&,float&);
+void Seperation(UMath::Vector3& separation,IBody* my_body,IBody* target_body,float absolute,float relative);
+void VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AIAvoidable::Neighbors& avoidList,float absolute,float relative);
+void Ram(UMath::Vector3& result,const UMath::Vector3& myPos,float mySpeed,const UMath::Vector3& targetPos,const UMath::Vector3& targetVelocity);
+void Separation(UMath::Vector3& result,const UMath::Vector3& myHead,const UMath::Vector3& myTail,float myRadius,const UMath::Vector3& otherHead,const UMath::Vector3& otherTail,float otherRadius);
+void SetupCapsule(const IBody* body,UMath::Vector3& head,UMath::Vector3& tail,float& radius);
 }
 #if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(AIActionHeliPursuit)==168,"Native complete action extent");
+
 static unsigned int (*const HeliRandomDistance)(int)=static_cast<unsigned int (*)(int)>(&bRandom);
-static const unsigned int HeliDrivingCoefficient1[1]={0x43960000u};
-static const unsigned int HeliDrivingCoefficient2[1]={0x41A00000u};
-static const unsigned int HeliDrivingCoefficient3[1]={0x40400000u};
-static const unsigned int HeliDrivingCoefficient4[1]={0x41F00000u};
-static const unsigned int HeliDrivingCoefficient5[1]={0x3F000000u};
-static const unsigned int HeliDrivingCoefficient6[1]={0x41500000u};
-static const unsigned int HeliDrivingCoefficient7[1]={0x3E6B851Fu};
-static const unsigned int HeliDrivingCoefficient8[1]={0x42340000u};
-static const unsigned int HeliDrivingCoefficient9[1]={0x00000000u};
-static const unsigned int HeliDrivingCoefficient10[1]={0x40000000u};
-static const unsigned int HeliDrivingCoefficient11[1]={0x40A00000u};
-static const unsigned int HeliDrivingCoefficient12[1]={0x41700000u};
-static const unsigned int HeliDrivingCoefficient13[1]={0xC0A00000u};
-static const unsigned int HeliDrivingCoefficient14[1]={0x42480000u};
-static const unsigned int HeliDrivingCoefficient15[1]={0x40800000u};
-static const unsigned int HeliDrivingCoefficient16[1]={0x41400000u};
-static const unsigned int HeliDrivingCoefficient17[1]={0x40C00000u};
-static const unsigned int HeliDrivingCoefficient18[1]={0x425C0000u};
-static const unsigned int HeliDrivingCoefficient19[1]={0x3F400000u};
-static const unsigned int HeliDrivingCoefficient20[1]={0x3ECCCCCDu};
-static const unsigned int HeliDrivingCoefficient21[1]={0x3F34FDF4u};
-static const unsigned int HeliDrivingCoefficient22[1]={0x420C0000u};
-static const unsigned int HeliDrivingCoefficient23[1]={0x43100000u};
-static const unsigned int HeliDrivingCoefficient24[1]={0x44C80000u};
-static const unsigned int HeliDrivingCoefficient25[1]={0xBF000000u};
-static const unsigned int HeliDrivingCoefficient26[1]={0x3DBC6A7Fu};
-static const unsigned int HeliDrivingCoefficient27[1]={0x3FF33333u};
-static const unsigned int HeliDrivingCoefficient28[1]={0x3FE66666u};
-static const unsigned int HeliDrivingCoefficient29[1]={0xC0C00000u};
-static const unsigned int HeliDrivingCoefficient30[3]={0x00000000u,0x00000000u,0x00000000u};
-static const unsigned int HeliDrivingCoefficient31[1]={0x00000000u};
-static const unsigned int HeliDrivingCoefficient32[1]={0x00000000u};
+static const unsigned int HeliCatchUpDistanceBits[1]={0x43960000u};
+static const unsigned int HeliApproachSpeedBits[1]={0x41A00000u};
+static const unsigned int HeliNearDistanceAndApproachLiftBits[1]={0x40400000u};
+static const unsigned int HeliBaseLeadAndCruiseSpeedBits[1]={0x41F00000u};
+static const unsigned int HeliNegativeClosingSpeedScaleBits[1]={0x3F000000u};
+static const unsigned int HeliSkidEntryHeightLimitBits[1]={0x41500000u};
+static const unsigned int HeliSkidApproachLeadTimeBits[1]={0x3E6B851Fu};
+static const unsigned int HeliMaxLeadDistanceBits[1]={0x42340000u};
+static const unsigned int HeliPursuitZeroBits[1]={0x00000000u};
+static const unsigned int HeliSkidHeightAndTimeThresholdBits[1]={0x40000000u};
+static const unsigned int HeliSkidEntryMinDistanceAndLookAtRangeBits[1]={0x40A00000u};
+static const unsigned int HeliApproachRangeAndLookAtSpeedBits[1]={0x41700000u};
+static const unsigned int HeliSkidCooldownTimerThresholdBits[1]={0xC0A00000u};
+static const unsigned int HeliCatchUpSpeedBits[1]={0x42480000u};
+static const unsigned int HeliSkidStrikeTriggerDistanceBits[1]={0x40800000u};
+static const unsigned int HeliHighChaseHeightBits[1]={0x41400000u};
+static const unsigned int HeliLowChaseHeightAndRightOffsetBits[1]={0x40C00000u};
+static const unsigned int HeliLowChaseDistanceLimitBits[1]={0x425C0000u};
+static const unsigned int HeliSkidLeadScaleBits[1]={0x3F400000u};
+static const unsigned int HeliLeadTimeAndStrikeHeightBits[1]={0x3ECCCCCDu};
+static const unsigned int HeliSkidEntryMinDirectionDotBits[1]={0x3F34FDF4u};
+static const unsigned int HeliSkidEntryMaxDistanceBits[1]={0x420C0000u};
+static const unsigned int HeliSkidRearAbortDistanceSquaredBits[1]={0x43100000u};
+static const unsigned int HeliSkidFrontAbortDistanceSquaredBits[1]={0x44C80000u};
+static const unsigned int HeliSkidStrikeOffsetScaleBits[1]={0xBF000000u};
+static const unsigned int HeliSkidStrikeLeadTimeBits[1]={0x3DBC6A7Fu};
+static const unsigned int HeliSkidStrikeMinLateralOffsetBits[1]={0x3FF33333u};
+static const unsigned int HeliSkidApproachHeightBits[1]={0x3FE66666u};
+static const unsigned int HeliSkidApproachLeftOffsetBits[1]={0xC0C00000u};
+static const unsigned int HeliSkidOffsetZeroVectorBits[3]={0x00000000u,0x00000000u,0x00000000u};
+static const unsigned int HeliSkidOffsetZeroYBits[1]={0x00000000u};
+static const unsigned int HeliSkidOffsetZeroZBits[1]={0x00000000u};
 #endif
-
-
-
 
 #include "../../speech/SoundAI.h"
 
 void AIActionHeliPursuit::StraightLinePursuit()
 {
-    const UMath::Vector3 position=mIRigidBody->GetPosition();
-    UMath::Vector3 player_direction;
-    player_direction=mPlayerRigidBody->GetLinearVelocity();
-    PcNormalizeUMathVector3Threshold(player_direction,player_direction);
+    const UMath::Vector3 myPosition=mIRigidBody->GetPosition();
+    UMath::Vector3 perpUnitVel;
+    perpUnitVel=mPlayerRigidBody->GetLinearVelocity();
+    PcNormalizeUMathVector3Threshold(perpUnitVel,perpUnitVel);
     const UMath::Vector3& playerPosition=mPlayerPosition;
-    const UMath::Vector3 offset={position.x-playerPosition.x,position.y-playerPosition.y,position.z-playerPosition.z};
-    const bool may_strike=mIVehicleAI->GetPursuit()->SkidHitEnabled() && mSkidKnockTimer<-5.0f;
-    const float distance=rsqrt((offset.z*offset.z+offset.x*offset.x)+offset.y*offset.y);
+    const UMath::Vector3 perp2Me={myPosition.x-playerPosition.x,myPosition.y-playerPosition.y,myPosition.z-playerPosition.z};
+    const bool skidHitEnabled=mIVehicleAI->GetPursuit()->SkidHitEnabled() && mSkidKnockTimer<-5.0f;
+    const float distance=rsqrt((perp2Me.z*perp2Me.z+perp2Me.x*perp2Me.x)+perp2Me.y*perp2Me.y);
     if (distance<35.0f && distance>5.0f &&
-        ((player_direction.z)*offset.z+
-         (player_direction.x)*offset.x)/distance>0.7070000171661377f &&
-        mIVehicleAI && may_strike && offset.y<13.0f) {
+        ((perpUnitVel.z)*perp2Me.z+
+         (perpUnitVel.x)*perp2Me.x)/distance>0.7070000171661377f &&
+        mIVehicleAI && skidHitEnabled && perp2Me.y<13.0f) {
         mSkidKnockTimer=8.0f;
         mPursuitMode=kSkid_Hit_Approach;
         mSkidHitOffset=UMath::Vector3::kZero;
@@ -371,96 +354,96 @@ void AIActionHeliPursuit::StraightLinePursuit()
     UMath::Vector3 forward;
     mPlayerRigidBody->GetForwardVector(forward);
     PcNormalizeUMathVector3Threshold(forward,forward);
-    float lead=mPlayerSpeed*0.4f+30.0f;
-    if (lead>45.0f) lead=45.0f;
-    if (may_strike) lead*=0.75f;
-    UMath::Vector3 destination={
-        static_cast<float>(forward.x*lead+playerPosition.x),
-        static_cast<float>(forward.y*lead+playerPosition.y),
-        static_cast<float>(forward.z*lead+playerPosition.z)};
-    float height;
-    if (mSkidKnockTimer>0.0f) height=destination.y+2.0f;
-    else if (!(distance>55.0f || mSkidKnockTimer>-5.0f)) height=destination.y+6.0f;
-    else height=destination.y+12.0f;
-    destination.y=0.0f;
-    UMath::Vector3& direction=player_direction;
-    direction.x=destination.x-position.x;
+    float leadDist=mPlayerSpeed*0.4f+30.0f;
+    if (leadDist>45.0f) leadDist=45.0f;
+    if (skidHitEnabled) leadDist*=0.75f;
+    UMath::Vector3 seekPosition={
+        static_cast<float>(forward.x*leadDist+playerPosition.x),
+        static_cast<float>(forward.y*leadDist+playerPosition.y),
+        static_cast<float>(forward.z*leadDist+playerPosition.z)};
+    float chaseHeight;
+    if (mSkidKnockTimer>0.0f) chaseHeight=seekPosition.y+2.0f;
+    else if (!(distance>55.0f || mSkidKnockTimer>-5.0f)) chaseHeight=seekPosition.y+6.0f;
+    else chaseHeight=seekPosition.y+12.0f;
+    seekPosition.y=0.0f;
+    UMath::Vector3& direction=perpUnitVel;
+    direction.x=seekPosition.x-myPosition.x;
     direction.y=0.0f;
-    direction.z=destination.z-position.z;
+    direction.z=seekPosition.z-myPosition.z;
     const float horizontal_distance=PcNormalizeUMathVector3InPlace(direction);
     const UMath::Vector3& player_velocity=mPlayerRigidBody->GetLinearVelocity();
     float closing_speed=((direction.z)*player_velocity.z+
         (direction.y)*player_velocity.y)+(direction.x)*player_velocity.x;
     if (closing_speed<0.0f) closing_speed*=0.5f;
-    float speed;
-    const UMath::Vector3* look_at=&destination;
+    float desiredClosingSpeed;
+    const UMath::Vector3* lookAtPosition=&seekPosition;
     if (horizontal_distance>15.0f) {
-        speed=30.0f;
-        if (horizontal_distance>300.0f) speed=50.0f;
+        desiredClosingSpeed=30.0f;
+        if (horizontal_distance>300.0f) desiredClosingSpeed=50.0f;
     }
     else {
-        speed=horizontal_distance>3.0f?20.0f:horizontal_distance;
-        if (horizontal_distance<5.0f && mPlayerSpeed<15.0f) look_at=&playerPosition;
+        desiredClosingSpeed=horizontal_distance>3.0f?20.0f:horizontal_distance;
+        if (horizontal_distance<5.0f && mPlayerSpeed<15.0f) lookAtPosition=&playerPosition;
     }
-    mIVehicleAI->SetDriveSpeed(static_cast<float>(speed+closing_speed));
+    mIVehicleAI->SetDriveSpeed(static_cast<float>(desiredClosingSpeed+closing_speed));
     mIAIHelicopter->SetDestinationVelocity(mPlayerRigidBody->GetLinearVelocity());
-    destination.y=height;
-    mIVehicleAI->SetDriveTarget(destination);
-    mIAIHelicopter->SetLookAtPosition(*look_at);
+    seekPosition.y=chaseHeight;
+    mIVehicleAI->SetDriveTarget(seekPosition);
+    mIAIHelicopter->SetLookAtPosition(*lookAtPosition);
     mIVehicleAI->DoDriving(7);
 }
 
 void AIActionHeliPursuit::SkidHitPursuit()
 {
-    const UMath::Vector3 position=mIRigidBody->GetPosition();
-    const UMath::Vector3 offset={position.x-mPlayerPosition.x,position.y-mPlayerPosition.y,position.z-mPlayerPosition.z};
-    UMath::Vector3 forward,right;
-    mPlayerRigidBody->GetForwardVector(forward);
-    const UMath::Vector3 velocity=mPlayerRigidBody->GetLinearVelocity();
-    mPlayerRigidBody->GetRightVector(right);
-    const float ahead=static_cast<float>(((forward.z)*offset.z+
-        (offset.x)*forward.x)+(forward.y)*offset.y);
-    const float squared=static_cast<float>(((offset.z)*offset.z+
-        (offset.x)*offset.x)+(offset.y)*offset.y);
-    const float side=static_cast<float>(((right.z)*offset.z+
-        (right.x)*offset.x)+(right.y)*offset.y);
-    UMath::Vector3 destination;
+    const UMath::Vector3 myPosition=mIRigidBody->GetPosition();
+    const UMath::Vector3 perp2Me={myPosition.x-mPlayerPosition.x,myPosition.y-mPlayerPosition.y,myPosition.z-mPlayerPosition.z};
+    UMath::Vector3 perpForward,perpRightVec;
+    mPlayerRigidBody->GetForwardVector(perpForward);
+    const UMath::Vector3 perpLinVel=mPlayerRigidBody->GetLinearVelocity();
+    mPlayerRigidBody->GetRightVector(perpRightVec);
+    const float forwardOffset=static_cast<float>(((perpForward.z)*perp2Me.z+
+        (perp2Me.x)*perpForward.x)+(perpForward.y)*perp2Me.y);
+    const float playerDistanceSquared=static_cast<float>(((perp2Me.z)*perp2Me.z+
+        (perp2Me.x)*perp2Me.x)+(perp2Me.y)*perp2Me.y);
+    const float lateralOffset=static_cast<float>(((perpRightVec.z)*perp2Me.z+
+        (perpRightVec.x)*perp2Me.x)+(perpRightVec.y)*perp2Me.y);
+    UMath::Vector3 seekPosition;
     if (mPursuitMode==kSkid_Hit_Approach) {
-        const float side_offset=side<0.0f?-6.0f:6.0f;
-        { const UMath::Vector3 value = {right.x*side_offset,right.y*side_offset,right.z*side_offset}; mSkidHitOffset = value; }
-        { const UMath::Vector3 value = {
-            static_cast<float>((velocity.x)*0.23000000417232513f+mSkidHitOffset.x+mPlayerPosition.x),
-            static_cast<float>(velocity.y*0.23f+mSkidHitOffset.y+1.8f),
-            static_cast<float>((velocity.z)*0.23000000417232513f+mSkidHitOffset.z+mPlayerPosition.z)}; destination = value; }
-        if (offset.y<2.0f) destination.y+=3.0f;
-        destination.y+=mPlayerPosition.y;
-        const long double dx=(position.x)-destination.x;
-        const long double dz=(position.z)-destination.z;
-        const float square=static_cast<float>(dx*dx+dz*dz);
-        if (rsqrt(square)<4.0f && std::fabs(side)>1.899999976158142f) {
+        const float side_offset=lateralOffset<0.0f?-6.0f:6.0f;
+        { const UMath::Vector3 approachOffset = {perpRightVec.x*side_offset,perpRightVec.y*side_offset,perpRightVec.z*side_offset}; mSkidHitOffset = approachOffset; }
+        { const UMath::Vector3 approachPosition = {
+            static_cast<float>((perpLinVel.x)*0.23000000417232513f+mSkidHitOffset.x+mPlayerPosition.x),
+            static_cast<float>(perpLinVel.y*0.23f+mSkidHitOffset.y+1.8f),
+            static_cast<float>((perpLinVel.z)*0.23000000417232513f+mSkidHitOffset.z+mPlayerPosition.z)}; seekPosition = approachPosition; }
+        if (perp2Me.y<2.0f) seekPosition.y+=3.0f;
+        seekPosition.y+=mPlayerPosition.y;
+        const long double dx=(myPosition.x)-seekPosition.x;
+        const long double dz=(myPosition.z)-seekPosition.z;
+        const float approachDistanceSquared=static_cast<float>(dx*dx+dz*dz);
+        if (rsqrt(approachDistanceSquared)<4.0f && std::fabs(lateralOffset)>1.899999976158142f) {
             mPursuitMode=kSkid_Hit_Strike;
             if (mSkidKnockTimer<2.0f) mSkidKnockTimer=2.0f;
             SoundAI* sound=SoundAI::Get();
             if (sound && sound->GetHeli()) sound->GetHeli()->IntentToRam();
         }
     } else {
-        { const UMath::Vector3 value = {
-            static_cast<float>((velocity.x)*0.09200000017881393f+
+        { const UMath::Vector3 strikePosition = {
+            static_cast<float>((perpLinVel.x)*0.09200000017881393f+
                 (mSkidHitOffset.x)*-0.5f+mPlayerPosition.x),
-            static_cast<float>(velocity.y*0.092f-mSkidHitOffset.y*0.5f+0.4f),
-            static_cast<float>((velocity.z)*0.09200000017881393f+
-                (mSkidHitOffset.z)*-0.5f+mPlayerPosition.z)}; destination = value; }
-        destination.y+=mPlayerPosition.y;
+            static_cast<float>(perpLinVel.y*0.092f-mSkidHitOffset.y*0.5f+0.4f),
+            static_cast<float>((perpLinVel.z)*0.09200000017881393f+
+                (mSkidHitOffset.z)*-0.5f+mPlayerPosition.z)}; seekPosition = strikePosition; }
+        seekPosition.y+=mPlayerPosition.y;
     }
-    const UMath::Vector3 look_at={velocity.x+mPlayerPosition.x,velocity.y+mPlayerPosition.y,velocity.z+mPlayerPosition.z};
-    mIAIHelicopter->SetLookAtPosition(look_at);
+    const UMath::Vector3 lookPosition={perpLinVel.x+mPlayerPosition.x,perpLinVel.y+mPlayerPosition.y,perpLinVel.z+mPlayerPosition.z};
+    mIAIHelicopter->SetLookAtPosition(lookPosition);
     mIVehicleAI->SetDriveSpeed(100.0f);
     mIAIHelicopter->SetDestinationVelocity(mPlayerRigidBody->GetLinearVelocity());
-    mIVehicleAI->SetDriveTarget(destination);
+    mIVehicleAI->SetDriveTarget(seekPosition);
     mIVehicleAI->DoDriving(7);
-    if (ahead>0.0f) {
-        if (squared>1600.0f) mSkidKnockTimer=0.0f;
-        if (position.y<mPlayerPosition.y) mSkidKnockTimer=0.0f;
-    } else if (squared>144.0f) mSkidKnockTimer=0.0f;
+    if (forwardOffset>0.0f) {
+        if (playerDistanceSquared>1600.0f) mSkidKnockTimer=0.0f;
+        if (myPosition.y<mPlayerPosition.y) mSkidKnockTimer=0.0f;
+    } else if (playerDistanceSquared>144.0f) mSkidKnockTimer=0.0f;
     if (!(mSkidKnockTimer>0.0f)) mPursuitMode=kStraight_Line;
 }

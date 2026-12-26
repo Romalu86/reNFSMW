@@ -21,7 +21,7 @@
 class EVehicleReset : public Event
 {
 public:
-    // Original nested type record 0x012389D8.
+
     struct StaticData : public Event::StaticData
     {
         unsigned int fhSimable;
@@ -44,26 +44,26 @@ struct ResetCookie {
 };
 class ResetCar : protected VehicleBehavior,protected IResetable {
 public:
-    static Behavior* Construct(const BehaviorParams&);
-    ResetCar(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
+    ResetCar(const BehaviorParams& params);
     ~ResetCar() ;
     bool HasResetPosition() ;
-    bool ResetVehicle(bool) ;
-    void SetResetPosition(const UMath::Vector3&,const UMath::Vector3&) ;
-    bool OnTask(HSIMTASK,float) ;
+    bool ResetVehicle(bool manual) ;
+    void SetResetPosition(const UMath::Vector3& position,const UMath::Vector3& direction) ;
+    bool OnTask(HSIMTASK htask,float dT) ;
     void ClearResetPosition() ;
 protected:
-    void OnBehaviorChange(const UCrc32&) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
     void Reset() ;
 private:
-    bool FindNearestRoad(ResetCookie*) const;
-    void Check(float);
-    bool ValidTerrain(unsigned int) const;
+    bool FindNearestRoad(ResetCookie* cookie) const;
+    void Check(float dT);
+    bool ValidTerrain(unsigned int checktires) const;
     bool CanRecord() const;
     bool ShouldReset() const;
-    void TrackState(float);
-    bool CheckZone(eTrackPathZoneType);
-    bool ResetTo(const UMath::Vector3&,const UMath::Vector3&,bool);
+    void TrackState(float dT);
+    bool CheckZone(eTrackPathZoneType type);
+    bool ResetTo(const UMath::Vector3& position,const UMath::Vector3& direction,bool manual);
     float mFlippedOver;
     CookieTrail<ResetCookie,4> mCookies;
     ICollisionBody* mCollisionBody;
@@ -72,19 +72,16 @@ private:
     HSIMTASK mCheckTask;
 };
 
-
 ResetCar::~ResetCar()
 {
     RemoveTask(mCheckTask);
     if(mVehicleBody) mVehicleBody->SetInvulnerability(INVULNERABLE_NONE,0.0f);
 }
 
-
 bool ResetCar::HasResetPosition()
 {
     return mCookies.Count()!=0;
 }
-
 
 void ResetCar::SetResetPosition(const UMath::Vector3& position,const UMath::Vector3& direction)
 {
@@ -97,12 +94,10 @@ void ResetCar::SetResetPosition(const UMath::Vector3& position,const UMath::Vect
     mCookies.AddNew(cookie);
 }
 
-
 void ResetCar::ClearResetPosition()
 {
     mCookies.Clear();
 }
-
 
 bool ResetCar::ValidTerrain(unsigned int checktires) const
 {
@@ -117,7 +112,6 @@ bool ResetCar::ValidTerrain(unsigned int checktires) const
     }
     return true;
 }
-
 
 bool ResetCar::CanRecord() const
 {
@@ -136,7 +130,6 @@ bool ResetCar::CanRecord() const
     return true;
 }
 
-
 bool ResetCar::ShouldReset() const
 {
     if(mCookies.Count()==0) return false;
@@ -144,7 +137,6 @@ bool ResetCar::ShouldReset() const
     if (mFlippedOver>4.0f) return true;
     return false;
 }
-
 
 void ResetCar::TrackState(float dT)
 {
@@ -161,7 +153,6 @@ void ResetCar::TrackState(float dT)
     }
     mFlippedOver=0.0f;
 }
-
 
 void ResetCar::Check(float dT)
 {
@@ -180,13 +171,11 @@ void ResetCar::Check(float dT)
     }
 }
 
-
-bool ResetCar::OnTask(HSIMTASK task,float dT)
+bool ResetCar::OnTask(HSIMTASK htask,float dT)
 {
-    if(task==mCheckTask) { if(!IsPaused()) Check(dT); return true; }
-    return Sim::Object::OnTask(task,dT);
+    if(htask==mCheckTask) { if(!IsPaused()) Check(dT); return true; }
+    return Sim::Object::OnTask(htask,dT);
 }
-
 
 void ResetCar::Reset()
 {
@@ -194,7 +183,6 @@ void ResetCar::Reset()
     mCookies.Clear();
     mFlippedOver=0.0f;
 }
-
 
 bool ResetCar::ResetTo(const UMath::Vector3& position,const UMath::Vector3& direction,bool manual)
 {
@@ -208,7 +196,6 @@ bool ResetCar::ResetTo(const UMath::Vector3& position,const UMath::Vector3& dire
     }
     return false;
 }
-
 
 bool ResetCar::ResetVehicle(bool manual)
 {
@@ -272,14 +259,11 @@ bool ResetCar::CheckZone(eTrackPathZoneType type)
     return false;
 }
 
-// Native006B0630..006B0692; original own definition01535504.
 Behavior* ResetCar::Construct(const BehaviorParams& params)
 {
     return new ResetCar(params);
 }
 
-// Native006A46F0..006A49B5; full original reset-to-road search. Navigation,
-// barrier and height operations retain their native order and early exits.
 bool ResetCar::FindNearestRoad(ResetCookie* cookie) const
 {
     if(!GetOwner()->PcQueryInterface<IVehicleAI>())return false;
@@ -315,9 +299,4 @@ bool ResetCar::FindNearestRoad(ResetCookie* cookie) const
     return true;
 }
 
-// Original015354D4; native CRT00888A30 and storage00938230.
 Behavior::Prototype __ResetCar(UCrc32("ResetCar"),&ResetCar::Construct);
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(ResetCar)==0xF8,"PC ResetCar allocation geometry");
-#endif

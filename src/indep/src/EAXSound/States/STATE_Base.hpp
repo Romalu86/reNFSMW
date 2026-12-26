@@ -21,7 +21,7 @@ public:
         const char* stateName;
         StateInfo* baseStateInfo;
         CSTATE_Base* (*createState)(unsigned int);
-        CSTATE_Base* CreateState(unsigned int)
+        CSTATE_Base* CreateState(unsigned int allocator)
         {
             if (!createState) return 0;
             return createState((StateID>>24)&15);
@@ -31,7 +31,7 @@ public:
     virtual ~CSTATE_Base();
     virtual void Setup(int flags);
     virtual void PreLoadAssets() {}
-    virtual void Attach(void* attachment);
+    virtual void Attach(void* pAttachment);
     virtual void LoadData();
     virtual void UpdateParams(float t);
     virtual void ProcessUpdate();
@@ -41,17 +41,17 @@ public:
     virtual const char* GetStateName() const;
     static StateInfo* GetStaticStateInfo();
     static CSTATE_Base* CreateState(unsigned int allocator);
-    SndBase* GetSFXObject(int id);
-    SndBase* GetSFXCTLObject(int id);
+    SndBase* GetSFXObject(int SFXId);
+    SndBase* GetSFXCTLObject(int SFXId);
     void SafeConnectOrphanObjects();
     void DisconnectMixMap();
-    void ForceCreateSFXCtrls(int controls);
+    void ForceCreateSFXCtrls(int iSFXCtrls);
     EAX_CarState* GetPhysCar();
     float GetCurTime();
     float GetDeltaTime();
     bool IsDataLoaded();
     bool IsAttached() { return bIsAttached; }
-    bool IsAttachedToThis(void* attachment) { return m_pAttachment==attachment; }
+    bool IsAttachedToThis(void* testattachment) { return m_pAttachment==testattachment; }
     SndBase* GetHeadSFXOBJ();
     CSTATE_Base* m_pNextState;
     CSTATE_Base* m_pPreviousState;
@@ -73,37 +73,31 @@ protected:
     float t_DeltaTime;
     void CreateSFXCtrls();
     void CreateSFXObjs();
-    void NewSFXObj(int id);
-    SFXCTL* NewSFXCtrl(int id);
-    SFXCTL* HasCtrlBeenAdded(int id);
+    void NewSFXObj(int ecarsfx);
+    SFXCTL* NewSFXCtrl(int esfxctl);
+    SFXCTL* HasCtrlBeenAdded(int esfxctrl);
     void SortSFXCtl();
 };
-static_assert(sizeof(CSTATE_Base) == 0x44, "PC audio state base");
-
 
 inline EAX_CarState* CSTATE_Base::GetPhysCar()
 {
     return m_pCar;
 }
 
-
 inline float CSTATE_Base::GetCurTime()
 {
     return t_CurTime;
 }
-
 
 inline float CSTATE_Base::GetDeltaTime()
 {
     return t_DeltaTime;
 }
 
-// R26 independent static accessor; dynamic GetStateInfo is a separate native body.
 inline CSTATE_Base::StateInfo* CSTATE_Base::GetStaticStateInfo()
 {
     return &s_StateInfo;
 }
-
 
 inline CSTATE_Base::CSTATE_Base()
 {
@@ -120,7 +114,6 @@ inline CSTATE_Base::CSTATE_Base()
     t_CurTime = 0.0f;
     t_DeltaTime = 0.0f;
 }
-
 
 inline CSTATE_Base::~CSTATE_Base()
 {

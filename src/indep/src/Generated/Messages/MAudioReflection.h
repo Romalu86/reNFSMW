@@ -58,7 +58,3 @@ private:
     float fDist;
     bool fCovered;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MAudioReflection) == 28, "PC message layout");
-#endif

@@ -1,10 +1,12 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../../../bware/inc/bware.hpp"
 #include "../../ecstasy/Ecstasy.hpp"
 #include "../EAXSndUtil.h"
 #include "../EAXSound.hpp"
 extern int IsSoundEnabled;
-// Native CRT initializer00885B90 supplies these exact float32 bits.
+
 Slope WeatherWindVolSlope(1.0f,0.25f,0.0f,70.0f);
 #include "../../Misc/Table.hpp"
 #include "../EAXCarState.hpp"
@@ -12,63 +14,53 @@ Slope WeatherWindVolSlope(1.0f,0.25f,0.0f,70.0f);
 #include "../SND_GEN/ENVIRO_AEMS.h"
 #include "../carsfx/CARSFX_WindNoise.hpp"
 
-// PC TypeInfo 0x8efa9c; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DLeftWindPos::s_TypeInfo = {static_cast<int>(0x200d0u), const_cast<char*>("SFXCTL_3DLeftWindPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DLeftWindPos::CreateObject};
-
+SndBase::TypeInfo SFXCTL_3DLeftWindPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_LEFT_WIND_POS), const_cast<char*>("SFXCTL_3DLeftWindPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DLeftWindPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DLeftWindPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DLeftWindPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efaac; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DRightWindPos::s_TypeInfo = {static_cast<int>(0x200e0u), const_cast<char*>("SFXCTL_3DRightWindPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DRightWindPos::CreateObject};
 
+SndBase::TypeInfo SFXCTL_3DRightWindPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_RIGHT_WIND_POS), const_cast<char*>("SFXCTL_3DRightWindPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DRightWindPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DRightWindPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DRightWindPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efabc; all four original fields traced.
-SndBase::TypeInfo CARSFX_WindNoise::s_TypeInfo = {static_cast<int>(0x20090u), const_cast<char*>("CARSFX_WindNoise"), &SndBase::s_TypeInfo, &CARSFX_WindNoise::CreateObject};
 
+SndBase::TypeInfo CARSFX_WindNoise::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_WIND_NOISE), const_cast<char*>("CARSFX_WindNoise"), &SndBase::s_TypeInfo, &CARSFX_WindNoise::CreateObject};
 
 SndBase::TypeInfo* CARSFX_WindNoise::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_WindNoise::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efacc; all four original fields traced.
-SndBase::TypeInfo CARSFX_WindWeather::s_TypeInfo = {static_cast<int>(0x200c0u), const_cast<char*>("CARSFX_WindWeather"), &SndBase::s_TypeInfo, &CARSFX_WindWeather::CreateObject};
 
+SndBase::TypeInfo CARSFX_WindWeather::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_WIND_WEATHER), const_cast<char*>("CARSFX_WindWeather"), &SndBase::s_TypeInfo, &CARSFX_WindWeather::CreateObject};
 
 SndBase::TypeInfo* CARSFX_WindWeather::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_WindWeather::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_WindNoise::GetController(int index)
 {
@@ -76,34 +68,29 @@ int CARSFX_WindNoise::GetController(int index)
     return index == 1 ? 13 : -1;
 }
 
-
 void CARSFX_WindWeather::InitSFX()
 {
     SndBase::InitSFX();
 }
-
 
 void CARSFX_WindWeather::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
 
-
-void CARSFX_WindNoise::AttachController(SFXCTL* control)
+void CARSFX_WindNoise::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 13: m_p3DLeftWindPos = static_cast<SFXCTL_3DLeftWindPos*>(control); break;
-    case 14: m_p3DRightWindPos = static_cast<SFXCTL_3DRightWindPos*>(control); break;
+    case 13: m_p3DLeftWindPos = static_cast<SFXCTL_3DLeftWindPos*>(psfxctl); break;
+    case 14: m_p3DRightWindPos = static_cast<SFXCTL_3DRightWindPos*>(psfxctl); break;
     }
 }
-
 
 int CARSFX_WindNoise::UpdateMasterVolume()
 {
     return 0;
 }
-
 
 void CARSFX_WindNoise::Destroy()
 {
@@ -114,19 +101,16 @@ void CARSFX_WindNoise::Destroy()
     }
 }
 
-
 void CARSFX_WindWeather::Destroy()
 {
     delete m_pcsisWind;
     m_pcsisWind = 0;
 }
 
-
 void CARSFX_WindNoise::ProcessUpdate()
 {
     if (IsEnabled() && m_pCsisWind) UpdateCSISParams();
 }
-
 
 CARSFX_WindNoise::CARSFX_WindNoise()
 {
@@ -141,12 +125,10 @@ CARSFX_WindNoise::CARSFX_WindNoise()
     m_v3CarBaseRightPos.z = 0.0f;
 }
 
-
 CARSFX_WindNoise::~CARSFX_WindNoise()
 {
     Destroy();
 }
-
 
 void CARSFX_WindNoise::SetupSFX(CSTATE_Base* state)
 {
@@ -155,12 +137,10 @@ void CARSFX_WindNoise::SetupSFX(CSTATE_Base* state)
     m_stWindParams[1].nCurrentChannel = 1;
 }
 
-
 CARSFX_WindWeather::~CARSFX_WindWeather()
 {
     Destroy();
 }
-
 
 CARSFX_WindWeather::CARSFX_WindWeather()
 {
@@ -168,18 +148,16 @@ CARSFX_WindWeather::CARSFX_WindWeather()
     m_pcsisWind=0;
 }
 
-
 void CARSFX_WindWeather::UpdateParams(float t )
 {
     if (!m_pcsisWind) Play();
     WeatherSpeedScale=WeatherWindVolSlope.GetValue(m_pEAXCar->GetPhysCar()->GetVelocityMagnitudeMPH());
 }
 
-
 void CARSFX_WindWeather::ProcessUpdate()
 {
     if (!m_pcsisWind) return;
-    const int x=(GetInputBlockPtr() != 0)?(GetInputBlockPtr()[0]&0x7fff):0;
+    const int x=(GetInputBlockPtr() != 0)?(GetInputBlockPtr()[0]&MIXER_LEVEL_MASK):0;
     int volume=static_cast<int>(static_cast<float>(x)*WeatherSpeedScale);
     m_pcsisWind->SetVolume(volume);
     m_pcsisWind->SetWidth(4000);
@@ -187,14 +165,12 @@ void CARSFX_WindWeather::ProcessUpdate()
     m_pcsisWind->CommitMemberData();
 }
 
-
 void CARSFX_WindWeather::Play()
 {
     g_pEAXSound->SetCsisName(const_cast<char*>("SND: Csis WindWeather"));
     m_pcsisWind=new Csis::FX_WIND_Weather(0,0,0,0);
     refCnt=m_pcsisWind->GetRefCount();
 }
-
 
 void CARSFX_WindNoise::InitSFX()
 {
@@ -211,7 +187,6 @@ void CARSFX_WindNoise::InitSFX()
     m_p3DRightWindPos->AssignDirectionVector(0);
     Enable();
 }
-
 
 void CARSFX_WindNoise::UpdateParams(float t )
 {
@@ -255,7 +230,6 @@ void CARSFX_WindNoise::UpdateParams(float t )
     }
 }
 
-
 void CARSFX_WindNoise::UpdateCSISParams()
 {
     int nLeftVolume=(GetDMixLevelOutput(2)*m_nVelocityWeightedVolume)>>15;
@@ -273,14 +247,12 @@ void CARSFX_WindNoise::UpdateCSISParams()
     m_pCsisWind->CommitMemberData();
 }
 
-
 SndBase* SFXCTL_3DRightWindPos::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) SFXCTL_3DRightWindPos;
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DRightWindPos;
 }
-
 
 SndBase* SFXCTL_3DLeftWindPos::CreateObject(unsigned int allocator)
 {
@@ -289,14 +261,12 @@ SndBase* SFXCTL_3DLeftWindPos::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DLeftWindPos;
 }
 
-
 SndBase* CARSFX_WindWeather::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) CARSFX_WindWeather;
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_WindWeather;
 }
-
 
 SndBase* CARSFX_WindNoise::CreateObject(unsigned int allocator)
 {

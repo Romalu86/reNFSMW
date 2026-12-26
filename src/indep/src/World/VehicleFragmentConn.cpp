@@ -1,3 +1,4 @@
+#include "../Identifiers/Vehicles.hpp"
 #include "VehicleFragmentConn.h"
 #include "../ecstasy/Ecstasy.hpp"
 #include "../ecstasy/eMath.hpp"
@@ -58,12 +59,12 @@ void VehicleFragmentConn::UpdateModel()
     if (!mModelHash) {
         VehicleRenderConn* vehicle=VehicleRenderConn::Find(mVehicleWorldID);
         if (!vehicle || vehicle->GetState()<VehicleRenderConn::S_Loaded) return;
-        CarRenderInfo* info=vehicle->GetRenderInfo();
+        CarRenderInfo* carRenderInfo=vehicle->GetRenderInfo();
         if (!mReplacementTextureTable) {
             mReplacementTextureTable=new eReplacementTextureTable[73];
-            std::copy(info->MasterReplacementTextureTable,info->MasterReplacementTextureTable+73,mReplacementTextureTable);
+            std::copy(carRenderInfo->MasterReplacementTextureTable,carRenderInfo->MasterReplacementTextureTable+73,mReplacementTextureTable);
         }
-        if (!mLightMaterial) mLightMaterial=info->LightMaterial_CarSkin;
+        if (!mLightMaterial) mLightMaterial=carRenderInfo->LightMaterial_CarSkin;
         mModelHash=vehicle->FindPart(mPartSlot);
         const CollisionGeometry::Collection* collection=CollisionGeometry::Lookup(
             UCrc32(CarTypeInfoArray[static_cast<int>(vehicle->GetCarType())].CarTypeName));
@@ -90,7 +91,7 @@ void VehicleFragmentConn::UpdateModel()
     if (!mModel) {
         mModel=new WorldModel(static_cast<unsigned int>(mModelHash),&render,true);
         if (mReplacementTextureTable) mModel->AttachReplacementTextureTable(mReplacementTextureTable,73);
-        if (mLightMaterial) mModel->AttachLightMaterial(mLightMaterial,0xD6D6080Au);
+        if (mLightMaterial) mModel->AttachLightMaterial(mLightMaterial,CAR_PART_KEY_CAR_SKIN_LIGHT_MATERIAL);
     }
     else {
         mModel->SetEnabledFlag(true);
@@ -98,7 +99,7 @@ void VehicleFragmentConn::UpdateModel()
     }
 }
 
-void VehicleFragmentConn::Update(float)
+void VehicleFragmentConn::Update(float dT)
 {
     bool inview=false;
     if(mModel && mModel->GetLastVisibleFrame()>=mModel->GetLastRenderFrame()

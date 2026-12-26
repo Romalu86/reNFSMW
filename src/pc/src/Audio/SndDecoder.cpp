@@ -1,3 +1,6 @@
+#include "../../../indep/src/Identifiers/AudioValues.hpp"
+#include "../../../indep/src/Identifiers/MediaLimits.hpp"
+#include "../../../indep/src/Identifiers/Sound.hpp"
 #include "SndRuntime.hpp"
 #include <new>
 #include <cmath>
@@ -15,13 +18,13 @@ unsigned int ReadBigEndian(const unsigned char* data,unsigned int count)
 }
 bool ReadTaggedValue(SNDTAGINFO& tag,const unsigned char* end)
 {
-    while ((!end || tag.ptag<end) && *tag.ptag==0xFC) ++tag.ptag;
-    if ((end && tag.ptag>=end) || *tag.ptag==0xFF) return false;
+    while ((!end || tag.ptag<end) && *tag.ptag==AUDIO_PATCH_TAG_PADDING) ++tag.ptag;
+    if ((end && tag.ptag>=end) || *tag.ptag==AUDIO_PATCH_TAG_PATCH_END) return false;
     tag.tagtype=*tag.ptag++;
-    if (tag.tagtype==0xFD || tag.tagtype==0xFE) return true;
+    if (tag.tagtype==AUDIO_PATCH_TAG_SECTION_END || tag.tagtype==AUDIO_PATCH_TAG_PATCH_BOUNDARY) return true;
     if (end && tag.ptag>=end) return false;
     tag.tagsize=*tag.ptag++;
-    if (tag.tagsize==0xFF)
+    if (tag.tagsize==AUDIO_PATCH_TAG_PATCH_END)
     {
         if (end && end-tag.ptag<4) return false;
         tag.tagsize=ReadBigEndian(tag.ptag,4);
@@ -56,41 +59,41 @@ bool ReadSampleHeader(void* base,const unsigned char* data,const unsigned char* 
         {
             switch (tag.tagtype)
             {
-            case 0x82: format.channels=static_cast<unsigned char>(tag.tagval);break;
-            case 0x84: format.samplerate=static_cast<unsigned short>(tag.tagval);break;
-            case 0x85: description.totalframes=static_cast<unsigned int>(tag.tagval);break;
-            case 0xA0: format.samplerep=static_cast<unsigned char>(tag.tagval);break;
-            case 0x14:
+            case AUDIO_PATCH_TAG_CHANNEL_COUNT: format.channels=static_cast<unsigned char>(tag.tagval);break;
+            case AUDIO_PATCH_TAG_SAMPLE_RATE: format.samplerate=static_cast<unsigned short>(tag.tagval);break;
+            case AUDIO_PATCH_TAG_FRAME_COUNT: description.totalframes=static_cast<unsigned int>(tag.tagval);break;
+            case AUDIO_PATCH_TAG_SAMPLE_REPRESENTATION: format.samplerep=static_cast<unsigned char>(tag.tagval);break;
+            case AUDIO_PATCH_TAG_USER_DATA:
                 if (userdata<4) { attributes.puserdata[userdata]=const_cast<unsigned char*>(tag.tagptr);attributes.userdatasize[userdata++]=static_cast<int>(tag.tagsize); }
                 break;
             default: break;
             }
-            if (tag.tagtype==0xFE) break;
+            if (tag.tagtype==AUDIO_PATCH_TAG_PATCH_BOUNDARY) break;
             continue;
         }
-        if (tag.tagtype==0xA0) format.samplerep=static_cast<unsigned char>(tag.tagval);
-        else if (tag.tagtype==0x82) format.channels=static_cast<unsigned char>(tag.tagval);
-        else if (tag.tagtype==0x84) format.samplerate=static_cast<unsigned short>(tag.tagval);
-        else if (tag.tagtype==0x85) description.totalframes=static_cast<unsigned int>(tag.tagval);
-        else if (tag.tagtype==0x80) attributes.platformver=static_cast<unsigned char>(tag.tagval);
-        else if (tag.tagtype==0x13) attributes.fxlevel0=static_cast<signed char>(tag.tagval);
-        else if (tag.tagtype==0x0A) attributes.bendrange=static_cast<signed char>(tag.tagval);
-        else if (tag.tagtype==0x06) attributes.priority=static_cast<signed char>(tag.tagval);
-        else if (tag.tagtype==0x8C) renderMode=static_cast<unsigned short>(tag.tagval);
-        else if (tag.tagtype==0x14)
+        if (tag.tagtype==AUDIO_PATCH_TAG_SAMPLE_REPRESENTATION) format.samplerep=static_cast<unsigned char>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_CHANNEL_COUNT) format.channels=static_cast<unsigned char>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_SAMPLE_RATE) format.samplerate=static_cast<unsigned short>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_FRAME_COUNT) description.totalframes=static_cast<unsigned int>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_PLATFORM_VERSION) attributes.platformver=static_cast<unsigned char>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_EFFECT_LEVEL) attributes.fxlevel0=static_cast<signed char>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_PITCH_BEND_RANGE) attributes.bendrange=static_cast<signed char>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_PRIORITY) attributes.priority=static_cast<signed char>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_RENDER_MODE) renderMode=static_cast<unsigned short>(tag.tagval);
+        else if (tag.tagtype==AUDIO_PATCH_TAG_USER_DATA)
         {
             if (userdata<4) { attributes.puserdata[userdata]=const_cast<unsigned char*>(tag.tagptr);attributes.userdatasize[userdata++]=static_cast<int>(tag.tagsize); }
         }
         else
         {
             int source=-1;
-            if (tag.tagtype>=0x9C && tag.tagtype<=0x9F) source=tag.tagtype-0x9C;
-            else if (tag.tagtype==0xA6 || tag.tagtype==0xA7) source=tag.tagtype-0xA2;
+            if (tag.tagtype>=AUDIO_PATCH_TAG_AZIMUTH_FIRST && tag.tagtype<=AUDIO_PATCH_TAG_AZIMUTH_FOURTH) source=tag.tagtype-AUDIO_PATCH_TAG_AZIMUTH_FIRST;
+            else if (tag.tagtype==AUDIO_PATCH_TAG_AZIMUTH_FIFTH || tag.tagtype==AUDIO_PATCH_TAG_AZIMUTH_SIXTH) source=tag.tagtype-AUDIO_PATCH_TAG_AZIMUTH_FIFTH_INDEX_BASE;
             if (source>=0) attributes.azimuth[source]=static_cast<unsigned short>(tag.tagval);
             else
             {
-                if (tag.tagtype>=0x98 && tag.tagtype<=0x9B) source=tag.tagtype-0x98;
-                else if (tag.tagtype==0xA4 || tag.tagtype==0xA5) source=tag.tagtype-0xA0;
+                if (tag.tagtype>=AUDIO_PATCH_TAG_TIME_SCALE_DATA_FIRST && tag.tagtype<=AUDIO_PATCH_TAG_TIME_SCALE_DATA_FOURTH) source=tag.tagtype-AUDIO_PATCH_TAG_TIME_SCALE_DATA_FIRST;
+                else if (tag.tagtype==AUDIO_PATCH_TAG_TIME_SCALE_DATA_FIFTH || tag.tagtype==AUDIO_PATCH_TAG_TIME_SCALE_DATA_SIXTH) source=tag.tagtype-AUDIO_PATCH_TAG_TIME_SCALE_DATA_FIFTH_INDEX_BASE;
                 if (source>=0)
                 {
                     void* storage=SNDMEMI_allocz(static_cast<int>(tag.tagsize));
@@ -101,10 +104,10 @@ bool ReadSampleHeader(void* base,const unsigned char* data,const unsigned char* 
                 }
                 else
                 {
-                    if (tag.tagtype==0x88) source=0;
-                    else if (tag.tagtype==0x89) source=1;
-                    else if (tag.tagtype==0x94 || tag.tagtype==0x95) source=tag.tagtype-0x92;
-                    else if (tag.tagtype==0xA2 || tag.tagtype==0xA3) source=tag.tagtype-0x9E;
+                    if (tag.tagtype==AUDIO_PATCH_TAG_SAMPLES_FIRST) source=0;
+                    else if (tag.tagtype==AUDIO_PATCH_TAG_SAMPLES_SECOND) source=1;
+                    else if (tag.tagtype==AUDIO_PATCH_TAG_SAMPLES_THIRD || tag.tagtype==AUDIO_PATCH_TAG_SAMPLES_FOURTH) source=tag.tagtype-AUDIO_PATCH_TAG_SAMPLES_THIRD_INDEX_BASE;
+                    else if (tag.tagtype==AUDIO_PATCH_TAG_SAMPLES_FIFTH || tag.tagtype==AUDIO_PATCH_TAG_SAMPLES_SIXTH) source=tag.tagtype-AUDIO_PATCH_TAG_SAMPLES_FIFTH_INDEX_BASE;
                     if (source>=0) description.psamples[source]=reinterpret_cast<void*>(static_cast<std::uintptr_t>(static_cast<unsigned int>(tag.tagval)));
                 }
             }
@@ -246,7 +249,7 @@ int SFILTER_unpacklfgetframe(void* memory)
     return static_cast<int>(static_cast<UNPACKLFSTATE*>(memory)->curframe);
 }
 
-int SFILTER_unpackf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKFSTATE& state=*static_cast<UNPACKFSTATE*>(memory);
     const unsigned int current=state.curframe;
@@ -264,7 +267,7 @@ int SFILTER_unpackf(void* memory,int frames,void*,void* destination,int)
     return 1;
 }
 
-int SFILTER_unpacklf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpacklf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKLFSTATE& state=*static_cast<UNPACKLFSTATE*>(memory);
     float* output=static_cast<float*>(destination);
@@ -281,7 +284,7 @@ int SFILTER_unpacklf(void* memory,int frames,void*,void* destination,int)
     return 1;
 }
 
-int SFILTER_unpackpf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackpf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKPFSTATE& state=*static_cast<UNPACKPFSTATE*>(memory);
     float* output=static_cast<float*>(destination);
@@ -356,8 +359,7 @@ void SFILTER_unpackpfinit(void* memory,UNPACKINITPARAMS* parameters)
     state.prevframesunpacked=0;
 }
 
-
-int SFILTER_ft16(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_ft16(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     FT16STATE& state=*static_cast<FT16STATE*>(memory);
     if (state.sfn.pfnnext)
@@ -373,8 +375,8 @@ int SFILTER_ft16(void* memory,int frames,void* source,void* destination,int)
         samples[i]+=12582912.0f;
         unsigned int bits;
         std::memcpy(&bits,&samples[i],sizeof(bits));
-        bits&=0x000FFFFFu;
-        if (bits>0x7FFFu && bits<0xF8000u) bits=bits<0x80000u ? 0x7FFFu : 0x8000u;
+        bits&=SOUND_FT16_SAMPLE_MASK;
+        if (bits>SOUND_PCM16_POSITIVE_LIMIT && bits<SOUND_FT16_NEGATIVE_LIMIT) bits=bits<SOUND_FT16_SIGN_BIT ? SOUND_PCM16_POSITIVE_LIMIT : SOUND_PCM16_NEGATIVE_LIMIT_BITS;
         const unsigned short word=static_cast<unsigned short>(bits);
         std::memcpy(output+i,&word,sizeof(word));
     }
@@ -402,7 +404,7 @@ void SFILTER_modifyLPFRC(LPFRCSTATE* state,int* parameters)
     state->lpf.inverse=static_cast<float>(parameters[2]*static_cast<double>(state->lpf.inverse)*0.00390625f);
     state->lpf.leakage=static_cast<float>(parameters[2]*static_cast<double>(state->lpf.leakage)*0.00390625f);
 }
-int SFILTER_lpfRC(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_lpfRC(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     LPFRCSTATE& state=*static_cast<LPFRCSTATE*>(memory);
     if (state.sfn.pfnnext)
@@ -450,7 +452,6 @@ SFILTERNODE* CreateUnpackFilter(int representation,int mode,UNPACKINITPARAMS& pa
 }
 }
 
-
 namespace {
 void AdvanceResamplePosition(unsigned int& index,unsigned int& fraction,unsigned int whole,unsigned int fractional)
 {
@@ -492,7 +493,7 @@ void SFILTER_rsfsetpitch(RSFSTATE* state,int pitch)
 {
     state->incr16_16=static_cast<unsigned int>(pitch);
 }
-void SFILTER_rsfinit(RSFSTATE* state,int,int cubic)
+void SFILTER_rsfinit(RSFSTATE* state,int cpu,int cubic)
 {
     state->sfn.filterfn=SFILTER_rsf;
     state->sfn.restorefn=0;
@@ -502,7 +503,7 @@ void SFILTER_rsfinit(RSFSTATE* state,int,int cubic)
     state->resample=cubic ? ResampleCubic : ResampleLinear;
     for (int i=0;i<4;++i) state->history[i]=0.0f;
 }
-int SFILTER_rsf(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_rsf(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     RSFSTATE& state=*static_cast<RSFSTATE*>(memory);
     if (frames<=0) return 0;
@@ -547,7 +548,7 @@ int SFILTER_rsf(void* memory,int frames,void* source,void* destination,int)
             state.acc16_16=(index<<16)|(fraction>>16);
             const float* history=samples+static_cast<std::ptrdiff_t>(index)-state.centersample;
             for (int i=0;i<4;++i) state.history[i]=history[i];
-            state.acc16_16&=0xFFFFu;
+            state.acc16_16&=SOUND_RESAMPLE_FRACTION_MASK;
             return frames;
         }
     }
@@ -569,7 +570,6 @@ void SetResamplePitch(SFILTERNODE* filter,int pitch)
     SFILTER_rsfsetpitch(reinterpret_cast<RSFSTATE*>(filter),pitch);
 }
 }
-
 
 namespace {
 void InitializeFirHistory(SNDFIRSTATE& filter)
@@ -613,7 +613,7 @@ void ApplyFir(SNDFIRSTATE& filter,int frames,const float* input,float* output)
     }
 }
 }
-int SFILTER_hpfFIR8(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_hpfFIR8(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     HPFSTATE& state=*static_cast<HPFSTATE*>(memory);
     if (state.sfn.pfnnext)
@@ -653,7 +653,6 @@ void SetHighpassParameters(SFILTERNODE* filter,int* parameters)
     SFILTER_modifyHPFFIR8(reinterpret_cast<HPFSTATE*>(filter),parameters);
 }
 }
-
 
 namespace {
 int ChooseStretchOffset(int window,float ratio,unsigned char*& sideband,float& error)
@@ -803,7 +802,7 @@ void SFILTER_timestretchsetratio(TIMESTRETCHSTATE* state,int ratio)
 {
     state->stretchratio=ratio*0.000244140625f;
 }
-int SFILTER_timestretch(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_timestretch(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     TIMESTRETCHSTATE& state=*static_cast<TIMESTRETCHSTATE*>(memory);
     SFILTERNODE* next=state.sfn.pfnnext;
@@ -843,7 +842,7 @@ int SFILTER_timestretchinit(TIMESTRETCHSTATE* state,unsigned char* data,int voic
     state->framesleft=static_cast<int>(ReadBigEndian(data+2,4));
     if (!state->windowsize && state->framesleft) throw std::invalid_argument("Invalid time stretch window");
     state->inputsamples=0;state->outputsamples=0;state->outputstart=0;
-    state->plocalsrc=0;state->srcBufSize=0;state->staticPingPongBufSize=0x10BC;
+    state->plocalsrc=0;state->srcBufSize=0;state->staticPingPongBufSize=SOUND_PING_PONG_BUFFER_BYTES;
     return 0;
 }
 namespace SndRuntime {
@@ -887,7 +886,7 @@ template<bool SinglePrecision> void DecodeXaBlocks(Snd::MXAPACKETF* packet)
     while (packet->numframes>0)
     {
         packet->numframes-=28;
-        if (*packet->psrc==0xEE) { DecodeXaLiteralBlock(*packet);continue; }
+        if (*packet->psrc==AUDIO_PATCH_TAG_XA_LITERAL_BLOCK) { DecodeXaLiteralBlock(*packet);continue; }
         const unsigned int header=*packet->psrc++;
         const unsigned int predictor=header>>4;
         if (predictor>=4) throw std::invalid_argument("Invalid XA predictor");
@@ -983,7 +982,7 @@ void CEAXABLKDecf::SetState(const XAFSTATE* state)
 }
 int SFILTER_unpackgetframexaf(void* memory) { return static_cast<UNPACKXAFSTATE*>(memory)->curframe; }
 void SFILTER_unpackxafrestore(void* memory) { ReleaseXaDecoder(static_cast<UNPACKXAFSTATE*>(memory)->pDecoder); }
-int SFILTER_unpackxaf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackxaf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKXAFSTATE& state=*static_cast<UNPACKXAFSTATE*>(memory);
     if (state.curframe>=state.totalframes) return -1;
@@ -1004,7 +1003,7 @@ void SFILTER_unpackxafinit(UNPACKXAFSTATE* state,UNPACKINITPARAMS* parameters)
 }
 int SFILTER_unpackgetframexalf(void* memory) { return static_cast<UNPACKXALFSTATE*>(memory)->curframe; }
 void SFILTER_unpackxalfrestore(void* memory) { ReleaseXaDecoder(static_cast<UNPACKXALFSTATE*>(memory)->pDecoder); }
-int SFILTER_unpackxalf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackxalf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKXALFSTATE& state=*static_cast<UNPACKXALFSTATE*>(memory);
     float* output=static_cast<float*>(destination);
@@ -1076,7 +1075,7 @@ void SFILTER_unpackxalfinit(UNPACKXALFSTATE* state,UNPACKINITPARAMS* parameters)
     else state->pDecoder->Feed(parameters->psample,state->loopstart*4,state->loopstart);
 }
 void SFILTER_unpackxapfrestore(void* memory) { ReleaseXaDecoder(static_cast<UNPACKXAPFSTATE*>(memory)->pDecoder); }
-int SFILTER_unpackxapf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackxapf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKXAPFSTATE& state=*static_cast<UNPACKXAPFSTATE*>(memory);
     if (state.prevframesunpacked)
@@ -1123,7 +1122,7 @@ void SFILTER_unpackxapfinit(UNPACKXAPFSTATE* state,UNPACKINITPARAMS* parameters)
     state->pDecoder=AllocateXaDecoder();
 }
 namespace SndRuntime {
-SFILTERNODE* CreateCodaUnpackFilter(int,int,UNPACKINITPARAMS&);
+SFILTERNODE* CreateCodaUnpackFilter(int representation,int mode,UNPACKINITPARAMS& parameters);
 SFILTERNODE* CreateCompressedUnpackFilter(int representation,int mode,UNPACKINITPARAMS& parameters)
 {
     if (representation!=10) return CreateCodaUnpackFilter(representation,mode,parameters);
@@ -1176,7 +1175,7 @@ void ConfigureFirCoefficients(SNDFIRSTATE& filter,int type)
     for (int i=0;i<5;++i) filter.coef[i]=static_cast<float>(filter.coef[i]*normalization);
 }
 }
-int SFILTER_lpfFIR8(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_lpfFIR8(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     LPFSTATE& state=*static_cast<LPFSTATE*>(memory);
     if (state.sfn.pfnnext)
@@ -1197,7 +1196,7 @@ void SFILTER_modifyLPFFIR8(LPFSTATE* state,int* parameters)
     state->fir.cutHigh=static_cast<float>(2.0*(parameters[0]>>8)/(parameters[1]>>8));
     ConfigureFirCoefficients(state->fir,2);
 }
-int SFILTER_bpfFIR8(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_bpfFIR8(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     BPFSTATE& state=*static_cast<BPFSTATE*>(memory);
     if (state.sfn.pfnnext)
@@ -1607,7 +1606,7 @@ int CMTBLKDecf::Feed(void* samples,int sampleBytes,int frames)
     if (!samples || mRemainingSamples) return -1;
     const unsigned char* data=static_cast<const unsigned char*>(samples);
     mbufframes=0;mRemainingSamples=frames;mSampleDataSize=sampleBytes;mpSrc=data;
-    if (mCodecVersion==1) { mHasPCMData=*data==0xEE;++data; }
+    if (mCodecVersion==1) { mHasPCMData=*data==AUDIO_PATCH_TAG_XA_LITERAL_BLOCK;++data; }
     initmut(data,&mutstate,mdoWholeInit);return 0;
 }
 int CMTBLKDecf::Decode(float** output,int frames)
@@ -1635,13 +1634,13 @@ int CMTBLKDecf::Decode(float** output,int frames)
             for (int i=0;i<mRawframes;++i) { mutstate.data[mOffset+i]=static_cast<float>(ReadXaSignedShort(raw));raw+=2; }
             mHasPCMData=0;
         }
-        if (*mpSrc==0xEE) mHasPCMData=1;
+        if (*mpSrc==AUDIO_PATCH_TAG_XA_LITERAL_BLOCK) mHasPCMData=1;
         mutstate.shiftreg=*mutstate.dataptr++;mutstate.bitcount=8;
     }
     mRemainingSamples-=requested;return requested;
 }
 MTFSTATE CMTBLKDecf::GetState() const { const MTFSTATE state={mutstate.shiftreg,mbufframes,mdoWholeInit};return state; }
-void CMTBLKDecf::SetState(const MTFSTATE* state,int)
+void CMTBLKDecf::SetState(const MTFSTATE* state,int ignoreSamples)
 {
     mutstate.shiftreg=state->shiftreg;mbufframes=state->bufframes;mdoWholeInit=state->doWholeInit;
 }
@@ -1649,7 +1648,7 @@ void CMTBLKDecf::SetCodecVersion(int version) { mCodecVersion=version; }
 }
 int SFILTER_unpackgetframemtlf(void* memory) { return static_cast<UNPACKMTLFSTATE*>(memory)->curframe; }
 void SFILTER_unpackmtlfrestore(void* memory) { ReleaseMtDecoder(static_cast<UNPACKMTLFSTATE*>(memory)->pDecoder); }
-int SFILTER_unpackmtlf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackmtlf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKMTLFSTATE& state=*static_cast<UNPACKMTLFSTATE*>(memory);
     float* output=static_cast<float*>(destination);
@@ -1677,7 +1676,7 @@ void SFILTER_unpackmtlfinit(UNPACKMTLFSTATE* state,UNPACKINITPARAMS* parameters)
 }
 int SFILTER_unpackgetframemtf(void* memory) { return static_cast<int>(static_cast<UNPACKMTFSTATE*>(memory)->curframe); }
 void SFILTER_unpackmtfrestore(void* memory) { ReleaseMtDecoder(static_cast<UNPACKMTFSTATE*>(memory)->pDecoder); }
-int SFILTER_unpackmtf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackmtf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKMTFSTATE& state=*static_cast<UNPACKMTFSTATE*>(memory);
     if (state.curframe>=state.totalframes) return -1;
@@ -1697,7 +1696,7 @@ void SFILTER_unpackmtfinit(UNPACKMTFSTATE* state,UNPACKINITPARAMS* parameters)
     state->pDecoder->Feed(parameters->psample,state->totalframes*4,state->totalframes);
 }
 void SFILTER_unpackmtpfrestore(void* memory) { ReleaseMtDecoder(static_cast<UNPACKMTPFSTATE*>(memory)->pDecoder); }
-int SFILTER_unpackmtpf(void* memory,int frames,void*,void* destination,int)
+int SFILTER_unpackmtpf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     UNPACKMTPFSTATE& state=*static_cast<UNPACKMTPFSTATE*>(memory);
     if (state.prevframesunpacked)

@@ -13,28 +13,28 @@
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../interfaces/simactivities/ITrafficMgr.h"
 
-// Original FDR4 class declared in this source. Named fields are retained;
-// complete historical container/base allocation ABI is not asserted.
+
+
 class CDActionTrackCar : public CameraAI::Action, public IAttachable, public ITrafficCenter
 {
 public:
-    static CameraAI::Action* Construct(CameraAI::Director*);
+    static CameraAI::Action* Construct(CameraAI::Director* director);
     const Attrib::StringKey& GetName() const ;
     Attrib::StringKey GetNext() const ;
     CameraMover* GetMover() ;
-    void SetSpecial(float) ;
-    void Update(float) ;
+    void SetSpecial(float val) ;
+    void Update(float dT) ;
     void Reset() ;
-    CDActionTrackCar(CameraAI::Director*,IPlayer*);
+    CDActionTrackCar(CameraAI::Director* director,IPlayer* player);
     ~CDActionTrackCar() ;
-    bool Attach(UTL::COM::IUnknown*) ;
-    bool Detach(UTL::COM::IUnknown*) ;
-    bool IsAttached(const UTL::COM::IUnknown*) const ;
-    void OnAttached(IAttachable*) ;
-    void OnDetached(IAttachable*) ;
+    bool Attach(UTL::COM::IUnknown* pOther) ;
+    bool Detach(UTL::COM::IUnknown* pOther) ;
+    bool IsAttached(const UTL::COM::IUnknown* pOther) const ;
+    void OnAttached(IAttachable* pOther) ;
+    void OnDetached(IAttachable* pOther) ;
     const IAttachable::List* GetAttachments() const ;
     void AquireCar();
-    bool GetTrafficBasis(UMath::Matrix4&,UMath::Vector3&) ;
+    bool GetTrafficBasis(UMath::Matrix4& matrix,UMath::Vector3& velocity) ;
     void OnCarDetached();
 private:
     CameraMover* mMover;
@@ -43,54 +43,54 @@ private:
     EVIEW_ID mViewID;
 };
 
-// PC 00481370 | PS2 GetName__C16CDActionTrackCar
+
 const Attrib::StringKey& CDActionTrackCar::GetName() const
 { static Attrib::StringKey name("CDActionTrackCar"); return name; }
 
-// PC 004813F0 | PS2 GetNext__C16CDActionTrackCar
+
 Attrib::StringKey CDActionTrackCar::GetNext() const
 { return Attrib::StringKey(); }
 
-// PC 00481410 | PS2 GetMover__16CDActionTrackCar
+
 CameraMover* CDActionTrackCar::GetMover()
 { return mMover; }
 
-// PC 00481420 | PS2 SetSpecial__16CDActionTrackCarf
+
 void CDActionTrackCar::SetSpecial(float value )
 { }
 
-// PC 0046A760 | PS2 Reset__16CDActionTrackCar
+
 void CDActionTrackCar::Reset()
 { }
 
-// PC 0046A740 | PS2 Attach__16CDActionTrackCarPQ33UTL3COM8IUnknown
+
 bool CDActionTrackCar::Attach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Attach(pOther); }
 
-// PC 0046A750 | PS2 Detach__16CDActionTrackCarPQ33UTL3COM8IUnknown
+
 bool CDActionTrackCar::Detach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Detach(pOther); }
 
-// PC 00481430 | PS2 IsAttached__C16CDActionTrackCarPCQ33UTL3COM8IUnknown
+
 bool CDActionTrackCar::IsAttached(const UTL::COM::IUnknown* pOther) const
 { return mAttachments->IsAttached(pOther); }
 
-// PC 00481440 | PS2 OnAttached__16CDActionTrackCarP11IAttachable
-void CDActionTrackCar::OnAttached(IAttachable*)
+
+void CDActionTrackCar::OnAttached(IAttachable* pOther)
 { }
 
-// PC 00481450 | PS2 GetAttachments__C16CDActionTrackCar
+
 const IAttachable::List* CDActionTrackCar::GetAttachments() const
 { return &mAttachments->GetList(); }
 
-// PC 00473260 | PS2 OnDetached__16CDActionTrackCarP11IAttachable
+
 void CDActionTrackCar::OnDetached(IAttachable* pOther)
 {
     if (UTL::COM::Comparator(mPlayer)(pOther)) mPlayer=0;
     if (UTL::COM::Comparator(mVehicle)(pOther)) OnCarDetached();
 }
 
-// PC 0046A770 | PS2 OnCarDetached__16CDActionTrackCar
+
 void CDActionTrackCar::OnCarDetached()
 {
     if (mTarget.IsValid()) mTarget.Set(0);

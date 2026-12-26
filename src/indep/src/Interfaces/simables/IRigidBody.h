@@ -5,7 +5,6 @@
 namespace UMath { struct Vector3; struct Vector4; struct Matrix4; }
 class WCollider;
 
-// Original virtual method declarations only. No guessed PC vtable slots.
 class IRigidBody : public UTL::COM::IUnknown, public UTL::Collections::Listable<IRigidBody, 160>
 {
 public:
@@ -56,16 +55,13 @@ protected:
     IRigidBody(UTL::COM::Object* owner);
     virtual ~IRigidBody();
 private:
-    IRigidBody(const IRigidBody&);
-    IRigidBody& operator=(const IRigidBody&);
+    IRigidBody(const IRigidBody& rigidBody);
+    IRigidBody& operator=(const IRigidBody& other);
 };
-
 
 inline void* IRigidBody::_IHandle() { return reinterpret_cast<void*>(&IRigidBody::_IHandle); }
 
-
 inline IRigidBody::IRigidBody(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline IRigidBody::~IRigidBody() {}

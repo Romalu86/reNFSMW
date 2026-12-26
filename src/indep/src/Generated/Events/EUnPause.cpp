@@ -20,10 +20,6 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01237658.
-
-
-// PC 00625880; the PC retains the final race-type query, even though its result is unused.
 #pragma optimize("w", on)
 EUnPause::~EUnPause()
 {
@@ -35,20 +31,16 @@ EUnPause::~EUnPause()
 }
 #pragma optimize("", on)
 
-// PC 0x00625870; PS2 procedure 0x01237688.
 EUnPause::EUnPause()
     : Event(16)
 {
 }
 
-// PC 0x00625900; PS2 procedure 0x01237B08.
 const char* EUnPause::GetEventName() const
 {
     return "EUnPause";
 }
 
-
-// PC 0x00632190; PS2 procedure 0x01237B80.
 void EUnPause_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;

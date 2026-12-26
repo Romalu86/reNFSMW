@@ -1,3 +1,6 @@
+#include "../../../../Identifiers/Gameplay.hpp"
+#include "../../../../Identifiers/FrontEnd.hpp"
+#include "../../../../Identifiers/MenuObjects.hpp"
 #include "uiCareerManager.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../FEPackageData.hpp"
@@ -8,25 +11,25 @@
 #include "../../../../Gameplay/GRaceDatabase.h"
 #include "../../../../feng/FEScript.h"
 #include <new>
-int FEngMapJoyParamToJoyport(int);
-// Original classes have own definition scopes in this CPP, not a new header.
+int FEngMapJoyParamToJoyport(int feng_param);
+
 class CResumeCareer : public IconOption
 {
 public:
-    CResumeCareer(unsigned int,unsigned int,unsigned int); ~CResumeCareer() ;
-    void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ;
+    CResumeCareer(unsigned int image,unsigned int name,unsigned int desc); ~CResumeCareer() ;
+    void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ;
 };
 class CStartNewCareer : public IconOption
 {
 public:
-    CStartNewCareer(unsigned int,unsigned int,unsigned int); ~CStartNewCareer() ;
-    void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ;
+    CStartNewCareer(unsigned int image,unsigned int name,unsigned int desc); ~CStartNewCareer() ;
+    void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ;
 };
 class CLoadCareer : public IconOption
 {
 public:
-    CLoadCareer(unsigned int,unsigned int,unsigned int); ~CLoadCareer() ;
-    void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ;
+    CLoadCareer(unsigned int image,unsigned int name,unsigned int desc); ~CLoadCareer() ;
+    void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ;
 };
 
 CResumeCareer::CResumeCareer(unsigned int image, unsigned int name, unsigned int desc)
@@ -50,11 +53,11 @@ void uiCareerManager::Setup()
     if (FEDatabase->GetCareerSettings()->HasCareerStarted())
     {
         if (!FEDatabase->GetCareerSettings()->IsGameOver())
-            AddOption(::new ("CResumeCareer",0) CResumeCareer(0xC1C089CEu, 0xE072DB21u,0));
-        AddOption(::new ("CStartNewCareer",0) CStartNewCareer(0xE7353BE7u, 0x17E18F87u,0));
+            AddOption(::new ("CResumeCareer",0) CResumeCareer(FE_TEXTURE_MAIN_ICON_RESUMECAREER, FE_KEY_RESUME_CAREER,0));
+        AddOption(::new ("CStartNewCareer",0) CStartNewCareer(FE_TEXTURE_MAIN_ICON_NEWCAREER, FE_KEY_START_NEW_CAREER,0));
     }
-    else AddOption(::new ("CStartNewCareer",0) CStartNewCareer(0xE7353BE7u, 0x6005281Eu,0));
-    CLoadCareer* load = ::new ("CLoadCareer",0) CLoadCareer(0x2287E063u, 0x0018ECFFu,0);
+    else AddOption(::new ("CStartNewCareer",0) CStartNewCareer(FE_TEXTURE_MAIN_ICON_NEWCAREER, FE_KEY_START_CAREER,0));
+    CLoadCareer* load = ::new ("CLoadCareer",0) CLoadCareer(FE_TEXTURE_GENERIC_ICON_LOAD, FE_KEY_LOAD,0);
     AddOption(load);
     if (FEDatabase->GetCareerSettings()->IsGameOver())
     {
@@ -62,33 +65,33 @@ void uiCareerManager::Setup()
         SetInitialOption(Options.GetOptionIndex(load));
     }
     else SetInitialOption(FEngGetLastButton(GetPackageName()));
-    FEngSetLanguageHash(GetPackageName(), 0x03C458C1u, 0x8FFF61F2u);
-    FEngSetLanguageHash(GetPackageName(), 0xB5C74226u, 0x8FFF61F2u);
+    FEngSetLanguageHash(GetPackageName(), FE_KEY_TITLE, FE_KEY_TITLE_CAREER);
+    FEngSetLanguageHash(GetPackageName(), FE_KEY_TITLE_SHADOW, FE_KEY_TITLE_CAREER);
     if (FEDatabase->bProfileLoaded)
     {
-        FEObject* profile = FEngResolvePackageObject(GetPackageName(), 0xC87422F7u);
+        FEObject* profile = FEngResolvePackageObject(GetPackageName(), FE_KEY_CAREER_PROFILE);
         if (profile)
         {
-            FEScript* script = profile->FindScript(0x001CA7C0u);
+            FEScript* script = profile->FindScript(FE_KEY_SHOW);
             if (script)
             {
                 profile->SetScript(script, false);
                 script->CurTime = 0;
             }
         }
-        FEPrintf(GetPackageName(), static_cast<int>(0xEB406FECu), "%s", FEDatabase->GetUserProfile(0)->GetProfileName());
+        FEPrintf(GetPackageName(), static_cast<int>(FE_KEY_PLAYER_NAME), "%s", FEDatabase->GetUserProfile(0)->GetProfileName());
     }
     RefreshHeader();
     FEDatabase->RefreshCurrentRide();
 }
 
-void CResumeCareer::React(const char*, unsigned int message, FEObject*, unsigned int param1, unsigned int)
+void CResumeCareer::React(const char* pkg_name, unsigned int message, FEObject* obj, unsigned int param1, unsigned int param2)
 {
-    if (message != 0x0C407210u) return;
+    if (message != FE_KEY_BUTTON_PRESSED) return;
     FEDatabase->SetPlayersJoystickPort(0, static_cast<signed char>(FEngMapJoyParamToJoyport(param1)));
     FEDatabase->GetCareerSettings()->ResumeCareer();
     bool finished = false;
-    if (!(FEDatabase->GetCareerSettings()->SpecialFlags & 0x4000u))
+    if (!(FEDatabase->GetCareerSettings()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION))
     {
         GRaceDatabase& database = GRaceDatabase::Get();
         GRaceParameters* race = database.GetRaceFromHash(Attrib::StringHash32("1.2.3"));
@@ -107,7 +110,7 @@ uiCareerManager::uiCareerManager(ScreenConstructorData* sd) : IconScrollerMenu(s
 void uiCareerManager::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2)
 {
     IconScrollerMenu::NotificationMessage(msg,pobj,param1,param2);
-    if(msg==0xE1FDE1D1u && PrevButtonMessage==0x911AB364u)
+    if(msg==FE_KEY_EXIT_COMPLETE && PrevButtonMessage==FE_KEY_PAD_BACK)
     {
         if(FEDatabase->GetCareerSettings()->IsGameOver())
             cFEng::Get()->QueuePackageSwitch(GetPackageName(),0,0,false);
@@ -117,8 +120,8 @@ void uiCareerManager::NotificationMessage(unsigned int msg,FEObject* pobj,unsign
             cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false);
         }
     }
-    else if(msg==0x7E998E5Eu) FEDatabase->RefreshCurrentRide();
-    else if(msg==0x1265ECE9u) GarageMainScreen::GetInstance()->UpdateCurrentCameraView(false);
+    else if(msg==FE_KEY_MEMORY_CARD_OPERATION_COMPLETE) FEDatabase->RefreshCurrentRide();
+    else if(msg==FE_MSG_UPDATE_GARAGE_CAMERA) GarageMainScreen::GetInstance()->UpdateCurrentCameraView(false);
 }
 
 CResumeCareer::~CResumeCareer()
@@ -138,7 +141,7 @@ CLoadCareer::~CLoadCareer()
 
 void CStartNewCareer::React(const char* pkg_name,unsigned int data,FEObject* obj ,unsigned int param1,unsigned int param2 )
 {
-    if(data==0x0C407210u)
+    if(data==FE_KEY_BUTTON_PRESSED)
     {
         FEDatabase->SetPlayersJoystickPort(0,static_cast<signed char>(FEngMapJoyParamToJoyport(static_cast<int>(param1))));
         if(!FEDatabase->GetCareerSettings()->HasCareerStarted() && FEDatabase->bProfileLoaded)
@@ -146,15 +149,15 @@ void CStartNewCareer::React(const char* pkg_name,unsigned int data,FEObject* obj
             FEDatabase->GetCareerSettings()->StartNewCareer(true);
             cFEng::Get()->QueuePackageSwitch(pkg_name,0,0,false);
         }
-        else MemcardEnter(pkg_name,pkg_name,0x80063,0,0,0,0);
+        else MemcardEnter(pkg_name,pkg_name,FE_CARD_OPERATION_CREATE_CAREER,0,0,0,0);
     }
 }
 
 void CLoadCareer::React(const char* pkg_name,unsigned int data,FEObject* obj ,unsigned int param1,unsigned int param2 )
 {
-    if(data==0x0C407210u)
+    if(data==FE_KEY_BUTTON_PRESSED)
     {
         FEDatabase->SetPlayersJoystickPort(0,static_cast<signed char>(FEngMapJoyParamToJoyport(static_cast<int>(param1))));
-        MemcardEnter(pkg_name,pkg_name,0x413,0,0,0x7E998E5E,0x8867412D);
+        MemcardEnter(pkg_name,pkg_name,FE_CARD_OPERATION_LOAD_CAREER,0,0,FE_KEY_MEMORY_CARD_OPERATION_COMPLETE_INT,FE_KEY_MEMORY_CARD_OPERATION_CANCELLED);
     }
 }

@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/FrontEnd.hpp"
+#include "../../../../Identifiers/MenuActions.hpp"
 #include "../../../FECarViewer.hpp"
 #include <new>
 #include "MyCarsManager.hpp"
@@ -15,7 +17,7 @@
 #include <cstdarg>
 #include <cstdint>
 extern int IsMemcardEnabled;
-// Exact original CPP-local interfaces, repeated for these static consumers.
+
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
 struct feDialogConfig; class feDialogScreen;
@@ -50,13 +52,11 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-
-
 class Showcase : public MenuScreen
 {
 public:
-    Showcase(ScreenConstructorData*);~Showcase() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    Showcase(ScreenConstructorData* sd);~Showcase() ;
+    void NotificationMessage(unsigned int message,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     static const char* FromPackage;
     static unsigned int FromArgs,FromIndex,FromCarHandle,BlackListNumber;
     static int FromFilter;
@@ -66,8 +66,8 @@ private:
 
 void CarDatum::NotificationMessage(unsigned int msg,FEObject* pObj ,unsigned int param1 ,unsigned int param2 )
 {
-    if (msg!=0x0C407210u && msg!=0x406415E3u) return;
-    if (Handle==0xFFFFFFFFu) {
+    if (msg!=FE_KEY_BUTTON_PRESSED && msg!=FE_MSG_PAD_ACCEPT) return;
+    if (Handle==FE_CAR_INVALID_HANDLE) {
         FEDatabase->SetGameMode(eFE_GAME_MODE_CUSTOMIZE);
         cFEng::Get()->QueuePackageSwitch("Car_Select.fng",0,0,false);
     } else {
@@ -104,7 +104,7 @@ void MyCarsManager::RefreshCarList()
     int added=0;
     for (int i=0;i<200;++i) {
         FECarRecord* fe_car=stable->GetCarByIndex(i);
-        if (fe_car->IsValid() && fe_car->MatchesFilter(0xF0004)) {
+        if (fe_car->IsValid() && fe_car->MatchesFilter(FE_CAR_QUICK_RACE_FILTER)) {
             AddDatum(::new ("CarDatum", 0) CarDatum(fe_car->GetManuLogoHash(),fe_car->GetNameHash(),fe_car->Handle));
             if (FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->GetSelectedCar(0)==fe_car->Handle)
                 start_index=added;
@@ -112,7 +112,7 @@ void MyCarsManager::RefreshCarList()
         }
     }
     if (CanAddMoreCars())
-        AddDatum(::new ("CarDatum", 0) CarDatum(0x91D3A6BAu,0x29AE0714u,0xFFFFFFFFu));
+        AddDatum(::new ("CarDatum", 0) CarDatum(FE_TEXTURE_GENERIC_ADDCAR,FE_TEXT_ADD_NEW_CAR,FE_CAR_INVALID_HANDLE));
     SetInitialPosition(start_index);
     GarageMainScreen* garage=static_cast<GarageMainScreen*>(FEngFindScreen("GarageMain.fng"));
     if (garage->RenderingCar) garage->RenderingCar->Visible=0;
@@ -126,7 +126,7 @@ void MyCarsManager::Setup()
         FEImage* img=FEngFindImage(currentPackageName,static_cast<int>(FEngHashString("CAR_ICON_%d",i+1)));
         AddSlot(::new ("ImageArraySlot", 0) ImageArraySlot(img));
     }
-    SetDescLabel(0xB271B295u);
+    SetDescLabel(FE_KEY_CAR_NAME);
     RefreshCarList();
     AccelerationSlider.Init(GetPackageName(),"ACCELERATION",0.0f,1.0f,0.0f,0.0f,0.0f,160.0f);
     TopSpeedSlider.Init(GetPackageName(),"TOPSPEED",0.0f,1.0f,0.0f,0.0f,0.0f,160.0f);
@@ -143,21 +143,21 @@ void MyCarsManager::RefreshHeader()
     const char* currentPackageName;
     if (stringTable->GetCarRecordByHandle(handle)->IsValid()) {
         currentPackageName=GetPackageName();
-        FEngSetTextureHash(FEngFindImage(currentPackageName,static_cast<int>(0xB05DD708u)),stringTable->GetCarRecordByHandle(handle)->GetLogoHash());
+        FEngSetTextureHash(FEngFindImage(currentPackageName,static_cast<int>(FE_CUSTOM_CAR_BADGE)),stringTable->GetCarRecordByHandle(handle)->GetLogoHash());
     }
-    if (static_cast<CarDatum*>(GetCurrentDatum())->Handle==0xFFFFFFFFu) {
-        FEngSetLanguageHash(GetPackageName(),0xBFA25765u,0xC2598BD8u);
-        cFEng::Get()->QueuePackageMessage(0x42EA22DDu,GetPackageName(),0);
+    if (static_cast<CarDatum*>(GetCurrentDatum())->Handle==FE_CAR_INVALID_HANDLE) {
+        FEngSetLanguageHash(GetPackageName(),FE_CUSTOM_CAR_LABEL,FE_TEXT_MY_CARS_MANAGER_ADD_NEW_CAR);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_ADD_CAR,GetPackageName(),0);
     } else {
-        FEngSetLanguageHash(GetPackageName(),0xBFA25765u,0xC9847935u);
-        cFEng::Get()->QueuePackageMessage(0x06D41CCCu,GetPackageName(),0);
+        FEngSetLanguageHash(GetPackageName(),FE_CUSTOM_CAR_LABEL,FE_TEXT_CUSTOMIZE_CAR);
+        cFEng::Get()->QueuePackageMessage(FE_CUSTOM_SELECT_CAR,GetPackageName(),0);
         for (int entryIndex=0;entryIndex<11;++entryIndex) {
             handle=static_cast<CarDatum*>(GetCurrentDatum())->Handle;
             FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(entryIndex))->SetSelectedCar(handle,0);
         }
     }
-    FEPrintf(GetPackageName(),static_cast<int>(0x6F25A248u),"%d",GetCurrentDatumNum()+1);
-    FEPrintf(GetPackageName(),static_cast<int>(0xB2037BDCu),"%d",GetNumDatum());
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_NUMBER),"%d",GetCurrentDatumNum()+1);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_MAXIMUM),"%d",GetNumDatum());
     UpdateSliders();
     UpdateCar();
 }
@@ -165,7 +165,7 @@ void MyCarsManager::RefreshHeader()
 void MyCarsManager::UpdateSliders()
 {
     unsigned int handle=static_cast<CarDatum*>(GetCurrentDatum())->Handle;
-    if (handle==0xFFFFFFFFu) return;
+    if (handle==FE_CAR_INVALID_HANDLE) return;
     FECarRecord* car=FEDatabase->GetPlayerCarStable(0)->GetCarRecordByHandle(handle);
     Physics::Info::Performance performance;
     if (car) {
@@ -190,14 +190,14 @@ void MyCarsManager::UpdateCar()
     if (!GetCurrentDatum()) return;
     FEPlayerCarDB* stable=FEDatabase->GetPlayerCarStable(0);
     unsigned int handle=static_cast<CarDatum*>(GetCurrentDatum())->Handle;
-    if (pSelectedCar?pSelectedCar->Handle==handle:handle==0xFFFFFFFFu) return;
+    if (pSelectedCar?pSelectedCar->Handle==handle:handle==FE_CAR_INVALID_HANDLE) return;
     GarageMainScreen::GetInstance()->DisableCarRendering();
-    if (handle==0xFFFFFFFFu) {
-        cFEng::Get()->QueuePackageMessage(0x913FA282u,0,0);
+    if (handle==FE_CAR_INVALID_HANDLE) {
+        cFEng::Get()->QueuePackageMessage(FE_CUSTOM_SHOW_CAR,0,0);
         pSelectedCar=0;
         CarViewer::CancelCarLoad(eCARVIEWER_PLAYER1_CAR);
     } else {
-        cFEng::Get()->QueuePackageMessage(0xA05A328Eu,0,0);
+        cFEng::Get()->QueuePackageMessage(FE_CUSTOM_HIDE_CAR,0,0);
         pSelectedCar=stable->GetCarRecordByHandle(handle);
     }
     tCarLoadTimer=RealTimer;
@@ -208,8 +208,8 @@ void MyCarsManager::NotificationMessage(unsigned int msg,FEObject* obj,unsigned 
     ArrayScrollerMenu::NotificationMessage(msg,obj,param1,param2);
     FEPlayerCarDB* stringTable;
     switch (msg) {
-    case 0x35F8620Bu: FEDatabase->BackupCarStable();break;
-    case 0x911AB364u:
+    case FE_KEY_INIT_COMPLETE: FEDatabase->BackupCarStable();break;
+    case FE_KEY_PAD_BACK:
         if (!pSelectedCar) {
             RideInfo ride;
             stringTable=FEDatabase->GetPlayerCarStable(0);
@@ -217,16 +217,16 @@ void MyCarsManager::NotificationMessage(unsigned int msg,FEObject* obj,unsigned 
             CarViewer::SetRideInfo(&ride,SET_RIDE_INFO_REASON_LOAD_CAR,eCARVIEWER_PLAYER1_CAR);
         }
         if (FEDatabase->IsCarStableDirty() && IsMemcardEnabled)
-            MemcardEnter(GetPackageName(),"MainMenu.fng",0x002000B3u,0,0,0,0);
+            MemcardEnter(GetPackageName(),"MainMenu.fng",FE_CARD_OPERATION_SAVE_CAR_CHANGES,0,0,0,0);
         else cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false);
         break;
-    case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON5:
         stringTable=FEDatabase->GetPlayerCarStable(0);
         if (stringTable->GetCarRecordByHandle(static_cast<CarDatum*>(GetCurrentDatum())->Handle)->IsValid())
-            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,0x70E01038u,0x417B25E4u,
-                0xD05FC3A3u,0x34DC1BCFu,0x34DC1BCFu,first_dialog_button2,0x4F68196Eu);
+            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+                dialog_message_yes,dialog_message_no,dialog_message_no,first_dialog_button2,FE_TEXT_CONFIRM_REMOVE_CAR);
         break;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         {
             stringTable=FEDatabase->GetPlayerCarStable(0);
             unsigned int car=static_cast<CarDatum*>(GetCurrentDatum())->Handle;
@@ -239,20 +239,20 @@ void MyCarsManager::NotificationMessage(unsigned int msg,FEObject* obj,unsigned 
             RefreshHeader();
         }
         break;
-    case 0xC519BFBFu:
+    case FE_MSG_PAD_BUTTON0:
         if (pSelectedCar) {
-            cFEng::Get()->QueuePackageMessage(0x587C018Bu,GetPackageName(),0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
             bGoToShowcase=true;
         }
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if (bGoToShowcase) {
             Showcase::FromArgs=0;
             Showcase::FromPackage=GetPackageName();
             cFEng::Get()->QueuePackageSwitch("Showcase.fng",static_cast<int>(reinterpret_cast<std::uintptr_t>(pSelectedCar)),0,false);
         }
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (tCarLoadTimer.IsSet()) {
             float CarLoadDelay=(RealTimer-tCarLoadTimer).GetSeconds();
             if (CarLoadDelay>=0.25f && pSelectedCar) {
@@ -267,13 +267,8 @@ void MyCarsManager::NotificationMessage(unsigned int msg,FEObject* obj,unsigned 
     }
 }
 
-
-
-
-// Whole original007A7410. The base result is intentionally ignored; its
-// selection-change flag is consumed before the local message sound is chosen.
 eMenuSoundTriggers MyCarsManager::NotifySoundMessage(unsigned int message,eMenuSoundTriggers maybe)
 {
     ArrayScrollerMenu::NotifySoundMessage(message,maybe);
-    return message==0x480C9A58u ? static_cast<eMenuSoundTriggers>(5) : maybe;
+    return message==FE_MSG_DISMISS_DIALOG ? static_cast<eMenuSoundTriggers>(5) : maybe;
 }

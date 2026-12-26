@@ -20,11 +20,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01234178.
 class EStopObjectEffects : public Event
 {
 public:
-    // Original nested type record 0x0123416C.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -35,7 +34,6 @@ private:
     unsigned int fhModel;
 };
 
-// PC 0x006255D0; PS2 procedure 0x012341A8.
 #pragma optimize("w", on)
 EStopObjectEffects::EStopObjectEffects(unsigned int phModel)
     : Event(16),
@@ -44,18 +42,15 @@ EStopObjectEffects::EStopObjectEffects(unsigned int phModel)
 }
 #pragma optimize("", on)
 
-// PC 0x006255F0; PS2 procedure 0x01234538.
 const char* EStopObjectEffects::GetEventName() const
 {
     return "EStopObjectEffects";
 }
 
-// PC 0x00625600; PS2 procedure 0x012346C4.
-void EStopObjectEffects_ResolveEvent_Callback(void* data , const UGroup* context )
+void EStopObjectEffects_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00631D90; PS2 procedure 0x012345B0.
 void EStopObjectEffects_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -64,7 +59,6 @@ void EStopObjectEffects_MakeEvent_Callback(const void* staticData )
         ::new (memory) EStopObjectEffects(gEventDynamicData.fhModel);
 }
 
-// PC 0x00631DC0; PS2 procedure 0x01234628.
 int EStopObjectEffects_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)
@@ -77,7 +71,6 @@ int EStopObjectEffects_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// R26 complete event executor; actual native destructor 0063BA70..0063BAE3.
 EStopObjectEffects::~EStopObjectEffects()
 {
     IModel* iowner = IModel::FindInstance(reinterpret_cast<HMODEL>(fhModel));

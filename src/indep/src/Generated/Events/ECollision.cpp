@@ -3,7 +3,6 @@
 #include "../../interfaces/simables/ICause.h"
 #include "../../Sim/Simulation.h"
 
-// Native00637D30..00637E6C; original ECollision.cpp destructor scope.
 #pragma optimize("w", on)
 ECollision::~ECollision()
 {
@@ -48,9 +47,7 @@ ECollision::~ECollision()
 }
 #pragma optimize("", on)
 
-
 const char* ECollision::GetEventName() const { return "ECollision"; }
-
 
 ECollision::ECollision(Sim::Collision::Info pInfo)
     : Event(144),fInfo(pInfo)

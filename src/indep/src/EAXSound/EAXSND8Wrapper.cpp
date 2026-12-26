@@ -1,3 +1,8 @@
+#include "../Identifiers/AudioValues.hpp"
+#include "../Identifiers/CommonValues.hpp"
+#include "../Identifiers/MediaLimits.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/Sound.hpp"
 #include "../../../pc/src/Audio/SndRuntime.hpp"
 #include "CSISAllocator.h"
 #include "../frontend/database/FEDatabase.hpp"
@@ -19,18 +24,13 @@ unsigned int nCsisSlotPoolSizes[1];
 #pragma bss_seg()
 extern "C" void SNDSYS_service();
 
-// Original SDK declarations; no SDK body is reconstructed or counted here.
-
-
-
 EAXSND8Wrapper::EAXSND8Wrapper()
 {
     m_pSoundHeap=0;
     m_pStreamBuff=0;
     pCsisSlotPools[0]=0;
-    nCsisSlotPoolSizes[0]=0x88u;
+    nCsisSlotPoolSizes[0]=CSIS_POOL_SLOT_BYTES;
 }
-
 
 EAXSND8Wrapper::~EAXSND8Wrapper()
 {
@@ -38,12 +38,10 @@ EAXSND8Wrapper::~EAXSND8Wrapper()
     pCsisSlotPools[0]=0;
 }
 
-
 void EAXSND8Wrapper::RestoreSoundDriver()
 {
     Snd::System::Restore();
 }
-
 
 eSndAudioMode EAXSND8Wrapper::SetSnd8RenderMode(eSndAudioMode mode)
 {
@@ -66,7 +64,6 @@ eSndAudioMode EAXSND8Wrapper::SetSnd8RenderMode(eSndAudioMode mode)
     return mode;
 }
 
-
 eSndAudioMode EAXSND8Wrapper::SetAudioRenderMode(eSndAudioMode mode)
 {
     if (!IsSoundEnabled) {
@@ -80,7 +77,6 @@ eSndAudioMode EAXSND8Wrapper::SetAudioRenderMode(eSndAudioMode mode)
     return m_eCurrentAudioMode;
 }
 
-
 eSndAudioMode EAXSND8Wrapper::SetAudioModeFromMemoryCard(eSndAudioMode mode)
 {
     if (!IsSoundEnabled) {
@@ -92,7 +88,6 @@ eSndAudioMode EAXSND8Wrapper::SetAudioModeFromMemoryCard(eSndAudioMode mode)
     m_eCurrentAudioMode=mode;
     return mode;
 }
-
 
 bool EAXSND8Wrapper::HasAudioModeChanged()
 {
@@ -109,7 +104,6 @@ bool EAXSND8Wrapper::HasAudioModeChanged()
     return true;
 }
 
-
 void EAXSND8Wrapper::ReInit()
 {
     if (!IsSoundEnabled) {
@@ -123,37 +117,27 @@ void EAXSND8Wrapper::ReInit()
     Snd::System::ReInit();
 }
 
-
 eSndAudioMode EAXSND8Wrapper::GetDefaultPlatformAudioMode()
 {
     return AUDIO_MODE_STEREO;
 }
 
-// PC 008EEB04; original global raw declaration 00ACE2E4.
 CSISCoreAllocator g_CSISCoreAllocator;
 
-// PC 004B0990; R24 independent native audit in evidence.
 EA::Allocator::ICoreAllocator* EA::Allocator::ICoreAllocator::GetDefaultAllocator()
 {
     return &g_CSISCoreAllocator;
 }
 
-
-
-
-// Original PS2 globals00ACE380/38C/398, bound by the actual PC consumers below.
-// PC 008EE64C: observed static storage and original initial bytes 00004842.
 float g_PC_UpdateRate = 50.0f;
-// PC 008EE650: observed static storage and original initial bytes 44ac0000.
+
 int g_PC_SampleRate = 44100;
-// PC 009120B4: observed static storage and original initial bytes 00000000.
+
 int g_PC_SampRate_Override = 0;
-// Actual native data references008EE648 and00982C00; original spellings unproved.
-// PC 008EE648: observed static storage and original initial bytes 007d0000.
+
 int pcSndInitialSampleRate = 32000;
 extern int hardwarePerformanceLevel;
 
-// Native004C40C0..004C4270. SDK declarations remain dependencies, with no body credit.
 bool EAXSND8Wrapper::Initialize()
 {
     if(!IsSoundEnabled)
@@ -172,13 +156,13 @@ bool EAXSND8Wrapper::Initialize()
     Snd::System::VectorToCsisMutex();
     Snd::System::VectorToReal6();
     Snd::System::SetMaxBanks(32);
-    m_nHeapSize=0x64000;
-    if(bLargestMalloc(AudioMemoryPool)>=0x64000)
-        m_pSoundHeap=static_cast<char*>(bMalloc(0x64000,(AudioMemoryPool&15)+0x1000));
+    m_nHeapSize=EAX_SOUND_HEAP_BYTES;
+    if(bLargestMalloc(AudioMemoryPool)>=EAX_SOUND_HEAP_BYTES)
+        m_pSoundHeap=static_cast<char*>(bMalloc(EAX_SOUND_HEAP_BYTES,(AudioMemoryPool&15)+B_MEMORY_ALIGN_64));
     else
     {
-        bMemoryPrintAllocationsByAddress(AudioMemoryPool,0,0x7fffffff);
-        m_pSoundHeap=static_cast<char*>(bMalloc(0x64000,0x1000));
+        bMemoryPrintAllocationsByAddress(AudioMemoryPool,0,B_MEMORY_PRINT_LAST_ALLOCATION);
+        m_pSoundHeap=static_cast<char*>(bMalloc(EAX_SOUND_HEAP_BYTES,B_MEMORY_ALIGN_64));
     }
     const Snd::Device device=static_cast<Snd::Device>(0);
     Snd::System::SetOutputSampleRate(device,pcSndInitialSampleRate);
@@ -202,16 +186,12 @@ bool EAXSND8Wrapper::Initialize()
     Snd::System::SetOutputSampleRate(device,g_PC_SampleRate);
     Snd::Memory::SetHeap(device,m_pSoundHeap,m_nHeapSize);
     Snd::Memory::SetHeapThreshold(device,1.0f);
-    Snd::System::Init(0x90600);
+    Snd::System::Init(AUDIO_SYSTEM_KEY_REQUIRED_SOUND_VERSION);
     return true;
 }
 
-
 #include <new>
-// Actual external SDK entry0081B93C; complete native result is an integer zero.
 
-
-// Native004B0A50..004B0A88. Separate bounded body, no independent incoming reference.
 void EAXSND8Wrapper::PcDestroyBackendBuffers()
 {
     Snd::System::Restore();

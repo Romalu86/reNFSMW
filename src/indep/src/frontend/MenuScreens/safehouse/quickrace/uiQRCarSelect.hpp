@@ -7,9 +7,6 @@
 #include "../../../../misc/Timer.hpp"
 #include "../../../../../bware/inc/bList.hpp"
 
-// Original header owner is uiQRCarSelect.hpp in the supplied raw scopes.
-// PC layout is 0x10. Constructor remains a declaration; implicit destruction
-// has no separately credited source body.
 class SelectableCar : public bTNode<SelectableCar>
 {
 public:
@@ -18,7 +15,6 @@ public:
     bool bLocked;
 };
 
-// All original named members form the PC 0x1C layout with leading vptr.
 class QRCarSelectBustedManager
 {
 public:
@@ -26,15 +22,15 @@ public:
     FECareerRecord* WorkingCareerRecord;
     FECarRecord* WorkingCarRecord;
     eBustedAnimationTypes Flags;
-    QRCarSelectBustedManager(const char*, int);
+    QRCarSelectBustedManager(const char* pkg_name, int flags);
     virtual ~QRCarSelectBustedManager();
-    void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int);
-    static void TextureLoadedCallbackAccessor(unsigned int);
+    void NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2);
+    static void TextureLoadedCallbackAccessor(unsigned int this_screen);
     void TextureLoadedCallback();
     void LoadImpoundTexture();
     void MaybeReleaseCar();
     void MaybeAddImpoundBox();
-    void SetSelectedCar(FECarRecord*);
+    void SetSelectedCar(FECarRecord* record);
     static void SetPlayerBusted();
     static void SetIsCross();
     bool IsImpoundInfoVisible();
@@ -57,30 +53,27 @@ private:
     bool bWantsImpound;
 };
 
-// Named PC layout 0x1B4: the adjacent bools are at0x1A4/0x1A5,
-// iPlayerNum0x1A8, filter0x1AC, iPrevButtonMsg0x1B0.
-// R20 ctor uses an explicitly provisional name for the PC global0x009B9D5C.
 class UIQRCarSelect : public MenuScreen
 {
 public:
     enum CarLists { LIST_STOCK=0, LIST_CAREER=1, LIST_QUICK_RACE=2, LIST_BONUS=3, LIST_PRESET=4, LIST_DEBUG=5, NUM_LISTS=6 };
-    UIQRCarSelect(ScreenConstructorData*);
+    UIQRCarSelect(ScreenConstructorData* sd);
     ~UIQRCarSelect() ;
-    void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int) ;
+    void NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2) ;
 private:
     void Setup();
-    void SetupForPlayer(int);
+    void SetupForPlayer(int player);
     void InitStatsSliders();
     void RefreshCarList();
     void ClearCarList();
-    void ScrollCars(eScrollDir);
-    void ScrollLists(eScrollDir);
+    void ScrollCars(eScrollDir dir);
+    void ScrollLists(eScrollDir dir);
     void RefreshHeader();
     void UpdateSliders();
     void ChooseTransmission();
-    void SetSelectedCar(SelectableCar*, int);
+    void SetSelectedCar(SelectableCar* newCar, int player_num);
     FECarRecord* GetSelectedCarRecord();
-    bool IsCarImpounded(unsigned int);
+    bool IsCarImpounded(unsigned int handle);
     int GetFilterType();
     bTList<SelectableCar> FilteredCarsList;
     SelectableCar* pSelectedCar;
@@ -104,4 +97,4 @@ inline bool QRCarSelectBustedManager::ShowNewStrikeAnimation() { return Flags ==
 
 inline void QRCarSelectBustedManager::SetPlayerBusted() { bPlayerJustGotBusted = true; }
 
-inline void QRCarSelectBustedManager::TextureLoadedCallbackAccessor(unsigned int screen) { reinterpret_cast<QRCarSelectBustedManager*>(screen)->TextureLoadedCallback(); }
+inline void QRCarSelectBustedManager::TextureLoadedCallbackAccessor(unsigned int this_screen) { reinterpret_cast<QRCarSelectBustedManager*>(this_screen)->TextureLoadedCallback(); }

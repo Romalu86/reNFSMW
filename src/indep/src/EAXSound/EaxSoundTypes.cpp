@@ -16,7 +16,6 @@ void Vector<Speech::HistoryPair, 16>::PcInsertSequenced<RepeatSequencer<const Sp
     RepeatSequencer<const Speech::HistoryPair>& sequencer);
 }
 
-
 void Speech::SpeechHashIDMap::Add(unsigned int hash, SPCHType_1_EventID id)
 {
     SpeechEventPair pair;
@@ -27,7 +26,6 @@ void Speech::SpeechHashIDMap::Add(unsigned int hash, SPCHType_1_EventID id)
     PcInsertSequenced(item, 1, sequencer);
 }
 
-
 SPCHType_1_EventID Speech::SpeechHashIDMap::GetID(unsigned int hash)
 {
     const SpeechEventPair* finish = end();
@@ -36,7 +34,6 @@ SPCHType_1_EventID Speech::SpeechHashIDMap::GetID(unsigned int hash)
     }
     return kSPCH1_EventID_MaxEventID;
 }
-
 
 unsigned int Speech::SpeechHashIDMap::GetHash(SPCHType_1_EventID id)
 {
@@ -49,7 +46,6 @@ unsigned int Speech::SpeechHashIDMap::GetHash(SPCHType_1_EventID id)
     return 0;
 }
 
-
 Speech::History* Speech::EventHistory::Find(SPCHType_1_EventID id)
 {
     HistoryPair pair;
@@ -60,13 +56,11 @@ Speech::History* Speech::EventHistory::Find(SPCHType_1_EventID id)
     return 0;
 }
 
-
 int Speech::EventHistory::GetCount(SPCHType_1_EventID id)
 {
     History* history = Find(id);
     return history ? history->count : -1;
 }
-
 
 Timer Speech::EventHistory::GetTime(SPCHType_1_EventID id)
 {
@@ -74,14 +68,12 @@ Timer Speech::EventHistory::GetTime(SPCHType_1_EventID id)
     return history ? history->time : Timer(0);
 }
 
-
-bool Speech::EventHistory::HasSaid(unsigned short speaker, SPCHType_1_EventID id)
+bool Speech::EventHistory::HasSaid(unsigned short speakerID, SPCHType_1_EventID id)
 {
     History* history = Find(id);
-    if (!history || speaker >= 10) return false;
-    return static_cast<bool>((history->speakers & (1u << speaker)));
+    if (!history || speakerID >= 10) return false;
+    return static_cast<bool>((history->speakers & (1u << speakerID)));
 }
-
 
 unsigned short Speech::EventHistory::GetSpeakers(SPCHType_1_EventID id)
 {
@@ -89,14 +81,12 @@ unsigned short Speech::EventHistory::GetSpeakers(SPCHType_1_EventID id)
     return history ? history->speakers : 0;
 }
 
-
 Speech::History* Speech::EventHistory::Touch(SPCHType_1_EventID id, unsigned short speaker)
 {
     History* history = Find(id);
     if (history) history->Touch(speaker);
     return history;
 }
-
 
 void Speech::EventHistory::Reset()
 {
@@ -106,7 +96,6 @@ void Speech::EventHistory::Reset()
         item->history.speakers = 0;
     }
 }
-
 
 void Speech::EventHistory::Init()
 {
@@ -124,7 +113,6 @@ void Speech::EventHistory::Init()
     Reset();
 }
 
-
 void Speech::copMap::Add(HSIMABLE__* handle, EAXCop* cop)
 {
     copPair pair;
@@ -133,7 +121,6 @@ void Speech::copMap::Add(HSIMABLE__* handle, EAXCop* cop)
     iterator item = std::upper_bound(begin(), end(), pair);
     insert(item, pair);
 }
-
 
 EAXCop* Speech::copMap::Find(HSIMABLE__* handle) const
 {
@@ -145,7 +132,6 @@ EAXCop* Speech::copMap::Find(HSIMABLE__* handle) const
     if (item != finish && item->hsimable == handle) return item->cop;
     return 0;
 }
-
 
 EAXCop* Speech::copMap::Remove(HSIMABLE__* handle)
 {
@@ -162,7 +148,6 @@ EAXCop* Speech::copMap::Remove(HSIMABLE__* handle)
     return result;
 }
 
-
 void Speech::copMap::ModifyHandle(HSIMABLE__* handle, HSIMABLE__* newHandle)
 {
     for (iterator item=begin(); item!=end(); ++item) {
@@ -174,8 +159,6 @@ void Speech::copMap::ModifyHandle(HSIMABLE__* handle, HSIMABLE__* newHandle)
     std::sort(begin(), end());
 }
 
-// Complete PC 004C0EC0..004C0FEE. The original worker name is unconfirmed.
-// This concrete 8-byte element body does not assert nontrivial generic semantics.
 namespace UTL {
 template<> template<>
 void Vector<Speech::SpeechEventPair, 16>::PcInsertSequenced<RepeatSequencer<const Speech::SpeechEventPair> >(
@@ -226,8 +209,6 @@ void Vector<Speech::SpeechEventPair, 16>::PcInsertSequenced<RepeatSequencer<cons
         FreeVectorSpace(oldBuffer, oldCapacity);
 }
 
-// The native history specialization copies twelve-byte records. It preserves
-// the same allocation and placement sequence as the event-pair specialization.
 template<> template<>
 void Vector<Speech::HistoryPair, 16>::PcInsertSequenced<RepeatSequencer<const Speech::HistoryPair> >(
     Speech::HistoryPair* position, unsigned int count,

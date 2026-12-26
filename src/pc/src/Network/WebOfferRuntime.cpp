@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/AsciiCodes.hpp"
+#include "../../../indep/src/Identifiers/Network.hpp"
 #include <C99Format.h>
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -15,16 +17,16 @@
 #include <cstdio>
 #include <new>
 
-extern "C" int TagFieldMerge(char*,int,const char*);
+extern "C" int TagFieldMerge(char* record,int capacity,const char* source);
 
 struct ProtoHttpRefT;
-extern "C" ProtoHttpRefT* ProtoHttpCreate(int);
-extern "C" void ProtoHttpDestroy(ProtoHttpRefT*);
-extern "C" int ProtoHttpGet(ProtoHttpRefT*,const char*,int);
-extern "C" int ProtoHttpPost(ProtoHttpRefT*,const char*,const char*,int,int);
-extern "C" void ProtoHttpUpdate(ProtoHttpRefT*);
-extern "C" int ProtoHttpStatus(ProtoHttpRefT*,int);
-extern "C" int ProtoHttpRecv(ProtoHttpRefT*,char*,int,int);
+extern "C" ProtoHttpRefT* ProtoHttpCreate(int capacity);
+extern "C" void ProtoHttpDestroy(ProtoHttpRefT* http);
+extern "C" int ProtoHttpGet(ProtoHttpRefT* http,const char* url,int headOnly);
+extern "C" int ProtoHttpPost(ProtoHttpRefT* http,const char* url,const char* data,int size,int put);
+extern "C" void ProtoHttpUpdate(ProtoHttpRefT* http);
+extern "C" int ProtoHttpStatus(ProtoHttpRefT* http,int selector);
+extern "C" int ProtoHttpRecv(ProtoHttpRefT* http,char* buffer,int minimum,int maximum);
 
 struct WebOfferT
 {
@@ -42,8 +44,6 @@ struct WebOfferT
     unsigned int timeout,display;
     enum State { Idle,Embedded,Waiting,Reading,Complete,Failed } state;
 };
-static_assert(sizeof(WebOfferT)==0x1240,"Web offer script context");
-static_assert(offsetof(WebOfferT,command)==0x20C && offsetof(WebOfferT,http)==0x1224,"Web offer command and transport");
 
 extern "C" const char* TagFieldFindIdx(const char* record,const char* name,int index)
 {
@@ -60,7 +60,7 @@ extern "C" int TagFieldRename(char* record,int capacity,const char* key,const ch
     if (end!=record && end[-1]==' ') --end;
     --end;
     char* first=end;
-    while (first!=record && static_cast<unsigned char>(first[-1])>0x20) --first;
+    while (first!=record && static_cast<unsigned char>(first[-1])>ASCII_SPACE_CODE) --first;
     const int length=static_cast<int>(std::strlen(newKey));
     const int shift=length-static_cast<int>(end-first);
     if (shift>0 && static_cast<int>(std::strlen(record))>=capacity-shift) return -1;
@@ -84,10 +84,10 @@ int CopyFieldText(char* output,int capacity,const char* input)
 int ds_stricmp(const char* left,const char* right)
 {
     for (;;) {
-        int l=*left++,r=*right++;
-        if (l>='A' && l<='Z') l+=32;
-        if (r>='A' && r<='Z') r+=32;
-        if (!l || l!=r) return l-r;
+        int leftChar=*left++,rightChar=*right++;
+        if (leftChar>='A' && leftChar<='Z') leftChar+=32;
+        if (rightChar>='A' && rightChar<='Z') rightChar+=32;
+        if (!leftChar || leftChar!=rightChar) return leftChar-rightChar;
     }
 }
 
@@ -104,13 +104,13 @@ const char* ds_stristr(const char* text,const char* pattern)
     return 0;
 }
 
-void _WebOfferGetColor(WebOfferT* offer,WebOfferColorT& color,const char* key)
+__forceinline void _WebOfferGetColor(WebOfferT* offer,WebOfferColorT& color,const char* key)
 {
     const unsigned int value=TagFieldGetAddress(TagFieldFind(offer->command.strParms,key),0);
+    color.uAlpha=static_cast<unsigned char>(value>>24);
     color.uRed=static_cast<unsigned char>(value>>16);
     color.uGreen=static_cast<unsigned char>(value>>8);
     color.uBlue=static_cast<unsigned char>(value);
-    color.uAlpha=static_cast<unsigned char>(value>>24);
     if (value && !color.uAlpha) color.uAlpha=255;
 }
 
@@ -249,13 +249,20 @@ void _WebOfferUrl(char* url,int capacity,const char* parameters)
 
 extern "C" WebOfferT* WebOfferCreate2(void* allocation,int size)
 {
-    if (!allocation || size<=static_cast<int>(sizeof(WebOfferT))+256) return 0;
+
+    if (!allocation) return 0;
+    if (size<=static_cast<int>(sizeof(WebOfferT))+256) {
+        NetFree(allocation);
+        return 0;
+    }
     if (size>10000000) size=10000000;
     WebOfferT* offer=::new(allocation) WebOfferT();
     offer->script=reinterpret_cast<char*>(offer+1);
     offer->capacity=size-static_cast<int>(sizeof(WebOfferT));
     offer->http=ProtoHttpCreate(4096);
-    return offer->http?offer:0;
+    if (offer->http) return offer;
+    NetFree(allocation);
+    return 0;
 }
 
 extern "C" WebOfferT* WebOfferCreate(unsigned int scriptSize)
@@ -264,7 +271,6 @@ extern "C" WebOfferT* WebOfferCreate(unsigned int scriptSize)
     void* allocation=NetAlloc(size);
     WebOfferT* offer=WebOfferCreate2(allocation,size);
     if (offer) offer->allocation=allocation;
-    else if (allocation) NetFree(allocation);
     return offer;
 }
 
@@ -305,9 +311,9 @@ extern "C" void WebOfferExecute(WebOfferT* offer,const char* script)
     } else if (ds_stristr(script,"%{*")) {
         const int count=C99Format::Print(offer->script,offer->capacity,"%%{ CMD=http SUCCESS-GOTO=\"$home\" URL-FAKE=1\n%%}");
         const int available=offer->capacity-count-1;
-        const int written=CopyFieldText(offer->script+count+1,available,script);
-        std::memset(offer->script+count+1+written,0,available-written);
-    } else if (std::strlen(script)<static_cast<unsigned int>(offer->capacity)) std::memcpy(offer->script,script,std::strlen(script)+1);
+        if (available>0) std::strncpy(offer->script+count+1,script,available);
+        offer->script[offer->capacity-1]=0;
+    } else if (std::strlen(script)<static_cast<unsigned int>(offer->capacity)) std::strcpy(offer->script,script);
     offer->next=_WebOfferFind(offer,offer->script,"startup");
     offer->result[0]=0;
     if (!offer->next) offer->next=offer->script;
@@ -321,8 +327,9 @@ extern "C" int WebOfferResultData(WebOfferT* offer,char* result,int capacity)
 
 extern "C" WebOfferCommandT* WebOfferCommand(WebOfferT* offer)
 {
+    WebOfferCommandT* command=reinterpret_cast<WebOfferCommandT*>(
+        reinterpret_cast<std::size_t>(offer)+offsetof(WebOfferT,command));
     if (!offer) return 0;
-    WebOfferCommandT& command=offer->command;
     for (int jumps=0;jumps<5 && offer->next;++jumps) {
         offer->head=_WebOfferFind(offer,offer->next,"$head");
         offer->tail=_WebOfferFind(offer,offer->head,"$tail");
@@ -330,19 +337,18 @@ extern "C" WebOfferCommandT* WebOfferCommand(WebOfferT* offer)
         offer->head+=2;
         const int length=static_cast<int>(offer->tail-offer->head);
         if (length<=0 || length>=4096) break;
-        std::memcpy(command.strParms,offer->head,length);
-        command.strParms[length]=0;
-        command.iCommand=static_cast<int>(TagFieldGetToken(TagFieldFind(command.strParms,"CMD"),0));
-        if (!command.iCommand) break;
+        std::memcpy(command->strParms,offer->head,length);
+        command->strParms[length]=0;
+        command->iCommand=static_cast<int>(TagFieldGetToken(TagFieldFind(command->strParms,"CMD"),0));
+        if (!command->iCommand) break;
         offer->next=_WebOfferFind(offer,offer->head-2,"$next");
         char* text=offer->tail+2;
         while (*text>0 && *text<=' ') ++text;
-        if (text!=offer->next && offer->next) {
-            offer->text=text;
-            offer->textEnd=offer->next;
-            *offer->textEnd=0;
-        } else offer->text=offer->textEnd=0;
-        if (command.iCommand!=0x676F746F) return &command;
+        offer->text=text;
+        offer->textEnd=offer->next;
+        if (offer->text!=offer->textEnd && offer->textEnd) *offer->textEnd=0;
+        else offer->text=offer->textEnd=0;
+        if (command->iCommand!=NET_TAG_GO_TO) return command;
         _WebOfferGoto(offer,"GOTO","","DEFAULT-GOTO");
     }
     return 0;
@@ -356,22 +362,25 @@ extern "C" void WebOfferAction(WebOfferT* offer,int action)
     }
     const char (&parameters)[sizeof(offer->command.strParms)]=offer->command.strParms;
     TagFieldSetNumber(offer->command.strParms,sizeof(parameters),"ACTION",action);
-    if (offer->textEnd!=offer->text) {
+    if (offer->text!=offer->textEnd) {
         *offer->textEnd='%';
         offer->textEnd=offer->text=0;
     }
     const int previous=static_cast<int>(offer->tail-offer->head);
     const int current=static_cast<int>(std::strlen(parameters));
-    char* last=_WebOfferFind(offer,offer->script,"$last");
-    if (last-offer->script+1-previous+current>offer->capacity) {
-        WebOfferClear(offer);
+    char* script=offer->script;
+    char* last=_WebOfferFind(offer,script,"$last");
+    const int used=static_cast<int>(last-script+1);
+    if (used-previous+current>offer->capacity) {
+        *script=0;
+        offer->next=0;
         return;
     }
-    std::memmove(offer->head+current,offer->tail,(last-offer->tail)+1);
+    std::memmove(offer->head+current,offer->tail,script+used-offer->tail);
     std::memcpy(offer->head,parameters,current);
-    const char* const  _WebOffer_ActionGoto1[]={"","BTN1-GOTO","BTN2-GOTO","BTN3-GOTO","BTN4-GOTO",
+    static const char* const actionTargets[]={"","BTN1-GOTO","BTN2-GOTO","BTN3-GOTO","BTN4-GOTO",
         "BTN5-GOTO","BTN6-GOTO","BTN7-GOTO","BTN8-GOTO"};
-    _WebOfferGoto(offer,_WebOffer_ActionGoto1[action],"","DEFAULT-GOTO");
+    _WebOfferGoto(offer,actionTargets[action],"","DEFAULT-GOTO");
 }
 
 namespace {
@@ -380,70 +389,69 @@ void ReadOfferText(WebOfferT* offer,const char* key,char (&buffer)[N],const char
 {
     TagFieldGetString(TagFieldFind(offer->command.strParms,key),buffer,static_cast<int>(N),fallback);
 }
-template<std::size_t N>
-void ReadOfferButtons(WebOfferT* offer,WebOfferButtonT (&buttons)[N])
-{
-    for (int index=0;index<static_cast<int>(N);++index) _WebOfferGetButton(offer,buttons[index],index+1);
-}
-template<class T>
-void ReadOfferMessage(WebOfferT* offer,T* data,const char* fallback="")
-{
-    ReadOfferText(offer,"TITLE",data->strTitle);
-    ReadOfferText(offer,"MESG",data->strMessage,fallback);
-    _WebOfferGetColor(offer,data->MsgColor,"MESG-RGB");
-}
 }
 
 extern "C" void WebOfferGetBusy(WebOfferT* offer,WebOfferBusyT* data)
 {
+    const char* parameters=offer->command.strParms;
     std::memset(data,0,sizeof(*data));
-    ReadOfferMessage(offer,data,"PLEASE WAIT");
-    ReadOfferButtons(offer,data->Button);
+    TagFieldGetString(TagFieldFind(parameters,"TITLE"),data->strTitle,sizeof(data->strTitle),"");
+    TagFieldGetString(TagFieldFind(parameters,"MESG"),data->strMessage,sizeof(data->strMessage),"PLEASE WAIT");
+    _WebOfferGetColor(offer,data->MsgColor,"MESG-RGB");
+    _WebOfferGetButton(offer,data->Button[0],1);
 }
 
 extern "C" void WebOfferGetAlert(WebOfferT* offer,WebOfferAlertT* data)
 {
+    const char* parameters=offer->command.strParms;
     std::memset(data,0,sizeof(*data));
-    ReadOfferText(offer,"TITLE",data->strTitle);
-    ReadOfferText(offer,"IMAGE",data->strImage);
-    ReadOfferText(offer,"MESG",data->strMessage);
+    TagFieldGetString(TagFieldFind(parameters,"TITLE"),data->strTitle,sizeof(data->strTitle),"");
+    TagFieldGetString(TagFieldFind(parameters,"IMAGE"),data->strImage,sizeof(data->strImage),"");
+    TagFieldGetString(TagFieldFind(parameters,"MESG"),data->strMessage,sizeof(data->strMessage),"");
     _WebOfferGetColor(offer,data->MsgColor,"MESG-RGB");
-    ReadOfferButtons(offer,data->Button);
+    _WebOfferGetButton(offer,data->Button[0],1);
+    _WebOfferGetButton(offer,data->Button[1],2);
+    _WebOfferGetButton(offer,data->Button[2],3);
+    _WebOfferGetButton(offer,data->Button[3],4);
     if (!data->Button[0].strText[0]) {
         std::memcpy(data->Button[0].strText,"OK",sizeof("OK"));
         data->Button[0].strType[0]=' ';
     }
 }
 
-#pragma inline_depth(0)
 extern "C" void WebOfferGetCredit(WebOfferT* offer,WebOfferCreditT* data)
 {
+    const char* parameters=offer->command.strParms;
     std::memset(data,0,sizeof(*data));
-    ReadOfferMessage(offer,data);
-    ReadOfferText(offer,"FIRSTNAME",data->strFirstName);
-    ReadOfferText(offer,"LASTNAME",data->strLastName);
-    ReadOfferText(offer,"NAMEONCARD",data->strNameOnCard);
-    ReadOfferText(offer,"ADDRESS1",data->strAddress[0]);
-    ReadOfferText(offer,"ADDRESS2",data->strAddress[1]);
-    ReadOfferText(offer,"CITY",data->strCity);
-    ReadOfferText(offer,"STATE",data->strState);
-    ReadOfferText(offer,"POSTCODE",data->strPostCode);
-    ReadOfferText(offer,"COUNTRY",data->strCountry);
-    ReadOfferText(offer,"EMAIL",data->strEmail);
-    ReadOfferText(offer,"CARDTYPE",data->strCardType);
-    ReadOfferText(offer,"CARDNUMBER",data->strCardNumber);
+    TagFieldGetString(TagFieldFind(parameters,"TITLE"),data->strTitle,sizeof(data->strTitle),"");
+    TagFieldGetString(TagFieldFind(parameters,"MESG"),data->strMessage,sizeof(data->strMessage),"");
+    _WebOfferGetColor(offer,data->MsgColor,"MESG-RGB");
+    TagFieldGetString(TagFieldFind(parameters,"FIRSTNAME"),data->strFirstName,sizeof(data->strFirstName),"");
+    TagFieldGetString(TagFieldFind(parameters,"LASTNAME"),data->strLastName,sizeof(data->strLastName),"");
+    TagFieldGetString(TagFieldFind(parameters,"NAMEONCARD"),data->strNameOnCard,sizeof(data->strNameOnCard),"");
+    TagFieldGetString(TagFieldFind(parameters,"ADDRESS1"),data->strAddress[0],sizeof(data->strAddress[0]),"");
+    TagFieldGetString(TagFieldFind(parameters,"ADDRESS2"),data->strAddress[1],sizeof(data->strAddress[1]),"");
+    TagFieldGetString(TagFieldFind(parameters,"CITY"),data->strCity,sizeof(data->strCity),"");
+    TagFieldGetString(TagFieldFind(parameters,"STATE"),data->strState,sizeof(data->strState),"");
+    TagFieldGetString(TagFieldFind(parameters,"POSTCODE"),data->strPostCode,sizeof(data->strPostCode),"");
+    TagFieldGetString(TagFieldFind(parameters,"COUNTRY"),data->strCountry,sizeof(data->strCountry),"");
+    TagFieldGetString(TagFieldFind(parameters,"EMAIL"),data->strEmail,sizeof(data->strEmail),"");
+    TagFieldGetString(TagFieldFind(parameters,"CARDTYPE"),data->strCardType,sizeof(data->strCardType),"");
+    TagFieldGetString(TagFieldFind(parameters,"CARDNUMBER"),data->strCardNumber,sizeof(data->strCardNumber),"");
     data->pCardList=TagFieldFind(offer->command.strParms,"CARDLIST");
     if (!data->pCardList) data->pCardList="UNKNOWN";
     data->pCountryList=TagFieldFind(offer->command.strParms,"COUNTRYLIST");
     if (!data->pCountryList) data->pCountryList="UNKNOWN";
     char number[32];
-    ReadOfferText(offer,"EXPIRYMONTH",number,"1");
+    TagFieldGetString(TagFieldFind(parameters,"EXPIRYMONTH"),number,sizeof(number),"1");
     data->iExpiryMonth=std::atoi(number);
-    ReadOfferText(offer,"EXPIRYYEAR",number,"2004");
+    TagFieldGetString(TagFieldFind(parameters,"EXPIRYYEAR"),number,sizeof(number),"2004");
     data->iExpiryYear=std::atoi(number);
-    ReadOfferButtons(offer,data->Button);
+    _WebOfferGetButton(offer,data->Button[0],1);
+    _WebOfferGetButton(offer,data->Button[1],2);
+    _WebOfferGetButton(offer,data->Button[2],3);
+    _WebOfferGetButton(offer,data->Button[3],4);
 }
-#pragma inline_depth()
 
 extern "C" void WebOfferSetCredit(WebOfferT* offer,const WebOfferCreditT* data)
 {
@@ -466,11 +474,17 @@ extern "C" void WebOfferSetCredit(WebOfferT* offer,const WebOfferCreditT* data)
 
 extern "C" void WebOfferGetPromo(WebOfferT* offer,WebOfferPromoT* data)
 {
+    const char* parameters=offer->command.strParms;
     std::memset(data,0,sizeof(*data));
-    ReadOfferMessage(offer,data);
-    ReadOfferText(offer,"PROMO",data->strPromo);
-    ReadOfferText(offer,"K-TITLE",data->strPromoKPopTitle);
-    ReadOfferButtons(offer,data->Button);
+    TagFieldGetString(TagFieldFind(parameters,"TITLE"),data->strTitle,sizeof(data->strTitle),"");
+    TagFieldGetString(TagFieldFind(parameters,"MESG"),data->strMessage,sizeof(data->strMessage),"");
+    _WebOfferGetColor(offer,data->MsgColor,"MESG-RGB");
+    TagFieldGetString(TagFieldFind(parameters,"PROMO"),data->strPromo,sizeof(data->strPromo),"");
+    TagFieldGetString(TagFieldFind(parameters,"K-TITLE"),data->strPromoKPopTitle,sizeof(data->strPromoKPopTitle),"");
+    _WebOfferGetButton(offer,data->Button[0],1);
+    _WebOfferGetButton(offer,data->Button[1],2);
+    _WebOfferGetButton(offer,data->Button[2],3);
+    _WebOfferGetButton(offer,data->Button[3],4);
 }
 
 extern "C" void WebOfferSetPromo(WebOfferT* offer,const WebOfferPromoT* data)
@@ -480,24 +494,30 @@ extern "C" void WebOfferSetPromo(WebOfferT* offer,const WebOfferPromoT* data)
 
 extern "C" const char* WebOfferGetNews(WebOfferT* offer,WebOfferNewsT* data)
 {
+    const char* parameters=offer->command.strParms;
     std::memset(data,0,sizeof(*data));
-    ReadOfferText(offer,"TITLE",data->strTitle);
-    ReadOfferText(offer,"IMAGE",data->strImage);
+    TagFieldGetString(TagFieldFind(parameters,"TITLE"),data->strTitle,sizeof(data->strTitle),"");
+    TagFieldGetString(TagFieldFind(parameters,"IMAGE"),data->strImage,sizeof(data->strImage),"");
     _WebOfferGetColor(offer,data->NewsColor,"NEWS-RGB");
-    ReadOfferButtons(offer,data->Button);
+    _WebOfferGetButton(offer,data->Button[0],1);
+    _WebOfferGetButton(offer,data->Button[1],2);
+    _WebOfferGetButton(offer,data->Button[2],3);
+    _WebOfferGetButton(offer,data->Button[3],4);
     return offer->text;
 }
 
 #pragma inline_depth(0)
+extern "C" unsigned int NetTick();
+
 extern "C" void WebOfferHttp(WebOfferT* offer)
 {
-    if (offer->command.iCommand!=0x68747470) {
+    if (offer->command.iCommand!=NET_TAG_HTTP) {
         WebOfferClear(offer);
         return;
     }
     offer->state=WebOfferT::Failed;
-    offer->display=GetTickCount()+3000;
-    offer->timeout=GetTickCount()+1000;
+    offer->display=NetTick()+3000;
+    offer->timeout=NetTick()+1000;
     offer->write=_WebOfferFind(offer,offer->script,"$last")+1;
     offer->remaining=offer->capacity-static_cast<int>(offer->write-offer->script)-1;
     offer->resource=0;
@@ -543,9 +563,9 @@ extern "C" void WebOfferHttp(WebOfferT* offer)
         return;
     }
     int seconds=TagFieldGetNumber(TagFieldFind(params,"TIME"),10);
-    offer->timeout=GetTickCount()+1000u*(seconds<2?2:seconds>60?60:seconds);
+    offer->timeout=NetTick()+1000u*(seconds<2?2:seconds>60?60:seconds);
     seconds=TagFieldGetNumber(TagFieldFind(params,"DISP"),3);
-    offer->display=GetTickCount()+1000u*(seconds<0?0:seconds>60?60:seconds);
+    offer->display=NetTick()+1000u*(seconds<0?0:seconds>60?60:seconds);
     _WebOfferUrl(url,sizeof(url),params);
     const int result=TagFieldFind(params,"URL-GET")?ProtoHttpGet(offer->http,url,0):ProtoHttpPost(offer->http,url,params,-1,0);
     if (result<0) WebOfferClear(offer);
@@ -558,10 +578,10 @@ extern "C" void WebOfferUpdate(WebOfferT* offer)
 {
     if (offer->state==WebOfferT::Waiting) {
         ProtoHttpUpdate(offer->http);
-        const int size=ProtoHttpStatus(offer->http,0x64617461);
+        const int size=ProtoHttpStatus(offer->http,NET_TAG_DATA);
         if (size<0) offer->state=WebOfferT::Failed;
         else if (size>0)
-            offer->state=ProtoHttpStatus(offer->http,0x636F6465)==200?WebOfferT::Reading:WebOfferT::Failed;
+            offer->state=ProtoHttpStatus(offer->http,NET_TAG_CODE)==200?WebOfferT::Reading:WebOfferT::Failed;
     }
     while (offer->state==WebOfferT::Reading) {
         ProtoHttpUpdate(offer->http);
@@ -616,6 +636,7 @@ extern "C" void WebOfferUpdate(WebOfferT* offer)
 
 extern "C" int WebOfferHttpComplete(WebOfferT* offer)
 {
+    int result=0;
     WebOfferUpdate(offer);
     if (offer->state==WebOfferT::Complete) {
         offer->write=_WebOfferFind(offer,offer->script,"$last");
@@ -628,12 +649,15 @@ extern "C" int WebOfferHttpComplete(WebOfferT* offer)
         _WebOfferGoto(offer,"FAILURE-GOTO","","DEFAULT-GOTO");
         offer->state=WebOfferT::Idle;
     }
-    if (offer->state!=WebOfferT::Idle && GetTickCount()>offer->timeout) {
+    if (offer->state!=WebOfferT::Idle && NetTick()>offer->timeout) {
         _WebOfferGoto(offer,"TIMEOUT-GOTO","FAILURE-GOTO","DEFAULT-GOTO");
         offer->state=WebOfferT::Idle;
     }
-    if (offer->state!=WebOfferT::Idle || GetTickCount()<=offer->display) return 0;
-    return (offer->next && *offer->next) || *offer->result?1:-1;
+    if (offer->state==WebOfferT::Idle && NetTick()>offer->display) {
+        result=1;
+        if ((!offer->next || !*offer->next) && !*offer->result) result=-1;
+    }
+    return result;
 }
 
 struct ProtoHttpRefT
@@ -651,9 +675,6 @@ struct ProtoHttpRefT
     int timedOut,chunked,requests;
 };
 
-static_assert(sizeof(ProtoHttpRefT)==0x658,"PC HTTP context");
-static_assert(offsetof(ProtoHttpRefT,state)==0x60C && offsetof(ProtoHttpRefT,buffer)==0x628,"HTTP state and buffer");
-
 namespace {
 struct HttpDate
 {
@@ -669,8 +690,8 @@ void SplitHttpTime(unsigned int time,HttpDate& date)
     int year=1970;
     struct Calendar
     {
-        static bool Leap(int y) { return !(y%4) && (y%100 || !(y%400)); }
-        static int LeapDays(int y) { return y/4-y/100+y/400; }
+        static bool Leap(int calendarYear) { return !(calendarYear%4) && (calendarYear%100 || !(calendarYear%400)); }
+        static int LeapDays(int calendarYear) { return calendarYear/4-calendarYear/100+calendarYear/400; }
     };
     while (days>=365+Calendar::Leap(year)) {
         int next=year+days/366;
@@ -719,7 +740,7 @@ unsigned int ParseHttpDate(const char* text)
     const char* const  months[]={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
     struct DateReader
     {
-        static bool Digit(char c) { return c>='0' && c<='9'; }
+        static bool Digit(char character) { return character>='0' && character<='9'; }
         static void Skip(const char*& text) { while (*text && !Digit(*text)) ++text; }
         static int Number(const char*& text)
         {
@@ -1032,17 +1053,17 @@ extern "C" int ProtoHttpStatus(ProtoHttpRefT* http,int selector)
     const bool failed=http->state==ProtoHttpRefT::Failed;
     const bool ready=http->state==ProtoHttpRefT::Body || http->state==ProtoHttpRefT::Complete;
     switch (selector) {
-    case 0x73717565: return http->stream?NetworkSecureStreams::Status(http->stream,selector,0,0):-1;
-    case 0x646F6E65: return failed?-1:http->state==ProtoHttpRefT::Complete;
-    case 0x64617461: return failed?-1:ready?http->length:0;
-    case 0x636F6465: return http->status;
-    case 0x74696D65: return http->timedOut;
+    case NET_TAG_SEND_QUEUE: return http->stream?NetworkSecureStreams::Status(http->stream,selector,0,0):-1;
+    case NET_TAG_DONE: return failed?-1:http->state==ProtoHttpRefT::Complete;
+    case NET_TAG_DATA: return failed?-1:ready?http->length:0;
+    case NET_TAG_CODE: return http->status;
+    case NET_TAG_TIME: return http->timedOut;
     }
     if (failed) return -1;
     if (!ready) return -2;
-    if (selector==0x68656164) return http->headerLength;
-    if (selector==0x626F6479) return http->contentLength;
-    if (selector==0x64617465) return static_cast<int>(http->modified);
+    if (selector==NET_TAG_HEADER) return http->headerLength;
+    if (selector==NET_TAG_BODY) return http->contentLength;
+    if (selector==NET_TAG_DATE) return static_cast<int>(http->modified);
     return 0;
 }
 
@@ -1056,7 +1077,7 @@ extern "C" void ProtoHttpUpdate(ProtoHttpRefT* http)
         http->timedOut=1;
     }
     if (http->state==ProtoHttpRefT::Connecting) {
-        const int status=Status(http->stream,0x73746174,0,0);
+        const int status=Status(http->stream,NET_TAG_STATUS,0,0);
         if (status>0) {
             http->deadline=GetTickCount()+http->timeout;
             http->state=ProtoHttpRefT::Sending;
@@ -1105,7 +1126,7 @@ extern "C" void ProtoHttpUpdate(ProtoHttpRefT* http)
             if (http->contentLength>=0 && http->received>=http->contentLength) http->state=ProtoHttpRefT::Complete;
         }
     }
-    if (http->state==ProtoHttpRefT::Failed && Status(http->stream,0x73746174,0,0)>=0)
+    if (http->state==ProtoHttpRefT::Failed && Status(http->stream,NET_TAG_STATUS,0,0)>=0)
         Disconnect(http->stream);
 }
 

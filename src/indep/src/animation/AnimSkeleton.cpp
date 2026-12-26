@@ -1,3 +1,4 @@
+#include "../Identifiers/Resources.hpp"
 #include "AnimSkeleton.hpp"
 #include "../eagl4anim/eagl4supportdef.h"
 #include <new>
@@ -38,7 +39,7 @@ void CloseAnimSkelSlotPool()
     AnimSkelSlotPool = 0;
     AnimSkelSlotPoolInitialized = false;
 }
-void* CAnimSkeleton::operator new(std::size_t,const char*)
+void* CAnimSkeleton::operator new(std::size_t size,const char* allocationName)
 {
     if (!AnimSkelSlotPoolInitialized)
         InitAnimSkelSlotPool();
@@ -104,7 +105,7 @@ CAnimSkeleton* GetSkeletonFromList(unsigned int nameHash)
 }
 int LoaderEAGLSkeletons(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x00E34009u) {
+    if (chunk->GetID() == WORLD_CHUNK_ANIMATION_SKELETON) {
         CAnimSkeleton* skeleton = new ("NFS CAnimSkeleton") CAnimSkeleton();
         skeleton->Initialize(chunk->GetAlignedData(16),chunk->GetAlignedSize(16));
         skeleton->SetAssociatedChunk(chunk);
@@ -115,7 +116,7 @@ int LoaderEAGLSkeletons(bChunk* chunk)
 }
 int UnloaderEAGLSkeletons(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x00E34009u) {
+    if (chunk->GetID() == WORLD_CHUNK_ANIMATION_SKELETON) {
         CAnimSkeleton* skeleton = g_loadedSkeletonList.GetHead();
         while (skeleton != g_loadedSkeletonList.EndOfList())
         {
@@ -133,6 +134,4 @@ int UnloaderEAGLSkeletons(bChunk* chunk)
     return 0;
 }
 
-// Own PS2 destructor0086A698 only destroys its bTNode base; PC unloader
-// already performs Cleanup before the slot-pool free. No second cleanup.
 CAnimSkeleton::~CAnimSkeleton() {}

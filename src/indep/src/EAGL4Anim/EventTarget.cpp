@@ -34,15 +34,15 @@ int EventTarget::GetEventId(const char* eventName) const
     return GetEventId(eventName,index);
 }
 
-bool EventTarget::ResolveEventId(const char* eventName,int& id)
+bool EventTarget::ResolveEventId(const char* symbolName,int& eventId)
 {
-    if (!eventName) return false;
-    if (std::strstr(eventName,"event.")==eventName) eventName+=6;
-    else if (std::strstr(eventName,"csisEvent.")==eventName) eventName+=10;
+    if (!symbolName) return false;
+    if (std::strstr(symbolName,"event.")==symbolName) symbolName+=6;
+    else if (std::strstr(symbolName,"csisEvent.")==symbolName) symbolName+=10;
     else return false;
     int index;
-    id=GetEventId(eventName,index);
-    if (id>=0) return true;
+    eventId=GetEventId(symbolName,index);
+    if (eventId>=0) return true;
     const int oldSize=mEventMappingSize;
     const int count=mNumDofs;
     if (count+1<oldSize) {
@@ -50,8 +50,8 @@ bool EventTarget::ResolveEventId(const char* eventName,int& id)
             mEventMapping[i].mEventName=mEventMapping[i-1].mEventName;
             mEventMapping[i].mId=mEventMapping[i-1].mId;
         }
-        mEventMapping[index].mEventName=static_cast<char*>(EAGL4Internal::EAGL4Malloc(std::strlen(eventName)+1,"eventName"));
-        const char* src=eventName;
+        mEventMapping[index].mEventName=static_cast<char*>(EAGL4Internal::EAGL4Malloc(std::strlen(symbolName)+1,"eventName"));
+        const char* src=symbolName;
         char* dst=mEventMapping[index].mEventName;
         do { *dst++=*src; } while (*src++);
         mEventNames[mNumDofs]=mEventMapping[index].mEventName;
@@ -72,8 +72,8 @@ bool EventTarget::ResolveEventId(const char* eventName,int& id)
             mEventMapping[i].mEventName=oldMapping[i].mEventName;
             mEventMapping[i].mId=oldMapping[i].mId;
         }
-        mEventMapping[index].mEventName=static_cast<char*>(EAGL4Internal::EAGL4Malloc(std::strlen(eventName)+1,"eventName"));
-        const char* src=eventName;
+        mEventMapping[index].mEventName=static_cast<char*>(EAGL4Internal::EAGL4Malloc(std::strlen(symbolName)+1,"eventName"));
+        const char* src=symbolName;
         char* dst=mEventMapping[index].mEventName;
         do { *dst++=*src; } while (*src++);
         mEventNames[mNumDofs]=mEventMapping[index].mEventName;
@@ -83,33 +83,33 @@ bool EventTarget::ResolveEventId(const char* eventName,int& id)
         if (oldNames) EAGL4Internal::EAGL4Free(oldNames,static_cast<unsigned int>(oldSize)*4u);
     }
     ++mNumDofs;
-    id=static_cast<int>(mNumDofs)-1;
+    eventId=static_cast<int>(mNumDofs)-1;
     return true;
 }
 
-bool EventTarget::AddHandler(EventHandler** handlers,const char* eventName,EventHandler* handler)
+bool EventTarget::AddHandler(EventHandler** eventHandlers,const char* eventName,EventHandler* handler)
 {
     int index;
     const int id=GetEventId(eventName,index);
     if (id<0) return false;
-    EventHandler* old=handlers[id];
+    EventHandler* old=eventHandlers[id];
     if (old) {
         handler->SetSuccessor(old);
-        handlers[id]=handler;
+        eventHandlers[id]=handler;
         return true;
     }
-    handlers[id]=handler;
+    eventHandlers[id]=handler;
     return true;
 }
 
-bool EventTarget::RemoveHandler(EventHandler** handlers,const char* eventName,EventHandler* handler)
+bool EventTarget::RemoveHandler(EventHandler** eventHandlers,const char* eventName,EventHandler* handler)
 {
     int index;
     const int id=GetEventId(eventName,index);
     if (id<0) return false;
-    EventHandler* current=handlers[id];
+    EventHandler* current=eventHandlers[id];
     if (current) {
-        if (current==handler) handlers[id]=handler->GetSuccessor();
+        if (current==handler) eventHandlers[id]=handler->GetSuccessor();
         else {
             while (current->GetSuccessor() && current->GetSuccessor()!=handler) current=current->GetSuccessor();
             if (current->GetSuccessor()==handler) current->SetSuccessor(handler->GetSuccessor());
@@ -118,18 +118,18 @@ bool EventTarget::RemoveHandler(EventHandler** handlers,const char* eventName,Ev
     return true;
 }
 
-bool EventTarget::RemoveHandler(EventHandler** handlers,const char* eventName)
+bool EventTarget::RemoveHandler(EventHandler** eventHandlers,const char* eventName)
 {
     int index;
     const int id=GetEventId(eventName,index);
     if (id<0) return false;
-    EventHandler* current=handlers[id];
+    EventHandler* current=eventHandlers[id];
     while (current) {
         EventHandler* next=current->GetSuccessor();
         current->SetSuccessor(0);
         current=next;
     }
-    handlers[id]=0;
+    eventHandlers[id]=0;
     return true;
 }
 

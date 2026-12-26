@@ -1,23 +1,22 @@
 #pragma once
 #include "AIVehiclePursuit.h"
 
-// Original named inheritance, methods and fields; complete aggregate ABI pending.
 class AIVehicleCopCar : public AIVehiclePursuit
 {
     friend struct VehicleFamilyBindings;
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& bp);
     void Update(float dT) ;
-    bool CanSeeTarget(AITarget*) ;
-    bool IsTetheredToTarget(UTL::COM::IUnknown*) ;
+    bool CanSeeTarget(AITarget* target) ;
+    bool IsTetheredToTarget(UTL::COM::IUnknown* object) ;
     float GetSkill() const ;
     float GetShortcutSkill() const ;
 protected:
-    AIVehicleCopCar(const BehaviorParams&);
+    AIVehicleCopCar(const BehaviorParams& bp);
     ~AIVehicleCopCar() ;
     void WatchForPerps();
 private:
-    bool CheckForPursuit(IVehicle*);
+    bool CheckForPursuit(IVehicle* itargetVehicle);
     float mLOSAngleFront;
     bool mPerpHiddenFromMe;
 };

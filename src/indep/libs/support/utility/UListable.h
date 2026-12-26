@@ -2,8 +2,6 @@
 #include "UCollections.h"
 #include <algorithm>
 
-// Host access bindings for the observed player-list operands in racing AI.
-// These friends add no storage and make no original source-text claim.
 struct RaceDrivingBindings;
 struct VehicleFamilyBindings;
 struct SpawnManagerBindings;
@@ -118,7 +116,7 @@ public:
     class List : public _Storage<INSTANCE*, Capacity>
     {
     public:
-        // R26 native6445E0; CameraAI instance483EE0 corroborates the generic body.
+
         List() { this->reserve(Capacity); }
     };
     static int Count() { return static_cast<int>(_mTable.size()); }
@@ -130,7 +128,7 @@ public:
     INSTANCE* NextCircular() const;
     INSTANCE* PrevCircular() const;
 protected:
-    // R26 native635650, with an additional derived-base adjustment instance46FB00.
+
     Listable() { _mTable.push_back(static_cast<INSTANCE*>(this)); }
     ~Listable() { Unlist(); }
     void Unlist()
@@ -153,7 +151,7 @@ public:
     static int Count() { return _mCount; }
 protected:
     Countable() { ++_mCount; }
-    Countable(const Countable&);
+    Countable(const Countable& countable);
     ~Countable() { --_mCount; }
 private:
     static int _mCount;

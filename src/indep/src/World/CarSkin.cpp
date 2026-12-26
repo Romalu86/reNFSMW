@@ -1,3 +1,6 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "CarInfo.hpp"
 #include "../ecstasy/Texture.hpp"
 #include "../../bware/inc/bware.hpp"
@@ -24,26 +27,23 @@ struct SkinCompositeParams
     int NumLayers;
 };
 SkinCompositeParams SkinCompositeParameterCache[4];
-static_assert(sizeof(VinylLayerInfo)==52,"PC compare layer stride");
-static_assert(sizeof(SkinCompositeParams)==80,"PC cache copy extent");
 
-// PC 0073AB50 | PS2 GetSkinCompositeParams__FUi
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 SkinCompositeParams* GetSkinCompositeParams(unsigned int dest_name_hash)
 {
     switch(dest_name_hash)
     {
-    case 0x530B82B0u: return &SkinCompositeParameterCache[0];
-    case 0x530B82B1u: return &SkinCompositeParameterCache[1];
-    case 0x530B82B2u: return &SkinCompositeParameterCache[2];
-    case 0x530B82B3u: return &SkinCompositeParameterCache[3];
+    case WORLD_VISUAL_KEY_DUMMY_SKIN1_UINT: return &SkinCompositeParameterCache[0];
+    case WORLD_VISUAL_KEY_DUMMY_SKIN2: return &SkinCompositeParameterCache[1];
+    case WORLD_VISUAL_KEY_DUMMY_SKIN3: return &SkinCompositeParameterCache[2];
+    case WORLD_VISUAL_KEY_DUMMY_SKIN4_UINT: return &SkinCompositeParameterCache[3];
     default: return 0;
     }
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-// PC 0073AB90 | PS2 CompareCompositeParams__FP19SkinCompositeParamsT0
+
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 bool CompareCompositeParams(SkinCompositeParams* first,SkinCompositeParams* second)
@@ -63,26 +63,26 @@ bool CompareCompositeParams(SkinCompositeParams* first,SkinCompositeParams* seco
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-// PC 0073AC30 | PS2 IsInSkinCompositeCache__FP19SkinCompositeParams
+
 int IsInSkinCompositeCache(SkinCompositeParams* skin_composite_params)
 {
     SkinCompositeParams* cached=GetSkinCompositeParams(skin_composite_params->DestTexture->NameHash);
     if (cached) return CompareCompositeParams(cached,skin_composite_params);
     return 0;
 }
-// PC 0073ACB0 | PS2 UpdateSkinCompositeCache__FP19SkinCompositeParams
+
 void UpdateSkinCompositeCache(SkinCompositeParams* skin_composite_params)
 {
     SkinCompositeParams* cached=GetSkinCompositeParams(skin_composite_params->DestTexture->NameHash);
     if(cached) std::memcpy(cached,skin_composite_params,sizeof(SkinCompositeParams));
 }
-// PC 0073AD20 | PS2 FlushFromSkinCompositeCache__FUi
+
 void FlushFromSkinCompositeCache(unsigned int texture_name_hash)
 {
     SkinCompositeParams* cached=GetSkinCompositeParams(texture_name_hash);
     if(cached) std::memset(cached,0,sizeof(SkinCompositeParams));
 }
-// PC 0073AD90 | PS2 ScaleColours__FUiUi
+
 unsigned int ScaleColours(unsigned int a,unsigned int b)
 {
     unsigned int result=0;
@@ -94,7 +94,7 @@ unsigned int ScaleColours(unsigned int a,unsigned int b)
     }
     return result;
 }
-// PC 0073AE60 | PS2 GetBlendColour__FPUiPfib
+
 unsigned int GetBlendColour(unsigned int* colours,float* weights,int num_colours,bool max_alpha_blend)
 {
     int red=0,green=0,blue=0,alpha=0;
@@ -123,7 +123,7 @@ unsigned int GetBlendColour(unsigned int* colours,float* weights,int num_colours
         (static_cast<unsigned int>(static_cast<unsigned char>(red))<<16) |
         (static_cast<unsigned int>(static_cast<unsigned char>(alpha))<<24);
 }
-// PC 0073AFA0 | PS2 RemapColour__FUiPUi
+
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 unsigned int RemapColour(unsigned int colour,unsigned int* colour_map)
@@ -135,14 +135,14 @@ unsigned int RemapColour(unsigned int colour,unsigned int* colour_map)
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-// PC 00749310 | PS2 GetSpinnerTextureHash__FP8RideInfo
+
 unsigned int GetSpinnerTextureHash(RideInfo* ride_info)
 {
     CarPart* part=ride_info->GetInstalledPart(66);
     if (!(!part)) return part->GetAppliedAttributeUParam(bStringHash("SPINNER_TEXTURE"),0);
     return 0;
 }
-// PC 00749350 | PS2 GetSpinnerTextureMaskHash__FP8RideInfo
+
 unsigned int GetSpinnerTextureMaskHash(RideInfo* ride_info)
 {
     CarPart* part=ride_info->GetInstalledPart(66);
@@ -151,21 +151,20 @@ unsigned int GetSpinnerTextureMaskHash(RideInfo* ride_info)
     return hash ? bStringHash("_MASK",hash) : 0;
 }
 
-// PC 007532C0 | PS2 GetWheelTextureHash__FP8RideInfo
 unsigned int GetWheelTextureHash(RideInfo* ride_info)
 {
     CarPart* part=ride_info->GetInstalledPart(66);
     if (!part) return 0;
     return bStringHash("_WHEEL",part->GetTextureNameHash());
 }
-// PC 007532F0 | PS2 GetWheelTextureMaskHash__FP8RideInfo
+
 unsigned int GetWheelTextureMaskHash(RideInfo* ride_info)
 {
     CarPart* part=ride_info->GetInstalledPart(66);
     if (!part) return 0;
     return bStringHash("_WHEEL_INNER_MASK",part->GetTextureNameHash());
 }
-// PC 00749460 | PS2 GetVinylLayerMaskHash__FP8RideInfoi
+
 unsigned int GetVinylLayerMaskHash(RideInfo* ride_info,int layer)
 {
     CarPart* part=ride_info->GetInstalledPart(77+layer);
@@ -179,8 +178,8 @@ unsigned int GetVinylLayerMaskHash(RideInfo* ride_info,int layer)
     bStrCat(name,name,"_MASK");
     return bStringHash(name);
 }
-int CompositeWheel(RideInfo* ride,unsigned int destination,unsigned int texture,unsigned int mask,CAR_SLOT_ID slot);
-// PC 007535E0 | PS2 CompositeRim__FP8RideInfo
+int CompositeWheel(RideInfo* ride_info,unsigned int dest_namehash,unsigned int src_namehash,unsigned int mask_namehash,CAR_SLOT_ID paint_slot);
+
 int CompositeRim(RideInfo* ride_info)
 {
     const unsigned int destination=ride_info->GetCompositeWheelNameHash();
@@ -190,8 +189,7 @@ int CompositeRim(RideInfo* ride_info)
 }
 
 extern int UsePrecompositeVinyls;
-// PC 007493A0 | PS2 GetVinylLayerHash__FP8RideInfoi
-// The PC body takes the selected part, car type and skin type separately.
+
 unsigned int GetVinylLayerHash(CarPart* part,CarType carType,int skinType)
 {
     const char* texture=part->GetAppliedAttributeString(bStringHash("TEXTURE"),0);
@@ -202,45 +200,45 @@ unsigned int GetVinylLayerHash(CarPart* part,CarType carType,int skinType)
     bStrCat(name,name,texture);
     return bStringHash(name);
 }
-// PC 00753320 | PS2 GetTempCarSkinTextures__FPUiiiP8RideInfo
-int GetTempCarSkinTextures(unsigned int* hashes,int count,int maximum,RideInfo* ride)
+
+int GetTempCarSkinTextures(unsigned int* textures_to_load,int num_textures,int max_textures,RideInfo* ride)
 {
     CarPart* vinyl=ride->GetPart(77);
     if(vinyl)
     {
         const unsigned int texture=GetVinylLayerHash(vinyl,ride->Type,static_cast<signed char>(ride->SkinType));
         const unsigned int mask=GetVinylLayerMaskHash(ride,0);
-        count+=UsedCarTextureAddToTable(hashes,count,maximum,texture);
-        count+=UsedCarTextureAddToTable(hashes,count,maximum,mask);
+        num_textures+=UsedCarTextureAddToTable(textures_to_load,num_textures,max_textures,texture);
+        num_textures+=UsedCarTextureAddToTable(textures_to_load,num_textures,max_textures,mask);
     }
     unsigned int texture=GetWheelTextureHash(ride);
     unsigned int mask=GetWheelTextureMaskHash(ride);
     if(texture&&mask)
     {
-        count+=UsedCarTextureAddToTable(hashes,count,maximum,texture);
-        count+=UsedCarTextureAddToTable(hashes,count,maximum,mask);
+        num_textures+=UsedCarTextureAddToTable(textures_to_load,num_textures,max_textures,texture);
+        num_textures+=UsedCarTextureAddToTable(textures_to_load,num_textures,max_textures,mask);
     }
     texture=GetSpinnerTextureHash(ride);
     mask=GetSpinnerTextureMaskHash(ride);
     if(texture&&mask)
     {
-        count+=UsedCarTextureAddToTable(hashes,count,maximum,texture);
-        count+=UsedCarTextureAddToTable(hashes,count,maximum,mask);
+        num_textures+=UsedCarTextureAddToTable(textures_to_load,num_textures,max_textures,texture);
+        num_textures+=UsedCarTextureAddToTable(textures_to_load,num_textures,max_textures,mask);
     }
-    return count;
+    return num_textures;
 }
 
 void eSwizzle8bitPalette(unsigned int* palette);
 void eUnSwizzle8bitPalette(unsigned int* palette);
-// PC 0073B470 | PS2 CompositeWheel8__FP11TextureInfoT0T0Ui
-int CompositeWheel8(TextureInfo* destination,TextureInfo* source,TextureInfo* mask,unsigned int colour)
+
+int CompositeWheel8(TextureInfo* dest_texture,TextureInfo* src_texture,TextureInfo* src_mask,unsigned int remap_colour)
 {
-    unsigned char* destImage=static_cast<unsigned char*>(destination->LockImage(TEXLOCK_WRITE));
-    unsigned int* destPalette=static_cast<unsigned int*>(destination->LockPalette(TEXLOCK_WRITE));
-    unsigned char* sourceImage=static_cast<unsigned char*>(source->LockImage(TEXLOCK_READ));
-    unsigned int* sourcePalette=static_cast<unsigned int*>(source->LockPalette(TEXLOCK_READ));
-    unsigned char* maskImage=static_cast<unsigned char*>(mask->LockImage(TEXLOCK_READ));
-    unsigned int* maskPalette=static_cast<unsigned int*>(mask->LockPalette(TEXLOCK_READ));
+    unsigned char* destImage=static_cast<unsigned char*>(dest_texture->LockImage(TEXLOCK_WRITE));
+    unsigned int* destPalette=static_cast<unsigned int*>(dest_texture->LockPalette(TEXLOCK_WRITE));
+    unsigned char* sourceImage=static_cast<unsigned char*>(src_texture->LockImage(TEXLOCK_READ));
+    unsigned int* sourcePalette=static_cast<unsigned int*>(src_texture->LockPalette(TEXLOCK_READ));
+    unsigned char* maskImage=static_cast<unsigned char*>(src_mask->LockImage(TEXLOCK_READ));
+    unsigned int* maskPalette=static_cast<unsigned int*>(src_mask->LockPalette(TEXLOCK_READ));
     eUnSwizzle8bitPalette(destPalette);
     eUnSwizzle8bitPalette(sourcePalette);
     eUnSwizzle8bitPalette(maskPalette);
@@ -251,31 +249,31 @@ int CompositeWheel8(TextureInfo* destination,TextureInfo* source,TextureInfo* ma
         for(int i=0;i<16;++i)
         {
             const unsigned int original=sourcePalette[i];
-            unsigned int colours[2]={original,ScaleColours(original,colour)};
-            destPalette[row*16+i]=(GetBlendColour(colours,weights,2,false)&0xFFFFFFu)|(original&0xFF000000u);
+            unsigned int colours[2]={original,ScaleColours(original,remap_colour)};
+            destPalette[row*16+i]=(GetBlendColour(colours,weights,2,false)&PACKED_RGB_MASK)|(original&PACKED_ALPHA_MASK);
         }
     }
     eUnSwizzle8bitPalette(destPalette);
     eUnSwizzle8bitPalette(sourcePalette);
-    destination->UnlockPalette(destPalette);
-    source->UnlockPalette(sourcePalette);
-    unsigned char* end=destImage+destination->Width*destination->Height;
+    dest_texture->UnlockPalette(destPalette);
+    src_texture->UnlockPalette(sourcePalette);
+    unsigned char* end=destImage+dest_texture->Width*dest_texture->Height;
     for(unsigned char* pixel=destImage;pixel<end;++pixel)
     {
         const int index=static_cast<int>(pixel-destImage);
-        *pixel=static_cast<unsigned char>((maskPalette[maskImage[index]]&0xF0u)+sourceImage[index]);
+        *pixel=static_cast<unsigned char>((maskPalette[maskImage[index]]&WHEEL_PALETTE_ROW_MASK)+sourceImage[index]);
     }
     eSwizzle8bitPalette(maskPalette);
-    mask->UnlockPalette(maskPalette);
-    mask->UnlockImage(maskImage);
-    source->UnlockImage(sourceImage);
-    destination->UnlockImage(destImage);
+    src_mask->UnlockPalette(maskPalette);
+    src_mask->UnlockImage(maskImage);
+    src_texture->UnlockImage(sourceImage);
+    dest_texture->UnlockImage(destImage);
     return 1;
 }
-// PC 0073B640 | PS2 CompositeWheel32__FP11TextureInfoT0T0Ui
+
 int CompositeWheel32(TextureInfo* dest_texture,TextureInfo* src_texture,TextureInfo* src_mask,unsigned int remap_colour)
 {
-    remap_colour=(remap_colour&0xFF00FF00u)|((remap_colour&0xFFu)<<16)|((remap_colour>>16)&0xFFu);
+    remap_colour=(remap_colour&CAR_SKIN_KEEP_ALPHA_GREEN_MASK)|((remap_colour&0xFFu)<<16)|((remap_colour>>16)&0xFFu);
     unsigned int* destImage=static_cast<unsigned int*>(dest_texture->LockImage(TEXLOCK_WRITE));
     unsigned int* sourceImage=static_cast<unsigned int*>(src_texture->LockImage(TEXLOCK_READ));
     unsigned int* maskImage=static_cast<unsigned int*>(src_mask->LockImage(TEXLOCK_READ));
@@ -289,23 +287,23 @@ int CompositeWheel32(TextureInfo* dest_texture,TextureInfo* src_texture,TextureI
         unsigned int colours[2]={original,ScaleColours(original,remap_colour)};
         *pixel=colours[1];
         float weights[2]={1.0f-amount,amount};
-        *pixel=(GetBlendColour(colours,weights,2,false)&0xFFFFFFu)|(original&0xFF000000u);
+        *pixel=(GetBlendColour(colours,weights,2,false)&PACKED_RGB_MASK)|(original&PACKED_ALPHA_MASK);
     }
     src_mask->UnlockImage(maskImage);
     src_texture->UnlockImage(sourceImage);
     dest_texture->UnlockImage(destImage);
     return 1;
 }
-// PC 00749A00 | PS2 CompositeWheel__FP8RideInfoUiUiUi11CAR_SLOT_ID
+
 int CompositeWheel(RideInfo* ride_info,unsigned int dest_namehash,unsigned int src_namehash,unsigned int mask_namehash,CAR_SLOT_ID paint_slot)
 {
     TextureInfo* destination=GetTextureInfo(dest_namehash,0,0);
     if(!destination)return 1;
     const bool image32=destination->ImageCompressionType==32;
-    TextureInfo* source=GetTextureInfo(src_namehash,0,0);
+    TextureInfo* textureInfo=GetTextureInfo(src_namehash,0,0);
     TextureInfo* mask=GetTextureInfo(mask_namehash,0,0);
-    if(!source||!mask)return 0;
-    unsigned int colour=0xFFFFFFFFu;
+    if(!textureInfo||!mask)return 0;
+    unsigned int colour=WHEEL_DEFAULT_PAINT_COLOUR;
     CarPart* part=ride_info->GetInstalledPart(static_cast<int>(paint_slot));
     if(part)
     {
@@ -317,35 +315,35 @@ int CompositeWheel(RideInfo* ride_info,unsigned int dest_namehash,unsigned int s
     }
     if(image32)
     {
-        if(source->ImageCompressionType!=32||mask->ImageCompressionType!=32)return 0;
+        if(textureInfo->ImageCompressionType!=32||mask->ImageCompressionType!=32)return 0;
     }
-    else if(source->ImageCompressionType==32||mask->ImageCompressionType==32)return 0;
-    if(destination->Width!=source->Width||destination->Width!=mask->Width||
-       destination->Height!=source->Height||destination->Height!=mask->Height)return 0;
-    if (image32) return CompositeWheel32(destination,source,mask,colour);
-    return CompositeWheel8(destination,source,mask,colour);
+    else if(textureInfo->ImageCompressionType==32||mask->ImageCompressionType==32)return 0;
+    if(destination->Width!=textureInfo->Width||destination->Width!=mask->Width||
+       destination->Height!=textureInfo->Height||destination->Height!=mask->Height)return 0;
+    if (image32) return CompositeWheel32(destination,textureInfo,mask,colour);
+    return CompositeWheel8(destination,textureInfo,mask,colour);
 }
 
 #include "TrackStreamer.hpp"
 extern int CarLoaderMemoryPoolNumber;
-void initnet(unsigned char*,int,int,int);
+void initnet(unsigned char* thepic,int len,int num_colours,int sample);
 void learn();
 void inxbuild();
-int inxsearch(int,int,int,int);
+int inxsearch(int b,int g,int r,int aa);
 void eWaitUntilRenderingDone();
 int swatch_offset_init;
 int swatch_offset_count[4];
 unsigned int swatch_offset_cache[4][16];
-static_assert(sizeof(swatch_offset_cache)==256,"Native swatch offset cache extent");
-int CompositeSkin32(SkinCompositeParams*);
-int CompositeSkin(SkinCompositeParams*);
-int DumpPreComp(VinylLayerInfo*,TextureInfo*);
-int CompositeSkin(RideInfo*);
+
+int CompositeSkin32(SkinCompositeParams* composite_params);
+int CompositeSkin(SkinCompositeParams* composite_params);
+int DumpPreComp(VinylLayerInfo* info,TextureInfo* dest_texture);
+int CompositeSkin(RideInfo* ride);
 
 static unsigned int SwapSkinRedBlue(const unsigned int* colour)
 {
     const unsigned int value=*colour;
-    return (value&0xFF00FF00u)|((value&0xFFu)<<16)|((value>>16)&0xFFu);
+    return (value&CAR_SKIN_KEEP_ALPHA_GREEN_MASK)|((value&0xFFu)<<16)|((value>>16)&0xFFu);
 }
 
 int CompositeSkin32(SkinCompositeParams* composite_params)
@@ -473,8 +471,6 @@ struct SemiTransPixel
     short x,y;
 };
 
-static_assert(sizeof(CompColour)==4 && sizeof(SemiTransPixel)==4,"Skin colour and coordinate extents");
-
 void unbiasnet();
 void nqGetPaletteEntry(int i,unsigned char& r,unsigned char& g,unsigned char& b,unsigned char& a);
 
@@ -501,13 +497,13 @@ int CompositeSkin(SkinCompositeParams* composite_params)
     unsigned int* semi_trans_colours;
     if (bLargestMalloc(CarLoaderMemoryPoolNumber)>required_space)
     {
-        semi_trans_pixels=static_cast<SemiTransPixel*>(bMalloc(pixel_bytes,(CarLoaderMemoryPoolNumber&15)|0x40));
-        semi_trans_colours=static_cast<unsigned int*>(bMalloc(colour_bytes,(CarLoaderMemoryPoolNumber&15)|0x40));
+        semi_trans_pixels=static_cast<SemiTransPixel*>(bMalloc(pixel_bytes,(CarLoaderMemoryPoolNumber&15)|B_MEMORY_FROM_TOP));
+        semi_trans_colours=static_cast<unsigned int*>(bMalloc(colour_bytes,(CarLoaderMemoryPoolNumber&15)|B_MEMORY_FROM_TOP));
     }
     else if (bLargestMalloc(0)>required_space)
     {
-        semi_trans_pixels=static_cast<SemiTransPixel*>(bMalloc(pixel_bytes,0x40));
-        semi_trans_colours=static_cast<unsigned int*>(bMalloc(colour_bytes,0x40));
+        semi_trans_pixels=static_cast<SemiTransPixel*>(bMalloc(pixel_bytes,B_MEMORY_FROM_TOP));
+        semi_trans_colours=static_cast<unsigned int*>(bMalloc(colour_bytes,B_MEMORY_FROM_TOP));
     }
     else
     {

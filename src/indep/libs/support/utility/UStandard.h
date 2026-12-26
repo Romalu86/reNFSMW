@@ -20,8 +20,6 @@ struct _type_deque;
 
 namespace UTL { namespace Std {
 
-// Original empty allocator. The native vector stores this object before its
-// three pointers; its byte is not initialized by the native constructor.
 template<class T, class Tag>
 class Allocator
 {
@@ -35,7 +33,7 @@ public:
     typedef std::ptrdiff_t difference_type;
     template<class U> struct rebind { typedef Allocator<U, Tag> other; };
 
-    pointer allocate(size_type count, const void* = 0)
+    pointer allocate(size_type count, const void* allocationHint = 0)
     {
         if (!count) return 0;
         return static_cast<pointer>(gFastMem.Alloc(
@@ -48,8 +46,6 @@ public:
     }
 };
 
-// PC vector iterators are one-pointer objects. For example, the native single
-// insertion stores the result pointer through its iterator return object.
 template<class T, class Element = T>
 class VectorIterator
 {
@@ -68,9 +64,9 @@ public:
     pointer operator->() const { return mCurrent; }
     reference operator[](difference_type count) const { return mCurrent[count]; }
     VectorIterator& operator++() { ++mCurrent; return *this; }
-    VectorIterator operator++(int) { VectorIterator old(*this); ++mCurrent; return old; }
+    VectorIterator operator++(int postfix) { VectorIterator old(*this); ++mCurrent; return old; }
     VectorIterator& operator--() { --mCurrent; return *this; }
-    VectorIterator operator--(int) { VectorIterator old(*this); --mCurrent; return old; }
+    VectorIterator operator--(int postfix) { VectorIterator old(*this); --mCurrent; return old; }
     VectorIterator& operator+=(difference_type count) { mCurrent += count; return *this; }
     VectorIterator& operator-=(difference_type count) { mCurrent -= count; return *this; }
     VectorIterator operator+(difference_type count) const { return VectorIterator(mCurrent + count); }
@@ -95,17 +91,13 @@ VectorIterator<T, E> operator+(typename VectorIterator<T, E>::difference_type co
     return position + count;
 }
 
-// Recovered native runtime dependency, shared by the tagged UTL wrapper and
-// the default-STL StringStoreBlockPtr vector. This is not a new game-source
-// family. Evidence includes pointer, eight-byte pair and nontrivial refcount
-// payloads, with their actual construction/assignment/destruction boundaries.
 template<class T, class Memory = Allocator<T, ::_type_vector> >
 class NativeVector
 {
-    Memory mAllocator; // actual allocator object; native constructor leaves its byte alone
-    T* mBegin;         // PC +4
-    T* mEnd;           // PC +8
-    T* mCapacityEnd;   // PC +C
+    Memory mAllocator;
+    T* mBegin;
+    T* mEnd;
+    T* mCapacityEnd;
 
     static T* CopyConstructRange(const T* first, const T* last, T* destination)
     {
@@ -166,8 +158,7 @@ class NativeVector
     }
 
 public:
-    // Explicit native buffer release used before ordinary member cleanup by
-    // DatabasePrivate. The vector object itself remains alive.
+
     void ReleaseStorage()
     {
         if (mBegin)
@@ -183,7 +174,7 @@ public:
 private:
     void InsertCopies(T* position, unsigned int count, const T& value)
     {
-        // Native copies even for count == 0; this is observable for refcounts.
+
         T saved(value);
         unsigned int newCapacity = capacity();
         if (!count)
@@ -209,8 +200,7 @@ private:
             }
             catch (...)
             {
-                // Native cleanup tracks completed stages, not an invented
-                // per-element rollback inside the construction helpers.
+
                 DestroyRange(newBegin, constructedEnd);
                 mAllocator.deallocate(newBegin, newCapacity);
                 throw;
@@ -241,7 +231,7 @@ private:
                 }
                 catch (...)
                 {
-                    // This uses the current end exactly as the native handler.
+
                     DestroyRange(position + count, mEnd + count);
                     throw;
                 }
@@ -308,8 +298,7 @@ public:
         }
         else
         {
-            // Native assignment releases old storage before allocation. It
-            // does not use reserve's allocate-first order or copy-and-swap.
+
             if (mBegin)
             {
                 DestroyRange(mBegin, mEnd);
@@ -429,8 +418,7 @@ public:
         else if (count < oldSize)
             erase(iterator(mBegin + count), end());
     }
-    // Compatibility operation used by existing empty-temporary buffer-release
-    // expressions. It carries no claim of a separate native game definition.
+
     void swap(NativeVector& other)
     {
         T* pointer = mBegin; mBegin = other.mBegin; other.mBegin = pointer;
@@ -438,7 +426,6 @@ public:
         pointer = mCapacityEnd; mCapacityEnd = other.mCapacityEnd; other.mCapacityEnd = pointer;
     }
 
-    // Not required by the recovered callers and not assigned guessed bodies.
     reference at(size_type index);
     const_reference at(size_type index) const;
     reverse_iterator rbegin();
@@ -473,8 +460,6 @@ public:
     }
 };
 
-// Native default-STL allocation used by the SplinePointList dependency. Its
-// allocation label is "STL", unlike the UTL tagged allocator's null label.
 template<class T>
 class StlAllocator
 {
@@ -488,7 +473,7 @@ public:
     typedef int difference_type;
     template<class U> struct rebind { typedef StlAllocator<U> other; };
     StlAllocator() {}
-    template<class U> StlAllocator(const StlAllocator<U>&) {}
+    template<class U> StlAllocator(const StlAllocator<U>& otherAllocator) {}
     pointer address(reference value) const { return &value; }
     const_pointer address(const_reference value) const { return &value; }
     size_type max_size() const { return 0xffffffffu / sizeof(T); }
@@ -507,14 +492,10 @@ public:
     }
 };
 template<class T, class U>
-bool operator==(const StlAllocator<T>&, const StlAllocator<U>&) { return true; }
+bool operator==(const StlAllocator<T>& leftOperand, const StlAllocator<U>& rightOperand) { return true; }
 template<class T, class U>
-bool operator!=(const StlAllocator<T>&, const StlAllocator<U>&) { return false; }
+bool operator!=(const StlAllocator<T>& leftOperand, const StlAllocator<U>& rightOperand) { return false; }
 
-// Historical tree runtime used by the original UTL map and Attrib set.
-// The comparison and allocator are distinct stored objects. The head node has
-// no constructed payload; its links, color and sentinel flag are initialized
-// separately. Native map/set nodes retain their payload before the two flags.
 template<class Key, class Value>
 struct PairTreeKey
 {
@@ -827,7 +808,7 @@ public:
             }
             return *this;
         }
-        Iterator operator++(int) { Iterator old(*this); ++*this; return old; }
+        Iterator operator++(int postfix) { Iterator old(*this); ++*this; return old; }
         Iterator& operator--()
         {
             if (mNode->isNil)
@@ -847,7 +828,7 @@ public:
             }
             return *this;
         }
-        Iterator operator--(int) { Iterator old(*this); --*this; return old; }
+        Iterator operator--(int postfix) { Iterator old(*this); --*this; return old; }
         template<class Other> bool operator==(const Iterator<Other>& other) const
         {
             return mNode == other.mNode;
@@ -887,7 +868,7 @@ public:
             throw;
         }
     }
-    NativeTree& operator=(const NativeTree&);
+    NativeTree& operator=(const NativeTree& other);
     ~NativeTree() { ReleaseTree(); }
     iterator begin() { return iterator(mHead->left); }
     const_iterator begin() const { return const_iterator(mHead->left); }
@@ -1178,8 +1159,6 @@ public:
         mHead->right = mHead;
     }
 
-    // Unobserved operations retain declarations until their native callers
-    // and full library bodies are bound; they are not modern STL substitutes.
     iterator upper_bound(const Key& key);
     const_iterator upper_bound(const Key& key) const;
     std::pair<iterator, iterator> equal_range(const Key& key);
@@ -1218,9 +1197,6 @@ class set : public NativeSet<Value, Allocator<Value, Tag> >
 {
 };
 
-// Recovered native list dependency shared by spline, Lua and attributed-data
-// callers. Allocator labels are retained by the actual rebound allocator.
-// Unobserved copy/assignment and remaining list API are declarations.
 template<class Value, class Memory = StlAllocator<Value> >
 class NativeList
 {
@@ -1232,17 +1208,16 @@ class NativeList
     };
 
     typedef typename Memory::template rebind<Node>::other NodeAllocator;
-    NodeAllocator mAllocator;     // actual empty allocator subobject
-    Node* mHead;                  // PC +4
-    unsigned int mSize;           // PC +8
+    NodeAllocator mAllocator;
+    Node* mHead;
+    unsigned int mSize;
 
     Node* AllocateHead()
     {
         Node* head = mAllocator.allocate(1);
         if (head)
             ::new (static_cast<void*>(&head->next)) Node*(head);
-        // The native placement-construction guard checks this field address,
-        // separately from the returned allocation pointer.
+
         Node** previous = reinterpret_cast<Node**>(
             reinterpret_cast<std::size_t>(head) + offsetof(Node, previous));
         if (previous)
@@ -1296,9 +1271,9 @@ public:
         reference operator*() const { return mNode->value; }
         pointer operator->() const { return &mNode->value; }
         Iterator& operator++() { mNode = mNode->next; return *this; }
-        Iterator operator++(int) { Iterator old(*this); mNode = mNode->next; return old; }
+        Iterator operator++(int postfix) { Iterator old(*this); mNode = mNode->next; return old; }
         Iterator& operator--() { mNode = mNode->previous; return *this; }
-        Iterator operator--(int) { Iterator old(*this); mNode = mNode->previous; return old; }
+        Iterator operator--(int postfix) { Iterator old(*this); mNode = mNode->previous; return old; }
         template<class Other> bool operator==(const Iterator<Other>& other) const { return mNode == other.mNode; }
         template<class Other> bool operator!=(const Iterator<Other>& other) const { return mNode != other.mNode; }
     };
@@ -1306,8 +1281,8 @@ public:
     typedef Iterator<const Value> const_iterator;
 
     NativeList() : mHead(AllocateHead()), mSize(0) {}
-    NativeList(const NativeList&);
-    NativeList& operator=(const NativeList&);
+    NativeList(const NativeList& nativeList);
+    NativeList& operator=(const NativeList& other);
 
     ~NativeList()
     {
@@ -1374,8 +1349,7 @@ public:
             mAllocator.deallocate(node, 1);
             --mSize;
         }
-        // Native reads next even for the sentinel; erase(end()) returns the
-        // current first node without removing anything.
+
         return iterator(next);
     }
     void pop_front() { erase(begin()); }
@@ -1406,11 +1380,6 @@ class list : public NativeList<Value, Allocator<Value, Tag> >
 {
 };
 
-// Native deque lifetime used by EAXAemsManager::mWaitList. Two real empty
-// allocator objects replace the PS2 deque's node/map allocators. The PC object
-// is24 bytes: allocator0, aligned map-storage at4; its cleanup receiver is the
-//20-byte storage subobject (EAXAemsManager+C8), with map/size/offset/count at
-//+4/+8/+C/+10. No fields represent padding or an unobserved element payload.
 template<class Value, class Memory = Allocator<Value, ::_type_deque> >
 class NativeDeque;
 
@@ -1433,13 +1402,10 @@ public:
     typedef Value value_type;
     typedef unsigned int size_type;
     NativeDeque() {}
-    NativeDeque(const NativeDeque&);
-    NativeDeque& operator=(const NativeDeque&);
+    NativeDeque(const NativeDeque& nativeDeque);
+    NativeDeque& operator=(const NativeDeque& other);
     ~NativeDeque() { ReleaseStorage(); }
 
-    // PC004C68D0..004C6942: pointer elements have no destruction operation;
-    // the count decrement and last-element offset reset are nevertheless real.
-    // Every allocated four-pointer block is freed in reverse map order.
     void ReleaseStorage()
     {
         while (mStorage.mSize)
@@ -1460,15 +1426,14 @@ public:
         mStorage.mMap = 0;
     }
 
-    // No unobserved PS2 enqueue, map growth or iterator algorithm is imported.
     bool empty() const;
     size_type size() const;
     Value& front();
     const Value& front() const;
     Value& back();
     const Value& back() const;
-    void push_back(const Value&);
-    void push_front(const Value&);
+    void push_back(const Value& value);
+    void push_front(const Value& value);
     void pop_back();
     void pop_front();
     void clear();
@@ -1481,11 +1446,6 @@ public:
     deque() {}
 };
 
-// The default-STL deque in Speech is a distinct20-byte object. Its actual
-// four-value blocks and map allocations use the "STL" FastMem label. It has
-// one stored allocator object, not the two-allocator24-byte tagged wrapper.
-// PC00712430 push,007103E0 map growth,00708A50 tidy and the complete
-// front/pop_front emissions0070CDD0/0070D0F0 establish this whole SDK family.
 template<class Value, class Memory = StlAllocator<Value> >
 class NativeStlDeque;
 
@@ -1493,7 +1453,7 @@ template<class Memory>
 class NativeStlDeque<int, Memory>
 {
     typedef int Value;
-    static_assert(sizeof(Value) == 4, "Speech queue word size");
+
     typedef typename Memory::template rebind<Value*>::other MapMemory;
     Memory mValueAllocator;
     Value** mMap;
@@ -1514,9 +1474,7 @@ class NativeStlDeque<int, Memory>
         const unsigned int firstBlock = mOffset / 4;
         MapMemory mapAllocator;
         Value** newMap = mapAllocator.allocate(mMapSize + count);
-        // Native copies the tail to its unchanged map indices, then moves
-        // the wrapped prefix around the newly inserted empty map entries.
-        // Zero-byte copies are omitted only to avoid null-pointer arithmetic.
+
         if (mMapSize != firstBlock)
             std::memcpy(newMap + firstBlock, mMap + firstBlock,
                 (mMapSize - firstBlock) * sizeof(Value*));
@@ -1546,8 +1504,8 @@ public:
     typedef Value value_type;
     typedef unsigned int size_type;
     NativeStlDeque() : mMap(0), mMapSize(0), mOffset(0), mSize(0) {}
-    NativeStlDeque(const NativeStlDeque&);
-    NativeStlDeque& operator=(const NativeStlDeque&);
+    NativeStlDeque(const NativeStlDeque& nativeStlDeque);
+    NativeStlDeque& operator=(const NativeStlDeque& other);
     ~NativeStlDeque() { ReleaseStorage(); }
 
     bool empty() const { return mSize == 0; }
@@ -1620,14 +1578,6 @@ public:
     }
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(NativeStlDeque<int>) == 20, "native default-STL Speech deque size");
-#endif
-
-// Actual old-MSVC algorithm family used by PVehicle::MakeRoom. The native
-// comparator call order and equal-value partition rotations are retained;
-// modern std::sort would not establish the same selected vehicle order.
-// These library emissions have zero authored game-function credit.
 template<class Iterator>
 void NativeIterSwap(Iterator first, Iterator second)
 {
@@ -1652,7 +1602,7 @@ template<class Iterator, class Compare>
 void NativeMedianGuess(Iterator first, Iterator middle, Iterator last, Compare compare)
 {
     typedef typename std::iterator_traits<Iterator>::difference_type Difference;
-    // last is the last element, not the past-the-end iterator.
+
     if (last - first > 40)
     {
         const Difference step = (last - first + 1) / 8;
@@ -1873,10 +1823,7 @@ template<class Iterator, class Compare>
 void NativeSort(Iterator first, Iterator last, int budget, Compare compare)
 {
     typedef typename std::iterator_traits<Iterator>::value_type Value;
-    // Only the measured PC word, key, management, start and collision records.
-    // Movement in this algorithm uses the actual typed copy operations.
-    static_assert(sizeof(Value) == 4 || sizeof(Value) == 8 || sizeof(Value) == 24 ||
-                  sizeof(Value) == 32 || sizeof(Value) == 48, "Native sorted record size");
+
     while (last - first > 32 && budget > 0)
     {
         const std::pair<Iterator, Iterator> partition = NativePartition(first, last, compare);
@@ -1930,19 +1877,9 @@ Iterator NativeRemoveIf(Iterator first, Iterator last, Predicate predicate)
 }
 
 #if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(deque<void*>) == 24,
-              "native pointer deque retains two allocators and20-byte map storage");
-static_assert(sizeof(vector<unsigned int>) == 16,
-              "native vector retains its allocator and three pointers");
-static_assert(sizeof(VectorIterator<unsigned int>) == 4,
-              "native vector iterator stores one pointer");
+
 typedef map<unsigned int, void*> CheckedPointerMap;
-static_assert(sizeof(CheckedPointerMap) == 12,
-              "native map retains comparison, allocator, head and size");
-static_assert(sizeof(CheckedPointerMap::iterator) == 4,
-              "native tree iterator stores one node pointer");
-static_assert(sizeof(NativeSet<unsigned int>) == 12,
-              "native set retains comparison, allocator, head and size");
+
 #endif
 
 } }

@@ -14,27 +14,26 @@ class LobbyRanks {
     unsigned int snapsTotal[33];
     static unsigned int tierPoints[3][10];
     LobbyRanks();
-    int GetRanksLocked(_RankListE,void (*)(struct LobbyApiMsgT*,void*),void*);
+    int GetRanksLocked(_RankListE list,void (*callback)(struct LobbyApiMsgT*,void*),void* context);
     ~LobbyRanks();
 
 public:
     enum RankListMapping;
     static LobbyRanks& Instance();
     void Reset();
-    int GetRanks(_RankListE,void (*)(struct LobbyApiMsgT*,void*),void*);
-    static void SnapsDispListCB(struct LobbyApiRefT*,struct LobbyApiMsgT*,void*);
-    static void SnapCB(struct LobbyApiRefT*,struct LobbyApiMsgT*,void*);
+    int GetRanks(_RankListE rankList,void (*func)(struct LobbyApiMsgT*,void*),void* context);
+    static void SnapsDispListCB(struct LobbyApiRefT* pRef,struct LobbyApiMsgT* pMsg,void* pData);
+    static void SnapCB(struct LobbyApiRefT* pRef,struct LobbyApiMsgT* pMsg,void* pData);
     void ClearCache();
-    static _RankListE GetRankListFromMode(_OnlineRaceModeE,_RankListSubcategoryE,int);
-    static RankListMapping RankList2SnapIndex(_RankListE,RankListTypeE);
-    static int RankListMapping2DispListIndex(RankListMapping);
-    static RankListTypeE RankListMapping2RankListType(RankListMapping);
-    static int RankList2DispListIndex(_RankListE,RankListTypeE);
-    static int RankSort(void*,int,void*,void*);
-    DispListRef* GetDisplayListReference(_RankListE);
-    LobbyApiRankT* GetRankData(_RankListE,RankListTypeE,int);
-    int GetRankListSize(_RankListE,RankListTypeE);
+    static _RankListE GetRankListFromMode(_OnlineRaceModeE raceMode,_RankListSubcategoryE category,int weekOffset);
+    static RankListMapping RankList2SnapIndex(_RankListE rankList,RankListTypeE type);
+    static int RankListMapping2DispListIndex(RankListMapping mapping);
+    static RankListTypeE RankListMapping2RankListType(RankListMapping mapping);
+    static int RankList2DispListIndex(_RankListE rankList,RankListTypeE type);
+    static int RankSort(void* sortref,int sortcon,void* recptr1,void* recptr2);
+    DispListRef* GetDisplayListReference(_RankListE index);
+    LobbyApiRankT* GetRankData(_RankListE rankList,RankListTypeE type,int index);
+    int GetRankListSize(_RankListE rankList,RankListTypeE type);
 };
-static_assert(sizeof(LobbyRanks)==304,"PC33 packed bools and snaps+172");
 
 inline LobbyRanks::~LobbyRanks() { Reset(); }

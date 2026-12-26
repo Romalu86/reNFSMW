@@ -3,30 +3,25 @@
 #include "playerdata.hpp"
 #include "../misc/Timer.hpp"
 
-
 unsigned int PlayerDataT::GetTotalWinsAsClient()
 {
     return (stats.raceModeStats[2].clientWins+stats.raceModeStats[1].clientWins)+stats.raceModeStats[0].clientWins;
 }
-
 
 unsigned int PlayerDataT::GetTotalWinsAsHost()
 {
     return (stats.raceModeStats[2].hostWins+stats.raceModeStats[1].hostWins)+stats.raceModeStats[0].hostWins;
 }
 
-
 unsigned int PlayerDataT::GetTotalLossesAsClient()
 {
     return (stats.raceModeStats[2].clientLosses+stats.raceModeStats[1].clientLosses)+stats.raceModeStats[0].clientLosses;
 }
 
-
 unsigned int PlayerDataT::GetTotalLossesAsHost()
 {
     return (stats.raceModeStats[2].hostLosses+stats.raceModeStats[1].hostLosses)+stats.raceModeStats[0].hostLosses;
 }
-
 
 unsigned int PlayerDataT::GetTotalWins(int mode)
 {
@@ -34,13 +29,11 @@ unsigned int PlayerDataT::GetTotalWins(int mode)
     return stats.raceModeStats[mode].hostWins+stats.raceModeStats[mode].clientWins;
 }
 
-
 unsigned int PlayerDataT::GetTotalLosses(int mode)
 {
     if(mode==3)return (((((stats.raceModeStats[2].hostLosses+stats.raceModeStats[2].clientLosses)+stats.raceModeStats[1].hostLosses)+stats.raceModeStats[1].clientLosses)+stats.raceModeStats[0].hostLosses)+stats.raceModeStats[0].clientLosses);
     return stats.raceModeStats[mode].hostLosses+stats.raceModeStats[mode].clientLosses;
 }
-
 
 unsigned int PlayerDataT::GetTotalGamesPlayedAsClient()
 {
@@ -51,7 +44,6 @@ unsigned int PlayerDataT::GetTotalGamesPlayedAsClient()
     return wins+losses;
 }
 
-
 unsigned int PlayerDataT::GetTotalGamesPlayedAsHost()
 {
     unsigned int wins=0;
@@ -60,7 +52,6 @@ unsigned int PlayerDataT::GetTotalGamesPlayedAsHost()
     for(int j=0;j<3;j++) losses+=stats.raceModeStats[j].hostLosses;
     return wins+losses;
 }
-
 
 unsigned int PlayerDataT::GetTotalGamesPlayed(int mode)
 {
@@ -72,20 +63,17 @@ unsigned int PlayerDataT::GetTotalGamesPlayed(int mode)
     return ((stats.raceModeStats[mode].hostLosses+stats.raceModeStats[mode].hostWins)+stats.raceModeStats[mode].clientLosses)+stats.raceModeStats[mode].clientWins;
 }
 
-
 unsigned int PlayerDataT::GetWeeklyPointTotals(int mode)
 {
     if(mode<0 || mode>=3)return 0;
     return stats.raceModeStats[mode].points-lastWeekStats.raceModeStats[mode].points;
 }
 
-
 unsigned int PlayerDataT::GetMonthlyPointTotals(int mode)
 {
     if(mode<0 || mode>=3)return 0;
     return stats.raceModeStats[mode].points-lastMonthStats.raceModeStats[mode].points;
 }
-
 
 float PlayerDataT::GetWinPercentage(int mode)
 {
@@ -94,14 +82,12 @@ float PlayerDataT::GetWinPercentage(int mode)
     return (static_cast<float>(GetTotalWins(mode))/static_cast<float>(total))*100.0f;
 }
 
-
 float PlayerDataT::GetClientDisconnectPercentage()
 {
     const unsigned int total=GetTotalGamesPlayedAsClient();
     if(!total)return 0.0f;
     return (static_cast<float>(stats.clientDisconnects)/static_cast<float>(total))*100.0f;
 }
-
 
 float PlayerDataT::GetHostDisconnectPercentage()
 {
@@ -110,7 +96,6 @@ float PlayerDataT::GetHostDisconnectPercentage()
     return (static_cast<float>(stats.hostDisconnects)/static_cast<float>(total))*100.0f;
 }
 
-
 float PlayerDataT::GetTotalDisconnectPercentage()
 {
     const unsigned int total=GetTotalGamesPlayedAsHost()+GetTotalGamesPlayedAsClient();
@@ -118,36 +103,30 @@ float PlayerDataT::GetTotalDisconnectPercentage()
     return (static_cast<float>(stats.hostDisconnects+stats.clientDisconnects)/static_cast<float>(total))*100.0f;
 }
 
-
 float PlayerDataT::GetTopSpeedInMPS(int mode)
 {
     return static_cast<float>(stats.raceModeStats[mode].topSpeed)*0.001f;
 }
-
 
 float PlayerDataT::GetFastestDragFinish()
 {
     return static_cast<float>(stats.fastestDragFinish)*0.001f;
 }
 
-
 float PlayerDataT::GetLongestJumpDuration(int mode)
 {
     return static_cast<float>(stats.raceModeStats[mode].jumpTime)*0.001f;
 }
-
 
 float PlayerDataT::GetLongestPowerSlideInMetres()
 {
     return static_cast<float>(stats.longestPowerSlideDistance)*0.001f;
 }
 
-
 unsigned int PlayerDataT::GetTotalNOS(int mode)
 {
     return stats.raceModeStats[mode].totalNOSused;
 }
-
 
 const char* PlayerDataT::GetFastestDragFinishString()
 {
@@ -157,7 +136,6 @@ const char* PlayerDataT::GetFastestDragFinishString()
     return time;
 }
 
-
 const char* PlayerDataT::GetLongestJumpDurationString()
 {
     static char time[32];
@@ -165,7 +143,6 @@ const char* PlayerDataT::GetLongestJumpDurationString()
     timer.PrintToString(time,0);
     return time;
 }
-
 
 void PlayerDataT::Clear()
 {
@@ -175,12 +152,10 @@ void PlayerDataT::Clear()
     lastMonthStats.Clear();
 }
 
-
-bool PlayerDataT::IsFloatEqual(float value,float reference,float tolerance)
+bool PlayerDataT::IsFloatEqual(float x,float reference,float epsilon)
 {
-    return value>reference-tolerance && value<reference+tolerance;
+    return x>reference-epsilon && x<reference+epsilon;
 }
-
 
 void PlayerDataT::Stats::Clear()
 {
@@ -231,12 +206,11 @@ void PlayerDataT::Stats::Clear()
 }
 
 extern "C" {
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetString(const char*,char*,int,const char*);
-    int TagFieldGetStructure(const char*,void*,int,const char*);
-    int TagFieldGetNumber(const char*,int);
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
+    int TagFieldGetStructure(const char* value,void* destination,int byteCount,const char* pattern);
+    int TagFieldGetNumber(const char* value,int defaultValue);
 }
-
 
 int PlayerDataT::ExtractRecord(const char* record)
 {
@@ -266,7 +240,6 @@ void LobbyUsers::ClearUserStats()
     lobbyMutex.Unlock(0);
 }
 
-
 int PlayerDataT::ExtractRecord(const LobbyApiUserT& user)
 {
     Clear();
@@ -276,15 +249,24 @@ int PlayerDataT::ExtractRecord(const LobbyApiUserT& user)
     return 0;
 }
 
-// Whole native51A2F0..51A3F7. Three complete176-byte Stats values are
-// initialized; only persona[0] and lastGameTime are otherwise written.
-PlayerDataT::PlayerDataT()
+PlayerDataT::Stats::OnlineModeStats::OnlineModeStats()
+    : points(0),clientWins(0),clientLosses(0),hostWins(0),hostLosses(0),
+      topSpeed(0),jumpTime(0),avgNOSused(0),totalNOSused(0),fastestFinishTime(0),
+      winPercentage(0),pcModeDisconnectCount(0)
 {
-    stats.Clear();
-    lastWeekStats.Clear();
-    lastMonthStats.Clear();
-    lastGameTime=0;
+}
+
+PlayerDataT::Stats::OnlineModeStats::~OnlineModeStats() {}
+
+inline PlayerDataT::Stats::Stats()
+    : disqualifications(0),clientDisconnects(0),hostDisconnects(0),topSpeed(0),
+      longestPowerSlideDistance(0),longestJumpDuration(0),fastestDragFinish(0),totalNOSusage(0)
+{
+}
+
+PlayerDataT::PlayerDataT() : lastGameTime(0)
+{
     persona[0]=0;
 }
-// Native527F80..527FFE performs only nine empty mode-stat destructors.
+
 PlayerDataT::~PlayerDataT() {}

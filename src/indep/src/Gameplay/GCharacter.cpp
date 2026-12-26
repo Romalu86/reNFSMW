@@ -1,3 +1,4 @@
+#include "../Identifiers/Gameplay.hpp"
 #include "../interfaces/simables/ISimable.h"
 #include "../interfaces/simables/IVehicle.h"
 #include "GManager.h"
@@ -5,37 +6,31 @@
 #include "../interfaces/simables/IVehicle.h"
 #include "../../bware/inc/bware.hpp"
 
-
 GCharacter::~GCharacter()
 {
     delete mAttachments;
 }
-
 
 bool GCharacter::SpawnPending() const
 {
     return mState == 2 || mState == 3;
 }
 
-
 bool GCharacter::IsSpawned() const
 {
     return mState == 4 || mState == 5;
 }
-
 
 IVehicle* GCharacter::GetSpawnedVehicle() const
 {
     return mVehicle;
 }
 
-
 unsigned int GCharacter::GetName() const
 {
     const char* name = RacerName();
     return name && bStrLen(name) ? bStringHash(name) : 0;
 }
-
 
 void GCharacter::UnspawnWhenOffscreen()
 {
@@ -53,13 +48,11 @@ void GCharacter::UnspawnWhenOffscreen()
     }
 }
 
-
-void GCharacter::OnAttached(IAttachable* other)
+void GCharacter::OnAttached(IAttachable* pOther)
 {
-    IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if (vehicle) mVehicle=vehicle;
 }
-
 
 void GCharacter::ReleaseVehicle()
 {
@@ -71,7 +64,6 @@ void GCharacter::ReleaseVehicle()
         if (simable) simable->Kill();
     }
 }
-
 
 void GCharacter::Unspawn()
 {
@@ -181,7 +173,7 @@ bool GCharacter::IsNoLongerUseful() const
 #include "../Generated/Messages/MSetTrafficSpeed.h"
 
 extern int SkipFEDisableTraffic;
-// Native configuration storage shared with QuickGame and AICopManager.
+
 extern int SkipFEDisableCops;
 
 bool GCharacter::AttemptSpawn()
@@ -189,7 +181,7 @@ bool GCharacter::AttemptSpawn()
     if (mState == 1)
     {
         const char* carType = CarType();
-        if (!GetAttributePointer(0xFD3CF790u, 0))
+        if (!GetAttributePointer(GAMEPLAY_SYMBOL_CHARACTER_SPAWN_PARAMETER, 0))
             Attrib::DefaultDataArea(4);
         const bool copModel = bStrCmp(carType, "copmidsize") == 0;
         const DriverClass driverClass = copModel ? DRIVER_NONE : DRIVER_TRAFFIC;

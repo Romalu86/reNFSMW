@@ -40,7 +40,7 @@ const char* EFadeScreenNoLoadingBarOn::GetEventName() const
     return "EFadeScreenNoLoadingBarOn";
 }
 
-void EFadeScreenNoLoadingBarOn_ResolveEvent_Callback(void* data , const UGroup* context )
+void EFadeScreenNoLoadingBarOn_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -49,16 +49,14 @@ void EFadeScreenNoLoadingBarOn_MakeEvent_Callback(const void* staticData )
     new (static_cast<int>(sizeof(EFadeScreenNoLoadingBarOn))) EFadeScreenNoLoadingBarOn();
 }
 
-int EFadeScreenNoLoadingBarOn_MakeEvent_LuaBinding(lua_State* L)
+int EFadeScreenNoLoadingBarOn_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 0)
+    if (lua_gettop(luaState) == 0)
     {
         new (static_cast<int>(sizeof(EFadeScreenNoLoadingBarOn))) EFadeScreenNoLoadingBarOn();
     }
     return 0;
 }
-
-
 
 EFadeScreenNoLoadingBarOn::EFadeScreenNoLoadingBarOn()
     : Event(16)

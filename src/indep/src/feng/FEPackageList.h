@@ -12,9 +12,9 @@ public:
     FEPackage* GetLastPackage() const { return static_cast<FEPackage*>(Packages.GetTail()); }
     FEPackage* FindPackage(const char* name) const { return static_cast<FEPackage*>(Packages.FindNode(name)); }
     FEPackage* FindPackage(const char* name, unsigned char controller) const;
-    void AddPackage(FEPackage* package);
-    void AddPackageAfter(FEPackage* package, FEPackage* after);
-    bool RemovePackage(FEPackage* package);
-    void ReplaceParentLinks(const FEPackage* parent, const FEPackage* replacement);
+    void AddPackage(FEPackage* pPack);
+    void AddPackageAfter(FEPackage* pPack, FEPackage* pAfter);
+    bool RemovePackage(FEPackage* pPack);
+    void ReplaceParentLinks(const FEPackage* pParent, const FEPackage* pReplacement);
     unsigned int GetCount() const;
 };

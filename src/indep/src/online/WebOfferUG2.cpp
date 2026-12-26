@@ -1,3 +1,6 @@
+#include "../Identifiers/AsciiCodes.hpp"
+#include "../Identifiers/Menus.hpp"
+#include "../Identifiers/Network.hpp"
 #include "WebOfferUG2.hpp"
 #include "LobbyCore.hpp"
 #include "../frontend/fenginterfaces/FEngInterface.hpp"
@@ -11,7 +14,7 @@
 #include "../frontend/FEngFont.hpp"
 enum eLanguages;
 eLanguages GetCurrentLanguage();
-bool ConvertUTF8ToUCS2(unsigned short*,int,const unsigned char*);
+bool ConvertUTF8ToUCS2(unsigned short* ucs2_data,int ucs2_data_len,const unsigned char* utf8_data);
 const char* OLGetProductName();
 const char* OLGetPlatform();
 
@@ -27,24 +30,33 @@ char CUIWebOfferStart::m_NextPackageSuccess[32];
 
 void CUIWebOfferStart::MakeURLScript(const char* url,int message,int title,int failureMessage,int button)
 {
-    if(bStrLen(url)==0) url="http://1mdi71";
+    char fallback[32];
+    const int urlLength=static_cast<int>(std::strlen(url));
+    if(urlLength==0) {
+        std::strcpy(fallback,"http://1mdi71");
+        url=fallback;
+    }
     const char* format="%%{ CMD=http\nTIME=%d\nMESG=0x%x\nURL-GET=%s\nSUCCESS-GOTO=$http\nBTN1-GOTO=$exit=-1\n%%}\n%%{FAILURE CMD=alrt\nTITLE=0x%x\nMESG=0x%x\nBTN1=0x%x\nBTN1-GOTO=$exit=%d\n%%}";
-    if(bStrLen(format)+36<512)
+    if(static_cast<int>(std::strlen(format))+36<512)
         bSPrintf(m_WebOfferScript,format,30,message,url,title,failureMessage,button,-1);
 }
 
-extern "C" const char* TagFieldFind(const char*,const char*);
-extern "C" int TagFieldGetString(const char*,char*,int,const char*);
+extern "C" const char* TagFieldFind(const char* record,const char* name);
+extern "C" int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
+
+extern "C" void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind);
 
 void ConfigureWebOfferForTOS()
 {
-    const char* config=LobbyCore::Instance().GetServerConfig();
+    LobbyApiRefT* lobby=LobbyCore::Instance().GetLobbyApiRef();
+    const void* config=lobby;
+    if (config) config=LobbyApiInfoPtr(lobby,NET_TAG_CONFIGURATION);
     char TOSURLFromServerConfig[256];
     TOSURLFromServerConfig[0]=0;
     if (config)
-        TagFieldGetString(TagFieldFind(config,"TOSAC_URL"),TOSURLFromServerConfig,255,"");
-    CUIWebOfferStart::MakeURLScript(TOSURLFromServerConfig,0x780207CA,0,
-        static_cast<int>(0x9016A670u),0x417B2601);
+        TagFieldGetString(TagFieldFind(static_cast<const char*>(config),"TOSAC_URL"),TOSURLFromServerConfig,255,"");
+    CUIWebOfferStart::MakeURLScript(TOSURLFromServerConfig,FE_KEY_TEXT_DOWNLOADING_TERMS_CONDITIONS,0,
+        static_cast<int>(FE_KEY_TEXT_TERMS_DOWNLOAD_FAILED_UINT),text_hash_ok_INT);
 }
 
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
@@ -86,11 +98,11 @@ void CWebOfferUG2::DismissDialog()
     if (m_Dialog) { DialogInterface::DismissDialog(m_Dialog);m_Dialog=0; }
 }
 
-void CWebOfferUG2::StartHTTP(const WebOfferBusyT& data)
+void CWebOfferUG2::StartHTTP(const WebOfferBusyT& BusyData)
 {
     if (m_Dialog) DialogInterface::DismissDialog(m_Dialog);
-    bool localized; const char* text=DecodeString(data.strMessage,&localized);
-    m_Dialog=DialogInterface::ShowOneButton(m_pOwner->GetPackageName(),"",dialog_alert,0x1A294DADu,0x0EB0FFE1u,text);
+    bool localized; const char* text=DecodeString(BusyData.strMessage,&localized);
+    m_Dialog=DialogInterface::ShowOneButton(m_pOwner->GetPackageName(),"",dialog_alert,text_hash_cancel,FE_KEY_OFFER_FIRST_BUTTON,text);
     if (!localized) DialogInterface::SetBlurbIsUTF8();
 }
 
@@ -104,11 +116,11 @@ CWebOffer::EProcessAction CWebOfferUG2::ProcessNews()
     EProcessAction action=m_PendingAction;m_PendingAction=eProcessAction_Nothing;return action;
 }
 
-void CWebOfferUG2::StartNews(const char* text, const WebOfferNewsT& data)
+void CWebOfferUG2::StartNews(const char* pNewsText, const WebOfferNewsT& NewsData)
 {
     m_NewsData.pParentScreen=m_pOwner;
-    m_NewsData.pNewsText=text;
-    m_NewsData.WebOfferNews=data;
+    m_NewsData.pNewsText=pNewsText;
+    m_NewsData.WebOfferNews=NewsData;
     cFEng::Get()->QueuePackagePush("OL_News_and_Terms.fng",static_cast<int>(reinterpret_cast<std::uintptr_t>(&m_NewsData)),0,false);
 }
 
@@ -124,12 +136,12 @@ void CWebOfferUG2::EndHTTP()
 
 void CWebOfferUG2::EndNews()
 {
-    m_pOwner->NotificationMessage(0xD09F00D5u,0,0,0);
+    m_pOwner->NotificationMessage(FE_KEY_OFFER_CLOSE_NEWS,0,0,0);
 }
 
-extern "C" int WebOfferDestroy(WebOfferT*);
+extern "C" int WebOfferDestroy(WebOfferT* offer);
 
-void CWebOfferUG2::Finished(int result)
+void CWebOfferUG2::Finished(int ResultCode)
 {
     if (m_Dialog) {
         DialogInterface::DismissDialog(m_Dialog);
@@ -139,7 +151,7 @@ void CWebOfferUG2::Finished(int result)
         WebOfferDestroy(m_pWebOfferAPI);
         m_pWebOfferAPI=0;
     }
-    m_pOwner->NotificationMessage(0xB19BA115u,0,static_cast<unsigned int>(result),0);
+    m_pOwner->NotificationMessage(FE_KEY_OFFER_FINISHED,0,static_cast<unsigned int>(ResultCode),0);
 }
 
 void CWebOfferUG2::PopulateAlertDialog()
@@ -154,14 +166,14 @@ void CWebOfferUG2::PopulateAlertDialog()
     m_bAlertDialogPopulated=true;
 }
 
-void CWebOfferUG2::StartAlert(const WebOfferAlertT& data)
+void CWebOfferUG2::StartAlert(const WebOfferAlertT& AlertData)
 {
     m_bAlertDialogPopulated=false;
-    m_AlertData=data;
+    m_AlertData=AlertData;
     unsigned int messages[4]; unsigned int count=0;
     if (m_Dialog) DialogInterface::DismissDialog(m_Dialog);
-    for (unsigned int i=0;i<4;++i) if (data.Button[i].strText[0]) { messages[count]=0x0EB0FFE0u|(count+1);++count; }
-    bool localized; const char* text=DecodeString(data.strMessage,&localized);
+    for (unsigned int i=0;i<4;++i) if (AlertData.Button[i].strText[0]) { messages[count]=FE_KEY_OFFER_BUTTON_BASE|(count+1);++count; }
+    bool localized; const char* text=DecodeString(AlertData.strMessage,&localized);
     switch(count) {
     case 0:m_Dialog=DialogInterface::ShowMessage(m_pOwner->GetPackageName(),"",dialog_alert,text);break;
     case 1:m_Dialog=DialogInterface::ShowOneButton(m_pOwner->GetPackageName(),"",dialog_alert,0,messages[0],text);break;
@@ -203,28 +215,28 @@ void CUIWebOfferScreen::InitialiseButtons(int num, SButtonInit* init, int first)
         bSPrintf(name,"Button%d",1);m_Buttons[0].NameHash=FEHashUpper(name);
         FEngSetVisible(FEngFindObject(GetPackageName(),m_Buttons[0].NameHash));
         FEngSetButtonState(GetPackageName(),m_Buttons[0].NameHash,true);
-        FEngSetScript(GetPackageName(),m_Buttons[0].NameHash,0x249DB7B7u,true);
+        FEngSetScript(GetPackageName(),m_Buttons[0].NameHash,FE_KEY_HIGHLIGHT,true);
         bSPrintf(name,"Button%d_Text",1);
         FEString* text=FEngFindString(GetPackageName(),FEHashUpper(name));
         FEObject* object=FEngFindObject(GetPackageName(),FEHashUpper(name));
         text->SetStringFromUTF8(init[0].pButtonText);FEngSetVisible(object);
-        FEngSetScript(GetPackageName(),FEHashUpper(name),0x249DB7B7u,true);
+        FEngSetScript(GetPackageName(),FEHashUpper(name),FE_KEY_HIGHLIGHT,true);
         FEngSetCurrentButton(GetPackageName(),m_Buttons[0].NameHash);
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0x7C64B811u));
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_OFFER_BUTTON_GROUP));
     } else if (num==2) {
         for (int i=0;i<2;++i) {
             m_Buttons[i].Action=static_cast<CWebOffer::EProcessAction>(i+1);
             bSPrintf(name,"Button%d",i+2);m_Buttons[i].NameHash=FEHashUpper(name);
             FEngSetVisible(FEngFindObject(GetPackageName(),m_Buttons[i].NameHash));
             FEngSetButtonState(GetPackageName(),m_Buttons[i].NameHash,true);
-            if (first==i) FEngSetScript(GetPackageName(),m_Buttons[i].NameHash,0x249DB7B7u,true);
-            else FEngSetScript(GetPackageName(),m_Buttons[i].NameHash,0x7AB5521Au,true);
+            if (first==i) FEngSetScript(GetPackageName(),m_Buttons[i].NameHash,FE_KEY_HIGHLIGHT,true);
+            else FEngSetScript(GetPackageName(),m_Buttons[i].NameHash,FE_KEY_UNHIGHLIGHT,true);
             bSPrintf(name,"Button%d_Text",i+2);
             FEObject* object=FEngFindObject(GetPackageName(),FEHashUpper(name));
             FEString* text=FEngFindString(GetPackageName(),FEHashUpper(name));
             text->SetStringFromUTF8(init[i].pButtonText);FEngSetVisible(object);
-            if (first==i) FEngSetScript(GetPackageName(),FEHashUpper(name),0x249DB7B7u,true);
-            else FEngSetScript(GetPackageName(),FEHashUpper(name),0x7AB5521Au,true);
+            if (first==i) FEngSetScript(GetPackageName(),FEHashUpper(name),FE_KEY_HIGHLIGHT,true);
+            else FEngSetScript(GetPackageName(),FEHashUpper(name),FE_KEY_UNHIGHLIGHT,true);
         }
         FEngSetCurrentButton(GetPackageName(),m_Buttons[first].NameHash);
     }
@@ -233,7 +245,7 @@ void CUIWebOfferScreen::InitialiseButtons(int num, SButtonInit* init, int first)
 CWebOffer::EProcessAction CUIWebOfferScreen::TestButtonMessage(unsigned int msg, FEObject* object)
 {
     CWebOffer::EProcessAction action=CWebOffer::eProcessAction_Nothing;
-    if (msg==0x0C407210u) {
+    if (msg==FE_KEY_BUTTON_PRESSED) {
         for (int i=0;i<m_NumButtons && action==CWebOffer::eProcessAction_Nothing;++i)
             if (object->NameHash==m_Buttons[i].NameHash) action=m_Buttons[i].Action;
     }
@@ -245,18 +257,18 @@ CUIWebOfferNews::~CUIWebOfferNews()
 
 }
 
-void CUIWebOfferNews::NotificationMessage(unsigned int msg, FEObject* object, unsigned int, unsigned int)
+void CUIWebOfferNews::NotificationMessage(unsigned int msg, FEObject* object, unsigned int param1, unsigned int param2)
 {
     CWebOffer::EProcessAction action=TestButtonMessage(msg,object);
     if (action!=CWebOffer::eProcessAction_Nothing) {
-        m_pOwner->NotificationMessage(0xDEAD900Du,0,static_cast<unsigned int>(action),0);return;
+        m_pOwner->NotificationMessage(FE_KEY_OFFER_SET_PENDING_ACTION,0,static_cast<unsigned int>(action),0);return;
     }
     m_TextScroller.HandleNotificationMessage(msg);
     switch(msg) {
-    case 0x911AB364u:m_pOwner->NotificationMessage(0xDEAD900Du,0,1,0);return;
-    case 0x5073EF13u:for (int i=0;i<10;++i) m_TextScroller.HandleNotificationMessage(0x72619778u);return;
-    case 0xB19BA115u:m_pOwner->NotificationMessage(0xB19B00B5u,0,0,0);cFEng::Get()->QueuePackagePop(1);return;
-    case 0xD9FEEC59u:for (int i=0;i<10;++i) m_TextScroller.HandleNotificationMessage(0x911C0A4Bu);return;
+    case FE_KEY_PAD_BACK:m_pOwner->NotificationMessage(FE_KEY_OFFER_SET_PENDING_ACTION,0,1,0);return;
+    case FE_KEY_PAD_LTRIGGER:for (int i=0;i<10;++i) m_TextScroller.HandleNotificationMessage(FE_KEY_PAD_UP);return;
+    case FE_KEY_OFFER_FINISHED:m_pOwner->NotificationMessage(FE_KEY_OFFER_SCREEN_CLOSED,0,0,0);cFEng::Get()->QueuePackagePop(1);return;
+    case FE_KEY_PAD_RTRIGGER:for (int i=0;i<10;++i) m_TextScroller.HandleNotificationMessage(FE_KEY_PAD_DOWN);return;
     }
 
 }
@@ -264,11 +276,11 @@ void CUIWebOfferNews::NotificationMessage(unsigned int msg, FEObject* object, un
 eMenuSoundTriggers CUIWebOfferNews::NotifySoundMessage(unsigned int msg, eMenuSoundTriggers maybe)
 {
     switch (msg) {
-    case 0x480DF13Fu:
+    case FE_KEY_SCROLL_DOWN_SOUND:
         if (m_TextScroller.GetNumVisibleLines()+m_TextScroller.GetTopLine()>=m_TextScroller.GetNumLines())
             return static_cast<eMenuSoundTriggers>(-1);
         break;
-    case 0xB205316Cu:
+    case FE_KEY_SCROLL_UP_SOUND:
         if (m_TextScroller.GetTopLine()<=0) return static_cast<eMenuSoundTriggers>(-1);
         break;
     }
@@ -282,9 +294,9 @@ CUIWebOfferNews::CUIWebOfferNews(ScreenConstructorData* data)
     const int language=static_cast<int>(GetCurrentLanguage());
     if(language!=2 && language!=13)
         for(char* character=news->WebOfferNews.strTitle;*character;++character)
-            if(*character>='A' && *character<='Z') *character=static_cast<char>(*character|0x20);
+            if(*character>='A' && *character<='Z') *character=static_cast<char>(*character|ASCII_LOWERCASE_BIT);
     m_pOwner=news->pParentScreen;
-    m_pOwner->NotificationMessage(0xB19B00B5u,0,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
+    m_pOwner->NotificationMessage(FE_KEY_OFFER_SCREEN_CLOSED,0,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
     SButtonInit buttons[2];
     int count=0;
     if(news->WebOfferNews.Button[0].strText[0]) buttons[count++].pButtonText=news->WebOfferNews.Button[0].strText;
@@ -292,12 +304,12 @@ CUIWebOfferNews::CUIWebOfferNews(ScreenConstructorData* data)
     InitialiseButtons(count,buttons,0);
     FEngFindString(GetPackageName(),FEHashUpper("Header_text_shadow"))->SetStringFromUTF8(news->WebOfferNews.strTitle);
     FEngFindString(GetPackageName(),FEHashUpper("Header_text_inner"))->SetStringFromUTF8(news->WebOfferNews.strTitle);
-    FEngSetScript(GetPackageName(),FEHashUpper("Help"),0x0016A259u,true);
-    FEngSetScript(GetPackageName(),0x3DF39A82u,0x0016A259u,true);
-    FEngSetScript(GetPackageName(),0xFCD5B255u,0x0016A259u,true);
+    FEngSetScript(GetPackageName(),FEHashUpper("Help"),FE_KEY_HIDE,true);
+    FEngSetScript(GetPackageName(),FE_KEY_OFFER_HELP_LEFT,FE_KEY_HIDE,true);
+    FEngSetScript(GetPackageName(),FE_KEY_OFFER_HELP_RIGHT,FE_KEY_HIDE,true);
     FEString* rank=FEngFindString(GetPackageName(),FEHashUpper("RankMode_Type"));
     rank->string="";
-    rank->Flags|=0x400000u;
+    rank->Flags|=FE_STRING_FLAG_REFRESH_TEXT;
     FEString* line=FEngFindString(GetPackageName(),FEHashUpper("Scroll_Text_1"));
     FEngFont* font=FindFont(line->Handle);
     m_TextScroller.Initialise(this,static_cast<int>(line->MaxWidth),11,const_cast<char*>("Scroll_Text_%d"),font);
@@ -320,39 +332,39 @@ CUIWebOfferNews::CUIWebOfferNews(ScreenConstructorData* data)
 CUIWebOfferForeignReg::CUIWebOfferForeignReg(ScreenConstructorData* data)
     :CUIWebOfferScreen(data),m_ScrollBar(GetPackageName(),"Scrollbar",true,false,false),m_TextScroller()
 {
-    SButtonInit button={GetLocalizedString(0x417B2601u)};
+    SButtonInit button={GetLocalizedString(text_hash_ok)};
     InitialiseButtons(1,&button,0);
-    FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x18D812BEu);
-    FEngSetScript(GetPackageName(),FEHashUpper("HELP GROUP"),0x0016A259u,true);
-    FEngSetScript(GetPackageName(),0x3DF39A82u,0x0016A259u,true);
-    FEngSetScript(GetPackageName(),0xFCD5B255u,0x0016A259u,true);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_KEY_TEXT_FOREIGN_REGISTRATION_TITLE);
+    FEngSetScript(GetPackageName(),FEHashUpper("HELP GROUP"),FE_KEY_HIDE,true);
+    FEngSetScript(GetPackageName(),FE_KEY_OFFER_HELP_LEFT,FE_KEY_HIDE,true);
+    FEngSetScript(GetPackageName(),FE_KEY_OFFER_HELP_RIGHT,FE_KEY_HIDE,true);
     FEString* rank=FEngFindString(GetPackageName(),FEHashUpper("RankMode_Type"));
     rank->string="";
-    rank->Flags|=0x400000u;
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0xC0A32823u));
+    rank->Flags|=FE_STRING_FLAG_REFRESH_TEXT;
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_FOREIGN_REGISTRATION_DECORATION));
     FEString* line=FEngFindString(GetPackageName(),FEHashUpper("Scroll_Text_1"));
     FEngFont* font=FindFont(line->Handle);
     m_TextScroller.Initialise(this,static_cast<int>(line->MaxWidth),11,const_cast<char*>("Scroll_Text_%d"),font);
     m_TextScroller.UseScrollBar(&m_ScrollBar);
-    m_TextScroller.SetTextHash(0x27B12668u);
+    m_TextScroller.SetTextHash(FE_KEY_TEXT_FOREIGN_REGISTRATION_BODY);
 }
 
 CUIWebOfferForeignReg::~CUIWebOfferForeignReg() {}
 
-void CUIWebOfferForeignReg::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void CUIWebOfferForeignReg::NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     m_TextScroller.HandleNotificationMessage(message);
     switch(message)
     {
-    case 0x5073EF13u:
-        for(int index=0;index<10;++index) m_TextScroller.HandleNotificationMessage(0x72619778u);
+    case FE_KEY_PAD_LTRIGGER:
+        for(int index=0;index<10;++index) m_TextScroller.HandleNotificationMessage(FE_KEY_PAD_UP);
         break;
-    case 0xD9FEEC59u:
-        for(int index=0;index<10;++index) m_TextScroller.HandleNotificationMessage(0x911C0A4Bu);
+    case FE_KEY_PAD_RTRIGGER:
+        for(int index=0;index<10;++index) m_TextScroller.HandleNotificationMessage(FE_KEY_PAD_DOWN);
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         cFEng::Get()->QueuePackagePop(1);
-        cFEng::Get()->QueueGameMessage(0x24C7BE5Cu,0,0xFFu);
+        cFEng::Get()->QueueGameMessage(FE_KEY_FOREIGN_REGISTRATION_CLOSED,0,FE_MSG_ALL_PLAYERS_UINT);
         break;
     default:break;
     }

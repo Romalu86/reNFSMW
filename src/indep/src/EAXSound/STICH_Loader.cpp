@@ -1,3 +1,4 @@
+#include "../Identifiers/Sound.hpp"
 #include "../../bware/inc/bChunk.hpp"
 #include "STICH_Playback.h"
 #include "EAXSound.hpp"
@@ -5,14 +6,13 @@
 extern int IsSoundEnabled;
 int GlobalStichSizes = 0;
 
-
 #pragma optimize("y", off)
 int LoaderSoundStichs(bChunk* chunk)
 {
-    if (chunk->GetID() != 0x8003B500u) return 0;
+    if (chunk->GetID() != AUDIO_CHUNK_STITCH_CONTAINER) return 0;
     bChunk* end = chunk->GetLastChunk();
     for (bChunk* item=chunk->GetFirstChunk(); item<end; item=item->GetNext()) {
-        if (item->GetID() != 0x0003B502u) break;
+        if (item->GetID() != AUDIO_CHUNK_STITCH_ENTRY) break;
         SND_Stich* data = reinterpret_cast<SND_Stich*>(item->GetData());
         if (g_pEAXSound && g_pEAXSound->GetStichPlayer())
             g_pEAXSound->GetStichPlayer()->AddStich(static_cast<STICH_TYPE>(data->eStichType), *data);
@@ -24,10 +24,9 @@ int LoaderSoundStichs(bChunk* chunk)
 }
 #pragma optimize("", on)
 
-
 int UnloaderSoundStichs(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x8003B500u) {
+    if (chunk->GetID() == AUDIO_CHUNK_STITCH_CONTAINER) {
         if (IsSoundEnabled) g_pEAXSound->GetStichPlayer()->DestroyAllStichs();
         return 1;
     }

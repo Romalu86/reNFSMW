@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/FrontEndFlags.hpp"
 #include "FEListBox.h"
 class FEGameInterface;
 class FECodeListBox;
@@ -32,19 +33,19 @@ class FECodeListBox : public FEObject
     static FECodeListBoxSelectCB mpDefaultCallback;
 public:
     FECodeListBox();
-    FECodeListBox(const FECodeListBox&, bool reference);
+    FECodeListBox(const FECodeListBox& Object, bool bReference);
     virtual ~FECodeListBox();
-    void Initialize(unsigned int, unsigned int);
-    virtual FEObject* Clone(bool reference);
-    void CopyProperties(const FECodeListBox&);
-    void SetGameInterface(FEGameInterface* game) { mpobRenderer = game; }
+    void Initialize(unsigned int ulNumVisCols, unsigned int ulNumVisRows);
+    virtual FEObject* Clone(bool bReference);
+    void CopyProperties(const FECodeListBox& Object);
+    void SetGameInterface(FEGameInterface* pobGameInterface) { mpobRenderer = pobGameInterface; }
     void FillAllCells();
-    void SetTotalNumColumns(unsigned int);
-    void SetTotalNumRows(unsigned int);
-    void SetCurrent(unsigned int, unsigned int);
-    void SetCurrentColumn(unsigned int);
-    void SetCurrentRow(unsigned int);
-    void SetViewDimensions(const FEPoint& view) { mstViewDimensions = view; }
+    void SetTotalNumColumns(unsigned int ulNumTotalColumns);
+    void SetTotalNumRows(unsigned int ulNumTotalRows);
+    void SetCurrent(unsigned int ulCurrentColumn, unsigned int ulCurrentRow);
+    void SetCurrentColumn(unsigned int ulVCurrentColumn);
+    void SetCurrentRow(unsigned int ulVCurrentRow);
+    void SetViewDimensions(const FEPoint& stViewDimensions) { mstViewDimensions = stViewDimensions; }
     unsigned int GetTotalNumColumns() const;
     unsigned int GetTotalNumRows() const;
     unsigned int GetNumVisColumns() const { return mulNumVisibleColumns; }
@@ -52,34 +53,34 @@ public:
     unsigned int GetCurrentColumn() const;
     unsigned int GetCurrentRow() const;
     const FEPoint& GetViewDimensions() const;
-    void SetCellColor(unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);
-    void SetCellScale(unsigned int, unsigned int, const FEPoint&, unsigned int, unsigned int);
-    void SetCellResource(unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);
-    void SetCellJustification(unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);
-    void SetCellType(unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);
-    void SetCellUV(unsigned int, unsigned int, const FERect&);
-    void SetCellString(unsigned int, unsigned int, const short*, unsigned int);
-    void SetCellData(unsigned int, unsigned int, unsigned int, const FEPoint&, unsigned int, unsigned int, unsigned int, unsigned int);
-    void SetAllTypeResource(unsigned int, unsigned int, unsigned int, unsigned int);
-    void SetAllType(unsigned int);
-    void SetAllColor(unsigned int);
-    void SetAllScale(const FEPoint&);
-    void SetAllJustication(unsigned int);
-    const FEListBoxCell* GetCellData(unsigned int, unsigned int) const;
-    void AllocateStrings(unsigned int, unsigned int);
+    void SetCellColor(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int color, unsigned int ulNumColumns, unsigned int ulNumRows);
+    void SetCellScale(unsigned int ulStartColumn, unsigned int ulStartRow, const FEPoint& scale, unsigned int ulNumColumns, unsigned int ulNumRows);
+    void SetCellResource(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int ulResHandle, unsigned int ulResParam, unsigned int ulResIndex, unsigned int ulNumColumns, unsigned int ulNumRows);
+    void SetCellJustification(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int justification, unsigned int ulNumColumns, unsigned int ulNumRows);
+    void SetCellType(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int ulType, unsigned int ulNumColumns, unsigned int ulNumRows);
+    void SetCellUV(unsigned int ulColumn, unsigned int ulRow, const FERect& stUV);
+    void SetCellString(unsigned int ulColumn, unsigned int ulRow, const short* psString, unsigned int ulLabelHash);
+    void SetCellData(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int ulColor, const FEPoint& stScale, unsigned int ulJustification, unsigned int ulType, unsigned int ulNumColumns, unsigned int ulNumRows);
+    void SetAllTypeResource(unsigned int ulType, unsigned int ulResHandle, unsigned int ulResParam, unsigned int ulResIndex);
+    void SetAllType(unsigned int ulType);
+    void SetAllColor(unsigned int ulColor);
+    void SetAllScale(const FEPoint& stScale);
+    void SetAllJustication(unsigned int ulJustification);
+    const FEListBoxCell* GetCellData(unsigned int ulColumnIndex, unsigned int ulRowIndex) const;
+    void AllocateStrings(unsigned int ulNumStrings, unsigned int ulStringSize);
     unsigned int GetNumStrings() const;
     unsigned int GetSizeStrings() const;
     unsigned int GetFirstVisibleColumn() const;
     unsigned int GetFirstVisibleRow() const;
     unsigned int GetLastVisibleColumn() const;
     unsigned int GetLastVisibleRow() const;
-    bool GetCellInfo(unsigned int, unsigned int, FERect&, FEListBoxCell&) const;
-    bool IsCurrent(unsigned int, unsigned int) const;
-    void ScrollSelection(int, int);
-    void Update(float);
+    bool GetCellInfo(unsigned int ulColumn, unsigned int ulRow, FERect& stCellRect, FEListBoxCell& stCellInfo) const;
+    bool IsCurrent(unsigned int ulColumn, unsigned int ulRow) const;
+    void ScrollSelection(int lColumnNum, int lRowNum);
+    void Update(float fNumTicks);
     float GetAlphaHilite() const { return mfCurrentAlpha; }
-    void SetFlags(unsigned int flag, bool set)
-    { flag &= 0xfffffffe; if (set) mulFlags |= flag; else mulFlags &= ~flag; }
+    void SetFlags(unsigned int ulFlag, bool bSet)
+    { ulFlag &= FE_LIST_WRITABLE_FLAGS; if (bSet) mulFlags |= ulFlag; else mulFlags &= ~ulFlag; }
     unsigned int GetFlags() const;
     void SetSelectionColor(const FEColor& stColor)
     {
@@ -91,25 +92,25 @@ public:
     }
     const FEColor& GetSelectionColor() const { return mstSelectionColor; }
     void Reset();
-    void SetSetCellCallback(FECodeListBoxSetCellCB, void*);
-    static void DefaultSelectCallback(FECodeListBox*);
-    void SetSelectionCallback(FECodeListBoxSelectCB);
-    static void SetDefaultSelectionCallback(FECodeListBoxSelectCB);
+    void SetSetCellCallback(FECodeListBoxSetCellCB pCallback, void* pvData);
+    static void DefaultSelectCallback(FECodeListBox* pobListBox);
+    void SetSelectionCallback(FECodeListBoxSelectCB pSelectionCallback);
+    static void SetDefaultSelectionCallback(FECodeListBoxSelectCB pSelectionCallback);
     unsigned int GetVisualSelectionColumn();
     unsigned int GetVisualSelectionRow();
 private:
     short* AllocateString();
-    void DeallocateString(short*);
-    FEListBoxCell* GetPCellData(unsigned int column, unsigned int row) const
-    { int r = GetRealRow(row); return &mpstCells[r * mulNumVisibleColumns + GetRealColumn(column)]; }
-    FEListBoxCell* GetRealCellData(int column, int row)
-    { return &mpstCells[row * mulNumVisibleColumns + column]; }
-    int GetRealColumn(int) const;
-    int GetRealRow(int) const;
-    int GetNewVirtual(int, int, int, unsigned int, unsigned int);
-    bool CheckMovement(int, int, int, int, int);
-    bool MakeMove(int, unsigned int&, unsigned int&, unsigned int, unsigned int);
-    bool ScrollSelection(int, unsigned int&, unsigned int&, unsigned int, unsigned int, bool);
-    unsigned int CalculateCurrentFromTarget(unsigned int, unsigned int, unsigned int);
-    void SetPCellType(FEListBoxCell*, unsigned int);
+    void DeallocateString(short* psString);
+    FEListBoxCell* GetPCellData(unsigned int ulColumnIndex, unsigned int ulRowIndex) const
+    { int r = GetRealRow(ulRowIndex); return &mpstCells[r * mulNumVisibleColumns + GetRealColumn(ulColumnIndex)]; }
+    FEListBoxCell* GetRealCellData(int lColumnIndex, int lRowIndex)
+    { return &mpstCells[lRowIndex * mulNumVisibleColumns + lColumnIndex]; }
+    int GetRealColumn(int i) const;
+    int GetRealRow(int i) const;
+    int GetNewVirtual(int lNum, int lCurrent, int lNumTotal, unsigned int ulBuildFlag0, unsigned int ulBuildFlag1);
+    bool CheckMovement(int lNumMove, int lCurrentVirtual, int lTarget, int lNumTotal, int lNumVis);
+    bool MakeMove(int lNumMove, unsigned int& ulCurrentVirtual, unsigned int& ulTarget, unsigned int ulNumTotal, unsigned int ulNumVis);
+    bool ScrollSelection(int lNumMove, unsigned int& ulCurrentVirtual, unsigned int& ulTarget, unsigned int ulNumTotal, unsigned int ulNumVis, bool bColumn);
+    unsigned int CalculateCurrentFromTarget(unsigned int ulTarget, unsigned int ulNumTotal, unsigned int ulNumVisible);
+    void SetPCellType(FEListBoxCell* pstCell, unsigned int ulType);
 };

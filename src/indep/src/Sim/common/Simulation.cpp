@@ -1,3 +1,5 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Gameplay.hpp"
 #include "../Simulation.h"
 #include "../SimTypes.h"
 #include "../SimSubSystem.h"
@@ -27,7 +29,7 @@ namespace Sim { class IActivity; }
 class ESimulate : public Event
 {
 public:
-    // Original nested type record 0x0122E730.
+
     struct StaticData : public Event::StaticData
     {
         UTL::COM::IUnknown* fSim;
@@ -39,26 +41,25 @@ private:
     UTL::COM::IUnknown* fSim;
 };
 
-
 class SimTask : public UTL::Collections::Countable<SimTask> {
 public:
     enum eFlags { ModeFlags=15, DirtyFlag=16 };
-    SimTask(unsigned int,float,Sim::ITaskable*,float,Sim::TaskMode);
+    SimTask(unsigned int priority,float rate,Sim::ITaskable* handler,float start_offset,Sim::TaskMode mode);
     ~SimTask();
-    static void* operator new(std::size_t);
-    static void operator delete(void*,std::size_t);
-    static SimTask* FindInstance(HSIMTASK);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory,std::size_t size);
+    static SimTask* FindInstance(HSIMTASK handle);
     static void Shutdown();
     static void Collect();
     HSIMTASK GetInstanceHandle() const;
-    void SetProfile(const char*);
+    void SetProfile(const char* profile);
     bool IsDirty() const;
     void Release();
-    void SetRate(float);
+    void SetRate(float rate);
     Sim::TaskMode GetMode() const;
     Sim::ITaskable* GetHandler() const;
-    void Run(float,float);
-    static void UpdateAll(float,float);
+    void Run(float dT_sim,float dT_render);
+    static void UpdateAll(float dT_sim,float dT_render);
 private:
     void Link();
     void UnLink();
@@ -79,36 +80,35 @@ unsigned int SimTask::mNextHandle=1;
 #pragma bss_seg(".bss$486")
 SimTask* SimTask::mRoot;
 #pragma bss_seg(MW_ZERO_SECTION)
-// Complete native 0x90-byte object; the PC base and member geometry is recorded
-// alongside the constructor, deleting destructor and scheduled event stores.
+
 class SimSystem : public UTL::COM::Object, public Sim::ITaskable {
 public:
     SimSystem();
     virtual ~SimSystem();
-    static void* operator new(std::size_t);
-    static void operator delete(void*,std::size_t);
-    HSIMTASK AddTask(const UCrc32&,float,Sim::ITaskable*,float,Sim::TaskMode);
-    void RemoveTask(HSIMTASK,Sim::ITaskable*);
-    void ModifyTask(HSIMTASK,float);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* mem,std::size_t size);
+    HSIMTASK AddTask(const UCrc32& schedule,float rate,Sim::ITaskable* handler,float start_offset,Sim::TaskMode mode);
+    void RemoveTask(HSIMTASK hTask,Sim::ITaskable* handler);
+    void ModifyTask(HSIMTASK hTask,float rate);
     void UpdateFrame();
-    void RunAllTasks(float);
+    void RunAllTasks(float frame_time);
     float GetSpeed() const;
-    void ChangeSpeed(float);
+    void ChangeSpeed(float target);
     float GetTimeStep() const;
     float GetFrequency() const;
-    void Start(UCrc32);
+    void Start(UCrc32 kernel);
     void Reset();
     Sim::State GetState() const;
-    void SetState(Sim::State);
-    void PauseInput(bool);
-    float DistanceToCamera(const UMath::Vector3&) const;
-    bool IsCameraTarget(unsigned int) const;
-    virtual bool OnTask(HSIMTASK,float);
+    void SetState(Sim::State newstate);
+    void PauseInput(bool bPaused);
+    float DistanceToCamera(const UMath::Vector3& v) const;
+    bool IsCameraTarget(unsigned int wuid) const;
+    virtual bool OnTask(HSIMTASK htask,float dT);
 private:
-    static void DoFetchInput(IInputPlayer*);
+    static void DoFetchInput(IInputPlayer* o);
     void CollectGarbage();
     void FetchCameras();
-    void ChangeState(Sim::State);
+    void ChangeState(Sim::State state);
     const float mScheduleStep;
     float mTimeStep;
     float mTargetSpeed;
@@ -155,13 +155,11 @@ void Update();
 void CheckHeap();
 } }
 
-// Original static015C9878; one head is shared by every subsystem registration.
 #pragma bss_seg(push, ".bss$B32")
 Sim::SubSystem* Sim::SubSystem::mHead;
 #pragma bss_seg(pop)
 extern unsigned int eFrameCounter;
 
-// Native006E88C0..006E88E9.
 void Sim::Internal::InitTimers()
 {
     const unsigned int frame = eFrameCounter;
@@ -171,23 +169,22 @@ void Sim::Internal::InitTimers()
     mTick = 0;
 }
 
-// Native006F0C80..006F0EAA.
 SimSystem::SimSystem()
     : UTL::COM::Object(3), Sim::ITaskable(this),
       mScheduleStep(Scheduler::Get().GetTimeStep()),
       mTargetSpeed(1.0f), mSpeed(1.0f), mEvent(-1),
       mState(Sim::STATE_NONE), mKernel(0), mInputPaused(false),
-      mAttribs(0xEEC2271Au, 0, 0), mTasksProfile(0)
+      mAttribs(ATTR_COLLECTION_DEFAULT_COLLECTION, 0, 0), mTasksProfile(0)
 {
     mCameras[1] = UMath::Vector4::kZero;
     mCameras[0] = mCameras[1];
     mCameraTargets[1] = 0;
     mCameraTargets[0] = 0;
     mTimeStep = mScheduleStep;
-    mEventData.fEventID = 0x522D67DBu;
+    mEventData.fEventID = WORLD_EVENT_KEY_E_SIMULATE;
     mEventData.fSim = this;
     mEvent = Scheduler::Get().fSchedule_SimRate->AddTask(
-        0x522D67DBu, &mEventData, 0, true, 0, 0);
+        WORLD_EVENT_KEY_E_SIMULATE, &mEventData, 0, true, 0, 0);
     const unsigned int count = mAttribs.Num_SimSubSystems();
     for (unsigned int index = 0; index < count; ++index)
         Sim::SubSystem::Init(UCrc32(mAttribs.SimSubSystems(index).GetHash32()));
@@ -197,7 +194,6 @@ SimSystem::SimSystem()
     mSimEnd = AddTask(UCrc32("SimEnd"), 1.0f, this, 0.0f, Sim::TASK_FRAME_FIXED);
 }
 
-// Native006F6CC0..006F6CED.
 void SimSystem::CollectGarbage()
 {
     PhysicsObject::GetGC().Collect();
@@ -207,7 +203,6 @@ void SimSystem::CollectGarbage()
     SimTask::Collect();
 }
 
-// Native006F7DA0..006F7F66. Member and base destructors run after this body.
 SimSystem::~SimSystem()
 {
     if (mKernel)
@@ -230,15 +225,11 @@ SimSystem::~SimSystem()
     Scheduler::Get().fSchedule_SimRate->RemoveTask(mEvent);
 }
 
-// Native006F10A0..006F10E0 includes the factory branch after006F10C6.
 void SimSystem::Start(UCrc32 kernel)
 {
     mKernel = Sim::IActivity::CreateInstance(kernel, Sim::Param());
 }
 
-// Native006F6CF0..006F6E62. Native FST stores the float step but retains the
-// unrounded product for its comparison; a double exactly holds this product
-// of two binary32 values. The unordered comparison follows the native branch.
 void SimSystem::UpdateFrame()
 {
     CollectGarbage();
@@ -288,16 +279,14 @@ void SimSystem::UpdateFrame()
     }
 }
 
-
-SimTask::SimTask(unsigned int priority, float rate, Sim::ITaskable* handler, float offset, Sim::TaskMode mode)
-    : mRate(rate < 1.0f ? rate : 1.0f), mHandler(handler), mUpdate(-offset),
+SimTask::SimTask(unsigned int priority, float rate, Sim::ITaskable* handler, float start_offset, Sim::TaskMode mode)
+    : mRate(rate < 1.0f ? rate : 1.0f), mHandler(handler), mUpdate(-start_offset),
       mPriority(priority), mHead(0), mTail(0), mFlags(mode & ModeFlags),
       mTimeBank(0.0f), mHandle(reinterpret_cast<HSIMTASK>(mNextHandle)), mProfile(0)
 {
     ++mNextHandle;
     Link();
 }
-
 
 void SimTask::Link()
 {
@@ -319,7 +308,6 @@ void SimTask::Link()
     }
 }
 
-
 void SimTask::UnLink()
 {
     if (mRoot==this) mRoot=mTail;
@@ -327,11 +315,9 @@ void SimTask::UnLink()
     if (mTail) mTail->mHead=mHead;
 }
 
-
 SimTask::~SimTask() { UnLink(); }
 
-
-void SimTask::Run(float sim, float render)
+void SimTask::Run(float dT_sim, float dT_render)
 {
     if (IsDirty() || mRate <= 0.0f) return;
     const Sim::TaskMode mode=GetMode();
@@ -339,13 +325,13 @@ void SimTask::Run(float sim, float render)
     {
         mUpdate+=mRate;
         if (!(mUpdate>=1.0f)) return;
-        mHandler->OnTask(GetInstanceHandle(),sim/mRate);
+        mHandler->OnTask(GetInstanceHandle(),dT_sim/mRate);
         mUpdate-=1.0f;
     }
-    else if (mode==Sim::TASK_FRAME_VARIABLE && render>0.0f)
+    else if (mode==Sim::TASK_FRAME_VARIABLE && dT_render>0.0f)
     {
         mUpdate+=mRate;
-        mTimeBank+=render;
+        mTimeBank+=dT_render;
         if (!(mUpdate>=1.0f)) return;
         mHandler->OnTask(GetInstanceHandle(),mTimeBank);
         mTimeBank=0.0f;
@@ -353,27 +339,22 @@ void SimTask::Run(float sim, float render)
     }
 }
 
-
-void SimTask::UpdateAll(float sim, float render)
+void SimTask::UpdateAll(float dT_sim, float dT_render)
 {
-    for (SimTask* node=mRoot; node; node=node->mTail) node->Run(sim,render);
+    for (SimTask* node=mRoot; node; node=node->mTail) node->Run(dT_sim,dT_render);
 }
 
-
 bool SimTask::IsDirty() const { return (mFlags & DirtyFlag)!=0; }
-
 
 void SimTask::operator delete(void* memory, std::size_t size)
 {
     if (memory) gFastMem.Free(memory,static_cast<unsigned int>(size),0);
 }
 
-
 void* SimTask::operator new(std::size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size),0);
 }
-
 
 SimTask* SimTask::FindInstance(HSIMTASK handle)
 {
@@ -382,24 +363,20 @@ SimTask* SimTask::FindInstance(HSIMTASK handle)
     return 0;
 }
 
-
 void SimTask::Release()
 {
     mFlags |= DirtyFlag;
 }
-
 
 void SimTask::SetRate(float rate)
 {
     mRate=rate;
 }
 
-
 Sim::TaskMode SimTask::GetMode() const
 {
     return static_cast<Sim::TaskMode>(mFlags & ModeFlags);
 }
-
 
 void SimTask::Shutdown()
 {
@@ -407,25 +384,21 @@ void SimTask::Shutdown()
     while (node) { SimTask* next=node->mTail; delete node; node=next; }
 }
 
-
 void SimTask::Collect()
 {
     SimTask* node=mRoot;
     while (node) { SimTask* next=node->mTail; if (node->IsDirty()) delete node; node=next; }
 }
 
-
 float SimSystem::GetSpeed() const
 {
     return mSpeed;
 }
 
-
 float SimSystem::GetTimeStep() const
 {
     return mTimeStep;
 }
-
 
 float SimSystem::GetFrequency() const
 {
@@ -434,53 +407,45 @@ float SimSystem::GetFrequency() const
     return 0.0f;
 }
 
-
 Sim::State SimSystem::GetState() const
 {
     return mState;
 }
-
 
 void SimSystem::ChangeSpeed(float target)
 {
     if (target>0.0f) mTargetSpeed=target;
 }
 
-
 bool SimSystem::IsCameraTarget(unsigned int wuid) const
 {
     return mCameraTargets[0]==wuid || mCameraTargets[1]==wuid;
 }
-
 
 void SimSystem::SetState(Sim::State newstate)
 {
     if (newstate!=mState) mState=newstate;
 }
 
-
 void SimSystem::ModifyTask(HSIMTASK hTask, float rate)
 {
     SimTask::FindInstance(hTask)->SetRate(rate);
 }
 
-
-void SimSystem::RemoveTask(HSIMTASK task, Sim::ITaskable* handler )
+void SimSystem::RemoveTask(HSIMTASK hTask, Sim::ITaskable* handler )
 {
-    SimTask::FindInstance(task)->Release();
+    SimTask::FindInstance(hTask)->Release();
 }
 
-
-void SimSystem::RunAllTasks(float frameTime)
+void SimSystem::RunAllTasks(float frame_time)
 {
-    SimTask::UpdateAll(mTimeStep,frameTime);
+    SimTask::UpdateAll(mTimeStep,frame_time);
 }
 
-
-HSIMTASK SimSystem::AddTask(const UCrc32& schedule, float rate, Sim::ITaskable* handler, float offset, Sim::TaskMode mode)
+HSIMTASK SimSystem::AddTask(const UCrc32& schedule, float rate, Sim::ITaskable* handler, float start_offset, Sim::TaskMode mode)
 {
     const float taskRate=rate<1.0f ? rate : 1.0f;
-    const float startOffset=offset>0.0f ? offset : 0.0f;
+    const float startOffset=start_offset>0.0f ? start_offset : 0.0f;
     if (static_cast<unsigned int>(SimTask::Count())>=1000u) return 0;
     const unsigned int count=mAttribs.Num_SimTasks();
     for (unsigned int priority=0; priority<count; ++priority)
@@ -508,16 +473,13 @@ HSIMTASK SimTask::GetInstanceHandle() const
     return mHandle;
 }
 
-
 bool Sim::Exists()
 {
     return Internal::mSystem!=0;
 }
 
-
 Sim::State Sim::GetState()
 { if (!Internal::mSystem) return static_cast<State>(reinterpret_cast<unsigned int>(Internal::mSystem)); return Internal::mSystem->GetState(); }
-
 
 float Sim::GetFrequency()
 {
@@ -528,85 +490,71 @@ float Sim::GetFrequency()
     return 0.0f;
 }
 
-
 void Sim::SetWorkspace(void* data_buffer, void* stack)
 {
     Internal::mWorkspace=data_buffer;
     Internal::mStackFrame=stack;
 }
 
-
 float Sim::GetFrameTimeElapsed()
 {
     return Internal::mSystem ? Internal::mFrameTime : 0.0f;
 }
-
 
 float Sim::GetTimeStep()
 {
     return Internal::mSystem ? Internal::mSystem->GetTimeStep() : 0.0f;
 }
 
-
 float Sim::GetSpeed()
 {
     return Internal::mSystem ? Internal::mSystem->GetSpeed() : 0.0f;
 }
-
 
 float Sim::GetTime()
 {
     return Internal::mTime;
 }
 
-
 Sim::eUserMode Sim::GetUserMode()
 {
     return Internal::mUserMode;
 }
 
-
 void Sim::Internal::CheckHeap()
 {
-    
-}
 
+}
 
 float Sim::GetProfile()
 {
     return Internal::mProfileTime;
 }
 
-
 int Sim::GetCallCount()
 {
     return Internal::mCallCount;
 }
-
 
 void Sim::RemoveTask(HSIMTASK hTask, ITaskable* handler)
 {
     Internal::mSystem->RemoveTask(hTask,handler);
 }
 
-
 void Sim::ModifyTask(HSIMTASK hTask, float rate)
 {
     Internal::mSystem->ModifyTask(hTask,rate);
 }
 
-
-void Sim::ProfileTask(HSIMTASK task , const char* name )
+void Sim::ProfileTask(HSIMTASK htask , const char* name )
 {
-    
-}
 
+}
 
 unsigned int Sim::GetTick()
 {
     return Internal::mTick;
 }
-
 
 void Sim::StartProfile()
 {
@@ -614,12 +562,10 @@ void Sim::StartProfile()
     Internal::mCallCount=0;
 }
 
-
 void Sim::Internal::Update()
 {
     mSystem->UpdateFrame();
 }
-
 
 Sim::IEntity* Sim::FindEntity(HSIMABLE hsimable)
 {
@@ -633,7 +579,6 @@ Sim::IEntity* Sim::FindEntity(HSIMABLE hsimable)
     return 0;
 }
 
-
 SimRandom& Sim::GetRandom()
 {
     static SimRandom r;
@@ -643,18 +588,15 @@ SimRandom& Sim::GetRandom()
 #include "../../Physics/behaviors/SimpleRigidBody.h"
 #include "../../Physics/behaviors/RigidBody.h"
 
-
 IRigidBody* SimCollisionMap::GetRB(int rbIndex) const
 {
     return RigidBody::Get(static_cast<unsigned int>(rbIndex));
 }
 
-
 IRigidBody* SimCollisionMap::GetSRB(int srbIndex) const
 {
     return SimpleRigidBody::Get(static_cast<unsigned int>(srbIndex));
 }
-
 
 IRigidBody* SimCollisionMap::GetOrderedBody(int index) const
 {
@@ -662,9 +604,7 @@ IRigidBody* SimCollisionMap::GetOrderedBody(int index) const
     return ordered<64?RigidBody::Get(ordered):SimpleRigidBody::Get(ordered-64);
 }
 
-
 void SimSystem::DoFetchInput(IInputPlayer* player) { player->FetchInput(); }
-
 
 void Sim::SetStream(const UMath::Vector3& location, bool blocking)
 {
@@ -692,8 +632,7 @@ void Sim::SetStream(const UMath::Vector3& location, bool blocking)
     }
 }
 
-extern "C" float rsqrt(float);
-
+extern "C" float rsqrt(float x);
 
 float SimSystem::DistanceToCamera(const UMath::Vector3& v) const
 {
@@ -708,13 +647,10 @@ float SimSystem::DistanceToCamera(const UMath::Vector3& v) const
     return dist1<currentSecond?dist1:static_cast<float>(currentSecond);
 }
 
-
 float Sim::DistanceToCamera(const UMath::Vector3& v)
 { return Internal::mSystem?Internal::mSystem->DistanceToCamera(v):0.0f; }
 
-
 void* SimSystem::operator new(std::size_t size) { return gFastMem.Alloc(static_cast<unsigned int>(size),0); }
-
 
 void SimSystem::operator delete(void* mem,std::size_t size) { if(mem)gFastMem.Free(mem,static_cast<unsigned int>(size),0); }
 
@@ -724,9 +660,6 @@ void SimSystem::operator delete(void* mem,std::size_t size) { if(mem)gFastMem.Fr
 #include "../../interfaces/simmodels/IModel.h"
 #include <algorithm>
 
-// PC 006F0EB0. Native task comparisons retain their order. The input-player
-// loop is the original standard for_each dependency, with its captured end;
-// the model loop re-reads the live end after every callback.
 bool SimSystem::OnTask(HSIMTASK htask,float dT)
 {
     if(htask==mSimStart) {
@@ -762,8 +695,6 @@ bool SimSystem::OnTask(HSIMTASK htask,float dT)
 #include "../../camera/CameraMover.hpp"
 extern eView eViews[24];
 
-// PC 006ECF20. A missing second mover copies the first camera vector;
-// a missing anchor only leaves its already-cleared target ID at zero.
 void SimSystem::FetchCameras()
 {
     mCameras[0]=UMath::Vector4::kZero;
@@ -794,7 +725,6 @@ void SimSystem::FetchCameras()
 #include "../../input/IFeedBack.h"
 #include "../../interfaces/simentities/IPlayer.h"
 
-// PC 006E8B20; original PauseInput callback and interface dispatch.
 void PauseFFB(IPlayer* player)
 {
     IFeedback* ffb=player->GetFFB();
@@ -808,8 +738,7 @@ void PauseFFB(IPlayer* player)
 #include <algorithm>
 struct _type_CollisionParticipant;
 struct _type_CollisionListener;
-// Original type015DC688. PC Node adds its supplied debug name and a DWORD
-// debug value; both vectors and the singleton have one shared native identity.
+
 namespace Sim { namespace Internal {
 class CDispatcher : public UTL::Collections::Singleton<CDispatcher>
 {
@@ -839,7 +768,7 @@ public:
     UTL::Std::vector<HSIMABLE, _type_CollisionParticipant> mParticpants;
     UTL::Std::vector<Node, _type_CollisionListener> mList;
     CDispatcher();
-    
+
     static void* operator new(std::size_t size) noexcept
     { return gFastMem.Alloc(static_cast<unsigned int>(size), 0); }
     static void operator delete(void* memory, std::size_t size) noexcept
@@ -852,7 +781,6 @@ public:
     void AddParticipant(HSIMABLE who);
 };
 
-// Native006FC330..006FC39D; singleton registration precedes both vector ctors.
 CDispatcher::CDispatcher()
 {
     mParticpants.reserve(160);
@@ -864,7 +792,6 @@ bool CDispatcher::FindListener(Collision::IListener* listener, HSIMABLE who) con
     return std::find_if(mList.begin(), mList.end(), Finder(who, listener)) != mList.end();
 }
 
-// Native006FBDA0..006FBE20. Equal participants retain their insertion order.
 void CDispatcher::AddListener(Collision::IListener* listener, HSIMABLE who, const char* debugName)
 {
     if (!FindListener(listener, who))
@@ -874,7 +801,6 @@ void CDispatcher::AddListener(Collision::IListener* listener, HSIMABLE who, cons
     }
 }
 
-// Native006F7FE0..006F8047; either zero finder field acts as a wildcard.
 void CDispatcher::RemoveListener(Collision::IListener* listener, HSIMABLE who)
 {
     UTL::Std::vector<Node, _type_CollisionListener>::iterator removed =
@@ -882,13 +808,11 @@ void CDispatcher::RemoveListener(Collision::IListener* listener, HSIMABLE who)
     mList.erase(removed, mList.end());
 }
 
-// Native inline006FBED1..006FBF0F.
 void CDispatcher::AddParticipant(HSIMABLE who)
 {
     mParticpants.insert(std::upper_bound(mParticpants.begin(), mParticpants.end(), who), who);
 }
 
-// Native006F8050..006F80F0 requires an existing participant; no absence guard.
 void CDispatcher::RemoveParticipant(HSIMABLE who)
 {
     mParticpants.erase(std::lower_bound(mParticpants.begin(), mParticpants.end(), who));
@@ -897,7 +821,6 @@ void CDispatcher::RemoveParticipant(HSIMABLE who)
     mList.erase(removed, mList.end());
 }
 
-// Native006F7F70..006F7FD6 rereads the list end after each listener callback.
 void CDispatcher::Respond(HSIMABLE who, const Collision::Info& info) const
 {
     UTL::Std::vector<Node, _type_CollisionListener>::const_iterator iter = std::lower_bound(mList.begin(), mList.end(), Node(who, 0, 0));
@@ -1031,13 +954,11 @@ bool Sim::IsCameraTarget(const UTL::COM::IUnknown* pUnk)
     return Internal::mSystem->IsCameraTarget(wuid);
 }
 
-// R26 complete native006F1150..006F1162. Original namespace name is provisional.
 void Sim::PcPauseInputForLoading()
 {
     if (Internal::mSystem)
         Internal::mSystem->PauseInput(true);
 }
-
 
 void (*PcForEachPlayer(ePlayerList list, void (*callback)(IPlayer*)))(IPlayer*)
 {
@@ -1048,7 +969,6 @@ void (*PcForEachPlayer(ePlayerList list, void (*callback)(IPlayer*)))(IPlayer*)
         callback(*iter);
     return callback;
 }
-
 
 void SimSystem::PauseInput(bool bPaused)
 {
@@ -1074,16 +994,14 @@ void SimSystem::PauseInput(bool bPaused)
         IPlayer* player=*iter;
         if (player&&player->PcIsLocalPlayer())
         {
-            IInput* input;
-            player->GetSimable()->PcQueryInterface(&input);
-            if (input)
-                input->ClearInput();
+            IInput* inputDevice;
+            player->GetSimable()->PcQueryInterface(&inputDevice);
+            if (inputDevice)
+                inputDevice->ClearInput();
         }
     }
 }
 
-
-// Native006F81C0..006F81FA keeps the same dispatcher for both callbacks.
 void Sim::Collision::Respond(const Info& cinfo)
 {
     Internal::CDispatcher* dispatcher = Internal::CDispatcher::Get();
@@ -1095,19 +1013,17 @@ void Sim::Collision::Respond(const Info& cinfo)
     }
 }
 
-// Native006FC3A0..006FC4A9, including the factory branch after006FC494.
-void Sim::Init(UCrc32 kernel, eUserMode mode)
+void Sim::Init(UCrc32 activity, eUserMode mode)
 {
     Internal::InitTimers();
     new Internal::CDispatcher;
     Internal::mUserMode = mode;
     GetRandom().Reset();
     Internal::mSystem = new SimSystem;
-    Internal::mSystem->Start(kernel);
+    Internal::mSystem->Start(activity);
     EventSequencer::Reset(Internal::mTime);
 }
 
-// Native006FABB0..006FAC03.
 void Sim::Shutdown()
 {
     if (Internal::mSystem)
@@ -1120,10 +1036,6 @@ void Sim::Shutdown()
     Internal::mTime = 0.0f;
 }
 
-// Native006F6EC0..006F6EEB. The alternate-stack platform callee006CB560
-// is exactly XOR EAX,EAX; RET in this PC image: it never invokes the callback.
-// Its unused result and empty call are folded here without inventing a stack
-// switch, callback execution or platform-function identity.
 void Sim::Update()
 {
     if (Internal::mSystem && !Internal::mStackFrame)

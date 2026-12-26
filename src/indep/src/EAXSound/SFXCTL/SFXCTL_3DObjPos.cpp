@@ -1,41 +1,38 @@
+#include "../../Identifiers/AudioValues.hpp"
+#include "../../Identifiers/EngineLimits.hpp"
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <cmath>
 #include "../EAXSound.hpp"
 #include "../../EAXSound/SndCamera.hpp"
 #include "../sfxctl/SFXCTL_3DObjPos.hpp"
 
-// PC TypeInfo 0x8ee790; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DObjPos::s_TypeInfo = {static_cast<int>(0x20090u), const_cast<char*>("SFXCTL_3DObjPos"), &SFXCTL::s_TypeInfo, &SFXCTL_3DObjPos::CreateObject};
-
+SndBase::TypeInfo SFXCTL_3DObjPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_OBJ_POS), const_cast<char*>("SFXCTL_3DObjPos"), &SFXCTL::s_TypeInfo, &SFXCTL_3DObjPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DObjPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DObjPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
 
-
-void SFXCTL_3DObjPos::AssignPositionVector(bVector3* vector)
+void SFXCTL_3DObjPos::AssignPositionVector(bVector3* pV3ObjPos)
 {
-    m_pV3ObjPos = vector;
+    m_pV3ObjPos = pV3ObjPos;
 }
 
-
-void SFXCTL_3DObjPos::AssignDirectionVector(const bVector3* vector)
+void SFXCTL_3DObjPos::AssignDirectionVector(const bVector3* pV3ObjDir)
 {
-    m_pV3ObjDir = const_cast<bVector3*>(vector);
+    m_pV3ObjDir = const_cast<bVector3*>(pV3ObjDir);
 }
 
-
-void SFXCTL_3DObjPos::AssignVelocityVector(const bVector3* vector)
+void SFXCTL_3DObjPos::AssignVelocityVector(const bVector3* pV3ObjVel)
 {
-    m_pV3ObjVel = const_cast<bVector3*>(vector);
+    m_pV3ObjVel = const_cast<bVector3*>(pV3ObjVel);
 }
-
 
 void SFXCTL_3DObjPos::Detach()
 {
@@ -43,24 +40,20 @@ void SFXCTL_3DObjPos::Detach()
     m_pV3ObjDir = 0;
 }
 
-
 void SFXCTL_3DObjPos::SetPlayerRef(int player)
 {
     m_PlayerRef = player;
 }
-
 
 void SFXCTL_3DObjPos::GenerateTwoPlayerMix()
 {
 
 }
 
-
-void SFXCTL_3DObjPos::GenerateTwoPlayerAzim(eTP3DPosInputs type )
+void SFXCTL_3DObjPos::GenerateTwoPlayerAzim(eTP3DPosInputs azimtype )
 {
 
 }
-
 
 SFXCTL_3DObjPos::SFXCTL_3DObjPos()
 {
@@ -74,7 +67,6 @@ SFXCTL_3DObjPos::SFXCTL_3DObjPos()
     m_fDistToRef[0][0]=m_fDistToRef[0][1]=0.0f;
     m_fDistToRef[1][0]=m_fDistToRef[1][1]=0.0f;
 }
-
 
 void SFXCTL_3DObjPos::UpdateParams(float t)
 {
@@ -94,9 +86,8 @@ void SFXCTL_3DObjPos::UpdateParams(float t)
 
 enum ePOSMIXTYPE { SINGLE_PLAYER=0, TPMIX_AVE_CAM=1, TPMIX_AVE_CAR=2, TPMIX_AVE_CAM_CAR=3 };
 #pragma bss_seg(push, ".bss$PCPM")
-ePOSMIXTYPE POSMIXTYPE; // Static storage zero initialization is SINGLE_PLAYER.
+ePOSMIXTYPE POSMIXTYPE;
 #pragma bss_seg(pop)
-
 
 void SFXCTL_3DObjPos::Generate3DParams(int nplayer)
 {
@@ -119,13 +110,11 @@ void SFXCTL_3DObjPos::Generate3DParams(int nplayer)
     GenerateSinglePlayerMix();
 }
 
-
 SndBase* SFXCTL_3DObjPos::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_3DObjPos;
 }
 
-// Original static fields; native zero-initialized storage at 912828/912130/912134/912138.
 #pragma bss_seg(push, ".bss")
 bVector2 SFXCTL_3DObjPos::m_v2ObjPosCopy;
 #pragma bss_seg(pop)
@@ -133,7 +122,6 @@ bVector2* SFXCTL_3DObjPos::m_pv2AzimRefDir = 0;
 bVector2* SFXCTL_3DObjPos::m_pv2AzimRefPos = 0;
 unsigned short SFXCTL_3DObjPos::m_CameraAngle = 0;
 
-// PC 004B5D70; R24 independent native audit in evidence.
 void SFXCTL_3DObjPos::SetCameraAngle()
 {
     bVector2 v2Pos;
@@ -141,19 +129,18 @@ void SFXCTL_3DObjPos::SetCameraAngle()
     v2Pos.y = static_cast<float>((m_v2ObjPosCopy.y) - m_pv2AzimRefPos->y);
     bVector2 v2NormPos(0.0f, 0.0f);
     bNormalize(&v2NormPos, &v2Pos);
-    m_CameraAngle = static_cast<unsigned short>(0x4000u - bASin(static_cast<float>(
+    m_CameraAngle = static_cast<unsigned short>(B_ANGLE_QUARTER_TURN_UINT - bASin(static_cast<float>(
         (v2NormPos.y) * m_pv2AzimRefDir->y +
         (v2NormPos.x) * m_pv2AzimRefDir->x)));
     if ((v2NormPos.x) * m_pv2AzimRefDir->y -
         (v2NormPos.y) * m_pv2AzimRefDir->x < 0.0f)
-        m_CameraAngle = static_cast<unsigned short>(0xFFFFu - m_CameraAngle);
+        m_CameraAngle = static_cast<unsigned short>(B_ANGLE_MAX_UINT - m_CameraAngle);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SFXCTL_3DObjPos::UpdateDoppler(int PlayerNum , float t )
 {
     const unsigned int nativeStates = g_ActiveCtlStates;
-    if ((nativeStates & 0x3bu) || (nativeStates & 0x34800u) || !m_pV3ObjVel) return;
+    if ((nativeStates & AUDIO_CONTROL_MASK_PAUSE_PRIMARY_UINT) || (nativeStates & AUDIO_CONTROL_MASK_PAUSE_SECONDARY_UINT) || !m_pV3ObjVel) return;
     __declspec(align(16)) bVector3 vel_to_car;
     __declspec(align(16)) bVector3 vel_to_cam;
     vel_to_car.x = m_pV3ObjVel->x - SndCamera::GetV3WorldCarVel(m_PlayerRef)->x;
@@ -183,15 +170,14 @@ void SFXCTL_3DObjPos::UpdateDoppler(int PlayerNum , float t )
         m_fdvelmag_cam[0] = nativeCamMagnitude * -1.0f;
     if ((m_fdvelmag_car[1] < 0.0f && m_fdvelmag_car[0] > 0.0f) ||
         (m_fdvelmag_car[1] > 0.0f && m_fdvelmag_car[0] < 0.0f))
-        GetOutputBlockPtr()[15] |= static_cast<int>(0x80000000u);
+        GetOutputBlockPtr()[15] |= static_cast<int>(MIXER_CAR_VELOCITY_SIGN_CHANGED);
     if ((m_fdvelmag_cam[1] < 0.0f && m_fdvelmag_cam[0] > 0.0f) ||
         (m_fdvelmag_cam[1] > 0.0f && m_fdvelmag_cam[0] < 0.0f))
-        GetOutputBlockPtr()[15] |= 0x40000000;
+        GetOutputBlockPtr()[15] |= MIXER_CAMERA_VELOCITY_SIGN_CHANGED;
     GetOutputBlockPtr()[13] = static_cast<int>(static_cast<long long>(static_cast<float>(m_fdvelmag_car[0]) * 100.0f));
     GetOutputBlockPtr()[14] = static_cast<int>(static_cast<long long>(static_cast<float>(m_fdvelmag_cam[0]) * 100.0f));
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma inline_depth(0)
 void SFXCTL_3DObjPos::GenerateSinglePlayerMix()
 {

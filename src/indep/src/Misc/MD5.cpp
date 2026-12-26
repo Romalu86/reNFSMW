@@ -1,7 +1,6 @@
 #include "../Misc/MD5.hpp"
 #include "../../bware/inc/bware.hpp"
 
-// PC 0065B6E0 | PS2 Update__3MD5PCvi
 void MD5::Update(const void* buffer, int length)
 {
     const unsigned char* input = static_cast<const unsigned char*>(buffer);
@@ -21,7 +20,6 @@ void MD5::Update(const void* buffer, int length)
     }
 }
 
-// PC 0065B760 | PS2 GetRaw__3MD5
 void* MD5::GetRaw()
 {
     if (!uCount) return 0;
@@ -29,7 +27,6 @@ void* MD5::GetRaw()
     return rawMD5;
 }
 
-// PC 0065B790 | PS2 GetString__3MD5
 const char* MD5::GetString()
 {
     if (!uCount) return 0;
@@ -37,7 +34,6 @@ const char* MD5::GetString()
     return reinterpret_cast<const char*>(strMD5);
 }
 
-// PC 00650410 | PS2 _Transform__3MD5
 void MD5::_Transform()
 {
     unsigned int uData[16];
@@ -52,7 +48,6 @@ void MD5::_Transform()
     }
     unsigned int a = uRegs[0], b = uRegs[1], c = uRegs[2], d = uRegs[3];
 
-    // PC round 1: all sixteen updates retain their decoded word/constant/rotation.
     a += (d ^ ((c ^ d) & b)) + uData[0] + 0xD76AA478u;
     a = (a << 7) | (a >> 25);
     a += b;
@@ -102,7 +97,6 @@ void MD5::_Transform()
     b = (b << 22) | (b >> 10);
     b += c;
 
-    // PC round 2: all sixteen updates retain their decoded word/constant/rotation.
     a += (c ^ ((b ^ c) & d)) + uData[1] + 0xF61E2562u;
     a = (a << 5) | (a >> 27);
     a += b;
@@ -152,7 +146,6 @@ void MD5::_Transform()
     b = (b << 20) | (b >> 12);
     b += c;
 
-    // PC round 3: all sixteen updates retain their decoded word/constant/rotation.
     a += (b ^ c ^ d) + uData[5] + 0xFFFA3942u;
     a = (a << 4) | (a >> 28);
     a += b;
@@ -202,7 +195,6 @@ void MD5::_Transform()
     b = (b << 23) | (b >> 9);
     b += c;
 
-    // PC round 4: all sixteen updates retain their decoded word/constant/rotation.
     a += (c ^ (b | ~d)) + uData[0] + 0xF4292244u;
     a = (a << 6) | (a >> 26);
     a += b;
@@ -257,7 +249,6 @@ void MD5::_Transform()
     uRegs[3] += d;
 }
 
-// PC 00650CB0 | PS2 _Final__3MD5
 void MD5::_Final()
 {
     static char hexChars[17] = "0123456789abcdef";

@@ -1,3 +1,4 @@
+#include "../../Identifiers/Events.hpp"
 #include "../../Main/EventSequencer.h"
 #include "../../Sim/Simulation.h"
 #include "../../../bware/inc/bware.hpp"
@@ -13,11 +14,10 @@ extern char* gCreationPoint;
 class IPlayer;
 namespace CARP { struct EventList; }
 
-// Original declaration record 0x0121D048.
 class EProcessStimulus : public Event
 {
 public:
-    // Original nested type record 0x0121D03C.
+
     struct StaticData : public Event::StaticData
     {
         UCrc32 fSystemName;
@@ -35,7 +35,6 @@ private:
     unsigned int fEventSeqSystem;
 };
 
-// PC 0x00623EE0; PS2 procedure 0x0121E020.
 #pragma optimize("w", on)
 EProcessStimulus::EProcessStimulus(UCrc32 pSystemName, UCrc32 pStimulus, UCrc32 pQueueMode, unsigned int pEventSeqEngine, unsigned int pEventSeqSystem)
     : Event(32),
@@ -48,18 +47,15 @@ EProcessStimulus::EProcessStimulus(UCrc32 pSystemName, UCrc32 pStimulus, UCrc32 
 }
 #pragma optimize("", on)
 
-// PC 0x00623F20; PS2 procedure 0x0121EB78.
 const char* EProcessStimulus::GetEventName() const
 {
     return "EProcessStimulus";
 }
 
-// PC 0x00623F30; PS2 procedure 0x0121F244.
-void EProcessStimulus_ResolveEvent_Callback(void* data , const UGroup* context )
+void EProcessStimulus_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062FD20; PS2 procedure 0x0121EBF0.
 void EProcessStimulus_MakeEvent_Callback(const void* staticData)
 {
     const EProcessStimulus::StaticData* data = static_cast<const EProcessStimulus::StaticData*>(staticData);
@@ -69,17 +65,15 @@ void EProcessStimulus_MakeEvent_Callback(const void* staticData)
         ::new (memory) EProcessStimulus(data->fSystemName, data->fStimulus, data->fQueueMode, gEventDynamicData.fEventSeqEngine, gEventDynamicData.fEventSeqSystem);
 }
 
-// PC 0x0062FD80; PS2 procedure 0x0121EE18.
-int EProcessStimulus_MakeEvent_LuaBinding(lua_State* L)
+int EProcessStimulus_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 3)
+    if (lua_gettop(luaState) == 3)
     {
-        new (static_cast<int>(sizeof(EProcessStimulus))) EProcessStimulus(UCrc32(lua_tostring(L, 1)), UCrc32(lua_tostring(L, 2)), UCrc32(lua_tostring(L, 3)), gEventDynamicData.fEventSeqEngine, gEventDynamicData.fEventSeqSystem);
+        new (static_cast<int>(sizeof(EProcessStimulus))) EProcessStimulus(UCrc32(lua_tostring(luaState, 1)), UCrc32(lua_tostring(luaState, 2)), UCrc32(lua_tostring(luaState, 3)), gEventDynamicData.fEventSeqEngine, gEventDynamicData.fEventSeqSystem);
     }
     return 0;
 }
 
-// R26 complete event executor; native 00646570..006466A9.
 EProcessStimulus::~EProcessStimulus()
 {
     EventSequencer::IEngine* iengine = EventSequencer::IEngine::FindInstance(reinterpret_cast<EventSequencer::HENGINE>(fEventSeqEngine));
@@ -90,11 +84,11 @@ EProcessStimulus::~EProcessStimulus()
         EventSequencer::QueueMode mode = EventSequencer::QUEUE_ALLOW;
         switch (fQueueMode.GetValue()) {
         case 0:
-        case 0x102ABF91u: mode = EventSequencer::QUEUE_ALLOW; break;
-        case 0x3C56741Du: mode = EventSequencer::QUEUE_FLUSH; break;
-        case 0x669EC6BCu: mode = EventSequencer::QUEUE_SHALLOW; break;
-        case 0x936F462Eu: mode = EventSequencer::QUEUE_ABORT; break;
-        case 0xCC7F660Au: mode = EventSequencer::QUEUE_DISABLE; break;
+        case EVENT_QUEUE_KEY_QUEUE_ALLOW: mode = EventSequencer::QUEUE_ALLOW; break;
+        case EVENT_QUEUE_KEY_QUEUE_FLUSH: mode = EventSequencer::QUEUE_FLUSH; break;
+        case EVENT_QUEUE_KEY_QUEUE_SHALLOW: mode = EventSequencer::QUEUE_SHALLOW; break;
+        case EVENT_QUEUE_KEY_QUEUE_ABORT: mode = EventSequencer::QUEUE_ABORT; break;
+        case EVENT_QUEUE_KEY_QUEUE_DISABLE: mode = EventSequencer::QUEUE_DISABLE; break;
         default: bBreak(); break;
         }
         const unsigned int systemKey = systemname.GetValue();

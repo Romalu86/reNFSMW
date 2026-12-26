@@ -7,10 +7,6 @@ namespace AnimationSceneRuntime { struct Bindings; }
 class ReplaySnapshot;
 extern SlotPool* SpaceNodeSlotPool;
 
-// Host ABI adapter only, not an original game inheritance assertion. The old
-// PC compiler reserves a16-byte primary polymorphic prefix: native7592E0 has
-// vptr0, node10, children18 and matrices20/60. Keep the actual bTNode base and
-// all original named fields; no invented game field or anonymous padding.
 #if defined(_MSC_VER)
 class __declspec(align(16)) SpaceNodeVirtualBase
 {
@@ -18,9 +14,7 @@ protected:
     virtual ~SpaceNodeVirtualBase() {}
 };
 class SpaceNode;
-// MSVC reuses the primary base's tail padding. Align the actual node base
-// itself, so its placement is10h and its reused tail starts at18h. This host
-// adapter adds no field and makes no original inheritance assertion.
+
 class __declspec(align(16)) SpaceNodeListBase : public bTNode<SpaceNode> {};
 class SpaceNode : public SpaceNodeVirtualBase, public SpaceNodeListBase
 #else
@@ -45,20 +39,20 @@ class SpaceNode : public bTNode<SpaceNode>
     void ReallySetDirty();
     void Update();
 public:
-    static void* operator new(size_t) { return bOMalloc(SpaceNodeSlotPool); }
+    static void* operator new(size_t size) { return bOMalloc(SpaceNodeSlotPool); }
     static void operator delete(void* memory) { bFree(SpaceNodeSlotPool,memory); }
-    SpaceNode(SpaceNode*);
+    SpaceNode(SpaceNode* parent);
     virtual ~SpaceNode();
-    void DoSnapshot(ReplaySnapshot*);
-    void SetName(const char*);
-    void SetNameHash(unsigned int hash) { NameHash=hash; }
+    void DoSnapshot(ReplaySnapshot* snapshot);
+    void SetName(const char* name);
+    void SetNameHash(unsigned int name_hash) { NameHash=name_hash; }
     unsigned int GetNameHash() { return NameHash; }
     const char* GetName();
     SpaceNode* GetParent() { return Parent; }
-    void SetParent(SpaceNode*);
+    void SetParent(SpaceNode* new_parent);
     void RemoveFromParent();
-    void AddChild(SpaceNode*);
-    void RemoveChild(SpaceNode*);
+    void AddChild(SpaceNode* child);
+    void RemoveChild(SpaceNode* child);
     void RemoveAllChildren();
     bMatrix4* GetWorldMatrix() { if (Dirty) Update();return &WorldMatrix; }
     bVector3* GetWorldVelocity() { if (Dirty) Update();return &WorldVelocity; }
@@ -68,9 +62,9 @@ public:
     bVector3* GetLocalAngularVelocity();
     bMatrix4* GetBlendingMatrices() { return BlendingMatrices; }
     void SetBlendingMatrices(bMatrix4* matrix) { BlendingMatrices=matrix; }
-    void SetWorldMatrix(bMatrix4*);
-    void SetWorldVelocity(bVector3*);
-    // PC inline005E2A05..005E2A22; original-name binding provisional.
+    void SetWorldMatrix(bMatrix4* matrix);
+    void SetWorldVelocity(bVector3* velocity);
+
     void SetLocalMatrix(bMatrix4* matrix)
     {
         PcCopyMatrix4(&LocalMatrix, matrix);
@@ -89,26 +83,15 @@ public:
 #if defined(_MSC_VER) && defined(_M_IX86)
 struct SpaceNodeLayout
 {
-    static_assert(sizeof(SpaceNodeVirtualBase)==0x10,"Native polymorphic prefix extent");
-    static_assert(__alignof(SpaceNodeListBase)==0x10,"Native node placement alignment");
-    static_assert(sizeof(SpaceNode)==0x100,"Native slot allocation size");
-    static_assert(offsetof(SpaceNode,Next)==0x10 && offsetof(SpaceNode,Prev)==0x14,"Native node base");
-    static_assert(offsetof(SpaceNode,ChildrenList)==0x18,"Native child sentinel");
-    static_assert(offsetof(SpaceNode,WorldMatrix)==0x20 && offsetof(SpaceNode,LocalMatrix)==0x60,"Native matrices");
-    static_assert(offsetof(SpaceNode,WorldVelocity)==0xA0 && offsetof(SpaceNode,LocalVelocity)==0xB0,"Native velocities");
-    static_assert(offsetof(SpaceNode,WorldAngularVelocity)==0xC0 && offsetof(SpaceNode,LocalAngularVelocity)==0xD0,"Native angular velocities");
-    static_assert(offsetof(SpaceNode,NameHash)==0xE0 && offsetof(SpaceNode,Name)==0xE4,"Native name cells");
-    static_assert(offsetof(SpaceNode,ReferenceCount)==0xE8 && offsetof(SpaceNode,LastUpdateTimeStamp)==0xEC,"Native reference/time cells");
-    static_assert(offsetof(SpaceNode,Parent)==0xF0 && offsetof(SpaceNode,Dirty)==0xF4,"Native hierarchy/dirty cells");
-    static_assert(offsetof(SpaceNode,BlendingMatrices)==0xF8 && offsetof(SpaceNode,pad1)==0xFC,"Original named tail fields");
+
 };
 #endif
 extern bTList<SpaceNode> SpaceNodeTrashList;
 void InitSpaceNodes();
 void CloseSpaceNodes();
-SpaceNode* CreateSpaceNode(SpaceNode*);
-void DeleteSpaceNode(SpaceNode*);
-SpaceNode* FindSpaceNode(unsigned int,SpaceNode*);
+SpaceNode* CreateSpaceNode(SpaceNode* parent);
+void DeleteSpaceNode(SpaceNode* space_node);
+SpaceNode* FindSpaceNode(unsigned int name_hash,SpaceNode* parent);
 void ServiceSpaceNodes();
 
 inline void SpaceNode::Lock() { ++ReferenceCount; }

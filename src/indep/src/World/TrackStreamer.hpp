@@ -14,7 +14,6 @@ enum eTrackStreamingFileType
     TRACK_STREAMING_FILE_REGION,
     NUM_TRACK_STREAMING_FILE_TYPES
 };
-// Original fields plus PC-only members whose provisional names are recorded in
 
 struct TrackStreamingSection
 {
@@ -25,7 +24,7 @@ struct TrackStreamingSection
     eStatus Status;
     eTrackStreamingFileType FileType;
     int FileOffset,Size;
-    int CompressedSize; // PC+1C; provisional name.
+    int CompressedSize;
     int PermSize,SectionPriority;
     bVector2 Centre;
     float Radius;
@@ -36,7 +35,7 @@ struct TrackStreamingSection
     void* pMemory;
     DiscBundleSection* pDiscBundle;
     int LoadedSize;
-    VisibleSectionBoundary* pBoundary; // PC+58; provisional member spelling.
+    VisibleSectionBoundary* pBoundary;
 };
 struct DiscBundleSectionMember
 {
@@ -66,7 +65,7 @@ struct StreamingPositionEntry
     float Elevation;
     bVector2 Velocity,Direction;
     bool PositionSet;
-    bool FollowingCar; // PC+1D; provisional name.
+    bool FollowingCar;
     short CurrentZone,PredictedZone;
     int PredictedZoneValidTime;
     bVector2 BeginLoadingPosition;
@@ -79,8 +78,7 @@ struct StreamingPositionEntry
     float AudioBlockingTime;
     bVector2 AudioBlockingPosition;
 };
-// Source-declared layout with typed PC extensions. Their source spelling is
-// provisional; bBitTable and the surrounding binary ABI still require verification.
+
 class TrackStreamer
 {
     friend class CWorldAnimEntity;
@@ -104,7 +102,7 @@ private:
     char StreamFilenames[2][64];
     bool SplitScreen;
 public:
-    bool PermFileLoading; // Native+B1; provisional members through+BC.
+    bool PermFileLoading;
 private:
     const char* PermFilename;
     bChunk* PermFileChunks;
@@ -114,9 +112,8 @@ private:
     float LoadingBacklog;
     bool CurrentZoneAllocatedButIncomplete,CurrentZoneOutOfMemory,CurrentZoneNonReplayLoad;
 public:
-    // This PC-only field's former private placement was unproved. The native
-    // race-loading caller reads it directly; original private fields stay private.
-    bool CurrentZoneFarLoad; // Native+193; provisional name.
+
+    bool CurrentZoneFarLoad;
 private:
     char CurrentZoneName[8];
     float StartLoadingTime;
@@ -153,46 +150,46 @@ public:
     void SetStreamingPosition(int index,const bVector3* position);
     void PredictStreamingPosition(int index,const bVector3* position,const bVector3* velocity,const bVector3* direction,bool valid);
     void UnloadEverything();
-    void ForceSectionToUnload(int section);
+    void ForceSectionToUnload(int section_number);
     void RefreshLoading();
     void SetLoadingCallback(void (*callback)(int),int parameter);
     void InitMemoryPool(int size);
     void CloseMemoryPool();
     int GetMemoryPoolSize();
     int CountUserAllocations(const char** filename);
-    void AddKeepSection(int section);
-    void RemoveKeepSection(int section);
+    void AddKeepSection(int section_number);
+    void RemoveKeepSection(int section_number);
     void BlockUntilLoadingComplete();
     void WaitForCurrentLoadingToComplete();
     void DisableZoneSwitching() { ZoneSwitchingDisabled = true; }
     void EnableZoneSwitching() { ZoneSwitchingDisabled = false; }
-    void SwitchZones(short* zones);
+    void SwitchZones(short* current_zones);
     void SetNonReplayLoad();
     bool IsLoadingInProgress();
-    // Original header line233; native004B1DFC tests LoadingPhase against0.
+
     bool IsLoadingInProgressNonRepeatable() { return LoadingPhase!=LOADING_IDLE; }
     bool AreAllSectionsActivated();
-    // Original header line237; native00709B36 and00713F28 load the float.
+
     float GetLoadingBacklog() { return LoadingBacklog; }
     char* GetCurrentZoneName();
-    // Original header line246; native0051737B tests pMemoryPoolMem.
+
     bool HasMemoryPool() { return pMemoryPoolMem!=0; }
-    bool MakeSpaceInPool(int size,bool force);
+    bool MakeSpaceInPool(int size,bool force_unloading);
     void MakeSpaceInPool(int size,void (*callback)(int),int parameter);
     void* AllocateUserMemory(int size,const char* debugName,int alignment);
-    void FreeUserMemory(void* memory);
-    bool IsUserMemory(void* memory);
+    void FreeUserMemory(void* mem);
+    bool IsUserMemory(void* mem);
     bool HasUserMemoryAllocations();
     int GetMemorySafetyMargin();
     bool IsCurrentZoneOutOfMemory();
-    TrackStreamingSection* FindSection(int section);
+    TrackStreamingSection* FindSection(int section_number);
     TrackStreamingSection* FindSectionByAddress(int address);
     int IsSectionVisible(int section);
-    int GetCombinedSectionNumber(int section);
+    int GetCombinedSectionNumber(int section_number);
 private:
-    void LoadDiscBundle(DiscBundleSection* section);
-    static void DiscBundleLoadedCallback(int manager,int section);
-    void DiscBundleLoadedCallback(DiscBundleSection* section);
+    void LoadDiscBundle(DiscBundleSection* disc_bundle);
+    static void DiscBundleLoadedCallback(int manager,int error_status);
+    void DiscBundleLoadedCallback(DiscBundleSection* disc_bundle);
     void LoadSection(TrackStreamingSection* section);
     void UnloadSection(TrackStreamingSection* section);
     bool WillUnloadBlock(TrackStreamingSection* section);
@@ -200,8 +197,8 @@ private:
     void UnactivateSection(TrackStreamingSection* section);
     bool NeedsGameStateActivation(TrackStreamingSection* section);
     void ClearCurrentZones();
-    void* AllocateMemory(TrackStreamingSection* section,int params);
-    int AllocateSectionMemory(int* memoryNeeded);
+    void* AllocateMemory(TrackStreamingSection* section,int allocation_params);
+    int AllocateSectionMemory(int* ptotal_needing_allocation);
     void FreeSectionMemory();
     void EmptyCaffeineLayers();
     static char* GetLoadingPhaseName(eLoadingPhase phase);
@@ -212,38 +209,37 @@ private:
     bool JettisonLeastImportantSection();
     void JettisonSection(TrackStreamingSection* section);
     void UnJettisonSections();
-    bool DetermineCurrentZones(short* zones);
-    short GetPredictedZone(StreamingPositionEntry* position);
+    bool DetermineCurrentZones(short* current_zones);
+    short GetPredictedZone(StreamingPositionEntry* position_entry);
     void DetermineStreamingSections();
     void RemoveCurrentStreamingSections();
     void AddCurrentStreamingSections(short* sections,int count,int priority);
-    int DoHoleFilling(int size);
-    int BuildHoleMovements(HoleMovement* movements,int size,int alignment,int count,int* result);
+    int DoHoleFilling(int largest_free);
+    int BuildHoleMovements(HoleMovement* hole_movements,int max_movements,int filler_method,int largest_free,int* pamount_moved);
     bool HandleMemoryAllocation();
     void HandleLoading();
-    int GetLoadingPriority(TrackStreamingSection* section,StreamingPositionEntry* position,bool priority);
+    int GetLoadingPriority(TrackStreamingSection* section,StreamingPositionEntry* position_entry,bool calculating_jettison);
     void AssignLoadingPriority();
     void CalculateLoadingBacklog();
     void StartLoadingSections();
     void FinishedLoading();
-    void PlotLoadingMarker(StreamingPositionEntry* position);
-    float GetTimeToSection(TrackStreamingSection* section,StreamingPositionEntry* position);
-    float GetTimeToClosestSection(TrackStreamingSection** section);
+    void PlotLoadingMarker(StreamingPositionEntry* position_entry);
+    float GetTimeToSection(TrackStreamingSection* section,StreamingPositionEntry* position_entry);
+    float GetTimeToClosestSection(TrackStreamingSection** pclosest_section);
     void CheckLoadingBar();
 public:
-    bool PcCheckLoadingBar(); // Complete PC bool-return boundary; original void method retained.
+    bool PcCheckLoadingBar();
 private:
     void PcOnPermanentFileLoaded();
     void HandleZoneSwitching();
     void HandleSectionActivation();
-    int GetSectionToActivate(int priority);
+    int GetSectionToActivate(int activation_delay);
     void ReadyToMakeSpaceInPool();
     static void ReadyToMakeSpaceInPoolBridge(int manager);
-    static void SectionLoadedCallback(int manager,int section);
+    static void SectionLoadedCallback(int manager,int error_status);
     void SectionLoadedCallback(TrackStreamingSection* section);
 };
 extern TrackStreamer TheTrackStreamer;
-
 
 inline void TrackStreamer::ReadyToMakeSpaceInPoolBridge(int param)
 {

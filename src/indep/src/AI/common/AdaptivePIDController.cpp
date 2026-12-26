@@ -2,7 +2,6 @@
 #include "../../misc/Timer.hpp"
 #include <cmath>
 
-
 AdaptivePIDControllerBase::AdaptivePIDControllerBase(eAdaptationRule adaptation_rule, float coefficient_derivative_window)
     : ModelErrorDerivative(coefficient_derivative_window, 45.0f)
 {
@@ -22,13 +21,11 @@ AdaptivePIDControllerBase::AdaptivePIDControllerBase(eAdaptationRule adaptation_
     ModelError = 0.0f;
 }
 
-
 AdaptivePIDControllerBase::~AdaptivePIDControllerBase()
 {
     for (int i = 0; i < NUM_PID_TERMS; ++i)
         delete pCoefficientDerivative[i];
 }
-
 
 AdaptivePIDControllerSimple::AdaptivePIDControllerSimple(eAdaptationRule adaptation_rule, float coefficient_derivative_window, int integral_history, int derivative_history)
     : AdaptivePIDControllerBase(adaptation_rule, coefficient_derivative_window),
@@ -36,8 +33,6 @@ AdaptivePIDControllerSimple::AdaptivePIDControllerSimple(eAdaptationRule adaptat
 {
 
 }
-
-
 
 float AdaptivePIDControllerSimple::GetTerm(ePIDTerm term)
 {
@@ -50,7 +45,6 @@ float AdaptivePIDControllerSimple::GetTerm(ePIDTerm term)
     return term_value;
 }
 
-
 float AdaptivePIDControllerBase::GetOutput()
 {
     float pCoefficient = GetCoefficient(eP_TERM);
@@ -61,7 +55,6 @@ float AdaptivePIDControllerBase::GetOutput()
     float dTerm = GetClampedTerm(eD_TERM);
     return (dTerm * dCoefficient + iTerm * iCoefficient) + pTerm * pCoefficient;
 }
-
 
 float AdaptivePIDControllerBase::GetSensitivityDerivative(float coefficient_derivative)
 {
@@ -78,14 +71,12 @@ float AdaptivePIDControllerBase::GetSensitivityDerivative(float coefficient_deri
     return 0.0f;
 }
 
-
 float AdaptivePIDControllerBase::Sign(float v)
 {
     if (v == 0.0f)
         return 0.0f;
     return v > 0.0f ? 1.0f : -1.0f;
 }
-
 
 float AdaptivePIDControllerBase::GetNewCoefficientDerivative(ePIDTerm term, float model_error, float desired_process_value)
 {
@@ -110,7 +101,6 @@ float AdaptivePIDControllerBase::GetNewCoefficientDerivative(ePIDTerm term, floa
         return 0.0f;
     }
 }
-
 
 #pragma inline_depth(0)
 void AdaptivePIDControllerBase::UpdateBase(float model_error, float timestep, float desired_process_value)
@@ -138,7 +128,6 @@ void AdaptivePIDControllerBase::UpdateBase(float model_error, float timestep, fl
 }
 #pragma inline_depth()
 
-
 void AdaptivePIDControllerSimple::Update(float desired_process_value, float actual_process_value, float model_behaviour_value, float timestep, eRecordingInstruction recording_instruction)
 {
     float error = actual_process_value - desired_process_value;
@@ -149,7 +138,6 @@ void AdaptivePIDControllerSimple::Update(float desired_process_value, float actu
     PIDController.Record(error, timestep, zeroDerivative, zeroIntegral);
     UpdateBase(PIDController.GetErrorDerivative() - model_behaviour_value, timestep, desired_process_value);
 }
-
 
 void AdaptivePIDControllerComplicated::Update(float model_behaviour_value, float actual_behaviour_value, float timestep, float desired_process_value)
 {

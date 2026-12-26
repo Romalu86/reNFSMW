@@ -54,8 +54,6 @@ void ESpawnSmackable_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(ESpawnSmackable))) ESpawnSmackable(data->fPosition, data->fScenery, data->fOrientation, data->fVirginSpawn, gEventDynamicData.fTrigger, gEventDynamicData.fhSimable);
 }
 
-
-
 #pragma optimize("w", on)
 ESpawnSmackable::ESpawnSmackable(UMath::Vector3 pPosition, HMODEL__* pScenery, UMath::Vector4 pOrientation, bool pVirginSpawn, WTrigger* pTrigger, unsigned int phSimable)
     : Event(64), fPosition(pPosition), fScenery(pScenery), fOrientation(pOrientation), fVirginSpawn(pVirginSpawn), fTrigger(pTrigger), fhSimable(phSimable)

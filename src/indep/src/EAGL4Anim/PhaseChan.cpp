@@ -41,7 +41,7 @@ bool FnPhaseChan::GetLength(float& timeLength) const
     timeLength=static_cast<float>(static_cast<const PhaseChan*>(mpAnim)->mNumFrames);
     return true;
 }
-void FnPhaseChan::Eval(float,float currTime,float* phaseValue)
+void FnPhaseChan::Eval(float previousTime,float currTime,float* phaseValue)
 {
     const PhaseChan* a=static_cast<const PhaseChan*>(mpAnim);
     const int l=static_cast<int>(a->mNumFrames)-1;

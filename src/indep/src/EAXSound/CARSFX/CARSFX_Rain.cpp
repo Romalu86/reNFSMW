@@ -1,3 +1,5 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include "../../world/Rain.hpp"
 #include "../eaxcar.hpp"
 #include "../EAXSound.hpp"
@@ -8,49 +10,41 @@ bool IsWorldDataStreaming(unsigned int handle);
 #include "../sfxctl/SFXCTL_Tunnel.hpp"
 #include "../carsfx/CARSFX_Rain.hpp"
 
-// PC TypeInfo 0x8efb7c; all four original fields traced.
-SndBase::TypeInfo CARSFX_Rain::s_TypeInfo = {static_cast<int>(0x200b0u), const_cast<char*>("CARSFX_Rain"), &SndBase::s_TypeInfo, &CARSFX_Rain::CreateObject};
+SndBase::TypeInfo CARSFX_Rain::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_RAIN), const_cast<char*>("CARSFX_Rain"), &SndBase::s_TypeInfo, &CARSFX_Rain::CreateObject};
 #pragma data_seg()
-
 
 SndBase::TypeInfo* CARSFX_Rain::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_Rain::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_Rain::GetController(int index)
 {
     return index == 0 ? 6 : -1;
 }
 
-
 void CARSFX_Rain::InitSFX()
 {
     SndBase::InitSFX();
 }
-
 
 void CARSFX_Rain::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
 
-
-void CARSFX_Rain::AttachController(SFXCTL* control)
+void CARSFX_Rain::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 6: m_pTunnelCtl = static_cast<SFXCTL_Tunnel*>(control); break;
+    case 6: m_pTunnelCtl = static_cast<SFXCTL_Tunnel*>(psfxctl); break;
     }
 }
-
 
 void CARSFX_Rain::Destroy()
 {
@@ -59,13 +53,11 @@ void CARSFX_Rain::Destroy()
     bFadingOut = false;
 }
 
-
 void CARSFX_Rain::UpdateMixerOutputs()
 {
-    if (m_pCsisRain && !bFadingOut) SetDMIX_Input(2, 0x7fff);
+    if (m_pCsisRain && !bFadingOut) SetDMIX_Input(2, AUDIO_Q15_FULL_LEVEL);
     else SetDMIX_Input(2, 0);
 }
-
 
 CARSFX_Rain::CARSFX_Rain()
 {
@@ -77,23 +69,20 @@ CARSFX_Rain::CARSFX_Rain()
     m_pTunnelCtl = 0;
 }
 
-
 CARSFX_Rain::~CARSFX_Rain()
 {
     Destroy();
 }
-
 
 void CARSFX_Rain::QueueWeatherStream()
 {
     if (m_bWeatherStreamQueued==true) return;
     if (Speech::Manager::GetSpeechModule(NISSFX_MODULE)->DonePlaying()!=true) return;
     UCrc32 port("MomentStrm");
-    const unsigned int moment=m_fWeatherIntensity<0.5 ? 0x016C4FA1u : 0xD2C5E045u;
+    const unsigned int moment=m_fWeatherIntensity<0.5 ? AUDIO_MOMENT_KEY_LIGHT_RAIN : AUDIO_MOMENT_KEY_HEAVY_RAIN;
     MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,moment).Send(port);
     m_bWeatherStreamQueued=true;
 }
-
 
 void CARSFX_Rain::Play()
 {
@@ -105,7 +94,6 @@ void CARSFX_Rain::Play()
     bFadingOut=false;
 }
 
-
 void CARSFX_Rain::Stop()
 {
     if (m_pCsisRain) {
@@ -115,7 +103,6 @@ void CARSFX_Rain::Stop()
         m_pCsisRain->CommitMemberData();
     }
 }
-
 
 void CARSFX_Rain::UpdateParams(float t)
 {
@@ -145,7 +132,6 @@ void CARSFX_Rain::UpdateParams(float t)
     }
 }
 
-
 void CARSFX_Rain::ProcessUpdate()
 {
     if (m_pCsisRain) {
@@ -160,7 +146,6 @@ void CARSFX_Rain::ProcessUpdate()
         m_pCsisRain->CommitMemberData();
     }
 }
-
 
 SndBase* CARSFX_Rain::CreateObject(unsigned int allocator)
 {

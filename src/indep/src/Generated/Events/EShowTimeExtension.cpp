@@ -21,11 +21,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x0122E220.
 class EShowTimeExtension : public Event
 {
 public:
-    // Original nested type record 0x0122E214.
+
     struct StaticData : public Event::StaticData
     {
         IPlayer* fPlayer;
@@ -39,7 +38,6 @@ private:
     float fTimeToShow;
 };
 
-// PC 0x006252D0; PS2 procedure 0x0122E250.
 #pragma optimize("w", on)
 EShowTimeExtension::EShowTimeExtension(IPlayer* pPlayer, float pTimeToShow)
     : Event(16),
@@ -49,14 +47,11 @@ EShowTimeExtension::EShowTimeExtension(IPlayer* pPlayer, float pTimeToShow)
 }
 #pragma optimize("", on)
 
-// PC 0x006252F0; PS2 procedure 0x0122E4D8.
 const char* EShowTimeExtension::GetEventName() const
 {
     return "EShowTimeExtension";
 }
 
-
-// PC 0x006316D0; PS2 procedure 0x0122E550.
 void EShowTimeExtension_MakeEvent_Callback(const void* staticData)
 {
     const EShowTimeExtension::StaticData* data = static_cast<const EShowTimeExtension::StaticData*>(staticData);
@@ -66,10 +61,9 @@ void EShowTimeExtension_MakeEvent_Callback(const void* staticData)
         ::new (memory) EShowTimeExtension(data->fPlayer, data->fTimeToShow);
 }
 
-// PC 0x00631710; PS2 procedure 0x0122E5C8.
-int EShowTimeExtension_MakeEvent_LuaBinding(lua_State* L)
+int EShowTimeExtension_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 2)
+    if (lua_gettop(luaState) == 2)
     {
         struct Number
         {
@@ -77,19 +71,17 @@ int EShowTimeExtension_MakeEvent_LuaBinding(lua_State* L)
             explicit Number(lua_Number number) : value(number) {}
             operator float() const { return static_cast<float>(value); }
         };
-        new (gCreationPoint) EShowTimeExtension(reinterpret_cast<IPlayer*>(const_cast<char*>(lua_tostring(L, 1))), Number(lua_tonumber(L, 2)));
+        new (gCreationPoint) EShowTimeExtension(reinterpret_cast<IPlayer*>(const_cast<char*>(lua_tostring(luaState, 1))), Number(lua_tonumber(luaState, 2)));
     }
     return 0;
 }
 
-// PC 0x00625300; PS2 procedure 0x0122E664.
 void EShowTimeExtension_ResolveEvent_Callback(void* staticData, const UGroup* context)
 {
     EShowTimeExtension::StaticData* data = static_cast<EShowTimeExtension::StaticData*>(staticData);
     new (&data->fPlayer) CARP::TagReference(context);
 }
 
-// R26 complete event executor; native 00631660..006316C9.
 EShowTimeExtension::~EShowTimeExtension()
 {
     ITimeExtension* extension;

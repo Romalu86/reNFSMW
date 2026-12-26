@@ -1,8 +1,7 @@
 #pragma once
 class CWorldAnimEntityTree;
 #if defined(_MSC_VER)
-// Host base construction only. Complete native GenericNIS constructor44B9C0
-// stores its final vptr and has no observable base-construction effect.
+
 class __declspec(novtable) IControlScenario {
 #else
 class IControlScenario {
@@ -10,7 +9,7 @@ class IControlScenario {
 public:
     virtual ~IControlScenario() {}
     IControlScenario() {}
-    virtual void HandleEventMessage(CWorldAnimEntityTree*,unsigned int,void*) = 0;
+    virtual void HandleEventMessage(CWorldAnimEntityTree* entity_tree,unsigned int wa_msg,void* data) = 0;
 };
-void InitAnimControlScenarios(IControlScenario**);
-void CleanControlScenarios(IControlScenario**);
+void InitAnimControlScenarios(IControlScenario** arr_ptrs);
+void CleanControlScenarios(IControlScenario** arr_ptrs);

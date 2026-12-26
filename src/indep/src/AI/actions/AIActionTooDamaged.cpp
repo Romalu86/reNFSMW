@@ -9,16 +9,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionTooDamaged : public AIAction, public Debugable {
   public:
     AIActionTooDamaged(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
 
     bool IsFinished();
@@ -35,24 +32,20 @@ class AIActionTooDamaged : public AIAction, public Debugable {
     IInput *mIInput;
 };
 
-
 bool AIActionTooDamaged::IsFinished()
 {
     return false;
 }
-
 
 void AIActionTooDamaged::FinishAction(float dT )
 {
 
 }
 
-
 AIAction* AIActionTooDamaged::Construct(AIActionParams* params)
 {
     return new AIActionTooDamaged(params, 1.0f);
 }
-
 
 bool AIActionTooDamaged::CanBeAttempted(float dT )
 {
@@ -60,7 +53,6 @@ bool AIActionTooDamaged::CanBeAttempted(float dT )
     if (!mIInput) return false;
     return mIVehicle->IsDestroyed();
 }
-
 
 void AIActionTooDamaged::Update(float dT )
 {
@@ -73,13 +65,11 @@ void AIActionTooDamaged::Update(float dT )
         mIInput->SetControlBrake(0.25f);
 }
 
-
 void AIActionTooDamaged::OnDebugDraw()
 {
 
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionTooDamaged(UCrc32("AIActionTooDamaged"), AIActionTooDamaged::Construct);
 
 #include "../../interfaces/simables/ISimable.h"

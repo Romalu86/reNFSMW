@@ -3,7 +3,6 @@
 #include "../../ecstasy/eMath.hpp"
 #include "../../../../pc/src/ecstasy/eViewPlat.hpp"
 
-// PC 0046B980 | PS2 FindBestAngleGoal__20SelectCarCameraMoverff
 float SelectCarCameraMover::FindBestAngleGoal(float start,float goal)
 {
     float distance=std::fabs(start-goal);
@@ -16,7 +15,6 @@ float SelectCarCameraMover::FindBestAngleGoal(float start,float goal)
     return goal;
 }
 
-// PC 0046B920 | PS2 SetCurrentOrientation__20SelectCarCameraMoverR8bVector3ffT1
 void SelectCarCameraMover::SetCurrentOrientation(bVector3& orbit,float roll,float fov,bVector3& lookAt)
 {
     CurrentCameraData.OrbitVAngle = orbit.x;
@@ -32,7 +30,6 @@ void SelectCarCameraMover::SetCurrentOrientation(bVector3& orbit,float roll,floa
     CurrentCameraData.LookAt.z = z;
 }
 
-// PC 00476E70 | PS2 SetVRotateSpeed__20SelectCarCameraMoverf
 void SelectCarCameraMover::SetVRotateSpeed(float f)
 {
     if (ControlMode==0) return;
@@ -53,7 +50,6 @@ void SelectCarCameraMover::SetVRotateSpeed(float f)
     OrbitVSpeed=f;
 }
 
-// PC 00476F30 | PS2 SetHRotateSpeed__20SelectCarCameraMoverf
 void SelectCarCameraMover::SetHRotateSpeed(float f)
 {
     if (ControlMode==0) return;
@@ -74,7 +70,6 @@ void SelectCarCameraMover::SetHRotateSpeed(float f)
     OrbitHSpeed=f;
 }
 
-// PC 00476FF0 | PS2 SetZoomSpeed__20SelectCarCameraMoverf
 void SelectCarCameraMover::SetZoomSpeed(float f)
 {
     if (ControlMode==0) return;
@@ -95,7 +90,6 @@ void SelectCarCameraMover::SetZoomSpeed(float f)
     RadiusSpeed=f;
 }
 
-// PC 004770B0 | PS2 SetDesiredOrientation__20SelectCarCameraMoverR8bVector3ffT1ffi
 void SelectCarCameraMover::SetDesiredOrientation(bVector3& orbit,float roll,float fov,bVector3& lookAt,float animSpeed,float damping,int periods)
 {
     ControlMode=0;
@@ -126,7 +120,6 @@ void SelectCarCameraMover::SetDesiredOrientation(bVector3& orbit,float roll,floa
     TotalAnimationTime=animSpeed;
 }
 
-
 SelectCarCameraMover::SelectCarCameraMover(int view_id) : CameraMover(view_id,CM_SELECT_CAR)
 {
     ControlMode=1;
@@ -150,34 +143,33 @@ SelectCarCameraMover::SelectCarCameraMover(int view_id) : CameraMover(view_id,CM
     Periods=2;
 }
 
-
 SelectCarCameraMover::~SelectCarCameraMover() {}
 
 extern bool AllowUnrestrictedCarCamera;
 
 #pragma inline_depth(0)
-void SelectCarCameraMover::CreateCameraMatrix(bMatrix4* matrix,SelectCarCameraData* data)
+void SelectCarCameraMover::CreateCameraMatrix(bMatrix4* camera_matrix,SelectCarCameraData* camera_data)
 {
-    (*matrix).v0.x=1.0f;(*matrix).v0.y=0.0f;(*matrix).v0.z=0.0f;(*matrix).v0.w=0.0f;
-    (*matrix).v1.x=0.0f;(*matrix).v1.y=1.0f;(*matrix).v1.z=0.0f;(*matrix).v1.w=0.0f;
-    (*matrix).v2.x=0.0f;(*matrix).v2.y=0.0f;(*matrix).v2.z=1.0f;(*matrix).v2.w=0.0f;
-    (*matrix).v3.x=0.0f;(*matrix).v3.y=0.0f;(*matrix).v3.z=0.0f;(*matrix).v3.w=1.0f;
+    (*camera_matrix).v0.x=1.0f;(*camera_matrix).v0.y=0.0f;(*camera_matrix).v0.z=0.0f;(*camera_matrix).v0.w=0.0f;
+    (*camera_matrix).v1.x=0.0f;(*camera_matrix).v1.y=1.0f;(*camera_matrix).v1.z=0.0f;(*camera_matrix).v1.w=0.0f;
+    (*camera_matrix).v2.x=0.0f;(*camera_matrix).v2.y=0.0f;(*camera_matrix).v2.z=1.0f;(*camera_matrix).v2.w=0.0f;
+    (*camera_matrix).v3.x=0.0f;(*camera_matrix).v3.y=0.0f;(*camera_matrix).v3.z=0.0f;(*camera_matrix).v3.w=1.0f;
     const unsigned short horizontal=static_cast<unsigned short>(static_cast<int>(
-        static_cast<float>(data->OrbitHAngle)*65536.0f)/360);
+        static_cast<float>(camera_data->OrbitHAngle)*65536.0f)/360);
     const unsigned short vertical=static_cast<unsigned short>(static_cast<int>(
-        static_cast<float>(data->OrbitVAngle)*65536.0f)/360);
-    eRotateZ(matrix,matrix,horizontal);
-    eRotateX(matrix,matrix,vertical);
-    bVector3 offset(0.0f, 0.0f, data->Radius, 0.0f);
-    eTranslate(matrix,matrix,&offset);
+        static_cast<float>(camera_data->OrbitVAngle)*65536.0f)/360);
+    eRotateZ(camera_matrix,camera_matrix,horizontal);
+    eRotateX(camera_matrix,camera_matrix,vertical);
+    bVector3 offset(0.0f, 0.0f, camera_data->Radius, 0.0f);
+    eTranslate(camera_matrix,camera_matrix,&offset);
     bMatrix4 inverse;
-    eInvertTransformationMatrix(&inverse,matrix);
+    eInvertTransformationMatrix(&inverse,camera_matrix);
     bVector3 eye(inverse.v3.x, inverse.v3.y, inverse.v3.z, 0.0f);
     bVector3 up;
     const unsigned short bank=static_cast<unsigned short>(static_cast<int>(
-        static_cast<float>(data->RollAngle)*65536.0f)/360);
-    ComputeBankedUpVector(&up,&eye,&data->LookAt,bank);
-    BuildGraphicsLookAtMatrix(matrix,&eye,&data->LookAt,&up);
+        static_cast<float>(camera_data->RollAngle)*65536.0f)/360);
+    ComputeBankedUpVector(&up,&eye,&camera_data->LookAt,bank);
+    BuildGraphicsLookAtMatrix(camera_matrix,&eye,&camera_data->LookAt,&up);
 }
 #pragma inline_depth()
 

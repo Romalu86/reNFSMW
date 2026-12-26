@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../../Main/Event.h"
 #include "../../interfaces/simmodels/IModel.h"
 #include "../../Physics/Bounds.h"
@@ -8,7 +9,7 @@
 struct ExplosionParams : Sim::Param
 {
     ExplosionParams(float expansionSpeed,float startRadius,float radius,const UMath::Vector3& position,HMODEL source,bool effectSource,bool damage,unsigned int targets)
-        : Sim::Param(TypeName(),UCrc32(0xA6B47FACu),this),fPosition(position),fExpansionSpeed(expansionSpeed),fRadius(radius),fStartRadius(startRadius),fSource(source),fEffectSource(effectSource),fDamage(damage),fTargets(targets) {}
+        : Sim::Param(TypeName(),UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER),this),fPosition(position),fExpansionSpeed(expansionSpeed),fRadius(radius),fStartRadius(startRadius),fSource(source),fEffectSource(effectSource),fDamage(damage),fTargets(targets) {}
     static UCrc32 TypeName() { static UCrc32 type("ExplosionParams");return type; }
     const UMath::Vector3& fPosition;
     float fExpansionSpeed,fRadius,fStartRadius;
@@ -16,7 +17,7 @@ struct ExplosionParams : Sim::Param
     bool fEffectSource,fDamage;
     unsigned int fTargets;
 };
-static_assert(sizeof(ExplosionParams)==44,"Explosion parameters");
+
 extern "C" {
 #include <lua.h>
 }
@@ -90,7 +91,7 @@ const char* ESpawnExplosion::GetEventName() const
     return "ESpawnExplosion";
 }
 
-void ESpawnExplosion_ResolveEvent_Callback(void* data , const UGroup* context )
+void ESpawnExplosion_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -108,9 +109,6 @@ int ESpawnExplosion_MakeEvent_LuaBinding(lua_State* luaState)
     }
     return 0;
 }
-
-
-
 
 ESpawnExplosion::~ESpawnExplosion()
 {

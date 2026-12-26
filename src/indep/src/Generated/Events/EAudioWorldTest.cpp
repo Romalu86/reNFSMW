@@ -22,8 +22,6 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Original class declaration shared through Main/Event.h.
-
 #pragma optimize("w", on)
 EAudioWorldTest::EAudioWorldTest()
     : Event(16)
@@ -43,8 +41,6 @@ void EAudioWorldTest_MakeEvent_Callback(const void* staticData )
     if (memory)
         ::new (memory) EAudioWorldTest();
 }
-
-
 
 EAudioWorldTest::~EAudioWorldTest()
 {

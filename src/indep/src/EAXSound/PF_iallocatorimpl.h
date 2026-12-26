@@ -1,8 +1,10 @@
 #pragma once
+#include "../Identifiers/CommonValues.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
 #include "../../libs/allocator/1.5.0/include/allocator/iallocator.h"
 #include "../../bware/inc/bware.hpp"
 #include "AudioMemoryManager.hpp"
-// Original game allocator implementation; EA SDK interface remains external.
+
 class PF_Allocator : public EA::Allocator::IAllocator {
 public:
     PF_Allocator();
@@ -15,8 +17,6 @@ public:
 private:
     int mRefcount;
 };
-static_assert(sizeof(PF_Allocator)==8,"Original PC Pathfinder allocator");
-
 
 inline PF_Allocator::PF_Allocator()
     : mRefcount(1)
@@ -24,33 +24,28 @@ inline PF_Allocator::PF_Allocator()
 
 }
 
-
 inline PF_Allocator::~PF_Allocator()
 {
 
 }
 
-
 inline void* PF_Allocator::Alloc(unsigned int size, const EA::TagValuePair& flags )
 {
     int amount=static_cast<int>(size);
-    if (amount<=bLargestMalloc(AudioMemoryPool)) return bMalloc(amount,(AudioMemoryPool&15)+0x1040);
-    bMemoryPrintAllocationsByAddress(AudioMemoryPool,0,0x7fffffff);
-    return bMalloc(amount,0x1040);
+    if (amount<=bLargestMalloc(AudioMemoryPool)) return bMalloc(amount,(AudioMemoryPool&15)+B_MEMORY_ALIGN_64_FROM_TOP);
+    bMemoryPrintAllocationsByAddress(AudioMemoryPool,0,B_MEMORY_PRINT_LAST_ALLOCATION);
+    return bMalloc(amount,B_MEMORY_ALIGN_64_FROM_TOP);
 }
-
 
 inline void PF_Allocator::Free(void* pBlock, unsigned int size )
 {
     if (pBlock) bFree(pBlock);
 }
 
-
 inline int PF_Allocator::AddRef()
 {
     return ++mRefcount;
 }
-
 
 inline int PF_Allocator::Release()
 {

@@ -1,3 +1,6 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 #include "../ecstasy/Texture.hpp"
 #include "Scenery.hpp"
@@ -12,31 +15,30 @@
 #include <cstdint>
 #include <cstring>
 
-// Original SkyRender.cpp enum/data names. PC sky layers and replacement entries.
 #pragma bss_seg(push, ".bss$7BF")
-eModel SkydomeModel; // PC00986F50
+eModel SkydomeModel;
 #pragma bss_seg(pop)
-bMatrix4 SkydomeLocalWorld; // Original global0184DBAC; PC00987F10.
+bMatrix4 SkydomeLocalWorld;
 #pragma bss_seg(".bss$575")
-bool skyModelLoaded; //00982BCC; same actual flag read by StuffSkyLayer
+bool skyModelLoaded;
 #pragma bss_seg()
-float skyViewScale=1.0f; //008F935C
+float skyViewScale=1.0f;
 #pragma data_seg(push, ".data$906")
-int DrawSky=1; //008F9360
+int DrawSky=1;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$907")
-int drawSkyInEnvironmentViews=1; //008F9364
+int drawSkyInEnvironmentViews=1;
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$7BG")
-unsigned short skyRotationAngle; //00988574
+unsigned short skyRotationAngle;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$908")
-float skyModulation[4]={1,1,1,1}; //008FADF0..008FADFC
+float skyModulation[4]={1,1,1,1};
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$909")
-float skyBrightness=2.0f; //008FADE0
+float skyBrightness=2.0f;
 #pragma data_seg(pop)
-// Original skylayer declaration0184DBF4: five arrays of four float[2] pairs.
+
 #pragma data_seg(push, ".data$910")
 float skylayer[5][4][2]={
     {{1,1},{1,1},{1,1},{1,1}},
@@ -44,19 +46,18 @@ float skylayer[5][4][2]={
     {{1,1},{1,1},{1,1},{1,0}},
     {{1,1},{1,1},{1,1},{1,1}},
     {{1,1},{1,1},{1,1},{1,1}}
-}; //008F9370, exact160 initialized bytes
+};
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$911")
-eReplacementTextureTable SKYtextable[2]; // PC00901798, original default entry constructors
+eReplacementTextureTable SKYtextable[2];
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$7BH")
-unsigned int BaseSkyHash[2]; // PC0093E864
+unsigned int BaseSkyHash[2];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7BI")
-unsigned int SkyHash[SKY_NUM_LAYERS][2]; // PC00982878
+unsigned int SkyHash[SKY_NUM_LAYERS][2];
 #pragma bss_seg(pop)
 
-// PC006C0C70. No second PS2-only specular-model teardown is transplanted.
 void NotifySkyUnloader()
 {
     SkydomeModel.UnInit();
@@ -70,28 +71,26 @@ void NotifySkyUnloader()
     skyModelLoaded=false;
 }
 
-// PC006C0AB0..006C0B5D; PS2 SkyInitModel__FP6eModelP8bMatrix4Ui.
-int SkyInitModel(eModel* model,bMatrix4* matrix,unsigned int hash)
+int SkyInitModel(eModel* model,bMatrix4* local_world,unsigned int scenery_name_hash)
 {
     if (model->NameHash) return 1;
-    if (!eFindSolid(hash)) return 0;
-    model->Init(hash);
-    matrix->v0.x=1;matrix->v0.y=0;matrix->v0.z=0;matrix->v0.w=0;
-    matrix->v1.x=0;matrix->v1.y=1;matrix->v1.z=0;matrix->v1.w=0;
-    matrix->v2.x=0;matrix->v2.y=0;matrix->v2.z=1;matrix->v2.w=0;
-    matrix->v3.x=0;matrix->v3.y=0;matrix->v3.z=0;matrix->v3.w=1;
-    SceneryInstance* instance=FindSceneryInstance(hash);
+    if (!eFindSolid(scenery_name_hash)) return 0;
+    model->Init(scenery_name_hash);
+    local_world->v0.x=1;local_world->v0.y=0;local_world->v0.z=0;local_world->v0.w=0;
+    local_world->v1.x=0;local_world->v1.y=1;local_world->v1.z=0;local_world->v1.w=0;
+    local_world->v2.x=0;local_world->v2.y=0;local_world->v2.z=1;local_world->v2.w=0;
+    local_world->v3.x=0;local_world->v3.y=0;local_world->v3.z=0;local_world->v3.w=1;
+    SceneryInstance* instance=FindSceneryInstance(scenery_name_hash);
     if (instance)
     {
-        instance->GetMatrix(matrix);
-        SceneryInfo* info=FindSceneryInfo(hash);
+        instance->GetMatrix(local_world);
+        SceneryInfo* info=FindSceneryInfo(scenery_name_hash);
         for (int i=0;i<4;++i)
             if (info->pModel[i]) info->pModel[i]->UnInit();
     }
     return 1;
 }
 
-// PC006C0D50..006C0DB5; PS2 ReplaceSkyTextures__F9SKY_LAYER.
 void ReplaceSkyTextures(SKY_LAYER layer)
 {
     SKYtextable[0].hOldNameHash=BaseSkyHash[0];
@@ -103,12 +102,11 @@ void ReplaceSkyTextures(SKY_LAYER layer)
     SkydomeModel.AttachReplacementTextureTable(SKYtextable,2,0);
 }
 
-// Original global spelling, FDR30 record0184E764; PC00982BD4.
 #pragma bss_seg(push, ".bss$7BJ")
 bool bSkyTexturesLoaded;
 #pragma bss_seg(pop)
-// PC006C0B60; callback and parameter are unused on PC.
-void InitSkyHash(void (*)(int),int)
+
+void InitSkyHash(void (*callback)(int),int callback_param)
 {
     if (bSkyTexturesLoaded) return;
     bSkyTexturesLoaded=true;
@@ -126,27 +124,22 @@ void InitSkyHash(void (*)(int),int)
     SkyHash[4][1]=bStringHash("SKY_MIDDAY_A_REFLECTION");
 }
 
-// Whole native006D1220..006D125B. Its original PC name/geometry record type
-// is unproved; retain the exact observed platform pointer/count/stride accesses
-// without inventing fields or a full platform allocation. This binding earns0.
 static void SetSkyGeometryEffect(eModel* model)
 {
     if(!model->Solid)return;
     unsigned char* platform=0;
     std::memcpy(&platform,model->Solid,sizeof(platform));
     int count;
-    std::memcpy(&count,platform+0x10,4);
-    for(unsigned int index=0,offset=0;static_cast<int>(index)<count;++index,offset+=0x68u) {
+    std::memcpy(&count,platform+MESH_PLATFORM_OFFSET_MESH_COUNT,4);
+    for(unsigned int index=0,offset=0;static_cast<int>(index)<count;++index,offset+=MESH_RECORD_STRIDE_BYTES) {
         unsigned char* geometry;
-        std::memcpy(&geometry,platform+0x14,4);
+        std::memcpy(&geometry,platform+MESH_PLATFORM_OFFSET_MESH_RECORDS,4);
         GraphicsEffect* effect=graphicsEffects[21];
-        std::memcpy(geometry+offset+0x34,&effect,4);
-        std::memcpy(&count,platform+0x10,4);
+        std::memcpy(geometry+offset+MESH_RECORD_OFFSET_EFFECT,&effect,4);
+        std::memcpy(&count,platform+MESH_PLATFORM_OFFSET_MESH_COUNT,4);
     }
 }
 
-// Whole native006C0C30..006C0C68; the four model pointers are not cleared
-// after UnInit, matching the original. Descriptive extraction/name,0credit.
 static void UninitializeSkySceneryModels(unsigned int hash)
 {
     if(FindSceneryInstance(hash)) {
@@ -156,27 +149,24 @@ static void UninitializeSkySceneryModels(unsigned int hash)
     }
 }
 
-// Whole native006D1CF0..006D1DC2; own original SkyRender.cpp0184EB9C.
-// Uses the real effect19 flag/effect21 pointer; no extra effect storage or guard.
 void NotifySkyLoader()
 {
     if(!bSkyTexturesLoaded) {
-        InitSkyHash(0,0); // Full PC hash initializer ignores both PS2 args.
+        InitSkyHash(0,0);
         bSkyTexturesLoaded=true;
     }
     unsigned char usesPixelShader;
     std::memcpy(&usesPixelShader,&graphicsEffects[19]->UsesPixelShader,1);
-    const unsigned int modelHash=usesPixelShader?0xED85BA82u:0xBE43EDBBu;
+    const unsigned int modelHash=usesPixelShader?WORLD_VISUAL_KEY_PIXEL_SHADER_SKY_DOME:WORLD_VISUAL_KEY_SKY_DOME;
     if(!SkyInitModel(&SkydomeModel,&SkydomeLocalWorld,modelHash))return;
-    if(modelHash==0xBE43EDBBu)SetSkyGeometryEffect(&SkydomeModel);
-    else UninitializeSkySceneryModels(0xED85BA82u);
+    if(modelHash==WORLD_VISUAL_KEY_SKY_DOME)SetSkyGeometryEffect(&SkydomeModel);
+    else UninitializeSkySceneryModels(WORLD_VISUAL_KEY_PIXEL_SHADER_SKY_DOME);
     skyLayerTextures[0]=GetTextureInfo(bStringHash("SKY_NEXGEN_CAP_A"),1,0);
     skyLayerTextures[1]=GetTextureInfo(bStringHash("SKY_NEXGEN_CLOUDS_B"),1,0);
     skyLayerTextures[2]=GetTextureInfo(bStringHash("SKY_NEXGEN_CAP_B"),1,0);
     skyModelLoaded=true;
 }
 
-// PC006C0DC0..006C0E74; original GetLayerMod own scope018512CC.
 void GetLayerMod(eView* view,SKY_LAYER layer,float* red,float* green,float* blue,float* alpha)
 {
     float cloudAmount=0.0f;
@@ -197,8 +187,6 @@ void GetLayerMod(eView* view,SKY_LAYER layer,float* red,float* green,float* blue
     *alpha=static_cast<float>(clearAmount*skylayer[layer][3][1]+cloudAmount*skylayer[layer][3][0]);
 }
 
-// PC006DB310..006DB6B3. Original StuffSkyLayer own scope0184F6DC;
-// the third float is a real PC argument, absent from the PS2 signature.
 void StuffSkyLayer(eView* view,SKY_LAYER layer,float brightness)
 {
     if (!skyModelLoaded) return;
@@ -273,11 +261,9 @@ void StuffSkyLayer(eView* view,SKY_LAYER layer,float brightness)
         SkydomeLocalWorld.v2.z=static_cast<float>(static_cast<float>(SkydomeLocalWorld.v2.z)*scale);
         SkydomeLocalWorld.v3.z=static_cast<float>(static_cast<float>(SkydomeLocalWorld.v3.z)+heightOffset);
     }
-    view->Render(&SkydomeModel,&SkydomeLocalWorld,0,0x20000,0);
+    view->Render(&SkydomeModel,&SkydomeLocalWorld,0,RENDER_SKY_LAYER,0);
 }
 
-// PC006DE210..006DE2FC. Save/restore each real sky modulation word; the
-// native pixel-shader and three-pass fixed-function branches remain distinct.
 #pragma optimize("y", off)
 void RenderSkyLayers(eView* view,float brightness,SKY_LAYER layer)
 {

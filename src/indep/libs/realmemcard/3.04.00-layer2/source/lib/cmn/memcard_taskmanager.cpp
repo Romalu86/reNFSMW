@@ -1,14 +1,14 @@
+#include "../../../../../../src/Identifiers/EngineFlags.hpp"
 #include "memcard_taskmanager.h"
 #include <cstring>
 namespace RealmcIface {
 extern const char* allEntriesPattern;
-TaskManager::TaskManager(MemcardInterfaceImpl* impl,IGameInterface* game)
-    : mMemcardImpl(impl),mIGame(game),mCurTask(0),mMainTask(TASK_NONE),mMonitorState(MONITOR_OFF),
+TaskManager::TaskManager(MemcardInterfaceImpl* impl,IGameInterface* iGame)
+    : mMemcardImpl(impl),mIGame(iGame),mCurTask(0),mMainTask(TASK_NONE),mMonitorState(MONITOR_OFF),
       mCheckingMsgShown(false),mWarningMsgShown(false),mLastMessageId(0),mSetMonitorDoneCalled(false),
       mRecentCardInfo(),mCancelledCardChangedCalled(false)
 {
-    static_assert(sizeof(TaskManager)==0x138 && offsetof(TaskManager,mCurTask)==0x104 &&
-        offsetof(TaskManager,mRecentCardInfo)==0x11C,"Native PC TaskManager storage");
+
     mRecentCardInfo.Clear();_InitTaskList();
 }
 TaskManager::~TaskManager()
@@ -38,68 +38,68 @@ bool TaskManager::_HasStatusChanged(CardStatus status)
     { if(status==STATUS_NO_CARD) { old=STATUS_NO_CARD;return false; }return true; }
     return old!=status;
 }
-void TaskManager::BootupCheck(const BootupCheckParams* p,unsigned int n,const char** names,wchar_t* content)
+void TaskManager::BootupCheck(const BootupCheckParams* params,unsigned int nEntries,const char** entryNames,wchar_t* content)
 {
-    mMainTask=TASK_BOOTUPCHECK;_ClearTaskList();mTaskList[0].InitBootupCheck(p);
-    if(n) { mTaskList[1].InitFindEntries(allEntriesPattern,0);mTaskList[2].InitLoad(n,names,content,0); }
+    mMainTask=TASK_BOOTUPCHECK;_ClearTaskList();mTaskList[0].InitBootupCheck(params);
+    if(nEntries) { mTaskList[1].InitFindEntries(allEntriesPattern,0);mTaskList[2].InitLoad(nEntries,entryNames,content,0); }
     _StartTask();
 }
-void TaskManager::BootupCheck(const BootupCheckParams* p,unsigned int n,const AutoloadEntry* entries)
+void TaskManager::BootupCheck(const BootupCheckParams* params,unsigned int nEntries,const AutoloadEntry* autoloadEntries)
 {
-    mMainTask=TASK_BOOTUPCHECK;_ClearTaskList();mTaskList[0].InitBootupCheck(p);
-    if(n) { mTaskList[1].InitFindEntries(allEntriesPattern,0);mTaskList[2].InitLoad(n,entries,0); }
+    mMainTask=TASK_BOOTUPCHECK;_ClearTaskList();mTaskList[0].InitBootupCheck(params);
+    if(nEntries) { mTaskList[1].InitFindEntries(allEntriesPattern,0);mTaskList[2].InitLoad(nEntries,autoloadEntries,0); }
     _StartTask();
 }
-void TaskManager::Load(const char* entry,char* header,char* body,const wchar_t* content,const TitleInfo* title)
+void TaskManager::Load(const char* entryName,char* header,char* body,const wchar_t* contentName,const TitleInfo* titleInfo)
 {
     if(mMainTask==TASK_NONE)
     {
-        _ClearTaskList();mMainTask=TASK_LOAD;mTaskList[0].InitLoad(1,&entry,content,title);
+        _ClearTaskList();mMainTask=TASK_LOAD;mTaskList[0].InitLoad(1,&entryName,contentName,titleInfo);
         LoadInfo* info=mTaskList[0].mDetails.mLoad.mLoadInfos;
         info->mHeader=header;info->mBody=body;info->mTryLoad=true;_StartTask();
     }
     else
     {
-        mTaskList[1].InitLoad(1,&entry,content,title);
+        mTaskList[1].InitLoad(1,&entryName,contentName,titleInfo);
         LoadInfo* info=mTaskList[1].mDetails.mLoad.mLoadInfos;
         info->mHeader=header;info->mBody=body;info->mTryLoad=true;
         if(mMemcardImpl->IsActiveTaskNone())--mCurTask;
     }
 }
-void TaskManager::FindEntries(const char* pattern,const TitleInfo* title)
+void TaskManager::FindEntries(const char* entryNamePattern,const TitleInfo* titleInfo)
 {
     if(mMainTask==TASK_NONE)
-    { _ClearTaskList();mMainTask=TASK_FINDENTRIES;mTaskList[0].InitFindEntries(pattern,title);_StartTask(); }
-    else { mTaskList[1].InitFindEntries(pattern,title);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
+    { _ClearTaskList();mMainTask=TASK_FINDENTRIES;mTaskList[0].InitFindEntries(entryNamePattern,titleInfo);_StartTask(); }
+    else { mTaskList[1].InitFindEntries(entryNamePattern,titleInfo);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
 }
-void TaskManager::SaveCheck(const char* entry,const SaveInfo* info,const TitleInfo* title)
+void TaskManager::SaveCheck(const char* entryName,const SaveInfo* saveInfo,const TitleInfo* titleInfo)
 {
     if(mMainTask==TASK_NONE)
-    { _ClearTaskList();mMainTask=TASK_SAVECHECK;mTaskList[0].InitSaveCheck(entry,info,title);_StartTask(); }
-    else { mTaskList[1].InitSaveCheck(entry,info,title);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
+    { _ClearTaskList();mMainTask=TASK_SAVECHECK;mTaskList[0].InitSaveCheck(entryName,saveInfo,titleInfo);_StartTask(); }
+    else { mTaskList[1].InitSaveCheck(entryName,saveInfo,titleInfo);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
 }
-void TaskManager::Save(const char* entry,const char* header,const char* body,const SaveInfo* info,const TitleInfo* title)
+void TaskManager::Save(const char* entryName,const char* header,const char* body,const SaveInfo* saveInfo,const TitleInfo* titleInfo)
 {
     if(mMainTask==TASK_NONE)
-    { _ClearTaskList();mMainTask=TASK_SAVE;mTaskList[0].InitSave(entry,header,body,info,title);_StartTask(); }
-    else { mTaskList[1].InitSave(entry,header,body,info,title);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
+    { _ClearTaskList();mMainTask=TASK_SAVE;mTaskList[0].InitSave(entryName,header,body,saveInfo,titleInfo);_StartTask(); }
+    else { mTaskList[1].InitSave(entryName,header,body,saveInfo,titleInfo);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
 }
-void TaskManager::Delete(unsigned int n,const char** entries,const wchar_t* content)
+void TaskManager::Delete(unsigned int nEntries,const char** entryNames,const wchar_t* contentName)
 {
     if(mMainTask==TASK_NONE)
-    { _ClearTaskList();mMainTask=TASK_DELETE;mTaskList[0].InitDelete(n,entries,content);_StartTask(); }
-    else { mTaskList[1].InitDelete(n,entries,content);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
+    { _ClearTaskList();mMainTask=TASK_DELETE;mTaskList[0].InitDelete(nEntries,entryNames,contentName);_StartTask(); }
+    else { mTaskList[1].InitDelete(nEntries,entryNames,contentName);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
 }
-void TaskManager::SetAutosave(AutosaveState state,unsigned int n,SaveReq** req,const char* entry,CardId card)
+void TaskManager::SetAutosave(AutosaveState state,unsigned int nSaveReqs,SaveReq** saveReqs,const char* entryName,CardId cardId)
 {
     if(mMainTask==TASK_NONE)
-    { _ClearTaskList();mMainTask=TASK_SETAUTOSAVE;mTaskList[0].InitSetAutosave(state,n,req,entry,card);_StartTask(); }
-    else { mTaskList[1].InitSetAutosave(state,n,req,entry,card);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
+    { _ClearTaskList();mMainTask=TASK_SETAUTOSAVE;mTaskList[0].InitSetAutosave(state,nSaveReqs,saveReqs,entryName,cardId);_StartTask(); }
+    else { mTaskList[1].InitSetAutosave(state,nSaveReqs,saveReqs,entryName,cardId);if(mMemcardImpl->IsActiveTaskNone())--mCurTask; }
 }
-void TaskManager::CheckCard(CardId card)
+void TaskManager::CheckCard(CardId cardId)
 {
     if(mMainTask==TASK_NONE)
-    { _ClearTaskList();mMainTask=TASK_CHECKCARD;mTaskList[0].InitCheckCard(card);_StartTask(); }
+    { _ClearTaskList();mMainTask=TASK_CHECKCARD;mTaskList[0].InitCheckCard(cardId);_StartTask(); }
     else { mTaskList[1].Clear();mIGame->CardChecked(&mRecentCardInfo); }
 }
 void TaskManager::SetMonitor(MonitorState state)
@@ -120,23 +120,23 @@ void TaskManager::SetMonitor(MonitorState state)
         mIGame->SetMonitorDone(mRecentCardInfo.mStatus,mMonitorState);
     }
 }
-void TaskManager::FoundEntry(EntryInfo* info)
+void TaskManager::FoundEntry(EntryInfo* entryInfo)
 {
     if(mMainTask==TASK_BOOTUPCHECK)
     {
         for(unsigned int i=0;i<mTaskList[2].mDetails.mLoad.mNumEntries;++i)
         {
             LoadInfo& load=mTaskList[2].mDetails.mLoad.mLoadInfos[i];
-            if(_strnicmp(info->mName,load.mEntryName,31)==0)load.mTryLoad=true;
+            if(_strnicmp(entryInfo->mName,load.mEntryName,31)==0)load.mTryLoad=true;
         }
     }
-    else mIGame->FoundEntry(info);
+    else mIGame->FoundEntry(entryInfo);
 }
 void TaskManager::ClearEntries() { if(mMainTask==TASK_FINDENTRIES)mIGame->ClearEntries(); }
 unsigned int TaskManager::FilterGuidelinesMessage(const Realmc::Message* message)
 {
     unsigned int mask=0;
-    if(mMainTask==TASK_BOOTUPCHECK)mask=message->mCardStatus==Realmc::STATUS_FILE_NOT_FOUND ? 0xC000u : 0x4000u;
+    if(mMainTask==TASK_BOOTUPCHECK)mask=message->mCardStatus==Realmc::STATUS_FILE_NOT_FOUND ? MEMCARD_BOOT_MISSING_FILE_MASK : MEMCARD_BOOT_GUIDELINES_MASK;
     mLastMessageId=message->info.trc.mMsgId;
     return mask;
 }

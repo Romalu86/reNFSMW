@@ -9,22 +9,22 @@ public:
         ANIM_DELTAQ, ANIM_DELTAQFAST, ANIM_DELTASINGLEQ, ANIM_DELTAF3, ANIM_DELTAF1,
         ANIM_STATELESSQ, ANIM_STATELESSF3, ANIM_CSISEVENT, ANIM_POSEANIM, ANIM_MAX };
     AnimTypeId();
-    AnimTypeId(unsigned short);
-    AnimTypeId(Type);
-    AnimTypeId(unsigned char,unsigned char);
-    // PC0048D4D0 and0048E4B7: copy/full-word type, no low-byte mask.
+    AnimTypeId(unsigned short typeId);
+    AnimTypeId(Type type);
+    AnimTypeId(unsigned char typeGroup,unsigned char typeIndex);
+
     AnimTypeId(const AnimTypeId& other) : mId(other.mId) {}
-    // User-provided empty destructor retains the original nontrivial return ABI.
+
     ~AnimTypeId() {}
     Type GetType() const { return static_cast<Type>(mId); }
-    AnimTypeId& operator=(const AnimTypeId&);
-    AnimTypeId& operator=(const Type&);
-    bool operator==(const AnimTypeId&) const;
-    bool operator!=(const AnimTypeId&) const;
-    bool operator==(const Type&) const;
-    bool operator!=(const Type&) const;
-    bool operator==(unsigned int) const;
-    bool operator!=(unsigned int) const;
+    AnimTypeId& operator=(const AnimTypeId& other);
+    AnimTypeId& operator=(const Type& other);
+    bool operator==(const AnimTypeId& other) const;
+    bool operator!=(const AnimTypeId& other) const;
+    bool operator==(const Type& other) const;
+    bool operator!=(const Type& other) const;
+    bool operator==(unsigned int other) const;
+    bool operator!=(unsigned int other) const;
 private:
     unsigned short mId;
 };

@@ -1,8 +1,7 @@
 #pragma once
 #include <stddef.h>
 namespace Realmc { struct SystemInterface;class Interface; }
-// Original RealmcIface callable/POD declarations used by the frontend.
-// SDK providers are separate translation units; no fabricated virtual slots.
+
 namespace Realmc { struct GCIconDataInfo; struct GCBannerDataInfo; }
 namespace RealmcIface {
 enum CardId { PORT1_SLOT1 = 1, PORT1_SLOT2 = 2, PORT1_SLOT3 = 4, PORT1_SLOT4 = 8, PORT1_ALL = 15, PORT1_DEFAULT = 1, PORT2_SLOT1 = 16, PORT2_SLOT2 = 32, PORT2_SLOT3 = 64, PORT2_SLOT4 = 128, PORT2_ALL = 240, PORT2_DEFAULT = 16, PORT3_SLOT1 = 256, PORT3_SLOT2 = 512, PORT3_SLOT3 = 1024, PORT3_SLOT4 = 2048, PORT3_ALL = 3840, PORT3_DEFAULT = 256, PORT4_SLOT1 = 4096, PORT4_SLOT2 = 8192, PORT4_SLOT3 = 16384, PORT4_SLOT4 = 32768, PORT4_ALL = 61440, PORT4_DEFAULT = 4096, PORT5_SLOT1 = 65536, PORT5_DEFAULT = 65536, MAX_CARDID = 65536, CARD_UNKNOWN = 4294967295 };
@@ -52,9 +51,7 @@ struct GcSaveInfo
     GcSaveInfo();
     void Clear();
 };
-// Original complete92-byte named storage, independently confirmed by the PC
-// allocation, SDK constructor/Clear boundaries and the game field accesses.
-// SDK method declarations carry no reconstructed engine-source credit.
+
 struct SaveInfo
 {
     Ps2SaveInfo mPs2Info;
@@ -74,7 +71,7 @@ struct TitleInfo
     NameType mNameType;
     DataFormat mDataFormat;
     void Clear();
-    void Init(TitleType,const char*,NameType,DataFormat);
+    void Init(TitleType titleType,const char* titleId,NameType nameType,DataFormat dataFormat);
 };
 struct GameInfo
 {
@@ -82,7 +79,7 @@ struct GameInfo
     const char* mTitleId;
     bool mMultipleSaveTypesUsed;
     bool mMultitapSupported;
-    GameInfo(const wchar_t*,const char*,bool,bool);
+    GameInfo(const wchar_t* gameTitle,const char* titleId,bool multipleSaveTypesUsed,bool multitapSupported);
     void Clear();
 };
 class IGameInterface;
@@ -123,64 +120,61 @@ enum MemcardTask { TASK_NONE=0,TASK_CHECKCARD=1,TASK_BOOTUPCHECK=2,TASK_SAVECHEC
 class MemcardInterface
 {
     MemcardInterfaceImpl* mImpl;
-    MemcardInterface(Realmc::SystemInterface*,IGameInterface*,GameInfo*);
+    MemcardInterface(Realmc::SystemInterface* iSystem,IGameInterface* iGame,GameInfo* gameInfo);
 public:
     ~MemcardInterface();
-    static MemcardInterface* CreateInstance(Realmc::SystemInterface*,IGameInterface*,GameInfo*);
+    static MemcardInterface* CreateInstance(Realmc::SystemInterface* iSystem,IGameInterface* iGame,GameInfo* gameInfo);
     static const char* GetFilterForAllEntries();
     void Release();
-    MemcardTask Update(unsigned int);
-    void BootupCheck(const BootupCheckParams*,unsigned int,const char**,wchar_t*);
-    void BootupCheck(const BootupCheckParams*,unsigned int,const AutoloadEntry*);
-    void SaveCheck(const char*,const SaveInfo*,const TitleInfo*);
-    void Save(const char*,const char*,const char*,const SaveInfo*,const TitleInfo*);
-    void Load(const char*,char*,char*,const wchar_t*,const TitleInfo*);
-    void Delete(const char*,const wchar_t*);
-    void DeleteMultiple(unsigned int,const char**,const wchar_t*);
-    void FindEntries(const char*,const TitleInfo*);
-    void MessageDone(MessageChoices);
-    void CheckCard(CardId);
-    void SetActiveCard(CardId);
-    void SetAutosave(AutosaveState,unsigned int,SaveReq**,const char*,CardId);
-    void SetMonitor(MonitorState);
-    void SetRootPath(const char*);
-    void SetMessage(MessageState,unsigned int);
+    MemcardTask Update(unsigned int elapsedTime);
+    void BootupCheck(const BootupCheckParams* params,unsigned int nEntries,const char** entryNames,wchar_t* content);
+    void BootupCheck(const BootupCheckParams* params,unsigned int nEntries,const AutoloadEntry* autoloadEntries);
+    void SaveCheck(const char* entryName,const SaveInfo* saveInfo,const TitleInfo* titleInfo);
+    void Save(const char* entryName,const char* header,const char* body,const SaveInfo* saveInfo,const TitleInfo* titleInfo);
+    void Load(const char* entryName,char* header,char* body,const wchar_t* contentName,const TitleInfo* titleInfo);
+    void Delete(const char* entryName,const wchar_t* contentName);
+    void DeleteMultiple(unsigned int nEntryNames,const char** entryNames,const wchar_t* contentName);
+    void FindEntries(const char* entryNamePattern,const TitleInfo* titleInfo);
+    void MessageDone(MessageChoices choice);
+    void CheckCard(CardId cardId);
+    void SetActiveCard(CardId cardId);
+    void SetAutosave(AutosaveState state,unsigned int nSaveReqs,SaveReq** saveReqs,const char* entryName,CardId cardId);
+    void SetMonitor(MonitorState state);
+    void SetRootPath(const char* path);
+    void SetMessage(MessageState state,unsigned int message);
     const wchar_t* GetCardName();
-    const wchar_t* GetCardName(CardId);
-    unsigned int CalcSaveSize(const SaveInfo*,DataFormat);
-    void SetMaxCardNameLength(unsigned int);
-    void ConvertAsciiToSjisString(const char*,wchar_t*);
+    const wchar_t* GetCardName(CardId cardId);
+    unsigned int CalcSaveSize(const SaveInfo* saveInfo,DataFormat dataFormat);
+    void SetMaxCardNameLength(unsigned int maxLength);
+    void ConvertAsciiToSjisString(const char* asciiStr,wchar_t* sjisStr);
     Realmc::Interface* GetLowlevelInterface();
     bool IsResettable();
 };
 }
 
-// Native MemcardCallbacks table89CD78 confirms this complete virtual sequence.
-// PC groups CardChanged(TaskResult,CardStatus) before CardChanged(CardStatus).
-// SDK implementations add no recovered game-source credit.
 namespace RealmcIface {
 class IGameInterface
 {
 public:
-    virtual void ShowMessage(const wchar_t*,unsigned int,const wchar_t**) = 0;
+    virtual void ShowMessage(const wchar_t* msg,unsigned int nOptions,const wchar_t** options) = 0;
     virtual void ClearMessage() = 0;
-    virtual void BootupCheckDone(CardStatus,BootupCheckResults) = 0;
-    virtual void SaveCheckDone(TaskResult,CardStatus) = 0;
-    virtual void SaveDone(const char*) = 0;
-    virtual TaskStatus LoadReady(const char*,unsigned int,unsigned int,char*&,char*&) = 0;
-    virtual DataStatus CheckLoadedData(const char*) = 0;
-    virtual void LoadDone(const char*) = 0;
-    virtual void DeleteDone(const char*) = 0;
+    virtual void BootupCheckDone(CardStatus status,BootupCheckResults pParam) = 0;
+    virtual void SaveCheckDone(TaskResult result,CardStatus status) = 0;
+    virtual void SaveDone(const char* filename) = 0;
+    virtual TaskStatus LoadReady(const char* entryName,unsigned int headerSize,unsigned int bodySize,char*& headerData,char*& bodyData) = 0;
+    virtual DataStatus CheckLoadedData(const char* data) = 0;
+    virtual void LoadDone(const char* filename) = 0;
+    virtual void DeleteDone(const char* filename) = 0;
     virtual void ClearEntries() = 0;
-    virtual void FoundEntry(const EntryInfo*) = 0;
-    virtual void FindEntriesDone(CardStatus) = 0;
-    virtual void Retry(CardStatus) = 0;
-    virtual void Failed(TaskResult,CardStatus) = 0;
-    virtual void CardChecked(const CardInfo*) = 0;
-    virtual void SetAutosaveDone(TaskResult,CardStatus,AutosaveState) = 0;
+    virtual void FoundEntry(const EntryInfo* entryInfo) = 0;
+    virtual void FindEntriesDone(CardStatus status) = 0;
+    virtual void Retry(CardStatus status) = 0;
+    virtual void Failed(TaskResult result,CardStatus status) = 0;
+    virtual void CardChecked(const CardInfo* info) = 0;
+    virtual void SetAutosaveDone(TaskResult res,CardStatus status,AutosaveState flag) = 0;
     virtual void CardRemoved() = 0;
-    virtual void SetMonitorDone(CardStatus,MonitorState) = 0;
-    virtual void CardChanged(CardStatus);
-    virtual void CardChanged(TaskResult,CardStatus) = 0;
+    virtual void SetMonitorDone(CardStatus status,MonitorState state) = 0;
+    virtual void CardChanged(CardStatus status);
+    virtual void CardChanged(TaskResult taskResult,CardStatus cardStatus) = 0;
 };
 }

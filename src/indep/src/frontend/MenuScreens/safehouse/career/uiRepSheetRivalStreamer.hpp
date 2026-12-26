@@ -1,19 +1,19 @@
 #pragma once
 #include "../../../../feng/FEImage.h"
-// Complete native own size56; PS2-only separate hashfields are not transplanted.
+
 class uiRepSheetRivalStreamer
 {
 public:
-    uiRepSheetRivalStreamer(const char*,bool); virtual ~uiRepSheetRivalStreamer();
-    static void MakeSpaceInPoolCallbackBridge(int); void MakeSpaceInPoolCallback();
-    void Init(unsigned int,FEImage*,FEImage*,FEImage*); void SetPackLoaded();
+    uiRepSheetRivalStreamer(const char* name,bool in_game); virtual ~uiRepSheetRivalStreamer();
+    static void MakeSpaceInPoolCallbackBridge(int param); void MakeSpaceInPoolCallback();
+    void Init(unsigned int the_bin,FEImage* the_rival,FEImage* the_tag,FEImage* background); void SetPackLoaded();
     void SetRivalLoaded();void SetTagLoaded();void SetBGLoaded();
 protected:
-    void LoadAllTextures();void UnloadAllTextures();int CalcTexturesToLoad(unsigned int*,int);
-    static void PackLoadCallback(unsigned int);static void RivalLoadCallback(unsigned int);
-    static void TagLoadCallback(unsigned int);static void BGLoadCallback(unsigned int);
-    static void TexturesLoadedCallback(unsigned int);
-    // Native callback no longer takes the PS2 bin argument: PC keeps loadedBin_.
+    void LoadAllTextures();void UnloadAllTextures();int CalcTexturesToLoad(unsigned int* hashes,int bin);
+    static void PackLoadCallback(unsigned int screenPtr);static void RivalLoadCallback(unsigned int screenPtr);
+    static void TagLoadCallback(unsigned int screenPtr);static void BGLoadCallback(unsigned int screenPtr);
+    static void TexturesLoadedCallback(unsigned int bin);
+
     void SetTexturesLoaded();
     static uiRepSheetRivalStreamer* pInstance;
     int MemPoolNum;bool bInGame,poolSpaceReady_;const char* pkg_name;

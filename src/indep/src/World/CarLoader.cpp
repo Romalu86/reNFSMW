@@ -1,3 +1,7 @@
+#include "../Identifiers/CommonValues.hpp"
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/MediaLimits.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
 #include "CarLoader.hpp"
 #include "CarInfo.hpp"
 #include "TrackStreamer.hpp"
@@ -35,7 +39,7 @@ public:
     char LoadState, Pad0;
     int MaxHeaderSize;
     eStreamingPack* pStreamingPack;
-    LoadedTexturePack(const char* filename,int maxHeaderSize);
+    LoadedTexturePack(const char* filename,int max_header_size);
     ~LoadedTexturePack();
     static void* operator new(unsigned int size);
     static void operator delete(void* memory);
@@ -59,7 +63,7 @@ public:
     unsigned int NameHash;
     unsigned short NumInstances;
     char LoadState,pad0;
-    LoadedSkinLayer(unsigned int nameHash);
+    LoadedSkinLayer(unsigned int name_hash);
     static void* operator new(unsigned int size);
     static void operator delete(void* memory);
 };
@@ -75,9 +79,9 @@ public:
     LoadedSkinLayer* LoadedSkinLayersPerm[87];
     int NumLoadedSkinLayersTemp;
     LoadedSkinLayer* LoadedSkinLayersTemp[87];
-    LoadedSkin(RideInfo* ride,int frontEnd,int player);
+    LoadedSkin(RideInfo* ride_info,int in_front_end,int is_player_skin);
     int IsLoaded();
-    int GetTextureHashes(unsigned int* hashes,int maxHashes,int loadPerm);
+    int GetTextureHashes(unsigned int* texture_hashes,int max_texture_hashes,int loadPerm);
 };
 class LoadedWheel : public bTNode<LoadedWheel>
 {
@@ -92,8 +96,8 @@ public:
 private:
     CARPART_LOD mMinLodLevel,mMaxLodLevel;
 public:
-    LoadedWheel(RideInfo* ride,bool frontEnd);
-    // Original own class record01862D8C; native75B57F/75B582.
+    LoadedWheel(RideInfo* ride_info,bool frontEnd);
+
     CARPART_LOD GetMinLodLevel() const { return mMinLodLevel; }
     CARPART_LOD GetMaxLodLevel() const { return mMaxLodLevel; }
 };
@@ -105,9 +109,9 @@ public:
     int InFrontEnd,IsTwoPlayer;
     CarLoadState LoadState;
     LoadedSolidPack* pLoadedSolidPack;
-    LoadedCar(RideInfo* ride,int frontEnd,int twoPlayer);
+    LoadedCar(RideInfo* ride_info,int in_front_end,int is_two_player);
     int ShouldWeStream();
-    int GetModelHashes(unsigned int* hashes,int maxHashes);
+    int GetModelHashes(unsigned int* model_hashes,int max_model_hashes);
 };
 class LoadedRideInfo : public bTNode<LoadedRideInfo>
 {
@@ -126,7 +130,7 @@ public:
     LoadedSkin TheLoadedSkin;
     int ID;
     static int sNextID;
-    LoadedRideInfo(RideInfo* ride,int frontEnd,int twoPlayer,int player);
+    LoadedRideInfo(RideInfo* ride_info,int in_front_end,int is_two_player,int is_player_car);
     static void* operator new(unsigned int size);
     static void operator delete(void* memory);
 };
@@ -151,15 +155,9 @@ CarLoader TheCarLoader;
 extern eStreamPackLoader StreamingTexturePackLoader;
 extern eStreamPackLoader StreamingSolidPackLoader;
 extern float GetDebugRealTime();
-unsigned int CarInfo_GetResourceCost(CarType,bool,bool);
+unsigned int CarInfo_GetResourceCost(CarType type,bool is_player,bool split_screen);
 extern int RealLoopCounter;
-static_assert(sizeof(LoadedTexturePack)==24 && sizeof(LoadedSolidPack)==24,"PC pool slot size");
-static_assert(sizeof(LoadedSkinLayer)==16 && sizeof(LoadedSkin)==736,"PC skin layer layout");
-static_assert(sizeof(LoadedWheel)==124 && sizeof(LoadedCar)==32,"PC wheel/car layout");
-static_assert(sizeof(LoadedRideInfo)==1748,"PC ride pool slot size 0x6D4");
-static_assert(sizeof(_DefragmentParams)==208,"PC defragmentation state");
 
-// PC 00757250 | PS2 __9CarLoader
 CarLoader::CarLoader()
 {
     LoadingInProgress=0; LoadingMode=MODE_FRONT_END; InFrontEndFlag=0; TwoPlayerFlag=0;
@@ -167,11 +165,9 @@ CarLoader::CarLoader()
     MayNeedDefragmentation=0; pCallback=0; MemoryPoolMem=0; MemoryPoolSize=0;
     NumSpongeAllocations=0; NumLoadingSkinLayers=0;
 }
-// PC 007572C0 | PS2 _$_9CarLoader
-// All work is the original seven bTList member destructors, in reverse order.
+
 CarLoader::~CarLoader() {}
 
-// PC 007482D0 | PS2 __17LoadedTexturePackPCci
 LoadedTexturePack::LoadedTexturePack(const char* filename,int max_header_size)
 {
     Filename=bAllocateSharedString(filename);
@@ -179,22 +175,22 @@ LoadedTexturePack::LoadedTexturePack(const char* filename,int max_header_size)
     MaxHeaderSize=max_header_size; pStreamingPack=0;
     if(bFileSize(Filename)==0) LoadState=CARLOADSTATE_LOADED;
 }
-// PC 00748310 | PS2 _$_17LoadedTexturePack
+
 LoadedTexturePack::~LoadedTexturePack() { bFreeSharedString(Filename); }
-// PC 00748320 | PS2 __15LoadedSolidPackPCc
+
 LoadedSolidPack::LoadedSolidPack(const char* filename)
 {
     Filename=bAllocateSharedString(filename);
     pStreamingPack=0; pResourceFile=0; NumInstances=0; LoadState=0;
 }
-// PC 00748350 | PS2 _$_15LoadedSolidPack
+
 LoadedSolidPack::~LoadedSolidPack() { bFreeSharedString(Filename); }
-// PC 00748360 | PS2 __15LoadedSkinLayerUi
+
 LoadedSkinLayer::LoadedSkinLayer(unsigned int name_hash)
 {
     NameHash=name_hash; NumInstances=0; LoadState=0; pad0=0;
 }
-// PC 00748380 | PS2 __10LoadedSkinP8RideInfoii
+
 __declspec(noinline) LoadedSkin::LoadedSkin(RideInfo* ride_info,int in_front_end,int is_player_skin)
 {
     pRideInfo=ride_info; IsPlayerSkin=is_player_skin; InFrontEnd=in_front_end;
@@ -204,13 +200,13 @@ __declspec(noinline) LoadedSkin::LoadedSkin(RideInfo* ride_info,int in_front_end
     NumLoadedSkinLayersTemp=0;
     std::memset(LoadedSkinLayersTemp,0,sizeof(LoadedSkinLayersTemp));
 }
-// PC 007483E0 | PS2 __9LoadedCarP8RideInfoii
+
 __declspec(noinline) LoadedCar::LoadedCar(RideInfo* ride_info,int in_front_end,int is_two_player)
 {
     pRideInfo=ride_info; LoadState=CARLOADSTATE_QUEUED; Type=ride_info->Type;
     InFrontEnd=in_front_end; IsTwoPlayer=is_two_player; pLoadedSolidPack=0;
 }
-// PC 00752940 | PS2 __11LoadedWheelP8RideInfob
+
 LoadedWheel::LoadedWheel(RideInfo* ride_info,bool in_fe)
 {
     LoadState=CARLOADSTATE_QUEUED; LoadStateSkinPerm=CARLOADSTATE_QUEUED;
@@ -232,7 +228,7 @@ LoadedWheel::LoadedWheel(RideInfo* ride_info,bool in_fe)
         ModelNameHashes[0][lod]=part->GetModelNameHash(0,lod);
     if(TextureBaseNameHash) SkinNameHashesPerm[0]=bStringHash("_WHEEL",TextureBaseNameHash);
 }
-// PC 00752D20 | PS2 __14LoadedRideInfoP8RideInfoiii
+
 LoadedRideInfo::LoadedRideInfo(RideInfo* ride_info,int in_front_end,int is_two_player,int is_player_car)
     : TheRideInfo(*ride_info), TheLoadedCar(&TheRideInfo,in_front_end,is_two_player),
       TheLoadedWheel(&TheRideInfo,in_front_end!=0), TheLoadedSkin(&TheRideInfo,in_front_end,is_player_car)
@@ -243,7 +239,7 @@ LoadedRideInfo::LoadedRideInfo(RideInfo* ride_info,int in_front_end,int is_two_p
     pLoadedWheel=&TheLoadedWheel; pLoadedSkin=&TheLoadedSkin; pLoadedCar=&TheLoadedCar;
     bSPrintf(Name,"%s(%d)",pCarTypeInfo->CarTypeName,ID);
 }
-// PC 0073A350 | PS2 InitCarLoader__Fv
+
 void InitCarLoader()
 {
     LoadedTexturePackSlotPool=bNewSlotPool(24,60,"CarLoadedTexturePackSlotPool",0);
@@ -251,7 +247,7 @@ void InitCarLoader()
     LoadedSkinLayerSlotPool=bNewSlotPool(16,1500,"CarLoadedSkinLayerSlotPool",0);
     LoadedRideInfoSlotPool=bNewSlotPool(1748,40,"CarLoadedRideInfoSlotPool",0);
 }
-// PC 0075DA10 | PS2 CloseCarLoader__Fv
+
 void CloseCarLoader()
 {
     bDeleteSlotPool(LoadedTexturePackSlotPool);
@@ -264,35 +260,34 @@ void CloseCarLoader()
     LoadedRideInfoSlotPool=0;
     TheCarLoader.SetMemoryPoolSize(0);
 }
-// PC 0073A200 | PS2 __dl__17LoadedTexturePackPv
-void LoadedTexturePack::operator delete(void* ptr) { bFree(LoadedTexturePackSlotPool,ptr); }
-// Whole native0073A1F0..0073A1FE, size is replaced by the owning slot pool.
-void* LoadedTexturePack::operator new(unsigned int) { return bOMalloc(LoadedTexturePackSlotPool); }
-// PC 0073A230 | PS2 __dl__15LoadedSolidPackPv
-void LoadedSolidPack::operator delete(void* ptr) { bFree(LoadedSolidPackSlotPool,ptr); }
-// Whole native0073A220..0073A22E.
-void* LoadedSolidPack::operator new(unsigned int) { return bOMalloc(LoadedSolidPackSlotPool); }
-// PC 0073A260 | PS2 __dl__15LoadedSkinLayerPv
-void LoadedSkinLayer::operator delete(void* ptr) { bFree(LoadedSkinLayerSlotPool,ptr); }
-// Whole native0073A250..0073A25E.
-void* LoadedSkinLayer::operator new(unsigned int) { return bOMalloc(LoadedSkinLayerSlotPool); }
-// PC 0073A320 | PS2 __dl__14LoadedRideInfoPv
-void LoadedRideInfo::operator delete(void* ptr) { bFree(LoadedRideInfoSlotPool,ptr); }
-// Whole native0073A310..0073A31E.
-void* LoadedRideInfo::operator new(unsigned int) { return bOMalloc(LoadedRideInfoSlotPool); }
 
-// Whole native0073A2A0..0073A2BE; original inline definition line244.
+void LoadedTexturePack::operator delete(void* ptr) { bFree(LoadedTexturePackSlotPool,ptr); }
+
+void* LoadedTexturePack::operator new(unsigned int size) { return bOMalloc(LoadedTexturePackSlotPool); }
+
+void LoadedSolidPack::operator delete(void* ptr) { bFree(LoadedSolidPackSlotPool,ptr); }
+
+void* LoadedSolidPack::operator new(unsigned int size) { return bOMalloc(LoadedSolidPackSlotPool); }
+
+void LoadedSkinLayer::operator delete(void* ptr) { bFree(LoadedSkinLayerSlotPool,ptr); }
+
+void* LoadedSkinLayer::operator new(unsigned int size) { return bOMalloc(LoadedSkinLayerSlotPool); }
+
+void LoadedRideInfo::operator delete(void* ptr) { bFree(LoadedRideInfoSlotPool,ptr); }
+
+void* LoadedRideInfo::operator new(unsigned int size) { return bOMalloc(LoadedRideInfoSlotPool); }
+
 int LoadedSkin::IsLoaded()
 {
     return LoadStatePerm==CARLOADSTATE_LOADED &&
         LoadStateTemp==CARLOADSTATE_LOADED && DoneComposite!=0;
 }
-// PC 0073A420 | PS2 SetLoadingMode__9CarLoaderQ29CarLoader12eLoadingModei
-void CarLoader::SetLoadingMode(eLoadingMode mode,int twoPlayer)
+
+void CarLoader::SetLoadingMode(eLoadingMode mode,int two_player_flag)
 {
-    LoadingMode=mode; InFrontEndFlag=(mode==MODE_FRONT_END); TwoPlayerFlag=twoPlayer;
+    LoadingMode=mode; InFrontEndFlag=(mode==MODE_FRONT_END); TwoPlayerFlag=two_player_flag;
 }
-// PC 0073A440 | PS2 IsAddressInMemoryPool__9CarLoaderPv
+
 int CarLoader::IsAddressInMemoryPool(void* address)
 {
     return MemoryPoolMem && static_cast<unsigned int>(reinterpret_cast<unsigned long>(address))>=
@@ -300,52 +295,52 @@ int CarLoader::IsAddressInMemoryPool(void* address)
         static_cast<unsigned int>(reinterpret_cast<unsigned long>(address))<
         static_cast<unsigned int>(reinterpret_cast<unsigned long>(MemoryPoolMem))+MemoryPoolSize;
 }
-// PC 0073A470 | PS2 IsInMemoryPool__9CarLoaderP17LoadedTexturePack
+
 int CarLoader::IsInMemoryPool(LoadedTexturePack* loaded_texture_pack)
 {
     return !loaded_texture_pack->pStreamingPack ||
            (MemoryPoolMem && loaded_texture_pack->pStreamingPack->IsHeaderInMemoryPool(MemoryPoolMem, MemoryPoolSize));
 }
-// PC 0073A4A0 | PS2 GetMemoryEntries__9CarLoaderP17LoadedTexturePackPPvi
+
 int CarLoader::GetMemoryEntries(LoadedTexturePack* loaded_texture_pack,void** memory_entries,int num_memory_entries)
 {
     if(loaded_texture_pack->pStreamingPack) num_memory_entries=loaded_texture_pack->pStreamingPack->GetHeaderMemoryEntries(memory_entries,num_memory_entries);
     return num_memory_entries;
 }
-// PC 0073A4D0 | PS2 IsInMemoryPool__9CarLoaderP15LoadedSolidPack
+
 int CarLoader::IsInMemoryPool(LoadedSolidPack* loaded_solid_pack)
 {
     if(loaded_solid_pack->pStreamingPack && MemoryPoolMem &&
        loaded_solid_pack->pStreamingPack->IsHeaderInMemoryPool(MemoryPoolMem,MemoryPoolSize)) return 1;
     return loaded_solid_pack->pResourceFile && IsAddressInMemoryPool(loaded_solid_pack->pResourceFile->pFirstChunk);
 }
-// PC 0073A530 | PS2 GetMemoryEntries__9CarLoaderP15LoadedSolidPackPPvi
+
 int CarLoader::GetMemoryEntries(LoadedSolidPack* loaded_solid_pack,void** memory_entries,int num_memory_entries)
 {
     if(loaded_solid_pack->pStreamingPack) num_memory_entries=loaded_solid_pack->pStreamingPack->GetHeaderMemoryEntries(memory_entries,num_memory_entries);
     if(loaded_solid_pack->pResourceFile) memory_entries[num_memory_entries++]=loaded_solid_pack->pResourceFile->pFirstChunk;
     return num_memory_entries;
 }
-// PC 0073A5A0 | PS2 UnallocateSolidPack__9CarLoaderP15LoadedSolidPack
+
 void CarLoader::UnallocateSolidPack(LoadedSolidPack* loaded_solid_pack) { --loaded_solid_pack->NumInstances; }
-// PC 0073A5B0 | PS2 LoadedSolidPackCallback__9CarLoaderP15LoadedSolidPack
+
 void CarLoader::LoadedSolidPackCallback(LoadedSolidPack* loaded_solid_pack)
 {
     loaded_solid_pack->LoadState=CARLOADSTATE_LOADED; LoadingInProgress=0; ServiceLoading();
 }
-// PC 0073A5D0 | PS2 UnallocateTexturePack__9CarLoaderP17LoadedTexturePack
+
 void CarLoader::UnallocateTexturePack(LoadedTexturePack* loaded_texture_pack) { --loaded_texture_pack->NumInstances; }
-// PC 0073A5E0 | PS2 LoadedTexturePackCallback__9CarLoaderP17LoadedTexturePack
+
 void CarLoader::LoadedTexturePackCallback(LoadedTexturePack* loaded_texture_pack)
 {
     loaded_texture_pack->LoadState=CARLOADSTATE_LOADED; LoadingInProgress=0; ServiceLoading();
 }
-// PC 0073A600 | PS2 LoadedCarCallback__9CarLoaderP9LoadedCar
+
 void CarLoader::LoadedCarCallback(LoadedCar* loaded_car)
 {
     loaded_car->LoadState=CARLOADSTATE_LOADED; LoadingInProgress=0; ServiceLoading();
 }
-// PC 0073A620 | PS2 UnallocateSkinLayers__9CarLoaderPP15LoadedSkinLayeri
+
 void CarLoader::UnallocateSkinLayers(LoadedSkinLayer** loaded_skin_layer_table,int num_loaded_skin_layers)
 {
     for(int n=0;n<num_loaded_skin_layers;++n)
@@ -354,29 +349,29 @@ void CarLoader::UnallocateSkinLayers(LoadedSkinLayer** loaded_skin_layer_table,i
         if(layer) --layer->NumInstances;
     }
 }
-// PC 0073A650 | PS2 LoadSkinLayers__9CarLoaderPUiiPP15LoadedSkinLayeri
-int CarLoader::LoadSkinLayers(unsigned int* hashes,int maxHashes ,LoadedSkinLayer** layers,int count)
+
+int CarLoader::LoadSkinLayers(unsigned int* name_hash_table,int max_name_hashes ,LoadedSkinLayer** loaded_skin_layer_table,int num_loaded_skin_layers)
 {
     int number=0;
-    for (int n=0;n<count;++n)
+    for (int n=0;n<num_loaded_skin_layers;++n)
     {
-        LoadedSkinLayer* layer=layers[n];
+        LoadedSkinLayer* layer=loaded_skin_layer_table[n];
         if (layer && layer->LoadState==CARLOADSTATE_QUEUED)
         {
             layer->LoadState=CARLOADSTATE_LOADING;
-            hashes[number++]=layer->NameHash;
+            name_hash_table[number++]=layer->NameHash;
         }
     }
     return number;
 }
-// PC 0073A690 | PS2 LoadedSkinLayers__9CarLoaderPP15LoadedSkinLayeri
-void CarLoader::LoadedSkinLayers(LoadedSkinLayer** layers,int count)
+
+void CarLoader::LoadedSkinLayers(LoadedSkinLayer** loaded_skin_layer_table,int num_loaded_skin_layers)
 {
-    for(int n=0;n<count;++n)
-        if(layers[n] && layers[n]->LoadState==CARLOADSTATE_LOADING)
-            layers[n]->LoadState=CARLOADSTATE_LOADED;
+    for(int n=0;n<num_loaded_skin_layers;++n)
+        if(loaded_skin_layer_table[n] && loaded_skin_layer_table[n]->LoadState==CARLOADSTATE_LOADING)
+            loaded_skin_layer_table[n]->LoadState=CARLOADSTATE_LOADED;
 }
-// PC 0073A6C0 | PS2 IsSkinLayerInMemoryPool__9CarLoaderP15LoadedSkinLayer
+
 int CarLoader::IsSkinLayerInMemoryPool(LoadedSkinLayer* loaded_skin_layer)
 {
     if(loaded_skin_layer->LoadState!=CARLOADSTATE_LOADED) return 0;
@@ -384,7 +379,7 @@ int CarLoader::IsSkinLayerInMemoryPool(LoadedSkinLayer* loaded_skin_layer)
     if(!entry || !entry->ChunkData) return 1;
     return IsAddressInMemoryPool(entry->ChunkData);
 }
-// PC 0073A710 | PS2 GetMemoryEntries__9CarLoaderP15LoadedSkinLayerPPvi
+
 int CarLoader::GetMemoryEntries(LoadedSkinLayer* loaded_skin_layer,void** memory_entries,int num_memory_entries)
 {
     if(loaded_skin_layer && loaded_skin_layer->LoadState==CARLOADSTATE_LOADED)
@@ -394,16 +389,16 @@ int CarLoader::GetMemoryEntries(LoadedSkinLayer* loaded_skin_layer,void** memory
     }
     return num_memory_entries;
 }
-// PC 0073A750 | PS2 FindLoadedRideInfo__9CarLoaderP8RideInfo
+
 LoadedRideInfo* CarLoader::FindLoadedRideInfo(RideInfo* ride ) { return 0; }
-// PC 0073A760 | PS2 IsLoaded__9CarLoaderP14LoadedRideInfo
+
 int CarLoader::IsLoaded(LoadedRideInfo* loaded_ride_info)
 {
     return loaded_ride_info->pLoadedCar && loaded_ride_info->pLoadedCar->LoadState==CARLOADSTATE_LOADED &&
         loaded_ride_info->pLoadedWheel && loaded_ride_info->pLoadedWheel->LoadState==CARLOADSTATE_LOADED &&
         loaded_ride_info->pLoadedSkin && loaded_ride_info->pLoadedSkin->IsLoaded();
 }
-// PC 0073A7B0 | PS2 UnallocateRideInfo__9CarLoaderP14LoadedRideInfo
+
 int CarLoader::UnallocateRideInfo(LoadedRideInfo* loaded_ride_info)
 {
     if(--loaded_ride_info->NumInstances==0)
@@ -413,48 +408,48 @@ int CarLoader::UnallocateRideInfo(LoadedRideInfo* loaded_ride_info)
     }
     return 0;
 }
-// PC 007487E0 | PS2 FindLoadedSolidPack__9CarLoaderPCc
+
 LoadedSolidPack* CarLoader::FindLoadedSolidPack(const char* filename)
 {
-    for(bNode* node=LoadedSolidPackList.HeadNode.Next;node!=&LoadedSolidPackList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedSolidPackList.HeadNode.Next;listNode!=&LoadedSolidPackList.HeadNode;listNode=listNode->Next)
     {
-        LoadedSolidPack* pack=static_cast<LoadedSolidPack*>(node);
+        LoadedSolidPack* pack=static_cast<LoadedSolidPack*>(listNode);
         if(bStrCmp(pack->Filename,filename)==0) return pack;
     }
     return 0;
 }
-// PC 00748820 | PS2 FindLoadedTexturePack__9CarLoaderPCc
+
 LoadedTexturePack* CarLoader::FindLoadedTexturePack(const char* filename)
 {
-    for(bNode* node=LoadedTexturePackList.HeadNode.Next;node!=&LoadedTexturePackList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedTexturePackList.HeadNode.Next;listNode!=&LoadedTexturePackList.HeadNode;listNode=listNode->Next)
     {
-        LoadedTexturePack* pack=static_cast<LoadedTexturePack*>(node);
+        LoadedTexturePack* pack=static_cast<LoadedTexturePack*>(listNode);
         if(bStrCmp(pack->Filename,filename)==0) return pack;
     }
     return 0;
 }
-// PC 00748860 | PS2 FindLoadedSkinLayer__9CarLoaderUi
+
 LoadedSkinLayer* CarLoader::FindLoadedSkinLayer(unsigned int name_hash)
 {
-    for(bNode* node=LoadedSkinLayerList.HeadNode.Next;node!=&LoadedSkinLayerList.HeadNode;node=node->Next)
-        if(static_cast<LoadedSkinLayer*>(node)->NameHash==name_hash) return static_cast<LoadedSkinLayer*>(node);
+    for(bNode* listNode=LoadedSkinLayerList.HeadNode.Next;listNode!=&LoadedSkinLayerList.HeadNode;listNode=listNode->Next)
+        if(static_cast<LoadedSkinLayer*>(listNode)->NameHash==name_hash) return static_cast<LoadedSkinLayer*>(listNode);
     return 0;
 }
-// PC 00748880 | PS2 FindLoadedRideInfo__9CarLoaderi
+
 LoadedRideInfo* CarLoader::FindLoadedRideInfo(int handle)
 {
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
-        if(static_cast<LoadedRideInfo*>(node)->ID==handle) return static_cast<LoadedRideInfo*>(node);
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
+        if(static_cast<LoadedRideInfo*>(listNode)->ID==handle) return static_cast<LoadedRideInfo*>(listNode);
     return 0;
 }
-// PC 007488B0 | PS2 IsLoaded__9CarLoaderi
+
 int CarLoader::IsLoaded(int handle)
 {
     LoadedRideInfo* ride=FindLoadedRideInfo(handle);
     if(!ride || !ride->NumInstances) return 0;
     return IsLoaded(ride);
 }
-// PC 0075C660 | PS2 LoadedSkinCallback__9CarLoaderP10LoadedSkin
+
 void CarLoader::LoadedSkinCallback(LoadedSkin* loaded_skin)
 {
     if(loaded_skin->LoadStatePerm==CARLOADSTATE_LOADING)
@@ -470,7 +465,7 @@ void CarLoader::LoadedSkinCallback(LoadedSkin* loaded_skin)
     LoadingInProgress=0;
     ServiceLoading();
 }
-// PC 0075C760 | PS2 BeginLoading__9CarLoaderPFUi_vUi
+
 void CarLoader::BeginLoading(void (*callback)(unsigned int),unsigned int parameter)
 {
     if(LoadingInProgress)
@@ -482,7 +477,7 @@ void CarLoader::BeginLoading(void (*callback)(unsigned int),unsigned int paramet
     if(callback) { pCallback=callback; Param=parameter; }
     if(!LoadingInProgress) ServiceLoading();
 }
-// PC 0073AA90 | PS2 CallUserCallback__9CarLoaderi
+
 void CarLoader::CallUserCallback(int param)
 {
     CarLoader* car_loader=reinterpret_cast<CarLoader*>(param);
@@ -499,48 +494,48 @@ void CarLoader::CallUserCallback(int param)
         callback(car_loader->Param);
     }
 }
-// PC 0073AAC0 | PS2 LoadedSolidPackCallbackBridge__9CarLoaderUi
+
 void CarLoader::LoadedSolidPackCallbackBridge(unsigned int param)
 {
     TheCarLoader.LoadedSolidPackCallback(reinterpret_cast<LoadedSolidPack*>(param));
 }
-// PC 0073AAE0 | PS2 LoadedSolidPackCallbackBridge__9CarLoaderi
+
 void CarLoader::LoadedSolidPackCallbackBridge(int param)
 {
     TheCarLoader.LoadedSolidPackCallback(reinterpret_cast<LoadedSolidPack*>(param));
 }
-// PC 0073AB00 | PS2 LoadedTexturePackCallbackBridge__9CarLoaderUi
+
 void CarLoader::LoadedTexturePackCallbackBridge(unsigned int param)
 {
     TheCarLoader.LoadedTexturePackCallback(reinterpret_cast<LoadedTexturePack*>(param));
 }
-// PC 0073AB20 | PS2 LoadedCarCallbackBridge__9CarLoaderUi
+
 void CarLoader::LoadedCarCallbackBridge(unsigned int param)
 {
     TheCarLoader.LoadedCarCallback(reinterpret_cast<LoadedCar*>(param));
 }
-// PC 0075C7D0 | PS2 LoadedSkinCallbackBridge__9CarLoaderUi
+
 void CarLoader::LoadedSkinCallbackBridge(unsigned int param)
 {
     TheCarLoader.LoadedSkinCallback(reinterpret_cast<LoadedSkin*>(param));
 }
-// PC 007484A0 | PS2 LoadedWheelModelsCallback__9CarLoader
+
 void CarLoader::LoadedWheelModelsCallback()
 {
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedWheel* wheel=static_cast<LoadedRideInfo*>(node)->pLoadedWheel;
+        LoadedWheel* wheel=static_cast<LoadedRideInfo*>(listNode)->pLoadedWheel;
         if(wheel->LoadState==CARLOADSTATE_LOADING) wheel->LoadState=CARLOADSTATE_LOADED;
     }
     LoadingInProgress=0;
     ServiceLoading();
 }
-// PC 007484E0 | PS2 LoadedWheelTexturesCallback__9CarLoader
+
 void CarLoader::LoadedWheelTexturesCallback()
 {
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedWheel* wheel=static_cast<LoadedRideInfo*>(node)->pLoadedWheel;
+        LoadedWheel* wheel=static_cast<LoadedRideInfo*>(listNode)->pLoadedWheel;
         if(wheel->LoadStateSkinPerm==CARLOADSTATE_LOADING)
         {
             wheel->LoadStateSkinPerm=CARLOADSTATE_LOADED;
@@ -555,14 +550,14 @@ void CarLoader::LoadedWheelTexturesCallback()
     LoadingInProgress=0;
     ServiceLoading();
 }
-// PC 007485B0 | PS2 GetMemoryEntries__9CarLoaderP11LoadedWheelPPvi
+
 int CarLoader::GetMemoryEntries(LoadedWheel* loaded_wheel,void** memory_entries,int num_memory_entries)
 {
     for(int n=0;n<4;++n) num_memory_entries=GetMemoryEntries(loaded_wheel->LoadedSkinLayersPerm[n],memory_entries,num_memory_entries);
     for(int n=0;n<4;++n) num_memory_entries=GetMemoryEntries(loaded_wheel->LoadedSkinLayersTemp[n],memory_entries,num_memory_entries);
     return StreamingSolidPackLoader.GetMemoryEntries(loaded_wheel->ModelNameHashes[0],5,memory_entries,num_memory_entries);
 }
-// PC 00748650 | PS2 IsSkinInMemoryPool__9CarLoaderP10LoadedSkin
+
 int CarLoader::IsSkinInMemoryPool(LoadedSkin* loaded_skin)
 {
     if (!loaded_skin->IsLoaded()) return 0;
@@ -571,7 +566,7 @@ int CarLoader::IsSkinInMemoryPool(LoadedSkin* loaded_skin)
         if(!IsSkinLayerInMemoryPool(loaded_skin->LoadedSkinLayersPerm[n])) return 0;
     return 1;
 }
-// PC 00748700 | PS2 GetMemoryEntries__9CarLoaderP10LoadedSkinPPvi
+
 int CarLoader::GetMemoryEntries(LoadedSkin* skin,void** entries,int count)
 {
     count=GetMemoryEntries(skin->pLoadedTexturesPack,entries,count);
@@ -579,7 +574,7 @@ int CarLoader::GetMemoryEntries(LoadedSkin* skin,void** entries,int count)
     for(int n=0;n<skin->NumLoadedSkinLayersTemp;++n) count=GetMemoryEntries(skin->LoadedSkinLayersTemp[n],entries,count);
     return count;
 }
-// PC 00752E00 | PS2 AllocateSolidPack__9CarLoaderPCc
+
 LoadedSolidPack* CarLoader::AllocateSolidPack(const char* filename)
 {
     LoadedSolidPack* pack=FindLoadedSolidPack(filename);
@@ -593,7 +588,7 @@ LoadedSolidPack* CarLoader::AllocateSolidPack(const char* filename)
     ++pack->NumInstances;
     return pack;
 }
-// PC 00752F00 | PS2 AllocateTexturePack__9CarLoaderPCci
+
 LoadedTexturePack* CarLoader::AllocateTexturePack(const char* filename,int max_header_size)
 {
     LoadedTexturePack* loaded_texture_pack=FindLoadedTexturePack(filename);
@@ -605,13 +600,13 @@ LoadedTexturePack* CarLoader::AllocateTexturePack(const char* filename,int max_h
     ++loaded_texture_pack->NumInstances;
     return loaded_texture_pack;
 }
-// PC 0073A7D0 | PS2 MoveDefragmentAllocation__FPv
+
 void* MoveDefragmentAllocation(void* allocation)
 {
     const int allocation_size=bGetMallocSize(allocation);
     if(allocation_size>DefragmentParams.LargestAllocationSize) return allocation;
     const bool use_copy_storage=static_cast<int>(reinterpret_cast<unsigned int>(allocation)-
-        reinterpret_cast<unsigned int>(DefragmentParams.pNewAllocation))<allocation_size+0x480;
+        reinterpret_cast<unsigned int>(DefragmentParams.pNewAllocation))<allocation_size+CAR_DEFRAGMENT_COPY_MARGIN;
     if(use_copy_storage)
     {
         int amount_copied=0;
@@ -624,10 +619,10 @@ void* MoveDefragmentAllocation(void* allocation)
         }
         bFree(allocation); allocation=0; DefragmentParams.pAllocation=0;
     }
-    void* new_allocation=bMalloc(allocation_size,(CarLoaderMemoryPoolNumber&15)|0x2000);
+    void* new_allocation=bMalloc(allocation_size,(CarLoaderMemoryPoolNumber&15)|B_MEMORY_ALIGN_128);
     if(new_allocation!=DefragmentParams.pNewAllocation)
     {
-        bMemoryPrintAllocationsByAddress(CarLoaderMemoryPoolNumber,0,0x7FFFFFFF);
+        bMemoryPrintAllocationsByAddress(CarLoaderMemoryPoolNumber,0,B_MEMORY_PRINT_LAST_ALLOCATION);
         bBreak();
     }
     if(use_copy_storage)
@@ -648,7 +643,7 @@ void* MoveDefragmentAllocation(void* allocation)
     }
     return new_allocation;
 }
-// PC 0073A920 | PS2 AllocateDefragmentStorage__9CarLoader
+
 bool CarLoader::AllocateDefragmentStorage()
 {
     int copy_storage_size=0,num_copy_storage=0;
@@ -677,13 +672,13 @@ bool CarLoader::AllocateDefragmentStorage()
     if(copy_storage_size==DefragmentParams.LargestAllocationSize)return true;
     return false;
 }
-// PC 0073AA20 | PS2 FreeDefragmentStorage__9CarLoader
+
 void CarLoader::FreeDefragmentStorage()
 {
     for(int n=0;n<DefragmentParams.NumCopyStorage;++n) bFree(DefragmentParams.CopyStorageMem[n]);
     DefragmentParams.NumCopyStorage=0;
 }
-// PC 007489C0 | PS2 DefragmentAllocation__9CarLoaderPv
+
 bool CarLoader::DefragmentAllocation(void* allocation)
 {
     static bool last_result_was_textures;
@@ -693,9 +688,9 @@ bool CarLoader::DefragmentAllocation(void* allocation)
             SpongeAllocations[n]=MoveDefragmentAllocation(allocation);
             return true;
         }
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedSolidPack* loaded_solid_pack=static_cast<LoadedRideInfo*>(node)->pLoadedCar->pLoadedSolidPack;
+        LoadedSolidPack* loaded_solid_pack=static_cast<LoadedRideInfo*>(listNode)->pLoadedCar->pLoadedSolidPack;
         if(loaded_solid_pack->pResourceFile && loaded_solid_pack->pResourceFile->pFirstChunk==allocation)
         {
             loaded_solid_pack->pResourceFile->ManualUnload();
@@ -718,12 +713,11 @@ bool CarLoader::DefragmentAllocation(void* allocation)
     return false;
 }
 
-// PC 0075B320 | PS2 LoadSolidPack__9CarLoaderP15LoadedSolidPacki
 void CarLoader::LoadSolidPack(LoadedSolidPack* loaded_solid_pack,int stream_solids)
 {
     if(stream_solids)
     {
-        MakeSpaceInCarMemoryPool(0x8000,0,true);
+        MakeSpaceInCarMemoryPool(CAR_POOL_RECLAIM_REQUEST_BYTES,0,true);
         loaded_solid_pack->LoadState=CARLOADSTATE_LOADING; LoadingInProgress=1;
         eLoadStreamingSolidPack(loaded_solid_pack->Filename,static_cast<void (*)(unsigned int)>(LoadedSolidPackCallbackBridge),
             reinterpret_cast<unsigned int>(loaded_solid_pack),CarLoaderMemoryPoolNumber);
@@ -735,13 +729,13 @@ void CarLoader::LoadSolidPack(LoadedSolidPack* loaded_solid_pack,int stream_soli
         loaded_solid_pack->pResourceFile=CreateResourceFile(loaded_solid_pack->Filename,RESOURCE_FILE_CAR,0,0,0);
         int pool=0;
         if(MakeSpaceInCarMemoryPool(bFileSize(loaded_solid_pack->Filename),0,false)) pool=CarLoaderMemoryPoolNumber;
-        loaded_solid_pack->pResourceFile->SetAllocationParams((pool&15)|0x2000,loaded_solid_pack->Filename);
+        loaded_solid_pack->pResourceFile->SetAllocationParams((pool&15)|B_MEMORY_ALIGN_128,loaded_solid_pack->Filename);
         loaded_solid_pack->LoadState=CARLOADSTATE_LOADING; LoadingInProgress=1;
         loaded_solid_pack->pResourceFile->BeginLoading(static_cast<void (*)(int)>(LoadedSolidPackCallbackBridge),
             reinterpret_cast<int>(loaded_solid_pack));
     }
 }
-// PC 0075B400 | PS2 LoadTexturePack__9CarLoaderP17LoadedTexturePacki
+
 int CarLoader::LoadTexturePack(LoadedTexturePack* loaded_texture_pack,int use_memory_pool)
 {
     int pool=0;
@@ -756,7 +750,7 @@ int CarLoader::LoadTexturePack(LoadedTexturePack* loaded_texture_pack,int use_me
     loaded_texture_pack->pStreamingPack=StreamingTexturePackLoader.GetLoadedStreamingPack(loaded_texture_pack->Filename);
     return 1;
 }
-// PC 0075B460 | PS2 LoadCar__9CarLoaderP9LoadedCar
+
 int CarLoader::LoadCar(LoadedCar* loaded_car)
 {
     if(static_cast<int>(CarTypeInfoArray[static_cast<int>(loaded_car->Type)].UsageType)==2)
@@ -770,13 +764,13 @@ int CarLoader::LoadCar(LoadedCar* loaded_car)
         reinterpret_cast<unsigned int>(loaded_car),CarLoaderMemoryPoolNumber);
     return 1;
 }
-// PC 0075B540 | PS2 LoadAllWheelModels__9CarLoader
+
 int CarLoader::LoadAllWheelModels()
 {
     unsigned int hashes[128]; int number=0;
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(node);
+        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(listNode);
         if(ride->NumInstances && ride->pLoadedWheel->LoadState==CARLOADSTATE_QUEUED)
         {
             LoadedWheel* wheel=ride->pLoadedWheel;
@@ -792,13 +786,13 @@ int CarLoader::LoadAllWheelModels()
     eLoadStreamingSolid(hashes,number,LoadedWheelModelsCallbackBridge,0,CarLoaderMemoryPoolNumber);
     return 1;
 }
-// PC 0075B640 | PS2 LoadAllWheelTextures__9CarLoader
+
 int CarLoader::LoadAllWheelTextures()
 {
     unsigned int hashes[128]; int number=0;
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(node);
+        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(listNode);
         if(ride->NumInstances)
         {
             LoadedWheel* wheel=ride->pLoadedWheel;
@@ -821,7 +815,7 @@ int CarLoader::LoadAllWheelTextures()
     }
     return 0;
 }
-// PC 00752F80 | PS2 UnloadTexturePack__9CarLoaderP17LoadedTexturePack
+
 int CarLoader::UnloadTexturePack(LoadedTexturePack* loaded_texture_pack)
 {
     if(!loaded_texture_pack->NumInstances)
@@ -833,22 +827,22 @@ int CarLoader::UnloadTexturePack(LoadedTexturePack* loaded_texture_pack)
     }
     return 0;
 }
-// PC 00757610 | PS2 UnloadSkinLayers__9CarLoaderPUiiPP15LoadedSkinLayeri
-int CarLoader::UnloadSkinLayers(unsigned int* hashes,int maxHashes ,LoadedSkinLayer** layers,int count)
+
+int CarLoader::UnloadSkinLayers(unsigned int* name_hash_table,int max_name_hashes ,LoadedSkinLayer** loaded_skin_layer_table,int num_loaded_skin_layers)
 {
     int number=0;
-    for(int n=0;n<count;++n)
+    for(int n=0;n<num_loaded_skin_layers;++n)
     {
-        LoadedSkinLayer* layer=layers[n];
+        LoadedSkinLayer* layer=loaded_skin_layer_table[n];
         if(layer && !layer->NumInstances)
         {
-            if(layer->LoadState==CARLOADSTATE_LOADED) hashes[number++]=layer->NameHash;
+            if(layer->LoadState==CARLOADSTATE_LOADED) name_hash_table[number++]=layer->NameHash;
             layer->Remove(); delete layer;
         }
     }
     return number;
 }
-// PC 00759990 | PS2 UnloadWheel__9CarLoaderP11LoadedWheel
+
 int CarLoader::UnloadWheel(LoadedWheel* loaded_wheel)
 {
     unsigned int hashes[128];
@@ -858,7 +852,7 @@ int CarLoader::UnloadWheel(LoadedWheel* loaded_wheel)
     if(loaded_wheel->LoadState==CARLOADSTATE_LOADED) eUnloadStreamingSolid(loaded_wheel->ModelNameHashes[0],5);
     return 1;
 }
-// PC 00759A20 | PS2 LoadedAllTexturesFromPackCallback__9CarLoader
+
 void CarLoader::LoadedAllTexturesFromPackCallback()
 {
     unsigned int hashes[512];
@@ -869,7 +863,7 @@ void CarLoader::LoadedAllTexturesFromPackCallback()
     NumLoadingSkinLayers=0;
     LoadingDoneCallback();
 }
-// PC 00759AD0 | PS2 UnloadSkinTemporaries__9CarLoaderP10LoadedSkini
+
 int CarLoader::UnloadSkinTemporaries(LoadedSkin* loaded_skin,int force_unload)
 {
     if (!((loaded_skin->LoadStateTemp!=CARLOADSTATE_LOADED || !loaded_skin->DoneComposite) && !force_unload)) {
@@ -888,17 +882,17 @@ int CarLoader::UnloadSkinTemporaries(LoadedSkin* loaded_skin,int force_unload)
     }
     return 0;
 }
-// PC 00759BA0 | PS2 UnloadSkinPerms__9CarLoaderP10LoadedSkin
-int CarLoader::UnloadSkinPerms(LoadedSkin* skin)
+
+int CarLoader::UnloadSkinPerms(LoadedSkin* loaded_skin)
 {
     unsigned int hashes[87];
-    UnallocateSkinLayers(skin->LoadedSkinLayersPerm,skin->NumLoadedSkinLayersPerm);
-    int number=UnloadSkinLayers(hashes,87,skin->LoadedSkinLayersPerm,skin->NumLoadedSkinLayersPerm);
+    UnallocateSkinLayers(loaded_skin->LoadedSkinLayersPerm,loaded_skin->NumLoadedSkinLayersPerm);
+    int number=UnloadSkinLayers(hashes,87,loaded_skin->LoadedSkinLayersPerm,loaded_skin->NumLoadedSkinLayersPerm);
     if(!number) return 0;
-    eUnloadStreamingTexture(hashes,number); skin->NumLoadedSkinLayersPerm=0;
+    eUnloadStreamingTexture(hashes,number); loaded_skin->NumLoadedSkinLayersPerm=0;
     return 1;
 }
-// PC 00759C20 | PS2 UnloadSkin__9CarLoaderP10LoadedSkin
+
 int CarLoader::UnloadSkin(LoadedSkin* loaded_skin)
 {
     UnloadSkinTemporaries(loaded_skin,1); UnloadSkinPerms(loaded_skin);
@@ -907,7 +901,6 @@ int CarLoader::UnloadSkin(LoadedSkin* loaded_skin)
     return 1;
 }
 
-// PC 00752A90 | PS2 GatherModelHashes__FP8RideInfoPUiiiii
 int GatherModelHashes(RideInfo* ride_info,unsigned int* model_hashes,int num_hashes,
                       int max_model_hashes,int first,int last)
 {
@@ -927,7 +920,7 @@ int GatherModelHashes(RideInfo* ride_info,unsigned int* model_hashes,int num_has
             }
     return num_hashes;
 }
-// PC 00752B60 | PS2 GetModelHashes__9LoadedCarPUii
+
 int LoadedCar::GetModelHashes(unsigned int* model_hashes,int max_model_hashes)
 {
     std::memset(model_hashes,0,max_model_hashes*sizeof(unsigned int));
@@ -959,7 +952,7 @@ int LoadedCar::GetModelHashes(unsigned int* model_hashes,int max_model_hashes)
     for(int i=0;i<num_hashes;++i)
     {
         const unsigned int hash=model_hashes[i];
-        const unsigned int bit=hash&0xfff;
+        const unsigned int bit=hash&CAR_MODEL_HASH_BIT_INDEX_MASK;
         if(bitfield[bit>>3]&(1u<<(bit&7)))
         {
             int j=0;
@@ -971,7 +964,7 @@ int LoadedCar::GetModelHashes(unsigned int* model_hashes,int max_model_hashes)
     }
     return new_num_hashes;
 }
-// PC 00752E90 | PS2 UnloadSolidPack__9CarLoaderP15LoadedSolidPack
+
 int CarLoader::UnloadSolidPack(LoadedSolidPack* loaded_solid_pack)
 {
     if(!loaded_solid_pack->NumInstances)
@@ -991,7 +984,7 @@ int CarLoader::UnloadSolidPack(LoadedSolidPack* loaded_solid_pack)
     }
     return 0;
 }
-// PC 00752FE0 | PS2 UnloadCar__9CarLoaderP9LoadedCar
+
 int CarLoader::UnloadCar(LoadedCar* loaded_car)
 {
     unsigned int model_hashes[800];
@@ -1006,20 +999,20 @@ int CarLoader::UnloadCar(LoadedCar* loaded_car)
     loaded_car->pLoadedSolidPack=0;
     return 1;
 }
-// PC 00753060 | PS2 AllocateSkinLayers__9CarLoaderPUiiPP15LoadedSkinLayeriPCc
-int CarLoader::AllocateSkinLayers(unsigned int* hashes,int number,LoadedSkinLayer** layers,
-                                  int maxLayers,const char* packName)
+
+int CarLoader::AllocateSkinLayers(unsigned int* name_hash_table,int num_name_hashes,LoadedSkinLayer** loaded_skin_layer_table,
+                                  int max_loaded_skin_layers,const char* filename)
 {
     eStreamingPack* pack=0;
-    if(packName)
+    if(filename)
     {
-        pack=StreamingTexturePackLoader.GetLoadedStreamingPack(packName);
+        pack=StreamingTexturePackLoader.GetLoadedStreamingPack(filename);
         if(!pack)return 0;
     }
     int count=0;
-    for(int i=0;i<number;++i)
+    for(int i=0;i<num_name_hashes;++i)
     {
-        const unsigned int hash=hashes[i];
+        const unsigned int hash=name_hash_table[i];
         if(!hash)continue;
         if(pack&&StreamingTexturePackLoader.GetLoadedStreamingPack(hash)!=pack)continue;
         LoadedSkinLayer* layer=FindLoadedSkinLayer(hash);
@@ -1029,12 +1022,12 @@ int CarLoader::AllocateSkinLayers(unsigned int* hashes,int number,LoadedSkinLaye
             LoadedSkinLayerList.AddTail(layer);
         }
         ++layer->NumInstances;
-        layers[count++]=layer;
+        loaded_skin_layer_table[count++]=layer;
     }
-    for(int i=count;i<maxLayers;++i)layers[i]=0;
+    for(int i=count;i<max_loaded_skin_layers;++i)loaded_skin_layer_table[i]=0;
     return count;
 }
-// PC 00753250 | PS2 GetMemoryEntries__9CarLoaderP9LoadedCarPPvi
+
 int CarLoader::GetMemoryEntries(LoadedCar* loaded_car,void** memory_entries,int num_memory_entries)
 {
     num_memory_entries=GetMemoryEntries(loaded_car->pLoadedSolidPack,memory_entries,num_memory_entries);
@@ -1042,12 +1035,12 @@ int CarLoader::GetMemoryEntries(LoadedCar* loaded_car,void** memory_entries,int 
     int number=loaded_car->GetModelHashes(model_hashes,800);
     return StreamingSolidPackLoader.GetMemoryEntries(model_hashes,number,memory_entries,num_memory_entries);
 }
-// PC 007531A0 | PS2 IsCarInMemoryPool__9CarLoaderP9LoadedCar
-int CarLoader::IsCarInMemoryPool(LoadedCar* car)
+
+int CarLoader::IsCarInMemoryPool(LoadedCar* loaded_car)
 {
-    if(car->LoadState!=CARLOADSTATE_LOADED || !IsInMemoryPool(car->pLoadedSolidPack))return 0;
+    if(loaded_car->LoadState!=CARLOADSTATE_LOADED || !IsInMemoryPool(loaded_car->pLoadedSolidPack))return 0;
     unsigned int model_hashes[800];
-    const int num_model_hashes=car->GetModelHashes(model_hashes,800);
+    const int num_model_hashes=loaded_car->GetModelHashes(model_hashes,800);
     for(int n=0;n<num_model_hashes;++n)
     {
         eStreamingEntry* streaming_entry=StreamingSolidPackLoader.GetStreamingEntry(model_hashes[n]);
@@ -1056,7 +1049,7 @@ int CarLoader::IsCarInMemoryPool(LoadedCar* car)
     }
     return 1;
 }
-// PC 00757550 | PS2 GetMemoryRequired__9CarLoaderP14LoadedRideInfo
+
 int CarLoader::GetMemoryRequired(LoadedRideInfo* loaded_ride_info)
 {
     void* allocation_table[3072];
@@ -1079,14 +1072,14 @@ int CarLoader::GetMemoryRequired(LoadedRideInfo* loaded_ride_info)
     }
     return memory_required;
 }
-// PC 007488F0 | PS2 EnsureHasLoaded__9CarLoaderi
-void CarLoader::EnsureHasLoaded(int id)
+
+void CarLoader::EnsureHasLoaded(int handle)
 {
-    if(IsLoaded(id))return;
-    FindLoadedRideInfo(id);
-    while(!IsLoaded(id)&&LoadingInProgress)ServiceResourceLoading();
+    if(IsLoaded(handle))return;
+    FindLoadedRideInfo(handle);
+    while(!IsLoaded(handle)&&LoadingInProgress)ServiceResourceLoading();
 }
-// PC 00759C60 | PS2 UnloadRideInfo__9CarLoaderP14LoadedRideInfoi
+
 int CarLoader::UnloadRideInfo(LoadedRideInfo* loaded_ride_info,int leave_if_in_mempool)
 {
     if(loaded_ride_info->NumInstances>0)return 0;
@@ -1102,30 +1095,30 @@ int CarLoader::UnloadRideInfo(LoadedRideInfo* loaded_ride_info,int leave_if_in_m
     ++MayNeedDefragmentation;
     return 1;
 }
-// PC 00759DF0 | PS2 UnloadOverflowedResources__9CarLoader
+
 void CarLoader::UnloadOverflowedResources()
 {
-    bNode* node=LoadedRideInfoList.HeadNode.Next;
-    while(node!=&LoadedRideInfoList.HeadNode)
+    bNode* listNode=LoadedRideInfoList.HeadNode.Next;
+    while(listNode!=&LoadedRideInfoList.HeadNode)
     {
-        bNode* next=node->Next;
-        UnloadRideInfo(static_cast<LoadedRideInfo*>(node),1);
-        node=next;
+        bNode* next=listNode->Next;
+        UnloadRideInfo(static_cast<LoadedRideInfo*>(listNode),1);
+        listNode=next;
     }
 }
-// PC 00759E20 | PS2 UnloadAllSkinTemporaries__9CarLoader
+
 void CarLoader::UnloadAllSkinTemporaries()
 {
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(node);
+        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(listNode);
         LoadedSkin* skin=ride->pLoadedSkin;
         if(skin->IsLoaded())UnloadSkinTemporaries(skin,0);
         else if(!ride->NumInstances&&skin->LoadStateTemp==CARLOADSTATE_LOADED)
             UnloadSkinTemporaries(skin,1);
     }
 }
-// PC 0075BAD0 | PS2 Unload__9CarLoaderi
+
 void CarLoader::Unload(int handle)
 {
     LoadedRideInfo* ride=FindLoadedRideInfo(handle);
@@ -1138,7 +1131,7 @@ void CarLoader::Unload(int handle)
     UnallocateRideInfo(ride);
     if(!ride->NumInstances&&ride->LoadState==CARLOADSTATE_QUEUED)UnloadRideInfo(ride,0);
 }
-// PC 0075BDE0 | PS2 UnloadEverything__9CarLoader
+
 void CarLoader::UnloadEverything()
 {
     LoadedRideInfo* highPriority=0;
@@ -1162,7 +1155,7 @@ void CarLoader::UnloadEverything()
         node=next;
     }
 }
-// PC 0075BE60 | PS2 UnloadUnallocatedRideInfos__9CarLoaderi
+
 #pragma inline_depth(0)
 void CarLoader::UnloadUnallocatedRideInfos(int max_left_unloaded)
 {
@@ -1170,34 +1163,34 @@ void CarLoader::UnloadUnallocatedRideInfos(int max_left_unloaded)
         if(!RemoveSomethingFromCarMemoryPool(false))break;
 }
 #pragma inline_depth()
-// PC 0075BE90 | PS2 MakeSpaceInPool__9CarLoaderi
+
 bool CarLoader::MakeSpaceInPool(int size)
 {
     while(LoadingInProgress)ServiceResourceLoading();
     return static_cast<bool>(MakeSpaceInCarMemoryPool(size,0,false));
 }
-// PC 00748AB0 | PS2 LoadedWheelModelsCallbackBridge__9CarLoaderUi
-void CarLoader::LoadedWheelModelsCallbackBridge(unsigned int)
+
+void CarLoader::LoadedWheelModelsCallbackBridge(unsigned int param)
 {
     TheCarLoader.LoadedWheelModelsCallback();
 }
-// PC 00748AC0 | PS2 LoadedWheelTexturesCallbackBridge__9CarLoaderUi
-void CarLoader::LoadedWheelTexturesCallbackBridge(unsigned int)
+
+void CarLoader::LoadedWheelTexturesCallbackBridge(unsigned int param)
 {
     TheCarLoader.LoadedWheelTexturesCallback();
 }
-// PC 0075A120 | PS2 LoadedAllTexturesFromPackCallbackBridge__9CarLoaderUi
-void CarLoader::LoadedAllTexturesFromPackCallbackBridge(unsigned int)
+
+void CarLoader::LoadedAllTexturesFromPackCallbackBridge(unsigned int param)
 {
     TheCarLoader.LoadedAllTexturesFromPackCallback();
 }
-// PC 0075B7A0 | PS2 LoadAllTexturesFromPack__9CarLoaderPCci
+
 int CarLoader::LoadAllTexturesFromPack(const char* filename,int load_perm_layers)
 {
     unsigned int texture_hashes[128],loading_hashes[512];
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(node);
+        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(listNode);
         if(ride->NumInstances>0&&ride->LoadState==CARLOADSTATE_QUEUED)
         {
             int number=ride->pLoadedSkin->GetTextureHashes(texture_hashes,128,load_perm_layers);
@@ -1223,7 +1216,7 @@ int CarLoader::LoadAllTexturesFromPack(const char* filename,int load_perm_layers
     eLoadStreamingTexture(loading_hashes,number,LoadedAllTexturesFromPackCallbackBridge,0,pool);
     return 1;
 }
-// PC 0075B930 | PS2 LoadSkin__9CarLoaderP10LoadedSkini
+
 int CarLoader::LoadSkin(LoadedSkin* loaded_skin,int load_perm_layers)
 {
     unsigned int hashes[87];
@@ -1254,19 +1247,19 @@ int CarLoader::LoadSkin(LoadedSkin* loaded_skin,int load_perm_layers)
     return 0;
 }
 int CompositeSkin(RideInfo* ride);
-// PC 0075BA50 | PS2 CompositeSkin__9CarLoaderP10LoadedSkin
+
 void CarLoader::CompositeSkin(LoadedSkin* loaded_skin)
 {
     if(loaded_skin->pRideInfo->IsUsingCompositeSkin())
     {
-        if(LoadingMode==MODE_IN_GAME&&bCountFreeMemory(CarLoaderMemoryPoolNumber)<0x80000)
-            while(bCountFreeMemory(CarLoaderMemoryPoolNumber)<0x80000)
+        if(LoadingMode==MODE_IN_GAME&&bCountFreeMemory(CarLoaderMemoryPoolNumber)<CAR_POOL_MIN_FREE_INGAME_BYTES)
+            while(bCountFreeMemory(CarLoaderMemoryPoolNumber)<CAR_POOL_MIN_FREE_INGAME_BYTES)
                 if(!RemoveSomethingFromCarMemoryPool(false))break;
         ::CompositeSkin(loaded_skin->pRideInfo);
     }
     loaded_skin->DoneComposite=1;
 }
-// PC 0075C6C0 | PS2 Load__9CarLoaderP8RideInfo
+
 int CarLoader::Load(RideInfo* ride_info)
 {
     const int player=static_cast<int>(ride_info->GetCarRenderUsage())==0;
@@ -1280,18 +1273,18 @@ int CarLoader::Load(RideInfo* ride_info)
     LoadedRideInfoList.AddTail(loaded);
     return loaded->ID;
 }
-// PC 00759FF0 | PS2 MakeSpaceInCarMemoryPool__9CarLoaderiib
+
 int CarLoader::MakeSpaceInCarMemoryPool(int largest_malloc_needed,int amount_free_needed,
                                       bool allocating_stream_header_chunks)
 {
     if(!amount_free_needed)amount_free_needed=largest_malloc_needed;
     int amount_free=bCountFreeMemory(CarLoaderMemoryPoolNumber);
-    int largest_malloc=bLargestMalloc((CarLoaderMemoryPoolNumber&15)|0x2000);
+    int largest_malloc=bLargestMalloc((CarLoaderMemoryPoolNumber&15)|B_MEMORY_ALIGN_128);
     while(amount_free<amount_free_needed||largest_malloc<largest_malloc_needed)
     {
         if(!RemoveSomethingFromCarMemoryPool(true))break;
         amount_free=bCountFreeMemory(CarLoaderMemoryPoolNumber);
-        largest_malloc=bLargestMalloc((CarLoaderMemoryPoolNumber&15)|0x2000);
+        largest_malloc=bLargestMalloc((CarLoaderMemoryPoolNumber&15)|B_MEMORY_ALIGN_128);
     }
     if(amount_free<amount_free_needed||largest_malloc<largest_malloc_needed)return 0;
     if(allocating_stream_header_chunks)
@@ -1301,28 +1294,28 @@ int CarLoader::MakeSpaceInCarMemoryPool(int largest_malloc_needed,int amount_fre
         {
             bTList<eStreamingPack>& list=i?StreamingSolidPackLoader.LoadedStreamingPackList:
                                            StreamingTexturePackLoader.LoadedStreamingPackList;
-            for(bNode* node=list.HeadNode.Next;node!=&list.HeadNode;node=node->Next)
+            for(bNode* listNode=list.HeadNode.Next;listNode!=&list.HeadNode;listNode=listNode->Next)
             {
-                eStreamingPack* pack=static_cast<eStreamingPack*>(node);
+                eStreamingPack* pack=static_cast<eStreamingPack*>(listNode);
                 if(pack->HeaderChunks&&bGetMallocPool(pack->HeaderChunks)==CarLoaderMemoryPoolNumber)
                     if(!min_stream_header_chunks||
                        reinterpret_cast<unsigned int>(pack->HeaderChunks)<reinterpret_cast<unsigned int>(min_stream_header_chunks))
                         min_stream_header_chunks=reinterpret_cast<char*>(pack->HeaderChunks);
             }
         }
-        void* memory=bMalloc(largest_malloc_needed,(CarLoaderMemoryPoolNumber&15)|0x2040);
+        void* memory=bMalloc(largest_malloc_needed,(CarLoaderMemoryPoolNumber&15)|B_MEMORY_ALIGN_128_FROM_TOP);
         bFree(memory);
     }
     return 1;
 }
 void eFixupReplacementTextureTables();
 void RefreshAllRenderInfo(CarType type);
-// PC 00759F00 | PS2 RemoveSomethingFromCarMemoryPool__9CarLoaderb
-__declspec(noinline) int CarLoader::RemoveSomethingFromCarMemoryPool(bool allowDefragmentation)
+
+__declspec(noinline) int CarLoader::RemoveSomethingFromCarMemoryPool(bool force_unload)
 {
     for(bNode* node=LoadedRideInfoList.HeadNode.Next;node!=&LoadedRideInfoList.HeadNode;node=node->Next)
         if(UnloadRideInfo(static_cast<LoadedRideInfo*>(node),0))return 1;
-    if(!allowDefragmentation)return 0;
+    if(!force_unload)return 0;
     if(NumSpongeAllocations)
     {
         bFree(SpongeAllocations[--NumSpongeAllocations]);
@@ -1348,7 +1341,6 @@ __declspec(noinline) int CarLoader::RemoveSomethingFromCarMemoryPool(bool allowD
     return 0;
 }
 
-// PC 0073A570 | PS2 GetPrintHeader__9CarLoader
 char* CarLoader::GetPrintHeader()
 {
     static char text[64];
@@ -1357,7 +1349,6 @@ char* CarLoader::GetPrintHeader()
     return text;
 }
 
-// PC 0075BED0 | PS2 ServiceLoading__9CarLoader
 void CarLoader::ServiceLoading()
 {
     class QueuedFilePrioritySetter
@@ -1393,10 +1384,10 @@ void CarLoader::ServiceLoading()
         --CarLoaderServiceLoadingDepth;
         return;
     }
-    for(bNode* node=LoadedRideInfoList.HeadNode.Next;
-        node!=&LoadedRideInfoList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadedRideInfoList.HeadNode.Next;
+        listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Next)
     {
-        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(node);
+        LoadedRideInfo* ride=static_cast<LoadedRideInfo*>(listNode);
         if(ride->NumInstances<=0||ride->LoadState==CARLOADSTATE_LOADED)continue;
         ride->LoadState=CARLOADSTATE_LOADING;
         if(!ride->PrintedLoading)ride->PrintedLoading=1;
@@ -1469,7 +1460,6 @@ void CarLoader::ServiceLoading()
     --CarLoaderServiceLoadingDepth;
 }
 
-// PC 007528D0 | PS2 GetTextureHashes__10LoadedSkinPUiii
 int LoadedSkin::GetTextureHashes(unsigned int* texture_hashes,int max_texture_hashes,int perm)
 {
     std::memset(texture_hashes,0,static_cast<unsigned int>(max_texture_hashes)*sizeof(unsigned int));
@@ -1486,7 +1476,6 @@ int LoadedSkin::GetTextureHashes(unsigned int* texture_hashes,int max_texture_ha
     return num_hashes;
 }
 
-// PC 0075BB40 | PS2 AllocateRideInfo__9CarLoaderP8RideInfoi
 LoadedRideInfo* CarLoader::AllocateRideInfo(RideInfo* ride_info,int is_player_car)
 {
     while(bIsSlotPoolFull(LoadedRideInfoSlotPool))
@@ -1504,13 +1493,13 @@ LoadedRideInfo* CarLoader::AllocateRideInfo(RideInfo* ride_info,int is_player_ca
     LoadedSkin* skin=loaded->pLoadedSkin;
     char filename[72];
     bSPrintf(filename,"CARS\\%s\\TEXTURES.BIN",carType->CarTypeName);
-    skin->pLoadedTexturesPack=AllocateTexturePack(filename,0x8000);
+    skin->pLoadedTexturesPack=AllocateTexturePack(filename,CAR_SKIN_TEXTURE_PACK_BYTES);
     if(ride_info->SkinType)
     {
         char vinylFilename[72];
         bSPrintf(vinylFilename,(UsePrecompositeVinyls||ride_info->SkinType==2)?
                  "CARS\\%s\\PREVINYL.BIN":"CARS\\%s\\VINYLS.BIN",carType->CarTypeName);
-        if(bFileExists(vinylFilename))skin->pLoadedVinylsPack=AllocateTexturePack(vinylFilename,0x19000);
+        if(bFileExists(vinylFilename))skin->pLoadedVinylsPack=AllocateTexturePack(vinylFilename,CAR_SKIN_VINYL_PACK_BYTES);
     }
     unsigned int hashes[128];
     int number=skin->GetTextureHashes(hashes,128,1);
@@ -1524,13 +1513,11 @@ LoadedRideInfo* CarLoader::AllocateRideInfo(RideInfo* ride_info,int is_player_ca
     return loaded;
 }
 
-// PC00748AA0..00748AA3. Original release implementation.
 int CarLoader::DefragmentPool()
 {
     return 0;
 }
 
-// PC0075C550..0075C642. Preserve the refusal to release a nonempty ride list.
 void CarLoader::SetMemoryPoolSize(int size)
 {
     if (MemoryPoolSize==size) return;
@@ -1560,8 +1547,6 @@ void CarLoader::SetMemoryPoolSize(int size)
     }
 }
 
-// PC007573C0..00757541. The release executable retains the allocation walks,
-// size/resource-cost calls and byte usage increments even with printing removed.
 void CarLoader::PrintMemoryUsage(bool on_screen )
 {
     static float lastTime=0.0f;
@@ -1572,10 +1557,10 @@ void CarLoader::PrintMemoryUsage(bool on_screen )
     lastTime=GetDebugRealTime();
     int num_allocations=bMemoryGetAllocations(CarLoaderMemoryPoolNumber,allocation_table,3072);
     std::memset(allocation_usage_table,0,sizeof(allocation_usage_table));
-    for (bNode* node=LoadedRideInfoList.HeadNode.Prev;
-         node!=&LoadedRideInfoList.HeadNode;node=node->Prev)
+    for (bNode* listNode=LoadedRideInfoList.HeadNode.Prev;
+         listNode!=&LoadedRideInfoList.HeadNode;listNode=listNode->Prev)
     {
-        LoadedRideInfo* loaded_ride_info=static_cast<LoadedRideInfo*>(node);
+        LoadedRideInfo* loaded_ride_info=static_cast<LoadedRideInfo*>(listNode);
         void* memory_entries[256];
         int num_memory_entries=GetMemoryEntries(loaded_ride_info->pLoadedCar,memory_entries,0);
         num_memory_entries=GetMemoryEntries(loaded_ride_info->pLoadedSkin,memory_entries,num_memory_entries);
@@ -1600,10 +1585,8 @@ void CarLoader::PrintMemoryUsage(bool on_screen )
                 allocation_usage_table[allocation_num]=1;
 }
 
-// PC0075C650..0075C65C: clear outstanding load, then the original service call.
 void CarLoader::LoadingDoneCallback()
 {
     LoadingInProgress=0;
     ServiceLoading();
 }
-

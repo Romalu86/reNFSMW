@@ -3,15 +3,13 @@
 typedef int dialog_handle;
 #include "../../../../Gameplay/GRaceDatabase.h"
 struct LobbyApiMsgT;
-// Complete native UIWidgetMenu292 includes its original FEScrollBar92.
-// PC byte+124 keeps its registered temporary spelling; named tail at race+128
-// ends at byte140 and compiler alignment closes the native324-byte screen.
+
 class UIQRTrackOptions : public UIWidgetMenu
 {
 public:
-    UIQRTrackOptions(ScreenConstructorData*);
+    UIQRTrackOptions(ScreenConstructorData* sd);
     ~UIQRTrackOptions() ;
-    void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int) ;
+    void NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2) ;
 private:
     void Setup() ;
     void SetupCircuit();
@@ -20,11 +18,11 @@ private:
     void SetupKnockout();
     void SetupSpeedTrap();
     void SetupTollbooth();
-    void BoilerPlateOnline(const bool&);
+    void BoilerPlateOnline(const bool& boAddLaps);
     void SetOnlineTogglesProperties();
     void LoadOnlineDefaults();
-    unsigned int GetDisconnectPercentage(int*);
-    static void GetExtendedStatsCB(LobbyApiMsgT*, void*);
+    unsigned int GetDisconnectPercentage(int* pDisconnectPercentage);
+    static void GetExtendedStatsCB(LobbyApiMsgT* msg, void* context);
     bool onlineTogglesRefreshPending_;
     GRaceParameters* race;
     unsigned int ConfirmPasswordId, EnterPasswordId, PasswordProtectedId;
@@ -32,6 +30,5 @@ private:
     dialog_handle msgHandle;
     bool m_boDisconnectPercAvail;
 };
-
 
 inline UIQRTrackOptions::~UIQRTrackOptions() {}

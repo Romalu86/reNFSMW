@@ -1,7 +1,6 @@
 #include "Track.hpp"
 #include "../World/WWorldPos.h"
 
-// PC00726F60. Native leaves type and normal outputs untouched.
 float QueryTopologyElevation(const bVector3* position,TerrainType* type ,bVector3* normal ,bool* point_valid)
 {
     UMath::Vector3 bond_pos;
@@ -16,9 +15,7 @@ float QueryTopologyElevation(const bVector3* position,TerrainType* type ,bVector
     return position->z;
 }
 
-
 void EstablishRemoteCaffeineConnection() {}
-
 
 int TopologyCoordinate::GetNumElevationLayers(float* elevations,int max_elevations,
                                              const bVector2* position,float seperation_elevation)
@@ -31,7 +28,7 @@ int TopologyCoordinate::GetNumElevationLayers(float* elevations,int max_elevatio
     while (num_found < max_elevations)
     {
         long double elevation = GetElevation(&test_pos,0,0,0);
-        // Native C0 test accepts unordered, as well as a lower elevation.
+
         if (elevation >= test_pos.z) break;
         elevations[num_found++] = static_cast<float>(elevation);
         test_pos.z = static_cast<float>(elevation - 1.0f - seperation_elevation);

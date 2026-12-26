@@ -1,3 +1,5 @@
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../../Sim/Simulation.h"
 #include "../../../bware/inc/bware.hpp"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
@@ -5,15 +7,13 @@
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeNitrousGauge.hpp"
 
-// PC 0059E260 | PS2 __12NitrousGaugePQ33UTL3COM6ObjectPCci
-NitrousGauge::NitrousGauge(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,0x80000800ULL), INos(owner), mNos(0.0f) {
-    RegisterGroup(0x87C38E97u);
-    mpDataNosMeterIcon=FEngFindObject(GetPackageName(),0x27DDF583u);
-    mpNosMeterBar=RegisterMultiImage(0xEDFB6D37u);
+NitrousGauge::NitrousGauge(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+: HudElement(pkg_name,HUD_FEATURE_NITROUS_GROUP), INos(owner), mNos(0.0f) {
+    RegisterGroup(FE_KEY_NOS_METER_GROUP);
+    mpDataNosMeterIcon=FEngFindObject(GetPackageName(),FE_KEY_NOS_ICON_GROUP);
+    mpNosMeterBar=RegisterMultiImage(FE_KEY_NOS_METER_MULTI_IMAGE);
 }
 
-// PC 00568330 | PS2 Update__12NitrousGaugeP7IPlayer
 void NitrousGauge::Update(IPlayer* player )
 {
     if (mpNosMeterBar) {
@@ -27,13 +27,12 @@ void NitrousGauge::Update(IPlayer* player )
     }
 }
 
-// PC 005683A0 | PS2 SetNos__12NitrousGaugef
 void NitrousGauge::SetNos(float nos)
 {
     if (nos<=0.0f) {
-        if (!FEngIsScriptSet(mpDataNosMeterIcon,0x001744B3u)) FEngSetScript(mpDataNosMeterIcon,0x001744B3u,true);
+        if (!FEngIsScriptSet(mpDataNosMeterIcon,FE_KEY_INIT)) FEngSetScript(mpDataNosMeterIcon,FE_KEY_INIT,true);
     } else if (nos<mNos) {
-        if (!FEngIsScriptSet(mpDataNosMeterIcon,0x03826A28u)) FEngSetScript(mpDataNosMeterIcon,0x03826A28u,true);
-    } else if (!FEngIsScriptSet(mpDataNosMeterIcon,0x77031C70u)) FEngSetScript(mpDataNosMeterIcon,0x77031C70u,true);
+        if (!FEngIsScriptSet(mpDataNosMeterIcon,FE_KEY_PULSE)) FEngSetScript(mpDataNosMeterIcon,FE_KEY_PULSE,true);
+    } else if (!FEngIsScriptSet(mpDataNosMeterIcon,FE_KEY_ACTIVATE)) FEngSetScript(mpDataNosMeterIcon,FE_KEY_ACTIVATE,true);
     mNos=nos;
 }

@@ -1,3 +1,5 @@
+#include "../Identifiers/FrontEnd.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include "FEJoyInput.hpp"
 #include "../Input/ActionQueue.h"
 #include "database/FEDatabase.hpp"
@@ -8,22 +10,22 @@
 #include "../Sim/Simulation.h"
 struct cMapJoyEventToFEPad { ActionID Event;unsigned int FEPadValue;char* Name;int State[4];void ResetState(); };
 static cMapJoyEventToFEPad MapJoyEventToFEPad[16]={
-    {static_cast<ActionID>(25),0x1,const_cast<char*>("FEPad_Up"),{0,0,0,0}},
-    {static_cast<ActionID>(26),0x2,const_cast<char*>("FEPad_Down"),{0,0,0,0}},
-    {static_cast<ActionID>(27),0x4,const_cast<char*>("FEPad_Left"),{0,0,0,0}},
-    {static_cast<ActionID>(28),0x8,const_cast<char*>("FEPad_Right"),{0,0,0,0}},
-    {static_cast<ActionID>(33),0x10,const_cast<char*>("FEPad_Accept"),{0,0,0,0}},
-    {static_cast<ActionID>(34),0x20,const_cast<char*>("FEPad_Back"),{0,0,0,0}},
-    {static_cast<ActionID>(35),0x20,const_cast<char*>("FEPad_Back"),{0,0,0,0}},
-    {static_cast<ActionID>(36),0x40,const_cast<char*>("FEPad_Start"),{0,0,0,0}},
-    {static_cast<ActionID>(37),0x200,const_cast<char*>("FEPad_Button0"),{0,0,0,0}},
-    {static_cast<ActionID>(38),0x400,const_cast<char*>("FEPad_Button1"),{0,0,0,0}},
-    {static_cast<ActionID>(39),0x800,const_cast<char*>("FEPad_Button2"),{0,0,0,0}},
-    {static_cast<ActionID>(40),0x1000,const_cast<char*>("FEPad_Button3"),{0,0,0,0}},
-    {static_cast<ActionID>(41),0x2000,const_cast<char*>("FEPad_Button4"),{0,0,0,0}},
-    {static_cast<ActionID>(42),0x4000,const_cast<char*>("FEPad_Button5"),{0,0,0,0}},
-    {static_cast<ActionID>(43),0x80,const_cast<char*>("FEPad_LeftTrigger"),{0,0,0,0}},
-    {static_cast<ActionID>(44),0x100,const_cast<char*>("FEPad_RightTrigger"),{0,0,0,0}},
+    {static_cast<ActionID>(25),FE_PAD_UP,const_cast<char*>("FEPad_Up"),{0,0,0,0}},
+    {static_cast<ActionID>(26),FE_PAD_DOWN,const_cast<char*>("FEPad_Down"),{0,0,0,0}},
+    {static_cast<ActionID>(27),FE_PAD_LEFT,const_cast<char*>("FEPad_Left"),{0,0,0,0}},
+    {static_cast<ActionID>(28),FE_PAD_RIGHT,const_cast<char*>("FEPad_Right"),{0,0,0,0}},
+    {static_cast<ActionID>(33),FE_PAD_ACCEPT,const_cast<char*>("FEPad_Accept"),{0,0,0,0}},
+    {static_cast<ActionID>(34),FE_PAD_BACK,const_cast<char*>("FEPad_Back"),{0,0,0,0}},
+    {static_cast<ActionID>(35),FE_PAD_BACK,const_cast<char*>("FEPad_Back"),{0,0,0,0}},
+    {static_cast<ActionID>(36),FE_PAD_START,const_cast<char*>("FEPad_Start"),{0,0,0,0}},
+    {static_cast<ActionID>(37),FE_PAD_BUTTON0,const_cast<char*>("FEPad_Button0"),{0,0,0,0}},
+    {static_cast<ActionID>(38),FE_PAD_BUTTON1,const_cast<char*>("FEPad_Button1"),{0,0,0,0}},
+    {static_cast<ActionID>(39),FE_PAD_BUTTON2,const_cast<char*>("FEPad_Button2"),{0,0,0,0}},
+    {static_cast<ActionID>(40),FE_PAD_BUTTON3,const_cast<char*>("FEPad_Button3"),{0,0,0,0}},
+    {static_cast<ActionID>(41),FE_PAD_BUTTON4,const_cast<char*>("FEPad_Button4"),{0,0,0,0}},
+    {static_cast<ActionID>(42),FE_PAD_BUTTON5,const_cast<char*>("FEPad_Button5"),{0,0,0,0}},
+    {static_cast<ActionID>(43),FE_PAD_LEFT_TRIGGER,const_cast<char*>("FEPad_LeftTrigger"),{0,0,0,0}},
+    {static_cast<ActionID>(44),FE_PAD_RIGHT_TRIGGER,const_cast<char*>("FEPad_RightTrigger"),{0,0,0,0}},
 };
 #pragma bss_seg(".bss$209")
 cFEngJoyInput* cFEngJoyInput::mInstance;
@@ -31,7 +33,7 @@ cFEngJoyInput* cFEngJoyInput::mInstance;
 
 cFEngJoyInput::cFEngJoyInput()
 {
-    mActionQ[0]=new ActionQueue(0,0x82D21520,"FEng",false);
+    mActionQ[0]=new ActionQueue(0,FE_KEY_FRONT_END_ACTION_QUEUE,"FEng",false);
     mActionQ[0]->Enable(true);
     mActionQ[0]->IsConnected();
 }

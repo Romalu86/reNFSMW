@@ -2,25 +2,21 @@
 #include "../world/RaceParameters.hpp"
 #include "../../libs/support/utility/UMath.h"
 
-// Original Config.cpp declarations; each native binding is retained in the audit.
 #pragma bss_seg(".bss$099")
 int EmergencySaveMemory;
 #pragma bss_seg(MW_ZERO_SECTION)
-// Original FDR21 globals0136301C/01363064. Native00926064 is zero-initialized;
-// the opponent preset pointer008F86B0 initially addresses the empty string.
+
 #pragma bss_seg(".bss$381")
 int SkipFE;
 #pragma bss_seg(MW_ZERO_SECTION)
-// Native00926150..0092615B: three actual BSS floats, read directly by
-// World_DEBUGStartLocation. The PS2 similarly named option is pointer-typed;
-// this PC storage therefore keeps a descriptive, unconfirmed identifier.
+
 UMath::Vector3 worldStartPositionOverride = {0.0f,0.0f,0.0f};
-// Original Config.cpp01363304, PC00926110 zero-filled configuration storage.
+
 #pragma bss_seg(".bss$387")
 int OnlineEnabled;
 #pragma bss_seg(MW_ZERO_SECTION)
 const char* SkipFEOpponentPresetRide = "";
-// Original Config.cpp names01363040/4C/58; PC initial data and BSS.
+
 const char* SkipFEPlayerCar = "bmwm3gtre46";
 const char* SkipFEPlayer2Car = "911turbo";
 float SkipFEPlayerPerformance = 0.0f;
@@ -71,10 +67,10 @@ extern int IsAudioStreamingEnabled;
 extern int IsSpeechEnabled;
 extern int IsNISAudioEnabled;
 #pragma data_seg(".data$089")
-int IsMemcardEnabled = 1; // Original PS2 name/type; PC008F8708 contains1.
+int IsMemcardEnabled = 1;
 #pragma data_seg()
 #pragma data_seg(".data$090")
-int IsAutoSaveEnabled = 1; // Original PS2 name/type; PC008F870C contains1.
+int IsAutoSaveEnabled = 1;
 #pragma data_seg()
 #pragma bss_seg(".bss$144")
 bool UnlockAllThings;
@@ -89,24 +85,21 @@ bool SkipDDayRaces;
 bool EnableParticleSystem = true;
 #pragma data_seg()
 #pragma bss_seg(push, ".bss$789")
-int SkipNISs; // Original Config.cpp01363154; native zero-filled009260C0.
+int SkipNISs;
 #pragma bss_seg(push, ".bss$X19")
-int SkipMovies; // Original PS2 name/type; PC zero-filled word00926144.
+int SkipMovies;
 #pragma bss_seg(pop)
 #pragma bss_seg(pop)
 
-// Original global at008F86A4.
 #pragma data_seg(".data$075")
 int SkipFETrackNumber=2000;
 #pragma data_seg()
 
-// PC 00667440. The initializer fixes only the -1 sentinel.
 void InitConfig()
 {
     if(SkipFETrackNumber==-1) SkipFETrackNumber=2000;
 }
 
-// PC00667460. All fields use the native configuration channel and order.
 void JoylogConfigItems()
 {
     SkipFE=static_cast<int>(Joylog::AddOrGetData(SkipFE,32,JOYLOG_CHANNEL_CONFIG));
@@ -132,11 +125,9 @@ void JoylogConfigItems()
     Joylog::AddOrGetData(SkipFERaceID,JOYLOG_CHANNEL_CONFIG);
 }
 
-// Separate original own procedures, independently called by WriteJoylogFileHeader.
 void LoadConfigItems() { JoylogConfigItems(); }
 void SaveConfigItems() { JoylogConfigItems(); }
 
-// Original Config.cpp global01363370; native92612C is a zero-filled 32-bit word.
 int MikeMannBuild;
 
 bool AllowUnrestrictedCarCamera;

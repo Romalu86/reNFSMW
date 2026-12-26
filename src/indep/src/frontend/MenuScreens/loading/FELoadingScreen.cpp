@@ -1,3 +1,4 @@
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../../../eaxsound/EAXSound.hpp"
 #include "FELoadingScreen.hpp"
 #include "../../FEManager.hpp"
@@ -8,8 +9,6 @@
 #include "../../../Main/Event.h"
 #include "../../../../bware/inc/bware.hpp"
 
-// Original event declaration is local to Generated/Events/ESndGameState.cpp;
-// preserve its exact fields here instead of inventing a header owner.
 class ESndGameState : public Event
 {
 public:
@@ -19,8 +18,8 @@ public:
 private:
     int fState; bool fTurningOn;
 };
-void SetSoundControlState(bool,eSNDCTLSTATE,char*);
-extern bool gLoadingScreenActivity; // Temporary original spelling; native byte988E1D.
+void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
+extern bool gLoadingScreenActivity;
 #pragma bss_seg(".bss$227")
 void* LoadingScreen::mLoadingScreenPtr;
 #pragma bss_seg(MW_ZERO_SECTION)
@@ -28,9 +27,9 @@ void* LoadingScreen::mLoadingScreenPtr;
 LoadingScreen::LoadingScreen(ScreenConstructorData* sd) : MenuScreen(sd)
 {
     if (FEManager::Get()->IsFirstBoot() && BuildRegion::ShowLanguageSelect())
-        FEngSetScript(GetPackageName(),0xCF281D29u,0x5D7C6A21u,true);
+        FEngSetScript(GetPackageName(),FE_KEY_LOADING_PANEL,FE_KEY_LOADING_ANIMATION,true);
     gLoadingScreenActivity=true;
-    FEngSetVisible(FEngFindObject(GetPackageName(),0x06D91704u));
+    FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_LOADING_INDICATOR));
     if (eIsWidescreen())
         cFEng::Get()->QueuePackageMessage(bStringHash("CURRENT_GEN_WIDESCREEN"),GetPackageName(),0);
     new ESndGameState(10,true);

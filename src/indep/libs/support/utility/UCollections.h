@@ -10,7 +10,7 @@ struct _KeyedNode
     void* Ref;
     _KeyedNode(unsigned int handle, void* ref) : Handle(handle), Ref(ref) {}
     bool operator<(const _KeyedNode& other) const { return Handle < other.Handle; }
-    static _KeyedNode* Search(_KeyedNode* begin, _KeyedNode* end,
+    static _KeyedNode* Search(_KeyedNode* begin_iter, _KeyedNode* end_iter,
                               unsigned int handle);
 };
 
@@ -52,7 +52,7 @@ private:
     class _List : public _Storage<_KeyedNode, MAX_INSTANCES>
     {
     public:
-        // R26 native67F9B0, reached by the static HSIMABLE list initializer.
+
         _List() { this->reserve(MAX_INSTANCES); }
     };
     unsigned int _mHandle;
@@ -117,8 +117,7 @@ public:
     public:
         Collector()
         {
-            // PC initializes both stores and reserves them here. The original
-            // body does not assign _mCount; static collector zero-init precedes it.
+
             _mDirty.reserve(Capacity);
             _mClean.reserve(Capacity);
         }
@@ -156,8 +155,7 @@ public:
     static Collector& GetGC() { return _mCollector; }
 
 protected:
-    // Complete PC constructors/destructors; exact original own definition
-    // scope remains provisional. Each generic definition is counted once.
+
     GarbageNode() : _mDirty(false) { _mCollector._Add(_This()); }
     ~GarbageNode() { _mCollector._Remove(_This()); }
 
@@ -176,15 +174,13 @@ typename GarbageNode<INSTANCE, Capacity>::Collector
 #include "UStandard.h"
 struct _type_UContainer;
 namespace UTL { namespace Collections {
-// Original container declaration with the restored native list member.
+
 template<class T,class Tag> class Container {
 protected:
     class Elements : public UTL::Std::list<T*,Tag> {
     public:
         Elements() {}
-        // Complete PC00682760..00682832. The original Elements destructor
-        // owns the pointed-to objects and explicitly clears their list; the
-        // base destructor then performs its own clear and sentinel release.
+
         ~Elements()
         {
             typename UTL::Std::list<T*,Tag>::iterator current = this->begin();
@@ -199,7 +195,7 @@ protected:
     };
     Container() {}
     ~Container() {}
-    // Native006846A0: the element factory is called before list insertion.
+
     template<class SIGNATURE, class PARAMS>
     T* BuildElement(SIGNATURE sig, const PARAMS& params)
     {
@@ -208,7 +204,7 @@ protected:
             _mElements.push_back(e);
         return e;
     }
-    // Native0067DCE0: only an element found in this owner may be destroyed.
+
     bool DestroyElement(T& b)
     {
         typename Elements::iterator iter =
@@ -224,7 +220,6 @@ private:
     Elements _mElements;
 };
 } }
-
 
 template<class INSTANCE,int Capacity>
 inline bool UTL::Collections::GarbageNode<INSTANCE,Capacity>::IsDirty() { return _mDirty; }

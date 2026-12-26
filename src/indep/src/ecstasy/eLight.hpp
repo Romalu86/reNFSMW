@@ -1,5 +1,5 @@
 #pragma once
-// Original float[4] declaration FDR11 00C53BE8; native008F2404.
+
 extern float WorldLightDirectionVector[4];
 #include "bMath.hpp"
 #include "bList.hpp"
@@ -76,9 +76,8 @@ struct eShaperLightRig
     __declspec(align(16)) bVector3 position;
     int NumOverideSlots;
 
-    // Original default constructor is declaration-only.
     eShaperLightRig();
-    // PC004FA970: only position XYZ, hash, count and the four light records.
+
     eShaperLightRig(ESHAPER_LIGHT_MODE mode0, float theta0, float phi0, float red0, float green0, float blue0, float scale0,
         ESHAPER_LIGHT_MODE mode1, float theta1, float phi1, float red1, float green1, float blue1, float scale1,
         ESHAPER_LIGHT_MODE mode2, float theta2, float phi2, float red2, float green2, float blue2, float scale2,
@@ -116,22 +115,21 @@ struct eShaperLightRig
         Lights[3].Scale=scale3;
     }
 };
-int LoaderShaperLightRigs(bChunk*);
-int UnloaderShaperLightRigs(bChunk*);
-void SphericalToCartesian(bVector3*,float,float,float);
-void CartesianToSpherical(bVector3*,float,float,float);
-void elResetLightContext(eDynamicLightContext*);
-eLightFlare* eGetNextLightFlareInPool(unsigned int);
+int LoaderShaperLightRigs(bChunk* chunk);
+int UnloaderShaperLightRigs(bChunk* chunk);
+void SphericalToCartesian(bVector3* v,float theta,float phi,float radius);
+void CartesianToSpherical(bVector3* v,float x,float y,float z);
+void elResetLightContext(eDynamicLightContext* light_context);
+eLightFlare* eGetNextLightFlareInPool(unsigned int XcludeViewIDs);
 void eInitLightFlarePool();
 void eResestLightFlarePool();
-void RestoreShaperRig(eShaperLightRig*,unsigned int,eShaperLightRig*);
-void AddQuickDynamicLight(eShaperLightRig*,unsigned int,float,float,float,float,bVector3*);
+void RestoreShaperRig(eShaperLightRig* ShaperRigP,unsigned int slot,eShaperLightRig* ShaperRigBP);
+void AddQuickDynamicLight(eShaperLightRig* ShaperRigP,unsigned int slot,float r,float g,float b,float intensity,bVector3* position);
 void elInit();
 void elClose();
 void elInitPlat();
 void elClosePlat();
 
-// Original named light declarations: FDR11 C31208..C31340.
 enum eLightType { ELIGHT_AMBIENT,ELIGHT_FREE_DIRECTIONAL,ELIGHT_OMNI,ELIGHT_FREE_SPOT,ELIGHT_EXCLUDE,ELIGHT_NUM_LIGHTTYPES };
 enum eLightAttenuation { ELIGHT_ATTENUATION_NONE=0,ELIGHT_ATTENUATION_NEAR=1,ELIGHT_ATTENUATION_FAR=2,ELIGHT_ATTENUATION_INVERSE=4,ELIGHT_ATTENUATION_INVERSE_SQUARE=8 };
 enum eLightShape { ELIGHT_SHAPE_CIRCLE,ELIGHT_SHAPE_RECTANGLE,ELIGHT_SHAPE_SPHERE,ELIGHT_SHAPE_AABB };
@@ -146,7 +144,7 @@ struct eLight
     float FarStart,FarEnd,Falloff;
     short ScenerySectionNumber;
     char Name[34];
-    // R19: original eLight.hpp own inline scopes; PC access widths retained.
+
     char* GetName() { return Name; }
     int GetType() { return Type; }
     int GetAttenuationType() { return AttenuationType; }
@@ -181,8 +179,8 @@ struct eLightFlarePackHeader : public bTNode<eLightFlarePackHeader>
     bTList<eLightFlare> LightFlareList;
     void EndianSwap() { if (!EndianSwapped) EndianSwapped=1; }
 };
-int LoaderLights(bChunk*);
-int UnloaderLights(bChunk*);
+int LoaderLights(bChunk* bchunk);
+int UnloaderLights(bChunk* bchunk);
 
 struct eDynamicLight : public bTNode<eDynamicLight>,public eLight {};
 struct eDynamicLightPack : public bTNode<eDynamicLightPack>
@@ -192,7 +190,6 @@ struct eDynamicLightPack : public bTNode<eDynamicLightPack>
     bTList<eDynamicLight> DynamicLightList;
 };
 
-// Original FDR11 00C312C8/00C312D4 declarations, used by the flare updater.
 enum eLightFlareTextures {
     ESLF_TEX_HEADLIGHT_INNER=0,ESLF_TEX_HEADLIGHT_OUTER=1,
     ESLF_TEX_HEADLIGHT_GLOW=2,ESLF_NUM_TEXTURES=3
@@ -205,12 +202,10 @@ struct eLightFlareParams {
 };
 void UpdateLightFlareParameters();
 
-
-// Original FDR11 enums C311FC/C312EC and original eLight.cpp method signature.
 enum flareType { FLARE_NORM=0, FLARE_ENV=1, FLARE_REFLECT=2, FLARE_CAT_P1=3, FLARE_CAT_P2=4 };
 enum eLightReflexionType { REF_NONE=0, REF_TOPO=1, REF_FAST=2 };
 class eView;
-int eRenderLightFlare(eView*,eLightFlare*,bMatrix4*,float,eLightReflexionType,
-    flareType,float,unsigned int,float);
-void eRenderWorldLightFlares(eView*,flareType);
-void eRenderLightFlarePool(eView*);
+int eRenderLightFlare(eView* view,eLightFlare* light_flare,bMatrix4* local_world,float intensity_scale,eLightReflexionType ReflexionAction,
+    flareType destinationType,float RefelectionOverride,unsigned int ColourOverRide,float sizescale);
+void eRenderWorldLightFlares(eView* view,flareType type);
+void eRenderLightFlarePool(eView* view);

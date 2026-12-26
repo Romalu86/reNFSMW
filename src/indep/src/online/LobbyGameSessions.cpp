@@ -1,3 +1,4 @@
+#include "../Identifiers/Network.hpp"
 #include "LobbyGameSessions.hpp"
 #include "LobbyCore.hpp"
 #include "LobbyUsers.hpp"
@@ -11,33 +12,47 @@
 #include <cstdint>
 #include <cstring>
 
+namespace UTL { namespace Std {
+template<> void SessionDataTree::EraseTree(Node* node)
+{
+    Node* subtree=node;
+    while (!node->isNil) {
+        EraseTree(subtree->right);
+        subtree=subtree->left;
+        node->value.~value_type();
+        mAllocator.deallocate(node,1);
+        node=subtree;
+    }
+}
+} }
+
 extern OnlineMutex lobbyMutex;
 extern "C" {
-    int DispListShown(DispListRef*);
-    void* DispListIndex(DispListRef*,int);
-    void* DispListGet(DispListRef*,void*);
-    void DispListSort(DispListRef*,void*,int,int (*)(void*,int,void*,void*));
-    void DispListFilt(DispListRef*,void*,int,int (*)(void*,int,void*));
-    int DispListChange(DispListRef*,int);
-    int DispListOrder(DispListRef*);
-    DispListRef* LobbyApiListAlloc(LobbyApiRefT*,int,
-        void (*)(LobbyApiRefT*,LobbyApiMsgT*,void*),void*);
-    void LobbyApiListFree(LobbyApiRefT*,int,DispListRef*);
-    void* LobbyApiListFindByName(LobbyApiRefT*,int,const char*);
-    int TagFieldSetString(char*,int,const char*,const char*);
-    int TagFieldSetNumber(char*,int,const char*,int);
-    int TagFieldSetFlags(char*,int,const char*,unsigned int);
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetNumber(const char*,int);
-    int TagFieldGetStructure(const char*,void*,int,const char*);
-    int TagFieldPrintf(char*,int,const char*,...);
-    int LobbyApiInfo(LobbyApiRefT*,int);
-    void* LobbyApiInfoPtr(LobbyApiRefT*,int);
-    int PingManagerPingAddress(LobbyPingManagerRefT*,DirtyAddrT*,
-        void (*)(DirtyAddrT*,unsigned int,void*),void*);
+    int DispListShown(DispListRef* list);
+    void* DispListIndex(DispListRef* list,int index);
+    void* DispListGet(DispListRef* displayList,void* handle);
+    void DispListSort(DispListRef* list,void* context,int argument,int (*compare)(void*,int,void*,void*));
+    void DispListFilt(DispListRef* list,void* context,int argument,int (*filter)(void*,int,void*));
+    int DispListChange(DispListRef* list,int changed);
+    int DispListOrder(DispListRef* list);
+    DispListRef* LobbyApiListAlloc(LobbyApiRefT* lobby,int kind,
+        void (*callback)(LobbyApiRefT*,LobbyApiMsgT*,void*),void* context);
+    void LobbyApiListFree(LobbyApiRefT* lobby,int kind,DispListRef* list);
+    void* LobbyApiListFindByName(LobbyApiRefT* lobby,int kind,const char* name);
+    int TagFieldSetString(char* record,int length,const char* name,const char* value);
+    int TagFieldSetNumber(char* record,int length,const char* name,int value);
+    int TagFieldSetFlags(char* record,int length,const char* name,unsigned int flags);
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetNumber(const char* value,int defaultValue);
+    int TagFieldGetStructure(const char* value,void* destination,int byteCount,const char* pattern);
+    int TagFieldPrintf(char* record,int length,const char* format,...);
+    int LobbyApiInfo(LobbyApiRefT* lobby,int kind);
+    void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind);
+    int PingManagerPingAddress(LobbyPingManagerRefT* manager,DirtyAddrT* address,
+        void (*callback)(DirtyAddrT*,unsigned int,void*),void* context);
 }
-// Exact original SDK spelling is present in the provided ELF symbol table.
-extern "C" void LobbyApiExtractUserSet(LobbyApiUserSetT*,const char*);
+
+extern "C" void LobbyApiExtractUserSet(LobbyApiUserSetT* set,const char* record);
 
 #pragma bss_seg(push, ".bss$X20")
 FilterGameSessionParamsT OnlineSessionFilter(1000,static_cast<GRace::Type>(11),
@@ -54,18 +69,18 @@ FilterGameSessionParamsT::FilterGameSessionParamsT(unsigned int num,GRace::Type 
     sessionNameSubstr[0]=0;
 }
 
-FilterGameSessionParamsT::FilterGameSessionParamsT(unsigned int num,const char* name)
+FilterGameSessionParamsT::FilterGameSessionParamsT(unsigned int num,const char* sessionNameSubstring)
     : count(num),gameMode(static_cast<GRace::Type>(11)),rankedGames(ANY),
       collisionDetection(ANY),performanceMatching(ANY),additionalSessionFlag(ANY),
       disconnectPerc(OLS_DISCONNECT_PERC_ANY),ignoreSessionFlags(false)
 {
     std::memset(sessionNameSubstr,0,sizeof(sessionNameSubstr));
-    bStrNCpy(sessionNameSubstr,name,16);
+    bStrNCpy(sessionNameSubstr,sessionNameSubstring,16);
 }
 
 LobbyGameSessions::LobbyGameSessions()
     : sessionList(0),sessionMembers(0),sessionUpdateCB(0),
-      updateContext(0),currentSortParams(0x80000000u),lastSearchCount(0),
+      updateContext(0),currentSortParams(SESSION_SORT_DIRECTION_BIT),lastSearchCount(0),
       hostStartSessionTimer(~0u),hostHurryTimer(~0u),hostInactiveTimer(~0u),
       mHurryTimerStarted(false),mHurryTimerStopped(false)
 {
@@ -92,7 +107,7 @@ void LobbyGameSessions::Reset()
     updateContext=0;
     createSessionCB=0;
     createSessionContext=0;
-    currentSortParams=0x80000000u;
+    currentSortParams=SESSION_SORT_DIRECTION_BIT;
     lastSearchCount=0;
     hostInactiveTimer=~0u;
     hostStartSessionTimer=~0u;
@@ -128,7 +143,7 @@ void LobbyGameSessions::Resume()
     sessionMembers=LobbyApiListAlloc(LobbyCore::Instance().pLobbyRef,24,SessionMembersDispListCB,this);
     if (sessionList)
     {
-        currentSortParams=0x80000000u;
+        currentSortParams=SESSION_SORT_DIRECTION_BIT;
         DispListSort(sessionList,0,static_cast<int>(currentSortParams),SortFunc);
     }
     DispListFilt(sessionList,0,0,FilterFunc);
@@ -156,11 +171,9 @@ void LobbyGameSessions::SettingsHaveChanged()
     lobbyMutex.Unlock(0);
 }
 
-// Complete PC0079A1D0..0079A21C. The store is one byte at online-settings+44,
-// not a four-byte replacement of SelectedGameRoomListOption.
 void LobbyGameSessions::UpdateSessionOption(const bool& enabled)
 {
-    std::memcpy(reinterpret_cast<unsigned char*>(FEDatabase->GetOnlineSettings())+0x44,
+    std::memcpy(reinterpret_cast<unsigned char*>(FEDatabase->GetOnlineSettings())+LOBBY_SESSION_EXTRA_OPTION_OFFSET,
                 &enabled,1);
     lobbyMutex.Lock(0);
     UpdateSessionInfo(false);
@@ -237,12 +250,12 @@ eOnlineDisconnectPerc LobbyGameSessions::GetSessionDisconnectPercentage(const Lo
 {
     const LobbyApiUserSetT* active=session?session:&myCurrentSession;
     eOnlineDisconnectPerc limit=OLS_DISCONNECT_PERC_ANY;
-    if (active->uCustFlags&0x00100000u) limit=OLS_DISCONNECT_PERC_5;
-    else if (active->uCustFlags&0x00200000u) limit=OLS_DISCONNECT_PERC_10;
-    else if (active->uCustFlags&0x00400000u) limit=OLS_DISCONNECT_PERC_15;
-    else if (active->uCustFlags&0x00800000u) limit=OLS_DISCONNECT_PERC_20;
-    else if (active->uCustFlags&0x01000000u) limit=OLS_DISCONNECT_PERC_25;
-    else if (active->uCustFlags&0x02000000u) limit=OLS_DISCONNECT_PERC_50;
+    if (active->uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_FIVE) limit=OLS_DISCONNECT_PERC_5;
+    else if (active->uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_TEN) limit=OLS_DISCONNECT_PERC_10;
+    else if (active->uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_FIFTEEN) limit=OLS_DISCONNECT_PERC_15;
+    else if (active->uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_TWENTY) limit=OLS_DISCONNECT_PERC_20;
+    else if (active->uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_TWENTY_FIVE) limit=OLS_DISCONNECT_PERC_25;
+    else if (active->uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_FIFTY) limit=OLS_DISCONNECT_PERC_50;
     return limit;
 }
 
@@ -256,9 +269,9 @@ _OnlineRaceModeE LobbyGameSessions::GetRaceMode(const LobbyApiUserSetT* session)
     }
     const LobbyApiUserSetT* active=session?session:&myCurrentSession;
     _OnlineRaceModeE mode=OL_RACE_MODE_INVALID;
-    if (active->uCustFlags&0x80000000u) mode=OL_RACE_MODE_CIRCUIT;
-    else if (active->uCustFlags&0x40000000u) mode=OL_RACE_MODE_SPRINT;
-    else if (active->uCustFlags&0x20000000u) mode=OL_RACE_MODE_DRAG;
+    if (active->uCustFlags&SESSION_FLAG_CIRCUIT) mode=OL_RACE_MODE_CIRCUIT;
+    else if (active->uCustFlags&SESSION_FLAG_SPRINT) mode=OL_RACE_MODE_SPRINT;
+    else if (active->uCustFlags&SESSION_FLAG_DRAG) mode=OL_RACE_MODE_DRAG;
     lobbyMutex.Unlock(0);
     return mode;
 }
@@ -316,7 +329,6 @@ int LobbyGameSessions::GetMemberConnectionStatus(int index)
     return status[index];
 }
 
-// PC 00793850. The front end calls the locked wrapper; the host already holds lobbyMutex.
 int LobbyGameSessions::GetMemberConnectionStatusLocked(int index)
 {
     lobbyMutex.Lock(0);
@@ -325,7 +337,6 @@ int LobbyGameSessions::GetMemberConnectionStatusLocked(int index)
     return status;
 }
 
-// PC 007938A0. The latency comes from the selected member's LT field.
 int LobbyGameSessions::GetMemberLatency(int index)
 {
     lobbyMutex.Lock(0);
@@ -405,11 +416,11 @@ ExtraSessionData* LobbyGameSessions::GetExtraSessionDataByIdent(int ident)
     return extra;
 }
 
-LobbyApiUserSetT* LobbyGameSessions::GetSessionByName(const char* name) const
+LobbyApiUserSetT* LobbyGameSessions::GetSessionByName(const char* sessionName) const
 {
     lobbyMutex.Lock(0);
     LobbyApiUserSetT* session=static_cast<LobbyApiUserSetT*>(DispListGet(sessionList,
-        LobbyApiListFindByName(LobbyCore::Instance().pLobbyRef,23,name)));
+        LobbyApiListFindByName(LobbyCore::Instance().pLobbyRef,23,sessionName)));
     lobbyMutex.Unlock(0);
     return session;
 }
@@ -428,7 +439,7 @@ bool LobbyGameSessions::FoundAllSessions()
     return lastSearchCount==static_cast<unsigned int>(DispListShown(sessionList));
 }
 
-void LobbyGameSessions::SessionMembersDispListCB(LobbyApiRefT*,LobbyApiMsgT*,void* context)
+void LobbyGameSessions::SessionMembersDispListCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* context)
 {
     LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
     if (sessions->sessionUpdateCB)
@@ -436,87 +447,87 @@ void LobbyGameSessions::SessionMembersDispListCB(LobbyApiRefT*,LobbyApiMsgT*,voi
             &sessions->myCurrentSession,sessions->updateContext);
 }
 
-void LobbyGameSessions::SessionDispListCB(LobbyApiRefT*,LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::SessionDispListCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* context)
 {
     LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
     if (sessions->sessionUpdateCB)
     {
         if (sessions->myCurrentSession.iIdent!=-1 &&
-            TagFieldGetNumber(TagFieldFind(msg->pData,"IDENT"),-2)==sessions->myCurrentSession.iIdent)
+            TagFieldGetNumber(TagFieldFind(pMsg->pData,"IDENT"),-2)==sessions->myCurrentSession.iIdent)
             return;
         if (sessions->sessionUpdateCB)
             sessions->sessionUpdateCB(LobbyGameSessionsN::SESSION_LIST_CHANGED,0,sessions->updateContext);
     }
     LobbyCore& lobby=LobbyCore::Instance();
-    if (lobby.currentCommand && lobby.currentCommand->kind==0x75736561)
-        lobby.FinishCommand(msg,true);
+    if (lobby.currentCommand && lobby.currentCommand->kind==NET_TAG_SEARCH_SESSIONS)
+        lobby.FinishCommand(pMsg,true);
 }
 
-void LobbyGameSessions::SessionUpdateCB(LobbyApiRefT*,LobbyApiMsgT* msg,void*)
+void LobbyGameSessions::SessionUpdateCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData)
 {
-    LobbyCore::Instance().FinishCommand(msg,true);
+    LobbyCore::Instance().FinishCommand(pMsg,true);
 }
 
-void LobbyGameSessions::FindSessionsCB(LobbyApiRefT*,LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::FindSessionsCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* context)
 {
     LobbyCore& lobby=LobbyCore::Instance();
     if (!lobby.currentCommand) return;
-    if (msg->code==0)
+    if (pMsg->code==0)
     {
         LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
-        sessions->lastSearchCount=TagFieldGetNumber(TagFieldFind(msg->pData,"COUNT"),0);
+        sessions->lastSearchCount=TagFieldGetNumber(TagFieldFind(pMsg->pData,"COUNT"),0);
         if (sessions->sessionUpdateCB)
             sessions->sessionUpdateCB(LobbyGameSessionsN::SESSION_LIST_CHANGED,0,sessions->updateContext);
-        if (sessions->lastSearchCount<=0u) LobbyCore::Instance().FinishCommand(msg,true);
+        if (sessions->lastSearchCount<=0u) LobbyCore::Instance().FinishCommand(pMsg,true);
     }
-    else LobbyCore::Instance().FinishCommand(msg,true);
+    else LobbyCore::Instance().FinishCommand(pMsg,true);
 }
 
-void LobbyGameSessions::UpdateSessionParams(char* buffer,int bufferSize)
+void LobbyGameSessions::UpdateSessionParams(char* buffer,int bufsize)
 {
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();
     LobbyUsers::Instance();
     LobbyApiUserT* user;
     if(!LobbyCore::Instance().pLobbyRef)user=0;
-    else user=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(LobbyCore::Instance().pLobbyRef,0x73656C66));
+    else user=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(LobbyCore::Instance().pLobbyRef,NET_TAG_SELF));
     OnlineRaceParameters* race=online->GetRaceSettings();
-    TagFieldPrintf(buffer,bufferSize,"V=%d P=%s E=%d L=%d M=%d",0x2ef67,
+    TagFieldPrintf(buffer,bufsize,"V=%d P=%s E=%d L=%d M=%d",LOBBY_SESSION_PROTOCOL_VERSION,
                    user->ping,race->EventHash,race->NumLaps,online->MinOnlinePlayers);
 }
 
-void LobbyGameSessions::UpdateSessionFlags(unsigned int& flags)
+void LobbyGameSessions::UpdateSessionFlags(unsigned int& sessionFlags)
 {
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();
-    flags&=~0x200u;
-    if (online->RankedGame==true) flags|=0x200u;
-    flags&=~0x400u;
-    if (online->CollisionDetection==true) flags|=0x400u;
-    flags&=~0x2000u;
-    if (online->PerformanceMatching==true) flags|=0x2000u;
-    flags&=~0x800u;
-    if (online->UseNOS==true) flags|=0x800u;
-    flags&=~0x1000u;
-    if (online->GetRaceSettings()->TrackDirection==1) flags|=0x1000u;
-    flags&=0x1fffffffu;
-    if (online->RaceMode==static_cast<GRace::Type>(1)) flags|=0x80000000u;
-    else if (online->RaceMode==static_cast<GRace::Type>(0)) flags|=0x40000000u;
-    else if (online->RaceMode==static_cast<GRace::Type>(2)) flags|=0x20000000u;
-    flags&=~1u;
-    if (online->IsPrivateRoom==true) flags|=1u;
-    flags&=~0x4000u;
-    // The session option is the same byte written by UpdateSessionOption.
-    if (reinterpret_cast<const unsigned char*>(online)[0x44]==1)
-        flags|=0x4000u;
-    flags&=0xfc0fffffu;
-    if (online->DisconnectPerc==OLS_DISCONNECT_PERC_5) flags|=0x00100000u;
-    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_10) flags|=0x00200000u;
-    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_15) flags|=0x00400000u;
-    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_20) flags|=0x00800000u;
-    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_25) flags|=0x01000000u;
-    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_50) flags|=0x02000000u;
+    sessionFlags&=~SESSION_FLAG_RANKED;
+    if (online->RankedGame==true) sessionFlags|=SESSION_FLAG_RANKED;
+    sessionFlags&=~SESSION_FLAG_COLLISIONS;
+    if (online->CollisionDetection==true) sessionFlags|=SESSION_FLAG_COLLISIONS;
+    sessionFlags&=~SESSION_FLAG_MATCH_PERFORMANCE;
+    if (online->PerformanceMatching==true) sessionFlags|=SESSION_FLAG_MATCH_PERFORMANCE;
+    sessionFlags&=~SESSION_FLAG_NITROUS;
+    if (online->UseNOS==true) sessionFlags|=SESSION_FLAG_NITROUS;
+    sessionFlags&=~SESSION_FLAG_REVERSE_TRACK;
+    if (online->GetRaceSettings()->TrackDirection==1) sessionFlags|=SESSION_FLAG_REVERSE_TRACK;
+    sessionFlags&=SESSION_FLAG_WITHOUT_RACE_MODE;
+    if (online->RaceMode==static_cast<GRace::Type>(1)) sessionFlags|=SESSION_FLAG_CIRCUIT;
+    else if (online->RaceMode==static_cast<GRace::Type>(0)) sessionFlags|=SESSION_FLAG_SPRINT;
+    else if (online->RaceMode==static_cast<GRace::Type>(2)) sessionFlags|=SESSION_FLAG_DRAG;
+    sessionFlags&=~1u;
+    if (online->IsPrivateRoom==true) sessionFlags|=1u;
+    sessionFlags&=~SESSION_FLAG_ADDITIONAL_OPTION;
+
+    if (reinterpret_cast<const unsigned char*>(online)[LOBBY_SESSION_EXTRA_OPTION_OFFSET]==1)
+        sessionFlags|=SESSION_FLAG_ADDITIONAL_OPTION;
+    sessionFlags&=SESSION_FLAG_WITHOUT_DISCONNECT_LIMIT;
+    if (online->DisconnectPerc==OLS_DISCONNECT_PERC_5) sessionFlags|=SESSION_FLAG_DISCONNECT_LIMIT_FIVE;
+    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_10) sessionFlags|=SESSION_FLAG_DISCONNECT_LIMIT_TEN;
+    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_15) sessionFlags|=SESSION_FLAG_DISCONNECT_LIMIT_FIFTEEN;
+    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_20) sessionFlags|=SESSION_FLAG_DISCONNECT_LIMIT_TWENTY;
+    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_25) sessionFlags|=SESSION_FLAG_DISCONNECT_LIMIT_TWENTY_FIVE;
+    else if (online->DisconnectPerc==OLS_DISCONNECT_PERC_50) sessionFlags|=SESSION_FLAG_DISCONNECT_LIMIT_FIFTY;
 }
 
-int LobbyGameSessions::UpdateSessionInfo(bool force)
+int LobbyGameSessions::UpdateSessionInfo(bool forceUpdate)
 {
     if (myCurrentSession.iIdent!=-1)
     {
@@ -528,7 +539,7 @@ int LobbyGameSessions::UpdateSessionInfo(bool force)
         LobbyUsers::Instance();
         LobbyApiUserT* user;
         if(!LobbyCore::Instance().pLobbyRef)user=0;
-        else user=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(LobbyCore::Instance().pLobbyRef,0x73656C66));
+        else user=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(LobbyCore::Instance().pLobbyRef,NET_TAG_SELF));
         const char* address=user->MachineAddr.strMachineAddr;
         const char* separator=bStrChr(address,'^');
         if (separator)
@@ -541,7 +552,7 @@ int LobbyGameSessions::UpdateSessionInfo(bool force)
             bStrNCpy(description,address,67);
             description[67]=0;
         }
-        if (force || flags!=myCurrentSession.uCustFlags ||
+        if (forceUpdate || flags!=myCurrentSession.uCustFlags ||
             bStrCmp(params,myCurrentSession.strParams)!=0 ||
             bStrCmp(description,myCurrentSession.strDesc)!=0)
         {
@@ -550,7 +561,7 @@ int LobbyGameSessions::UpdateSessionInfo(bool force)
             TagFieldSetString(buffer,512,"DESC",description);
             TagFieldSetString(buffer,512,"PARAMS",params);
             TagFieldSetFlags(buffer,512,"CUSTFLAGS",flags);
-            LobbyCore::Instance().QueueCommand(0x7561646d,buffer,SessionUpdateCB,this,
+            LobbyCore::Instance().QueueCommand(NET_TAG_ADMINISTER_SESSION,buffer,SessionUpdateCB,this,
                                                0,0,false);
         }
         LobbyGames::Instance().UpdateGame(0,0);
@@ -565,22 +576,22 @@ void LobbyGameSessions::ExtractSessionInfo()
     online->CollisionDetection=(myCurrentSession.uCustFlags>>10)&1;
     online->UseNOS=(myCurrentSession.uCustFlags>>11)&1;
     online->PerformanceMatching=(myCurrentSession.uCustFlags>>13)&1;
-    reinterpret_cast<unsigned char*>(online)[0x44]=
+    reinterpret_cast<unsigned char*>(online)[LOBBY_SESSION_EXTRA_OPTION_OFFSET]=
         static_cast<unsigned char>((myCurrentSession.uCustFlags>>14)&1);
     const unsigned int modeFlags=myCurrentSession.uCustFlags;
-    if (modeFlags&0x80000000u) online->RaceMode=static_cast<GRace::Type>(1);
-    else if (modeFlags&0x40000000u) online->RaceMode=static_cast<GRace::Type>(0);
-    else if (modeFlags&0x20000000u) online->RaceMode=static_cast<GRace::Type>(2);
+    if (modeFlags&SESSION_FLAG_CIRCUIT) online->RaceMode=static_cast<GRace::Type>(1);
+    else if (modeFlags&SESSION_FLAG_SPRINT) online->RaceMode=static_cast<GRace::Type>(0);
+    else if (modeFlags&SESSION_FLAG_DRAG) online->RaceMode=static_cast<GRace::Type>(2);
     online->GetRaceSettings()->EventHash=TagFieldGetNumber(TagFieldFind(myCurrentSession.strParams,"E"),0);
     online->GetRaceSettings()->NumLaps=static_cast<unsigned char>(TagFieldGetNumber(TagFieldFind(myCurrentSession.strParams,"L"),0));
     online->GetRaceSettings()->TrackDirection=static_cast<unsigned char>((myCurrentSession.uCustFlags>>12)&1);
     online->MinOnlinePlayers=static_cast<unsigned char>(TagFieldGetNumber(TagFieldFind(myCurrentSession.strParams,"M"),0));
-    if (myCurrentSession.uCustFlags&0x00100000u) online->DisconnectPerc=OLS_DISCONNECT_PERC_5;
-    else if (myCurrentSession.uCustFlags&0x00200000u) online->DisconnectPerc=OLS_DISCONNECT_PERC_10;
-    else if (myCurrentSession.uCustFlags&0x00400000u) online->DisconnectPerc=OLS_DISCONNECT_PERC_15;
-    else if (myCurrentSession.uCustFlags&0x00800000u) online->DisconnectPerc=OLS_DISCONNECT_PERC_20;
-    else if (myCurrentSession.uCustFlags&0x01000000u) online->DisconnectPerc=OLS_DISCONNECT_PERC_25;
-    else if (myCurrentSession.uCustFlags&0x02000000u) online->DisconnectPerc=OLS_DISCONNECT_PERC_50;
+    if (myCurrentSession.uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_FIVE) online->DisconnectPerc=OLS_DISCONNECT_PERC_5;
+    else if (myCurrentSession.uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_TEN) online->DisconnectPerc=OLS_DISCONNECT_PERC_10;
+    else if (myCurrentSession.uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_FIFTEEN) online->DisconnectPerc=OLS_DISCONNECT_PERC_15;
+    else if (myCurrentSession.uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_TWENTY) online->DisconnectPerc=OLS_DISCONNECT_PERC_20;
+    else if (myCurrentSession.uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_TWENTY_FIVE) online->DisconnectPerc=OLS_DISCONNECT_PERC_25;
+    else if (myCurrentSession.uCustFlags&SESSION_FLAG_DISCONNECT_LIMIT_FIFTY) online->DisconnectPerc=OLS_DISCONNECT_PERC_50;
     else online->DisconnectPerc=OLS_DISCONNECT_PERC_ANY;
     LobbyGames& games=LobbyGames::Instance();
     LobbyApiPlayT* game;
@@ -593,9 +604,6 @@ void LobbyGameSessions::ExtractSessionInfo()
     }
 }
 
-// PC CreateSession and JoinSession both call this boundary before composing
-// the lobby request. Keep the calls visible to VC7.1. The compiler barrier
-// emits no instructions, so the callee still consists of the original RET.
 extern "C" void __cdecl _ReadWriteBarrier(void);
 #pragma intrinsic(_ReadWriteBarrier)
 static __declspec(noinline) void BeforeSessionCommand()
@@ -605,14 +613,14 @@ static __declspec(noinline) void BeforeSessionCommand()
 static unsigned int sessionNameSequence;
 
 int LobbyGameSessions::CreateSession(const char* sessionName,
-    void (*callback)(LobbyApiMsgT*,void*),void* context)
+    void (*createSessionCB)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
     hostInactiveTimer=hostHurryTimer=hostStartSessionTimer=~0u;
     mHurryTimerStopped=mHurryTimerStarted=false;
     if (!sessionName || !*sessionName || myCurrentSession.iIdent!=-1 ||
-        LobbyCore::Instance().FindCommandID(0x756a6f69,0,0,0,0)!=-1 ||
-        LobbyCore::Instance().FindCommandID(0x75637265,0,0,0,0)!=-1)
+        LobbyCore::Instance().FindCommandID(NET_TAG_JOIN_SESSION,0,0,0,0)!=-1 ||
+        LobbyCore::Instance().FindCommandID(NET_TAG_CREATE_SESSION,0,0,0,0)!=-1)
     {
         lobbyMutex.Unlock(0);
         return -1;
@@ -627,7 +635,7 @@ int LobbyGameSessions::CreateSession(const char* sessionName,
     TagFieldSetNumber(buffer,1024,"SIZE",cOnlineSettings::MaxOnlinePlayers);
     TagFieldSetNumber(buffer,1024,"TYPE",0);
     TagFieldSetNumber(buffer,1024,"UPDATES",0);
-    TagFieldSetFlags(buffer,1024,"SYSFLAGS",0x400800);
+    TagFieldSetFlags(buffer,1024,"SYSFLAGS",SESSION_FLAG_CREATE_SYSTEM_FLAGS);
     unsigned int flags=0;
     UpdateSessionFlags(flags);
     TagFieldSetFlags(buffer,1024,"CUSTFLAGS",flags);
@@ -636,20 +644,20 @@ int LobbyGameSessions::CreateSession(const char* sessionName,
     TagFieldSetString(buffer,1024,"PARAMS",params);
     if (!sessionMembers)
         sessionMembers=LobbyApiListAlloc(LobbyCore::Instance().pLobbyRef,24,SessionMembersDispListCB,this);
-    int command=LobbyCore::Instance().QueueCommand(0x75637265,buffer,CreateSessionCB,this,callback,context,false);
+    int command=LobbyCore::Instance().QueueCommand(NET_TAG_CREATE_SESSION,buffer,CreateSessionCB,this,createSessionCB,context,false);
     lobbyMutex.Unlock(0);
     return command;
 }
 
 int LobbyGameSessions::JoinSession(const char* sessionName,const char* password,
-    void (*callback)(LobbyApiMsgT*,void*),void* context)
+    void (*joinSessionCB)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
     hostInactiveTimer=hostHurryTimer=hostStartSessionTimer=~0u;
     mHurryTimerStopped=mHurryTimerStarted=false;
     if (myCurrentSession.iIdent!=-1 ||
-        LobbyCore::Instance().FindCommandID(0x756a6f69,0,0,0,0)!=-1 ||
-        LobbyCore::Instance().FindCommandID(0x75637265,0,0,0,0)!=-1)
+        LobbyCore::Instance().FindCommandID(NET_TAG_JOIN_SESSION,0,0,0,0)!=-1 ||
+        LobbyCore::Instance().FindCommandID(NET_TAG_CREATE_SESSION,0,0,0,0)!=-1)
     {
         lobbyMutex.Unlock(0);
         return -1;
@@ -660,11 +668,11 @@ int LobbyGameSessions::JoinSession(const char* sessionName,const char* password,
     LobbyUsers::Instance().ClearUserOnlineRecordCache();
     char buffer[96]={0};
     TagFieldSetString(buffer,96,"USERSET0",sessionName);
-    LobbyCore::Instance().QueueCommand(0x73656c65,buffer,0,0,0,0,false);
+    LobbyCore::Instance().QueueCommand(NET_TAG_SELECT,buffer,0,0,0,0,false);
     buffer[0]=0;
     TagFieldSetString(buffer,96,"NAME",sessionName);
     if (password && *password) TagFieldSetString(buffer,96,"PASS",password);
-    int command=LobbyCore::Instance().QueueCommand(0x756a6f69,buffer,JoinSessionCB,this,callback,context,false);
+    int command=LobbyCore::Instance().QueueCommand(NET_TAG_JOIN_SESSION,buffer,JoinSessionCB,this,joinSessionCB,context,false);
     lobbyMutex.Unlock(0);
     return command;
 }
@@ -678,11 +686,11 @@ void LobbyGameSessions::CreateGameInSession()
     lobbyMutex.Unlock(0);
 }
 
-int LobbyGameSessions::LeaveSession_HaveMutex(void (*callback)(LobbyApiMsgT*,void*),void* context)
+int LobbyGameSessions::LeaveSession_HaveMutex(void (*leaveSessionCB)(LobbyApiMsgT*,void*),void* context)
 {
     if (myCurrentSession.iIdent==-1 ||
-        LobbyCore::Instance().FindCommandID(0x7564656c,0,0,0,0)!=-1 ||
-        LobbyCore::Instance().FindCommandID(0x756c6561,0,0,0,0)!=-1)
+        LobbyCore::Instance().FindCommandID(NET_TAG_DELETE_SESSION,0,0,0,0)!=-1 ||
+        LobbyCore::Instance().FindCommandID(NET_TAG_LEAVE_SESSION,0,0,0,0)!=-1)
         return -1;
     LobbyGames& games=LobbyGames::Instance();
     LobbyApiPlayT* game;
@@ -693,20 +701,20 @@ int LobbyGameSessions::LeaveSession_HaveMutex(void (*callback)(LobbyApiMsgT*,voi
     TagFieldSetString(buffer,64,"NAME",myCurrentSession.strName);
     int command;
     if (!bStrCmp(FEDatabase->GetOnlineSettings()->GetLobbyPersona(),myCurrentSession.strOwner))
-        command=LobbyCore::Instance().QueueCommand(0x7564656c,buffer,LeaveSessionCB,this,callback,context,false);
+        command=LobbyCore::Instance().QueueCommand(NET_TAG_DELETE_SESSION,buffer,LeaveSessionCB,this,leaveSessionCB,context,false);
     else {
         char selection[32]={0};
         TagFieldSetString(selection,32,"USERSET0","");
-        LobbyCore::Instance().QueueCommand(0x73656c65,selection,0,0,0,0,false);
-        command=LobbyCore::Instance().QueueCommand(0x756c6561,buffer,LeaveSessionCB,this,callback,context,false);
+        LobbyCore::Instance().QueueCommand(NET_TAG_SELECT,selection,0,0,0,0,false);
+        command=LobbyCore::Instance().QueueCommand(NET_TAG_LEAVE_SESSION,buffer,LeaveSessionCB,this,leaveSessionCB,context,false);
     }
     return command;
 }
 
-int LobbyGameSessions::LeaveSession(void (*callback)(LobbyApiMsgT*,void*),void* context)
+int LobbyGameSessions::LeaveSession(void (*leaveSessionCB)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
-    int command=LeaveSession_HaveMutex(callback,context);
+    int command=LeaveSession_HaveMutex(leaveSessionCB,context);
     if (sessionMembers)
     {
         LobbyApiListFree(LobbyCore::Instance().pLobbyRef,24,sessionMembers);
@@ -718,7 +726,7 @@ int LobbyGameSessions::LeaveSession(void (*callback)(LobbyApiMsgT*,void*),void* 
     return command;
 }
 
-int LobbyGameSessions::KickPlayer(const char* name,void (*callback)(LobbyApiMsgT*,void*),void* context)
+int LobbyGameSessions::KickPlayer(const char* name,void (*kickUserCB)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
     if (!name || !*name || myCurrentSession.iIdent<0)
@@ -734,148 +742,149 @@ int LobbyGameSessions::KickPlayer(const char* name,void (*callback)(LobbyApiMsgT
     char buffer[128]={0};
     TagFieldSetString(buffer,128,"NAME",myCurrentSession.strName);
     TagFieldSetString(buffer,128,"KICK",name);
-    int command=LobbyCore::Instance().QueueCommand(0x7561646d,buffer,LobbyCore::DefaultCB,
-                                                  0,callback,context,false);
+    int command=LobbyCore::Instance().QueueCommand(NET_TAG_ADMINISTER_SESSION,buffer,LobbyCore::DefaultCB,
+                                                  0,kickUserCB,context,false);
     lobbyMutex.Unlock(0);
     return command;
 }
 
-void LobbyGameSessions::CreateSessionCB(LobbyApiRefT*,LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::CreateSessionCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* context)
 {
     LobbyCore& lobby=LobbyCore::Instance();
-    if (!msg->code)
+    if (!pMsg->code)
     {
         LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
-        LobbyApiExtractUserSet(&sessions->myCurrentSession,msg->pData);
+        LobbyApiExtractUserSet(&sessions->myCurrentSession,pMsg->pData);
         sessions->createSessionCB=lobby.currentCommand->commandCB;
         sessions->createSessionContext=lobby.currentCommand->commandContext;
-        lobby.FinishCommand(msg,false);
+        lobby.FinishCommand(pMsg,false);
         LobbyGames::Instance().CreateGame(sessions->myCurrentSession.strOwner,
             *FEDatabase->GetOnlineSettings(),CreateGameCB,sessions);
     }
-    else lobby.FinishCommand(msg,true);
+    else lobby.FinishCommand(pMsg,true);
 }
 
-void LobbyGameSessions::JoinSessionCB(LobbyApiRefT*,LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::JoinSessionCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* context)
 {
     LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
-    if (!msg->code)
+    if (!pMsg->code)
     {
-        LobbyApiExtractUserSet(&sessions->myCurrentSession,msg->pData);
+        LobbyApiExtractUserSet(&sessions->myCurrentSession,pMsg->pData);
         sessions->ExtractSessionInfo();
     }
     else sessions->LeaveSession(0,0);
-    LobbyCore::Instance().FinishCommand(msg,true);
+    LobbyCore::Instance().FinishCommand(pMsg,true);
 }
 
-void LobbyGameSessions::CreateGameCB(LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::CreateGameCB(LobbyApiMsgT* pMsg,void* context)
 {
     LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
-    if (msg->code) sessions->LeaveSession_HaveMutex(0,0);
+    if (pMsg->code) sessions->LeaveSession_HaveMutex(0,0);
     else sessions->UpdateSessionInfo(false);
-    if (sessions->createSessionCB) sessions->createSessionCB(msg,sessions->createSessionContext);
+    if (sessions->createSessionCB) sessions->createSessionCB(pMsg,sessions->createSessionContext);
 }
 
-void LobbyGameSessions::RecreateGameCB(LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::RecreateGameCB(LobbyApiMsgT* pMsg,void* context)
 {
     LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
-    if (msg->code) sessions->LeaveSession_HaveMutex(0,0);
+    if (pMsg->code) sessions->LeaveSession_HaveMutex(0,0);
     else sessions->UpdateSessionInfo(true);
-    LobbyCore::Instance().FinishCommand(msg,false);
+    LobbyCore::Instance().FinishCommand(pMsg,false);
 }
 
-void LobbyGameSessions::LeaveSessionCB(LobbyApiRefT*,LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::LeaveSessionCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* context)
 {
     LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
     sessions->hostHurryTimer=sessions->hostStartSessionTimer=sessions->hostInactiveTimer=~0u;
     sessions->mHurryTimerStarted=false;
-    if (!msg->code || msg->code==0x6a6f696e)
+    if (!pMsg->code || pMsg->code==NET_TAG_JOIN)
     {
         std::memset(&sessions->myCurrentSession,0,sizeof(sessions->myCurrentSession));
         sessions->myCurrentSession.iIdent=-1;
     }
-    LobbyCore::Instance().FinishCommand(msg,true);
+    LobbyCore::Instance().FinishCommand(pMsg,true);
 }
 
-void LobbyGameSessions::GlobalEventCB(LobbyApiRefT*,LobbyApiMsgT* msg,void* context)
+void LobbyGameSessions::GlobalEventCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* context)
 {
     if (TheGameFlowManager.GetState()!=GAMEFLOW_STATE_IN_FRONTEND) return;
     LobbyGameSessions* sessions=static_cast<LobbyGameSessions*>(context);
-    if (msg->kind==0x75736574 && sessions->myCurrentSession.iIdent!=-1)
+    if (pMsg->kind==NET_TAG_SET_SESSION && sessions->myCurrentSession.iIdent!=-1)
     {
         sessions->hostHurryTimer=sessions->hostStartSessionTimer=~0u;
-        if (TagFieldFind(msg->pData,"N"))
+        if (TagFieldFind(pMsg->pData,"N"))
         {
-            LobbyApiExtractUserSet(&sessions->myCurrentSession,msg->pData);
+            LobbyApiExtractUserSet(&sessions->myCurrentSession,pMsg->pData);
             if (FEDatabase->GetOnlineSettings()->GameDetails==eJOINING) sessions->ExtractSessionInfo();
             if (FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING) sessions->UpdateSessionInfo(false);
             if (sessions->sessionUpdateCB)
                 sessions->sessionUpdateCB(LobbyGameSessionsN::SESSION_CHANGED,
                     &sessions->myCurrentSession,sessions->updateContext);
         }
-        else if (TagFieldGetNumber(TagFieldFind(msg->pData,"I"),0)==sessions->myCurrentSession.iIdent)
+        else if (TagFieldGetNumber(TagFieldFind(pMsg->pData,"I"),0)==sessions->myCurrentSession.iIdent)
             sessions->SessionWasDeleted();
     }
-    else if (msg->kind==0x706c6179 && FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING)
+    else if (pMsg->kind==NET_TAG_PLAY && FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING)
     {
         char buffer[96]={0};
         TagFieldSetString(buffer,96,"NAME",sessions->myCurrentSession.strName);
-        LobbyCore::Instance().QueueCommand(0x7561646d,buffer,0,0,0,0,false);
+        LobbyCore::Instance().QueueCommand(NET_TAG_ADMINISTER_SESSION,buffer,0,0,0,0,false);
     }
 }
 
-int LobbyGameSessions::FindSessions(const FilterGameSessionParamsT& filter,
-    void (*callback)(LobbyApiMsgT*,void*),void* context)
+int LobbyGameSessions::FindSessions(const FilterGameSessionParamsT& filterParams,
+    void (*filterSessionsCB)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
-    if (LobbyCore::Instance().FindCommandID(0x75736561,0,0,0,0)!=-1)
+    if (LobbyCore::Instance().FindCommandID(NET_TAG_SEARCH_SESSIONS,0,0,0,0)!=-1)
     {
         lobbyMutex.Unlock(0);
         return -1;
     }
-    char buffer[512]={0};
-    unsigned int flags=0,mask=1;
-    if (filter.sessionNameSubstr[0]) TagFieldSetString(buffer,512,"NAME",filter.sessionNameSubstr);
+    unsigned int custflags=0;
+    unsigned int custmask=1;
+    char buf[512]={0};
+    if (filterParams.sessionNameSubstr[0]) TagFieldSetString(buf,512,"NAME",filterParams.sessionNameSubstr);
     else
     {
-        if (filter.collisionDetection!=ANY)
+        if (filterParams.collisionDetection!=ANY)
         {
-            mask=0x401;
-            if (filter.collisionDetection==YES) flags=0x400;
+            custmask=SESSION_FLAG_COLLISION_AND_PRIVACY;
+            if (filterParams.collisionDetection==YES) custflags=SESSION_FLAG_COLLISIONS_INT;
         }
-        if (filter.performanceMatching!=ANY)
+        if (filterParams.performanceMatching!=ANY)
         {
-            mask|=0x2000;
-            if (filter.performanceMatching==YES) flags|=0x2000;
+            custmask|=SESSION_FLAG_MATCH_PERFORMANCE_INT;
+            if (filterParams.performanceMatching==YES) custflags|=SESSION_FLAG_MATCH_PERFORMANCE_INT;
         }
-        if (filter.gameMode!=static_cast<GRace::Type>(11))
+        if (filterParams.gameMode!=static_cast<GRace::Type>(11))
         {
-            if (filter.gameMode==static_cast<GRace::Type>(1)) { flags|=0x80000000u; mask|=0x80000000u; }
-            else if (filter.gameMode==static_cast<GRace::Type>(0)) { flags|=0x40000000u; mask|=0x40000000u; }
-            else if (filter.gameMode==static_cast<GRace::Type>(2)) { flags|=0x20000000u; mask|=0x20000000u; }
+            if (filterParams.gameMode==static_cast<GRace::Type>(1)) { custflags|=SESSION_FLAG_CIRCUIT; custmask|=SESSION_FLAG_CIRCUIT; }
+            else if (filterParams.gameMode==static_cast<GRace::Type>(0)) { custflags|=SESSION_FLAG_SPRINT; custmask|=SESSION_FLAG_SPRINT; }
+            else if (filterParams.gameMode==static_cast<GRace::Type>(2)) { custflags|=SESSION_FLAG_DRAG; custmask|=SESSION_FLAG_DRAG; }
         }
-        if (filter.rankedGames!=ANY)
+        if (filterParams.rankedGames!=ANY)
         {
-            mask|=0x200;
-            if (filter.rankedGames==YES) flags|=0x200;
+            custmask|=SESSION_FLAG_RANKED_INT;
+            if (filterParams.rankedGames==YES) custflags|=SESSION_FLAG_RANKED_INT;
         }
-        if (filter.additionalSessionFlag!=ANY)
+        if (filterParams.additionalSessionFlag!=ANY)
         {
-            mask|=0x4000;
-            if (filter.additionalSessionFlag==YES) flags|=0x4000;
+            custmask|=SESSION_FLAG_ADDITIONAL_OPTION_INT;
+            if (filterParams.additionalSessionFlag==YES) custflags|=SESSION_FLAG_ADDITIONAL_OPTION_INT;
         }
-        if (filter.disconnectPerc>=OLS_DISCONNECT_PERC_10) { mask|=0x00100000; flags&=~0x00100000u; }
-        if (filter.disconnectPerc>=OLS_DISCONNECT_PERC_15) { mask|=0x00200000; flags&=~0x00200000u; }
-        if (filter.disconnectPerc>=OLS_DISCONNECT_PERC_20) { mask|=0x00400000; flags&=~0x00400000u; }
-        if (filter.disconnectPerc>=OLS_DISCONNECT_PERC_25) { mask|=0x00800000; flags&=~0x00800000u; }
-        if (filter.disconnectPerc>=OLS_DISCONNECT_PERC_50) { mask|=0x01000000; flags&=~0x01000000u; }
-        if (filter.disconnectPerc==OLS_DISCONNECT_PERC_ANY) { mask|=0x02000000; flags&=~0x02000000u; }
+        if (filterParams.disconnectPerc>=OLS_DISCONNECT_PERC_10) { custmask|=SESSION_FLAG_DISCONNECT_LIMIT_FIVE_INT; custflags&=~SESSION_FLAG_DISCONNECT_LIMIT_FIVE; }
+        if (filterParams.disconnectPerc>=OLS_DISCONNECT_PERC_15) { custmask|=SESSION_FLAG_DISCONNECT_LIMIT_TEN_INT; custflags&=~SESSION_FLAG_DISCONNECT_LIMIT_TEN; }
+        if (filterParams.disconnectPerc>=OLS_DISCONNECT_PERC_20) { custmask|=SESSION_FLAG_DISCONNECT_LIMIT_FIFTEEN_INT; custflags&=~SESSION_FLAG_DISCONNECT_LIMIT_FIFTEEN; }
+        if (filterParams.disconnectPerc>=OLS_DISCONNECT_PERC_25) { custmask|=SESSION_FLAG_DISCONNECT_LIMIT_TWENTY_INT; custflags&=~SESSION_FLAG_DISCONNECT_LIMIT_TWENTY; }
+        if (filterParams.disconnectPerc>=OLS_DISCONNECT_PERC_50) { custmask|=SESSION_FLAG_DISCONNECT_LIMIT_TWENTY_FIVE_INT; custflags&=~SESSION_FLAG_DISCONNECT_LIMIT_TWENTY_FIVE; }
+        if (filterParams.disconnectPerc==OLS_DISCONNECT_PERC_ANY) { custmask|=SESSION_FLAG_DISCONNECT_LIMIT_FIFTY_INT; custflags&=~SESSION_FLAG_DISCONNECT_LIMIT_FIFTY; }
     }
-    if (filter.ignoreSessionFlags) flags=mask=0;
-    TagFieldSetNumber(buffer,512,"START",0);
-    TagFieldSetNumber(buffer,512,"COUNT",filter.count);
-    TagFieldSetNumber(buffer,512,"CUSTFLAGS",static_cast<int>(flags));
-    TagFieldSetNumber(buffer,512,"CUSTMASK",static_cast<int>(mask));
+    if (filterParams.ignoreSessionFlags) custflags=custmask=0;
+    TagFieldSetNumber(buf,512,"START",0);
+    TagFieldSetNumber(buf,512,"COUNT",filterParams.count);
+    TagFieldSetNumber(buf,512,"CUSTFLAGS",static_cast<int>(custflags));
+    TagFieldSetNumber(buf,512,"CUSTMASK",static_cast<int>(custmask));
     if (sessionList)
     {
         LobbyApiListFree(LobbyCore::Instance().pLobbyRef,23,sessionList);
@@ -885,33 +894,33 @@ int LobbyGameSessions::FindSessions(const FilterGameSessionParamsT& filter,
     extraSessionDataMap.clear();
     DispListSort(sessionList,0,static_cast<int>(currentSortParams),SortFunc);
     DispListFilt(sessionList,0,0,FilterFunc);
-    int command=LobbyCore::Instance().QueueCommand(0x75736561,buffer,FindSessionsCB,this,callback,context,false);
+    int rc=LobbyCore::Instance().QueueCommand(NET_TAG_SEARCH_SESSIONS,buf,FindSessionsCB,this,filterSessionsCB,context,false);
     lobbyMutex.Unlock(0);
-    return command;
+    return rc;
 }
 
-void LobbyGameSessions::SetSortField_HaveMutex(LobbyGameSessionsN::SortField field,bool ascending)
+void LobbyGameSessions::SetSortField_HaveMutex(LobbyGameSessionsN::SortField sortField,bool ascending)
 {
-    if (sessionList && !(static_cast<unsigned int>(field)&0x80000000u))
+    if (sessionList && !(static_cast<unsigned int>(sortField)&SESSION_SORT_DIRECTION_BIT))
     {
-        currentSortParams=static_cast<unsigned int>(field)|(ascending==true?0x80000000u:0u);
+        currentSortParams=static_cast<unsigned int>(sortField)|(ascending==true?SESSION_SORT_DIRECTION_BIT:0u);
         DispListSort(sessionList,0,static_cast<int>(currentSortParams),SortFunc);
     }
 }
 
-void LobbyGameSessions::SetSortField(LobbyGameSessionsN::SortField field,bool ascending)
+void LobbyGameSessions::SetSortField(LobbyGameSessionsN::SortField sortField,bool ascending)
 {
     lobbyMutex.Lock(0);
-    SetSortField_HaveMutex(field,ascending);
+    SetSortField_HaveMutex(sortField,ascending);
     lobbyMutex.Unlock(0);
 }
 
-int LobbyGameSessions::SortFunc(void*,int sort,void* left,void* right)
+int LobbyGameSessions::SortFunc(void* sortref,int sortcon,void* recptr1,void* recptr2)
 {
-    LobbyApiUserSetT* first=static_cast<LobbyApiUserSetT*>(left);
-    LobbyApiUserSetT* second=static_cast<LobbyApiUserSetT*>(right);
-    const bool ascending=(static_cast<unsigned int>(sort)>>31)!=0;
-    switch (static_cast<unsigned int>(sort)&0x0fffffffu)
+    LobbyApiUserSetT* first=static_cast<LobbyApiUserSetT*>(recptr1);
+    LobbyApiUserSetT* second=static_cast<LobbyApiUserSetT*>(recptr2);
+    const bool ascending=(static_cast<unsigned int>(sortcon)>>31)!=0;
+    switch (static_cast<unsigned int>(sortcon)&SESSION_FLAG_SORT_FIELD_MASK)
     {
     case LobbyGameSessionsN::SORT_PING:
     {
@@ -947,12 +956,12 @@ template __declspec(noinline) pair<int,ExtraSessionData>::pair(const int&,const 
 template __declspec(noinline) pair<const int,ExtraSessionData>::pair(const pair<int,ExtraSessionData>&);
 }
 
-int LobbyGameSessions::FilterFunc(void*,int,void* value)
+int LobbyGameSessions::FilterFunc(void* filtref,int filtcon,void* recptr)
 {
     LobbyGameSessions& sessions=Instance();
-    LobbyApiUserSetT* session=static_cast<LobbyApiUserSetT*>(value);
+    LobbyApiUserSetT* session=static_cast<LobbyApiUserSetT*>(recptr);
     bool incompatible=false;
-    if (TagFieldGetNumber(TagFieldFind(session->strParams,"V"),-1)!=0x2ef67) incompatible=true;
+    if (TagFieldGetNumber(TagFieldFind(session->strParams,"V"),-1)!=LOBBY_SESSION_PROTOCOL_VERSION) incompatible=true;
     UTL::Std::map<int,ExtraSessionData>::iterator position=sessions.extraSessionDataMap.find(session->iIdent);
     if (position==sessions.extraSessionDataMap.end())
     {
@@ -984,20 +993,18 @@ int LobbyGameSessions::FilterFunc(void*,int,void* value)
     return 1;
 }
 
-void LobbyGameSessions::PingManagerCB(DirtyAddrT*,unsigned int ping,void* context)
+void LobbyGameSessions::PingManagerCB(DirtyAddrT* pAddr,unsigned int uPing,void* context)
 {
     LobbyGameSessions& sessions=Instance();
     int ident=static_cast<int>(reinterpret_cast<std::intptr_t>(context));
     UTL::Std::map<int,ExtraSessionData>::iterator position=sessions.extraSessionDataMap.find(ident);
     if (position==sessions.extraSessionDataMap.end()) return;
-    position->second.pingToHostInMsec=static_cast<long>(ping);
+    position->second.pingToHostInMsec=static_cast<long>(uPing);
     lobbyMutex.Lock(0);
     sessions.RefilterAndUpdateSessionsList();
     lobbyMutex.Unlock(0);
 }
 
-// Native static flags consumed by the frontend. Original PC spellings unproved.
-// Shared with LobbyChat::GlobalChatCB and the game-room countdown.
 extern bool pcSessionHurryStart,pcSessionHurryStop;
 
 static __forceinline LobbyApiPlayT* ActiveSessionGame(LobbyApiPlayT& game)
@@ -1010,7 +1017,7 @@ unsigned int LobbyGameSessions::GetSecsBeforeHostCanStart()
     LobbyApiRefT* lobby=LobbyCore::Instance().GetLobbyApiRef();
     if (!lobby) return ~0u;
     lobbyMutex.Lock(0);
-    unsigned int now=static_cast<unsigned int>(LobbyApiInfo(lobby,0x7374696d));
+    unsigned int now=static_cast<unsigned int>(LobbyApiInfo(lobby,NET_TAG_SERVER_TIME));
     if (FEDatabase->GetOnlineSettings()->GameDetails!=eHOSTING)
     {
         if (hostInactiveTimer!=~0u && mHurryTimerStarted!=true)
@@ -1029,7 +1036,7 @@ unsigned int LobbyGameSessions::GetSecsBeforeHostCanStart()
     }
     LobbyApiPlayT* game=ActiveSessionGame(LobbyGames::Instance().myCurrentGame);
     if (myCurrentSession.iIdent!=-1 && game && game->iCount>=2 &&
-        !(game->uSysflags&0x80000u) && FEDatabase->GetOnlineSettings()->MinOnlinePlayers<=game->iCount)
+        !(game->uSysflags&SESSION_FLAG_HOST_START_OVERRIDE) && FEDatabase->GetOnlineSettings()->MinOnlinePlayers<=game->iCount)
     {
         bool allConnected=true;
         for (int i=0;i<game->iCount;++i)
@@ -1107,7 +1114,6 @@ void LobbyGameSessions::CancelHostCountdown()
     }
 }
 
-// Whole native7937E0..793848, including original lock/count behavior.
 bool LobbyGameSessions::IsMemberMakingChanges(int index)
 {
     lobbyMutex.Lock(0);

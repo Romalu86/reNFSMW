@@ -1,3 +1,8 @@
+#include "../Identifiers/GameplayFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Graphics.hpp"
 #include <cstring>
 #include "GTrigger.h"
 #include "../interfaces/simables/ISimable.h"
@@ -52,7 +57,7 @@ void GTrigger::GetPosition(UMath::Vector3& result)
 
 GActivity* GTrigger::GetTargetActivity()
 {
-    static const unsigned int key = 0x277566F3u;
+    static const unsigned int key = GAMEPLAY_ATTRIBUTE_KEY_TARGET_ACTIVITY;
     return static_cast<GActivity*>(GetConnectedInstance(key, 0));
 }
 
@@ -152,7 +157,7 @@ GTrigger::~GTrigger()
 EmitterGroup* GTrigger::CreateParticleEffect(const char* effectName, UMath::Vector3& pos)
 {
     Attrib::StringKey key(effectName);
-    EmitterGroup* group = gEmitterSystem.CreateEmitterGroup(key, 0x08040000u);
+    EmitterGroup* group = gEmitterSystem.CreateEmitterGroup(key, EMITTER_FLAGS_GAMEPLAY_ICON);
     if (group)
     {
         __declspec(align(16)) bVector3 translated(pos.z, -pos.x, pos.y);
@@ -167,13 +172,11 @@ EmitterGroup* GTrigger::CreateParticleEffect(const char* effectName, UMath::Vect
     return group;
 }
 
-// R09 final connected source definitions.
 bool GTrigger::IsInside(ISimable* simable)
 {
     return std::find(mSimObjInside.begin(), mSimObjInside.end(), simable) != mSimObjInside.end();
 }
 
-// PC 005F6A30; R24 independent native audit in evidence.
 void GTrigger::NotifySimableTrigger(ISimable* isim, int triggerStimulus)
 {
     if (!isim) return;
@@ -184,7 +187,7 @@ void GTrigger::NotifySimableTrigger(ISimable* isim, int triggerStimulus)
         if (FireOnExit()) {
             HSIMABLE__* nativeElement = isim->GetInstanceHandle();
             GCollectionKey _Sender(this);
-            MTriggerExit(_Sender, nativeElement).Post(UCrc32(0x20D60DBFu));
+            MTriggerExit(_Sender, nativeElement).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         }
     }
     if (triggerInside) {
@@ -192,14 +195,13 @@ void GTrigger::NotifySimableTrigger(ISimable* isim, int triggerStimulus)
             MarkAsInside(isim);
             HSIMABLE__* nativeElement = isim->GetInstanceHandle();
             GCollectionKey _Sender(this);
-            MTriggerEnter(_Sender, nativeElement).Post(UCrc32(0x20D60DBFu));
+            MTriggerEnter(_Sender, nativeElement).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         }
         HSIMABLE__* nativeElement = isim->GetInstanceHandle();
         GCollectionKey _Sender(this);
-        MTriggerInside(_Sender, nativeElement).Post(UCrc32(0x20D60DBFu));
+        MTriggerInside(_Sender, nativeElement).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     }
 }
-
 
 void GTrigger::CreateAllParticleEffects()
 {
@@ -224,7 +226,6 @@ void GTrigger::CreateAllParticleEffects()
     else mParticleEffect[0]=CreateParticleEffect(effectName,pos);
 }
 
-// PC 005ED640..005ED683 releases the entire inside-object vector allocation.
 void GTrigger::Reset()
 {
     SimObjList().swap(mSimObjInside);
@@ -234,10 +235,9 @@ void GTrigger::Reset()
 #include "GManager.h"
 #include "../Main/Event.h"
 #include "../frontend/database/FEDatabase.hpp"
-extern "C" void MATRIX4_multyrot(const UMath::Matrix4*, float, UMath::Matrix4*);
-float rsqrt(float);
+extern "C" void MATRIX4_multyrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* resultm);
+float rsqrt(float x);
 
-// Original declaration also used by Generated/Events/EGTriggerInternal.cpp.
 class EGTriggerInternal : public Event
 {
 public:
@@ -306,20 +306,20 @@ GTrigger::GTrigger(const unsigned int& triggerKey)
     mWorldTrigger.fPosRadius.z = posSwizzled.z;
     mWorldTrigger.fPosRadius.w = radius;
     mWorldTrigger.fType = 1;
-    mWorldTrigger.fFlags = 0x04810Du;
+    mWorldTrigger.fFlags = WORLD_TRIGGER_FLAGS_GAMEPLAY_DEFAULTS;
     mWorldTrigger.fFingerprint = 0;
     if (OneShot()) mWorldTrigger.fFlags |= 2;
     mEventList.fNumEvents = 1;
-    mEventStaticData.fEventID = 0xC34649C0u;
+    mEventStaticData.fEventID = WORLD_EVENT_KEY_EG_TRIGGER_INTERNAL;
     mEventStaticData.fEventSize = 8;
     mEventStaticData.fDataOffset = 16;
     EGTriggerInternal::StaticData* pTriggerData = reinterpret_cast<EGTriggerInternal::StaticData*>(mTriggerEventData);
     pTriggerData->fTriggerKey = GetCollection();
     mWorldTrigger.fEvents = &mEventList;
     bool showIconBasedOnBin = true;
-    if (IsDerivedFromTemplate(0xF05931ABu))
+    if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_ENGAGE_TRIGGER))
     {
-        SetFlag(0x200);
+        SetFlag(GAME_TRIGGER_ENGAGE);
         GRaceParameters* parms = GRaceDatabase::Get().GetRaceFromKey(TargetActivity());
         showIconBasedOnBin = false;
         if (parms)
@@ -335,24 +335,24 @@ GTrigger::GTrigger(const unsigned int& triggerKey)
                 mIcon = GManager::Get().AllocIcon(iconType, evaluatedPosition, 0.0f, false);
         }
     }
-    else if (IsDerivedFromTemplate(0x73049919u))
+    else if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_ZONE_CAR_LOT))
     {
-        SetFlag(0x2000);
+        SetFlag(GAME_TRIGGER_CAR_LOT);
         mIcon = GManager::Get().AllocIcon(GIcon::kType_GateCarLot, evaluatedPosition, 0.0f, false);
     }
-    else if (IsDerivedFromTemplate(0x4698966Bu))
+    else if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_ZONE_CUSTOM_SHOP))
     {
-        SetFlag(0x4000);
+        SetFlag(GAME_TRIGGER_CUSTOM_SHOP);
         mIcon = GManager::Get().AllocIcon(GIcon::kType_GateCustomShop, evaluatedPosition, 0.0f, false);
     }
-    else if (IsDerivedFromTemplate(0x326427BBu))
+    else if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_ZONE_SAFEHOUSE))
     {
-        SetFlag(0x8000);
+        SetFlag(GAME_TRIGGER_SAFEHOUSE);
         mIcon = GManager::Get().AllocIcon(GIcon::kType_GateSafehouse, evaluatedPosition, 0.0f, false);
     }
-    else if (IsDerivedFromTemplate(0xB05871D3u))
+    else if (IsDerivedFromTemplate(GAMEPLAY_COLLECTION_KEY_SPEED_TRAP))
     {
-        SetFlag(0x100);
+        SetFlag(GAME_TRIGGER_SPEED_TRAP);
         if (OpenWorldSpeedTrap()) mIcon = GManager::Get().AllocIcon(GIcon::kType_SpeedTrap, evaluatedPosition, 0.0f, false);
         else
         {
@@ -360,10 +360,10 @@ GTrigger::GTrigger(const unsigned int& triggerKey)
             showIconBasedOnBin = false;
         }
     }
-    else if (IsDerivedFromTemplate(0x45E28759u)) SetFlag(0x400);
-    else if (IsDerivedFromTemplate(0x76720F56u)) SetFlag(0x800);
-    else if (IsDerivedFromTemplate(0xA3E939E9u)) SetFlag(0x1000);
-    else if (IsDerivedFromTemplate(0x98217DBFu))
+    else if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_FINISH_LINE)) SetFlag(GAME_TRIGGER_FINISH_LINE);
+    else if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_TIME_BONUS_CHECKPOINT)) SetFlag(GAME_TRIGGER_TIME_BONUS_CHECKPOINT_INT);
+    else if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_MONEY_BAG)) SetFlag(GAME_TRIGGER_MONEY_BAG);
+    else if (IsDerivedFromTemplate(TRIGGER_TEMPLATE_KEY_AREA_UNLOCK_TRIGGER))
         mIcon = GManager::Get().AllocIcon(GIcon::type_Extra, evaluatedPosition, 0.0f, false);
     if (showIconBasedOnBin && mIcon && BinIndex() > 0)
     {

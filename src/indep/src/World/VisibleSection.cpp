@@ -1,3 +1,5 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "VisibleSection.hpp"
 #include "../../bware/inc/bware.hpp"
 #include <cstring>
@@ -6,24 +8,20 @@
 
 void InitVisibleZones();
 void RefreshTrackStreamer();
-// Original globals0178151C/01781528, independently named loader references.
+
 DrivableScenerySection* pSectionD9;
 DrivableScenerySection* pSectionC14;
 
-// Original own global0177AF88. Native cinit0088B200 constructs009A3B50
-// through the complete existing ctor; its destructor resets the embedded free
-// list before normal member-list destruction. The asserted named size is0x6830.
 VisibleSectionManager TheVisibleSectionManager;
 
-// PC00731E70; complete native chunk dispatch, memory-image strides and reload.
 int VisibleSectionManager::Loader(bChunk* chunk)
 {
-    if (chunk->ID==0x80034150u) {
+    if (chunk->ID==WORLD_CHUNK_VISIBLE_SECTIONS) {
         bChunk* last_chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size);
         for (chunk=chunk+1;chunk<last_chunk;
              chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size)) {
             switch (chunk->ID) {
-            case 0x34152u: {
+            case WORLD_CHUNK_SECTION_BOUNDARIES: {
                 VisibleSectionBoundary* boundary=reinterpret_cast<VisibleSectionBoundary*>(chunk+1);
                 char* pc_boundary_chunk_end=reinterpret_cast<char*>(chunk+1)+chunk->Size;
                 while (reinterpret_cast<char*>(boundary)<pc_boundary_chunk_end) {
@@ -38,7 +36,7 @@ int VisibleSectionManager::Loader(bChunk* chunk)
                 }
                 break;
             }
-            case 0x34153u: {
+            case WORLD_CHUNK_DRIVABLE_SECTIONS: {
                 DrivableScenerySection* section=reinterpret_cast<DrivableScenerySection*>(chunk+1);
                 char* pc_drivable_chunk_end=reinterpret_cast<char*>(chunk+1)+chunk->Size;
                 while (reinterpret_cast<char*>(section)<pc_drivable_chunk_end) {
@@ -51,11 +49,11 @@ int VisibleSectionManager::Loader(bChunk* chunk)
                 pSectionC14=FindDrivableSection(314);
                 break;
             }
-            case 0x34151u:
+            case WORLD_CHUNK_VISIBLE_SECTION_MANAGER_INFO:
                 pInfo=reinterpret_cast<VisibleSectionManagerInfo*>(chunk+1);
                 ScenerySectionLODOffset=pInfo->LODOffset;
                 break;
-            case 0x34155u: {
+            case WORLD_CHUNK_LOADING_SECTIONS: {
                 LoadingSection* loading_sections=reinterpret_cast<LoadingSection*>(chunk+1);
                 LoadingSection* section=loading_sections;
                 int n=static_cast<int>(static_cast<unsigned int>(chunk->Size)/76u);
@@ -74,22 +72,20 @@ int VisibleSectionManager::Loader(bChunk* chunk)
         RefreshTrackStreamer();
         return 1;
     }
-    if (chunk->ID==0x34158u) {
+    if (chunk->ID==WORLD_CHUNK_VISIBLE_SECTION_OVERLAY) {
         OverlayList.AddTail(reinterpret_cast<VisibleSectionOverlay*>(chunk+1));
         return 1;
     }
     return 0;
 }
 
-// PC00732140; original LoaderTable slot2 independently binds this wrapper.
 int LoaderVisibleSections(bChunk* chunk)
 {
     return TheVisibleSectionManager.Loader(chunk);
 }
 
 struct SectionRemapper { short SectionNumber,SectionNumber2P; };
-// Complete PC-only initialized arrays, recovered from every native word store
-// in00889F70..0088A883 and0088A890..0088B1FD. No PS2 table values substituted.
+
 SectionRemapper SectionRemapperTable_Gamecube[129]={
     {407,1101},
     {447,1141},
@@ -369,7 +365,6 @@ VisibleGroupInfo VisibleGroupInfoTable[5]={
     {const_cast<char*>("FREE_ROAM"),false}
 };
 
-// PC 0072E9E0 | PS2 __21VisibleSectionManager
 VisibleSectionManager::VisibleSectionManager()
 {
     pBoundaryChunks=0;pInfo=0;pActiveOverlay=0;pUndoOverlay=0;
@@ -381,7 +376,6 @@ VisibleSectionManager::VisibleSectionManager()
     std::memset(EnabledGroups,0,sizeof(EnabledGroups));
 }
 
-// PC 007242A0 | PS2 Get2PlayerSectionNumber__FiPCc
 int Get2PlayerSectionNumber(int section_number,const char* build_platform)
 {
     if(bStrICmp(build_platform,"PC")==0)return section_number;
@@ -398,12 +392,12 @@ int Get2PlayerSectionNumber(int section_number,const char* build_platform)
     for(int i=0;i<count;++i)if(table[i].SectionNumber==section_number)return table[i].SectionNumber2P;
     return section_number;
 }
-// PC 00724340 | PS2 Get2PlayerSectionNumber__Fi
+
 int Get2PlayerSectionNumber(int section_number)
 {
     return Get2PlayerSectionNumber(section_number,"PC");
 }
-// PC 00724360 | PS2 Get1PlayerSectionNumber__FiPCc
+
 int Get1PlayerSectionNumber(int section_number_2p,const char* build_platform)
 {
     static bool initialized=false;
@@ -420,7 +414,7 @@ int Get1PlayerSectionNumber(int section_number_2p,const char* build_platform)
     }
     return map_table[section_number_2p]?map_table[section_number_2p]:section_number_2p;
 }
-// PC 007243C0 | PS2 GetBoundarySectionNumber__FiPCc
+
 int GetBoundarySectionNumber(int section_number,const char* platform_name)
 {
     section_number=Get1PlayerSectionNumber(section_number,platform_name);
@@ -428,30 +422,30 @@ int GetBoundarySectionNumber(int section_number,const char* platform_name)
     if(number>=ScenerySectionLODOffset&&number<2*ScenerySectionLODOffset)section_number-=ScenerySectionLODOffset;
     return section_number;
 }
-// PC 00724400 | PS2 GetScenerySectionNumber__FPCc
+
 int GetScenerySectionNumber(const char* section_name)
 {
     if(!section_name||bStrLen(section_name)<2)return 0;
     signed char letter=static_cast<signed char>(*section_name);
-    if(letter>='a'&&letter<='z')letter&=0x5f;
+    if(letter>='a'&&letter<='z')letter&=SCENERY_SECTION_UPPERCASE_MASK;
     const int number=static_cast<short>((letter-'@')*100+bStrToLong(section_name+1));
     return number>=0&&number<2800?number:0;
 }
-// PC 00724450 | PS2 GetScenerySectionName__FPci
+
 char* GetScenerySectionName(char* text,int section_number)
 {
     if(section_number<=0){text[0]='-';text[1]='-';text[2]=0;}
     else bSPrintf(text,"%c%d",static_cast<signed char>(section_number/100+64),section_number%100);
     return text;
 }
-// PC 00724490 | PS2 GetScenerySectionName__Fi
+
 char* GetScenerySectionName(int section_number)
 {
     static char text[4][16];
     static int counter=0;
     return GetScenerySectionName(text[counter++&3],section_number);
 }
-// PC 007244F0 | PS2 MyIsPointInPoly__FPC8bVector2T0i
+
 static bool MyIsPointInPoly(const bVector2* point,const bVector2* points,int num_points)
 {
     bool inside=false;
@@ -463,13 +457,13 @@ static bool MyIsPointInPoly(const bVector2* point,const bVector2* points,int num
             inside=!inside;
     return inside;
 }
-// PC 007247A0 | PS2 IsPointInside__22VisibleSectionBoundaryPC8bVector2
+
 bool VisibleSectionBoundary::IsPointInside(const bVector2* point)
 {
     if(!bBoundingBoxIsInside(&BBoxMin,&BBoxMax,point,0.0f))return false;
     return MyIsPointInPoly(point,Points,NumPoints);
 }
-// PC 007247E0 | PS2 GetDistanceOutside__22VisibleSectionBoundaryPC8bVector2f
+
 float VisibleSectionBoundary::GetDistanceOutside(const bVector2* point,float max_distance)
 {
     if(!bBoundingBoxIsInside(&BBoxMin,&BBoxMax,point,max_distance))return max_distance;
@@ -482,7 +476,7 @@ float VisibleSectionBoundary::GetDistanceOutside(const bVector2* point,float max
     }
     return distance;
 }
-// PC 007248A0 | PS2 GetDistanceInside__22VisibleSectionBoundaryPC8bVector2
+
 float VisibleSectionBoundary::GetDistanceInside(const bVector2* point)
 {
     if(!IsPointInside(point))return 0.0f;
@@ -510,7 +504,7 @@ float VisibleSectionBoundary::GetDistanceInside(const bVector2* point)
     }
     return distance;
 }
-// PC 00724A30 | PS2 GetCentre__22VisibleSectionBoundaryP8bVector2
+
 void VisibleSectionBoundary::GetCentre(bVector2* centre)
 {
     const float x=Centre.x;
@@ -518,7 +512,7 @@ void VisibleSectionBoundary::GetCentre(bVector2* centre)
     centre->x=x;
     centre->y=y;
 }
-// PC 00729850 | PS2 AddVisibleSection__22DrivableScenerySectioni
+
 void DrivableScenerySection::AddVisibleSection(int section_number)
 {
     if(NumVisibleSections>=MaxVisibleSections)return;
@@ -526,24 +520,24 @@ void DrivableScenerySection::AddVisibleSection(int section_number)
     VisibleSections[NumVisibleSections++]=static_cast<short>(section_number);
     if(NumVisibleSections>MostVisibleSections)MostVisibleSections=static_cast<signed char>(NumVisibleSections);
 }
-// PC 00724A50 | PS2 IsSectionVisible__22DrivableScenerySectioni
+
 bool DrivableScenerySection::IsSectionVisible(int section_number)
 {
     for(int i=0;i<NumVisibleSections;++i)if(VisibleSections[i]==section_number)return true;
     return false;
 }
-// PC 00724A80 | PS2 RemoveVisibleSection__22DrivableScenerySectioni
-void DrivableScenerySection::RemoveVisibleSection(int section)
+
+void DrivableScenerySection::RemoveVisibleSection(int section_number)
 {
     for(int i=0;i<NumVisibleSections;++i)
-        if(VisibleSections[i]==section)
+        if(VisibleSections[i]==section_number)
         {
             for(int j=i;j<NumVisibleSections-1;++j)VisibleSections[j]=VisibleSections[j+1];
             VisibleSections[--NumVisibleSections]=0;
             return;
         }
 }
-// PC 00724AF0 | PS2 SortVisibleSections__22DrivableScenerySection
+
 void DrivableScenerySection::SortVisibleSections()
 {
     bool swapped;
@@ -560,7 +554,7 @@ void DrivableScenerySection::SortVisibleSections()
             }
     }while(swapped);
 }
-// PC 00724B30 | PS2 AddVisibleTextureSection__21VisibleTextureSections
+
 void VisibleTextureSection::AddVisibleTextureSection(short section_number)
 {
     if(NumVisibleFromSections>=128)return;
@@ -569,7 +563,7 @@ void VisibleTextureSection::AddVisibleTextureSection(short section_number)
         if(VisibleFromSections[i]==section_number) { found=i;break; }
     if(found<0) VisibleFromSections[NumVisibleFromSections++]=section_number;
 }
-// PC 00724B90 | PS2 AddSuperTextureSection__21VisibleTextureSections
+
 void VisibleTextureSection::AddSuperTextureSection(short section_number)
 {
     if(NumSuperSections>=32)return;
@@ -578,65 +572,64 @@ void VisibleTextureSection::AddSuperTextureSection(short section_number)
         if(SuperSections[i]==section_number) { found=i;break; }
     if(found<0) SuperSections[NumSuperSections++]=section_number;
 }
-// PC 00724BF0 | PS2 RemoveVisibleTextureSection__21VisibleTextureSections
-void VisibleTextureSection::RemoveVisibleTextureSection(short section)
+
+void VisibleTextureSection::RemoveVisibleTextureSection(short section_number)
 {
     for(int i=0;i<NumVisibleFromSections;++i)
-        if(VisibleFromSections[i]==section)
+        if(VisibleFromSections[i]==section_number)
         {
             for(int j=i;j<NumVisibleFromSections-1;++j)VisibleFromSections[j]=VisibleFromSections[j+1];
             VisibleFromSections[--NumVisibleFromSections]=0;
             return;
         }
 }
-// PC 00724C60 | PS2 RemoveSuperTextureSection__21VisibleTextureSections
-void VisibleTextureSection::RemoveSuperTextureSection(short section)
+
+void VisibleTextureSection::RemoveSuperTextureSection(short section_number)
 {
     for(int i=0;i<NumSuperSections;++i)
-        if(SuperSections[i]==section)
+        if(SuperSections[i]==section_number)
         {
             for(int j=i;j<NumSuperSections-1;++j)SuperSections[j]=SuperSections[j+1];
             SuperSections[--NumSuperSections]=0;
             return;
         }
 }
-// PC 00724CF0 | PS2 RemoveDrivableSection__14LoadingSectioni
-void LoadingSection::RemoveDrivableSection(int section)
+
+void LoadingSection::RemoveDrivableSection(int section_number)
 {
     for(int i=0;i<NumDrivableSections;++i)
-        if(DrivableSections[i]==section)
+        if(DrivableSections[i]==section_number)
         {
             for(int j=i;j<NumDrivableSections-1;++j)DrivableSections[j]=DrivableSections[j+1];
             DrivableSections[--NumDrivableSections]=0;
             return;
         }
 }
-// PC 00724D60 | PS2 RemoveExtraSection__14LoadingSectioni
-void LoadingSection::RemoveExtraSection(int section)
+
+void LoadingSection::RemoveExtraSection(int section_number)
 {
     for(int i=0;i<NumExtraSections;++i)
-        if(ExtraSections[i]==section)
+        if(ExtraSections[i]==section_number)
         {
             for(int j=i;j<NumExtraSections-1;++j)ExtraSections[j]=ExtraSections[j+1];
             ExtraSections[--NumExtraSections]=0;
             return;
         }
 }
-// PC 00724DD0 | PS2 GetDrivableSectionNames__14LoadingSectionPci
-char* LoadingSection::GetDrivableSectionNames(char* text,int)
+
+char* LoadingSection::GetDrivableSectionNames(char* text,int max_len)
 {
     int length=0;
     for(int i=0;i<NumDrivableSections;++i)
         length+=bSPrintf(text+length,"%s ",GetScenerySectionName(DrivableSections[i]));
     return text;
 }
-// PC 00724E70 | PS2 BuildTable__22VisibleSectionBitTablePsi
+
 #pragma optimize("y", off)
 int VisibleSectionBitTable::BuildTable(short* table,int table_size)
 {
     int count=0;
-    // PC reads the last word at byte348, including two bytes beyond Bits[350].
-    // Keep that original read; changing its bound would change PC behavior.
+
     for(int byte=0;byte<350;byte+=4)
         if(*reinterpret_cast<const unsigned int*>(Bits+byte))
             for(int section=byte*8;section<byte*8+32;++section)
@@ -645,26 +638,26 @@ int VisibleSectionBitTable::BuildTable(short* table,int table_size)
     return count;
 }
 #pragma optimize("", on)
-// PC 00724EE0 | PS2 SortFunction__21OverrideSectionObjectP21OverrideSectionObjectT1
+
 int OverrideSectionObject::SortFunction(OverrideSectionObject* before,OverrideSectionObject* after)
 {
     if(before->SectionNumber>after->SectionNumber)return 0;
     if(before->SectionNumber<after->SectionNumber)return 1;
     return std::strcmp(before->ObjectName,after->ObjectName)<=0;
 }
-// PC 007298B0 | PS2 FindVisibleTextureSection__21VisibleSectionManageri
+
 VisibleTextureSection* VisibleSectionManager::FindVisibleTextureSection(int section_number)
 {
-    for(bNode* node=VisibleTextureSectionList.HeadNode.Next;node!=&VisibleTextureSectionList.HeadNode;node=node->Next)
-        if(static_cast<VisibleTextureSection*>(node)->SectionNumber==section_number)return static_cast<VisibleTextureSection*>(node);
+    for(bNode* listNode=VisibleTextureSectionList.HeadNode.Next;listNode!=&VisibleTextureSectionList.HeadNode;listNode=listNode->Next)
+        if(static_cast<VisibleTextureSection*>(listNode)->SectionNumber==section_number)return static_cast<VisibleTextureSection*>(listNode);
     return 0;
 }
-// PC 007298E0 | PS2 FindLoadingSection__21VisibleSectionManageri
+
 LoadingSection* VisibleSectionManager::FindLoadingSection(int drivable_section_number)
 {
-    for(bNode* node=LoadingSectionList.HeadNode.Next;node!=&LoadingSectionList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadingSectionList.HeadNode.Next;listNode!=&LoadingSectionList.HeadNode;listNode=listNode->Next)
     {
-        LoadingSection* loading=static_cast<LoadingSection*>(node);
+        LoadingSection* loading=static_cast<LoadingSection*>(listNode);
         const int count=loading->NumDrivableSections;
         int found=-1;
         for(int i=0;i<count;++i)
@@ -677,46 +670,46 @@ LoadingSection* VisibleSectionManager::FindLoadingSection(int drivable_section_n
     }
     return 0;
 }
-// PC 00729930 | PS2 FindLoadingSection__21VisibleSectionManagerPCc
+
 LoadingSection* VisibleSectionManager::FindLoadingSection(const char* name)
 {
-    for(bNode* node=LoadingSectionList.HeadNode.Next;node!=&LoadingSectionList.HeadNode;node=node->Next)
+    for(bNode* listNode=LoadingSectionList.HeadNode.Next;listNode!=&LoadingSectionList.HeadNode;listNode=listNode->Next)
     {
-        LoadingSection* loading=static_cast<LoadingSection*>(node);
+        LoadingSection* loading=static_cast<LoadingSection*>(listNode);
         if(bStrICmp(loading->Name,name)==0)return loading;
     }
     return 0;
 }
-// PC 00729970 | PS2 FindOverrideSectionObject__21VisibleSectionManagerPCcP21OverrideSectionObjectb
+
 OverrideSectionObject* VisibleSectionManager::FindOverrideSectionObject(const char* name,
                                                                       OverrideSectionObject* prev_object,bool partial_compare)
 {
-    bNode* node=OverrideSectionObjectList.HeadNode.Next;
-    if(prev_object)node=prev_object->Next;
-    for(;node!=&OverrideSectionObjectList.HeadNode;node=node->Next)
+    bNode* listNode=OverrideSectionObjectList.HeadNode.Next;
+    if(prev_object)listNode=prev_object->Next;
+    for(;listNode!=&OverrideSectionObjectList.HeadNode;listNode=listNode->Next)
     {
-        OverrideSectionObject* object=static_cast<OverrideSectionObject*>(node);
+        OverrideSectionObject* object=static_cast<OverrideSectionObject*>(listNode);
         int comparison=partial_compare?_strnicmp(object->ObjectName,name,std::strlen(object->ObjectName)):
                               _stricmp(object->ObjectName,name);
         if(!comparison)return object;
     }
     return 0;
 }
-// PC 007299E0 | PS2 AllocateUserInfo__21VisibleSectionManageri
-VisibleSectionUserInfo* VisibleSectionManager::AllocateUserInfo(int section)
+
+VisibleSectionUserInfo* VisibleSectionManager::AllocateUserInfo(int section_number)
 {
-    VisibleSectionUserInfo* info=UserInfoTable[section];
+    VisibleSectionUserInfo* info=UserInfoTable[section_number];
     if(!info)
     {
         ++NumAllocatedUserInfo;
         info=reinterpret_cast<VisibleSectionUserInfo*>(UnallocatedUserInfoList.RemoveHead());
         std::memset(info,0,sizeof(*info));
-        UserInfoTable[section]=info;
+        UserInfoTable[section_number]=info;
     }
     ++info->ReferenceCount;
     return info;
 }
-// PC 00729AE0 | PS2 FindBoundary__21VisibleSectionManageri
+
 VisibleSectionBoundary* VisibleSectionManager::FindBoundary(int section)
 {
     for(bNode* node=DrivableBoundaryList.HeadNode.Next;node!=&DrivableBoundaryList.HeadNode;node=node->Next)
@@ -725,14 +718,14 @@ VisibleSectionBoundary* VisibleSectionManager::FindBoundary(int section)
         if(static_cast<VisibleSectionBoundary*>(node)->SectionNumber==section)return static_cast<VisibleSectionBoundary*>(node);
     return 0;
 }
-// PC 00729B20 | PS2 FindClosestBoundary__21VisibleSectionManagerPC8bVector2Pf
+
 VisibleSectionBoundary* VisibleSectionManager::FindClosestBoundary(const bVector2* point,float* distance_outside)
 {
     float closestDistance=9999999.0f;
     VisibleSectionBoundary* closest=0;
-    for(bNode* node=DrivableBoundaryList.HeadNode.Next;node!=&DrivableBoundaryList.HeadNode;node=node->Next)
+    for(bNode* listNode=DrivableBoundaryList.HeadNode.Next;listNode!=&DrivableBoundaryList.HeadNode;listNode=listNode->Next)
     {
-        VisibleSectionBoundary* boundary=static_cast<VisibleSectionBoundary*>(node);
+        VisibleSectionBoundary* boundary=static_cast<VisibleSectionBoundary*>(listNode);
         if(boundary->IsPointInside(point))
         {
             boundary->Remove();
@@ -751,12 +744,12 @@ VisibleSectionBoundary* VisibleSectionManager::FindClosestBoundary(const bVector
     if(distance_outside)*distance_outside=closestDistance;
     return closest;
 }
-// PC 00729BF0 | PS2 FindBoundary__21VisibleSectionManagerPC8bVector2
+
 VisibleSectionBoundary* VisibleSectionManager::FindBoundary(const bVector2* point)
 {
-    for(bNode* node=DrivableBoundaryList.HeadNode.Next;node!=&DrivableBoundaryList.HeadNode;node=node->Next)
+    for(bNode* listNode=DrivableBoundaryList.HeadNode.Next;listNode!=&DrivableBoundaryList.HeadNode;listNode=listNode->Next)
     {
-        VisibleSectionBoundary* boundary=static_cast<VisibleSectionBoundary*>(node);
+        VisibleSectionBoundary* boundary=static_cast<VisibleSectionBoundary*>(listNode);
         if(boundary->IsPointInside(point))
         {
             boundary->Remove();
@@ -770,32 +763,32 @@ VisibleSectionBoundary* VisibleSectionManager::FindBoundary(const bVector2* poin
     VisibleSectionBoundary* boundary=FindClosestBoundary(point,&distance);
     return distance<0.1f?boundary:0;
 }
-// PC 00729C90 | PS2 FindCloseBoundaries__21VisibleSectionManagerPP22VisibleSectionBoundaryiPC8bVector2f
-int VisibleSectionManager::FindCloseBoundaries(VisibleSectionBoundary** boundaries,int maximum,
-                                              const bVector2* point,float distance)
+
+int VisibleSectionManager::FindCloseBoundaries(VisibleSectionBoundary** boundaries,int max_boundaries,
+                                              const bVector2* point,float distance_outside)
 {
     int count=0;
-    for(bNode* node=DrivableBoundaryList.HeadNode.Next;node!=&DrivableBoundaryList.HeadNode;node=node->Next)
+    for(bNode* listNode=DrivableBoundaryList.HeadNode.Next;listNode!=&DrivableBoundaryList.HeadNode;listNode=listNode->Next)
     {
-        VisibleSectionBoundary* boundary=static_cast<VisibleSectionBoundary*>(node);
-        if(boundary->GetDistanceOutside(point,distance)<distance&&count<maximum)boundaries[count++]=boundary;
+        VisibleSectionBoundary* boundary=static_cast<VisibleSectionBoundary*>(listNode);
+        if(boundary->GetDistanceOutside(point,distance_outside)<distance_outside&&count<max_boundaries)boundaries[count++]=boundary;
     }
     return count;
 }
-// PC 00729CE0 | PS2 FindDrivableSection__21VisibleSectionManageri
+
 DrivableScenerySection* VisibleSectionManager::FindDrivableSection(int section)
 {
-    for(bNode* node=DrivableSectionList.HeadNode.Next;node!=&DrivableSectionList.HeadNode;node=node->Next)
-        if(static_cast<DrivableScenerySection*>(node)->SectionNumber==section)return static_cast<DrivableScenerySection*>(node);
+    for(bNode* listNode=DrivableSectionList.HeadNode.Next;listNode!=&DrivableSectionList.HeadNode;listNode=listNode->Next)
+        if(static_cast<DrivableScenerySection*>(listNode)->SectionNumber==section)return static_cast<DrivableScenerySection*>(listNode);
     return 0;
 }
-// PC 0072CA00 | PS2 FindDrivableSection__21VisibleSectionManagerPC8bVector2
+
 #pragma optimize("s", on)
 DrivableScenerySection* VisibleSectionManager::FindDrivableSection(const bVector2* point)
 {
-    for(bNode* node=DrivableSectionList.HeadNode.Next;node!=&DrivableSectionList.HeadNode;node=node->Next)
+    for(bNode* listNode=DrivableSectionList.HeadNode.Next;listNode!=&DrivableSectionList.HeadNode;listNode=listNode->Next)
     {
-        DrivableScenerySection* section=static_cast<DrivableScenerySection*>(node);
+        DrivableScenerySection* section=static_cast<DrivableScenerySection*>(listNode);
         if(section->pBoundary->IsPointInside(point))
         {
             section->Remove();
@@ -811,53 +804,53 @@ DrivableScenerySection* VisibleSectionManager::FindDrivableSection(const bVector
     return 0;
 }
 #pragma optimize("", on)
-// PC 00729D10 | PS2 GetVisibleSectionChecksum__21VisibleSectionManageri
+
 unsigned int VisibleSectionManager::GetVisibleSectionChecksum(int section_number)
 {
     unsigned int checksum=0;
-    for(bNode* node=DrivableSectionList.HeadNode.Next;node!=&DrivableSectionList.HeadNode;node=node->Next)
+    for(bNode* listNode=DrivableSectionList.HeadNode.Next;listNode!=&DrivableSectionList.HeadNode;listNode=listNode->Next)
     {
-        DrivableScenerySection* drivable=static_cast<DrivableScenerySection*>(node);
+        DrivableScenerySection* drivable=static_cast<DrivableScenerySection*>(listNode);
         if(drivable->IsSectionVisible(section_number))
         {
             VisibleSectionBoundary* boundary=drivable->pBoundary;
-            // The PC repeats the whole-polygon CRC once for every point.
+
             for(int i=0;i<boundary->NumPoints;++i)
                 checksum+=bCalculateCrc32(boundary->Points,boundary->NumPoints*sizeof(bVector2),~0u);
         }
     }
     return checksum;
 }
-// PC 00724FF0 | PS2 GetGroupInfo__21VisibleSectionManagerPCc
+
 #pragma optimize("s", on)
-VisibleGroupInfo* VisibleSectionManager::GetGroupInfo(const char* name)
+VisibleGroupInfo* VisibleSectionManager::GetGroupInfo(const char* selection_set_name)
 {
     for(int i=0;i<5;++i)
-        if(bStrNICmp(name,VisibleGroupInfoTable[i].SelectionSetName,bStrLen(VisibleGroupInfoTable[i].SelectionSetName))==0)
+        if(bStrNICmp(selection_set_name,VisibleGroupInfoTable[i].SelectionSetName,bStrLen(VisibleGroupInfoTable[i].SelectionSetName))==0)
             return VisibleGroupInfoTable+i;
     return 0;
 }
 #pragma optimize("", on)
-// PC 00725030 | PS2 IsGroupEnabled__21VisibleSectionManagerUi
+
 bool VisibleSectionManager::IsGroupEnabled(unsigned int group_name_hash)
 {
     for(int i=0;i<256;++i)if(EnabledGroups[i]==group_name_hash)return true;
     return false;
 }
-// PC 00725060 | PS2 EnableGroup__21VisibleSectionManagerUi
-void VisibleSectionManager::EnableGroup(unsigned int group)
+
+void VisibleSectionManager::EnableGroup(unsigned int group_name_hash)
 {
-    for(int i=0;i<256;++i)if(!EnabledGroups[i]){EnabledGroups[i]=group;return;}
+    for(int i=0;i<256;++i)if(!EnabledGroups[i]){EnabledGroups[i]=group_name_hash;return;}
 }
-// PC 00725090 | PS2 DisableGroup__21VisibleSectionManagerUi
+
 void VisibleSectionManager::DisableGroup(unsigned int group_name_hash)
 {
     for(int i=0;i<256;++i)if(EnabledGroups[i]==group_name_hash)EnabledGroups[i]=0;
 }
-// PC 00729A80 | PS2 Unloader__21VisibleSectionManagerP6bChunk
+
 int VisibleSectionManager::Unloader(bChunk* chunk)
 {
-    if(chunk->ID==0x80034150u)
+    if(chunk->ID==WORLD_CHUNK_VISIBLE_SECTIONS)
     {
         DrivableBoundaryList.InitList();
         NonDrivableBoundaryList.InitList();
@@ -866,68 +859,64 @@ int VisibleSectionManager::Unloader(bChunk* chunk)
         pInfo=0;
         return 1;
     }
-    if(chunk->ID==0x34158u)
+    if(chunk->ID==WORLD_CHUNK_VISIBLE_SECTION_OVERLAY)
     {
         reinterpret_cast<bNode*>(chunk+1)->Remove();
         return 1;
     }
     return 0;
 }
-// PC 0072C6A0 | PS2 UnloaderVisibleSections__FP6bChunk
+
 int UnloaderVisibleSections(bChunk* chunk)
 {
     return TheVisibleSectionManager.Unloader(chunk);
 }
-// PC 0072C750 | PS2 GetSectionsToLoad__21VisibleSectionManagerP14LoadingSectionPsi
-int VisibleSectionManager::GetSectionsToLoad(LoadingSection* loading,short* sections,int maximum)
+
+int VisibleSectionManager::GetSectionsToLoad(LoadingSection* loading_section,short* section_numbers,int max_sections)
 {
-    if(!loading)return 0;
+    if(!loading_section)return 0;
     int count=0;
-    for(int i=0;i<loading->NumDrivableSections;++i)
+    for(int i=0;i<loading_section->NumDrivableSections;++i)
     {
-        DrivableScenerySection* drivable=FindDrivableSection(loading->DrivableSections[i]);
+        DrivableScenerySection* drivable=FindDrivableSection(loading_section->DrivableSections[i]);
         if(!drivable)continue;
         for(int j=0;j<drivable->NumVisibleSections;++j)
         {
             short section=drivable->VisibleSections[j];
             int k=0;
-            while(k<count&&sections[k]!=section)++k;
-            if(k==count&&count<maximum)sections[count++]=section;
+            while(k<count&&section_numbers[k]!=section)++k;
+            if(k==count&&count<max_sections)section_numbers[count++]=section;
         }
     }
-    for(int i=0;i<loading->NumExtraSections;++i)
+    for(int i=0;i<loading_section->NumExtraSections;++i)
     {
-        int section=loading->ExtraSections[i];
+        int section=loading_section->ExtraSections[i];
         int k=0;
-        while(k<count&&sections[k]!=static_cast<short>(section))++k;
-        if(k==count&&count<maximum)sections[count++]=static_cast<short>(section);
+        while(k<count&&section_numbers[k]!=static_cast<short>(section))++k;
+        if(k==count&&count<max_sections)section_numbers[count++]=static_cast<short>(section);
         const signed char letter=static_cast<signed char>(section/100+64);
         const int number=section%100;
         if(letter>='A'&&letter<='T'&&number>=1&&number<ScenerySectionLODOffset)
         {
             section+=ScenerySectionLODOffset;
             k=0;
-            while(k<count&&sections[k]!=static_cast<short>(section))++k;
-            if(k==count&&count<maximum)sections[count++]=static_cast<short>(section);
+            while(k<count&&section_numbers[k]!=static_cast<short>(section))++k;
+            if(k==count&&count<max_sections)section_numbers[count++]=static_cast<short>(section);
         }
     }
     return count;
 }
 
-// PC 0072EAE0 | PS2 _$_21VisibleSectionManager
 VisibleSectionManager::~VisibleSectionManager()
 {
-    // These nodes point into UserInfoStorageTable; PC resets the sentinel before
-    // compiler-generated member destruction reaches the original list destructor.
+
     UnallocatedUserInfoList.HeadNode.Next=&UnallocatedUserInfoList.HeadNode;
     UnallocatedUserInfoList.HeadNode.Prev=&UnallocatedUserInfoList.HeadNode;
 }
 
-// Native009A3A70: non-owning overlay activation counter; provisional name.
 extern int DisablePrecullerCounter;
 
-
-void VisibleSectionManager::ActivateOverlay(VisibleSectionOverlay* overlay,VisibleSectionOverlay* undo)
+void VisibleSectionManager::ActivateOverlay(VisibleSectionOverlay* overlay,VisibleSectionOverlay* undo_overlay)
 {
     for (int entryIndex=0;entryIndex<overlay->NumEntries;++entryIndex)
     {
@@ -945,15 +934,14 @@ void VisibleSectionManager::ActivateOverlay(VisibleSectionOverlay* overlay,Visib
             section->RemoveVisibleSection(entry.SectionNumber);
         }
         section->SortVisibleSections();
-        if (undo)
+        if (undo_overlay)
         {
-            VisibleSectionOverlay::OverlayEntry& undoEntry=undo->EntryTable[undo->NumEntries++];
+            VisibleSectionOverlay::OverlayEntry& undoEntry=undo_overlay->EntryTable[undo_overlay->NumEntries++];
             undoEntry=entry;
             undoEntry.AddRemove=entry.AddRemove==0;
         }
     }
 }
-
 
 void VisibleSectionManager::UnactivateOverlay()
 {
@@ -966,23 +954,17 @@ void VisibleSectionManager::UnactivateOverlay()
     }
 }
 
-
 int PcIsSectionBandWY(int section)
 {
     const unsigned char band=static_cast<unsigned char>(section/100+64);
     return band=='Y'||band=='W';
 }
 
-
 int PcIsSectionBandUX(int section)
 {
     const unsigned char band=static_cast<unsigned char>(section/100+64);
     return band=='X'||band=='U';
 }
-
-// Native903164 is the original ScenerySectionLODOffset, written by
-// Loader731FDE and shared by the section-band helpers; no second storage.
-
 
 int PcIsSectionInSecondNumericBand(int section)
 {
@@ -993,7 +975,6 @@ int PcIsSectionInSecondNumericBand(int section)
     return 0;
 }
 
-
 __declspec(noinline) VisibleSectionOverlay::VisibleSectionOverlay(const char* name)
 {
     NumEntries = 0;
@@ -1001,9 +982,6 @@ __declspec(noinline) VisibleSectionOverlay::VisibleSectionOverlay(const char* na
     bSafeStrCpy(Name,name,sizeof(Name));
 }
 
-// Whole PC00731D80..00731E6E. Own original procedure01780C4C. The resource
-// overlay remains non-owning; only its dynamically allocated undo image is
-// destroyed on a switch. Refresh follows the applied overlay.
 void VisibleSectionManager::ActivateOverlay(const char* name)
 {
     for (VisibleSectionOverlay* overlay=OverlayList.GetHead();overlay!=OverlayList.EndOfList();overlay=overlay->GetNext()) {

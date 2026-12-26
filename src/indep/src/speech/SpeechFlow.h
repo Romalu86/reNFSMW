@@ -15,17 +15,15 @@ public:
     virtual void OnCopRemoved(EAXCop* cop);
     int mState, mLastState, mBusy;
 private:
-    SpeechFlow(const SpeechFlow&);
-    SpeechFlow& operator=(const SpeechFlow&);
+    SpeechFlow(const SpeechFlow& speechFlow);
+    SpeechFlow& operator=(const SpeechFlow& other);
 };
 }
-
 
 inline int Speech::SpeechFlow::GetState()
 {
     return mState;
 }
-
 
 inline void Speech::SpeechFlow::Reset()
 {
@@ -33,18 +31,15 @@ inline void Speech::SpeechFlow::Reset()
     mBusy = 0;
 }
 
-
 inline bool Speech::SpeechFlow::IsBusy()
 {
     return static_cast<bool>(mBusy);
 }
 
-
 inline Speech::SpeechFlow::SpeechFlow() : mState(0), mLastState(-1), mBusy(0)
 {
 
 }
-
 
 inline Speech::SpeechFlow::~SpeechFlow()
 {

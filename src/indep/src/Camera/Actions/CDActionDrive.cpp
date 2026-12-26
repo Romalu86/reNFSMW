@@ -24,36 +24,36 @@
 #include "../../Sim/SimTypes.h"
 #include "../../Generated/AttribSys/Classes/pvehicle.h"
 #include "../../../bware/inc/bware.hpp"
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 extern bool UseTotaledCarCamera;
-void MaybeCameraShake(int,bVector3*);
+void MaybeCameraShake(int nPlayer,bVector3* acceleration);
 namespace VehicleClass { extern const UCrc32 CAR; }
 
-// Original FDR4 class declared in this source. Named fields are retained;
-// complete historical container/base allocation ABI is not asserted.
+
+
 class CDActionDrive : public CameraAI::Action, public IAttachable, public Sim::Collision::IListener, public ITrafficCenter
 {
 public:
-    static CameraAI::Action* Construct(CameraAI::Director*);
+    static CameraAI::Action* Construct(CameraAI::Director* director);
     const Attrib::StringKey& GetName() const ;
     Attrib::StringKey GetNext() const ;
     CameraMover* GetMover() ;
-    void SetSpecial(float) ;
-    void Update(float) ;
+    void SetSpecial(float val) ;
+    void Update(float dT) ;
     void Reset() ;
-    CDActionDrive(CameraAI::Director*,IPlayer*);
+    CDActionDrive(CameraAI::Director* director,IPlayer* player);
     ~CDActionDrive() ;
-    bool Attach(UTL::COM::IUnknown*) ;
-    bool Detach(UTL::COM::IUnknown*) ;
-    bool IsAttached(const UTL::COM::IUnknown*) const ;
-    void OnAttached(IAttachable*) ;
-    void OnDetached(IAttachable*) ;
+    bool Attach(UTL::COM::IUnknown* pOther) ;
+    bool Detach(UTL::COM::IUnknown* pOther) ;
+    bool IsAttached(const UTL::COM::IUnknown* pOther) const ;
+    void OnAttached(IAttachable* pOther) ;
+    void OnDetached(IAttachable* pOther) ;
     const IAttachable::List* GetAttachments() const ;
     void AquireCar();
-    bool GetTrafficBasis(UMath::Matrix4&,UMath::Vector3&) ;
-    void OnCollision(const Sim::Collision::Info&) ;
+    bool GetTrafficBasis(UMath::Matrix4& matrix,UMath::Vector3& velocity) ;
+    void OnCollision(const Sim::Collision::Info& cinfo) ;
     void OnCarDetached();
-    void MessageJumpCut(const MJumpCut&);
+    void MessageJumpCut(const MJumpCut& message);
 private:
     CameraMover* mMover;
     CameraMover* mRearViewMirrorMover;
@@ -67,34 +67,34 @@ private:
     Hermes::HHANDLER mMsgJumpCut;
 };
 
-// Raw FDR4 00935930: kCinematicMomementSeconds:S14; PC 008ED454.
+
 static float kCinematicMomementSeconds=2.0f;
 
-// Original global0093593C; native byte00911054, zero-initialized storage.
+
 #pragma bss_seg(push, ".bss$W01")
 bool gCinematicMomementCamera;
 #pragma bss_seg(pop)
-// Original global00935948, native byte911055; full Update producer remains a
-// separately open camera-chain method. This restores only its actual storage.
+
+
 bool gGameBreakerCamera;
 
-// PC 00481150 | PS2 GetName__C13CDActionDrive
+
 const Attrib::StringKey& CDActionDrive::GetName() const
 { static Attrib::StringKey name("CDActionDrive"); return name; }
 
-// PC 004811D0 | PS2 GetNext__C13CDActionDrive
+
 Attrib::StringKey CDActionDrive::GetNext() const
 { return Attrib::StringKey(); }
 
-// PC 004811F0 | PS2 GetMover__13CDActionDrive
+
 CameraMover* CDActionDrive::GetMover()
 { return mMover; }
 
-// PC 00481200 | PS2 SetSpecial__13CDActionDrivef
+
 void CDActionDrive::SetSpecial(float val)
 { if (val>0.0f) { kCinematicMomementSeconds=val; mCinematicMomementTimerInc=true; } }
 
-// PC 0046A6D0 | PS2 Reset__13CDActionDrive
+
 void CDActionDrive::Reset()
 {
     mGameBreakerScale=0.0f;
@@ -107,27 +107,27 @@ void CDActionDrive::Reset()
     mGear=0;
 }
 
-// PC 0046A640 | PS2 Attach__13CDActionDrivePQ33UTL3COM8IUnknown
+
 bool CDActionDrive::Attach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Attach(pOther); }
 
-// PC 0046A650 | PS2 Detach__13CDActionDrivePQ33UTL3COM8IUnknown
+
 bool CDActionDrive::Detach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Detach(pOther); }
 
-// PC 00481230 | PS2 IsAttached__C13CDActionDrivePCQ33UTL3COM8IUnknown
+
 bool CDActionDrive::IsAttached(const UTL::COM::IUnknown* pOther) const
 { return mAttachments->IsAttached(pOther); }
 
-// PC 00481240 | PS2 OnAttached__13CDActionDriveP11IAttachable
-void CDActionDrive::OnAttached(IAttachable*)
+
+void CDActionDrive::OnAttached(IAttachable* pOther)
 { }
 
-// PC 00481250 | PS2 GetAttachments__C13CDActionDrive
+
 const IAttachable::List* CDActionDrive::GetAttachments() const
 { return &mAttachments->GetList(); }
 
-// PC 00472400 | PS2 OnDetached__13CDActionDriveP11IAttachable
+
 void CDActionDrive::OnDetached(IAttachable* pOther)
 {
     if (UTL::COM::Comparator(mPlayer)(pOther)) mPlayer=0;
@@ -346,12 +346,12 @@ void CDActionDrive::Update(float elapsed)
             }
         }
     }
-    IInput* input=mVehicle?mVehicle->PcQueryInterface<IInput>():0;
-    if(input) {
+    IInput* inputDevice=mVehicle?mVehicle->PcQueryInterface<IInput>():0;
+    if(inputDevice) {
         mMover->SetLookBack(false);
-        if(input->IsLookBackButtonPressed() && !mVehicle->IsStaging()) mMover->SetLookBack(true);
+        if(inputDevice->IsLookBackButtonPressed() && !mVehicle->IsStaging()) mMover->SetLookBack(true);
         mAnchor->SetBrakeEngaged(false);
-        if(input->GetControls().fHandBrake>0.0f || input->GetControls().fBrake>0.0f)
+        if(inputDevice->GetControls().fHandBrake>0.0f || inputDevice->GetControls().fBrake>0.0f)
             mAnchor->SetBrakeEngaged(true);
     }
     if(mPulseTimer>0.0f) mPulseTimer-=elapsed;
@@ -386,15 +386,15 @@ void CDActionDrive::Update(float elapsed)
     if(mGameBreakerScale>0.001f) gGameBreakerCamera=true;
     if(PlayerSettings* settings=mPlayer->GetSettings()) {
         const POVTypes pov=GetPOVTypeFromPlayerCamera(settings->CurCam);
-        input=mVehicle?mVehicle->PcQueryInterface<IInput>():0;
-        if(input) {
+        inputDevice=mVehicle?mVehicle->PcQueryInterface<IInput>():0;
+        if(inputDevice) {
             static int old_pov=-1;
-            if(input->IsPullBackButtonPressed()) {
+            if(inputDevice->IsPullBackButtonPressed()) {
                 old_pov=pov;
                 mMover->SetPovType(6);
             }
             else {
-                input->IsLookBackButtonPressed();
+                inputDevice->IsLookBackButtonPressed();
                 if(old_pov>-1) { mMover->SetPovType(old_pov);old_pov=-1; }
                 else mMover->SetPovType(pov);
             }

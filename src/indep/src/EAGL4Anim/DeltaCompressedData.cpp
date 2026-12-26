@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationValues.hpp"
 #include "../eagl4anim/DeltaCompressedData.h"
 #include <cstring>
 namespace EAGL4Anim {
@@ -13,7 +14,7 @@ void DeltaCompressedData::DecompressValues(int startDof,int numDofs,int prevFram
             currValues[idof]=dofInfo->mStartValue;
         prevFrame=0;
     } else if(currValues!=prevValues) {
-        // VC7.1 expands this to the native forward REP MOVSD.
+
         std::memcpy(currValues,prevValues,numDofs*sizeof(float));
     }
     if(currFrame==0)return;
@@ -44,7 +45,7 @@ void DeltaCompressedData::DecompressValues(int startDof,int numDofs,int prevFram
         break;
     }
     case 4: {
-        // The native startDof addition is a byte offset, including on the odd-start branch.
+
         const unsigned char* delta4=deltaBlock+prevFrame*((totalDofs+1)>>1)+startDof;
         const int endDof=numDofs-1;
         if((startDof&1)==0) {
@@ -146,8 +147,8 @@ void DeltaCompressedData::DecompressValuesIndexed(int startDof,int numDofs,int p
     }
     case 4: {
         const unsigned char* delta4=deltaBlock+prevFrame*((totalDofs+1)/2);
-        // Native AND 0xFFFFFFFE / NEG / SBB / INC tests all bits above bit zero.
-        bool dofEven=(static_cast<unsigned int>(startDof)&0xFFFFFFFEu)==0;
+
+        bool dofEven=(static_cast<unsigned int>(startDof)&EAGL_START_DOF_WITHOUT_LOW_BIT)==0;
         for(int iframe=prevFrame;iframe<currFrame;++iframe) {
             const DofInfo* dofInfo=dofInfoStart;
             for(int istride=0;istride<numStrides;++istride) {

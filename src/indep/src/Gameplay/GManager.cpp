@@ -1,3 +1,10 @@
+#include "../Identifiers/EngineFlags.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/ProfileLayout.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Sound.hpp"
 #include "../interfaces/simactivities/INIS.h"
 #include "../world/TrackPath.hpp"
 #include "../world/TrackStreamer.hpp"
@@ -12,8 +19,6 @@
 #include "../../../pc/src/GameplayEncodedIntegers.h"
 #include <cstdint>
 
-// PC005EDD10; the native map increment is the original library iterator
-// operation. The legacy container ABI remains a separate dependency gate.
 void GManager::NotifyPursuitStarted()
 {
     for (MilestoneInfoMap::iterator iterMile=mMilestoneTypeInfo.begin();
@@ -42,10 +47,6 @@ void GManager::NotifyPursuitStarted()
 #include <cstdlib>
 #include "../interfaces/simentities/IPlayer.h"
 #include "../Main/Event.h"
-
-// Declaration-only dependency; original type FDR17/010CF244.
-// Definitions remain in Generated/Events/EAutoSave.cpp.
-
 
 #pragma bss_seg(".bss$274")
 GManager* GManager::mObj;
@@ -111,14 +112,14 @@ void GManager::Shutdown()
 
 void GManager::AllocateObjectStateStorage()
 {
-    mObjectStateBuffer = static_cast<unsigned char*>(bMalloc(0x4000, 0));
+    mObjectStateBuffer = static_cast<unsigned char*>(bMalloc(GAME_OBJECT_STATE_BUFFER_SIZE, 0));
     mObjectStateBufferFree = mObjectStateBuffer;
-    mObjectStateBufferSize = 0x4000;
+    mObjectStateBufferSize = GAME_OBJECT_STATE_BUFFER_SIZE;
 }
 
-void* GManager::GetObjectStateBlock(unsigned int key)
+void* GManager::GetObjectStateBlock(unsigned int collectionKey)
 {
-    unsigned int reduced = Get32BitCollectionKey(key);
+    unsigned int reduced = Get32BitCollectionKey(collectionKey);
     for (unsigned int pass = 0; pass < 2; ++pass)
     {
         ObjectStateMap& blocks = pass ? mPersistentStateBlocks : mSessionStateBlocks;
@@ -129,9 +130,9 @@ void* GManager::GetObjectStateBlock(unsigned int key)
     return 0;
 }
 
-void GManager::ClearObjectStateBlock(unsigned int key)
+void GManager::ClearObjectStateBlock(unsigned int collectionKey)
 {
-    unsigned int reduced = Get32BitCollectionKey(key);
+    unsigned int reduced = Get32BitCollectionKey(collectionKey);
     for (unsigned int pass = 0; pass < 2; ++pass)
     {
         ObjectStateMap& blocks = pass ? mPersistentStateBlocks : mSessionStateBlocks;
@@ -141,10 +142,10 @@ void GManager::ClearObjectStateBlock(unsigned int key)
     }
 }
 
-void* GManager::AllocObjectStateBlock(unsigned int key, unsigned int size, bool persistent)
+void* GManager::AllocObjectStateBlock(unsigned int collectionKey, unsigned int size, bool persistent)
 {
     ObjectStateMap& blocks = persistent ? mPersistentStateBlocks : mSessionStateBlocks;
-    unsigned int reduced = Get32BitCollectionKey(key);
+    unsigned int reduced = Get32BitCollectionKey(collectionKey);
     ObjectStateMap::iterator found = blocks.find(reduced);
     if (found != blocks.end())
     {
@@ -154,7 +155,7 @@ void* GManager::AllocObjectStateBlock(unsigned int key, unsigned int size, bool 
             block->mSize = size;
             return block + 1;
         }
-        ClearObjectStateBlock(key);
+        ClearObjectStateBlock(collectionKey);
     }
     unsigned int allocationSize = (size + sizeof(ObjectStateBlockHeader) + 15u) & ~15u;
     for (unsigned int pass = 0; pass < 2; ++pass)
@@ -171,7 +172,7 @@ void* GManager::AllocObjectStateBlock(unsigned int key, unsigned int size, bool 
     mObjectStateBufferFree += allocationSize;
     if (persistent)
         std::memset(block, 0, allocationSize);
-    block->mKey = key;
+    block->mKey = collectionKey;
     block->mSize = size;
     blocks[reduced] = block;
     return block + 1;
@@ -240,7 +241,7 @@ void GManager::ReleaseObjectStateStorage()
     mObjectStateBufferSize = 0;
 }
 
-bool GManager::SetTimer(const char* name, float duration)
+bool GManager::SetTimer(const char* name, float interval)
 {
     unsigned int hash = bStringHash(name);
     int index = 0;
@@ -249,7 +250,7 @@ bool GManager::SetTimer(const char* name, float duration)
     {
         if (hash == timer->GetNameHash())
         {
-            timer->mInterval = duration;
+            timer->mInterval = interval;
             timer->mElapsed = 0.0f;
             timer->mRunning = true;
             return true;
@@ -262,7 +263,7 @@ bool GManager::SetTimer(const char* name, float duration)
         {
             bSafeStrCpy(freeTimer->mName, name, 19);
             freeTimer->mNameHash = bStringHash(freeTimer->mName);
-            freeTimer->mInterval = duration;
+            freeTimer->mInterval = interval;
             freeTimer->mElapsed = 0.0f;
             freeTimer->mRunning = true;
             return true;
@@ -303,12 +304,12 @@ void GManager::UpdateTimers(float deltaTime)
         mTimers[index].Update(deltaTime);
 }
 
-unsigned int GManager::SaveTimerInfo(SavedTimerInfo* info)
+unsigned int GManager::SaveTimerInfo(SavedTimerInfo* saveInfo)
 {
     for (unsigned int index = 0; index < 8; ++index)
     {
         GEventTimer& timer = mTimers[index];
-        SavedTimerInfo& saved = info[index];
+        SavedTimerInfo& saved = saveInfo[index];
         saved.mElapsed = timer.mElapsed;
         saved.mInterval = timer.mInterval;
         saved.mRunning = timer.mRunning;
@@ -317,12 +318,12 @@ unsigned int GManager::SaveTimerInfo(SavedTimerInfo* info)
     return 8;
 }
 
-void GManager::LoadTimerInfo(SavedTimerInfo* info, unsigned int count)
+void GManager::LoadTimerInfo(SavedTimerInfo* saveInfo, unsigned int count)
 {
     for (unsigned int index = 0; index < count; ++index)
     {
         GEventTimer& timer = mTimers[index];
-        SavedTimerInfo& saved = info[index];
+        SavedTimerInfo& saved = saveInfo[index];
         timer.mElapsed = saved.mElapsed;
         timer.mInterval = saved.mInterval;
         timer.mRunning = saved.mRunning;
@@ -347,26 +348,26 @@ unsigned int GManager::GetStrippedNameKey(const char* name)
     return Attrib::StringToKey(stripped);
 }
 
-unsigned int GManager::FindUniqueKeyShift(unsigned int* keys, unsigned int count,
-                                         unsigned int bits)
+unsigned int GManager::FindUniqueKeyShift(unsigned int* keys, unsigned int numKeys,
+                                         unsigned int uniqueBits)
 {
-    if (count < 2)
+    if (numKeys < 2)
         return 0;
-    int shift = 32 - bits;
-    unsigned int mask = ((1u << bits) - 1u) << shift;
+    int shift = 32 - uniqueBits;
+    unsigned int mask = ((1u << uniqueBits) - 1u) << shift;
     unsigned int preserveMask = ~0u;
     while (shift >= 0)
     {
         {
-            for (unsigned int index = 0; index < count; ++index)
+            for (unsigned int index = 0; index < numKeys; ++index)
                 keys[index] &= preserveMask;
         }
-        std::sort(keys, keys + count);
+        std::sort(keys, keys + numKeys);
         unsigned int index = 1;
-        for (; index < count; ++index)
+        for (; index < numKeys; ++index)
             if ((keys[index - 1] & mask) == (keys[index] & mask))
                 break;
-        if (index == count)
+        if (index == numKeys)
             return shift;
         preserveMask >>= 1;
         mask >>= 1;
@@ -402,16 +403,16 @@ void GManager::FindKeyReductionShifts()
     delete[] keys;
 }
 
-void GManager::ConnectInstanceReferences(GRuntimeInstance* instance,
-                                         const Attrib::Gen::gameplay& attributes)
+void GManager::ConnectInstanceReferences(GRuntimeInstance* runtimeInstance,
+                                         const Attrib::Gen::gameplay& collection)
 {
-    Attrib::AttributeIterator iterator = attributes.Iterator();
+    Attrib::AttributeIterator iterator = collection.Iterator();
     while (iterator.mCurrentKey)
     {
         {
             unsigned int key = iterator.mCurrentKey;
-            Attrib::Attribute attribute = attributes.Get(key);
-            if (key != 0x916E0E78u && attribute.IsValid() &&
+            Attrib::Attribute attribute = collection.Get(key);
+            if (key != GAMEPLAY_ATTRIBUTE_KEY_CHILDREN && attribute.IsValid() &&
                 bStrCmp(Attrib::Database::Get()->GetTypeDesc(attribute.GetType())->mName,
                         "GCollectionKey") == 0)
             {
@@ -424,7 +425,7 @@ void GManager::ConnectInstanceReferences(GRuntimeInstance* instance,
                     const GCollectionKey& reference = attribute.Get<GCollectionKey>(index);
                     GRuntimeInstance* target = FindInstance(reference.GetCollectionKey());
                     if (target)
-                        instance->ConnectToInstance(key, index, target);
+                        runtimeInstance->ConnectToInstance(key, index, target);
                 }
             }
         }
@@ -432,15 +433,15 @@ void GManager::ConnectInstanceReferences(GRuntimeInstance* instance,
     }
 }
 
-void GManager::ConnectChildren(GRuntimeInstance* instance)
+void GManager::ConnectChildren(GRuntimeInstance* runtimeInstance)
 {
-    for (unsigned int index = 0; index < instance->Num_Children(); ++index)
+    for (unsigned int index = 0; index < runtimeInstance->Num_Children(); ++index)
     {
-        GRuntimeInstance* child = FindInstance(instance->Children(index).GetCollectionKey());
+        GRuntimeInstance* child = FindInstance(runtimeInstance->Children(index).GetCollectionKey());
         if (child)
         {
             unsigned int key = GetStrippedNameKey(child->CollectionName());
-            instance->ConnectToInstance(key, 0, child);
+            runtimeInstance->ConnectToInstance(key, 0, child);
         }
     }
 }
@@ -482,12 +483,12 @@ void GManager::ReleaseIcons()
     mIcons = 0;
 }
 
-GIcon* GManager::AllocIcon(GIcon::Type type, const UMath::Vector3& position,
-                          float rotation, bool disposable)
+GIcon* GManager::AllocIcon(GIcon::Type iconType, const UMath::Vector3& position,
+                          float rotDeg, bool disposable)
 {
     if (mNumIcons >= 200)
         return 0;
-    GIcon* icon = new GIcon(type, position, rotation);
+    GIcon* icon = new GIcon(iconType, position, rotDeg);
     if (icon)
     {
         mIcons[mNumIcons++] = icon;
@@ -539,13 +540,13 @@ void GManager::FreeAllIcons()
         FreeIconAt(0);
 }
 
-void GManager::FreeDisposableIcons(GIcon::Type type)
+void GManager::FreeDisposableIcons(GIcon::Type iconType)
 {
     unsigned int index = 0;
     while (index < mNumIcons)
     {
         GIcon* icon = mIcons[index];
-        if (icon->GetIsDisposable() && icon->GetType() == type)
+        if (icon->GetIsDisposable() && icon->GetType() == iconType)
             FreeIconAt(index);
         else
             ++index;
@@ -585,7 +586,6 @@ void GManager::HidePursuitBreakerIcon(const UMath::Vector3& position, float radi
 
 #include <new>
 
-// R09 vault and gameplay-object lifecycle.
 namespace Attrib { class Vault; }
 class LoggingAttribAllocator;
 struct GObjectBlock;
@@ -600,10 +600,10 @@ class GVault
     friend class GRaceBin;
     friend class GRaceStatus;
 public:
-    GVault(AttribVaultPackEntry* entry, const char* name);
+    GVault(AttribVaultPackEntry* packEntry, const char* vaultName);
     ~GVault();
-    void LoadResident(AttribVaultPackImage* image);
-    void PreloadTransient(AttribVaultPackImage* image, int pool);
+    void LoadResident(AttribVaultPackImage* packImage);
+    void PreloadTransient(AttribVaultPackImage* packImage, int pool_num);
     void LoadSyncTransient();
     void LoadAsyncTransient();
     void Unload();
@@ -758,22 +758,21 @@ GMilestone* GManager::GetFirstMilestone(bool availOnly, unsigned int binNumber)
     return GetNextMilestone(mMilestones - 1, availOnly, binNumber);
 }
 
-GMilestone* GManager::GetNextMilestone(GMilestone* milestone, bool available_only, unsigned int bin)
+GMilestone* GManager::GetNextMilestone(GMilestone* current, bool availOnly, unsigned int binNumber)
 {
     GMilestone* end = mMilestones + mNumMilestones;
     for (;;)
     {
-        if (++milestone >= end)
+        if (++current >= end)
             return 0;
-        if (available_only && !milestone->GetIsAvailable() && !milestone->GetIsDonePendingEscape())
+        if (availOnly && !current->GetIsAvailable() && !current->GetIsDonePendingEscape())
             continue;
-        if (bin && milestone->GetBinNumber() != bin)
+        if (binNumber && current->GetBinNumber() != binNumber)
             continue;
-        return milestone;
+        return current;
     }
 }
 
-// PC 00602770. Re-read the milestone bounds after each notification.
 void GManager::NotifyPursuitEnded(bool evaded)
 {
     for (GMilestone* availMile = GetFirstMilestone(true, 0); availMile;
@@ -783,26 +782,22 @@ void GManager::NotifyPursuitEnded(bool evaded)
         new EAutoSave;
 }
 
-
 unsigned int GManager::GetNumBountySpawnMarkers() const
 {
     return mNumBountySpawnPoints;
 }
-
 
 unsigned int GManager::GetBountySpawnMarker(unsigned int index) const
 {
     return index < mNumBountySpawnPoints ? mBountySpawnPoint[index] : 0;
 }
 
-
-void GManager::EnableBinMilestones(unsigned int bin)
+void GManager::EnableBinMilestones(unsigned int binNumber)
 {
-    for (GMilestone* milestone = GetFirstMilestone(false, bin); milestone;
-         milestone = GetNextMilestone(milestone, false, bin))
+    for (GMilestone* milestone = GetFirstMilestone(false, binNumber); milestone;
+         milestone = GetNextMilestone(milestone, false, binNumber))
         milestone->Unlock();
 }
-
 
 void GManager::NotifyCollisionPackLoaded(int sectionID, bool loaded)
 {
@@ -813,12 +808,10 @@ void GManager::NotifyCollisionPackLoaded(int sectionID, bool loaded)
     }
 }
 
-
 void NotifyGameZonesChanged()
 {
     if (GManager::Exists()) GManager::Get().RefreshZoneIcons();
 }
-
 
 void GManager::ServicePendingCharacters()
 {
@@ -829,7 +822,6 @@ void GManager::ServicePendingCharacters()
             break;
     }
 }
-
 
 void GManager::UnspawnUselessCharacters()
 {
@@ -843,7 +835,6 @@ void GManager::UnspawnUselessCharacters()
         }
     }
 }
-
 
 void GManager::LoadMilestoneInfo(MilestoneTypeInfo* savedInfo, unsigned int count)
 {
@@ -859,7 +850,6 @@ void GManager::LoadMilestoneInfo(MilestoneTypeInfo* savedInfo, unsigned int coun
     }
 }
 
-
 #pragma optimize("s", on)
 void GManager::LoadSMSInfo(int* loadInfo, unsigned int count)
 {
@@ -867,7 +857,6 @@ void GManager::LoadSMSInfo(int* loadInfo, unsigned int count)
     for (unsigned int i = 0; i < count; ++i) mPendingSMS.push_back(loadInfo[i]);
 }
 #pragma optimize("", on)
-
 
 void GManager::LoadMilestones(GMilestone* src, unsigned int count)
 {
@@ -885,12 +874,11 @@ void GManager::LoadMilestones(GMilestone* src, unsigned int count)
     }
 }
 
-
 void GManager::PreloadTransientVaults(AttribVaultPackImage* packImage)
 {
-    mTransientPoolMemory = bMalloc(0x164000, 0x47);
+    mTransientPoolMemory = bMalloc(GAME_TRANSIENT_POOL_SIZE, B_MEMORY_POOL7_FROM_TOP);
     mTransientPoolNumber = bGetFreeMemoryPoolNum();
-    bInitMemoryPool(mTransientPoolNumber, mTransientPoolMemory, 0x164000, "GManager Temp");
+    bInitMemoryPool(mTransientPoolNumber, mTransientPoolMemory, GAME_TRANSIENT_POOL_SIZE, "GManager Temp");
     bSetMemoryPoolDebugTracing(mTransientPoolNumber, false);
     for (unsigned int i = 0; i < mVaultCount; ++i)
     {
@@ -900,39 +888,35 @@ void GManager::PreloadTransientVaults(AttribVaultPackImage* packImage)
     }
 }
 
-
-GSpeedTrap* GManager::GetNextSpeedTrap(GSpeedTrap* trap, bool activeOnly, unsigned int bin)
+GSpeedTrap* GManager::GetNextSpeedTrap(GSpeedTrap* current, bool activeOnly, unsigned int binNumber)
 {
     GSpeedTrap* end = mSpeedTraps + mNumSpeedTraps;
     for (;;)
     {
-        if (++trap >= end)
+        if (++current >= end)
             return 0;
-        if (activeOnly && !trap->GetIsActive())
+        if (activeOnly && !current->GetIsActive())
             continue;
-        if (bin && trap->GetBinNumber() != bin)
+        if (binNumber && current->GetBinNumber() != binNumber)
             continue;
-        return trap;
+        return current;
     }
 }
-
 
 GSpeedTrap* GManager::GetFirstSpeedTrap(bool activeOnly, unsigned int binNumber)
 {
     return GetNextSpeedTrap(mSpeedTraps - 1, activeOnly, binNumber);
 }
 
-
-void GManager::EnableBinSpeedTraps(unsigned int bin)
+void GManager::EnableBinSpeedTraps(unsigned int binNumber)
 {
-    for (GSpeedTrap* trap = GetFirstSpeedTrap(false, bin); trap;
-         trap = GetNextSpeedTrap(trap, false, bin))
+    for (GSpeedTrap* trap = GetFirstSpeedTrap(false, binNumber); trap;
+         trap = GetNextSpeedTrap(trap, false, binNumber))
     {
         trap->Unlock();
         trap->Activate();
     }
 }
-
 
 void GManager::RefreshSpeedTrapIcons()
 {
@@ -948,16 +932,12 @@ void GManager::RefreshSpeedTrapIcons()
     }
 }
 
-
-
-
 bool GManager::GetHidingSpotFound(unsigned int index)
 {
     if ((mHidingSpotFound[index >> 5] & (1u << (index & 31))) != 0)
         return true;
     return false;
 }
-
 
 void GManager::SetHidingSpotFound(unsigned int index, bool found)
 {
@@ -967,18 +947,15 @@ void GManager::SetHidingSpotFound(unsigned int index, bool found)
     else mHidingSpotFound[wordIndex] = mHidingSpotFound[wordIndex] & ~bitMask;
 }
 
-
 unsigned int GManager::GetNumSpeedTraps()
 {
     return mNumSpeedTraps;
 }
 
-
 GSpeedTrap* GManager::GetSpeedTrap(unsigned int index)
 {
     return mSpeedTraps + index;
 }
-
 
 void GManager::ReleaseMilestones()
 {
@@ -987,13 +964,11 @@ void GManager::ReleaseMilestones()
     mNumMilestones = 0;
 }
 
-
 unsigned int GManager::SaveMilestones(GMilestone* dest)
 {
     std::memcpy(dest, mMilestones, mNumMilestones * sizeof(GMilestone));
     return mNumMilestones;
 }
-
 
 void GManager::ReleaseSpeedTraps()
 {
@@ -1002,14 +977,12 @@ void GManager::ReleaseSpeedTraps()
     mNumSpeedTraps = 0;
 }
 
-
 unsigned int GManager::SaveMilestoneInfo(MilestoneTypeInfo* dest)
 {
     for (MilestoneInfoMap::iterator it = mMilestoneTypeInfo.begin(); it != mMilestoneTypeInfo.end(); ++it)
         *dest++ = it->second;
     return static_cast<unsigned int>(mMilestoneTypeInfo.size());
 }
-
 
 unsigned int GManager::SaveSMSInfo(int* saveInfo)
 {
@@ -1023,7 +996,6 @@ unsigned int GManager::SaveSMSInfo(int* saveInfo)
     return static_cast<unsigned int>(count);
 }
 
-
 unsigned int GManager::GetAvailableBinSlot()
 {
     if (mBinVaultInSlot[0])
@@ -1033,7 +1005,6 @@ unsigned int GManager::GetAvailableBinSlot()
     }
     return 0;
 }
-
 
 unsigned int GManager::GetAvailableRaceSlot()
 {
@@ -1045,12 +1016,10 @@ unsigned int GManager::GetAvailableRaceSlot()
     return 0;
 }
 
-
 void GManager::UnloadCoreVault()
 {
     FindVault("gpcore")->Unload();
 }
-
 
 void GManager::UnloadTransientVaults()
 {
@@ -1062,14 +1031,12 @@ void GManager::UnloadTransientVaults()
     mTransientPoolNumber = 0;
 }
 
-
 void GManager::ReleaseStreamingBuffers()
 {
     if (mStreamedBinSlots) { delete[] mStreamedBinSlots; mStreamedBinSlots = 0; }
     if (mStreamedRaceSlots) { delete[] mStreamedRaceSlots; mStreamedRaceSlots = 0; }
     if (mTempLoadData) { delete[] mTempLoadData; mTempLoadData = 0; }
 }
-
 
 void GManager::BuildVaultTable(AttribVaultPackImage* packImage)
 {
@@ -1078,19 +1045,17 @@ void GManager::BuildVaultTable(AttribVaultPackImage* packImage)
                 reinterpret_cast<unsigned char*>(packImage) + packImage->mHeader.mStringBlockOffset,
                 packImage->mHeader.mStringBlockSize);
     mVaultCount = packImage->mHeader.mNumEntries;
-    mVaults = static_cast<GVault*>(bMalloc(mVaultCount * sizeof(GVault), 0x1000));
+    mVaults = static_cast<GVault*>(bMalloc(mVaultCount * sizeof(GVault), B_MEMORY_ALIGN_64));
     for (unsigned int index = 0; index < mVaultCount; ++index)
         new (mVaults + index) GVault(&packImage->mEntry[index],
             mVaultNameStrings + packImage->mEntry[index].mVaultNameOffset);
 }
-
 
 void GManager::DetachCharacter(GCharacter* character)
 {
     GCharacterList::iterator it = std::find(mActiveCharacters.begin(), mActiveCharacters.end(), character);
     if (it != mActiveCharacters.end()) mActiveCharacters.erase(it);
 }
-
 
 #pragma optimize("s", on)
 void GManager::ClearStockCars()
@@ -1100,7 +1065,6 @@ void GManager::ClearStockCars()
     mStockCars.clear();
 }
 #pragma optimize("", on)
-
 
 #pragma inline_depth(0)
 void GManager::TrackValue(const char* valueName, float value)
@@ -1117,14 +1081,13 @@ void GManager::TrackValue(const char* valueName, float value)
         else if (!(value < info.mBestValue)) return;
     }
     info.mBestValue = value;
-    MNotifyMilestoneProgress(valueName, value).Post(UCrc32(0x20D60DBFu));
+    MNotifyMilestoneProgress(valueName, value).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     if (GRaceStatus::Exists() && GRaceStatus::Get().GetPlayMode() == GRaceStatus::kPlayMode_Roaming)
         for (GMilestone* milestone = GetFirstMilestone(true, 0); milestone;
              milestone = GetNextMilestone(milestone, true, 0))
             if (milestone->mTypeKey == info.mTypeKey) milestone->NotifyProgress(value);
 }
 #pragma inline_depth()
-
 
 #pragma optimize("s", on)
 void GManager::IncValue(const char* valueName)
@@ -1133,7 +1096,6 @@ void GManager::IncValue(const char* valueName)
     TrackValue(valueName, info.mLastKnownValue == -1.0f ? 1.0f : info.mLastKnownValue + 1.0f);
 }
 #pragma optimize("", on)
-
 
 void GManager::ResetMilestoneTrackingInfo()
 {
@@ -1155,33 +1117,31 @@ void GManager::ResetMilestoneTrackingInfo()
     }
 }
 
-
-void GManager::GatherInstanceKeys(Attrib::Gen::gameplay& instance, AttribKeyList& keys, unsigned int base)
+void GManager::GatherInstanceKeys(Attrib::Gen::gameplay& collection, AttribKeyList& list, unsigned int templateKey)
 {
-    unsigned int parent = instance.GetParent();
+    unsigned int parent = collection.GetParent();
     while (parent)
     {
-        if (parent == base)
+        if (parent == templateKey)
         {
-            keys.push_back(instance.GetCollection());
+            list.push_back(collection.GetCollection());
             break;
         }
         Attrib::Gen::gameplay attributes(parent, 0, 0);
         parent = attributes.GetParent();
     }
-    for (unsigned int index = 0; index < instance.Num_Children(); ++index)
+    for (unsigned int index = 0; index < collection.Num_Children(); ++index)
     {
-        Attrib::Gen::gameplay child(instance.Children(index), 0, 0);
-        GatherInstanceKeys(child, keys, base);
+        Attrib::Gen::gameplay child(collection.Children(index), 0, 0);
+        GatherInstanceKeys(child, list, templateKey);
     }
 }
 
-
 void GManager::FindBountySpawnPoints()
 {
-    Attrib::Gen::gameplay attributes(0x3D48E303u, 0, 0);
+    Attrib::Gen::gameplay attributes(GAMEPLAY_ATTRIBUTE_KEY_BOUNTY_JUMP, 0, 0);
     AttribKeyList keys;
-    GatherInstanceKeys(attributes, keys, 0xA7BCCF63u);
+    GatherInstanceKeys(attributes, keys, GAMEPLAY_COLLECTION_KEY_MARKER);
     mNumBountySpawnPoints = 0;
     for (AttribKeyList::iterator it = keys.begin(); it != keys.end(); ++it)
     {
@@ -1190,12 +1150,11 @@ void GManager::FindBountySpawnPoints()
     }
 }
 
-
 void GManager::AllocateMilestones()
 {
-    Attrib::Gen::gameplay attributes(0x1D975142u, 0, 0);
+    Attrib::Gen::gameplay attributes(GAMEPLAY_ATTRIBUTE_KEY_MILESTONES, 0, 0);
     AttribKeyList keys;
-    GatherInstanceKeys(attributes, keys, 0xA3D34781u);
+    GatherInstanceKeys(attributes, keys, GAMEPLAY_COLLECTION_KEY_MILESTONE);
     mNumMilestones = static_cast<unsigned int>(keys.size());
     mMilestones = new GMilestone[mNumMilestones];
     GMilestone* milestone = mMilestones;
@@ -1203,18 +1162,16 @@ void GManager::AllocateMilestones()
         milestone->Init(*it);
 }
 
-
 void GManager::ResetMilestones()
 {
     if (!mNumMilestones) return;
-    Attrib::Gen::gameplay attributes(0x1D975142u, 0, 0);
+    Attrib::Gen::gameplay attributes(GAMEPLAY_ATTRIBUTE_KEY_MILESTONES, 0, 0);
     AttribKeyList keys;
-    GatherInstanceKeys(attributes, keys, 0xA3D34781u);
+    GatherInstanceKeys(attributes, keys, GAMEPLAY_COLLECTION_KEY_MILESTONE);
     GMilestone* milestone = mMilestones;
     for (AttribKeyList::iterator it = keys.begin(); it != keys.end(); ++it, ++milestone)
         milestone->Init(*it);
 }
-
 
 int GManager::GetBountySpawnMarkerTag(unsigned int index) const
 {
@@ -1222,7 +1179,6 @@ int GManager::GetBountySpawnMarkerTag(unsigned int index) const
     Attrib::Gen::gameplay markerInst(markerKey, 0, 0);
     return markerInst.LocalizationTag();
 }
-
 
 int GManager::GatherVisibleIcons(GIcon** iconArray, IPlayer* player)
 {
@@ -1271,7 +1227,6 @@ int GManager::GatherVisibleIcons(GIcon** iconArray, IPlayer* player)
     return numOnMap;
 }
 
-
 unsigned int GManager::GetRespawnMarker()
 {
     Attrib::Gen::gameplay overrideMarker(mOverrideFreeRoamStartMarker,0,0);
@@ -1288,7 +1243,6 @@ unsigned int GManager::GetRespawnMarker()
     return respawnKey;
 }
 
-
 void GManager::Update(float dT)
 {
     GRaceStatus::Get().Update(dT);
@@ -1300,7 +1254,6 @@ void GManager::Update(float dT)
     UpdateTriggerAvailability();
     UpdateIconVisibility();
 }
-
 
 #pragma inline_depth(0)
 void GManager::BeginGameplay()
@@ -1322,12 +1275,11 @@ void GManager::BeginGameplay()
     RefreshSpeedTrapIcons();
     SpawnAllLoadedSectionIcons();
     if (!startupRace) GRaceStatus::Get().EnableBinBarriers();
-    MEnteringGameplay().Post(UCrc32(0x20D60DBFu));
+    MEnteringGameplay().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     useAlternateFreeRoamStartMarker=false;
     mInGameplay=true;
 }
 #pragma inline_depth()
-
 
 void GManager::RefreshWorldParticleEffects()
 {
@@ -1341,7 +1293,6 @@ void GManager::RefreshWorldParticleEffects()
 }
 
 unsigned char forceShowWorldIcons=0;
-
 
 void GManager::UpdateIconVisibility()
 {
@@ -1387,7 +1338,6 @@ void GManager::UpdateIconVisibility()
     }
 }
 
-
 void GManager::UpdateTriggerAvailability()
 {
     const bool roaming=GRaceStatus::Get().GetPlayMode()==GRaceStatus::kPlayMode_Roaming;
@@ -1405,7 +1355,6 @@ void GManager::UpdateTriggerAvailability()
     mAllowEngageEvents=roaming && !inPursuit;
     mAllowEngageSafehouse=roaming && (!inPursuit || inCooldown);
 }
-
 
 void GManager::SpawnAllLoadedSectionIcons()
 {
@@ -1428,7 +1377,6 @@ void GManager::SpawnAllLoadedSectionIcons()
     }
 }
 
-
 void GManager::RefreshZoneIcons()
 {
     FreeDisposableIcons(GIcon::kType_HidingSpot);
@@ -1449,8 +1397,7 @@ void GManager::RefreshZoneIcons()
 }
 
 #include "../frontend/database/FEDatabase.hpp"
-// PC005F5120..005F5194. The original DispatchSMSMessage dependency remains
-// declaration-only while its standalone SMS ordering worker is unresolved.
+
 #pragma optimize("s", on)
 void GManager::AddSMS(int smsID)
 {
@@ -1466,20 +1413,17 @@ void GManager::AddSMS(int smsID)
 }
 #pragma optimize("", on)
 
-
-// Native005F4FA0..005F50A8. The PC iterates every gathered key without a count clamp.
 void GManager::ResetSpeedTraps()
 {
     if(mNumSpeedTraps==0) return;
-    Attrib::Gen::gameplay speedTrapRoot(0x49511906u,0,0);
+    Attrib::Gen::gameplay speedTrapRoot(GAMEPLAY_ATTRIBUTE_KEY_SPEED_TRAPS,0,0);
     AttribKeyList keys;
-    GatherInstanceKeys(speedTrapRoot,keys,0xB05871D3u);
+    GatherInstanceKeys(speedTrapRoot,keys,GAMEPLAY_COLLECTION_KEY_SPEED_TRAP);
     GSpeedTrap* speedTrap=mSpeedTraps;
     for(AttribKeyList::iterator iter=keys.begin();iter!=keys.end();++iter,++speedTrap)
         speedTrap->Init(*iter);
 }
 
-// Native005F7730..005F77EA, including the final list-clear tail call.
 #pragma inline_depth(0)
 void GManager::ResetAllGameplayData()
 {
@@ -1499,10 +1443,8 @@ void GManager::ResetAllGameplayData()
 }
 #pragma inline_depth()
 
-
 #include "GActivity.h"
 
-// Native005F77F0..005F787C. Re-read the singleton/bin count at each loop iteration.
 void GManager::SuspendAllActivities()
 {
     for(unsigned int iter=0;iter<GRaceDatabase::Get().mBinCount;++iter)
@@ -1518,7 +1460,6 @@ void GManager::SuspendAllActivities()
     }
 }
 
-// Native005FDCB0..005FDD55. No added null check for the race activity.
 void GManager::StartRaceFromInGame(unsigned int raceHash)
 {
     if(GRaceStatus::Get().GetPlayMode()!=GRaceStatus::kPlayMode_Roaming) return;
@@ -1539,13 +1480,6 @@ void GManager::StartRaceFromInGame(unsigned int raceHash)
     activity->Run();
 }
 
-// Native 005DAA70..005DAA7E and 00620260..0062026D. The stored value is
-// the event hash produced by GRaceParameters::GetEventHash during reload.
-
-
-// Native 006035F0..006036B9. SetStartupRace retains the actual conditional
-// previous-race release and career time-of-day change; FreeCustomRace then
-// marks the current startup race for deferred deletion by its owner.
 void GManager::ApplyPendingWorldReload()
 {
     if (!pendingWorldReloadRaceHash)
@@ -1557,15 +1491,13 @@ void GManager::ApplyPendingWorldReload()
     pendingWorldReloadRaceHash = 0;
 }
 
-
 #include "../misc/Joylog.hpp"
 
-// Native005F4E50..005F4F98. Explicit allocation preserves the nullable engine new[].
 void GManager::AllocateSpeedTraps()
 {
-    Attrib::Gen::gameplay speedTrapRoot(0x49511906u,0,0);
+    Attrib::Gen::gameplay speedTrapRoot(GAMEPLAY_ATTRIBUTE_KEY_SPEED_TRAPS,0,0);
     AttribKeyList keys;
-    GatherInstanceKeys(speedTrapRoot,keys,0xB05871D3u);
+    GatherInstanceKeys(speedTrapRoot,keys,GAMEPLAY_COLLECTION_KEY_SPEED_TRAP);
     mNumSpeedTraps=static_cast<unsigned int>(keys.size());
     const unsigned int allocationCount=mNumSpeedTraps;
     GSpeedTrap* storage=static_cast<GSpeedTrap*>(::operator new[](allocationCount*static_cast<unsigned int>(sizeof(GSpeedTrap))));
@@ -1577,7 +1509,6 @@ void GManager::AllocateSpeedTraps()
         speedTrap->Init(*iter);
 }
 
-// Native005F95F0..005F96AA; the PC split this loop out of the activity-start chain.
 void GManager::PcRunAutomaticActivities(bool freeRoam)
 {
     for(GObjectIterator<GActivity> iter(~0u);iter.IsValid();iter.Advance())
@@ -1589,7 +1520,6 @@ void GManager::PcRunAutomaticActivities(bool freeRoam)
     }
 }
 
-// Native005F9E70..005F9F35. Preserve the native unchecked bin-activity lookup.
 extern int SkipFE;
 void GManager::StartActivities()
 {
@@ -1620,18 +1550,15 @@ void GManager::StartActivities()
     }
 }
 
-
-// Native005EB9E0..005EBA50. The two output references are assigned in PC order.
 void GManager::GetPlayerPursuitInterfaces(IPursuit*& pursuit,IPerpetrator*& perp)
 {
     IPlayer* player=IPlayer::First(PLAYER_LOCAL);
     ISimable* simable=player ? player->GetSimable() : 0;
-    IVehicleAI* ptr=QueryInterfaceOrNull<IVehicleAI>(simable);
-    pursuit=ptr ? ptr->GetPursuit() : 0;
+    IVehicleAI* vehicleAI=QueryInterfaceOrNull<IVehicleAI>(simable);
+    pursuit=vehicleAI ? vehicleAI->GetPursuit() : 0;
     perp=QueryInterfaceOrNull<IPerpetrator>(simable);
 }
 
-// Native005EBF30..005EBF82. Stored simables are assumed nonnull by the PC code.
 bool GManager::StockCarsLoaded()
 {
     for(StockCarMap::iterator iter=mStockCars.begin();iter!=mStockCars.end();++iter)
@@ -1643,7 +1570,6 @@ bool GManager::StockCarsLoaded()
     return true;
 }
 
-
 #include "../Physics/PVehicle.h"
 #include "../world/Track.hpp"
 #include "../world/TrackStreamer.hpp"
@@ -1653,14 +1579,9 @@ bool GManager::StockCarsLoaded()
 #include "../frontend/FEManager.hpp"
 #include "GMarker.h"
 #include "../Main/Event.h"
-extern bool photoFinishActive_; // Existing PhotoFinish.cpp native0091CF41 binding.
+extern bool photoFinishActive_;
 namespace Sim { void SetStream(const UMath::Vector3& location,bool blocking); }
 
-// Existing generated event declaration; constructor/destructor definitions retain their owner.
-
-
-
-// Native005F6490..005F65A2. VehicleParams and the factory have their actual owners.
 void GManager::ReserveStockCar(const char* carName)
 {
     if(!carName || !*carName) return;
@@ -1679,8 +1600,6 @@ void GManager::ReserveStockCar(const char* carName)
     }
 }
 
-// Native005F7880..005F7992. Includes the real discarded attribute lookup.
-// PC-only event-name lookup gate used by the original preload wrapper.
 extern bool gVerboseTesterOutput;
 
 void GManager::PreloadStockCarsForActivity(GActivity* activity)
@@ -1701,7 +1620,7 @@ void GManager::PcPreloadStockCarsForInstance(GRuntimeInstance* instance,bool pre
     if(instance->GetType()==kGameplayObjType_Character)
     {
         const char* carName=instance->CarType();
-        const void* unusedAttribute=instance->GetAttributePointer(0xFD3CF790u,0);
+        const void* unusedAttribute=instance->GetAttributePointer(GAMEPLAY_SYMBOL_CHARACTER_SPAWN_PARAMETER,0);
         if(!unusedAttribute) Attrib::DefaultDataArea(4);
         if(instance->ForcePreload() || preload) ReserveStockCar(carName);
     }
@@ -1712,7 +1631,6 @@ void GManager::PcPreloadStockCarsForInstance(GRuntimeInstance* instance,bool pre
     }
 }
 
-// Native005EC040..005EC15B. Reuses all three already-bound global predicates.
 bool GManager::CanPlaySMS()
 {
     if(Speech::Manager::SpeechDisabled()) return false;
@@ -1721,7 +1639,7 @@ bool GManager::CanPlaySMS()
     if(photoFinishActive_) return false;
     if(!GRaceStatus::Exists() || GRaceStatus::Get().GetPlayMode()!=GRaceStatus::kPlayMode_Roaming) return false;
     if(!FEManager::IsOkayToRequestPauseSimulation(0,true,true)) return false;
-    if(Speech::Manager::IsCopSpeechPlaying(static_cast<SPCHType_1_EventID>(0xCC))) return false;
+    if(Speech::Manager::IsCopSpeechPlaying(static_cast<SPCHType_1_EventID>(COP_SPEECH_EVENT_CELL_CALL))) return false;
     IPlayer* player=IPlayer::First(PLAYER_LOCAL);
     if(!player) return false;
     ISimable* simable=player->GetSimable();
@@ -1734,7 +1652,6 @@ bool GManager::CanPlaySMS()
     return ivehicleai && !ivehicleai->GetPursuit();
 }
 
-// Native005EC160..005EC208. PC returns the first voice ID, or the first pending ID.
 int GManager::PushSMSToInbox()
 {
     int voiceID=-1;
@@ -1754,7 +1671,6 @@ int GManager::PushSMSToInbox()
     return voiceID;
 }
 
-// Native005EBC80..005EBD8E. The PC deliberately assumes a local player and simable.
 bool GManager::WarpToMarker(unsigned int markerKey,bool startPursuit)
 {
     if(!GRaceStatus::Exists() || GRaceStatus::Get().GetPlayMode()!=GRaceStatus::kPlayMode_Roaming || mWarping) return false;
@@ -1778,7 +1694,6 @@ bool GManager::WarpToMarker(unsigned int markerKey,bool startPursuit)
     return true;
 }
 
-// Native005EBE70..005EBEC9. The source callback always continues the marker traversal.
 bool GManager::AddIconForTrackMarker(TrackPositionMarker* marker,unsigned int tag)
 {
     if(marker->NameHash==tag)
@@ -1790,7 +1705,6 @@ bool GManager::AddIconForTrackMarker(TrackPositionMarker* marker,unsigned int ta
     return true;
 }
 
-// Complete PC inlined operation005F19DB..005F1A0E, carried by the notification entry.
 void GManager::RefreshTrackMarkerIcons()
 {
     FreeDisposableIcons(GIcon::kType_PursuitBreaker);
@@ -1798,13 +1712,11 @@ void GManager::RefreshTrackMarkerIcons()
     if(mInGameplay) SpawnAllLoadedSectionIcons();
 }
 
-// Native005F19D0..005F1A10. PS2 own entry tail-calls original RefreshTrackMarkerIcons.
 void NotifyTrackMarkersChanged()
 {
     if(GManager::Exists()) GManager::Get().RefreshTrackMarkerIcons();
 }
 
-// Native005F1830..005F1898. No extra object destructors are introduced.
 void GManager::DestroyVaults()
 {
     if(mVaults)
@@ -1825,7 +1737,6 @@ void GManager::DestroyVaults()
     }
 }
 
-
 #include "../interfaces/simactivities/ICopMgr.h"
 #include "../interfaces/simactivities/ITrafficMgr.h"
 void World_RestoreProps();
@@ -1841,7 +1752,6 @@ private:
     int fDurationScript;
 };
 
-// Native005EBB10..005EBC7C. Re-read mWarping after PursueAtHeatLevel.
 void GManager::NotifyWorldService()
 {
     if(!mWarping || TheTrackStreamer.IsLoadingInProgress()) return;
@@ -1881,12 +1791,10 @@ checkFade:
     if(!mWarping)
     {
         void* eventStorage=Event::operator new(sizeof(EFadeScreenOff));
-        if(eventStorage) ::new(eventStorage) EFadeScreenOff(0x0161A918);
+        if(eventStorage) ::new(eventStorage) EFadeScreenOff(GAMEPLAY_SYMBOL_FADE_SCREEN_OFF);
     }
 }
 
-
-// Native005E48F0..005E493A. Actual additional PC method used by World_RestoreProps.
 void GManager::PcShowPursuitBreakerIcons(int section)
 {
     for(unsigned int index=0;index<mNumIcons;++index)
@@ -1898,12 +1806,11 @@ void GManager::PcShowPursuitBreakerIcons(int section)
     }
 }
 
-// Native00602840..0060298B. Existing original iterator and trigger methods keep their owners.
 void GManager::RefreshEngageTriggerIcons()
 {
-    for(GObjectIterator<GTrigger> iter(0x200u);iter.IsValid();iter.Advance())
+    for(GObjectIterator<GTrigger> iter(GAMEPLAY_SYMBOL_TRIGGER_OBJECT_FILTER);iter.IsValid();iter.Advance())
     {
-        static const unsigned int key = 0x277566F3u;
+        static const unsigned int key = GAMEPLAY_ATTRIBUTE_KEY_TARGET_ACTIVITY;
         GActivity* activity = static_cast<GActivity*>(iter.GetInstance()->GetConnectedInstance(key, 0));
         if(activity)
         {
@@ -1916,17 +1823,15 @@ void GManager::RefreshEngageTriggerIcons()
     }
 }
 
-
 #include "../frontend/hud/FeMinimap.hpp"
 #include "../world/TrackInfo.hpp"
-extern "C" void MATRIX4_multyrot(const UMath::Matrix4*,float,UMath::Matrix4*);
+extern "C" void MATRIX4_multyrot(const UMath::Matrix4* m4,float angle,UMath::Matrix4* resultm);
 
-// Native005E44D0..005E46CC. Position uses native X/Y, and heading uses atan(-X,Z).
 bool GManager::CalcMapCoordsForMarker(unsigned int markerKey,bVector2& outPos,float& outRotDeg)
 {
     Attrib::Gen::gameplay marker(markerKey,0,0);
     if(!marker.mCollection) return false;
-    const UMath::Vector3* position=static_cast<const UMath::Vector3*>(marker.GetAttributePointer(0x9F743A0Eu,0));
+    const UMath::Vector3* position=static_cast<const UMath::Vector3*>(marker.GetAttributePointer(GAMEPLAY_ATTRIBUTE_KEY_POSITION,0));
     if(!position) position=static_cast<const UMath::Vector3*>(Attrib::DefaultDataArea(12));
     TrackInfo* track=TrackInfo::GetTrackInfo(2000);
     bVector2 worldPos(position->x, position->y);
@@ -1934,7 +1839,7 @@ bool GManager::CalcMapCoordsForMarker(unsigned int markerKey,bVector2& outPos,fl
     UMath::Matrix4 rotMat;
     UMath::Vector3 forwardVec; forwardVec.x=0.0f; forwardVec.y=0.0f; forwardVec.z=1.0f;
     rotMat=UMath::Matrix4::kIdentity;
-    const float* rotation=static_cast<const float*>(marker.GetAttributePointer(0x5A6A57C6u,0));
+    const float* rotation=static_cast<const float*>(marker.GetAttributePointer(GAMEPLAY_ATTRIBUTE_KEY_ROTATION,0));
     if(!rotation) rotation=static_cast<const float*>(Attrib::DefaultDataArea(4));
     const float angle=static_cast<float>(static_cast<float>(*rotation)*-0.00277777784503996372222900390625f);
     MATRIX4_multyrot(&rotMat,angle,&rotMat);
@@ -1943,7 +1848,6 @@ bool GManager::CalcMapCoordsForMarker(unsigned int markerKey,bVector2& outPos,fl
     return true;
 }
 
-// Complete PC005E4DF0..005E4FA2; original own definition01128DDC.
 void GManager::GetRespawnLocation(UMath::Vector3& startLoc,UMath::Vector3& initialVec)
 {
     const unsigned int markerKey=GetRespawnMarker();
@@ -1961,15 +1865,11 @@ void GManager::GetRespawnLocation(UMath::Vector3& startLoc,UMath::Vector3& initi
     PcRotateVector3ByMatrix4(initialVec,rotMat,initialVec);
 }
 
-
-// Native005F7360..005F7366; installed IVehicleCache table008A3AB4, entry+4.
 const char* GManager::PcGetVehicleCacheName() const
 {
     return "GManager";
 }
 
-
-// Native005F3160..005F32AB. The original const cache callback removes ceded stock entries.
 #pragma optimize("y", off)
 eVehicleCacheResult GManager::OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const
 {
@@ -2002,7 +1902,6 @@ eVehicleCacheResult GManager::OnQueryVehicleCache(const IVehicle* removethis,con
 }
 #pragma optimize("", on)
 
-// Native005F32B0..005F331C. First matching COM identity only; null/null also matches.
 void GManager::OnRemovedVehicleCache(IVehicle* ivehicle)
 {
     for(StockCarMap::iterator iter=mStockCars.begin();iter!=mStockCars.end();++iter)
@@ -2015,8 +1914,6 @@ void GManager::OnRemovedVehicleCache(IVehicle* ivehicle)
     }
 }
 
-
-// Original authored boundary, native inline carrier GCharacter::Spawn006013A1..006013DC.
 void GManager::AttachCharacter(GCharacter* character)
 {
     GCharacterList::iterator iter=mActiveCharacters.begin();
@@ -2025,15 +1922,12 @@ void GManager::AttachCharacter(GCharacter* character)
     if(iter==end) mActiveCharacters.push_back(character);
 }
 
-// Native inline carrier GCharacter::OnDetached005F6E94..005F6EBE.
-// Original carName parameter has no surviving PC effect; key comes from the actual car.
 void GManager::ReleaseStockCar(const char* carName,ISimable* stockCar)
 {
     (void)carName;
     mStockCars[stockCar->GetAttributes().GetCollection()]=stockCar;
 }
 
-// Native005DDCB0..005DDD11. First matching key receives all five native DWORDs.
 void GManager::LoadSpeedTraps(GSpeedTrap* src,unsigned int count)
 {
     for(unsigned int onLoading=0;onLoading<count;++onLoading)
@@ -2086,8 +1980,6 @@ ISimable* GManager::PcTakeFallbackStockCar()
     return currentSimable;
 }
 
-// Native005EED90..005EEEA4. Unspawn removes the current front from the live
-// active-character vector; only after it is empty is its allocation released.
 void GManager::UnspawnAllCharacters()
 {
     while (!mActiveCharacters.empty())
@@ -2095,8 +1987,6 @@ void GManager::UnspawnAllCharacters()
     mActiveCharacters.ReleaseStorage();
 }
 
-// PC005E3F80..005E40EC. Size selection keeps the first largest transient
-// vault in each category. Both slot arrays are allocated even when size is0.
 void GManager::AllocateStreamingBuffers()
 {
     GVault* largestBinVault = 0;
@@ -2126,8 +2016,6 @@ void GManager::AllocateStreamingBuffers()
     mTempLoadData = new unsigned char[loadDataSize];
 }
 
-// PC005E40F0..005E41A0. Resident counts add directly; two simultaneous
-// transient vault capacities determine the remaining hash-map capacity.
 void GManager::AllocateInstanceMap()
 {
     mMaxObjects = 0;
@@ -2152,8 +2040,6 @@ void GManager::AllocateInstanceMap()
     std::memset(mKeyToInstanceMap, 0, tableBytes);
 }
 
-// PC005EF5B0..005EF602. Release the startup scratch buffers only after the
-// streaming slots, instance map and transient-vault cleanup have completed.
 void GManager::InitializeRaceStreaming()
 {
     AllocateStreamingBuffers();
@@ -2171,7 +2057,6 @@ void GManager::InitializeRaceStreaming()
 #include "../frontend/menuscreens/Ingame/uiWorldMap.hpp"
 #include "../world/Rain.hpp"
 
-// Shared original declarations, identical to their owning translation units.
 struct LZHeader
 {
     unsigned int ID;
@@ -2181,7 +2066,7 @@ struct LZHeader
     unsigned int UncompressedSize;
     unsigned int CompressedSize;
 };
-void LZByteSwapHeader(LZHeader*);
+void LZByteSwapHeader(LZHeader* header);
 unsigned int LZDecompress(unsigned char* source, unsigned char* destination);
 
 class ECellCall : public Event
@@ -2195,10 +2080,6 @@ private:
     int fID;
 };
 
-
-
-// Native constructor initializes the two slot arrays and marker arrays in its
-// body. mLastCouldSendTime has no initialization store in this constructor.
 void GManager::Init(const char* vaultPackName)
 {
     EncodedIntegerRegistration registration = {
@@ -2208,15 +2089,15 @@ void GManager::Init(const char* vaultPackName)
         reinterpret_cast<std::uintptr_t>(&registration));
     unsigned int encoded = EncodeGameplayInteger(registrationAddress,
                                                  registrationAddress);
-    ApplyGameplayEncodedCommand(0x54C54946u, encoded);
-    unsigned int value = MultiplyGameplayEncodedIntegers(0x3D4E5ABDu,
-                                                        0x1C1FDA99u);
+    ApplyGameplayEncodedCommand(GAMEPLAY_COMMAND_REGISTER_MANAGER, encoded);
+    unsigned int value = MultiplyGameplayEncodedIntegers(GAMEPLAY_COMMAND_MANAGER_SCALE,
+                                                        GAMEPLAY_COMMAND_MANAGER_MULTIPLIER);
     encoded = EncodeGameplayInteger(23u, 23u);
-    ApplyGameplayEncodedCommand(0xF5D5E94Au, encoded);
-    value = AddGameplayEncodedIntegers(value, 0x3D4E5ABDu);
+    ApplyGameplayEncodedCommand(GAMEPLAY_COMMAND_MANAGER_COMPARISON_VALUE, encoded);
+    value = AddGameplayEncodedIntegers(value, GAMEPLAY_COMMAND_MANAGER_SCALE);
     encoded = EncodeGameplayInteger(2u, 2u);
-    ApplyGameplayEncodedCommand(0x1C4F5F88u, encoded);
-    if (CompareGameplayEncodedIntegers(value, 0xF5D5E94Au) == 0x9F0F7E84u)
+    ApplyGameplayEncodedCommand(GAMEPLAY_COMMAND_SET_MANAGER_MODE, encoded);
+    if (CompareGameplayEncodedIntegers(value, GAMEPLAY_COMMAND_MANAGER_COMPARISON_VALUE) == GAMEPLAY_COMMAND_SKIP_MANAGER_CREATION)
         return;
     mObj = new ("GManager", 0) GManager(vaultPackName);
     mObj->InitializeVaults();
@@ -2247,8 +2128,8 @@ GManager::GManager(const char* vaultPackName)
       mAllowEngageEvents(false), mAllowEngageSafehouse(false), mAllowMenuGates(false),
       pendingWorldReloadRaceHash(0)
 {
-    mGameplayClass = Attrib::Database::Get()->GetClass(0x5CEA9D46u);
-    mMilestoneClass = Attrib::Database::Get()->GetClass(0xE4C3D904u);
+    mGameplayClass = Attrib::Database::Get()->GetClass(GAMEPLAY_ATTRIBUTE_KEY_GAMEPLAY);
+    mMilestoneClass = Attrib::Database::Get()->GetClass(GAMEPLAY_ATTRIBUTE_KEY_MILESTONE_TYPES);
     mBinVaultInSlot[0] = 0;
     mRaceVaultInSlot[0] = 0;
     std::memset(mHidingSpotFound, 0, sizeof(mHidingSpotFound));
@@ -2286,12 +2167,12 @@ void GManager::InitializeVaults()
     unsigned char* compressed = static_cast<unsigned char*>(bGetFile(filename, 0, 0));
     LZByteSwapHeader(reinterpret_cast<LZHeader*>(compressed));
     const unsigned int imageSize = reinterpret_cast<LZHeader*>(compressed)->UncompressedSize;
-    unsigned char* imageData = static_cast<unsigned char*>(bMalloc(imageSize, 0x1040));
+    unsigned char* imageData = static_cast<unsigned char*>(bMalloc(imageSize, B_MEMORY_ALIGN_64_FROM_TOP));
     LZDecompress(compressed, imageData);
     bFree(compressed);
     mLoadingPackImage = reinterpret_cast<AttribVaultPackImage*>(imageData);
     const unsigned int tableBytes = mGameplayClass->GetTableNodeSize() << 14;
-    mClassTempBuffer = bMalloc(tableBytes, 0x40);
+    mClassTempBuffer = bMalloc(tableBytes, B_MEMORY_FROM_TOP);
     const_cast<Attrib::Class*>(mGameplayClass)->SetTableBuffer(mClassTempBuffer, tableBytes);
     BuildVaultTable(mLoadingPackImage);
     FindVault("gpcore")->LoadResident(mLoadingPackImage);
@@ -2367,8 +2248,6 @@ void GManager::UpdatePendingSMS()
     }
 }
 
-// Native optional lookup pass has a BSS flag and a nine-name data table.
-// Their original source spellings remain unproved and are journaled separately.
 bool pursuitMilestoneLookupEnabled;
 static const char* pursuitMilestoneLookupNames[] =
 {
@@ -2453,7 +2332,7 @@ bool GManager::SaveGameplayData(unsigned char* dest, unsigned int maxSize)
     if (maxSize < 128)
         return false;
     SavedGameplayDataHeader* gameplayHeader = reinterpret_cast<SavedGameplayDataHeader*>(dest);
-    gameplayHeader->mMagic = 0x656D6147u;
+    gameplayHeader->mMagic = GAMEPLAY_SYMBOL_SAVE_HEADER_MAGIC;
     gameplayHeader->mVersion = 8;
     gameplayHeader->mNumPersistent = static_cast<unsigned int>(mPersistentStateBlocks.size());
     dest += 128;
@@ -2515,7 +2394,7 @@ bool GManager::LoadGameplayData(unsigned char* src, unsigned int maxSize)
     const int checksumLength = md5.GetRawLength();
     const void* checksum = md5.GetRaw();
     if (std::memcmp(gameplayHeader->mChecksum, checksum, checksumLength) != 0 ||
-        gameplayHeader->mMagic != 0x656D6147u || gameplayHeader->mVersion < 8)
+        gameplayHeader->mMagic != GAMEPLAY_SYMBOL_SAVE_HEADER_MAGIC || gameplayHeader->mVersion < 8)
         return false;
     ResetAllGameplayData();
     for (unsigned int onBlock = 0; onBlock < gameplayHeader->mNumPersistent; ++onBlock)

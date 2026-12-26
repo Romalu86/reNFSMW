@@ -1,3 +1,5 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Resources.hpp"
 #include "WGrid.h"
 #include "../../../bware/inc/bware.hpp"
 #pragma bss_seg(push, ".bss$W08")
@@ -7,8 +9,8 @@ WGrid* WGrid::fgGrid;
 const UGroup* WGrid::fgMapGroup;
 #pragma bss_seg(pop)
 unsigned int WGrid::fNumGrids;
-WGrid::WGrid(const UMath::Vector4& min,unsigned int rows,unsigned int cols,float edge)
-    : fMin(min),fEdgeSize(edge),fInvEdgeSize(1.0f/edge),fNumRows(rows),fNumCols(cols)
+WGrid::WGrid(const UMath::Vector4& min,unsigned int rows,unsigned int cols,float edgeSize)
+    : fMin(min),fEdgeSize(edgeSize),fInvEdgeSize(1.0f/edgeSize),fNumRows(rows),fNumCols(cols)
 {
     int count=static_cast<int>(rows*cols);
     fNodes=static_cast<WGridNode**>(bMalloc(static_cast<int>(4U*static_cast<unsigned int>(count)),0));
@@ -16,23 +18,23 @@ WGrid::WGrid(const UMath::Vector4& min,unsigned int rows,unsigned int cols,float
 }
 WGrid::~WGrid() { bFree(fNodes); }
 void WGrid::Restart() { Shutdown();Init(fgMapGroup); }
-bool WGrid::RangeCheck(const UMath::Vector3* points) const
+bool WGrid::RangeCheck(const UMath::Vector3* pts) const
 {
     unsigned int row0,col0,row1,col1;
-    GetRowCol(points[0],row0,col0);
-    GetRowCol(points[1],row1,col1);
+    GetRowCol(pts[0],row0,col0);
+    GetRowCol(pts[1],row1,col1);
     if(row0>row1){unsigned int t=row0;row0=row1;row1=t;}
     if(col0>col1){unsigned int t=col0;col0=col1;col1=t;}
     if (row1-row0>20U) return false;
     return static_cast<bool>(col1-col0<=20U);
 }
 #pragma optimize("y", off)
-void WGrid::FindNodesBox(const UMath::Vector4* points,UTL::Vector<unsigned int,16>& nodes) const
+void WGrid::FindNodesBox(const UMath::Vector4* pts,UTL::Vector<unsigned int,16>& nodeIndList) const
 {
     unsigned int row0,col0,row1,col1;
     UMath::Vector3 first,last;
-    first.x=points[0].x;first.z=points[0].z;
-    last.x=points[1].x;last.z=points[1].z;
+    first.x=pts[0].x;first.z=pts[0].z;
+    last.x=pts[1].x;last.z=pts[1].z;
     GetRowCol(first,row0,col0);
     GetRowCol(last,row1,col1);
     if(row0>row1){unsigned int t=row0;row0=row1;row1=t;}
@@ -43,7 +45,7 @@ void WGrid::FindNodesBox(const UMath::Vector4* points,UTL::Vector<unsigned int,1
     RangeCheckROWCOL(row1,col1);
     for(unsigned int col=col0;col<=col1;++col)
         for(unsigned int row=row0;row<=row1;++row)
-            nodes.push_back(GetNodeInd(row,col));
+            nodeIndList.push_back(GetNodeInd(row,col));
 }
 #pragma optimize("", on)
 #pragma auto_inline(off)
@@ -55,14 +57,12 @@ void WGrid::FindNodes(const UMath::Vector3& position,float radius,UTL::Vector<un
     FindNodesBox(bounds,nodes);
 }
 #pragma auto_inline(on)
-
-// PC 0076CEB0..0076D0EF; complete36-byte WGrid allocation and original resource views.
 void WGrid::Init(const UGroup* mapGroup)
 {
     fgMapGroup=mapGroup;
     if(mapGroup) {
-        const UGroup* cDatGroup=mapGroup->GroupLocateTag(0x43446174u);
-        const UData* carpGridData=cDatGroup->DataLocateTag(0x43477264u);
+        const UGroup* cDatGroup=mapGroup->GroupLocateTag(WORLD_DATA_TAG_COLLISION_DATA);
+        const UData* carpGridData=cDatGroup->DataLocateTag(WORLD_DATA_TAG_COLLISION_GRID);
         const WGrid* carpGrid=static_cast<const WGrid*>(carpGridData->GetDataConst());
         if(carpGrid->fNumRows && carpGrid->fNumCols)
             fgGrid=new(__FILE__,__LINE__) WGrid(carpGrid->fMin,carpGrid->fNumRows,carpGrid->fNumCols,carpGrid->fEdgeSize);
@@ -71,8 +71,8 @@ void WGrid::Init(const UGroup* mapGroup)
             c.x=-10000.0f;c.y=-10000.0f;c.z=-10000.0f;c.w=1.0f;
             fgGrid=new(__FILE__,__LINE__) WGrid(c,2,2,10000.0f);
         }
-        cDatGroup->DataCountType(0x4347636Eu);
-        const UData* nodeDat=cDatGroup->DataLocateFirst(0x4347636Eu,0xFFFFFFFFu,0xFFFFFFFFu);
+        cDatGroup->DataCountType(WORLD_DATA_TAG_COLLISION_GRID_NODES);
+        const UData* nodeDat=cDatGroup->DataLocateFirst(WORLD_DATA_TAG_COLLISION_GRID_NODES,WORLD_GRID_ANY_DATA_KEY,WORLD_GRID_ANY_DATA_KEY);
         if(nodeDat!=cDatGroup->DataEnd()) {
             const WGridNode* n=static_cast<const WGridNode*>(nodeDat->GetDataConst());
             for(unsigned int i=0;i<nodeDat->DataCount();++i) {
@@ -87,7 +87,7 @@ void WGrid::Init(const UGroup* mapGroup)
     }
 }
 
-// PC 007816F0; canonical ShutDown owns the original list destructor boundary.
+
 void WGrid::Shutdown()
 {
     if(fgGrid) {
@@ -104,12 +104,12 @@ void WGrid::Shutdown()
 }
 
 #include <cmath>
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// Native data00905D48; exact original spelling is not proved.
+
 int pcGridSegmentNodeLimit=100;
 
-// Native0077AE80..0077B6C0. Original source overload and all native fallback branches.
+
 void WGrid::FindNodes(const UMath::Vector4* seg,UTL::Vector<unsigned int,16>& nodeIndList) const
 {
     float points[2][2]={{seg[0].x,seg[0].z},{seg[1].x,seg[1].z}};

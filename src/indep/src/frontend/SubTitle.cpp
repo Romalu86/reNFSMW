@@ -1,13 +1,15 @@
+#include "../Identifiers/MovieFlags.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include "../../bware/inc/bware.hpp"
-// Original global declaration; implemented in FEngFrontend.cpp (PC00573140).
-unsigned int FEngHashString(const char*, ...);
+
+unsigned int FEngHashString(const char* fmt, ...);
 #include "fenginterfaces/FEngInterface.hpp"
 #include "fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../feng/FEString.h"
 #include "../misc/bFile.hpp"
 enum eLanguages;
 eLanguages GetCurrentLanguage();
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
+
 #include "SubTitle.hpp"
 #pragma bss_seg(".bss$097")
 SubTitler* SubTitler::gCurrentSubtitler_;
@@ -62,10 +64,10 @@ void SubTitler::Load(const char* movieName, const char* packageName)
     data_ = static_cast<SubtitleInfo*>(bGetFile(filename, 0, 0));
     if (!data_) return;
     next_ = 0; timeElapsed = 0.0f; lastTime = 0;
-    for (int i = 0; data_[i].startTime != 0xFFFF; ++i) {}
-    str_ = FEngResolvePackageString(packageName, 0x599B8442);
-    secondaryText_ = FEngResolvePackageString(packageName, 0x2E8DA933);
-    back_ = FEngResolvePackageObject(packageName, 0x8BD49BCCu);
+    for (int i = 0; data_[i].startTime != SUBTITLE_END_TIME_MARKER; ++i) {}
+    str_ = FEngResolvePackageString(packageName, FE_KEY_SUBTITLE_TEXT);
+    secondaryText_ = FEngResolvePackageString(packageName, FE_KEY_SECONDARY_SUBTITLE);
+    back_ = FEngResolvePackageObject(packageName, FE_KEY_SUBTITLE_BACKGROUND);
     FEPrintf(str_, "");
     FEngApplyScript(str_, FEngHashString("SHOWSUBS"), true);
     FEPrintf(secondaryText_, "");
@@ -74,9 +76,9 @@ void SubTitler::Load(const char* movieName, const char* packageName)
 
 #include "movieplayer/MoviePlayer.hpp"
 #include "../misc/Timer.hpp"
-char* GetLocalizedString(unsigned int);
-bool DoesStringExist(unsigned int);
-void FEngSetLanguageHash(FEString*,unsigned int);
+char* GetLocalizedString(unsigned int string_label);
+bool DoesStringExist(unsigned int label);
+void FEngSetLanguageHash(FEString* text,unsigned int hash);
 unsigned char pcSubtitleTimerDebug;
 
 void SubTitler::ClassifyTutorialMoviePC(const char* moviename)
@@ -101,7 +103,7 @@ void SubTitler::BeginningMovie(const char* moviename,const char* packagename)
 void SubTitler::DisplayCurrentSubtitlePC()
 {
     if(!tutorialMovie_) {
-        if(data_[next_].stringHash!=0x001A20BAu &&
+        if(data_[next_].stringHash!=FE_KEY_NULL &&
            bStrCmp("",GetLocalizedString(data_[next_].stringHash))!=0) {
             FEngSetLanguageHash(str_,data_[next_].stringHash);
             float x,y;
@@ -115,21 +117,21 @@ void SubTitler::DisplayCurrentSubtitlePC()
         }
         return;
     }
-    if(data_[next_].stringHash==0x001A20BAu) {
-        FEngEnqueuePackageMessage(cFEng::Get(), 0xDBDF2888u,0,0);
+    if(data_[next_].stringHash==FE_KEY_NULL) {
+        FEngEnqueuePackageMessage(cFEng::Get(), FE_KEY_SUBTITLE_NOTIFICATION,0,0);
         return;
     }
-    FEngApplyScript(str_,0x0016A259u,true);
-    FEngApplyScript(secondaryText_,0x0016A259u,true);
+    FEngApplyScript(str_,FE_KEY_HIDE,true);
+    FEngApplyScript(secondaryText_,FE_KEY_HIDE,true);
     unsigned int hash=bStringHash("_A",data_[next_].stringHash);
     if(DoesStringExist(hash)) {
         FEngSetLanguageHash(str_,hash);
-        FEngApplyScript(str_,0xBCBF0306u,true);
+        FEngApplyScript(str_,FE_KEY_SUBTITLE_SCRIPT,true);
     }
     hash=bStringHash("_B",data_[next_].stringHash);
     if(DoesStringExist(hash)) {
         FEngSetLanguageHash(secondaryText_,hash);
-        FEngApplyScript(secondaryText_,0xBCBF0306u,true);
+        FEngApplyScript(secondaryText_,FE_KEY_SUBTITLE_SCRIPT,true);
     }
 }
 
@@ -137,7 +139,7 @@ void SubTitler::Update(unsigned int msg)
 {
     if(!gMoviePlayer)return;
     mSubtitlePaused=gMoviePlayer->IsMoviePaused();
-    if(msg==0xC98356BAu) {
+    if(msg==FE_KEY_INPUT_NOTIFICATION) {
         if(!data_ || !lastTime)return;
         const float timenow=GetElapsedTime();
         if(pcSubtitleTimerDebug) {
@@ -151,7 +153,7 @@ void SubTitler::Update(unsigned int msg)
             DisplayCurrentSubtitlePC();
             ++next_;
         }
-    } else if(msg==0xC3960EB9u) {
+    } else if(msg==FE_KEY_MOVIE_PLAYBACK_FINISHED) {
         Unload();
     }
 }

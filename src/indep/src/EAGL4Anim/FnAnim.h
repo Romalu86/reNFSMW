@@ -11,13 +11,12 @@ struct PhaseValue;
 class EventHandler;
 struct State {};
 class PosePaletteBank;
-struct StateTest { virtual bool Pass(const State*) const; };
+struct StateTest { virtual bool Pass(const State* state) const; };
 struct PhaseChan;
 class AttributeBlock;
 class AttributeId;
 struct FnAnimSuper {
-    // Compiler base construction; derived native constructors only retain
-    // their final vptr. No independent SDK source-body credit.
+
     FnAnimSuper() {}
     virtual ~FnAnimSuper() {}
 };
@@ -29,18 +28,18 @@ public:
     AnimTypeId::Type GetType() const { return mType; }
     static bool IsReverseDeltaSumEnabled() { return gReverseDeltaSumEnabled; }
     virtual unsigned short GetTargetCheckSum() const { return 0; }
-    virtual void UseFPS(bool) {}
-    virtual void Eval(float,float,float*) {}
-    virtual bool GetLength(float&) const { return false; }
-    virtual bool FindMatchTime(const MatchPhaseInput&,float&) const { return false; }
-    virtual bool EvalSQT(float,float*,const BoneMask*) { return false; }
-    virtual bool EvalPhase(float,PhaseValue&) { return false; }
-    virtual bool EvalVel2D(float,float*) { return false; }
-    virtual bool EvalEvent(float,float,EventHandler**,void*) { return false; }
-    virtual bool EvalWeights(float,float*) { return false; }
-    virtual bool EvalState(float,State*) { return false; }
-    virtual bool EvalPose(float,const PosePaletteBank*,float*) { return false; }
-    virtual bool FindTime(const StateTest&,float,float&) { return false; }
+    virtual void UseFPS(bool u) {}
+    virtual void Eval(float previousTime,float currentTime,float* dofs) {}
+    virtual bool GetLength(float& timeLength) const { return false; }
+    virtual bool FindMatchTime(const MatchPhaseInput& input,float& timeValue) const { return false; }
+    virtual bool EvalSQT(float currentTime,float* sqt,const BoneMask* boneMask) { return false; }
+    virtual bool EvalPhase(float currentTime,PhaseValue& phase) { return false; }
+    virtual bool EvalVel2D(float currentTime,float* velocity) { return false; }
+    virtual bool EvalEvent(float previousTime,float currentTime,EventHandler** eventHandlers,void* extraData) { return false; }
+    virtual bool EvalWeights(float currentTime,float* weights) { return false; }
+    virtual bool EvalState(float currentTime,State* s) { return false; }
+    virtual bool EvalPose(float currentTime,const PosePaletteBank* paletteBank,float* sqt) { return false; }
+    virtual bool FindTime(const StateTest& test,float startTime,float& resultTime) { return false; }
     virtual const PhaseChan* GetPhaseChan() { return 0; }
     virtual const AttributeBlock* GetAttributes() const;
     bool GetAttribute(AttributeId id,unsigned char& result) const
@@ -54,12 +53,12 @@ protected:
     static bool gReverseDeltaSumEnabled;
     AnimTypeId::Type mType;
 };
-// Original derived interface retained for the manager's typed return value.
+
 class FnAnimMemoryMap : public FnAnim {
 public:
     FnAnimMemoryMap();
     virtual ~FnAnimMemoryMap();
-    virtual void SetAnimMemoryMap(AnimMemoryMap*);
+    virtual void SetAnimMemoryMap(AnimMemoryMap* anim);
     virtual AnimMemoryMap* GetAnimMemoryMap();
     virtual const AnimMemoryMap* GetAnimMemoryMap() const;
     virtual unsigned short GetTargetCheckSum() const;

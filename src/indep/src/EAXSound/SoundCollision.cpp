@@ -1,3 +1,6 @@
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Sound.hpp"
 #include "SoundCollision.hpp"
 #include "EAXSound.hpp"
 #include "STICH_Playback.h"
@@ -12,7 +15,6 @@
 #include "../ecstasy/Ecstasy.hpp"
 #include <cmath>
 
-
 void Sound::CollisionEvent::Update(const bVector3& p,const bVector3& n,const bVector3& v,float mag)
 {
     AudioEvent::Update(p,n,v,mag);
@@ -24,7 +26,6 @@ void Sound::CollisionEvent::Update(const bVector3& p,const bVector3& n,const bVe
     CollisionTime=WorldTimer;
 }
 
-
 void Sound::CollisionEvent::Release()
 {
     mActive=false;
@@ -33,46 +34,41 @@ void Sound::CollisionEvent::Release()
     if (mRefCount==0) delete this;
 }
 
-
 void Sound::CollisionEvent::SetOwner(CSTATE_Base* owner)
 {
     Owner=owner;
 }
-
 
 Sound::CollisionEvent::~CollisionEvent()
 {
     mTarget.Set(0);
 }
 
-
 void Sound::CollisionEvent::InitAsScrape(const Attrib::Gen::audioscrape& audioFx)
 {
     const char* effect=audioFx.CSIS_EFFECT().GetString();
     if (effect && effect[0]) {
         mCSISEffect=effect;
-        Description|=0x200u;
+        Description|=AUDIO_COLLISION_MASK_SCRAPE;
         mActive=true;
     }
 }
 
-
 unsigned int Sound::GetCollisionDescription(const Attrib::StringKey& hash)
 {
     switch (hash.GetHash32()) {
-    case 0x57F6E227u:return 2;
-    case 0x3E275E32u:return 4;
-    case 0xFDC476A6u:return 8;
-    case 0x336FCACFu:return 16;
-    case 0xD5ADD1AAu:return 128;
-    case 0x8FE44DFEu:return 64;
-    case 0x32CCE9F5u:return 32;
-    case 0x047645FBu:return 1024;
-    case 0x15562639u:return 256;
+    case COLLISION_DESCRIPTION_KEY_SMACKABLE:return 2;
+    case COLLISION_DESCRIPTION_KEY_WALL:return 4;
+    case COLLISION_DESCRIPTION_KEY_CHAIN_FENCE:return 8;
+    case COLLISION_DESCRIPTION_KEY_CAR:return 16;
+    case COLLISION_DESCRIPTION_KEY_FRONT:return 128;
+    case COLLISION_DESCRIPTION_KEY_BOTTOM_OUT:return 64;
+    case COLLISION_DESCRIPTION_KEY_ROLLOVER:return 32;
+    case COLLISION_DESCRIPTION_KEY_EVENT:return 1024;
+    case COLLISION_DESCRIPTION_KEY_SIDE:return 256;
     default:return 0;
     }
 }
-
 
 bool Sound::IsPrimaryTarget(unsigned int object_id)
 {
@@ -86,7 +82,6 @@ bool Sound::IsPrimaryTarget(unsigned int object_id)
     }
     return false;
 }
-
 
 float Sound::DistanceToView(const bVector3* position)
 {
@@ -114,7 +109,6 @@ float Sound::DistanceToView(const bVector3* position)
     }
     return static_cast<float>(dist);
 }
-
 
 void Sound::CollisionEvent::InitAsImpact(const Attrib::Gen::audioimpact& audioFx)
 {
@@ -149,8 +143,6 @@ void Sound::CollisionEvent::InitAsImpact(const Attrib::Gen::audioimpact& audioFx
 
 extern int IsSoundEnabled;
 
-// PC 004C7650..004C78B5. Untouched native CurrentVelocity and mAudioFX are
-// deliberately not initialized here; the later owners write their values.
 Sound::CollisionEvent::CollisionEvent(const AudioEventParams& aep, bool impact)
     : AudioEvent(aep), CollisionTime(WorldTimer),
       mVolume((InitialContactPoint.x=aep.position.x,
@@ -188,7 +180,6 @@ Sound::CollisionEvent::CollisionEvent(const AudioEventParams& aep, bool impact)
     }
 }
 
-// PC 004CA830..004CA913. Distance is evaluated before the sound-enabled gate.
 Sound::AudioEvent* Sound::CollisionEvent::PlayScrape(const AudioEventParams& aep)
 {
     if (DistanceToView(&aep.position)>100.0f || !IsSoundEnabled ||
@@ -209,7 +200,6 @@ Sound::AudioEvent* Sound::CollisionEvent::PlayScrape(const AudioEventParams& aep
     return 0;
 }
 
-// PC 004CA920..004CAA0A. The one-shot impact returns null even after Attach.
 Sound::AudioEvent* Sound::CollisionEvent::Play(const AudioEventParams& aep)
 {
     if (!IsSoundEnabled || DistanceToView(&aep.position)>100.0f ||
@@ -229,7 +219,5 @@ Sound::AudioEvent* Sound::CollisionEvent::Play(const AudioEventParams& aep)
     return 0;
 }
 
-// Original raw globals FDR9 AC613C/AC64A8; native initializers8856A0/8856C0
-// prepend in this order. Existing generic Prototype supplies the sole list head.
-Sound::AudioEvent::Prototype __audioscrape(0x11B47832u, &Sound::CollisionEvent::PlayScrape);
-Sound::AudioEvent::Prototype __audioimpact(0xFBFFB107u, &Sound::CollisionEvent::Play);
+Sound::AudioEvent::Prototype __audioscrape(ATTR_CLASS_AUDIO_SCRAPE, &Sound::CollisionEvent::PlayScrape);
+Sound::AudioEvent::Prototype __audioimpact(ATTR_CLASS_AUDIO_IMPACT, &Sound::CollisionEvent::Play);

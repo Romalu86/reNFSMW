@@ -1,16 +1,13 @@
 #include "../../camera/CameraMover.hpp"
 
-// PC 0046B630 | PS2 GetTarget__19TrackCarCameraMover
 bVector3* TrackCarCameraMover::GetTarget()
 { return CarToFollow?CarToFollow->GetGeometryPosition():pCamera->GetTarget(); }
 
-
-TrackCarCameraMover::TrackCarCameraMover(int view_id,CameraAnchor* car,bool focus_effects)
-    : CameraMover(view_id,CM_TRACK_CAR),CarToFollow(car),FocalDistCubic(1,1.0f),FocusEffects(focus_effects),CameraType(0)
+TrackCarCameraMover::TrackCarCameraMover(int nView,CameraAnchor* pCar,bool focus_effects)
+    : CameraMover(nView,CM_TRACK_CAR),CarToFollow(pCar),FocalDistCubic(1,1.0f),FocusEffects(focus_effects),CameraType(0)
 {
     Init();
 }
-
 
 TrackCarCameraMover::~TrackCarCameraMover()
 {
@@ -28,7 +25,7 @@ TrackCarCameraMover::~TrackCarCameraMover()
 #include "../../Interfaces/simables/IAI.h"
 #include "../../ecstasy/eMath.hpp"
 #include "../../../../pc/src/ecstasy/eViewPlat.hpp"
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
 bool UseTotaledCarCamera;
 static bVector3 previousTrackingCameraEye;
@@ -51,12 +48,12 @@ static bool HasNearbyActiveCop(CameraAnchor* car)
     return false;
 }
 
-bool IsBeingPursued(int view)
+bool IsBeingPursued(int nView)
 {
     for (IPlayer** iter=IPlayer::GetList(PLAYER_LOCAL).begin();iter!=IPlayer::GetList(PLAYER_LOCAL).end();++iter)
     {
         IPlayer* player=*iter;
-        if (player->GetRenderPort()!=view) continue;
+        if (player->GetRenderPort()!=nView) continue;
         ISimable* simable=player->GetSimable();
         if (!simable) return false;
         const IPerpetrator* perpetrator=simable->PcQueryInterface<IPerpetrator>();

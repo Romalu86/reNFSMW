@@ -179,7 +179,6 @@ void AIVehicleRacecar::PrepareForRace(const RacePreparationInfo& rpi)
     if(player) player->ResetGameBreaker(true);
 }
 
-// Native initialized lookup tables: exact array values and actual20-byte Table objects.
 float PidProportionalData[10]={0.328000009f,0.219999999f,0.148000002f,0.115000002f,0.0900000036f,0.074000001f,0.057f,0.0489999987f,0.0430000015f,0.0399999991f};
 float PidDerivativeData[10]={0.0f,0.0758289993f,0.0758289993f,0.0738260001f,0.0604030006f,0.046980001f,0.046980001f,0.0402680002f,0.0402680002f,0.0402680002f};
 float PidIntegralData[10]={0.209999993f,0.244000003f,0.26699999f,0.289999992f,0.305000007f,0.32100001f,0.328000009f,0.335999995f,0.340999991f,0.344000012f};
@@ -191,7 +190,6 @@ Table PidProportionalTable(PidProportionalData,10,0.0f,160.0f);
 Table PidDerivativeTable(PidDerivativeData,10,0.0f,160.0f);
 Table PidIntegralTable(PidIntegralData,10,0.0f,160.0f);
 
-// Complete native vehicle behavior chain; current typed code/data owners only.
 #include "../VehicleBehaviorBindings.hpp"
 
 Behavior* AIVehicleRacecar::Construct(const BehaviorParams& bp) { return new AIVehicleRacecar(bp); }
@@ -251,11 +249,11 @@ void AIVehiclePid::OnSteering(float dT)
         return;
     }
     if (!(GetDriveFlags()&1)) return;
-    IInput* input=GetInput();
+    IInput* inputDevice=GetInput();
     ISuspension* suspension=GetSuspension();
-    if (!input || !suspension) return;
-    input->SetControlSteering(0.0f);
-    input->SetControlSteeringVertical(0.0f);
+    if (!inputDevice || !suspension) return;
+    inputDevice->SetControlSteering(0.0f);
+    inputDevice->SetControlSteeringVertical(0.0f);
     ISimable* simable=GetSimable();
     const IRigidBody* rigid_body=simable->GetRigidBody();
     const float currentSpeed=rigid_body->GetSpeedXZ();
@@ -312,5 +310,5 @@ void AIVehiclePid::OnSteering(float dT)
         if (GetVehicle()->GetSpeed()<0.0f) steer=steer<0.0f?1.0f:-1.0f;
         else steer=0.0f;
     }
-    input->SetControlSteering(PcClampScalarUpperFirst(steer,-1.0f,1.0f));
+    inputDevice->SetControlSteering(PcClampScalarUpperFirst(steer,-1.0f,1.0f));
 }

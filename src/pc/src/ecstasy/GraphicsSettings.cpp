@@ -1,27 +1,28 @@
+#include "../../../indep/src/Identifiers/MediaLimits.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "GraphicsDevice.hpp"
 #include "../WindowsVersion.hpp"
 #include "GraphicsEffect.hpp"
 #include <cstring>
 
-unsigned int supportedDisplayResolutions[6]; //0093DBEC
+unsigned int supportedDisplayResolutions[6];
 #pragma bss_seg(push, ".bss$806")
-unsigned int maximumDisplayRefreshRates[6];  //009829FC
+unsigned int maximumDisplayRefreshRates[6];
 #pragma bss_seg(pop)
-const unsigned int displayResolutionWidths[6] = {640,800,1024,1280,1280,1600}; //008F9414
-const unsigned int displayResolutionHeights[6] = {480,600,768,960,1024,1200};   //008F942C
+const unsigned int displayResolutionWidths[6] = {640,800,1024,1280,1280,1600};
+const unsigned int displayResolutionHeights[6] = {480,600,768,960,1024,1200};
 #pragma bss_seg(push, ".bss$823")
-int hardwarePerformanceLevel;               //00982C00, also used by audio initialization
+int hardwarePerformanceLevel;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$824")
-int forceGraphicsDefaults;                  //00982C34
+int forceGraphicsDefaults;
 #pragma bss_seg(pop)
-int forceDiscardSwapEffect;                 //00982C04
-bool lowPerformanceLegacyWindows;           //00982C31
-unsigned int visualTreatmentMode;            //00982C78
-unsigned int graphicsCompatibilityFlag = 1;   //008F944C: observed Intel-specific clearing only
+int forceDiscardSwapEffect;
+bool lowPerformanceLegacyWindows;
+unsigned int visualTreatmentMode;
+unsigned int graphicsCompatibilityFlag = 1;
 
-// PC006C1510..006C1772. Mode enumeration uses X8R8G8B8; the separate
-// multisample query uses A8R8G8B8, as supplied by the native calls.
 void EnumerateGraphicsCapabilities()
 {
     direct3D->GetDeviceCaps(0, D3DDEVTYPE_HAL, &graphicsCapabilities);
@@ -43,20 +44,20 @@ void EnumerateGraphicsCapabilities()
         unsigned int refresh = mode.RefreshRate;
         for (int index = 0; index < 6; ++index)
         {
-            if (vendor == 0x10DEu)
+            if (vendor == GPU_VENDOR_NVIDIA)
             {
                 const unsigned int device = graphicsAdapterIdentifier.DeviceId;
-                if (device == 0x01A0u && index > 1) break;
-                if (device == 0x01F0u && index > 4) break;
-                if (IsKnownGraphicsCard(0x10DEu, device)
-                    && RateGraphicsCard(0x10DEu, device) <= 2.0f && index > 2)
+                if (device == GPU_GEFORCE2_MX_INTEGRATED && index > 1) break;
+                if (device == GPU_GEFORCE4_MXIGP && index > 4) break;
+                if (IsKnownGraphicsCard(GPU_VENDOR_NVIDIA, device)
+                    && RateGraphicsCard(GPU_VENDOR_NVIDIA, device) <= 2.0f && index > 2)
                     break;
                 refresh = mode.RefreshRate;
                 vendor = graphicsAdapterIdentifier.VendorId;
             }
-            else if (vendor != 0x1002u && index > 4)
+            else if (vendor != GPU_VENDOR_ATI && index > 4)
                 break;
-            if (vendor == 0x18CAu && index > 2)
+            if (vendor == GPU_VENDOR_XGI && index > 2)
                 break;
             if (mode.Width == displayResolutionWidths[index]
                 && mode.Height == displayResolutionHeights[index])
@@ -71,26 +72,24 @@ void EnumerateGraphicsCapabilities()
         D3DFMT_A8R8G8B8, FALSE, D3DMULTISAMPLE_NONMASKABLE,
         reinterpret_cast<DWORD*>(&pcMaximumVideoSettingsWords[22]));
     --pcMaximumVideoSettingsWords[22];
-    if (graphicsAdapterIdentifier.VendorId == 0x1002u && IsWindows9x())
+    if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_ATI && IsWindows9x())
         pcMaximumVideoSettingsWords[22] = 0;
     shadowDepthFormatMode = 0;
-    if (graphicsAdapterIdentifier.VendorId == 0x10DEu)
+    if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_NVIDIA)
     {
         if (direct3D->CheckDeviceFormat(selectedGraphicsAdapter, D3DDEVTYPE_HAL,
             D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24S8) == 0)
             shadowDepthFormatMode = 1;
     }
-    else if (graphicsAdapterIdentifier.VendorId == 0x1002u)
+    else if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_ATI)
     {
         if (direct3D->CheckDeviceFormat(selectedGraphicsAdapter, D3DDEVTYPE_HAL,
             D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE,
-            static_cast<D3DFORMAT>(0x36314644u)) == 0)
+            static_cast<D3DFORMAT>(GRAPHICS_KEY_DEPTH_FORMAT_DF16)) == 0)
             shadowDepthFormatMode = 2;
     }
 }
 
-// PC006C1780..006C1985. Only these indices are clamped, in native order.
-// Native reads supportedDisplayResolutions before testing a negative index.
 void ClampGraphicsSettings()
 {
     if (static_cast<int>(pcMaximumVideoSettingsWords[2]) < static_cast<int>(pcVideoSettingsWords[2]))
@@ -158,7 +157,6 @@ void ClampGraphicsSettings()
         }
 }
 
-// PC006C1C00..006C1F02. Failed individual queries retain the current word.
 void LoadGraphicsSettings()
 {
     HKEY key;
@@ -194,7 +192,7 @@ void LoadGraphicsSettings()
     RegQueryValueExA(key, "g_TextureFiltering", 0, &type, reinterpret_cast<BYTE*>(&pcVideoSettingsWords[26]), &size);
     type = REG_DWORD; size = sizeof(DWORD);
     RegQueryValueExA(key, "g_RacingResolution", 0, &type, reinterpret_cast<BYTE*>(&pcVideoSettingsWords[27]), &size);
-    // The saved index is used for refresh-rate lookup before device setup.
+
     if (pcVideoSettingsWords[27] >= 6)
         pcVideoSettingsWords[27] = 0;
     type = REG_DWORD; size = sizeof(DWORD);
@@ -210,8 +208,6 @@ void LoadGraphicsSettings()
     RegCloseKey(key);
 }
 
-// PC006C1F10..006C2132. The original creation handle is intentionally not
-// closed before the second open.
 void SaveGraphicsSettings()
 {
     HKEY key;
@@ -246,7 +242,6 @@ void SaveGraphicsSettings()
     RegCloseKey(key);
 }
 
-// PC006D2100..006D24DD. Effect pointers are required, as in native code.
 void ConfigureMaximumGraphicsSettings()
 {
     const unsigned int vendor = graphicsAdapterIdentifier.VendorId;
@@ -256,12 +251,12 @@ void ConfigureMaximumGraphicsSettings()
     GraphicsEffect* rain = graphicsEffects[14];
     GraphicsEffect* glow = graphicsEffects[12];
     GraphicsEffect* screenFilter = graphicsEffects[13];
-    if (vendor == 0x8086u && device == 0x2572u)
+    if (vendor == GPU_VENDOR_INTEL && device == GPU_INTEL_865_G)
         graphicsCompatibilityFlag = 0;
-    pcMaximumVideoSettingsWords[2] = vendor == 0x102Bu ? 0u : 3u;
-    pcMaximumVideoSettingsWords[3] = vendor == 0x102Bu ? 0u : 1u;
+    pcMaximumVideoSettingsWords[2] = vendor == GPU_VENDOR_MATROX ? 0u : 3u;
+    pcMaximumVideoSettingsWords[3] = vendor == GPU_VENDOR_MATROX ? 0u : 1u;
     pcMaximumVideoSettingsWords[5] = 0;
-    if (!bone->Technique || (vendor == 0x10DEu && device >= 0x170u && device <= 0x182u))
+    if (!bone->Technique || (vendor == GPU_VENDOR_NVIDIA && device >= GPU_GEFORCE4_MX_460 && device <= GPU_GEFORCE4_MX_440_SEAGP_8X))
         pcMaximumVideoSettingsWords[8] = 0;
     else
         pcMaximumVideoSettingsWords[8] = filter->Technique != 0;
@@ -280,9 +275,9 @@ void ConfigureMaximumGraphicsSettings()
     pcMaximumVideoSettingsWords[25] = 1;
     pcMaximumVideoSettingsWords[26] = 0;
     pcMaximumVideoSettingsWords[24] = rain->Technique != 0;
-    if (graphicsCapabilities.TextureFilterCaps & 0x20000u)
+    if (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MIP_LINEAR_UINT)
         pcMaximumVideoSettingsWords[26] = 1;
-    if (graphicsCapabilities.TextureFilterCaps & 0x400u)
+    if (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MINIFICATION_ANISOTROPIC)
         ++pcMaximumVideoSettingsWords[26];
     pcMaximumVideoSettingsWords[4] = 2;
     pcMaximumVideoSettingsWords[13] = 1;
@@ -293,7 +288,7 @@ void ConfigureMaximumGraphicsSettings()
     pcMaximumVideoSettingsWords[10] = graphicsEffects[0]->UsesPixelShader == true;
     const DWORD textureCaps = graphicsCapabilities.TextureCaps;
     pcMaximumVideoSettingsWords[29] = 1;
-    if ((textureCaps & 2u) && !(textureCaps & 0x100u))
+    if ((textureCaps & 2u) && !(textureCaps & GRAPHICS_TEXTURE_CAPABILITY_CONDITIONAL_NON_POWER_OF_TWO))
     {
         pcMaximumVideoSettingsWords[20] = 0;
         pcMaximumVideoSettingsWords[16] = 0;
@@ -305,23 +300,23 @@ void ConfigureMaximumGraphicsSettings()
     }
     if (!textureCaps)
         pcMaximumVideoSettingsWords[5] = 0;
-    if (vendor == 0x1002u)
+    if (vendor == GPU_VENDOR_ATI)
     {
         if (IsWindows9x()) pcMaximumVideoSettingsWords[22] = 0;
-        if (device == 0x5834u) pcMaximumVideoSettingsWords[9] = 0;
+        if (device == GPU_RADEON_9100_IGP) pcMaximumVideoSettingsWords[9] = 0;
     }
-    else if (vendor == 0x18CAu)
+    else if (vendor == GPU_VENDOR_XGI)
         pcMaximumVideoSettingsWords[22] = 0;
-    else if (vendor == 0x10DEu)
+    else if (vendor == GPU_VENDOR_NVIDIA)
     {
-        if (IsKnownGraphicsCard(vendor, device) && RateGraphicsCard(0x10DEu, device) <= 2.0f)
+        if (IsKnownGraphicsCard(vendor, device) && RateGraphicsCard(GPU_VENDOR_NVIDIA, device) <= 2.0f)
             pcMaximumVideoSettingsWords[22] = 0;
     }
-    else if (vendor == 0x1039u || (vendor == 0x8086u && device == 0x2572u))
+    else if (vendor == GPU_VENDOR_SI_S || (vendor == GPU_VENDOR_INTEL && device == GPU_INTEL_865_G))
         pcMaximumVideoSettingsWords[9] = 0;
-    else if (vendor == 0x102Bu)
+    else if (vendor == GPU_VENDOR_MATROX)
         forceDiscardSwapEffect = 1;
-    else if (vendor == 0x5333u && device == 0x8E00u)
+    else if (vendor == GPU_VENDOR_S3 && device == GPU_S3_CHROME)
     {
         pcMaximumVideoSettingsWords[20] = 0;
         pcMaximumVideoSettingsWords[19] = 0;
@@ -352,7 +347,6 @@ void ConfigureMaximumGraphicsSettings()
         pcMaximumVideoSettingsWords[32] = selectedShadowLevel > 0 ? 2u : 0u;
 }
 
-// PC006C1990..006C1B53.
 void ApplyPerformanceGraphicsSettings()
 {
     int performance = hardwarePerformanceLevel;
@@ -427,39 +421,36 @@ void ApplyPerformanceGraphicsSettings()
     MEMORYSTATUSEX status;
     status.dwLength = sizeof(status);
     GlobalMemoryStatusEx(&status);
-    if (status.ullTotalPhys < 0x19000000ull)
+    if (status.ullTotalPhys < GRAPHICS_LOW_MEMORY_THRESHOLD_BYTES)
     {
         pcVideoSettingsWords[17] = 0;
         pcVideoSettingsWords[18] = 0;
     }
 }
 
-// PC006DF8F0..006DF9BA.
 void ApplyHardwareGraphicsDefaults()
 {
     if (!forceGraphicsDefaults)
         hardwarePerformanceLevel = static_cast<int>(static_cast<long long>(RateGraphicsSystem(&graphicsAdapterIdentifier)));
     else
         hardwarePerformanceLevel = 0;
-    if (graphicsAdapterIdentifier.VendorId == 0x10DEu)
+    if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_NVIDIA)
     {
         unsigned int device = graphicsAdapterIdentifier.DeviceId;
-        if ((device == 0x322u || device == 0x312u) && static_cast<float>(hardwarePerformanceLevel) > 3.0f)
+        if ((device == GPU_GEFORCE_FX_5200_ALTERNATE || device == GPU_GEFORCE_FX_5600) && static_cast<float>(hardwarePerformanceLevel) > 3.0f)
             hardwarePerformanceLevel = 3;
     }
-    else if (graphicsAdapterIdentifier.VendorId == 0x1039u && graphicsAdapterIdentifier.DeviceId == 0x6330u)
+    else if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_SI_S && graphicsAdapterIdentifier.DeviceId == GPU_SIS_MIRAGE)
         hardwarePerformanceLevel = 0;
     if (GetCpuMHzLow() < 1024 && IsWindows9x())
         lowPerformanceLegacyWindows = true;
     pcVideoSettingsWords[27] = 0;
     ApplyPerformanceGraphicsSettings();
-    if (graphicsAdapterIdentifier.VendorId == 0x1002u && IsWindows9x())
+    if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_ATI && IsWindows9x())
         pcVideoSettingsWords[22] = 0;
     ClampGraphicsSettings();
 }
 
-// PC006C2760..006C27C2. The second attempt changes the size in the same
-// zeroed extended buffer, matching the older148-byte API view.
 bool IsWindows9x()
 {
     OSVERSIONINFOEXA version;
@@ -474,8 +465,6 @@ bool IsWindows9x()
     return version.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS;
 }
 
-// PC006C27D0..006C286F. Native ECX is unused; the two stack arguments are
-// callee-cleaned. Invalid resolution indices leave both outputs unchanged.
 void __stdcall GetSelectedDisplayDimensions(int* width, int* height)
 {
     switch (pcVideoSettingsWords[27])

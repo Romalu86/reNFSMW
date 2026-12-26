@@ -5,7 +5,6 @@
 #include "WorldModel.hpp"
 #include "../ecstasy/eMath.hpp"
 
-// Original local class. Complete named storage; historical base ABI is pending.
 class SmackableRenderConn : public Sim::Connection,public bTNode<SmackableRenderConn>
 {
 public:
@@ -13,11 +12,11 @@ public:
     { return gFastMem.Alloc(static_cast<unsigned int>(size),0); }
     static void operator delete(void* memory,std::size_t size)
     { if(memory) gFastMem.Free(memory,static_cast<unsigned int>(size),0); }
-    static void* operator new(std::size_t,void*);
-    static void operator delete(void*,void*);
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*,const char*);
-    static void operator delete(void*,std::size_t,const char*);
+    static void* operator new(std::size_t size,void* ptr);
+    static void operator delete(void* memory,void* placementMemory);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* memory,const char* allocationName);
+    static void operator delete(void* memory,std::size_t size,const char* allocationName);
     SmackableRenderConn(const Sim::ConnectionData& data);
     virtual ~SmackableRenderConn();
     virtual void OnClose() { delete this; }
@@ -80,7 +79,7 @@ void SmackableRenderConn::UpdateAll(float dT)
         connection->Update(dT);
 }
 
-void SmackableRenderConn::Update(float)
+void SmackableRenderConn::Update(float dT)
 {
     const bMatrix4* world=mTarget.GetMatrix();
     if (!world) return;

@@ -1,3 +1,7 @@
+#include "../Identifiers/FrontEndFlags.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/FrontEnd.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include "../frontend/fenginterfaces/FEngInterface.hpp"
 #include "FEGroup.h"
 #include "FEPackageReader.h"
@@ -67,10 +71,10 @@ unsigned int FEngine::RecallLastPackageButton(unsigned int packageHash)
             return RecordedPackageButtons[i].ButtonGUID;
     return 0;
 }
-bool FEngine::RecordPackageMarker(const char* name)
+bool FEngine::RecordPackageMarker(const char* pPackageName)
 {
     if (CurrentPackageRecordIndex==16) return false;
-    FEngStrCpy(RecordedPackageNames[CurrentPackageRecordIndex++],name);
+    FEngStrCpy(RecordedPackageNames[CurrentPackageRecordIndex++],pPackageName);
     return true;
 }
 const char* FEngine::RecallPackageMarker()
@@ -83,102 +87,90 @@ void FEngine::ClearPackageMarkers()
     for (int i=0;i<16;++i) RecordedPackageNames[i][0]=0;
     CurrentPackageRecordIndex=0;
 }
-void FEngine::QueuePackageSwitch(const char* name,unsigned int controlMask)
+void FEngine::QueuePackageSwitch(const char* pPackageName,unsigned int controlMask)
 {
-    QueuePackageCommand(3,controlMask,name);
+    QueuePackageCommand(3,controlMask,pPackageName);
 }
 void FEngine::QueuePackagePop()
 {
     QueuePackageCommand(1,0,0);
 }
 
-// PC 005B07D0 | PS2 SetExecution__7FEngineb
-void FEngine::SetExecution(bool process)
-{ bExecuting=process; for(FEPackage* p=PackList.GetFirstPackage();p;p=p->GetNext()) p->SetExecute(bExecuting); }
+void FEngine::SetExecution(bool bProcessEverything)
+{ bExecuting=bProcessEverything; for(FEPackage* pPackage=PackList.GetFirstPackage();pPackage;pPackage=pPackage->GetNext()) pPackage->SetExecute(bExecuting); }
 
-// PC 005B07F0 | PS2 SetProcessInput__7FEngineP9FEPackageb
-void FEngine::SetProcessInput(FEPackage* package,bool process)
-{ if(package) package->SetInputEnabled(process); }
+void FEngine::SetProcessInput(FEPackage* package,bool bProcess)
+{ if(package) package->SetInputEnabled(bProcess); }
 
-// PC 005B0860 | PS2 GetFirstLibrary__C7FEngine
 FEPackage* FEngine::GetFirstLibrary() const
 { return static_cast<FEPackage*>(LibraryList.GetHead()); }
 
-// PC 005B0870 | PS2 FindLibraryPackage__C7FEngineUi
 #pragma optimize("y", off)
 FEPackage* FEngine::FindLibraryPackage(unsigned int NameHash) const
-{ for(FEPackage* p=GetFirstLibrary();p;p=p->GetNext()) if(FEHashUpper(p->GetFilename()+2)==NameHash) return p; return 0; }
+{ for(FEPackage* currentPackage=GetFirstLibrary();currentPackage;currentPackage=currentPackage->GetNext()) if(FEHashUpper(currentPackage->GetFilename()+2)==NameHash) return currentPackage; return 0; }
 #pragma optimize("", on)
 
-// PC 005B0BB0 | PS2 SendMessageToGame__7FEngineUiP8FEObjectP9FEPackageUi
-void FEngine::SendMessageToGame(unsigned int message,FEObject* from,FEPackage* package,unsigned int control)
-{ pInterface->NotificationMessage(message,from,control,reinterpret_cast<unsigned int>(package)); }
+void FEngine::SendMessageToGame(unsigned int MsgID,FEObject* pFrom,FEPackage* pFromPackage,unsigned int uControlMask)
+{ pInterface->NotificationMessage(MsgID,pFrom,uControlMask,reinterpret_cast<unsigned int>(pFromPackage)); }
 
-// PC 005B0BE0 | PS2 FindPackageWithControl__7FEngine
 FEPackage* FEngine::FindPackageWithControl()
-{ for(FEPackage* p=PackList.GetLastPackage();p;p=p->GetPrev()) if(p->GetControlMask()) return p; return 0; }
+{ for(FEPackage* package=PackList.GetLastPackage();package;package=package->GetPrev()) if(package->GetControlMask()) return package; return 0; }
 
-// PC 005B0C30 | PS2 GetNumPackagesBelowPriority__7FEngineUc
 int FEngine::GetNumPackagesBelowPriority(unsigned char priority)
 {
  int count=0;
- for(FEPackage* p=PackList.GetFirstPackage();p;p=p->GetNext()) if(p->GetPriority()<priority) ++count;
- for(FEPackageCommand* p=static_cast<FEPackageCommand*>(PackageCommands.GetHead());p;p=static_cast<FEPackageCommand*>(p->GetNext()))
+ for(FEPackage* package=PackList.GetFirstPackage();package;package=package->GetNext()) if(package->GetPriority()<priority) ++count;
+ for(FEPackageCommand* pNode=static_cast<FEPackageCommand*>(PackageCommands.GetHead());pNode;pNode=static_cast<FEPackageCommand*>(pNode->GetNext()))
  {
-  if(count==0&&(p->iCommand&3)) count=1;
-  else if(p->iCommand&2) ++count;
-  else if(p->iCommand&1) --count;
+  if(count==0&&(pNode->iCommand&3)) count=1;
+  else if(pNode->iCommand&2) ++count;
+  else if(pNode->iCommand&1) --count;
  }
  return count;
 }
 
-// PC 005B74C0 | PS2 AddToIdleList__7FEngineP9FEPackage
 void FEngine::AddToIdleList(FEPackage* pPack)
 { IdleList.InsertAfter(IdleList.GetTail(), pPack); }
 
-// PC 005B7580 | PS2 FindIdlePackage__C7FEnginePCc
 FEPackage* FEngine::FindIdlePackage(const char* pName) const
-{ return static_cast<FEPackage*>(IdleList.FindNode(pName)); }
+{
+    FENode* first = IdleList.GetHead();
+    return static_cast<FEPackage*>(IdleList.FindNode(pName, first));
+}
 
-// PC 005B75A0 | PS2 AddToLibraryList__7FEngineP9FEPackage
 void FEngine::AddToLibraryList(FEPackage* pPack)
 { LibraryList.InsertAfter(LibraryList.GetTail(), pPack); }
 
-// PC 005B7600 | PS2 RemoveFromLibraryList__7FEngineP9FEPackage
 void FEngine::RemoveFromLibraryList(FEPackage* pPack)
 { LibraryList.Unlink(pPack); }
 
-// PC 005B7740 | PS2 ForAllObjects__7FEngineR16FEObjectCallback
 bool FEngine::ForAllObjects(FEObjectCallback& Callback)
-{ for(FEPackage* p=PackList.GetFirstPackage();p;p=p->GetNext()) if(!p->ForAllObjects(Callback)) return false; return true; }
+{ for(FEPackage* pPack=PackList.GetFirstPackage();pPack;pPack=pPack->GetNext()) if(!pPack->ForAllObjects(Callback)) return false; return true; }
 
-// PC 005B7A70 | PS2 ProcessListBoxResponses__7FEngineP8FEObjectP9FEPackageUi
 bool FEngine::ProcessListBoxResponses(FEObject* object,FEPackage* package ,unsigned int message)
 {
  switch(message)
  {
- case 0xE10814A6: static_cast<FEListBox*>(object)->ScrollSelection(0,1); return true;
- case 0x030471AC: static_cast<FEListBox*>(object)->ScrollSelection(1,0); return true;
- case 0xE10C4AF9: static_cast<FEListBox*>(object)->ScrollSelection(-1,0); return true;
- case 0xFB814F13: static_cast<FEListBox*>(object)->ScrollSelection(0,-1); return true;
+ case FE_KEY_SCROLL_DOWN: static_cast<FEListBox*>(object)->ScrollSelection(0,1); return true;
+ case FE_KEY_SCROLL_RIGHT: static_cast<FEListBox*>(object)->ScrollSelection(1,0); return true;
+ case FE_KEY_SCROLL_LEFT: static_cast<FEListBox*>(object)->ScrollSelection(-1,0); return true;
+ case FE_KEY_SCROLL_UP: static_cast<FEListBox*>(object)->ScrollSelection(0,-1); return true;
  default: return false;
  }
 }
 
-// PC 005BBB90 | PS2 ProcessCodeListBoxResponses__7FEngineP8FEObjectP9FEPackageUi
 bool FEngine::ProcessCodeListBoxResponses(FEObject* object,FEPackage* package ,unsigned int message)
 {
  switch(message)
  {
- case 0xE10814A6: static_cast<FECodeListBox*>(object)->ScrollSelection(0,1); return true;
- case 0x030471AC: static_cast<FECodeListBox*>(object)->ScrollSelection(1,0); return true;
- case 0xE10C4AF9: static_cast<FECodeListBox*>(object)->ScrollSelection(-1,0); return true;
- case 0xFB814F13: static_cast<FECodeListBox*>(object)->ScrollSelection(0,-1); return true;
+ case FE_KEY_SCROLL_DOWN: static_cast<FECodeListBox*>(object)->ScrollSelection(0,1); return true;
+ case FE_KEY_SCROLL_RIGHT: static_cast<FECodeListBox*>(object)->ScrollSelection(1,0); return true;
+ case FE_KEY_SCROLL_LEFT: static_cast<FECodeListBox*>(object)->ScrollSelection(-1,0); return true;
+ case FE_KEY_SCROLL_UP: static_cast<FECodeListBox*>(object)->ScrollSelection(0,-1); return true;
  default: return false;
  }
 }
 
-// PC 005BB7E0 | PS2 UnloadLibraryPackage__7FEngineP9FEPackage
 void FEngine::UnloadLibraryPackage(FEPackage* pLibPack)
 {
  if(!pInterface->UnloadUnreferencedLibrary(pLibPack)) return;
@@ -188,21 +180,19 @@ void FEngine::UnloadLibraryPackage(FEPackage* pLibPack)
  if(remove&&pLibPack) delete pLibPack;
 }
 
-// PC 005B7780 | PS2 QueueMessage__7FEngineUiP8FEObjectP9FEPackageT2Ui
-void FEngine::QueueMessage(unsigned int message, FEObject* from, FEPackage* package, FEObject* target, unsigned int control)
+void FEngine::QueueMessage(unsigned int message, FEObject* pFrom, FEPackage* package, FEObject* pTo, unsigned int control)
 {
     FEMessageNode* node = new FEMessageNode;
     node->MsgID = message;
-    node->pMsgFrom = from;
+    node->pMsgFrom = pFrom;
     node->pFromPackage = package;
-    node->pMsgTarget = target;
+    node->pMsgTarget = pTo;
     node->ControlMask = control;
     if (bDebugMessages)
-        pInterface->DebugMessageQueued(message, from, package, target, control);
+        pInterface->DebugMessageQueued(message, pFrom, package, pTo, control);
     MsgQ.InsertAfter(MsgQ.GetTail(), node);
 }
 
-// PC 005B7880 | PS2 QueuePackageCommand__7FEngineiUiPCc
 void FEngine::QueuePackageCommand(int command, unsigned int ControlMask, const char* pPackageName)
 {
     FEPackage* package = FindPackageWithControl();
@@ -219,14 +209,13 @@ void FEngine::QueuePackageCommand(int command, unsigned int ControlMask, const c
     else
     {
         FEPackageCommand* previous = FindQueuedNodeWithControl();
-        node->uControlMask = ControlMask ? ControlMask : (previous ? previous->uControlMask : 0xFF);
+        node->uControlMask = ControlMask ? ControlMask : (previous ? previous->uControlMask : FE_MSG_ALL_PLAYERS);
     }
     node->iCommand = command;
     node->SetName(pPackageName);
     PackageCommands.AddTail(node);
 }
 
-// PC 005B79B0 | PS2 QueuePackageUserTransfer__7FEngineP9FEPackagebUi
 void FEngine::QueuePackageUserTransfer(FEPackage* pFrom, bool bToChild, unsigned int ControlMask)
 {
     std::printf("If you get this, come see Gary or Lolley!\n");
@@ -239,7 +228,6 @@ void FEngine::QueuePackageUserTransfer(FEPackage* pFrom, bool bToChild, unsigned
     PackageCommands.AddTail(node);
 }
 
-// PC 005BB720 | PS2 SetInitialState__7FEngine
 void FEngine::SetInitialState()
 {
     PackageInitStateCB callback;
@@ -250,7 +238,6 @@ void FEngine::SetInitialState()
         Mouse.Reset();
 }
 
-// PC 005BE6A0 | PS2 UnloadPackage__7FEngineP9FEPackage
 bool FEngine::UnloadPackage(FEPackage* package)
 {
     FEPackage* found = PackList.GetFirstPackage();
@@ -294,7 +281,6 @@ bool FEngine::UnloadPackage(FEPackage* package)
     return true;
 }
 
-// PC 005BEAA0 | PS2 ProcessObjectMessage__7FEngineP8FEObjectP9FEPackageUiUi
 void FEngine::ProcessObjectMessage(FEObject* pObj, FEPackage* pPack, unsigned int MsgID, unsigned int ControlMask)
 {
     if (pObj->Type == 4 && ProcessListBoxResponses(pObj, pPack, MsgID))
@@ -309,7 +295,6 @@ void FEngine::ProcessObjectMessage(FEObject* pObj, FEPackage* pPack, unsigned in
         ProcessResponses(pRespList, pObj, pPack, ControlMask);
 }
 
-// PC 005BEB10 | PS2 ProcessGlobalMessage__7FEngineP9FEPackageUiUi
 void FEngine::ProcessGlobalMessage(FEPackage* pPack, unsigned int MsgID, unsigned int ControlMask)
 {
     FEMessageResponse* response = pPack->GetFirstResponse();
@@ -320,7 +305,6 @@ void FEngine::ProcessGlobalMessage(FEPackage* pPack, unsigned int MsgID, unsigne
         ProcessResponses(pRespList, 0, pPack, ControlMask);
 }
 
-// PC 005C4D90 | PS2 LoadPackage__7FEnginePCvb
 #pragma optimize("s", on)
 #pragma auto_inline(off)
 FEPackage* FEngine::LoadPackage(const void* pPackageData, bool bLoadAsLibrary)
@@ -331,19 +315,16 @@ FEPackage* FEngine::LoadPackage(const void* pPackageData, bool bLoadAsLibrary)
 #pragma auto_inline(on)
 #pragma optimize("", on)
 
-// PC 005B0850 | PS2 GetFirstIdle__C7FEngine
 FEPackage* FEngine::GetFirstIdle() const
 {
     return static_cast<FEPackage*>(IdleList.GetHead());
 }
 
-// PC 005B7520 | PS2 RemoveFromIdleList__7FEngineP9FEPackage
 void FEngine::RemoveFromIdleList(FEPackage* pPack)
 {
     IdleList.Unlink(pPack);
 }
 
-// PC 005B7660 | PS2 FindLibraryPackage__C7FEnginePCc
 FEPackage* FEngine::FindLibraryPackage(const char* pFilename) const
 {
     if (pFilename[1] == ':')
@@ -351,30 +332,27 @@ FEPackage* FEngine::FindLibraryPackage(const char* pFilename) const
     return FindLibraryPackage(FEHashUpper(pFilename));
 }
 
-// PC 005B08D0 | PS2 FindLibraryPackage__C7FEngineP9FEPackage
 FEPackage* FEngine::FindLibraryPackage(FEPackage* pPack) const
 {
-    for (FEPackage* current = static_cast<FEPackage*>(LibraryList.GetHead()); current; current = current->GetNext())
-        if (current == pPack) return current;
+    for (FEPackage* fePackage = static_cast<FEPackage*>(LibraryList.GetHead()); fePackage; fePackage = fePackage->GetNext())
+        if (fePackage == pPack) return fePackage;
     return 0;
 }
 
-// PC 005B0B20 | PS2 ProcessMouseForPackage__7FEngineP9FEPackage
-void FEngine::ProcessMouseForPackage(FEPackage* package)
+void FEngine::ProcessMouseForPackage(FEPackage* pPackage)
 {
-    unsigned int control = package->GetControlMask();
-    if (!control || !(control & 1) || !package->IsInputEnabled())
+    unsigned int control = pPackage->GetControlMask();
+    if (!control || !(control & 1) || !pPackage->IsInputEnabled())
         return;
     float x = static_cast<float>(Mouse.GetXPos());
     float y = static_cast<float>(Mouse.GetYPos());
-    FEObjectMouseState* states = package->GetMouseObjectStates();
-    int count = package->GetNumMouseObjects();
+    FEObjectMouseState* states = pPackage->GetMouseObjectStates();
+    int count = pPackage->GetNumMouseObjects();
     for (int index = 0; index < count; ++index)
-        UpdateMouseState(package, &states[index], x, y);
+        UpdateMouseState(pPackage, &states[index], x, y);
 }
 
-// PC 005C53C0 | PS2 Update__7FEngineiUi
-void FEngine::Update(const int delta, unsigned int lock )
+void FEngine::Update(const int tDeltaTicks, unsigned int lock )
 {
     if (bDebugMessages)
         pInterface->DebugMessageBeginUpdate();
@@ -385,10 +363,10 @@ void FEngine::Update(const int delta, unsigned int lock )
         {
             FEMouseInfo info;
             pInterface->GetMouseInfo(info);
-            Mouse.Update(info, delta);
+            Mouse.Update(info, tDeltaTicks);
         }
         for (unsigned char index = 0; index < NumJoyPads; ++index)
-            pJoyPad[index].Update(pInterface->GetJoyPadMask(index), delta);
+            pJoyPad[index].Update(pInterface->GetJoyPadMask(index), tDeltaTicks);
         for (FEPackage* package = PackList.GetFirstPackage(); package; package = package->GetNext())
         {
             if (package->IsInputEnabled() && (!bErrorScreenMode || package->IsErrorScreen()))
@@ -411,13 +389,13 @@ void FEngine::Update(const int delta, unsigned int lock )
     }
     if (bExecuting)
     {
-        FEPackage::uHoldDirtyFlags = bRenderedRecently ? 0 : 0xFFFFFFFF;
+        FEPackage::uHoldDirtyFlags = bRenderedRecently ? 0 : FE_HOLD_ALL_DIRTY_FLAGS;
         FEPackage* package = PackList.GetFirstPackage();
         while (package)
         {
             FEPackage* next = package->GetNext();
             if (!bErrorScreenMode || package->IsErrorScreen())
-                package->Update(this, delta);
+                package->Update(this, tDeltaTicks);
             package = next;
         }
         ProcessMessageQueue();
@@ -430,12 +408,11 @@ void FEngine::Update(const int delta, unsigned int lock )
     else
         for (FEPackage* package = PackList.GetFirstPackage(); package; package = package->GetNext())
             if (!bErrorScreenMode || package->IsErrorScreen())
-                package->Update(this, delta);
+                package->Update(this, tDeltaTicks);
     if (bDebugMessages)
         pInterface->DebugMessageEndUpdate();
 }
 
-// PC 005B7690 | PS2 RenderObject__7FEngineP8FEObjectR9FEMatrix4Us
 void FEngine::RenderObject(FEObject* pObj, FEMatrix4& stView, unsigned short uContext)
 {
     FEObjData* data = pObj->GetObjData();
@@ -450,29 +427,28 @@ void FEngine::RenderObject(FEObject* pObj, FEMatrix4& stView, unsigned short uCo
         Sorter.AddObject(pObj, transformed.z);
 }
 
-// PC 005BB9C0 | PS2 RenderGroup__7FEngineP7FEGroupR9FEMatrix4T2Us
 void FEngine::RenderGroup(FEGroup* pGroup, FEMatrix4& stParent, FEMatrix4& stView, unsigned short uContext)
 {
     FEMatrix4 local;
-    FEMatrix4 combined;
-    FEMatrix4 combinedView;
-    FEVector3 offset;
+    FEMatrix4 stContext;
+    FEMatrix4 stContextView;
+    FEVector3 stOffset;
     FEVector3 pivot;
-    FEObjData* data = pGroup->GetObjData();
-    if (data->Col.a == 0)
+    FEObjData* pData = pGroup->GetObjData();
+    if (pData->Col.a == 0)
         return;
-    if (!bExecuting && (pGroup->Flags & 0x80000000u))
+    if (!bExecuting && (pGroup->Flags & FF_HIDE_IN_EDIT))
         return;
-    data->Rot.GetMatrix(&local);
-    pivot.x = data->Pivot.x * -1.0f;
-    pivot.y = data->Pivot.y * -1.0f;
-    pivot.z = data->Pivot.z * -1.0f;
-    FEMultMatrix(&offset, &local, &pivot);
-    local.m41 = (offset.x + data->Pos.x) + data->Pivot.x;
-    local.m42 = (data->Pos.y + data->Pivot.y) + offset.y;
-    local.m43 = (data->Pos.z + data->Pivot.z) + offset.z;
-    FEMultMatrix(&combined, &local, &stParent);
-    FEMultMatrix(&combinedView, &combined, &stView);
+    pData->Rot.GetMatrix(&local);
+    pivot.x = pData->Pivot.x * -1.0f;
+    pivot.y = pData->Pivot.y * -1.0f;
+    pivot.z = pData->Pivot.z * -1.0f;
+    FEMultMatrix(&stOffset, &local, &pivot);
+    local.m41 = (stOffset.x + pData->Pos.x) + pData->Pivot.x;
+    local.m42 = (pData->Pos.y + pData->Pivot.y) + stOffset.y;
+    local.m43 = (pData->Pos.z + pData->Pivot.z) + stOffset.z;
+    FEMultMatrix(&stContext, &local, &stParent);
+    FEMultMatrix(&stContextView, &stContext, &stView);
     ++uGroupContext;
     unsigned short localContext = uGroupContext;
     pGroup->RenderContext = uContext;
@@ -480,13 +456,12 @@ void FEngine::RenderGroup(FEGroup* pGroup, FEMatrix4& stParent, FEMatrix4& stVie
     for (FEObject* child = pGroup->GetFirstChild(); child; child = child->GetNext())
     {
         if (child->Type == FE_Group)
-            RenderGroup(static_cast<FEGroup*>(child), combined, stView, localContext);
+            RenderGroup(static_cast<FEGroup*>(child), stContext, stView, localContext);
         else
-            RenderObject(child, combinedView, localContext);
+            RenderObject(child, stContextView, localContext);
     }
 }
 
-// PC 005BE800 | PS2 Render__7FEngine
 void FEngine::Render()
 {
     FEMatrix4 view;
@@ -506,12 +481,12 @@ void FEngine::Render()
     {
         pInterface->BeginPackageRendering(package);
         Sorter.Zero();
-        for (FEObject* object = package->GetFirstObject(); object; object = object->GetNext())
+        for (FEObject* feObject = package->GetFirstObject(); feObject; feObject = feObject->GetNext())
         {
-            if (object->Type == FE_Group)
-                RenderGroup(static_cast<FEGroup*>(object), parent, view, 0);
+            if (feObject->Type == FE_Group)
+                RenderGroup(static_cast<FEGroup*>(feObject), parent, view, 0);
             else
-                RenderObject(object, view, 0);
+                RenderObject(feObject, view, 0);
         }
         Sorter.SortObjects();
         pInterface->RenderObjectList(reinterpret_cast<FEObjectListEntry*>(Sorter.GetListPtr()), Sorter.GetNumObjects());
@@ -520,51 +495,49 @@ void FEngine::Render()
     bRenderedRecently = bExecuting;
 }
 
-void FEngGetCenter(FEObject*, float&, float&);
+void FEngGetCenter(FEObject* object, float& x, float& y);
 
-// PC 005B0940 | PS2 UpdateMouseState__7FEngineP9FEPackageP18FEObjectMouseStateff
 void FEngine::UpdateMouseState(FEPackage* pkg, FEObjectMouseState* state, float mx, float my)
 {
-    FEObject* object = state->pObject;
-    if (object && (object->Flags & 0x14000000u) == 0x14000000u)
+    FEObject* feObject = state->pObject;
+    if (feObject && (feObject->Flags & FE_IGNORED_BUTTON_FLAGS) == FE_IGNORED_BUTTON_FLAGS)
         return;
     float objectX, objectY;
-    FEngGetCenter(object, objectX, objectY);
+    FEngGetCenter(feObject, objectX, objectY);
     bool over = pInterface->DoesPointTouchObject(mx - (state->Offset.h - objectX),
-                                                my - (state->Offset.v - objectY), object);
+                                                my - (state->Offset.v - objectY), feObject);
     bool left = Mouse.IsDown(1);
     bool right = Mouse.IsDown(2);
     bool wasOver = state->GetBit(1);
     bool wasLeft = state->GetBit(2);
     bool wasRight = state->GetBit(4);
     if (over)
-        cFEng::Get()->QueuePackageMessage(wasOver ? 0xB30D0683u : 0x13F4BD45u, pkg->GetName(), object);
+        cFEng::Get()->QueuePackageMessage(wasOver ? FE_MSG_MOUSE_OVER : FE_MSG_MOUSE_ENTER, pkg->GetName(), feObject);
     else if (wasOver)
-        cFEng::Get()->QueuePackageMessage(0xB30793C1u, pkg->GetName(), object);
+        cFEng::Get()->QueuePackageMessage(FE_MSG_MOUSE_EXIT, pkg->GetName(), feObject);
     if (left)
     {
         if (wasLeft)
-            cFEng::Get()->QueuePackageMessage(0x1E646B2Eu, pkg->GetName(), object);
+            cFEng::Get()->QueuePackageMessage(FE_MSG_MOUSE_LEFT_HELD, pkg->GetName(), feObject);
         else if (over)
-            cFEng::Get()->QueuePackageMessage(0xF459B307u, pkg->GetName(), object);
+            cFEng::Get()->QueuePackageMessage(FE_MSG_MOUSE_LEFT_DOWN, pkg->GetName(), feObject);
     }
     else if (wasLeft && over)
-        cFEng::Get()->QueuePackageMessage(0x7EABCA56u, pkg->GetName(), object);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_HANDLE_MOUSE_OBJECT, pkg->GetName(), feObject);
     if (right)
     {
         if (wasRight)
-            cFEng::Get()->QueuePackageMessage(0x0DA2F4E1u, pkg->GetName(), object);
+            cFEng::Get()->QueuePackageMessage(FE_MSG_MOUSE_RIGHT_HELD, pkg->GetName(), feObject);
         else if (over)
-            cFEng::Get()->QueuePackageMessage(0xCE59C3DAu, pkg->GetName(), object);
+            cFEng::Get()->QueuePackageMessage(FE_MSG_MOUSE_RIGHT_DOWN, pkg->GetName(), feObject);
     }
     else if (wasRight && over)
-        cFEng::Get()->QueuePackageMessage(0x98ADF589u, pkg->GetName(), object);
+        cFEng::Get()->QueuePackageMessage(FE_MSG_MOUSE_RIGHT_UP, pkg->GetName(), feObject);
     state->SetBit(1, over);
     state->SetBit(2, left);
     state->SetBit(4, right);
 }
 
-// PC 005C4DF0 | PS2 PushPackage__7FEnginePCcUcUi
 FEPackage* FEngine::PushPackage(const char* pPackageName, const unsigned char Level, const unsigned int ControlMask)
 {
     FEPackage *pPack = FindIdlePackage(pPackageName);
@@ -610,7 +583,6 @@ FEPackage* FEngine::PushPackage(const char* pPackageName, const unsigned char Le
     return pPack;
 }
 
-// PC 005C1460 | PS2 ProcessMessageQueue__7FEngine
 void FEngine::ProcessMessageQueue()
 {
     FEMessageNode *pNode = static_cast<FEMessageNode *>(MsgQ.RemHead());
@@ -638,20 +610,20 @@ void FEngine::ProcessMessageQueue()
                 }
                 break;
             }
-            case 0xFFFFFFFF:
+            case DIALOG_MESSAGE_NOTHING_NATIVE:
                 pInterface->NotificationMessage(pNode->MsgID, pNode->pMsgFrom, pNode->ControlMask, reinterpret_cast<unsigned int>(pNode->pFromPackage));
                 break;
-            case 0xFFFFFFFE:
+            case FE_TARGET_ALL_PACKAGES:
                 pPack = PackList.GetFirstPackage();
                 while (pPack != 0) {
                     ProcessGlobalMessage(pPack, pNode->MsgID, pNode->ControlMask);
                     pPack = pPack->GetNext();
                 }
                 break;
-            case 0xFFFFFFFD:
+            case FE_TARGET_CURRENT_PACKAGE:
                 ProcessGlobalMessage(pNode->pFromPackage, pNode->MsgID, pNode->ControlMask);
                 break;
-            case 0xFFFFFFFC: {
+            case FE_TARGET_CURRENT_AND_OBJECTS_NATIVE: {
                 pPack = PackList.GetFirstPackage();
                 while ((pPack != 0) && pPack != pNode->pFromPackage) {
                     pPack = pPack->GetNext();
@@ -671,15 +643,15 @@ void FEngine::ProcessMessageQueue()
                 }
                 break;
             }
-            case 0xFFFFFFFB:
+            case FE_TARGET_AUDIO:
                 pInterface->NotifySoundMessage(pNode->MsgID, pNode->pMsgFrom, pNode->ControlMask, reinterpret_cast<unsigned int>(pNode->pFromPackage));
                 break;
-            case 0xFFFFFFFA: {
+            case FE_TARGET_INPUT: {
                 switch (pNode->MsgID) {
-                    case 0x5D4CE32Du:
+                    case FE_MSG_SUSPEND_INPUT:
                         SetProcessInput(pNode->pFromPackage, false);
                         break;
-                    case 0x59BED120u:
+                    case FE_MSG_RESUME_INPUT:
                         SetProcessInput(pNode->pFromPackage, true);
                         break;
                 }
@@ -694,7 +666,6 @@ void FEngine::ProcessMessageQueue()
     }
 }
 
-// PC 005BBC00 | PS2 ProcessResponses__7FEngineP17FEMessageResponseP8FEObjectP9FEPackageUi
 void FEngine::ProcessResponses(FEMessageResponse* pRespList, FEObject* pObj, FEPackage* pPack, unsigned int ControlMask)
 {
     unsigned int i = 0;
@@ -714,17 +685,17 @@ void FEngine::ProcessResponses(FEMessageResponse* pRespList, FEObject* pObj, FEP
                 break;
             case MR_PostMessageToFEng: {
                 FEObject *pTo = reinterpret_cast<FEObject *>(pResp->ResponseTarget);
-                if (reinterpret_cast<unsigned int>(pTo) != 0xFFFFFFFC && reinterpret_cast<unsigned int>(pTo) != 0xFFFFFFFF) {
+                if (reinterpret_cast<unsigned int>(pTo) != FE_TARGET_CURRENT_AND_OBJECTS_NATIVE && reinterpret_cast<unsigned int>(pTo) != DIALOG_MESSAGE_NOTHING_NATIVE) {
                     pTo = pPack->FindObjectByGUID(pResp->ResponseTarget);
                 }
                 QueueMessage(pResp->ResponseParam, pObj, pPack, pTo, ControlMask);
                 break;
             }
             case MR_PostMessageToGame:
-                QueueMessage(pResp->ResponseParam, pObj, pPack, reinterpret_cast<FEObject *>(0xFFFFFFFF), ControlMask);
+                QueueMessage(pResp->ResponseParam, pObj, pPack, reinterpret_cast<FEObject *>(DIALOG_MESSAGE_NOTHING_NATIVE), ControlMask);
                 break;
             case MR_PostMessageToSound:
-                QueueMessage(pResp->ResponseParam, pObj, pPack, reinterpret_cast<FEObject *>(0xFFFFFFFB), ControlMask);
+                QueueMessage(pResp->ResponseParam, pObj, pPack, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), ControlMask);
                 break;
             case MR_SetActiveButton: {
                 FEObject *pButton;
@@ -770,13 +741,13 @@ void FEngine::ProcessResponses(FEMessageResponse* pRespList, FEObject* pObj, FEP
                 QueuePackageUserTransfer(pPack, true, ControlMask);
                 break;
             case MR_PassControlToChildGlobal:
-                QueuePackageUserTransfer(pPack, true, 0xFF);
+                QueuePackageUserTransfer(pPack, true, FE_MSG_ALL_PLAYERS);
                 break;
             case MR_PassControlToParentCurrent:
                 QueuePackageUserTransfer(pPack, false, ControlMask);
                 break;
             case MR_PassControlToParentGlobal:
-                QueuePackageUserTransfer(pPack, false, 0xFF);
+                QueuePackageUserTransfer(pPack, false, FE_MSG_ALL_PLAYERS);
                 break;
             case MR_SwitchToPackage:
                 QueuePackageSwitch(reinterpret_cast<const char *>(pResp->ResponseParam), pPack->GetControlMask());
@@ -830,7 +801,6 @@ void FEngine::ProcessResponses(FEMessageResponse* pRespList, FEObject* pObj, FEP
     }
 }
 
-// PC 005C4F60 | PS2 ProcessPackageCommands__7FEngine
 void FEngine::ProcessPackageCommands()
 {
     FEPackageCommand *pNode;
@@ -889,7 +859,7 @@ void FEngine::ProcessPackageCommands()
                 unsigned int PassedMask = pNode->pPackage->GetControlMask() & pNode->uControlMask;
                 pNode->pPackage->SetControlMask(pNode->pPackage->GetControlMask() & ~PassedMask);
                 pParent->SetControlMask(pParent->GetControlMask() | PassedMask);
-                QueueMessage(0x334c5493, 0, pParent, reinterpret_cast<FEObject *>(0xFFFFFFFC), pNode->uControlMask);
+                QueueMessage(FE_MSG_RETURN_CONTROL_TO_PARENT, 0, pParent, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_AND_OBJECTS_NATIVE), pNode->uControlMask);
             }
         }
 
@@ -907,7 +877,7 @@ void FEngine::ProcessPackageCommands()
                 unsigned int PassedMask = pNode->pPackage->GetControlMask() & pNode->uControlMask;
                 pNode->pPackage->SetControlMask(pNode->pPackage->GetControlMask() & ~PassedMask);
                 pChild->SetControlMask(pChild->GetControlMask() | PassedMask);
-                QueueMessage(0x334c5493, 0, pChild, reinterpret_cast<FEObject *>(0xFFFFFFFCu), pNode->uControlMask);
+                QueueMessage(FE_MSG_RETURN_CONTROL_TO_PARENT, 0, pChild, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_AND_OBJECTS), pNode->uControlMask);
             }
         }
 
@@ -927,16 +897,15 @@ static PadDirImpulse ImpulseDir[8] = {
     {3, 255, 2}
 };
 static unsigned int PadButtonHash[19] = {
-    0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x406415E3u, 0x911AB364u, 0xB5AF2461u, 0x5073EF13u, 0xD9FEEC59u, 0xC519BFBFu, 0xC519BFC0u, 0xC519BFC1u, 0xC519BFC2u, 0xC519BFC3u, 0xC519BFC4u, 0xC519BFC5u, 0xC519BFC6u, 0xC519BFC7u, 0xC519BFC8u
+    FE_PAD_NO_BUTTON_MESSAGE, FE_PAD_NO_BUTTON_MESSAGE, FE_PAD_NO_BUTTON_MESSAGE, FE_PAD_NO_BUTTON_MESSAGE, FE_MSG_PAD_ACCEPT, FE_KEY_PAD_BACK, FE_MSG_PAD_START, FE_KEY_PAD_LTRIGGER, FE_KEY_PAD_RTRIGGER, FE_MSG_PAD_BUTTON0, FE_MSG_PAD_BUTTON1, FE_MSG_PAD_BUTTON2, FE_MSG_PAD_BUTTON3, FE_MSG_PAD_BUTTON4, FE_MSG_PAD_BUTTON5, FE_MSG_PAD_BUTTON6, FE_MSG_PAD_BUTTON7, FE_MSG_PAD_BUTTON8, FE_MSG_PAD_BUTTON9
 };
 static unsigned int PadButtonHeldHash[2] = {
-    0x447315AFu, 0x20AD4EB5u
+    FE_MSG_PAD_LEFT_TRIGGER_HELD, FE_MSG_PAD_RIGHT_TRIGGER_HELD
 };
 static unsigned int PadReleasedHash[19] = {
-    0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0xC12E9E27u, 0xC2F8FCC8u, 0xEBFCDA65u, 0x091DCD57u, 0x7A39195Du, 0xD4671F83u, 0xD871B0A4u, 0xDC7C41C5u, 0xE086D2E6u, 0xE4916407u, 0xE89BF528u, 0xECA68649u, 0xF0B1176Au, 0xF4BBA88Bu, 0xF8C639ACu
+    FE_PAD_NO_BUTTON_MESSAGE, FE_PAD_NO_BUTTON_MESSAGE, FE_PAD_NO_BUTTON_MESSAGE, FE_PAD_NO_BUTTON_MESSAGE, FE_MSG_PAD_ACCEPT_RELEASED, FE_MSG_PAD_BACK_RELEASED, FE_MSG_PAD_START_RELEASED, FE_MSG_PAD_LEFT_TRIGGER_RELEASED, FE_MSG_PAD_RIGHT_TRIGGER_RELEASED, FE_MSG_PAD_BUTTON0_RELEASED, FE_MSG_PAD_BUTTON1_RELEASED, FE_MSG_PAD_BUTTON2_RELEASED, FE_MSG_PAD_BUTTON3_RELEASED, FE_MSG_PAD_BUTTON4_RELEASED, FE_MSG_PAD_BUTTON5_RELEASED, FE_MSG_PAD_BUTTON6_RELEASED, FE_MSG_PAD_BUTTON7_RELEASED, FE_MSG_PAD_BUTTON8_RELEASED, FE_MSG_PAD_BUTTON9_RELEASED
 };
 
-// PC 005C20A0 | PS2 ProcessPadsForPackage__7FEngineP9FEPackage
 void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
 {
     unsigned int Pressed;
@@ -1004,17 +973,17 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
         if (i == 4 && pPackage->StartEqualsAccept()) {
             for (unsigned char controllerIndex = 0; controllerIndex < NumJoyPads; controllerIndex++) {
                 if ((JoyMask & (1 << controllerIndex)) != 0) {
-                    if (pJoyPad[controllerIndex].WasPressed(0x40)) {
+                    if (pJoyPad[controllerIndex].WasPressed(FE_PAD_START)) {
                         Pressed = Pressed | Mask;
                         FromPadPressed[i] = FromPadPressed[i] | static_cast<unsigned char>(1 << controllerIndex);
                     }
-                    if (pJoyPad[controllerIndex].WasReleased(0x40)) {
+                    if (pJoyPad[controllerIndex].WasReleased(FE_PAD_START)) {
                         Released = Released | Mask;
                         FromPadReleased[i] = FromPadReleased[i] | static_cast<unsigned char>(1 << controllerIndex);
                     }
-                    if (pJoyPad[controllerIndex].WasHeld(0x40)) {
+                    if (pJoyPad[controllerIndex].WasHeld(FE_PAD_START)) {
                         Held = Held | Mask;
-                        HeldFor[i] = HeldFor[i] > pJoyPad[controllerIndex].HeldFor(0x40) ? HeldFor[i] : pJoyPad[controllerIndex].HeldFor(0x40);
+                        HeldFor[i] = HeldFor[i] > pJoyPad[controllerIndex].HeldFor(FE_PAD_START) ? HeldFor[i] : pJoyPad[controllerIndex].HeldFor(FE_PAD_START);
                         FromPadHeld[i] = FromPadHeld[i] | static_cast<unsigned char>(1 << controllerIndex);
                     }
                 }
@@ -1040,15 +1009,15 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
             goto default_press;
 
         accept_handler:
-            if ((Pressed & 0x10) == 0)
+            if ((Pressed & FE_PAD_ACCEPT) == 0)
                 goto check_released;
             HeldButtons[4] = pCurButton;
-            if ((pCurButton != 0) && pCurButton->FindResponse(0x0C407210u) != 0) {
-                QueueMessage(0x0C407210u, 0, pPackage, pPackage->GetCurrentButton(), FromPadPressed[4]);
-                QueueMessage(0x0C407210u, pPackage->GetCurrentButton(), pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), FromPadPressed[4]);
-            } else if (pPackage->FindResponse(0x406415E3u) != 0) {
-                QueueMessage(0x406415E3u, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFD), FromPadPressed[4]);
-                QueueMessage(0x406415E3u, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), FromPadPressed[4]);
+            if ((pCurButton != 0) && pCurButton->FindResponse(FE_KEY_BUTTON_PRESSED) != 0) {
+                QueueMessage(FE_KEY_BUTTON_PRESSED, 0, pPackage, pPackage->GetCurrentButton(), FromPadPressed[4]);
+                QueueMessage(FE_KEY_BUTTON_PRESSED, pPackage->GetCurrentButton(), pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), FromPadPressed[4]);
+            } else if (pPackage->FindResponse(FE_MSG_PAD_ACCEPT) != 0) {
+                QueueMessage(FE_MSG_PAD_ACCEPT, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_PACKAGE), FromPadPressed[4]);
+                QueueMessage(FE_MSG_PAD_ACCEPT, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), FromPadPressed[4]);
             }
             goto check_released;
 
@@ -1058,10 +1027,10 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
                 unsigned int MsgID = PadButtonHeldHash[i - 7];
                 if ((pCurButton != 0) && pCurButton->FindResponse(MsgID) != 0) {
                     QueueMessage(MsgID, 0, pPackage, pCurButton, PadMask);
-                    QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+                    QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
                 } else if (pPackage->FindResponse(MsgID) != 0) {
-                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFD), PadMask);
-                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_PACKAGE), PadMask);
+                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
                 }
             }
 
@@ -1072,10 +1041,10 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
                 unsigned int MsgID = PadButtonHash[i];
                 if ((pCurButton != 0) && pCurButton->FindResponse(MsgID) != 0) {
                     QueueMessage(MsgID, 0, pPackage, pCurButton, PadMask);
-                    QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+                    QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
                 } else if (pPackage->FindResponse(MsgID) != 0) {
-                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFD), PadMask);
-                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_PACKAGE), PadMask);
+                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
                 }
             }
 
@@ -1086,17 +1055,17 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
                 if (HeldButtons[i] == pCurButton && pCurButton != 0) {
                     HeldButtons[i] = 0;
                     if (i == 4) {
-                        MsgID = 0x936A6A7Fu;
+                        MsgID = FE_KEY_BUTTON_RELEASED;
                     }
                     if (pCurButton->FindResponse(MsgID) != 0) {
                         QueueMessage(MsgID, 0, pPackage, pCurButton, PadMask);
-                        QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+                        QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
                     }
                 }
                 PadMask = FromPadReleased[i];
                 if (pPackage->FindResponse(MsgID) != 0) {
-                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFD), PadMask);
-                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_PACKAGE), PadMask);
+                    QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
                 }
             }
 
@@ -1107,7 +1076,6 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
         i = i + 1;
     }
 
-    // Direction pad processing
     JoyMask = pPackage->GetControlMask();
     Pressed = 0;
     i = 0;
@@ -1146,7 +1114,7 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
             }
 
             pCurButton = pPackage->GetCurrentButton();
-            if (ImpulseDir[i].Index2 != 0xFF) {
+            if (ImpulseDir[i].Index2 != FE_PAD_NO_SECOND_DIRECTION) {
                 Result = HeldFor[ImpulseDir[i].Index2];
                 if (HeldFor[ImpulseDir[i].Index1] < HeldFor[ImpulseDir[i].Index2]) {
                     Result = HeldFor[ImpulseDir[i].Index1];
@@ -1162,7 +1130,7 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
 
             Compare = 320u;
             if ((FastRep & (1 << i)) != 0) {
-                Compare = 0x78;
+                Compare = FE_PAD_FAST_REPEAT_INTERVAL;
             }
             if (Compare <= Result) {
                 break;
@@ -1184,7 +1152,7 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
             FastRepCache = FastRepCache | (1 << i);
         }
         HoldDecrement[ImpulseDir[i].Index1] = Compare;
-        if (ImpulseDir[i].Index2 != 0xFF) {
+        if (ImpulseDir[i].Index2 != FE_PAD_NO_SECOND_DIRECTION) {
             HoldDecrement[ImpulseDir[i].Index2] = Compare;
             HeldFor[ImpulseDir[i].Index1] = 0;
             HeldFor[ImpulseDir[i].Index2] = 0;
@@ -1203,18 +1171,18 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
             FEMessageResponse *pResponse = pCurButton->FindResponse(MsgID);
             if (pResponse) {
                 QueueMessage(MsgID, 0, pPackage, pCurButton, PadMask);
-                if ((pCurButton->Flags & 0x00080000u) == 0) {
-                    if (pResponse->FindResponse(0x104) == static_cast<unsigned int>(-1)) {
+                if ((pCurButton->Flags & FF_DONT_NAVIGATE) == 0) {
+                    if (pResponse->FindResponse(FE_RESPONSE_PACKAGE_RESPONSE) == static_cast<unsigned int>(-1)) {
                         pNewButton = pPackage->GetButtonMap()->GetButtonFrom(pCurButton, ImpulseDir[i].Dir, pInterface, WrapMode);
                     }
                 }
             } else {
-                if ((pCurButton->Flags & 0x00080000u) == 0) {
+                if ((pCurButton->Flags & FF_DONT_NAVIGATE) == 0) {
                     pNewButton = pPackage->GetButtonMap()->GetButtonFrom(pCurButton, ImpulseDir[i].Dir, pInterface, WrapMode);
                 }
-                QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFD), PadMask);
+                QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_PACKAGE), PadMask);
             }
-            QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+            QueueMessage(MsgID, pCurButton, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
             if (pNewButton != 0) {
                 for (unsigned int j = 4; j < 19; j++) {
                     if (HeldButtons[j] != 0 && pCurButton != 0) {
@@ -1224,11 +1192,11 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
                         controllerMask = FromPadReleased[j];
                         controllerMessage = PadReleasedHash[j];
                         if (j == 4) {
-                            controllerMessage = 0x936A6A7Fu;
+                            controllerMessage = FE_KEY_BUTTON_RELEASED;
                         }
                         if (pCurButton->FindResponse(controllerMessage) != 0) {
                             QueueMessage(controllerMessage, 0, pPackage, pCurButton, controllerMask);
-                            QueueMessage(controllerMessage, pCurButton, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), controllerMask);
+                            QueueMessage(controllerMessage, pCurButton, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), controllerMask);
                         }
                     }
                 }
@@ -1237,8 +1205,8 @@ void FEngine::ProcessPadsForPackage(FEPackage* pPackage)
         } else {
             unsigned int MsgID = FEDirection_Message[ImpulseDir[i].Dir];
             if (pPackage->FindResponse(MsgID) != 0) {
-                QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFD), PadMask);
-                QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(0xFFFFFFFB), PadMask);
+                QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_CURRENT_PACKAGE), PadMask);
+                QueueMessage(MsgID, 0, pPackage, reinterpret_cast<FEObject *>(FE_TARGET_AUDIO), PadMask);
             }
         }
     }

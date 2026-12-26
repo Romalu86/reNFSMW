@@ -1,0 +1,38 @@
+#pragma once
+
+#define FENG_MALLOC_RESERVE_BYTES             0x40
+
+#define FE_COLOR_OPAQUE_ALPHA                 0xFF000000u
+#define FE_COLOR_OPAQUE_WHITE                 0xffffffff
+#define FE_COLOR_RGB_MASK                     0x00FFFFFFu
+#define FE_CURSOR_COLOR_CHANNEL               0x80
+#define FE_EUROPEAN_FONT_RESOURCE_BYTES       0x4000
+#define FE_EUROPEAN_TEXT_FONT_BYTES           0x10000
+#define FE_LARGE_FONT_BYTES                   0x80000
+#define FE_MAP_DEFAULT_ICON_COLOR             0xFFFFFFFFu
+#define FE_MAP_PLAYER_CAR_COLOR               0xFFABDA4Du
+#define FE_MAP_ROADBLOCK_COLOR                0xFFFFED00u
+#define FE_ONLINE_CHAT_MAX_TEXT_LENGTH        0x74
+#define FE_OPTIONS_WHITE_FADE_COLOR           0x00FFFFFFu
+#define FE_OPTIONS_WHITE_IDLE_COLOR           0xFFFFFFFFu
+#define FE_PRIMARY_REPLACEMENT_FONT_BYTES     0x100000
+#define FE_SIGN_EXTENDED_BYTE_MIN             0xFF80
+#define FE_SMALL_FONT_BYTES                   0x40000
+
+#define FONT_FIRST_GLYPH_CODE                 0x20
+
+#define LANGUAGE_POOL_BASE_BYTES              0x37FC8
+#define LANGUAGE_POOL_FILE_RESERVE_BYTES      0x80
+
+#define MEMCARD_FIRST_OPTION_OFFSET           0x338
+#define MEMCARD_FOURTH_OPTION_OFFSET          0x3CE
+#define MEMCARD_SECOND_OPTION_OFFSET          0x36A
+#define MEMCARD_THIRD_OPTION_OFFSET           0x39C
+
+#define RCMP_PLAYER_DEFAULT_ALIGNMENT         0x80
+
+#define WEB_OFFER_START_OFFER_OFFSET          0x2C
+
+#define WIDE_CHAR_HISTOGRAM_BASE              0x80
+#define WIDE_CHAR_HISTOGRAM_PAGE_SIZE         0x80
+#define WIDE_CHAR_HISTOGRAM_SINGLE_BYTE_LIMIT 0x100

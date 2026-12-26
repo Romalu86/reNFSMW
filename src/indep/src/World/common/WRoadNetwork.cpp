@@ -1,3 +1,5 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Resources.hpp"
 #define WROADNETWORK_NATIVE_SCALE_STORAGE
 #include "../../world/WRoadNetwork.h"
 #undef WROADNETWORK_NATIVE_SCALE_STORAGE
@@ -19,15 +21,13 @@
 #include "../../../bware/inc/bMath.hpp"
 #include "../../../bware/inc/bware.hpp"
 #include <cmath>
-
 namespace VehicleClass { extern const UCrc32 TRACTOR,TRAILER; }
-extern "C" float rsqrt(float);
-const WRoadSegment* GetAttachedDirectionalSegment(const WRoadNode*,short);
+extern "C" float rsqrt(float x);
+const WRoadSegment* GetAttachedDirectionalSegment(const WRoadNode* node,short segInd);
 
-// Original SEGMENT_SET debug type: set<short int, _type_set>.
 struct _type_set;
 
-// Same original CPP-local declaration as WPathFinder.cpp; native84-byte object.
+
 class AStarSearch;
 class PathFinder : public Sim::Activity
 {
@@ -35,14 +35,14 @@ public:
     PathFinder();
     static Sim::IActivity* Construct(Sim::Param params);
     virtual ~PathFinder();
-    virtual bool OnTask(HSIMTASK,float);
+    virtual bool OnTask(HSIMTASK htask,float elapsed_seconds);
     static PathFinder* Get();
-    static void Set(PathFinder*);
-    void Cancel(WRoadNav*);
-    void Service(float);
+    static void Set(PathFinder* instance);
+    void Cancel(WRoadNav* road_nav);
+    void Service(float time_limit_ms);
     void ServiceAll();
-    AStarSearch* Pending(WRoadNav*);
-    AStarSearch* Submit(WRoadNav*,const UMath::Vector3*,const UMath::Vector3*,const char*);
+    AStarSearch* Pending(WRoadNav* road_nav);
+    AStarSearch* Submit(WRoadNav* road_nav,const UMath::Vector3* goal_position,const UMath::Vector3* goal_direction,const char* shortcut_allowed);
 private:
     HSIMTASK mSimTask;
     friend class WRoadNav;
@@ -115,14 +115,14 @@ unsigned int WRoadNetwork::nIntersectionMemoryUsage;
 #pragma bss_seg(push, ".bss$7AM")
 unsigned int WRoadNetwork::nTotalMemoryUsage;
 #pragma bss_seg(pop)
-// Native storage 009B3A14 is zero-filled before the CRT initializer.
+
 #pragma bss_seg(push, ".bss$RN2")
 float roadSegmentLengthUnit;
 #pragma bss_seg(pop)
 
-// Native CRT entries 008EB064 and 008EB074 point to the two independent
-// 11-byte initializers at 0088D520 and 0088D560. These are ordinary C++
-// assignments and ordinary linker relocations, not embedded machine code.
+
+
+
 extern "C" void __cdecl WRoadNetwork_InitializeScaleDown()
 {
     kFloatScaleDown = 100.0f / 8191.0f;
@@ -131,7 +131,7 @@ extern "C" void __cdecl WRoadNetwork_InitializeLengthUnit()
 {
     roadSegmentLengthUnit = 1000.0f / 65535.0f;
 }
-// Separate real pointer contributions allow the native nonadjacent CRT slots.
+
 #pragma section(".CRT$XCW", read, write)
 extern "C" __declspec(allocate(".CRT$XCW"))
 void (__cdecl * const WRoadNetwork_CRTScaleDown)() = WRoadNetwork_InitializeScaleDown;
@@ -322,12 +322,12 @@ void WRoadNav::ChangeDragLanes(int left_right)
         ISimable* simable=pAIVehicle->GetSimable();
         if(simable)
         {
-            const IRigidBody* car=simable->GetRigidBody();
-            if(car)
+            const IRigidBody* rigidBody=simable->GetRigidBody();
+            if(rigidBody)
             {
                 WRoadNav temp_nav;
                 temp_nav.SetRaceFilter(true);
-                temp_nav.InitAtPoint(car->GetPosition(),fForwardVector,false,1.0f);
+                temp_nav.InitAtPoint(rigidBody->GetPosition(),fForwardVector,false,1.0f);
                 if(temp_nav.IsValid()) current_offset=temp_nav.GetLaneOffset();
             }
         }
@@ -1298,7 +1298,7 @@ short WRoadNav::GetNextOffset(const UMath::Vector3& to,float& nextLaneOffset,
 
 void WRoadNav::SetControlPos(const WRoadSegment& segment,bool startControl)
 {
-    if(!(segment.fFlags&0x100u)) return;
+    if(!(segment.fFlags&ROAD_SEGMENT_CURVED_UINT)) return;
     const bool which_end=(fNodeInd!=0)^startControl;
     const UMath::Vector3& point=WRoadNetwork::Get().GetNode(segment.fNodeIndex[which_end])->fPosition;
     const UMath::Vector3& opposite=WRoadNetwork::Get().GetNode(segment.fNodeIndex[!which_end])->fPosition;
@@ -1726,8 +1726,8 @@ bool WRoadNav::FindClosestOnPath(const UMath::Vector3& position,
     const WRoadSegment& segment=*network.GetSegment(segment_index);
     const WRoadNode& start=*network.GetNode(segment.fNodeIndex[0]);
     const WRoadNode& end=*network.GetNode(segment.fNodeIndex[1]);
-    const unsigned short next=found_segment_index<nPathSegments-1?pPathSegments[found_segment_index+1]:0xffffu;
-    const unsigned short previous=found_segment_index>0?pPathSegments[found_segment_index-1]:0xffffu;
+    const unsigned short next=found_segment_index<nPathSegments-1?pPathSegments[found_segment_index+1]:ROAD_SEGMENT_INVALID_INDEX;
+    const unsigned short previous=found_segment_index>0?pPathSegments[found_segment_index-1]:ROAD_SEGMENT_INVALID_INDEX;
     USpline roadSpline;
     network.BuildSegmentSpline(segment,roadSpline);
     UMath::Vector4 tangent;
@@ -1771,7 +1771,7 @@ void WRoadNav::UpdateCookieTrail(float cookie_gap)
     cookie.Centre=fPosition;
     cookie.Curvature=fCurvature;
     cookie.Flags=0;
-    cookie.SegmentNumber=static_cast<unsigned short>(fSegmentInd)&0x7fffu;
+    cookie.SegmentNumber=static_cast<unsigned short>(fSegmentInd)&ROAD_SEGMENT_COOKIE_INDEX_MASK;
     cookie.SegmentNodeInd=static_cast<unsigned char>(fNodeInd)&1u;
     cookie.SetSegmentParameter(fSegTime);
     { const UMath::Vector2 initial={fLeftPosition.x,fLeftPosition.z}; cookie.Left=initial; }
@@ -1820,12 +1820,12 @@ bool WRoadNav::MakeShortcutDecision(int shortcut_number,unsigned int* cached,uns
 static const int drivable_lanes[8]={-8321,2,-8321,-8325,-8321,1026,-8321,-1};
 static const int selectable_lanes[8]={1026,2,-8357,1138,-8321,1026,1026,-1};
 
-// The native empty object occupies one byte and has no constructor/destructor
-// stores. These implicit lifetime operations receive no authored-body credit.
+
+
 WRoadNetwork::WRoadNetwork() {}
 WRoadNetwork::~WRoadNetwork() {}
 
-// Native00789980..00789BDD.
+
 void WRoadNetwork::Init()
 {
     if (fgRoadNetwork)
@@ -1847,11 +1847,11 @@ void WRoadNetwork::Init()
     const UGroup* world = WWorld::Get().GetMapGroup();
     if (world)
     {
-        const UGroup* network = world->GroupLocateTag(0x524E6770u);
+        const UGroup* network = world->GroupLocateTag(WORLD_DATA_TAG_ROAD_NETWORK);
         if (network != WWorld::Get().GetMapGroup()->GroupEnd())
         {
             const WRoadNetworkInfo* info = static_cast<const WRoadNetworkInfo*>(
-                network->DataLocateTag(0x524E6864u)->GetDataConst());
+                network->DataLocateTag(WORLD_DATA_TAG_ROAD_NETWORK_HEADER)->GetDataConst());
             fNumProfiles = info->fNumProfiles;
             fNumNodes = info->fNumNodes;
             fNumSegments = info->fNumSegments;
@@ -1869,19 +1869,19 @@ void WRoadNetwork::Init()
                 fValid = false;
                 return;
             }
-            const UData* entry = network->DataLocateTag(0x524E7066u);
+            const UData* entry = network->DataLocateTag(WORLD_DATA_TAG_ROAD_PROFILES);
             const void* data = entry->GetDataConst();
             if (entry != network->DataEnd())
                 fProfiles = const_cast<WRoadProfile*>(static_cast<const WRoadProfile*>(data));
-            entry = network->DataLocateTag(0x524E6E64u);
+            entry = network->DataLocateTag(WORLD_DATA_TAG_ROAD_NODES);
             data = entry->GetDataConst();
             if (entry != network->DataEnd())
                 fNodes = const_cast<WRoadNode*>(static_cast<const WRoadNode*>(data));
-            entry = network->DataLocateTag(0x524E7367u);
+            entry = network->DataLocateTag(WORLD_DATA_TAG_ROAD_SEGMENTS);
             data = entry->GetDataConst();
             if (entry != network->DataEnd())
                 fSegments = const_cast<WRoadSegment*>(static_cast<const WRoadSegment*>(data));
-            entry = network->DataLocateTag(0x524E7264u);
+            entry = network->DataLocateTag(WORLD_DATA_TAG_ROADS);
             data = entry->GetDataConst();
             if (entry != network->DataEnd())
                 fRoads = const_cast<WRoad*>(static_cast<const WRoad*>(data));
@@ -1893,7 +1893,7 @@ void WRoadNetwork::Init()
     fgRoadNetwork->ResetRaceSegments();
 }
 
-// Native0076D770..0076D793.
+
 void WRoadNetwork::Shutdown()
 {
     if (fgRoadNetwork)
@@ -1903,7 +1903,7 @@ void WRoadNetwork::Shutdown()
     }
 }
 
-// Original global01921484; native initialized storage905CF8 and CRT88D580.
+
 Sim::SubSystem _Physics_System_WRoadNetwork(
     "WRoadNetwork", &WRoadNetwork::Init, &WRoadNetwork::Shutdown);
 
@@ -1912,27 +1912,27 @@ void WRoadNetwork::ResetRaceSegments()
     fValidRaceFilter=false;
     for(int i=0;i<static_cast<int>(fNumSegments);++i)
     {
-        fSegments[i].fFlags&=~0x8000;
+        fSegments[i].fFlags&=~ROAD_SEGMENT_IN_RACE;
         fSegments[i].fFlags&=~4;
     }
 }
-void WRoadNetwork::FlagSegmentRaceDirection(int first,int second)
+void WRoadNetwork::FlagSegmentRaceDirection(int FirstSegIndex,int SecondSegIndex)
 {
-    WRoadSegment* a=&fSegments[first];
-    WRoadSegment* b=&fSegments[second];
+    WRoadSegment* a=&fSegments[FirstSegIndex];
+    WRoadSegment* b=&fSegments[SecondSegIndex];
     if(a->fNodeIndex[0]==b->fNodeIndex[0]||a->fNodeIndex[0]==b->fNodeIndex[1])a->fFlags&=~4;
     else a->fFlags|=4;
     if(b->fNodeIndex[0]==a->fNodeIndex[0]||b->fNodeIndex[0]==a->fNodeIndex[1])b->fFlags|=4;
     else b->fFlags&=~4;
 }
-void WRoadNetwork::AddRaceSegments(WRoadNav* nav)
+void WRoadNetwork::AddRaceSegments(WRoadNav* road_nav)
 {
-    if(nav->GetNavType()!=WRoadNav::kTypePath)return;
-    int count=nav->GetNumPathSegments();
+    if(road_nav->GetNavType()!=WRoadNav::kTypePath)return;
+    int count=road_nav->GetNumPathSegments();
     for(int i=0;i<count;++i)
     {
-        fSegments[nav->GetPathSegment(i)].fFlags|=0x8000;
-        if(i<count-1)FlagSegmentRaceDirection(nav->GetPathSegment(i),nav->GetPathSegment(i+1));
+        fSegments[road_nav->GetPathSegment(i)].fFlags|=ROAD_SEGMENT_IN_RACE;
+        if(i<count-1)FlagSegmentRaceDirection(road_nav->GetPathSegment(i),road_nav->GetPathSegment(i+1));
     }
 }
 void WRoadNetwork::ResetShortcuts()
@@ -1941,10 +1941,10 @@ void WRoadNetwork::ResetShortcuts()
     for(unsigned int i=0;i<fNumRoads;++i)fRoads[i].nShortcut=255;
 }
 
-// Native005DBC90..005DBC9C.
 
-// Native00788890..007889CE. A valid shortcut marker supplies its road directly;
-// the -1 road check belongs only to the subsequent segment-marking loop.
+
+
+
 void WRoadNetwork::ResolveShortcuts()
 {
     ResetShortcuts();
@@ -1973,7 +1973,7 @@ void WRoadNetwork::ResolveShortcuts()
     {
         const short road_number = fSegments[i].fRoadID;
         if (road_number != -1 && fRoads[road_number].nShortcut != 255)
-            fSegments[i].fFlags |= 0x80;
+            fSegments[i].fFlags |= ROAD_SEGMENT_SHORTCUT;
     }
 }
 __declspec(noinline) void WRoadNetwork::ResetBarriers()
@@ -1987,8 +1987,8 @@ __declspec(noinline) void WRoadNetwork::ResetBarriers()
 }
 
 
-// Native007889D0..00788F2D. The four exemptions, FastVector node list and
-// short-valued SEGMENT_SET are independently named in the original scope.
+
+
 void WRoadNetwork::ResolveBarriers()
 {
     ResetBarriers();
@@ -2069,8 +2069,8 @@ void WRoadNetwork::ResolveBarriers()
     }
 }
 
-// Native0076D7A0..0076D8FA retains the rounded comparison operand in the
-// original ceil sequence and samples both ends of the road spline.
+
+
 bool WRoadNetwork::SegmentCrossesBarrier(WRoadSegment* segment, TrackPathBarrier* barrier)
 {
     USpline spline;
@@ -2099,8 +2099,8 @@ bool WRoadNetwork::SegmentCrossesBarrier(WRoadSegment* segment, TrackPathBarrier
     return false;
 }
 
-// PC007749C0..00774C4B. The candidate-road inversion deliberately reads the
-// original onto-segment flags, as in this native build.
+
+
 int WRoadNetwork::GetRightMostTrafficEntrance(int node_number,int onto_segment)
 {
     int ret=-1;
@@ -2157,27 +2157,27 @@ int WRoadNetwork::GetRightMostTrafficEntrance(int node_number,int onto_segment)
     }
     return ret;
 }
-void WRoadNetwork::GetSegmentNodes(const WRoadSegment& segment,const WRoadNode** nodes)
-{ nodes[0]=&fNodes[segment.fNodeIndex[0]];nodes[1]=&fNodes[segment.fNodeIndex[1]]; }
-const WRoadProfile* WRoadNetwork::GetSegmentProfile(const WRoadSegment& segment,int nodeIndex)
+void WRoadNetwork::GetSegmentNodes(const WRoadSegment& segment,const WRoadNode** node)
+{ node[0]=&fNodes[segment.fNodeIndex[0]];node[1]=&fNodes[segment.fNodeIndex[1]]; }
+const WRoadProfile* WRoadNetwork::GetSegmentProfile(const WRoadSegment& segment,int node_index)
 {
-    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeIndex]];
+    const WRoadNode* node=&fNodes[segment.fNodeIndex[node_index]];
     if(node&&node->fProfileIndex>=0)return &fProfiles[node->fProfileIndex];
     return &fInvalidProfile;
 }
-bool WRoadNetwork::GetSegmentProfiles(const WRoadSegment& segment,const WRoadProfile** profiles)
+bool WRoadNetwork::GetSegmentProfiles(const WRoadSegment& segment,const WRoadProfile** profile)
 {
     const WRoadNode* a=&fNodes[segment.fNodeIndex[0]];
     const WRoadNode* b=&fNodes[segment.fNodeIndex[1]];
     if(a&&b&&a->fProfileIndex>=0&&b->fProfileIndex>=0)
-    { profiles[0]=&fProfiles[a->fProfileIndex];profiles[1]=&fProfiles[b->fProfileIndex];return true; }
-    profiles[0]=&fInvalidProfile;profiles[1]=&fInvalidProfile;return false;
+    { profile[0]=&fProfiles[a->fProfileIndex];profile[1]=&fProfiles[b->fProfileIndex];return true; }
+    profile[0]=&fInvalidProfile;profile[1]=&fInvalidProfile;return false;
 }
-bool WRoadNetwork::GetSegmentTrafficLaneRightSide(const WRoadSegment& segment,int lane)
+bool WRoadNetwork::GetSegmentTrafficLaneRightSide(const WRoadSegment& segment,int laneInd)
 {
     const WRoadProfile* profiles[2];
     Get().GetSegmentProfiles(segment,profiles);
-    return lane>=profiles[0]->fMiddleZone;
+    return laneInd>=profiles[0]->fMiddleZone;
 }
 void WRoadNetwork::GetSegmentEndVecs(const WRoadSegment& segment,UMath::Vector3& start,UMath::Vector3& end)
 { segment.GetEndRightVec(end);segment.GetStartRightVec(start); }
@@ -2236,7 +2236,7 @@ void WRoadNetwork::BuildSegmentSpline(const WRoadSegment& segment,USpline& splin
 }
 void WRoadNetwork::GetPointOnSegment(const UMath::Vector3& start,const UMath::Vector3& end,const WRoadSegment& segment,float t,UMath::Vector3& point)
 {
-    if(segment.fFlags&0x100)GetSegmentCurveStep(start,end,segment,t,point);
+    if(segment.fFlags&ROAD_SEGMENT_CURVED)GetSegmentCurveStep(start,end,segment,t,point);
     else
     { point.x=(end.x-start.x)*t+start.x;point.y=(end.y-start.y)*t+start.y;point.z=(end.z-start.z)*t+start.z; }
 }
@@ -2288,10 +2288,10 @@ void WRoadNav::SetCookieTrail(bool b)
     bCookieTrail=b;
 }
 void WRoadNav::SetPathType(EPathType type) { fPathType=type; }
-bool WRoadNav::IsPathSegment(unsigned short segment) const
+bool WRoadNav::IsPathSegment(unsigned short path_segment) const
 {
     if(pPathSegments&&nPathSegments>0)
-        for(int i=0;i<nPathSegments;++i)if(segment==pPathSegments[i])return true;
+        for(int i=0;i<nPathSegments;++i)if(path_segment==pPathSegments[i])return true;
     return false;
 }
 bool WRoadNav::OnPath() const
@@ -2318,7 +2318,7 @@ unsigned char WRoadNav::FirstShortcutInPath()
 }
 void WRoadNav::RebuildSplines(const WRoadSegment* segment)
 {
-    if(segment->fFlags&0x100)
+    if(segment->fFlags&ROAD_SEGMENT_CURVED)
     {
         fRoadSpline.BuildSplineEx(fStartPos,fStartControl,fEndPos,fEndControl);
         if(bCookieTrail)
@@ -2335,10 +2335,10 @@ bool WRoadNav::IsOnLegalRoad()
     const WRoadSegment* segment=GetSegment();
     return segment->IsInRace()&&(((segment->fFlags&4)!=0)^(fNodeInd==1));
 }
-bool WRoadNav::IsDrivable(int lane) const
-{ return (static_cast<unsigned int>(drivable_lanes[fLaneType])&(1u<<lane))!=0; }
-bool WRoadNav::IsSelectable(int lane) const
-{ return (static_cast<unsigned int>(selectable_lanes[fLaneType])&(1u<<lane))!=0; }
+bool WRoadNav::IsDrivable(int lane_type) const
+{ return (static_cast<unsigned int>(drivable_lanes[fLaneType])&(1u<<lane_type))!=0; }
+bool WRoadNav::IsSelectable(int lane_type) const
+{ return (static_cast<unsigned int>(selectable_lanes[fLaneType])&(1u<<lane_type))!=0; }
 
 bool WRoadNav::ShiftLane(int direction)
 {
@@ -2399,18 +2399,18 @@ unsigned int WRoadNav::GetRoadSpeechId()
     if (road>=static_cast<short>(WRoadNetwork::Get().GetNumRoads())) return 0;
     return WRoadNetwork::Get().GetRoad(road)->nSpeechId;
 }
-bool WRoadNav::IsSegmentInPath(int segment)
+bool WRoadNav::IsSegmentInPath(int segment_number)
 {
     if(fNavType==kTypePath)
-        for(int i=0;i<nPathSegments;++i)if(segment==pPathSegments[i])return true;
+        for(int i=0;i<nPathSegments;++i)if(segment_number==pPathSegments[i])return true;
     return false;
 }
-const WRoadSegment* GetAttachedDirectionalSegment(const WRoadNode* node,short skip)
+const WRoadSegment* GetAttachedDirectionalSegment(const WRoadNode* node,short segInd)
 {
     for(int i=0;i<node->fNumSegments;++i)
     {
         const WRoadSegment* segment=WRoadNetwork::Get().GetSegment(node->fSegmentIndex[i]);
-        if(skip!=segment->fIndex&&!segment->IsDecision())return segment;
+        if(segInd!=segment->fIndex&&!segment->IsDecision())return segment;
     }
     return 0;
 }
@@ -2439,9 +2439,9 @@ WRoadNav::WRoadNav()
     nRoadOcclusion=0;nAvoidableOcclusion=0;bOccludedFromBehind=false;fOccludingTrailSpeed=0.0f;
     Reset();
 }
-void WRoadNav::ClampCookieCentres(NavCookie* cookies,int count)
+void WRoadNav::ClampCookieCentres(NavCookie* cookies,int num_cookies)
 {
-    for(int i=0;i<count;++i)
+    for(int i=0;i<num_cookies;++i)
     {
         NavCookie& cookie=cookies[i];
         if(cookie.Flags&1)
@@ -2466,22 +2466,22 @@ bool WRoadNav::FindingPath()
     return PathFinder::Get()&&PathFinder::Get()->Pending(this)!=0;
 }
 #pragma optimize("", on)
-bool WRoadNav::FindPathNow(const UMath::Vector3* position,const UMath::Vector3* direction,char* shortcuts)
+bool WRoadNav::FindPathNow(const UMath::Vector3* goal_position,const UMath::Vector3* goal_direction,char* shortcut_allowed)
 {
-    if(!FindPath(position,direction,shortcuts))return false;
+    if(!FindPath(goal_position,goal_direction,shortcut_allowed))return false;
     PathFinder::Get()->ServiceAll();
     return nPathSegments>0;
 }
 
-int WRoadNetwork::GetSegmentBetweenNodes(const WRoadNode* first,const WRoadNode* second)
+int WRoadNetwork::GetSegmentBetweenNodes(const WRoadNode* node1,const WRoadNode* node2)
 {
-    for(int i=0;i<first->fNumSegments;++i)
+    for(int i=0;i<node1->fNumSegments;++i)
     {
-        unsigned short index=first->fSegmentIndex[i];
+        unsigned short index=node1->fSegmentIndex[i];
         const WRoadSegment& segment=fSegments[index];
         const WRoadNode* opposite=&fNodes[segment.fNodeIndex[0]];
-        if(opposite==first)opposite=&fNodes[segment.fNodeIndex[1]];
-        if(opposite==second)return index;
+        if(opposite==node1)opposite=&fNodes[segment.fNodeIndex[1]];
+        if(opposite==node2)return index;
     }
     return -1;
 }
@@ -2527,7 +2527,7 @@ void WRoadNetwork::GetPointOnSegment(const WRoadSegment& segment,float u,UMath::
     else if(u<0.0f)u=0.0f;
     UMath::Vector3 start,end;
     GetSegmentEndPoints(segment,start,end);
-    if((segment.fFlags&0x100)!=0)GetSegmentCurveStep(start,end,segment,u,point);
+    if((segment.fFlags&ROAD_SEGMENT_CURVED)!=0)GetSegmentCurveStep(start,end,segment,u,point);
     else
     {
         point.x=(end.x-start.x)*u+start.x;
@@ -2545,7 +2545,7 @@ void WRoadNetwork::GetPointOnSegmentDist(const WRoadSegment& segment,float dista
 void WRoadNetwork::GetPointAndVecOnSegment(const WRoadSegment& segment,float d,UMath::Vector3& point,UMath::Vector3& vec)
 {
     GetPointOnSegment(segment,d,point);
-    if((segment.fFlags&0x100)!=0)
+    if((segment.fFlags&ROAD_SEGMENT_CURVED)!=0)
     {
         static USpline roadSpline;
         Get().BuildSegmentSpline(segment,roadSpline);
@@ -2558,7 +2558,7 @@ void WRoadNetwork::GetPointAndVecOnSegment(const WRoadSegment& segment,float d,U
 void WRoadNetwork::GetPointAndVecOnSegment(const UMath::Vector3& start,const UMath::Vector3& end,const WRoadSegment& segment,float d,UMath::Vector3& point,UMath::Vector3& vec)
 {
     GetPointOnSegment(start,end,segment,d,point);
-    if((segment.fFlags&0x100)!=0)
+    if((segment.fFlags&ROAD_SEGMENT_CURVED)!=0)
     {
         static USpline roadSpline;
         Get().BuildSegmentSpline(segment,roadSpline);
@@ -2616,7 +2616,7 @@ void WRoadNav::ChangeLanes(float new_lane_offset,float dist)
     fFromLaneOffset=new_lane_offset;
     fLaneChangeDist=0.0f;
     const WRoadSegment* segment=GetSegment();
-    // PC lane-table index6 has no established original enum spelling.
+
     if((segment->fFlags&1)&&static_cast<int>(fLaneType)!=6)
     {
         SetBoundPos(*segment,new_lane_offset,false);
@@ -2635,7 +2635,7 @@ void WRoadNav::ChangeLanes(float new_lane_offset,float dist)
 #pragma optimize("y", off)
 void WRoadNav::EvaluateSplines(const WRoadSegment* segment)
 {
-    if((segment->fFlags&0x100)!=0)
+    if((segment->fFlags&ROAD_SEGMENT_CURVED)!=0)
     {
         UMath::Vector4 temporary;
         fRoadSpline.EvaluateSpline(fSegTime,temporary);
@@ -2668,17 +2668,17 @@ void WRoadNav::EvaluateSplines(const WRoadSegment* segment)
 }
 #pragma optimize("", on)
 
-// Original WRoadLaneWeights type, local to this existing consumer source until
-// its exact original header placement is established. All64 named bytes are PC.
+
+
 class WRoadLaneWeights
 {
 public:
     WRoadLaneWeights();
     void Reset();
-    void WeighLanes(float,float,float);
-    float GetMaxWeight(float,float) const;
-    float FindOpenWindow(float,float,float,float&) const;
-    void DrawValidate(int,const UMath::Vector3&,const UMath::Vector3&);
+    void WeighLanes(float first,float last,float weight);
+    float GetMaxWeight(float first,float last) const;
+    float FindOpenWindow(float origin,float width,float max_delta,float& position) const;
+    void DrawValidate(int laneInd,const UMath::Vector3& startDrawPos,const UMath::Vector3& drawForwardVector);
 private:
     unsigned char mLaneWeights[64];
 };
@@ -2717,20 +2717,20 @@ float WRoadLaneWeights::GetMaxWeight(float first,float last) const
     for(int i=a;i<=b;++i)if(mLaneWeights[i]>weight)weight=mLaneWeights[i];
     return static_cast<float>(weight)*(1.0f/255.0f);
 }
-float WRoadLaneWeights::FindOpenWindow(float centre,float width,float limit,float& offset) const
+float WRoadLaneWeights::FindOpenWindow(float origin,float width,float max_delta,float& position) const
 {
     float half=width*0.5f;
-    float begin=UMath::Ceil(centre-half-0.5f);
-    float end=UMath::Floor(centre+half+0.5f);
+    float begin=UMath::Ceil(origin-half-0.5f);
+    float end=UMath::Floor(origin+half+0.5f);
     int a=static_cast<int>(begin)+32;
     if(a<0)a=0;else if(a>63)a=63;
     int b=static_cast<int>(end)+32;
     if(b<a)b=a;else if(b>63)b=63;
-    offset=0.0f;
-    if(limit<0.0f)
+    position=0.0f;
+    if(max_delta<0.0f)
     {
         int count=0;
-        for(int i=b;i>=a&&static_cast<float>(count)>limit;--i)
+        for(int i=b;i>=a&&static_cast<float>(count)>max_delta;--i)
         {
             if(mLaneWeights[i]==0)++count;
             else
@@ -2739,17 +2739,17 @@ float WRoadLaneWeights::FindOpenWindow(float centre,float width,float limit,floa
                 if(a<0)a=0;else if(a>63)a=63;
                 b-=count;
                 if(b<a)b=a;else if(b>63)b=63;
-                offset=-static_cast<float>(count);
+                position=-static_cast<float>(count);
                 break;
             }
         }
-        while(a>0&&offset-1.0f>limit&&mLaneWeights[b]!=0)
-        { --b;offset-=1.0f;--a; }
+        while(a>0&&position-1.0f>max_delta&&mLaneWeights[b]!=0)
+        { --b;position-=1.0f;--a; }
     }
-    else if(limit>0.0f)
+    else if(max_delta>0.0f)
     {
         int count=0;
-        for(int i=a;i<=b&&static_cast<float>(count)<limit;++i)
+        for(int i=a;i<=b&&static_cast<float>(count)<max_delta;++i)
         {
             if(mLaneWeights[i]==0)++count;
             else
@@ -2758,12 +2758,12 @@ float WRoadLaneWeights::FindOpenWindow(float centre,float width,float limit,floa
                 if(a<0)a=0;else if(a>63)a=63;
                 b+=count;
                 if(b<a)b=a;else if(b>63)b=63;
-                offset=static_cast<float>(count);
+                position=static_cast<float>(count);
                 break;
             }
         }
-        while(b<63&&offset+1.0f<limit&&mLaneWeights[a]!=0)
-        { ++b;offset+=1.0f;++a; }
+        while(b<63&&position+1.0f<max_delta&&mLaneWeights[a]!=0)
+        { ++b;position+=1.0f;++a; }
     }
     unsigned char weight=0;
     for(int i=a;i<=b;++i)if(mLaneWeights[i]>=weight)weight=mLaneWeights[i];
@@ -2785,40 +2785,40 @@ unsigned char WRoadNav::GetShortcutNumber()
         return WRoadNetwork::Get().GetRoad(segment->fRoadID)->nShortcut;
     return 255;
 }
-bool WRoadNav::IsSegmentInCookieTrail(int segment,bool wholeTrail)
+bool WRoadNav::IsSegmentInCookieTrail(int segment_number,bool use_whole_path)
 {
     if(pCookieTrail)
     {
         int count=pCookieTrail->Count();
-        for(int i=wholeTrail?0:nCookieIndex;i<count;++i)
-            if(segment==pCookieTrail->NthOldest(i).SegmentNumber)return true;
+        for(int i=use_whole_path?0:nCookieIndex;i<count;++i)
+            if(segment_number==pCookieTrail->NthOldest(i).SegmentNumber)return true;
     }
     return false;
 }
 
-float WRoadNetwork::GetSegmentProfileOffset(const WRoadSegment& segment,int lane,float t)
+float WRoadNetwork::GetSegmentProfileOffset(const WRoadSegment& segment,int profile,float timeStep)
 {
     const WRoadProfile* profiles[2];
     Get().GetSegmentProfiles(segment,profiles);
-    float start=profiles[0]->GetRawLaneOffset(lane);
-    float end=profiles[1]->GetRawLaneOffset(lane);
-    return (end-start)*t+start;
+    float start=profiles[0]->GetRawLaneOffset(profile);
+    float end=profiles[1]->GetRawLaneOffset(profile);
+    return (end-start)*timeStep+start;
 }
-float WRoadNetwork::GetSegmentProfileWidth(const WRoadSegment& segment,int lane,float t)
+float WRoadNetwork::GetSegmentProfileWidth(const WRoadSegment& segment,int profile,float timeStep)
 {
     const WRoadProfile* profiles[2];
     Get().GetSegmentProfiles(segment,profiles);
-    float start=profiles[0]->GetRawLaneWidth(lane);
-    float end=profiles[1]->GetRawLaneWidth(lane);
-    return (end-start)*t+start;
+    float start=profiles[0]->GetRawLaneWidth(profile);
+    float end=profiles[1]->GetRawLaneWidth(profile);
+    return (end-start)*timeStep+start;
 }
-int WRoadNetwork::GetSegmentTrafficLaneFirstRight(const WRoadSegment& segment,int nodeIndex)
+int WRoadNetwork::GetSegmentTrafficLaneFirstRight(const WRoadSegment& segment,int nodeInd)
 {
-    bool inverted=segment.IsProfileInverted(nodeIndex);
-    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeIndex]];
+    bool inverted=segment.IsProfileInverted(nodeInd);
+    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeInd]];
     const WRoadProfile* profile=&fInvalidProfile;
     if(node&&node->fProfileIndex>=0)profile=&fProfiles[node->fProfileIndex];
-    bool forward=inverted^(nodeIndex!=0);
+    bool forward=inverted^(nodeInd!=0);
     int count=profile->GetNumLanes(forward);
     for(int i=0;i<count;++i)
     {
@@ -2827,13 +2827,13 @@ int WRoadNetwork::GetSegmentTrafficLaneFirstRight(const WRoadSegment& segment,in
     }
     return -1;
 }
-int WRoadNetwork::GetSegmentTrafficLaneRightmost(const WRoadSegment& segment,int nodeIndex)
+int WRoadNetwork::GetSegmentTrafficLaneRightmost(const WRoadSegment& segment,int nodeInd)
 {
-    bool inverted=segment.IsProfileInverted(nodeIndex);
-    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeIndex]];
+    bool inverted=segment.IsProfileInverted(nodeInd);
+    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeInd]];
     const WRoadProfile* profile=&fInvalidProfile;
     if(node&&node->fProfileIndex>=0)profile=&fProfiles[node->fProfileIndex];
-    bool forward=inverted^(nodeIndex!=0);
+    bool forward=inverted^(nodeInd!=0);
     int result=-1;
     int count=profile->GetNumLanes(forward);
     for(int i=0;i<count;++i)
@@ -2843,38 +2843,38 @@ int WRoadNetwork::GetSegmentTrafficLaneRightmost(const WRoadSegment& segment,int
     }
     return result;
 }
-int WRoadNetwork::GetSegmentNumTrafficLanesRight(const WRoadSegment& segment,int nodeIndex)
+int WRoadNetwork::GetSegmentNumTrafficLanesRight(const WRoadSegment& segment,int nodeInd)
 {
-    bool inverted=segment.IsProfileInverted(nodeIndex);
-    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeIndex]];
+    bool inverted=segment.IsProfileInverted(nodeInd);
+    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeInd]];
     const WRoadProfile* profile=&fInvalidProfile;
     if(node&&node->fProfileIndex>=0)profile=&fProfiles[node->fProfileIndex];
-    bool forward=inverted^(nodeIndex!=0);
+    bool forward=inverted^(nodeInd!=0);
     int result=0;
     int count=profile->GetNumLanes(forward);
     for(int i=0;i<count;++i)
         if(profile->GetLaneType(profile->GetNthLane(i,forward),false)==1)++result;
     return result;
 }
-int WRoadNetwork::GetSegmentNumTrafficLanesLeft(const WRoadSegment& segment,int nodeIndex)
+int WRoadNetwork::GetSegmentNumTrafficLanesLeft(const WRoadSegment& segment,int nodeInd)
 {
-    bool inverted=segment.IsProfileInverted(nodeIndex);
-    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeIndex]];
+    bool inverted=segment.IsProfileInverted(nodeInd);
+    const WRoadNode* node=&fNodes[segment.fNodeIndex[nodeInd]];
     const WRoadProfile* profile=&fInvalidProfile;
     if(node&&node->fProfileIndex>=0)profile=&fProfiles[node->fProfileIndex];
-    bool forward=inverted^(nodeIndex==0);
+    bool forward=inverted^(nodeInd==0);
     int result=0;
     int count=profile->GetNumLanes(forward);
     for(int i=0;i<count;++i)
         if(profile->GetLaneType(profile->GetNthLane(i,forward),false)==1)++result;
     return result;
 }
-int WRoadNetwork::GetSegmentTrafficLaneInd(const WRoadSegment& segment,int nth)
+int WRoadNetwork::GetSegmentTrafficLaneInd(const WRoadSegment& segment,int laneCount)
 {
     const WRoadProfile* profiles[2];
     Get().GetSegmentProfiles(segment,profiles);
     const int count = profiles[0]->fNumZones;
-    int lane = nth;
+    int lane = laneCount;
     for (int i = 0; i < count; ++i)
     {
         if(profiles[0]->GetLaneType(i,false)==1)
@@ -2899,31 +2899,31 @@ void WRoadNav::SetStartEndControls(const WRoadSegment& segment)
     SetControlPos(segment,true);
     SetControlPos(segment,false);
 }
-void WRoadNav::SetStartEndPos(const WRoadSegment& segment,float start,float end)
+void WRoadNav::SetStartEndPos(const WRoadSegment& segment,float startOffset,float endOffset)
 {
-    SetBoundPos(segment,end,false);
-    SetBoundPos(segment,start,true);
+    SetBoundPos(segment,endOffset,false);
+    SetBoundPos(segment,startOffset,true);
 }
-bool WRoadNetwork::WillCrossBarrier(int segmentIndex,int nodeIndex,bool player)
+bool WRoadNetwork::WillCrossBarrier(int segment_number,int which_node,bool respect_drive_through_barriers)
 {
     float length=0.0f;
     int count=0;
     do
     {
-        const WRoadSegment& segment=fSegments[segmentIndex];
-        if(segment.CrossesBarrier(player))return true;
-        unsigned short nodeNumber=segment.fNodeIndex[nodeIndex];
+        const WRoadSegment& segment=fSegments[segment_number];
+        if(segment.CrossesBarrier(respect_drive_through_barriers))return true;
+        unsigned short nodeNumber=segment.fNodeIndex[which_node];
         const WRoadNode* node=&fNodes[nodeNumber];
         ++count;
         length+=static_cast<float>(segment.nLength)*roadSegmentLengthUnit;
         for(int i=0;i<node->fNumSegments;++i)
         {
             int next=node->fSegmentIndex[i];
-            if(next==segmentIndex)continue;
+            if(next==segment_number)continue;
             const WRoadSegment& nextSegment=fSegments[next];
             if(count>1&&nextSegment.IsDecision())return false;
-            nodeIndex=nodeNumber!=nextSegment.fNodeIndex[1];
-            segmentIndex=next;
+            which_node=nodeNumber!=nextSegment.fNodeIndex[1];
+            segment_number=next;
             break;
         }
     }
@@ -2978,8 +2978,8 @@ bool WRoadNav::FindPath(const UMath::Vector3* goal_position,const UMath::Vector3
     PathFinder* pathfinder=PathFinder::pInstance;
     if(pathfinder)
     {
-        // Original own method, inlined at PC 00788F3E..00788F5B.
-        // The nested allocating operator remains declaration-only and pending.
+
+
         MaybeAllocatePathSegments();
         AStarSearch* search=pathfinder->Pending(this);
         if(!search)search=pathfinder->Submit(this,goal_position,goal_direction,shortcut_allowed);
@@ -2994,9 +2994,9 @@ void WRoadNav::SetVehicle(AIVehicle* ai_vehicle)
     pAIVehicle=ai_vehicle;
     DetermineVehicleHalfWidth();
 }
-float WRoadNav::SnapToSelectableLane(float offset)
+float WRoadNav::SnapToSelectableLane(float input_offset)
 {
-    return SnapToSelectableLane(offset,fSegmentInd,fNodeInd);
+    return SnapToSelectableLane(input_offset,fSegmentInd,fNodeInd);
 }
 void WRoadNav::InitAtPath(const UMath::Vector3& position,bool forceCenterLane)
 {
@@ -3207,7 +3207,7 @@ float WRoadNav::GetPathDistanceRemaining()
 
 #include <new>
 
-// PC 0076E220; ordinary member destruction invokes the three USpline dtors.
+
 WRoadNav::~WRoadNav()
 {
     if(PathFinder::Get()) PathFinder::Get()->Cancel(this);
@@ -3215,7 +3215,7 @@ WRoadNav::~WRoadNav()
     if(pPathSegments) ::operator delete(pPathSegments);
 }
 
-// PC 00765CC0; preserve the x87 extended comparisons and explicit float spills.
+
 bool WRoadNav::CookieCutter(NavCookie& cookie,const UMath::Vector3& centre,float projection,bool pass_left,unsigned int cut_flags)
 {
     float right_offset=cookie.RightOffset;
@@ -3253,10 +3253,10 @@ bool WRoadNav::CookieCutter(NavCookie& cookie,const UMath::Vector3& centre,float
     return true;
 }
 
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// PC 0077BCD0. The native candidate-time positivity test precedes the
-// float rounding used by its upper bound; accepted distances store float.
+
+
 #pragma optimize("y", off)
 float WRoadNav::FindClosestOnSpline(const UMath::Vector3& point,UMath::Vector3& intersectPoint,float& timeStep,float incStep,int segInd)
 {
@@ -3300,13 +3300,13 @@ float WRoadNav::FindClosestOnSpline(const UMath::Vector3& point,UMath::Vector3& 
 }
 #pragma optimize("", on)
 
-// PC 0077BEB0. The PC segment flag0x100 selects the two spline refinements.
+
 void WRoadNav::InitAtSegment(short segInd,const UMath::Vector3& pos,const UMath::Vector3& dir,bool forceCenterLane)
 {
     const WRoadSegment* segment=WRoadNetwork::Get().GetSegment(segInd);
     WRoadNetwork& road=WRoadNetwork::Get();
     float timeStep=road.GetSegmentPointIntersect(*segment,pos,fPosition,true);
-    if((segment->fFlags&0x100)!=0) {
+    if((segment->fFlags&ROAD_SEGMENT_CURVED)!=0) {
         road.GetPointOnSegment(*segment,timeStep,fPosition);
         FindClosestOnSpline(pos,fPosition,timeStep,1.0f,segment->fIndex);
         FindClosestOnSpline(pos,fPosition,timeStep,0.25f,segment->fIndex);
@@ -3315,8 +3315,8 @@ void WRoadNav::InitAtSegment(short segInd,const UMath::Vector3& pos,const UMath:
 }
 
 
-// Native0076DF10..0076E0C6. The native routine normalizes the line direction
-// again before constructing an unclamped result; that operation is retained.
+
+
 float WRoadNetwork::GetLinePointIntersect(const UMath::Vector3& start,
     const UMath::Vector3& end, const UMath::Vector3& pt,
     UMath::Vector3& intersect, bool checkBound)
@@ -3364,9 +3364,9 @@ float WRoadNetwork::GetLinePointIntersect(const UMath::Vector3& start,
     return projection / length;
 }
 
-// Native00785A00..007862C7. Native candidates are deduplicated as signed
-// short indices; direction weighting also removes the road's lateral width
-// before scoring. No added clamp or fallback changes the native filters.
+
+
+
 int WRoadNav::FindClosestSegmentInd(const UMath::Vector3& point,
     const UMath::Vector3& dir, float dirWeight, UMath::Vector3& closestPoint, float& time)
 {
@@ -3412,7 +3412,7 @@ int WRoadNav::FindClosestSegmentInd(const UMath::Vector3& point,
         float timeStep = WRoadNetwork::Get().GetLinePointIntersect(
             start, end, point, intersectPoint, true);
         long double currScore;
-        if ((segment->fFlags & 0x100) != 0)
+        if ((segment->fFlags & ROAD_SEGMENT_CURVED) != 0)
         {
             WRoadNetwork::Get().GetPointOnSegment(*segment, timeStep, intersectPoint);
             FindClosestOnSpline(point, intersectPoint, timeStep, 1.0f, segment->fIndex);
@@ -3504,7 +3504,7 @@ int WRoadNav::FindClosestSegmentInd(const UMath::Vector3& point,
     return segInd;
 }
 
-// Complete native vehicle behavior chain; current typed code/data owners only.
+
 #include "../../AI/VehicleBehaviorBindings.hpp"
 
 bool WRoadNav::HasTrafficRoadAccess() const

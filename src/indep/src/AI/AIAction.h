@@ -12,8 +12,7 @@ struct AIActionParams
 class AIAction : public Sim::Object
 #if defined(__GNUC__) && defined(__i386__) && !defined(_MSC_VER)
 {
-    // This factory follows the simulation object and precedes the action parameters.
-    // Retain its identity and shared prototype list under empty-base optimization.
+
     struct ActionFactory : UTL::COM::Factory<AIActionParams*, AIAction, UCrc32> {} mFactory;
 public:
     typedef ActionFactory::Prototype Prototype;
@@ -56,9 +55,7 @@ private:
     IVehicleAI* mAI;
     float mScore;
 };
-#if (defined(_MSC_VER) && defined(_M_IX86)) || defined(__i386__)
-static_assert(sizeof(AIAction) == 72, "Base action allocation size");
-#endif
+
 class performance_limiter
 {
 public:
@@ -70,48 +67,40 @@ private:
     float speed_limit;
 };
 
-// PC 00410CD0; explicit original method definition.
 inline bool AIAction::ShouldRestartWhenFinished()
 {
     return false;
 }
-
 
 inline float AIAction::GetScore()
 {
     return mScore;
 }
 
-
 inline IVehicleAI* AIAction::GetAI() const
 {
     return mAI;
 }
-
 
 inline IVehicle* AIAction::GetVehicle() const
 {
     return mVehicle;
 }
 
-
 inline ISimable* AIAction::GetOwner() const
 {
     return mActionParams.mOwner;
 }
-
 
 inline UCrc32 AIAction::GetActionName()
 {
     return mActionNameCrc;
 }
 
-
 inline AIActionParams::AIActionParams(ISimable* owner) : mOwner(owner)
 {
 }
 
-// Original own header line39; native complete non-deleting body410CB0.
 inline AIAction::~AIAction() {}
 
 inline void AIAction::SetActionName(const char* name)

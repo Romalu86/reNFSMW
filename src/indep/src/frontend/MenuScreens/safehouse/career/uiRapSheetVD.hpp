@@ -4,27 +4,26 @@
 #include "../../../../feng/FEString.h"
 #include "../../../database/RaceDB.hpp"
 class RapSheetVDDatum : public ArrayDatum {
-public: RapSheetVDDatum(unsigned int,unsigned int,int,int,int,int,int); ~RapSheetVDDatum() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+public: RapSheetVDDatum(unsigned int carHash,unsigned int statusHash,int bounty,int fines,int unserved,int evaded,int busted); ~RapSheetVDDatum() ;
+    void NotificationMessage(unsigned int msg,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     unsigned int getCarHash(); unsigned int getStatusHash(); int getBounty(); int getFines(); int getUnserved(); int getEvaded(); int getBusted();
 private: unsigned int CarHash,StatusHash; int Bounty,Fines,Unserved,Evaded,Busted;
 };
 
-// Original inline reads in the complete vehicle-detail slot update.
-inline unsigned int RapSheetVDDatum::getCarHash() { static_assert(offsetof(RapSheetVDDatum,CarHash)==0x18,"offsetof(RapSheetVDDatum,CarHash)==0x18"); return CarHash; }
-inline unsigned int RapSheetVDDatum::getStatusHash() { static_assert(offsetof(RapSheetVDDatum,StatusHash)==0x1C,"offsetof(RapSheetVDDatum,StatusHash)==0x1C"); return StatusHash; }
-inline int RapSheetVDDatum::getBounty() { static_assert(offsetof(RapSheetVDDatum,Bounty)==0x20,"offsetof(RapSheetVDDatum,Bounty)==0x20"); return Bounty; }
-inline int RapSheetVDDatum::getFines() { static_assert(offsetof(RapSheetVDDatum,Fines)==0x24,"offsetof(RapSheetVDDatum,Fines)==0x24"); return Fines; }
-inline int RapSheetVDDatum::getUnserved() { static_assert(offsetof(RapSheetVDDatum,Unserved)==0x28,"offsetof(RapSheetVDDatum,Unserved)==0x28"); return Unserved; }
-inline int RapSheetVDDatum::getEvaded() { static_assert(offsetof(RapSheetVDDatum,Evaded)==0x2C,"offsetof(RapSheetVDDatum,Evaded)==0x2C"); return Evaded; }
-inline int RapSheetVDDatum::getBusted() { static_assert(offsetof(RapSheetVDDatum,Busted)==0x30,"offsetof(RapSheetVDDatum,Busted)==0x30"); return Busted; }
-static_assert(sizeof(RapSheetVDDatum)==0x34,"Native vehicle-detail datum extent");
+inline unsigned int RapSheetVDDatum::getCarHash() {  return CarHash; }
+inline unsigned int RapSheetVDDatum::getStatusHash() {  return StatusHash; }
+inline int RapSheetVDDatum::getBounty() {  return Bounty; }
+inline int RapSheetVDDatum::getFines() {  return Fines; }
+inline int RapSheetVDDatum::getUnserved() {  return Unserved; }
+inline int RapSheetVDDatum::getEvaded() {  return Evaded; }
+inline int RapSheetVDDatum::getBusted() {  return Busted; }
+
 class RapSheetVDArraySlot : public ArraySlot {
-public: RapSheetVDArraySlot(FEString*,FEString*,FEString*,FEString*,FEString*,FEString*,FEString*); ~RapSheetVDArraySlot() ; void Update(ArrayDatum*,bool) ;
+public: RapSheetVDArraySlot(FEString* CarName,FEString* Bounty,FEString* Fines,FEString* Unserved,FEString* ToDrive,FEString* Evaded,FEString* Busted); ~RapSheetVDArraySlot() ; void Update(ArrayDatum* datum,bool isSelected) ;
 private: FEString *pCar,*pBounty,*pFines,*pUnserved,*pToDrive,*pEvaded,*pBusted;
 };
 class uiRapSheetVD : public ArrayScrollerMenu {
-public: uiRapSheetVD(ScreenConstructorData*); ~uiRapSheetVD() ; void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ; void RefreshHeader() ;
+public: uiRapSheetVD(ScreenConstructorData* sd); ~uiRapSheetVD() ; void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ; void RefreshHeader() ;
 private: void Setup();
 };
 

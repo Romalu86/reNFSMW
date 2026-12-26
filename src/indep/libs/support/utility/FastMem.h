@@ -9,12 +9,12 @@ public:
     class DumpRecorder
     {
     public:
-        virtual void ReportBlockKind(const char*, unsigned int, unsigned int, unsigned int) = 0;
-        virtual void ReportBlockSize(unsigned int, unsigned int, unsigned int) = 0;
+        virtual void ReportBlockKind(const char* name, unsigned int bytes, unsigned int count, unsigned int highwater) = 0;
+        virtual void ReportBlockSize(unsigned int size, unsigned int freeblocks, unsigned int usedblocks) = 0;
     };
     struct AllocDesc;
     FastMem();
-    FastMem(EA::Allocator::IAllocator*, unsigned int, const char*, unsigned int, unsigned int);
+    FastMem(EA::Allocator::IAllocator* allocator, unsigned int bytes, const char* name, unsigned int expansionsize, unsigned int trackingsize);
     ~FastMem() { if (mBlock) Deinit(); }
     void Init();
     void Deinit();
@@ -23,33 +23,30 @@ public:
     void* Resize(void* memory, unsigned int oldSize, unsigned int newSize, const char* name);
     void* CoreAlloc(unsigned int size, const char* name);
     void CoreFree(void* memory);
-    bool SplitOrExpand(unsigned int size);
-    bool AssignToFree(unsigned int index);
-    bool CreateBlock(unsigned int size);
+    bool SplitOrExpand(unsigned int bytes);
+    bool AssignToFree(unsigned int bytes);
+    bool CreateBlock(unsigned int listIndex);
     static DumpRecorder& GetConsoleRecorder();
     void DumpRecord();
     unsigned int DumpRecord(DumpRecorder& recorder);
 
-    // Field names: original PS2 type record 006F5810. Offsets below are PC-derived.
-    FreeBlock* mFreeLists[64]; // PC +000, free bucket access in 005D0370/005D29D0
-    const char* mName;         // +100
-    unsigned int mExpansionSize; // +104
-    unsigned int mLocks;      // +108
-    bool mInited;             // +10C
-    void* mBlock;             // +110
-    unsigned int mBytes;      // +114
-    unsigned int mUsed;       // +118
-    unsigned int mAlloc[64];  // +11C
-    unsigned int mAvail[64];  // +21C
-    unsigned int mAllocOver;  // +31C
-    AllocDesc* mTrack;        // +320
-    unsigned int mTrackMax;   // +324
-    unsigned int mTrackCount; // +328
+    FreeBlock* mFreeLists[64];
+    const char* mName;
+    unsigned int mExpansionSize;
+    unsigned int mLocks;
+    bool mInited;
+    void* mBlock;
+    unsigned int mBytes;
+    unsigned int mUsed;
+    unsigned int mAlloc[64];
+    unsigned int mAvail[64];
+    unsigned int mAllocOver;
+    AllocDesc* mTrack;
+    unsigned int mTrackMax;
+    unsigned int mTrackCount;
 };
 extern FastMem gFastMem;
 
-// Original qualification is UMemory::Free; namespace spelling is an explicit
-// recovery choice because debug data does not establish a UMemory class type.
 namespace UMemory {
 inline void Free(void* ptr)
 {

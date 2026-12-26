@@ -1,3 +1,5 @@
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../../Gameplay/GInfractionManager.h"
 #include "../../../bware/inc/bware.hpp"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
@@ -5,9 +7,8 @@
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeInfractions.hpp"
 
-// PC 005A1380 | PS2 __11InfractionsPQ33UTL3COM6ObjectPCci
-Infractions::Infractions(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,0x200000000ULL), IInfractions(owner) {
+Infractions::Infractions(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+: HudElement(pkg_name,HUD_FEATURE_INFRACTIONS), IInfractions(owner) {
     RegisterGroup(FEHashUpper("INFRACTIONS_HEADER_GROUP"));
     mpDataGenericIcon=RegisterObject("GENERIC_ICONS");
     mpDataTotalInfractions=RegisterString("TOTAL_INFRACTIONS_TEXT");
@@ -18,23 +19,21 @@ Infractions::Infractions(UTL::COM::Object* owner, const char* package, int local
     }
 }
 
-// PC 00569A50 | PS2 Update__11InfractionsP7IPlayer
 void Infractions::Update(IPlayer* player )
 {
-    for (int i=0;i<4;++i) if (!FEngIsScriptSet(mpDataInfractionStrings[i],0x0016A259u)) return;
-    if (FEngIsScriptSet(mpDataGenericIcon,0x5079C8F8u) || FEngIsScriptSet(mpDataGenericIcon,0x03826A28u)) FEngSetScript(mpDataGenericIcon,0x033113ACu,true);
+    for (int i=0;i<4;++i) if (!FEngIsScriptSet(mpDataInfractionStrings[i],FE_KEY_HIDE)) return;
+    if (FEngIsScriptSet(mpDataGenericIcon,FE_KEY_APPEAR) || FEngIsScriptSet(mpDataGenericIcon,FE_KEY_PULSE)) FEngSetScript(mpDataGenericIcon,FE_KEY_LEAVE,true);
 }
 
-// PC 00569AC0 | PS2 RequestInfraction__11InfractionsPCc
-void Infractions::RequestInfraction(const char* text)
+void Infractions::RequestInfraction(const char* infractionString)
 {
     for (int i=0;i<4;++i) {
-        if (FEngIsScriptSet(mpDataInfractionStrings[i],0x0016A259u)) {
-            FEngSetScript(mpDataInfractionStrings[i],0x5079C8F8u,true);
-            FEPrintf(GetPackageName(),mpDataInfractionStrings[i],"%s",text);
+        if (FEngIsScriptSet(mpDataInfractionStrings[i],FE_KEY_HIDE)) {
+            FEngSetScript(mpDataInfractionStrings[i],FE_KEY_APPEAR,true);
+            FEPrintf(GetPackageName(),mpDataInfractionStrings[i],"%s",infractionString);
             break;
         }
     }
-    FEngSetScript(mpDataGenericIcon,0x5079C8F8u,true);
+    FEngSetScript(mpDataGenericIcon,FE_KEY_APPEAR,true);
     FEPrintf(mpDataTotalInfractions,"%d",GInfractionManager::Get().GetNumInfractions());
 }

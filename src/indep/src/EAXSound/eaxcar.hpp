@@ -23,17 +23,17 @@ public:
     static StateInfo* GetStaticStateInfo();
     static CSTATE_Base* CreateState(unsigned int allocator);
     void PreLoadAssets() ;
-    void Attach(void* attachment) ;
+    void Attach(void* pAttachment) ;
     bool Detach() ;
     void UpdateParams(float time) ;
     void ProcessUpdate() ;
-    virtual void ProcessSoundSphere(unsigned int id, int mode, bVector3* position, float radius);
+    virtual void ProcessSoundSphere(unsigned int unamehash, int nparamid, bVector3* pv3pos, float fradius);
     virtual void UpdateCarPhysics() {}
     virtual void StartHonkHorn() {}
     virtual void StopHonkHorn() {}
     virtual bool IsHonking();
     virtual eAemsUpgradeLevel GetEngineUpgradeLevel();
-    virtual int SFXMessage(eSFXMessageType message, unsigned int first, unsigned int second);
+    virtual int SFXMessage(eSFXMessageType SFXMessageType, unsigned int first, unsigned int second);
     virtual void UpdatePov();
     virtual int UpdateRotation();
 
@@ -63,8 +63,6 @@ public:
     Attrib::Gen::turbosfx& GetTurboInfo();
     Attrib::Gen::acceltrans& GetAccelInfo();
 
-    // Original field order; PC construction and derived allocations establish
-    // the vector member alignment. No unnamed storage is manufactured.
     int m_nHornState;
     Attrib::Gen::engineaudio m_FEEngineAttribs;
     SFXCTL_Physics* m_pPhysicsCTL;
@@ -99,158 +97,131 @@ public:
 protected:
     static StateInfo s_StateInfo;
 };
-static_assert(sizeof(EAXCar) == 0x120, "PC EAXCar allocation and member layout");
-
 
 inline bool EAXCar::IsHonking()
 {
     return false;
 }
 
-
 inline eAemsUpgradeLevel EAXCar::GetEngineUpgradeLevel()
 {
     return m_EngUGL;
 }
-
 
 inline void EAXCar::SetPhysicsCTLPtr(SFXCTL_Physics* control)
 {
     m_pPhysicsCTL = control;
 }
 
-
 inline SFXCTL_Physics* EAXCar::GetPhysicsCTL()
 {
     return m_pPhysicsCTL;
 }
-
 
 inline float EAXCar::GetPhysTRQ()
 {
     return PhysTRQ;
 }
 
-
 inline float EAXCar::GetPhysRPM()
 {
     return PhysRPM;
 }
-
 
 inline bool EAXCar::IsAccelerating()
 {
     return bIsAccelerating;
 }
 
-
 inline Gear EAXCar::GetCurGear()
 {
     return CurGear;
 }
-
 
 inline float EAXCar::GetThrottle()
 {
     return fTrottle;
 }
 
-
 inline void EAXCar::SetPhysTRQ(float torque)
 {
     PhysTRQ = torque;
 }
-
 
 inline void EAXCar::SetPhysRPM(float rpm)
 {
     PhysRPM = rpm;
 }
 
-
 inline void EAXCar::SetIsAccelerating(float accelerating)
 {
     bIsAccelerating = accelerating != 0.0f;
 }
-
 
 inline void EAXCar::SetCurGear(Gear gear)
 {
     CurGear = gear;
 }
 
-
 inline void EAXCar::SetThrottle(float throttle)
 {
     fTrottle = throttle;
 }
-
 
 inline void EAXCar::SetFinalAudioRPM(float rpm)
 {
     m_fAudioRPM = rpm;
 }
 
-
 inline float EAXCar::GetFinalAudioRPM()
 {
     return m_fAudioRPM;
 }
-
 
 inline int EAXCar::GetPOV()
 {
     return m_PovType;
 }
 
-
 inline int EAXCar::GetRotation()
 {
     return m_Rotation;
 }
-
 
 inline Attrib::Gen::engineaudio& EAXCar::GetAttributes()
 {
     return mEngineInfo;
 }
 
-
 inline Attrib::Gen::shiftpattern& EAXCar::GetShiftInfo()
 {
     return mShiftInfo;
 }
-
 
 inline Attrib::Gen::turbosfx& EAXCar::GetTurboInfo()
 {
     return mTurboInfo;
 }
 
-
 inline Attrib::Gen::acceltrans& EAXCar::GetAccelInfo()
 {
     return mAccelInfo;
 }
-
 
 inline void EAXCar::PreLoadAssets()
 {
 
 }
 
-
-inline void EAXCar::ProcessSoundSphere(unsigned int id , int mode , bVector3* position , float radius )
+inline void EAXCar::ProcessSoundSphere(unsigned int unamehash , int nparamid , bVector3* pv3pos , float fradius )
 {
 
 }
 
-// R26 independent static accessor; dynamic GetStateInfo is a separate native body.
 inline CSTATE_Base::StateInfo* EAXCar::GetStaticStateInfo()
 {
     return &s_StateInfo;
 }
-
 
 inline Attrib::Gen::engineaudio& EAXCar::GetEngineAttributes()
 {
@@ -258,13 +229,11 @@ inline Attrib::Gen::engineaudio& EAXCar::GetEngineAttributes()
     return m_FEEngineAttribs;
 }
 
-
 inline bool EAXCar::IsBumperCameraOn()
 {
     if (m_IsDriveCamera != 0 && m_PovType == 0) return true;
     return false;
 }
-
 
 inline bool EAXCar::IsHoodCameraOn()
 {

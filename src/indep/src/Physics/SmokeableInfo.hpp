@@ -32,15 +32,12 @@ private:
     UCrc32 mModel,mCollisionName,mAttributes;
     unsigned int mSceneryOverrideInfoNumber,mUniqueID,mExcludeFlags;
     SceneryModel* mSimModel;
-    unsigned int pad; // Literal original named field, not invented padding.
+    unsigned int pad;
 };
 void ResetPropTimers();
 
-
 inline unsigned int SmokeableSpawner::GetUniqueID() const { return mUniqueID; }
 
-// Native inline0068156F..00681577 copies the original four-byte member.
 inline UCrc32 SmokeableSpawner::GetCollisionName() const { return mCollisionName; }
-
 
 inline unsigned int SmokeableSpawner::GetExcludeFlags() const { return mExcludeFlags; }

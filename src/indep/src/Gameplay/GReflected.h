@@ -1,6 +1,5 @@
 #pragma once
 
-// Original key type; native inline consumers identify this original header.
 class GRuntimeInstance;
 
 class GCollectionKey

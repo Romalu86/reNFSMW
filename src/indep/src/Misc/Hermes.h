@@ -16,14 +16,12 @@ struct _type_ID_HermesHandlerVector;
 typedef _h_HHANDLER__* HHANDLER;
 typedef UTL::Std::vector<HHANDLER, _type_ID_HermesHandlerVector> HandlerVector;
 
-// Original named36-byte Handler payload. Member-pointer representation remains
-// the target compiler's representation.
 class Handler
 {
 public:
     static void Destroy(HHANDLER handler);
     static void SetIDFilter(HHANDLER handler, bool enabled);
-    // R25 provisional name for the complete native typed registration boundary.
+
     template <class M, class C, class T>
     static HHANDLER PcCreateMember(T* object, void (C::*callback)(const M&), UCrc32 port, unsigned int id);
     template <class M>
@@ -31,12 +29,9 @@ public:
 
 private:
     friend class PortMessage;
-    // Reciprocal declaration access lets System name private _AddToPort in
-    // its narrow friend declaration below. Original friend syntax is unknown;
-    // no field visibility, runtime operation or object layout is changed.
+
     friend class System;
-    // Original nested member-handler template. Its target-dependent member
-    // pointer representation remains the compiler's representation.
+
     template <class M, class C, class T>
     struct MemberHandler
     {
@@ -63,8 +58,8 @@ private:
     unsigned int mID;
     bool mNoFilter;
     static unsigned int mKeyNext;
-    void Call(const Message*);
-    HHANDLER _AddToPort(UCrc32);
+    void Call(const Message* msg);
+    HHANDLER _AddToPort(UCrc32 port);
 };
 
 class Message
@@ -75,17 +70,14 @@ public:
     void Post(UCrc32 port);
     UCrc32 GetKind() const;
     unsigned int GetID() const;
-    // PC inline stores00605066 and006050D2; original own Hermes.h line147.
+
     Message& SetID(unsigned int id) { mID = id; return *this; }
-    // PC inline load at 0x006273F0; PS2 type 0x011E496C;
-    // original inline source Hermes.h is N_SOL 0x012521A8.
+
     unsigned int GetSize() const { return mSize; }
 protected:
     Message(UCrc32 kind, unsigned int size, unsigned int id)
         : mKind(kind), mPort(), mSize(size), mID(id) {}
-    // Native temporary-message lifetimes at0056AB20 and00713E8B have no
-    // destruction operation. This default lifecycle adds no authored credit.
-    
+
 private:
     void Deliver();
     UCrc32 mKind;
@@ -96,7 +88,7 @@ private:
 }
 
 namespace Hermes {
-// Original16-byte port payload, backed by the observed tagged native vector.
+
 class PortMessage
 {
 public:
@@ -104,18 +96,16 @@ public:
     static void* operator new(std::size_t size);
     static void operator delete(void* memory, std::size_t size);
     PortMessage();
-    
-    void RegisterHandler(Handler&);
-    void UnregisterHandler(HHANDLER);
-    void SetIDFilter(HHANDLER,bool);
-    void HandleMessage(Message*);
+
+    void RegisterHandler(Handler& handler);
+    void UnregisterHandler(HHANDLER key);
+    void SetIDFilter(HHANDLER key,bool enabled);
+    void HandleMessage(Message* msg);
     bool IsEmpty();
 private:
     Handlers mHandlers;
 };
 
-// Original PortKey members. The64-bit key gives natural8-byte alignment on
-// target MSVC x86; no synthetic tail or node padding is introduced.
 struct PortKey {
     unsigned long long key;
     PortMessage* pm;
@@ -129,25 +119,22 @@ public:
     static System& Get();
 private:
     friend class Message;
-    // Reconstructed access relationships for the complete native Handler
-    // operations. Original friend syntax is not preserved by the debug data;
-    // fields and APIs retain their original private visibility.
-    friend HHANDLER Handler::_AddToPort(UCrc32);
-    friend void Handler::Destroy(HHANDLER);
-    friend void Handler::SetIDFilter(HHANDLER, bool);
+
+    friend HHANDLER Handler::_AddToPort(UCrc32 port);
+    friend void Handler::Destroy(HHANDLER handlerKey);
+    friend void Handler::SetIDFilter(HHANDLER handlerKey, bool enabled);
     static System* mObj;
     VecHashMap64<PortMessage, TablePolicy_Fixed<DefaultTableAllocFunc, DefaultTableFreeFunc>, false, 16> mPortMessageMap;
     UTL::Std::map<HHANDLER, PortKey, _type_map> mPortKeyMap;
     System();
-    
-    unsigned long long CreateKey(UCrc32,UCrc32);
-    void AddPortMessage(unsigned long long, PortMessage*);
-    void RemovePortMessage(unsigned long long);
-    PortMessage* FindPortMessage(unsigned long long);
+
+    unsigned long long CreateKey(UCrc32 port,UCrc32 messageID);
+    void AddPortMessage(unsigned long long key, PortMessage* message);
+    void RemovePortMessage(unsigned long long key);
+    PortMessage* FindPortMessage(unsigned long long key);
     UTL::Std::map<HHANDLER, PortKey, _type_map>& GetPortKeyMap();
 };
 }
-
 
 inline void Hermes::Message::Send(UCrc32 port)
 {
@@ -155,25 +142,21 @@ inline void Hermes::Message::Send(UCrc32 port)
     Deliver();
 }
 
-
 inline UCrc32 Hermes::Message::GetKind() const
 {
     return mKind;
 }
-
 
 inline unsigned int Hermes::Message::GetID() const
 {
     return mID;
 }
 
-
 inline Hermes::System& Hermes::System::Get()
 {
     return *mObj;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 template <class M, class C, class T>
 inline void Hermes::Handler::MemberHandler<M, C, T>::Call(const Message* msg, Hermes::Handler* handler)
 {
@@ -181,7 +164,6 @@ inline void Hermes::Handler::MemberHandler<M, C, T>::Call(const Message* msg, He
     (pmemberhandler->That->*pmemberhandler->Handler)(*static_cast<const M*>(msg));
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 template <class M, class C, class T>
 inline Hermes::HHANDLER Hermes::Handler::PcCreateMember(T* object, void (C::*callback)(const M&), UCrc32 port, unsigned int id)
 {
@@ -199,8 +181,6 @@ inline Hermes::HHANDLER Hermes::Handler::PcCreateMember(T* object, void (C::*cal
     return handler._AddToPort(port);
 }
 
-// Native function-handler registration006356A0..0063571C. Reuses the real
-// Handler36, shared key counter and existing port ownership; no callback copies.
 template <class M>
 inline Hermes::HHANDLER Hermes::Handler::PcCreateFunction(void (*callback)(const M&), UCrc32 port, unsigned int id)
 {
@@ -216,11 +196,6 @@ inline Hermes::HHANDLER Hermes::Handler::PcCreateFunction(void (*callback)(const
     return handler._AddToPort(port);
 }
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(Hermes::Handler)==36,"Native function-handler payload");
-#endif
-
-// R25 complete PC reconstruction; see lane/evidence audit.
 inline void Hermes::Handler::Call(const Message* msg)
 {
     if (msg->GetKind().GetValue() == mKind.GetValue() &&

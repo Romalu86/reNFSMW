@@ -6,10 +6,10 @@
 #include <string.h>
 #include <ctype.h>
 
-// Original source uses the historical std::vector<StringStoreBlockPtr>.
-// NativeVector preserves its observed PC allocator, growth, layout and lifetime contracts.
 
-// Original FDR15 declaration010963F4. PC4096-byte block.
+
+
+
 class StringStoreBlock
 {
     unsigned int mRefCount;
@@ -24,7 +24,7 @@ public:
     unsigned int FreeSpace() const;
 };
 
-// Original FDR15 declaration01096448.
+
 class StringStoreBlockPtr
 {
     StringStoreBlock* mData;
@@ -33,8 +33,8 @@ class StringStoreBlockPtr
 public:
     StringStoreBlockPtr();
     StringStoreBlockPtr(const StringStoreBlockPtr& other);
-    // Native assignments copy only mData; reference counts belong to copy construction/destruction.
-    
+
+
     ~StringStoreBlockPtr();
     bool operator<(const StringStoreBlockPtr& other) const;
     char* AllocateSpace(unsigned int bytes);
@@ -49,7 +49,7 @@ inline UTL::Std::NativeVector<StringStoreBlockPtr, UTL::Std::StlAllocator<String
     AllocateStorage(0);
 }
 
-// Original nested type010964A8 derives historical vector type01096424.
+
 class StringPool::StringStore : public UTL::Std::NativeVector<StringStoreBlockPtr, UTL::Std::StlAllocator<StringStoreBlockPtr> >
 {
 public:
@@ -61,30 +61,30 @@ UTL::Std::NativeVector<StringStoreBlockPtr, UTL::Std::StlAllocator<StringStoreBl
 bool StringStoreBlockPtr::sCacheInitialized;
 StringRegistry StringRegistry::fgThis;
 
-// PC 005CD1C0..005CD1D0
+
 StringStoreBlock::StringStoreBlock() : mRefCount(1), mNextFreeByte(0)
 {
 }
 
-// PC 005CD1D0..005CD1D1
+
 StringStoreBlock::~StringStoreBlock()
 {
 }
 
-// PC 005CD1E0..005CD1E5
+
 StringStoreBlock* StringStoreBlock::AddRef()
 {
     ++mRefCount;
     return this;
 }
 
-// PC 005CD1F0..005CD1FB
+
 bool StringStoreBlock::RmvRef()
 {
     return --mRefCount == 0;
 }
 
-// PC 005CD200..005CD215
+
 char* StringStoreBlock::AllocateSpace(unsigned int bytes)
 {
     char* result = mData + mNextFreeByte;
@@ -92,19 +92,19 @@ char* StringStoreBlock::AllocateSpace(unsigned int bytes)
     return result;
 }
 
-// PC 005CD220..005CD22B
+
 unsigned int StringStoreBlock::FreeSpace() const
 {
     return 4088u - mNextFreeByte;
 }
 
-// PC 005CD280..005CD28D
+
 unsigned int StringStoreBlockPtr::FreeSpace() const
 {
     return mData->FreeSpace();
 }
 
-// PC 005D6430..005D64D1
+
 StringStoreBlockPtr::StringStoreBlockPtr()
 {
     if (sCacheInitialized && !sStringStoreBlockPtrCache.empty())
@@ -116,25 +116,25 @@ StringStoreBlockPtr::StringStoreBlockPtr()
         mData = new (__FILE__, __LINE__) StringStoreBlock;
 }
 
-// PC 005CD250..005CD25F
+
 StringStoreBlockPtr::StringStoreBlockPtr(const StringStoreBlockPtr& other) : mData(other.mData->AddRef())
 {
 }
 
-// PC 005CD260..005CD277
+
 char* StringStoreBlockPtr::AllocateSpace(unsigned int bytes)
 {
     return mData->AllocateSpace(bytes);
 }
 
-// PC 005D0FA0..005D0FC7
+
 bool StringStoreBlockPtr::operator<(const StringStoreBlockPtr& other) const
 {
     const unsigned int otherSpace = other.FreeSpace();
     return FreeSpace() < otherSpace;
 }
 
-// PC 005D83E0..005D84CC
+
 void StringStoreBlockPtr::ReserveStringStoreBlockPtrs(int count)
 {
     if (!sCacheInitialized)
@@ -146,13 +146,13 @@ void StringStoreBlockPtr::ReserveStringStoreBlockPtrs(int count)
     }
 }
 
-// PC 005D0F80..005D0F94
+
 StringStoreBlockPtr::~StringStoreBlockPtr()
 {
     if (mData->RmvRef()) delete mData;
 }
 
-// PC 005D0FD0..005D1002
+
 void StringStoreBlockPtr::operator delete(void* mem, std::size_t size)
 {
     if (!mem)
@@ -168,7 +168,7 @@ void StringStoreBlockPtr::operator delete(void* mem, std::size_t size)
     gFastMem.mFreeLists[index] = block;
 }
 
-// PC 005D0F40..005D0F72
+
 void StringPool::StringStore::operator delete(void* mem, std::size_t size)
 {
     if (!mem)
@@ -184,27 +184,27 @@ void StringPool::StringStore::operator delete(void* mem, std::size_t size)
     gFastMem.mFreeLists[index] = block;
 }
 
-// PC 005CD2B0..005CD2C0
+
 StringPool::StringPool() : mStrings(0), mStorage(0)
 {
 }
 
-// PC 005CD2C0..005CD2C1
+
 StringPool::~StringPool()
 {
 }
 
-// PC 005D1010..005D1020
+
 StringRegistry::StringRegistry() : StringPool()
 {
 }
 
-// PC 005D1020..005D1021
+
 StringRegistry::~StringRegistry()
 {
 }
 
-// PC 005CD2D0..005CD31C
+
 unsigned int StringPool::Find(const Attrib::StringKey& key)
 {
     const unsigned int mask = mHashMask;
@@ -218,7 +218,7 @@ unsigned int StringPool::Find(const Attrib::StringKey& key)
     return index;
 }
 
-// PC 005CD320..005CD363
+
 const char* StringPool::Search(UCrc32 hash)
 {
     const unsigned int mask = mHashMask;
@@ -235,7 +235,7 @@ const char* StringPool::Search(UCrc32 hash)
     return 0;
 }
 
-// PC 005CD370..005CD3C2
+
 const char* StringPool::Search(unsigned long long key)
 {
     const unsigned int mask = mHashMask;
@@ -252,7 +252,7 @@ const char* StringPool::Search(unsigned long long key)
     return 0;
 }
 
-// PC 005CD3D0..005CD41E
+
 #pragma inline_depth(0)
 void StringPool::RegisterStaticStrings(unsigned int count, const Attrib::StringKey* table)
 {
@@ -273,7 +273,7 @@ void StringPool::RegisterStaticStrings(unsigned int count, const Attrib::StringK
 }
 #pragma inline_depth()
 
-// PC 005D7710..005D774B
+
 void StringPool::Shutdown()
 {
     delete[] mStrings;
@@ -289,7 +289,7 @@ void StringPool::Shutdown()
     mStorage = 0;
 }
 
-// PC 005D84E0..005D865D
+
 const Attrib::StringKey& StringPool::GetStringKey(const Attrib::StringKey& str)
 {
     const unsigned int index = Find(str);
@@ -305,14 +305,14 @@ const Attrib::StringKey& StringPool::GetStringKey(const Attrib::StringKey& str)
             sbIter = mStorage->end() - 1;
         }
         const char* src = str.GetString();
-        char* ptr = sbIter->AllocateSpace(bytes);
-        char* newptr = ptr;
+        char* storedString = sbIter->AllocateSpace(bytes);
+        char* newptr = storedString;
         char c;
         do {
             c = *src++;
             *newptr++ = c;
         } while (c);
-        const Attrib::StringKey key(str, ptr);
+        const Attrib::StringKey key(str, storedString);
         Attrib::StringKey& entry = mStrings[index];
         entry.mString = key.mString;
         entry.mHash64 = key.mHash64;
@@ -329,7 +329,7 @@ const Attrib::StringKey& StringPool::GetStringKey(const Attrib::StringKey& str)
     return mStrings[index];
 }
 
-// PC 005D86F0..005D87F5
+
 void StringPool::Startup(unsigned int maxPoolSize)
 {
     mNumStrings = 0;
@@ -341,7 +341,7 @@ void StringPool::Startup(unsigned int maxPoolSize)
     StringStoreBlockPtr::ReserveStringStoreBlockPtrs(9);
 }
 
-// PC 005D8800..005D88E0
+
 const Attrib::StringKey& StringPool::GetLowerCaseKey(const char* str)
 {
     if (!str) str = "";
@@ -374,7 +374,7 @@ const Attrib::StringKey& StringPool::GetLowerCaseKey(const char* str)
     return result;
 }
 
-// PC 005D4670..005D4724
+
 void StringPool::GetMetrics(unsigned int& stringStoreSize, unsigned int& freeStringStore, unsigned int& numStrings, unsigned int& totalStringSize)
 {
     numStrings = mNumStrings;
@@ -393,8 +393,8 @@ void StringPool::GetMetrics(unsigned int& stringStoreSize, unsigned int& freeStr
     } while (++i <= mHashMask);
 }
 
-// PC inline allocation in StringPool::Startup, 005D8770..005D87BA.
-// This is the existing FastMem allocation contract, including its null failure result.
+
+
 __forceinline void* StringPool::StringStore::operator new(std::size_t size)
 {
     if (size > 1024) return gFastMem.Alloc(static_cast<unsigned int>(size), 0);

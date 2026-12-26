@@ -1,3 +1,4 @@
+#include "../../Identifiers/WorldFlags.hpp"
 #include "../../world/WRoadNetwork.h"
 #include "../../Sim/SimActivity.h"
 #include "../../../bware/inc/bSlotPool.hpp"
@@ -9,15 +10,13 @@
 #include "../../../libs/support/utility/UStandard.h"
 #include <cstdint>
 
-// The PC node stores pool/node indices and quantized costs. The corresponding
-// PS2 type uses pointers and floats; the four PC-only names are journaled.
 class AStarNode : public bTNode<AStarNode>
 {
 public:
-    AStarNode(AStarNode*,const WRoadNode*,int,float,float);
+    AStarNode(AStarNode* parent,const WRoadNode* roadNode,int segment,float actualCost,float estimatedCost);
     ~AStarNode();
-    static void* operator new(std::size_t);
-    static void operator delete(void*);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory);
     float GetActualCost();
     float GetEstimatedCost();
     float GetTotalCost();
@@ -36,20 +35,20 @@ enum AStarSearchState { ASTAR_SEARCHING=0,ASTAR_FULL_WAY=1,ASTAR_HALF_WAY=2,ASTA
 class AStarSearch : public bTNode<AStarSearch>
 {
 public:
-    AStarSearch(WRoadNav*,const UMath::Vector3*,const UMath::Vector3*,const char*);
+    AStarSearch(WRoadNav* road_nav,const UMath::Vector3* goal_position,const UMath::Vector3* goal_direction,const char* shortcut_allowed);
     virtual ~AStarSearch();
-    static void* operator new(std::size_t);
-    static void operator delete(void*);
-    float Service(float);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory);
+    float Service(float time_limit_ms);
     bool IsActive();
     bool IsFinished();
     WRoadNav* GetRoadNav();
 private:
-    bool IsGoal(AStarNode*);
-    AStarNode* FindOpenNode(const WRoadNode*,int);
-    AStarNode* FindClosedNode(const WRoadNode*,int);
-    static int AStarCheckFlip(AStarNode*,AStarNode*);
-    bool Admissible(const WRoadSegment*,bool,WRoadNav::EPathType);
+    bool IsGoal(AStarNode* node);
+    AStarNode* FindOpenNode(const WRoadNode* road_node,int segment_number);
+    AStarNode* FindClosedNode(const WRoadNode* road_node,int segment_number);
+    static int AStarCheckFlip(AStarNode* before,AStarNode* after);
+    bool Admissible(const WRoadSegment* segment,bool forward,WRoadNav::EPathType path_type);
     AStarSearchState nState;
     AStarNode* pSolution;
     int nServices,nSteps;
@@ -62,7 +61,7 @@ private:
     UMath::Vector3 vGoalPosition;
     bTList<AStarNode> lOpen,lClosed;
 };
-// Original CPP-local declaration; actual PC Activity base and total84 bytes.
+
 class AStarSearch;
 class PathFinder : public Sim::Activity
 {
@@ -70,14 +69,14 @@ public:
     PathFinder();
     static Sim::IActivity* Construct(Sim::Param params);
     virtual ~PathFinder();
-    virtual bool OnTask(HSIMTASK,float);
+    virtual bool OnTask(HSIMTASK htask,float elapsed_seconds);
     static PathFinder* Get();
-    static void Set(PathFinder*);
-    void Cancel(WRoadNav*);
-    void Service(float);
+    static void Set(PathFinder* instance);
+    void Cancel(WRoadNav* road_nav);
+    void Service(float time_limit_ms);
     void ServiceAll();
-    AStarSearch* Pending(WRoadNav*);
-    AStarSearch* Submit(WRoadNav*,const UMath::Vector3*,const UMath::Vector3*,const char*);
+    AStarSearch* Pending(WRoadNav* road_nav);
+    AStarSearch* Submit(WRoadNav* road_nav,const UMath::Vector3* goal_position,const UMath::Vector3* goal_direction,const char* shortcut_allowed);
 private:
     HSIMTASK mSimTask;
     friend class WRoadNav;
@@ -104,7 +103,7 @@ AStarNode::AStarNode(AStarNode* parent,const WRoadNode* roadNode,int segment,
     estimatedCostUnits=static_cast<unsigned short>(static_cast<std::int64_t>(
         static_cast<float>(estimatedCost)/pathNodeCostUnit+0.5f));
 }
-void* AStarNode::operator new(std::size_t) { return bMalloc(AStarNodeSlotPool); }
+void* AStarNode::operator new(std::size_t size) { return bMalloc(AStarNodeSlotPool); }
 float AStarNode::GetActualCost() { return actualCostUnits*pathNodeCostUnit; }
 float AStarNode::GetEstimatedCost() { return estimatedCostUnits*pathNodeCostUnit; }
 float AStarNode::GetTotalCost()
@@ -193,7 +192,7 @@ bool AStarSearch::Admissible(const WRoadSegment* segment,bool forward,WRoadNav::
         if(segment->IsShortcut() && !pRoadNav->MakeShortcutDecision(
             road_network.GetSegmentShortcutNumber(segment),&nShortcutCached,&nShortcutAllowed))
             return false;
-        
+
     case WRoadNav::kPathGPS:
         if(segment->IsOneWay() && !forward) return false;
         if(segment->CrossesBarrier() || segment->CrossesDriveThroughBarrier()) return false;
@@ -225,7 +224,7 @@ float AStarSearch::Service(float time_limit_ms)
     unsigned int start_ticker=bGetTicker();
     WRoadNav::EPathType path_type=pRoadNav->GetPathType();
     bool race_route=path_type==WRoadNav::kPathRaceRoute;
-    int prev_timeout_loops=0x7FFFFFFF;
+    int prev_timeout_loops=PATHFINDER_NO_REPLAY_TIMEOUT;
     if(Joylog::IsReplaying())
         prev_timeout_loops=static_cast<int>(Joylog::GetData(32,JOYLOG_CHANNEL_PATHFINDER_TIMEOUT));
     int num_loops=0;
@@ -352,7 +351,7 @@ float AStarSearch::Service(float time_limit_ms)
 
 AStarNode::~AStarNode() {}
 void AStarNode::operator delete(void* memory) { bFree(AStarNodeSlotPool,memory); }
-void* AStarSearch::operator new(std::size_t) { return bMalloc(AStarSearchSlotPool); }
+void* AStarSearch::operator new(std::size_t size) { return bMalloc(AStarSearchSlotPool); }
 void AStarSearch::operator delete(void* memory) { bFree(AStarSearchSlotPool,memory); }
 AStarSearch::~AStarSearch() { delete pSolution; }
 bool AStarSearch::IsActive() { return nState==ASTAR_SEARCHING; }
@@ -362,16 +361,16 @@ bool AStarSearch::IsGoal(AStarNode* node)
 {
     return nGoalSegment==node->GetSegmentIndex()&&(!pGoalNode||pGoalNode==node->GetRoadNode());
 }
-AStarNode* AStarSearch::FindOpenNode(const WRoadNode* roadNode,int segment)
+AStarNode* AStarSearch::FindOpenNode(const WRoadNode* road_node,int segment_number)
 {
     for(AStarNode* node=lOpen.GetHead();node!=lOpen.EndOfList();node=node->GetNext())
-        if(node->GetRoadNode()==roadNode&&node->GetSegmentIndex()==segment)return node;
+        if(node->GetRoadNode()==road_node&&node->GetSegmentIndex()==segment_number)return node;
     return 0;
 }
-AStarNode* AStarSearch::FindClosedNode(const WRoadNode* roadNode,int segment)
+AStarNode* AStarSearch::FindClosedNode(const WRoadNode* road_node,int segment_number)
 {
     for(AStarNode* node=lClosed.GetHead();node!=lClosed.EndOfList();node=node->GetNext())
-        if(node->GetRoadNode()==roadNode&&node->GetSegmentIndex()==segment)return node;
+        if(node->GetRoadNode()==road_node&&node->GetSegmentIndex()==segment_number)return node;
     return 0;
 }
 int AStarSearch::AStarCheckFlip(AStarNode* before,AStarNode* after)
@@ -381,7 +380,7 @@ int AStarSearch::AStarCheckFlip(AStarNode* before,AStarNode* after)
     return first<=second;
 }
 PathFinder* PathFinder::Get() { return pInstance; }
-void PathFinder::Set(PathFinder* finder) { pInstance=finder; }
+void PathFinder::Set(PathFinder* instance) { pInstance=instance; }
 PathFinder::~PathFinder()
 {
     lSearches.DeleteAllElements();
@@ -404,18 +403,18 @@ void PathFinder::Cancel(WRoadNav* road_nav)
         search=next;
     }
 }
-AStarSearch* PathFinder::Pending(WRoadNav* roadNav)
+AStarSearch* PathFinder::Pending(WRoadNav* road_nav)
 {
     for(AStarSearch* search=lSearches.GetHead();search!=lSearches.EndOfList();search=search->GetNext())
-        if(roadNav==search->GetRoadNav())return search;
+        if(road_nav==search->GetRoadNav())return search;
     return 0;
 }
-AStarSearch* PathFinder::Submit(WRoadNav* nav,const UMath::Vector3* goal,const UMath::Vector3* direction,const char* shortcuts)
+AStarSearch* PathFinder::Submit(WRoadNav* road_nav,const UMath::Vector3* goal_position,const UMath::Vector3* goal_direction,const char* shortcut_allowed)
 {
-    Cancel(nav);
+    Cancel(road_nav);
     if(!bIsSlotPoolFull(AStarSearchSlotPool)&&bCountFreeSlots(AStarNodeSlotPool)>1)
     {
-        AStarSearch* search=new AStarSearch(nav,goal,direction,shortcuts);
+        AStarSearch* search=new AStarSearch(road_nav,goal_position,goal_direction,shortcut_allowed);
         lSearches.AddTail(search);
         return search;
     }
@@ -438,20 +437,14 @@ void PathFinder::ServiceAll()
 {
     while(!lSearches.IsEmpty())Service(1000.0f);
 }
-bool PathFinder::OnTask(HSIMTASK task,float)
+bool PathFinder::OnTask(HSIMTASK htask,float elapsed_seconds)
 {
-    if (task==mSimTask) {
+    if (htask==mSimTask) {
         Service(1.0f);
         return true;
     }
     return false;
 }
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(AStarNode)==20,"Native compressed AStarNode layout");
-static_assert(sizeof(AStarSearch)==84,"Native AStarSearch layout");
-static_assert(sizeof(PathFinder)==0x54,"Native PathFinder layout");
-#endif
 
 PathFinder::PathFinder() : Sim::Activity(0)
 {

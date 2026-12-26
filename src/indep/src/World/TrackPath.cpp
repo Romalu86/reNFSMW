@@ -1,3 +1,4 @@
+#include "../Identifiers/Resources.hpp"
 #include "TrackPath.hpp"
 #include "Scenery.hpp"
 #include "../../bware/inc/bware.hpp"
@@ -6,24 +7,16 @@
 
 void NotifyGameZonesChanged();
 
-// PC009A3A24/28: two cached zone pointers reset by Clear and consulted by
-// the indexed zone query at0072AB83. Original variable spelling is unknown.
 #pragma bss_seg(push, ".bss$862")
 TrackPathZone* CachedTrackPathZones[2];
 #pragma bss_seg(pop)
 
-// Original own global0174AF64; native wrapper00723325 supplies009AA540.
-// The original object is BSS0x48C. Existing Clear owns explicit region resets.
 #pragma bss_seg(push, ".bss$866")
 TrackPathManager TheTrackPathManager;
 #pragma bss_seg(pop)
 
-// Original own destructor0174AF88. Native registered callback0088EC00 is
-// exactly RET; the manager owns resource-image pointers and performs no teardown
-// here. Retain the nontrivial C++ lifetime/exit registration,0new author credit.
 TrackPathManager::~TrackPathManager() {}
 
-// PC00722A70..00722AAB; own PS2 Clear0174B000.
 void TrackPathManager::Clear()
 {
     NumZones=0;
@@ -37,15 +30,14 @@ void TrackPathManager::Clear()
     CachedTrackPathZones[1]=0;
 }
 
-// PC00722AB0..00722B28; own PS2 Unloader0174BE10.
 int TrackPathManager::Unloader(bChunk* chunk)
 {
-    if(chunk->ID==0x80034147u) {
+    if(chunk->ID==WORLD_CHUNK_TRACK_PATH) {
         Clear();
         NotifyGameZonesChanged();
         return 1;
     }
-    if(chunk->ID==0x3414Du) {
+    if(chunk->ID==WORLD_CHUNK_TRACK_PATH_BARRIERS) {
         pBarriers=0;
         NumBarriers=0;
         return 1;
@@ -53,7 +45,6 @@ int TrackPathManager::Unloader(bChunk* chunk)
     return 0;
 }
 
-// PC 00722980 | PS2 DoLinesIntersect__FRC8bVector2T0T0T0
 bool DoLinesIntersect(const bVector2& a,const bVector2& b,const bVector2& c,const bVector2& d)
 {
     float dx=b.x-a.x;
@@ -67,12 +58,12 @@ bool DoLinesIntersect(const bVector2& a,const bVector2& b,const bVector2& c,cons
     if(second<0.0f||second>1.0f)return false;
     return true;
 }
-// PC 00722B30 | PS2 DisableAllBarriers__16TrackPathManager
+
 void TrackPathManager::DisableAllBarriers()
 {
     for(int i=0;i<NumBarriers;++i)pBarriers[i].Enabled=0;
 }
-// PC 0072BA80 | PS2 EnableBarriers__16TrackPathManagerPCc
+
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void TrackPathManager::EnableBarriers(const char* group_name)
@@ -89,7 +80,7 @@ void TrackPathManager::EnableBarriers(const char* group_name)
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-// PC 00722DB0 | PS2 BuildZoneInfoTable__16TrackPathManager
+
 void TrackPathManager::BuildZoneInfoTable()
 {
     for(int type=0;type<15;++type)
@@ -110,7 +101,7 @@ void TrackPathManager::BuildZoneInfoTable()
     }
     NotifyGameZonesChanged();
 }
-// PC 00722E10 | PS2 ResetZoneVisitInfos__16TrackPathManager
+
 void TrackPathManager::ResetZoneVisitInfos()
 {
     TrackPathZone* zone=pZones;
@@ -120,18 +111,18 @@ void TrackPathManager::ResetZoneVisitInfos()
         zone=reinterpret_cast<TrackPathZone*>(reinterpret_cast<char*>(zone)+zone->MemoryImageSize);
     }
 }
-// PC 00722E40 | PS2 IsPointOnBoundary__13TrackPathZonePC8bVector2
+
 bool TrackPathZone::IsPointOnBoundary(const bVector2* point)
 {
     for(int i=0;i<NumPoints;++i)if(bEqual(Points+i,point,0.001f))return true;
     return false;
 }
-// PC 007232F0 | PS2 IsPointInside__13TrackPathZonePC8bVector2
+
 bool TrackPathZone::IsPointInside(const bVector2* point)
 {
     return bIsPointInPoly(point,Points,NumPoints);
 }
-// PC 00722E90 | PS2 GetOpposite__13TrackPathZoneP8bVector2T1T1T1
+
 void TrackPathZone::GetOpposite(bVector2* in0,bVector2* in1,bVector2* opp0,bVector2* opp1)
 {
     bVector2 direction(in0->x-in1->x, in0->y-in1->y);
@@ -152,7 +143,7 @@ void TrackPathZone::GetOpposite(bVector2* in0,bVector2* in1,bVector2* opp0,bVect
     *opp0=Points[selected%NumPoints];
     *opp1=Points[(selected+1)%NumPoints];
 }
-// PC 00723330 | PS2 GetSegmentNextTo__13TrackPathZoneP8bVector2T1T1
+
 float TrackPathZone::GetSegmentNextTo(bVector2* point,bVector2* s0,bVector2* s1)
 {
     int selectedFirst=-1,selectedSecond=-1;
@@ -179,18 +170,18 @@ float TrackPathZone::GetSegmentNextTo(bVector2* point,bVector2* s0,bVector2* s1)
     *s0=Points[selectedFirst];*s1=Points[selectedSecond];
     return closest;
 }
-// PC 007273C0 | PS2 Loader__16TrackPathManagerP6bChunk
+
 int TrackPathManager::Loader(bChunk* chunk)
 {
-    if(chunk->ID==0x80034147u)
+    if(chunk->ID==WORLD_CHUNK_TRACK_PATH)
     {
         bChunk* end=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size);
-        for(bChunk* sub=chunk+1;sub!=end;
-            sub=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(sub+1)+sub->Size))
-            if(sub->ID==0x3414au)
+        for(bChunk* childChunk=chunk+1;childChunk!=end;
+            childChunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(childChunk+1)+childChunk->Size))
+            if(childChunk->ID==WORLD_CHUNK_TRACK_PATH_ZONES)
             {
-                pZones=reinterpret_cast<TrackPathZone*>(sub+1);
-                SizeofZones=sub->Size;
+                pZones=reinterpret_cast<TrackPathZone*>(childChunk+1);
+                SizeofZones=childChunk->Size;
                 NumZones=0;
                 TrackPathZone* zone=pZones;
                 while(reinterpret_cast<unsigned int>(zone)<reinterpret_cast<unsigned int>(pZones)+SizeofZones)
@@ -202,7 +193,7 @@ int TrackPathManager::Loader(bChunk* chunk)
         BuildZoneInfoTable();
         return 1;
     }
-    if(chunk->ID==0x3414du)
+    if(chunk->ID==WORLD_CHUNK_TRACK_PATH_BARRIERS)
     {
         pBarriers=reinterpret_cast<TrackPathBarrier*>(chunk+1);
         NumBarriers=static_cast<unsigned int>(chunk->Size)/24u;
@@ -210,17 +201,17 @@ int TrackPathManager::Loader(bChunk* chunk)
     }
     return 0;
 }
-// PC 00727670 | PS2 LoaderTrackPath__FP6bChunk
+
 int LoaderTrackPath(bChunk* chunk)
 {
     return TheTrackPathManager.Loader(chunk);
 }
-// PC 00723320 | PS2 UnloaderTrackPath__FP6bChunk
+
 int UnloaderTrackPath(bChunk* chunk)
 {
     return TheTrackPathManager.Unloader(chunk);
 }
-// PC 00727480 | PS2 FindZone__16TrackPathManagerPC8bVector218eTrackPathZoneTypeP13TrackPathZone
+
 #pragma optimize("y", off)
 TrackPathZone* TrackPathManager::FindZone(const bVector2* position,eTrackPathZoneType zone_type,TrackPathZone* prev_zone)
 {
@@ -275,8 +266,7 @@ TrackPathZone* TrackPathManager::FindZone(const bVector2* position,eTrackPathZon
 }
 #pragma optimize("", on)
 
-
 void TrackPathInitRemoteCaffeineConnection() {}
 
-bChunkLoader bChunkLoaderTrackPath(0x80034147u, LoaderTrackPath, UnloaderTrackPath);
-bChunkLoader bChunkLoaderTrackPathBarriers(0x0003414Du, LoaderTrackPath, UnloaderTrackPath);
+bChunkLoader bChunkLoaderTrackPath(WORLD_CHUNK_TRACK_PATH, LoaderTrackPath, UnloaderTrackPath);
+bChunkLoader bChunkLoaderTrackPathBarriers(WORLD_CHUNK_TRACK_PATH_BARRIERS, LoaderTrackPath, UnloaderTrackPath);

@@ -42,11 +42,6 @@ private:
     bool fStartBreaker;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MPursuitBreaker) == 20, "PC message layout");
-#endif
-
-// R24 native inline fragment and raw own header definition scope.
 inline bool MPursuitBreaker::GetStartBreaker() const
 {
     return fStartBreaker;

@@ -14,7 +14,7 @@ class FEMouse
 public:
     FEMouse();
     void Reset();
-    void Update(FEMouseInfo& info, unsigned int delta);
+    void Update(FEMouseInfo& info, unsigned int tDelta);
     int GetXPos() const { return XPos; }
     int GetYPos() const { return YPos; }
     bool WasPressed(unsigned short mask);

@@ -5,7 +5,7 @@
 class EMomentStrm : public Event
 {
 public:
-    // Original nested type record 0x01208D38.
+
     struct StaticData : public Event::StaticData
     {
         const char* fAttribStrm;

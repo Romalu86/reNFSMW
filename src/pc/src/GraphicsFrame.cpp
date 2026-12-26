@@ -12,24 +12,19 @@
 #include "../../indep/bware/inc/bList.hpp"
 #include "../../indep/src/frontend/database/FEDatabase.hpp"
 
-// PC-only definitions. Names and this source path are provisional; native
-// storage addresses and complete operations are recorded in the container lane.
 #pragma bss_seg(push, ".bss$837")
-bPList<IUnknown> deferredGraphicsReleases;  //009877E8, two-pointer sentinel
+bPList<IUnknown> deferredGraphicsReleases;
 #pragma bss_seg(pop)
-bPList<IUnknown> postFrameGraphicsReleases; //00987F08, two-pointer sentinel
-bool retainPostFrameGraphicsResources;     //00982AE8
-bool synthesizeMouseMove;                  //00982C40
-int windowIsActive;                        //00982BEC
-unsigned int graphicsFrameStatistics[23];  //00987AF8..00987B53
+bPList<IUnknown> postFrameGraphicsReleases;
+bool retainPostFrameGraphicsResources;
+bool synthesizeMouseMove;
+int windowIsActive;
+unsigned int graphicsFrameStatistics[23];
 #pragma bss_seg(push, ".bss$829")
-unsigned int graphicsFrameState;           //00982CE4
+unsigned int graphicsFrameState;
 #pragma bss_seg(pop)
 extern int ExitTheGameFlag;
 
-// PC006C6E90..006C6EAD. Exactly92 bytes are cleared; the previous third
-// counter is copied into the fourteenth slot. These are actual data words,
-// not a guessed object prefix or fabricated padding members.
 void ResetGraphicsFrameCounters()
 {
     const unsigned int previousCounter = graphicsFrameStatistics[2];
@@ -37,14 +32,11 @@ void ResetGraphicsFrameCounters()
     graphicsFrameStatistics[13] = previousCounter;
 }
 
-// PC006C7330..006C733B.
 void ResetGraphicsFrameState()
 {
     graphicsFrameState = 0;
 }
 
-// PC006DDC50..006DDC97. The next node is read after Release, before unlink;
-// unlike the second queue, this queue permits a null resource pointer.
 void ReleaseDeferredGraphicsResources()
 {
     bPNode* current = deferredGraphicsReleases.GetHead();
@@ -62,8 +54,6 @@ void ReleaseDeferredGraphicsResources()
     }
 }
 
-// PC006DE100..006DE14F. The queue head is re-read after the COM call,
-// exactly as in the executable; there is no extra null-object check.
 void ReleasePostFrameGraphicsResources()
 {
     if (retainPostFrameGraphicsResources)
@@ -79,9 +69,6 @@ void ReleasePostFrameGraphicsResources()
     }
 }
 
-// PC006C21A0..006C2287. Preserve the initial non-removing peek and the
-// native decision between nonblocking online/active and blocking inactive
-// input. Only a successful peek supplies a message for the quit test.
 #pragma optimize("y", off)
 int ProcessWindowMessages()
 {
@@ -120,7 +107,6 @@ int ProcessWindowMessages()
 }
 #pragma optimize("", on)
 
-// PC006DF8E0..006DF8EA, the actual tail boundary of MainLoop.
 int FinishGraphicsFrame()
 {
     ReleasePostFrameGraphicsResources();

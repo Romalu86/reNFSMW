@@ -6,8 +6,8 @@ namespace CollisionGeometry {
 struct _V3c
 {
     _V3c();
-    _V3c(const _V3c&);
-    void Compress(const UMath::Vector3&);
+    _V3c(const _V3c& other);
+    void Compress(const UMath::Vector3& to);
     void Decompress(UMath::Vector3& to) const
     {
         to.x=static_cast<float>(x)*0.001f;
@@ -15,18 +15,18 @@ struct _V3c
         to.z=static_cast<float>(z)*0.001f;
     }
     void EndianSwap();
-    void operator=(const UMath::Vector3&);
+    void operator=(const UMath::Vector3& other);
 private:
     short x,y,z;
 };
 struct _Q4c
 {
     _Q4c();
-    _Q4c(const _Q4c&);
-    void Compress(const UMath::Vector4&);
-    void Decompress(UMath::Vector4&) const;
+    _Q4c(const _Q4c& other);
+    void Compress(const UMath::Vector4& to);
+    void Decompress(UMath::Vector4& to) const;
     void EndianSwap();
-    void operator=(const UMath::Vector4&);
+    void operator=(const UMath::Vector4& other);
 private:
     short x,y,z,w;
 };
@@ -46,16 +46,16 @@ struct Bounds
     UCrc32 fSurface,fNameHash;
     Collection* fCollection;
     Bounds();
-    Bounds(const Bounds&);
-    void GetOrientation(UMath::Vector4&) const;
-    void GetPosition(UMath::Vector3&) const;
-    void GetPivot(UMath::Vector3&) const;
-    void GetHalfDimensions(UMath::Vector3&) const;
+    Bounds(const Bounds& bounds);
+    void GetOrientation(UMath::Vector4& to) const;
+    void GetPosition(UMath::Vector3& to) const;
+    void GetPivot(UMath::Vector3& to) const;
+    void GetHalfDimensions(UMath::Vector3& to) const;
     const Bounds* GetRoot() const;
-    const Bounds* GetChild(unsigned int) const;
-    const Bounds* GetChild(UCrc32) const;
+    const Bounds* GetChild(unsigned int index) const;
+    const Bounds* GetChild(UCrc32 name) const;
     PCloud* GetPointCloud() const;
-    void GetTransform(UMath::Matrix4&) const;
+    void GetTransform(UMath::Matrix4& to) const;
 };
 }
 
@@ -72,29 +72,24 @@ class IBoundable : public UTL::COM::IUnknown {
 public:
     static void* _IHandle();
     virtual const Bounds* GetGeometryNode() const=0;
-    virtual bool AddCollisionPrimitive(UCrc32,const UMath::Vector3&,float,const UMath::Vector3&,const SimSurface&,const UMath::Vector4&,BoundFlags)=0;
-    virtual bool AddCollisionMesh(UCrc32,const UMath::Vector4*,unsigned int,const SimSurface&,BoundFlags,bool)=0;
+    virtual bool AddCollisionPrimitive(UCrc32 primitiveKey,const UMath::Vector3& position,float radius,const UMath::Vector3& dimensions,const SimSurface& simSurface,const UMath::Vector4& orientation,BoundFlags boundFlags)=0;
+    virtual bool AddCollisionMesh(UCrc32 meshKey,const UMath::Vector4* vector,unsigned int meshIndex,const SimSurface& simSurface,BoundFlags boundFlags,bool enabled)=0;
 protected:
-    IBoundable(UTL::COM::Object*);
+    IBoundable(UTL::COM::Object* object);
     virtual ~IBoundable();
 private:
-    IBoundable(const IBoundable&);
-    IBoundable& operator=(const IBoundable&);
+    IBoundable(const IBoundable& boundable);
+    IBoundable& operator=(const IBoundable& other);
 };
 }
 
-
 inline void* CollisionGeometry::IBoundable::_IHandle() { return reinterpret_cast<void*>(&CollisionGeometry::IBoundable::_IHandle); }
-
 
 inline CollisionGeometry::IBoundable::IBoundable(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
 
-
 inline CollisionGeometry::IBoundable::~IBoundable() {}
 
-// Original Bounds.h types, FDR23 0136CB68/74/80/98. PC independently uses
-// the same16-byte headers and48-byte bound records in this serialized image.
 namespace CollisionGeometry {
 struct BoundsHeader { UCrc32 fNameHash; int fNumBounds,fIsResolved,fPad; };
 struct PCloudHeader { int fNumPClouds; int fPad[3]; };
@@ -103,62 +98,53 @@ class Collection : public BoundsHeader {
 public:
     const UCrc32& GetObjectName() const;
     const Bounds* GetRoot() const;
-    const Bounds* GetChild(const Bounds*,unsigned int) const;
-    const Bounds* GetChild(const Bounds*,UCrc32) const;
-    const Bounds* GetBounds(UCrc32) const;
-    const PCloud* GetPointCloud(const Bounds*) const;
-    bool AddTo(IBoundable*,const Bounds*,const SimSurface&,bool) const;
+    const Bounds* GetChild(const Bounds* parent,unsigned int idx) const;
+    const Bounds* GetChild(const Bounds* parent,UCrc32 name) const;
+    const Bounds* GetBounds(UCrc32 hash_name) const;
+    const PCloud* GetPointCloud(const Bounds* parent) const;
+    bool AddTo(IBoundable* irbc,const Bounds* root,const SimSurface& defsurface,bool parsechildren) const;
     void Init();
 private:
-    void SetParenting(Bounds*,Bounds*);
+    void SetParenting(Bounds* parentBounds,Bounds* childBounds);
     const Bounds* GetBounds() const; Bounds* GetBounds();
     PCloudHeader* GetPCHeader(); const PCloudHeader* GetPCHeader() const;
     PCloud* GetPCloud(); const PCloud* GetPCloud() const;
-    bool AddNode(IBoundable*,const Bounds*,const SimSurface&,bool) const;
+    bool AddNode(IBoundable* iboundable,const Bounds* geom,const SimSurface& defsurface,bool ischild) const;
 };
-const Collection* Lookup(UCrc32);
-bool CreateJoint(IBoundable*,UCrc32,IBoundable*,UCrc32,UMath::Vector3*,UMath::Vector3*,unsigned int);
-static_assert(sizeof(Bounds)==48,"PC serialized bound stride");
-static_assert(sizeof(BoundsHeader)==16&&sizeof(Collection)==16,"PC collection header");
-static_assert(sizeof(PCloudHeader)==16&&sizeof(PCloud)==16,"PC point-cloud headers");
-}
+const Collection* Lookup(UCrc32 object_name_hash);
+bool CreateJoint(IBoundable* ifemale,UCrc32 femalenode_name,IBoundable* imale,UCrc32 malenode_name,UMath::Vector3* out_female,UMath::Vector3* out_male,unsigned int joint_flags);
 
+}
 
 inline const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetBounds() const
 {
     return reinterpret_cast<const Bounds*>(this+1);
 }
 
-
 inline CollisionGeometry::Bounds* CollisionGeometry::Collection::GetBounds()
 {
     return reinterpret_cast<Bounds*>(this+1);
 }
-
 
 inline const CollisionGeometry::PCloudHeader* CollisionGeometry::Collection::GetPCHeader() const
 {
     return reinterpret_cast<const PCloudHeader*>(GetBounds()+fNumBounds);
 }
 
-
 inline CollisionGeometry::PCloudHeader* CollisionGeometry::Collection::GetPCHeader()
 {
     return reinterpret_cast<PCloudHeader*>(GetBounds()+fNumBounds);
 }
-
 
 inline const CollisionGeometry::PCloud* CollisionGeometry::Collection::GetPCloud() const
 {
     return reinterpret_cast<const PCloud*>(GetPCHeader()+1);
 }
 
-
 inline CollisionGeometry::PCloud* CollisionGeometry::Collection::GetPCloud()
 {
     return reinterpret_cast<PCloud*>(GetPCHeader()+1);
 }
-
 
 inline void CollisionGeometry::_Q4c::Decompress(UMath::Vector4& to) const
 {
@@ -168,48 +154,40 @@ inline void CollisionGeometry::_Q4c::Decompress(UMath::Vector4& to) const
     to.w=static_cast<float>(static_cast<long double>(w)*3.0518509447574615e-05f);
 }
 
-
 inline void CollisionGeometry::Bounds::GetPivot(UMath::Vector3& to) const
 {
     fPivot.Decompress(to);
 }
-
 
 inline void CollisionGeometry::Bounds::GetHalfDimensions(UMath::Vector3& to) const
 {
     fHalfDimensions.Decompress(to);
 }
 
-// Native006719EF..00671A31; original Bounds.h131 and _V3c48..51.
 inline void CollisionGeometry::Bounds::GetPosition(UMath::Vector3& to) const
 {
     fPosition.Decompress(to);
 }
 
-// The complete original quaternion decode is also used by CreateJoint.
 inline void CollisionGeometry::Bounds::GetOrientation(UMath::Vector4& to) const
 {
     fOrientation.Decompress(to);
 }
 
-// Native00671957..00671981, inlined through the original Bounds.h249..250.
 inline const CollisionGeometry::Bounds* CollisionGeometry::Bounds::GetChild(unsigned int index) const
 {
     return fCollection->GetChild(this,index);
 }
 
-// Native00684E87..00684E9F, complete original inline collection delegation.
 inline const CollisionGeometry::Bounds* CollisionGeometry::Bounds::GetChild(UCrc32 name) const
 {
     return fCollection->GetChild(this,name);
 }
 
-// Native0068717E and006871BF load the named serialized collection key.
 inline const UCrc32& CollisionGeometry::Collection::GetObjectName() const
 {
     return fNameHash;
 }
-
 
 inline const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetRoot() const
 {

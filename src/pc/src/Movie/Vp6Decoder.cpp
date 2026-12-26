@@ -416,7 +416,7 @@ void VP6_SetPbParam(PB_INSTANCE* pbi,PB_COMMAND_TYPE command,unsigned int parame
             break;
         }
         parameter=70;
-        
+
     case PBC_SET_CPUFREE:
     {
         const CONFIG_TYPE& cfg=pbi->Configuration;
@@ -472,7 +472,7 @@ int VP6_PickPostProcessingLevel(PB_INSTANCE* pbi)
     return times[8]+decode<limit ? 8 : 0;
 }
 
-int VP6_DecodeFrameToYUV(PB_INSTANCE* pbi,unsigned char* buffer,unsigned int bytes,int,int)
+int VP6_DecodeFrameToYUV(PB_INSTANCE* pbi,unsigned char* buffer,unsigned int bytes,int ImageWidth,int ImageHeight)
 {
     const unsigned int start=ReadClock();
     pbi->CurrentFrameSize=bytes;
@@ -514,12 +514,12 @@ unsigned char* VP6_GetPtrToYPlane(PB_INSTANCE* pbi) { return pbi->ThisFrameRecon
 unsigned char* VP6_GetPtrToUPlane(PB_INSTANCE* pbi) { return pbi->ThisFrameRecon+pbi->ReconUDataOffset; }
 unsigned char* VP6_GetPtrToVPlane(PB_INSTANCE* pbi) { return pbi->ThisFrameRecon+pbi->ReconVDataOffset; }
 
-void ClampLevels_C(POSTPROC_INSTANCE*,unsigned int,unsigned int,unsigned char*,unsigned char*);
+void ClampLevels_C(POSTPROC_INSTANCE* ppi,unsigned int black,unsigned int white,unsigned char* dest,unsigned char* src);
 #if defined(_WIN32)
-int DrawFrameText(PB_INSTANCE*,int,const char*,...);
+int DrawFrameText(PB_INSTANCE* pbi,int offset,const char* format,...);
 #endif
-int AnyRatioFrameScale(POSTPROC_INSTANCE*,unsigned char*,YUV_BUFFER_CONFIG*,int,int);
-void CenterImage(POSTPROC_INSTANCE*,unsigned char*,YUV_BUFFER_CONFIG*);
+int AnyRatioFrameScale(POSTPROC_INSTANCE* ppi,unsigned char* source,YUV_BUFFER_CONFIG* dest,int yOffset,int uvOffset);
+void CenterImage(POSTPROC_INSTANCE* ppi,unsigned char* source,YUV_BUFFER_CONFIG* yuv);
 
 void ScaleOrCenter(POSTPROC_INSTANCE* ppi,unsigned char* src,YUV_BUFFER_CONFIG* dest)
 {
@@ -700,7 +700,6 @@ void VP6_VPInitLibrary()
     UtilMachineSpecificConfig();
 }
 
-// The library owns no heap storage. Decoder instances release their own buffers.
 void VP6_VPDeInitLibrary() {}
 
 void UnpackBlock_C(unsigned char* source,short* output,unsigned int stride)
@@ -831,9 +830,9 @@ namespace
         {
             if (distance==stride-1) --first;
             const int rows=8+taps-1,offset=taps==4 ? 1 : 0;
-            int temp[rows*8];
-            FilterLine<taps>(first-offset*stride,temp,stride,1,rows,8,horizontal);
-            FilterLine<taps>(temp+offset*8,output,8,8,8,8,vertical);
+            int horizontalSamples[rows*8];
+            FilterLine<taps>(first-offset*stride,horizontalSamples,stride,1,rows,8,horizontal);
+            FilterLine<taps>(horizontalSamples+offset*8,output,8,8,8,8,vertical);
         }
     }
 }
@@ -935,7 +934,7 @@ namespace
     }
 }
 
-int AnyRatio_2D_Scale(POSTPROC_INSTANCE* ppi,const unsigned char* source,int srcStride,int width,int,
+int AnyRatio_2D_Scale(POSTPROC_INSTANCE* ppi,const unsigned char* source,int srcStride,int width,int sourceHeight,
                       unsigned char* dest,int stride,int outWidth,int outHeight)
 {
     const CONFIG_TYPE& cfg=ppi->Configuration;

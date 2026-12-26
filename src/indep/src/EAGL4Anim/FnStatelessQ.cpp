@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationValues.hpp"
 #include <cstring>
 #include "../eagl4anim/FnStatelessQ.h"
 #include "../eagl4anim/StatelessQ.h"
@@ -11,7 +12,7 @@ bool FnStatelessQ::GetLength(float& timeLength) const
     timeLength=static_cast<float>(statelessQ->GetNumFrames());
     return true;
 }
-void FnStatelessQ::Eval(float,float currTime,float* sqt) { EvalSQT(currTime,sqt,0); }
+void FnStatelessQ::Eval(float previousTime,float currTime,float* sqt) { EvalSQT(currTime,sqt,0); }
 void FnStatelessQ::UseFPS(bool u)
 {
     mUseFPS=u;
@@ -29,9 +30,7 @@ const AttributeBlock* FnStatelessQ::GetAttributes() const
 }
 
 namespace EAGL4Anim {
-// Native resource patch changes only the primary vptr. Obtain the actual
-// host vtable from the complete existing typed constructor, retaining all
-// resource-backed fields. These temporary constructors have no external effect.
+
 void FnStatelessQ::PatchVtbl(FnStatelessQ* target)
 {
     FnStatelessQ prototype;
@@ -39,12 +38,10 @@ void FnStatelessQ::PatchVtbl(FnStatelessQ* target)
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
-
 
 #include "BoneMask.h"
 #include "FnStatelessF3.h"
@@ -52,22 +49,22 @@ using namespace EAGL4Anim;
 namespace {
 float ExpandStatelessQuaternionComponent(unsigned short encoded)
 {
-    const std::uint32_t bits=(static_cast<std::uint32_t>(encoded&0x8000)<<16)|(static_cast<std::uint32_t>(encoded&0x7fff)<<15);
+    const std::uint32_t bits=(static_cast<std::uint32_t>(encoded&EAGL_Q_COMPONENT_SIGN_BIT)<<16)|(static_cast<std::uint32_t>(encoded&EAGL_Q_COMPONENT_MAGNITUDE_MASK)<<15);
     float result;std::memcpy(&result,&bits,sizeof result);return result;
 }
 }
 namespace EAGL4Anim {
-bool FnStatelessQ::EvalSQT(float current,float* output,const BoneMask* mask)
+bool FnStatelessQ::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
 {
-    if(mUseFPS) current=static_cast<float>(static_cast<double>(current)*mFPS);
+    if(mUseFPS) currTime=static_cast<float>(static_cast<double>(currTime)*mFPS);
     StatelessQ* animation=static_cast<StatelessQ*>(mpAnim);
-    const AnimationKeyInterval interval=FindStatelessKeyInterval(current,animation->mNumKeys,animation->mTimes,mPrevKey);
+    const AnimationKeyInterval interval=FindStatelessKeyInterval(currTime,animation->mNumKeys,animation->mTimes,mPrevKey);
     mPrevKey=static_cast<unsigned short>(interval.key);
-    EvalSQTMask(current,output,mask,interval.interpolate,interval.key,interval.fraction);
-    if(animation->mF3Ptr) static_cast<FnStatelessF3*>(animation->mF3Ptr)->EvalSQTfast(current,output,mask,interval.interpolate,interval.key,interval.fraction);
+    EvalSQTMask(currTime,sqt,boneMask,interval.interpolate,interval.key,interval.fraction);
+    if(animation->mF3Ptr) static_cast<FnStatelessF3*>(animation->mF3Ptr)->EvalSQTfast(currTime,sqt,boneMask,interval.interpolate,interval.key,interval.fraction);
     return true;
 }
-bool FnStatelessQ::EvalSQTMask(float,float* output,const BoneMask* mask,bool interpolate,int key,float fraction)
+bool FnStatelessQ::EvalSQTMask(float currTime,float* output,const BoneMask* mask,bool interpolate,int key,float fraction)
 {
     mBoneMask=mask;
     StatelessQ* animation=static_cast<StatelessQ*>(mpAnim);

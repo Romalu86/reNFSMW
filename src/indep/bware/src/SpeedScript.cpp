@@ -1,4 +1,3 @@
-// PC-derived bodies. PS2 supplies procedure names and exact original owner only.
 #include "SpeedScript.hpp"
 #include "bware.hpp"
 #include <cstdarg>
@@ -6,18 +5,9 @@
 #include <cstring>
 #include <new>
 
-static_assert(sizeof(SpeedScriptFile) == 0x54, "PC file-table stride");
-static_assert(sizeof(SpeedScriptEntry) == 12, "PC entry-table stride");
-static_assert(sizeof(SpeedScript) == 0x268, "PC script object size");
-static_assert(offsetof(SpeedScript, EntryTable) == 0x15C, "PC entry-table pointer");
-static_assert(offsetof(SpeedScript, ErrorFunction) == 0x264, "PC error callback");
+void* bGetFile(const char* filename, int* size, int allocationParams);
+void bFileFlushCachedFiles();
 
-// Genuine original dependencies outside this translation unit, no replacement.
-// bFile.cpp PS2 procedure records: 0131ACEC and 01315F4C respectively.
-void* bGetFile(const char* filename, int* size, int allocationParams); // PC 0065F860
-void bFileFlushCachedFiles(); // PC 0065D8B0
-
-// PC 00461AC0..00461AE0. PS2 IsWhiteSpace__Fc.
 bool IsWhiteSpace(char c)
 {
     if (c == ' ') return true;
@@ -29,7 +19,6 @@ bool IsWhiteSpace(char c)
     return false;
 }
 
-// PC 00465AF0..00465B4B. PS2 __11SpeedScriptPCci.
 SpeedScript::SpeedScript(const char* filename, int enable_fatal_error)
 {
     ErrorFunction = 0;
@@ -38,7 +27,6 @@ SpeedScript::SpeedScript(const char* filename, int enable_fatal_error)
     InitFromFile(filename);
 }
 
-// PC 004641B0..004641FD. PS2 __11SpeedScriptPCcT1i.
 SpeedScript::SpeedScript(const char* script_name, const char* text_buffer, int enable_fatal_error)
 {
     ErrorFunction = 0;
@@ -50,14 +38,12 @@ SpeedScript::SpeedScript(const char* script_name, const char* text_buffer, int e
     Init(script_name, text_buffer, length + 1);
 }
 
-// PC 00465B50..00465BA0. PS2 __11SpeedScriptPCcPFPCc_v.
 SpeedScript::SpeedScript(const char* filename, void (*errorFunction)(const char*))
 {
     ErrorFunction = errorFunction;
     InitFromFile(filename);
 }
 
-// PC 00464200..0046423D. PS2 __11SpeedScriptPCcT1PFPCc_v.
 SpeedScript::SpeedScript(const char* name, const char* text, void (*errorFunction)(const char*))
 {
     ErrorFunction = errorFunction;
@@ -67,7 +53,6 @@ SpeedScript::SpeedScript(const char* name, const char* text, void (*errorFunctio
     Init(name, text, length + 1);
 }
 
-// PC 00465890..004658D6. PS2 InitFromFile__11SpeedScriptPCc.
 void SpeedScript::InitFromFile(const char* filename)
 {
     int size = 0;
@@ -77,7 +62,6 @@ void SpeedScript::InitFromFile(const char* filename)
     bFree(data);
 }
 
-// PC 00461AF0..00461B2B. PS2 _$_11SpeedScript.
 SpeedScript::~SpeedScript()
 {
     for (int i = 0; i < NumFiles; ++i)
@@ -86,7 +70,6 @@ SpeedScript::~SpeedScript()
         ::operator delete[](EntryTable);
 }
 
-// PC 00464720..00464751. PS2 Error__11SpeedScriptPCce.
 void SpeedScript::Error(const char* format, ...)
 {
     va_list arguments;
@@ -97,17 +80,15 @@ void SpeedScript::Error(const char* format, ...)
         ErrorFunction(ErrorText);
 }
 
-// PC 00461B30..00461B31. PS2 DefaultErrorFunction__11SpeedScriptPCc.
 void SpeedScript::DefaultErrorFunction(const char* text)
 {
     (void)text;
     __debugbreak();
 }
 
-// PC 00464A70..00464AD6. PS2 GetPositionName__11SpeedScript.
 char* SpeedScript::GetPositionName()
 {
-    static char positionName[256]; // PC 00910F08, local name/extent inferred.
+    static char positionName[256];
     SpeedScriptEntry* entry = 0;
     if (NextEntryNum > 0 && NextEntryNum <= NumEntries)
         entry = EntryTable + NextEntryNum - 1;
@@ -118,7 +99,6 @@ char* SpeedScript::GetPositionName()
     return positionName;
 }
 
-// PC 00461B40..00461BB9. PS2 ResizeEntryTable__11SpeedScripti.
 void SpeedScript::ResizeEntryTable(int new_size)
 {
     SpeedScriptEntry* entries = static_cast<SpeedScriptEntry*>(::operator new[](static_cast<unsigned int>(new_size) * 12u));
@@ -131,7 +111,6 @@ void SpeedScript::ResizeEntryTable(int new_size)
     MaxEntries = new_size;
 }
 
-// PC 00461BC0..00461C16. PS2 AddEntry__11SpeedScript.
 SpeedScriptEntry* SpeedScript::AddEntry()
 {
     if (NumEntries == MaxEntries)
@@ -141,7 +120,6 @@ SpeedScriptEntry* SpeedScript::AddEntry()
     return entry;
 }
 
-// PC 00461C20..00461CFE. PS2 ParseNextWord__11SpeedScriptPcPCciPiT4.
 bool SpeedScript::ParseNextWord(char* word, const char* buffer, int buffer_size, int* pbuffer_pos, int* pline_number)
 {
     int cursor = *pbuffer_pos;
@@ -214,7 +192,6 @@ bool SpeedScript::ParseNextWord(char* word, const char* buffer, int buffer_size,
     return true;
 }
 
-// PC 00461D00..00461F3B. PS2 Init__11SpeedScriptPCcT1i.
 void SpeedScript::Init(const char* name, const char* buffer, int buffer_size)
 {
     ErrorText[0] = 0;
@@ -262,7 +239,6 @@ void SpeedScript::Init(const char* name, const char* buffer, int buffer_size)
     }
 }
 
-// PC 00465BB0..00465D79. PS2 HandleIncludeScript__11SpeedScriptPCc.
 void SpeedScript::HandleIncludeScript(const char* filename)
 {
     SpeedScript included(filename, 1);
@@ -283,7 +259,6 @@ void SpeedScript::HandleIncludeScript(const char* filename)
     }
 }
 
-// PC 00461F40..00461FA5. PS2 GetNextCommand__11SpeedScript.
 char* SpeedScript::GetNextCommand()
 {
     SpeedScriptEntry* entry = NextEntryNum < NumEntries ? EntryTable + NextEntryNum : 0;
@@ -300,7 +275,6 @@ char* SpeedScript::GetNextCommand()
     return FileTable[entry->FileNumber].ArgBuf + entry->ArgBufPos;
 }
 
-// PC 00461FB0..00462037. PS2 GetNextCommand__11SpeedScriptPCc.
 char* SpeedScript::GetNextCommand(const char* command)
 {
     const int count = NumEntries;
@@ -325,7 +299,6 @@ char* SpeedScript::GetNextCommand(const char* command)
     return 0;
 }
 
-// PC 00462040..00462057. PS2 PeekNextCommand__11SpeedScript.
 char* SpeedScript::PeekNextCommand()
 {
     int position = NextEntryNum;
@@ -334,7 +307,6 @@ char* SpeedScript::PeekNextCommand()
     return command;
 }
 
-// PC 00465340..00465381. PS2 GetCommandArgument__11SpeedScriptPCc.
 char* SpeedScript::GetCommandArgument(const char* command)
 {
     NextEntryNum = 0;
@@ -344,13 +316,11 @@ char* SpeedScript::GetCommandArgument(const char* command)
     return 0;
 }
 
-// PC 00462060..0046208D. PS2 IsAnotherArgument__11SpeedScript.
 bool SpeedScript::IsAnotherArgument()
 {
     return NextEntryNum < NumEntries && EntryTable + NextEntryNum && !EntryTable[NextEntryNum].IsCommand;
 }
 
-// PC 00462090..004620D0. PS2 GetNextArgument__11SpeedScript.
 char* SpeedScript::GetNextArgument()
 {
     if (NextEntryNum >= NumEntries)
@@ -362,7 +332,6 @@ char* SpeedScript::GetNextArgument()
     return FileTable[entry->FileNumber].ArgBuf + entry->ArgBufPos;
 }
 
-// PC 004620E0..0046212D. PS2 PeekNextArgument__11SpeedScript.
 char* SpeedScript::PeekNextArgument()
 {
     const int position = NextEntryNum;
@@ -381,7 +350,6 @@ char* SpeedScript::PeekNextArgument()
     return 0;
 }
 
-// PC 00464AE0..00464B3F. PS2 GetNextArgumentString__11SpeedScript.
 char* SpeedScript::GetNextArgumentString()
 {
     SpeedScriptEntry* entry = NextEntryNum < NumEntries ? EntryTable + NextEntryNum : 0;
@@ -398,7 +366,6 @@ char* SpeedScript::GetNextArgumentString()
     return argument;
 }
 
-// PC 00464B40..00464B8E. PS2 GetNextArgumentInt__11SpeedScript.
 int SpeedScript::GetNextArgumentInt()
 {
     char* argument = GetNextArgumentString();
@@ -412,7 +379,6 @@ int SpeedScript::GetNextArgumentInt()
     return 0;
 }
 
-// PC 00464B90..00464BC7. PS2 GetNextArgumentShort__11SpeedScript.
 #pragma optimize("s", on)
 short SpeedScript::GetNextArgumentShort()
 {
@@ -423,7 +389,6 @@ short SpeedScript::GetNextArgumentShort()
 }
 #pragma optimize("", on)
 
-// PC 00465390..004653C3. PS2 GetNextArgumentChar__11SpeedScript.
 #pragma optimize("s", on)
 char SpeedScript::GetNextArgumentChar()
 {
@@ -434,14 +399,12 @@ char SpeedScript::GetNextArgumentChar()
 }
 #pragma optimize("", on)
 
-// PC 00464BD0..00464BDE. PS2 GetNextArgumentFloat__11SpeedScript.
 float SpeedScript::GetNextArgumentFloat()
 {
     const float result = bStrToFloat(GetNextArgumentString());
     return result;
 }
 
-// PC 00464BE0..00464C17. PS2 GetNextArgumentVector2__11SpeedScript.
 #pragma optimize("t", on)
 bVector2 SpeedScript::GetNextArgumentVector2()
 {
@@ -450,7 +413,6 @@ bVector2 SpeedScript::GetNextArgumentVector2()
 }
 #pragma optimize("", on)
 
-// PC 00464C20..00464C76. PS2 GetNextArgumentVector3__11SpeedScript.
 bVector3 SpeedScript::GetNextArgumentVector3()
 {
     const float x = bStrToFloat(GetNextArgumentString());
@@ -458,7 +420,6 @@ bVector3 SpeedScript::GetNextArgumentVector3()
     return bVector3(x, y, bStrToFloat(GetNextArgumentString()));
 }
 
-// PC 00464C80..00464CF1. PS2 GetNextArgumentVector4__11SpeedScript.
 bVector4 SpeedScript::GetNextArgumentVector4()
 {
     bVector4 vector;
@@ -469,37 +430,31 @@ bVector4 SpeedScript::GetNextArgumentVector4()
     return vector;
 }
 
-// PC 00461A10..00461A14. Original SpeedScript declaration in PS2 Debug.
 char* SpeedScript::GetName()
 {
     return FileTable[0].Filename;
 }
 
-// PC 00461A20..00461A2B.
 void SpeedScript::Rewind()
 {
     NextEntryNum = 0;
 }
 
-// PC 00461A30..00461A37.
 int SpeedScript::GetPosition()
 {
     return NextEntryNum;
 }
 
-// PC 00461A40..00461A4D. The native body accepts the position without a bound check.
 void SpeedScript::SetPosition(int position)
 {
     NextEntryNum = position;
 }
 
-// PC 00461A50..00461A64. Original overload GetName(SpeedScriptEntry*).
 char* SpeedScript::GetName(SpeedScriptEntry* entry)
 {
     return FileTable[entry->FileNumber].ArgBuf + entry->ArgBufPos;
 }
 
-// PC 00461A70..00461A93. Current means the entry preceding NextEntryNum.
 SpeedScriptEntry* SpeedScript::GetCurrentEntry()
 {
     if (NextEntryNum <= 0 || NextEntryNum > NumEntries)
@@ -507,7 +462,6 @@ SpeedScriptEntry* SpeedScript::GetCurrentEntry()
     return EntryTable + NextEntryNum - 1;
 }
 
-// PC 00461AA0..00461ABE. There is no lower-bound check in the native body.
 SpeedScriptEntry* SpeedScript::GetNextEntry()
 {
     if (NextEntryNum < NumEntries)

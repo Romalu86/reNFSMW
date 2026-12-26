@@ -12,8 +12,8 @@ class ICollisionBody : public UTL::COM::IUnknown, public UTL::Collections::Lista
     ICollisionBody(UTL::COM::Object* object);
     virtual ~ICollisionBody();
   private:
-    ICollisionBody(const ICollisionBody&);
-    ICollisionBody& operator=(const ICollisionBody&);
+    ICollisionBody(const ICollisionBody& collisionBody);
+    ICollisionBody& operator=(const ICollisionBody& other);
   public:
 
     virtual const UMath::Vector3 &GetPosition() const = 0;
@@ -59,12 +59,9 @@ class ICollisionBody : public UTL::COM::IUnknown, public UTL::Collections::Lista
     virtual const UMath::Matrix4 &GetMatrix4() const = 0;
 };
 
-
 inline void* ICollisionBody::_IHandle() { return reinterpret_cast<void*>(&ICollisionBody::_IHandle); }
-
 
 inline ICollisionBody::ICollisionBody(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline ICollisionBody::~ICollisionBody() {}

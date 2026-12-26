@@ -1,3 +1,6 @@
+#include "../../../Identifiers/MenuFlags.hpp"
+#include "../../../Identifiers/Menus.hpp"
+#include "../../../Identifiers/Network.hpp"
 #include "../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 #include "FEMenuScreen.hpp"
@@ -10,17 +13,15 @@ int MenuScreen::gEAMIconState;
 bool MenuScreen::ShowingEAMessenger;
 #pragma bss_seg(pop)
 
-// PC 00572E80 | PS2 UpdateStatusIcons__10MenuScreenib
 void MenuScreen::UpdateStatusIcons(int iconType, bool on)
 {
     unsigned int mask = 1u << iconType;
     int oldState = gEAMIconState;
     if (on) gEAMIconState |= mask;
-    else gEAMIconState &= mask ^ 0xFFu;
-    if (gEAMIconState != oldState) cFEng::Get()->QueueGameMessage(0x9757A0C0u, 0, 0xFFu);
+    else gEAMIconState &= mask ^ FE_EA_MESSENGER_ICON_MASK;
+    if (gEAMIconState != oldState) cFEng::Get()->QueueGameMessage(FE_MSG_UPDATE_MESSENGER_ICONS, 0, FE_MSG_ALL_PLAYERS_UINT);
 }
 
-// PC 00572ED0 | PS2 UpdateEAMIcons__10MenuScreen
 void MenuScreen::UpdateEAMIcons()
 {
     for (int i = 0; i < 4; ++i)
@@ -28,20 +29,20 @@ void MenuScreen::UpdateEAMIcons()
         switch (i)
         {
         case 0:
-            if (gEAMIconState & 1) FEngSetScript(GetPackageName(), 0xFC050956u, 0x4F90CF9Bu, false);
-            else FEngSetScript(GetPackageName(), 0xFC050956u, 0x00171A7Du, true);
+            if (gEAMIconState & 1) FEngSetScript(GetPackageName(), FE_KEY_MESSAGE_STATUS_ICON, FE_KEY_ACTIVE, false);
+            else FEngSetScript(GetPackageName(), FE_KEY_MESSAGE_STATUS_ICON, FE_KEY_IDLE, true);
             break;
         case 1:
-            if (gEAMIconState & 2) FEngSetScript(GetPackageName(), 0x94D342D6u, 0x4F90CF9Bu, false);
-            else FEngSetScript(GetPackageName(), 0x94D342D6u, 0x00171A7Du, true);
+            if (gEAMIconState & 2) FEngSetScript(GetPackageName(), FE_KEY_INVITE_STATUS_ICON, FE_KEY_ACTIVE, false);
+            else FEngSetScript(GetPackageName(), FE_KEY_INVITE_STATUS_ICON, FE_KEY_IDLE, true);
             break;
         case 2:
-            if (gEAMIconState & 4) FEngSetScript(GetPackageName(), 0x7D50BD09u, 0x4F90CF9Bu, false);
-            else FEngSetScript(GetPackageName(), 0x7D50BD09u, 0x00171A7Du, true);
+            if (gEAMIconState & 4) FEngSetScript(GetPackageName(), FE_KEY_FRIEND_STATUS_ICON, FE_KEY_ACTIVE, false);
+            else FEngSetScript(GetPackageName(), FE_KEY_FRIEND_STATUS_ICON, FE_KEY_IDLE, true);
             break;
         case 3:
-            if (gEAMIconState & 8) FEngSetScript(GetPackageName(), 0x024C278Bu, 0x4F90CF9Bu, false);
-            else FEngSetScript(GetPackageName(), 0x024C278Bu, 0x00171A7Du, true);
+            if (gEAMIconState & 8) FEngSetScript(GetPackageName(), FE_KEY_ONLINE_STATUS_ICON, FE_KEY_ACTIVE, false);
+            else FEngSetScript(GetPackageName(), FE_KEY_ONLINE_STATUS_ICON, FE_KEY_IDLE, true);
             break;
         }
     }
@@ -54,8 +55,8 @@ void MenuScreen::UpdateEAMIcons()
 #include "../../../online/LobbyCore.hpp"
 #include "../../../../bware/inc/bware.hpp"
 #include <cstdarg>
-void FESoundControl(bool,const char*);
-char* GetLocalizedString(unsigned int);
+void FESoundControl(bool bOn,const char* name);
+char* GetLocalizedString(unsigned int string_label);
 extern const char* const g_GameRoomName;
 MenuScreen* currentOnlineMenu_=0;
 unsigned int gAcceptingGameDialogHandle=0;
@@ -98,7 +99,6 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-
 MenuScreen::MenuScreen(ScreenConstructorData* data)
 {
     mDirectionForNextSound=0;bEnableEAMessenger=false;
@@ -108,10 +108,10 @@ MenuScreen::MenuScreen(ScreenConstructorData* data)
     UpdateEAMIcons();bEnableEAMessenger=!FEDatabase->IsLANMode();
     cFrontendDatabase* database=FEDatabase;
     if(database->IsOnlineMode() && database->GetOnlineSettings()->GetState()>=cOnlineSettings::OLS_LOBBY_LOGGED_IN)
-        cFEng::Get()->QueuePackageMessage(0x41AAF577u,PackageFilename,0);
-    FEngSetButtonTexture(FEngFindImage(GetPackageName(),0x6B364F8Bu),0x5BCu);
-    FEngSetButtonTexture(FEngFindImage(GetPackageName(),0x79354351u),0x682u);
-    FEngSetButtonTexture(FEngFindImage(GetPackageName(),0x1BB3C514u),0x1BB3C514u);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_ONLINE_INIT,PackageFilename,0);
+    FEngSetButtonTexture(FEngFindImage(GetPackageName(),FE_KEY_PRIMARY_HELP_BUTTON),FE_KEY_LEFT_SHOULDER_BUTTON);
+    FEngSetButtonTexture(FEngFindImage(GetPackageName(),FE_KEY_SECONDARY_HELP_BUTTON),FE_KEY_RIGHT_SHOULDER_BUTTON);
+    FEngSetButtonTexture(FEngFindImage(GetPackageName(),FE_KEY_DEFAULT_LOCALIZED_IMAGE),FE_KEY_DEFAULT_LOCALIZED_IMAGE);
     if(bStrCmp(GetPackageName(),"InGameDialog.fng")!=0 &&
         bStrCmp(GetPackageName(),"OL_Dialog.fng")!=0 &&
         bStrCmp(GetPackageName(),"ControllerUnplugged.fng")!=0 &&
@@ -124,7 +124,6 @@ MenuScreen::MenuScreen(ScreenConstructorData* data)
         bStrCmp(GetPackageName(),"OL_EAMessenger.fng")!=0 &&
         !cFEng::Get()->IsPackagePushed("OL_EAMessenger.fng")) currentOnlineMenu_=this;
 }
-
 
 MenuScreen::~MenuScreen()
 {
@@ -142,45 +141,41 @@ MenuScreen::~MenuScreen()
         !cFEng::Get()->IsPackagePushed("OL_EAMessenger.fng")) currentOnlineMenu_=0;
 }
 
-
 const char* MenuScreen::FEngGetEditedString()
 {
     return TextInputObject?gKeyboardManager.GetEditedString():0;
 }
 
-
 #pragma auto_inline(off)
 bool MenuScreen::CheckKeyboard(unsigned int msg)
 {
-    if(msg==0xC98356BAu && TextInputObject) {
+    if(msg==FE_KEY_INPUT_NOTIFICATION && TextInputObject) {
         if(mStartCapturingFromKeyboard==1) {mStartCapturingFromKeyboard=2;return true;}
         if(mStartCapturingFromKeyboard==2) {mStartCapturingFromKeyboard=3;gKeyboardManager.Enable();}
     }
     if(!TextInputObject) return false;
-    if(msg==0xD15C04ECu) {
+    if(msg==FE_MSG_CANCEL_KEYBOARD_ENTRY) {
         gKeyboardManager.RevertToOriginalString();gKeyboardManager.EndCapture();
-        TextInputObject->Notify(0xC98356BAu);FEngEndTextInput();return false;
+        TextInputObject->Notify(FE_KEY_INPUT_NOTIFICATION);FEngEndTextInput();return false;
     }
     if(gKeyboardManager.IsCapturing()) {
-        if(msg==0x911AB364u) TextInputObject->EscapePressed();
-        else if(msg==0x406415E3u) TextInputObject->ReturnPressed();
+        if(msg==FE_KEY_PAD_BACK) TextInputObject->EscapePressed();
+        else if(msg==FE_MSG_PAD_ACCEPT) TextInputObject->ReturnPressed();
         else TextInputObject->Notify(msg);
     }
     return true;
 }
 #pragma auto_inline(on)
 
-
 void MenuScreen::HandleGameSessionJoinDialog(int result)
 {
     if(result>=0) {
-        gAcceptingGameDialogHandle=DialogInterface::ShowMessage(PackageFilename,"animating",dialog_none,0x984B3ECBu,gBuddySettings.buddyName);
+        gAcceptingGameDialogHandle=DialogInterface::ShowMessage(PackageFilename,"animating",dialog_none,FE_TEXT_JOINING_SESSION,gBuddySettings.buddyName);
     } else {
-        const char* text=GetLocalizedString(0x331F4F58u);
-        DialogInterface::ShowOneButton(PackageFilename,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,text);
+        const char* text=GetLocalizedString(FE_TEXT_MATCH_UNAVAILABLE);
+        DialogInterface::ShowOneButton(PackageFilename,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,text);
     }
 }
-
 
 void MenuScreen::ChallengeAcceptGameCB(LobbyApiMsgT* message,void* context)
 {
@@ -196,18 +191,18 @@ void MenuScreen::ChallengeAcceptGameCB(LobbyApiMsgT* message,void* context)
     } else {
         MenuScreen* screen=static_cast<MenuScreen*>(context);
         const char* package=screen?screen->PackageFilename:"";
-        FEngSetScript(gCallingScreenPackageName,0x47FF4E7Cu,0x6EBBFB68u,true);
+        FEngSetScript(gCallingScreenPackageName,FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_NORMAL,true);
         unsigned int hash;
         switch(static_cast<unsigned int>(message->code)) {
-        case 0x7567616Du:hash=0x331F4F58u;break;
-        case 0x66756C6Cu:hash=0xD155595Au;break;
-        case 0x70617373u:hash=0xB5EAA702u;break;
-        case 0x61737461u:hash=0x1C098DDFu;break;
-        case 0x696E7670u:hash=0x4AD41E75u;break;
-        default:hash=0x7AA591CCu;break;
+        case NET_TAG_SESSION_GAME_UINT:hash=FE_TEXT_MATCH_UNAVAILABLE;break;
+        case NET_TAG_FULL_UINT:hash=FE_TEXT_GAME_SESSION_FULL;break;
+        case NET_TAG_PASSWORD_UINT:hash=FE_TEXT_INCORRECT_PASSWORD;break;
+        case FE_MSG_MATCH_STARTED_UINT:hash=FE_TEXT_GAME_ALREADY_STARTED;break;
+        case FE_MSG_SELECTED_CAR_UNAVAILABLE_UINT:hash=FE_TEXT_SELECTED_CAR_UNAVAILABLE;break;
+        default:hash=FE_TEXT_MATCH_EXPIRED;break;
         }
         const char* text=GetLocalizedString(hash);
-        DialogInterface::ShowOneButton(package,"",dialog_alert,0x417B2601u,0x0B1FB0B6u,0x0B1FB0B6u,text);
+        DialogInterface::ShowOneButton(package,"",dialog_alert,text_hash_ok,FE_MSG_DISMISS_MATCH_ERROR,FE_MSG_DISMISS_MATCH_ERROR,text);
     }
     FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_IDLE);
 }
@@ -228,265 +223,264 @@ void MenuScreen::FEngAbortTextInput()
 
 void MenuScreen::FEngBeginTextInput(unsigned int object_hash,unsigned int edit_mode,const char* initial_string,const char* title_string ,unsigned int max_text_length)
 {
-    TextInputObject=::new ("FEngTextInputObject",0) FEngTextInputObject(this,FEngFindString(PackageFilename,object_hash),edit_mode,initial_string,max_text_length);
+    TextInputObject=::new ("FEngTextInputObject",0) FEngTextInputObject(this,object_hash,edit_mode,initial_string,max_text_length);
     gKeyboardManager.Disable();
     mStartCapturingFromKeyboard=1;
 }
 
-void MenuScreen::BaseNotifySound(unsigned int message, FEObject*, unsigned int, unsigned int)
+void MenuScreen::BaseNotifySound(unsigned int message, FEObject* obj, unsigned int controller_mask, unsigned int pkg_ptr)
 {
     eMenuSoundTriggers trigger = static_cast<eMenuSoundTriggers>(-1);
     switch (message)
     {
-    case 0x480DF13Fu:
-    case 0x4A7C2341u:
-    case 0xB205316Cu:
-    case 0xE7DAFAEEu:
+    case FE_SOUND_DOWN:
+    case FE_SOUND_COMMON_DOWN:
+    case FE_SOUND_UP:
+    case FE_SOUND_COMMON_UP:
         trigger = static_cast<eMenuSoundTriggers>(0); break;
-    case 0x48122792u:
-    case 0x4A805994u:
-    case 0x4AC5E165u:
+    case FE_SOUND_LEFT:
+    case FE_SOUND_COMMON_LEFT:
+    case FE_SOUND_RIGHT:
         trigger = static_cast<eMenuSoundTriggers>(2); break;
-    case 0x9AFA53A7u:
+    case FE_SOUND_COMMON_RIGHT:
         trigger = static_cast<eMenuSoundTriggers>(3); break;
-    case 0x7B6B89D7u:
-    case 0xFC543E69u:
+    case FE_SOUND_ACCEPT:
+    case FE_SOUND_COMMON_SELECT:
         trigger = static_cast<eMenuSoundTriggers>(4); break;
-    case 0x480C9A58u:
-    case 0x4A7ACC5Au:
+    case FE_MSG_DISMISS_DIALOG:
+    case FE_SOUND_COMMON_BACK:
         trigger = static_cast<eMenuSoundTriggers>(5); break;
-    case 0xDC49A694u:
+    case FE_SOUND_COMMON_START_PAUSE:
         trigger = static_cast<eMenuSoundTriggers>(6); break;
-    case 0x610FB233u:
-    case 0x610FB234u:
-    case 0x610FB235u:
-    case 0x610FB236u:
-    case 0x610FB237u:
-    case 0x610FB238u:
-    case 0x9B59E056u:
+    case FE_SOUND_BUTTON0:
+    case FE_SOUND_BUTTON1:
+    case FE_SOUND_BUTTON2:
+    case FE_SOUND_BUTTON3:
+    case FE_SOUND_BUTTON4:
+    case FE_SOUND_BUTTON5:
+    case FE_SOUND_COMMON_WRONG:
         trigger = static_cast<eMenuSoundTriggers>(7); break;
-    case 0x6B283007u:
-    case 0x6BC1CD5Du:
-    case 0xC989909Fu:
+    case FE_SOUND_OPEN_DIALOG:
+    case FE_SOUND_ENTER_DIALOG:
+    case FE_SOUND_COMMON_DLGBOX_IN:
         trigger = static_cast<eMenuSoundTriggers>(10); break;
-    case 0xE3FB93BEu:
-    case 0xF4B32D4Du:
-    case 0xFABBBF40u:
+    case FE_SOUND_CLOSE_DIALOG:
+    case FE_SOUND_LEAVE_DIALOG:
+    case FE_SOUND_COMMON_DLGBOX_OUT:
         trigger = static_cast<eMenuSoundTriggers>(11); break;
-    case 0x7D35DA25u:
-    case 0x905FB857u:
+    case FE_SOUND_COMMON_SCROLL_START:
+    case FE_SOUND_COMMON_COOL_DOWN_FLIP:
         trigger = static_cast<eMenuSoundTriggers>(12); break;
-    case 0xEE54C987u:
+    case FE_KEY_UISNN_HUD_ENGAGE_MAIL_POPUP:
         trigger = static_cast<eMenuSoundTriggers>(13); break;
-    case 0x5C928AC2u:
+    case FE_SOUND_HUD_ENGAGE_PHONE:
         trigger = static_cast<eMenuSoundTriggers>(14); break;
-    case 0x6A95F040u:
+    case FE_SOUND_HUD_ENGAGE_DPAD:
         trigger = static_cast<eMenuSoundTriggers>(15); break;
-    case 0x6A9AA0EAu:
+    case FE_SOUND_HUD_ENGAGE_MAIL:
         trigger = static_cast<eMenuSoundTriggers>(16); break;
-    case 0x65A03426u:
+    case FE_SOUND_MILESTONE_REWARD_SYMBOL_ON:
         trigger = static_cast<eMenuSoundTriggers>(17); break;
-    case 0x4E7CCC80u:
+    case FE_SOUND_MILESTONE_REWARD_SYMBOL_MOVE:
         trigger = static_cast<eMenuSoundTriggers>(18); break;
-    case 0xAC57BDB2u:
+    case FE_SOUND_ENTER_TRIGGER:
         trigger = static_cast<eMenuSoundTriggers>(19); break;
-    case 0x1CFAD52Bu:
+    case FE_SOUND_MAP_LOCK_TARGER:
         trigger = static_cast<eMenuSoundTriggers>(20); break;
-    case 0x91970159u:
+    case FE_SOUND_MAP_ZOOM_IN:
         trigger = static_cast<eMenuSoundTriggers>(21); break;
-    case 0xC477473Au:
+    case FE_SOUND_MAP_ZOOM_OUT:
         trigger = static_cast<eMenuSoundTriggers>(22); break;
-    case 0x5A0FDF7Cu:
+    case FE_SOUND_CARSEL_BASSLOOP_RESERVED00:
         trigger = static_cast<eMenuSoundTriggers>(24); break;
-    case 0x5A0FDF7Du:
-    case 0xC45AF53Bu:
+    case FE_SOUND_CARSEL_BASSLOOP_RESERVED01:
+    case FE_SOUND_MENU_SCREEN_CARSEL_BASSLOOP_RESERVED01:
         trigger = static_cast<eMenuSoundTriggers>(25); break;
-    case 0x43BE891Au:
-    case 0x4FB99CCDu:
+    case FE_SOUND_CARSEL_CAMROTATE:
+    case FE_SOUND_MENU_SCREEN_CARSEL_CAMROTATE:
         trigger = static_cast<eMenuSoundTriggers>(26); break;
-    case 0x334F3B79u:
+    case FE_SOUND_CARSEL_CAMROTATE_RESERVED00:
         trigger = static_cast<eMenuSoundTriggers>(27); break;
-    case 0x334F3B7Au:
-    case 0x4810A91Bu:
+    case FE_SOUND_CARSEL_CAMROTATE_RESERVED01:
+    case FE_SOUND_MENU_SCREEN_CARSEL_CAMROTATE_RESERVED01:
         trigger = static_cast<eMenuSoundTriggers>(28); break;
-    case 0x2DD4FE18u:
+    case FE_SOUND_CUST_INST_PAINT:
         trigger = static_cast<eMenuSoundTriggers>(38); break;
-    case 0x56D0CB98u:
+    case FE_SOUND_CUST_PAINT_COLOUR_LEFT:
         trigger = static_cast<eMenuSoundTriggers>(39); break;
-    case 0x3159062Bu:
+    case FE_SOUND_CUST_PAINT_COLOUR_RIGHT:
         trigger = static_cast<eMenuSoundTriggers>(40); break;
-    case 0x46BB84C6u:
-    case 0x4FB99CCEu:
+    case FE_SOUND_CUST_PAINT_TYPE_LEFT:
+    case FE_SOUND_MENU_SCREEN_CUST_PAINT_TYPE_LEFT:
         trigger = static_cast<eMenuSoundTriggers>(41); break;
-    case 0x1E9AE519u:
+    case FE_SOUND_CUST_PAINT_TYPE_RIGHT:
         trigger = static_cast<eMenuSoundTriggers>(42); break;
-    case 0x90429475u:
+    case FE_SOUND_UGNEW_KBTYPE:
         trigger = static_cast<eMenuSoundTriggers>(46); break;
-    case 0x2AC2CD24u:
+    case FE_SOUND_UGNEW_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(47); break;
-    case 0x802009F9u:
+    case FE_SOUND_UGNEW_DELETE:
         trigger = static_cast<eMenuSoundTriggers>(48); break;
-    case 0xDDD9C41Eu:
+    case FE_SOUND_CUST_INST_EXHAUST:
         trigger = static_cast<eMenuSoundTriggers>(49); break;
-    case 0x4BEAF019u:
+    case FE_SOUND_CUST_INST_GENERIC:
         trigger = static_cast<eMenuSoundTriggers>(50); break;
-    case 0x2E287C68u:
+    case FE_SOUND_CUST_INST_TURBO:
         trigger = static_cast<eMenuSoundTriggers>(51); break;
-    case 0xED78878Cu:
+    case FE_SOUND_CUST_INST_NOS:
         trigger = static_cast<eMenuSoundTriggers>(52); break;
-    case 0xB8AFE646u:
+    case FE_SOUND_CUST_INST_TRANSMISSION:
         trigger = static_cast<eMenuSoundTriggers>(53); break;
-    case 0x2E21E843u:
+    case FE_SOUND_CUST_INST_TIRES:
         trigger = static_cast<eMenuSoundTriggers>(54); break;
-    case 0x4FBFB02Bu:
-    case 0x7358A1F0u:
-    case 0xAAB576ABu:
+    case FE_SOUND_EA_MSGR_OPEN:
+    case FE_SOUND_MENU_SCREEN_EA_MSGR_OPEN:
+    case FE_SOUND_EA_MESSENGER_OPEN_ALTERNATE:
         trigger = static_cast<eMenuSoundTriggers>(74); break;
-    case 0xA4F871DBu:
-    case 0xDEDF0B4Cu:
+    case FE_SOUND_EA_MSGR_LOGOFF:
+    case FE_SOUND_MENU_SCREEN_EA_MSGR_LOGOFF:
         trigger = static_cast<eMenuSoundTriggers>(75); break;
-    case 0x4E1DA7E5u:
+    case FE_SOUND_EA_MSGR_CHAT_REQ:
         trigger = static_cast<eMenuSoundTriggers>(85); break;
-    case 0xB25C8563u:
+    case FE_SOUND_EA_MSGR_MAIL_RECEIVE:
         trigger = static_cast<eMenuSoundTriggers>(86); break;
-    case 0x299148C8u:
+    case FE_SOUND_EA_MSGR_CHALLENGE_REQ:
         trigger = static_cast<eMenuSoundTriggers>(87); break;
-    case 0x145B13C0u:
-    case 0x58AA827Au:
+    case FE_SOUND_MAIN_MENU:
+    case FE_SOUND_MENU_SCREEN_MAIN_MENU:
         trigger = static_cast<eMenuSoundTriggers>(88); break;
-    case 0x478FFB47u:
-    case 0x8C40ED95u:
-    case 0xC4A06D0Fu:
+    case FE_SOUND_BUSTED_SCREEN:
+    case FE_SOUND_MAIN_SUB:
+    case FE_SOUND_MENU_SCREEN_MAIN_SUB:
         trigger = static_cast<eMenuSoundTriggers>(89); break;
-    case 0xB6471CC6u:
+    case FE_SOUND_IMPOUNDED:
         trigger = static_cast<eMenuSoundTriggers>(90); break;
-    case 0x1ABBE49Bu:
-    case 0xB1BF9795u:
+    case FE_SOUND_RAPSHEET_LOGIN:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_LOGIN:
         trigger = static_cast<eMenuSoundTriggers>(103); break;
-    case 0x7238782Du:
-    case 0xE9B28A67u:
+    case FE_SOUND_RAPSHEET_LOGIN2:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_LOGIN2:
         trigger = static_cast<eMenuSoundTriggers>(104); break;
-    case 0x52F69B81u:
-    case 0xAB7A5FC7u:
+    case FE_SOUND_RAPSHEET_MAIN:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_MAIN:
         trigger = static_cast<eMenuSoundTriggers>(105); break;
-    case 0x4949060Au:
-    case 0xE28CAC90u:
+    case FE_SOUND_RAPSHEET_SUMMARY:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_SUMMARY:
         trigger = static_cast<eMenuSoundTriggers>(106); break;
-    case 0x0A888DDCu:
-    case 0xA3CC3462u:
+    case FE_SOUND_RAPSHEET_VEHICLE:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_VEHICLE:
         trigger = static_cast<eMenuSoundTriggers>(107); break;
-    case 0x81DA4B22u:
-    case 0xF9545D5Cu:
+    case FE_SOUND_RAPSHEET_SELECT:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_SELECT:
         trigger = static_cast<eMenuSoundTriggers>(108); break;
-    case 0x59E562D8u:
-    case 0xD15F7512u:
+    case FE_SOUND_RAPSHEET_BACKUP:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_BACKUP:
         trigger = static_cast<eMenuSoundTriggers>(109); break;
-    case 0x8F7385ABu:
-    case 0xD792FF31u:
+    case FE_SOUND_RAPSHEET_MOVE_BAR_UP:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_MOVE_BAR_UP:
         trigger = static_cast<eMenuSoundTriggers>(110); break;
-    case 0x08464444u:
-    case 0x3A62513Eu:
+    case FE_SOUND_RAPSHEET_MOVE_BAR_DOWN:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_MOVE_BAR_DOWN:
         trigger = static_cast<eMenuSoundTriggers>(111); break;
-    case 0x3B7FAC4Cu:
-    case 0x8E2658C6u:
+    case FE_SOUND_RAPSHEET_CTS:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_CTS:
         trigger = static_cast<eMenuSoundTriggers>(112); break;
-    case 0x6B267E15u:
-    case 0xE2A0904Fu:
+    case FE_SOUND_RAPSHEET_INFRAC:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_INFRAC:
         trigger = static_cast<eMenuSoundTriggers>(113); break;
-    case 0x01CD9276u:
-    case 0x97B397B0u:
+    case FE_SOUND_RAPSHEET_PD:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_PD:
         trigger = static_cast<eMenuSoundTriggers>(114); break;
-    case 0x4688F23Fu:
-    case 0x84D07AF9u:
+    case FE_SOUND_RAPSHEET_RANKINGS:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_RANKINGS:
         trigger = static_cast<eMenuSoundTriggers>(115); break;
-    case 0x40927E58u:
-    case 0xCAF4D21Eu:
+    case FE_SOUND_RAPSHEET_RANKING_DETAIL:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_RANKING_DETAIL:
         trigger = static_cast<eMenuSoundTriggers>(116); break;
-    case 0x3B7FF2ABu:
-    case 0x8E269F25u:
+    case FE_SOUND_RAPSHEET_TEP:
+    case FE_SOUND_MENU_SCREEN_RAPSHEET_TEP:
         trigger = static_cast<eMenuSoundTriggers>(117); break;
-    case 0x52F29A56u:
+    case FE_SOUND_RAPSHEET_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(118); break;
-    case 0x54EBD897u:
+    case FE_SOUND_MAIN_MENU_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(123); break;
-    case 0xB4FF8CD3u:
+    case FE_SOUND_MAIN_MENU_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(124); break;
-    case 0xADCE9EECu:
+    case FE_SOUND_MAIN_SUB_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(125); break;
-    case 0x14C85C88u:
+    case FE_SOUND_MAIN_SUB_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(126); break;
-    case 0x2E70DC92u:
+    case FE_SOUND_MC_MAIN_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(127); break;
-    case 0xFA274177u:
+    case FE_SOUND_BLACKLIST_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(128); break;
-    case 0xBA0159B3u:
+    case FE_SOUND_BLACKLIST_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(129); break;
-    case 0xAD0FBB98u:
+    case FE_SOUND_BIO_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(130); break;
-    case 0x14C293B4u:
+    case FE_SOUND_BIO_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(131); break;
-    case 0xA07F7EA9u:
+    case FE_SOUND_BIO_TO_RIVALCAR_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(132); break;
-    case 0x4A7E0941u:
+    case FE_SOUND_CUST_MAIN_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(133); break;
-    case 0x672DFAFDu:
+    case FE_SOUND_CUST_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(134); break;
-    case 0x50B3FA79u:
+    case FE_SOUND_CUST_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(135); break;
-    case 0x7F63059Bu:
+    case FE_SOUND_SHOWCASE_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(136); break;
-    case 0x9F032957u:
+    case FE_SOUND_SHOWCASE_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(137); break;
-    case 0x1B325F9Du:
+    case FE_SOUND_QUICKRACE_BRIEF_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(138); break;
-    case 0xA6362B4Bu:
+    case FE_SOUND_QUICK_GAMBLE_BLIP:
         trigger = static_cast<eMenuSoundTriggers>(139); break;
-    case 0x00B06E92u:
+    case FE_SOUND_RACESHEET_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(140); break;
-    case 0xD93BCF6Eu:
+    case FE_SOUND_RACESHEET_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(141); break;
-    case 0x0BDDC0D2u:
+    case FE_SOUND_TRACK_SELECT_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(142); break;
-    case 0xEE0EEA7Eu:
+    case FE_SOUND_QUICK_BRIEF_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(143); break;
-    case 0x48ED7349u:
+    case FE_SOUND_QUICK_RACE_CAR_ON:
         trigger = static_cast<eMenuSoundTriggers>(144); break;
-    case 0x44D43738u:
+    case FE_SOUND_CAR_SEL_TO_SHOWCASE:
         trigger = static_cast<eMenuSoundTriggers>(145); break;
-    case 0x0217C99Fu:
+    case FE_SOUND_CHAL_SER_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(146); break;
-    case 0xB11FB113u:
+    case FE_SOUND_CAR_SELECT_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(147); break;
-    case 0x1CA2354Cu:
+    case FE_SOUND_SAFEH_MARK_CONGRATS_OFF:
         trigger = static_cast<eMenuSoundTriggers>(148); break;
-    case 0xEA2747C5u:
+    case FE_SOUND_RANDOMIZE_BUTTON:
         trigger = static_cast<eMenuSoundTriggers>(149); break;
-    case 0x63E5ED6Fu:
+    case FE_SOUND_SAFEH_MARK_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(150); break;
-    case 0x958E0BD3u:
+    case FE_SOUND_SAFEH_MARK_SPIN_COIN:
         trigger = static_cast<eMenuSoundTriggers>(151); break;
-    case 0x746D7CDBu:
+    case FE_SOUND_CHAL_SER_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(152); break;
-    case 0x7C002DCAu:
+    case FE_SOUND_MAP_REPOSITION:
         trigger = static_cast<eMenuSoundTriggers>(153); break;
-    case 0xB86367CBu:
+    case FE_SOUND_OPTION_MENU_ENTER:
         trigger = static_cast<eMenuSoundTriggers>(154); break;
-    case 0x4B680587u:
+    case FE_SOUND_OPTION_MENU_EXIT:
         trigger = static_cast<eMenuSoundTriggers>(155); break;
-    case 0x80F21152u:
+    case FE_SOUND_RIVAL_BIO_OFF:
         trigger = static_cast<eMenuSoundTriggers>(156); break;
-    case 0x4F072ECAu:
+    case FE_SOUND_BIO_ENTER2:
         trigger = static_cast<eMenuSoundTriggers>(157); break;
-    case 0x997DD91Du:
+    case FE_SOUND_RIV_BIO_CLOUD_ON:
         trigger = static_cast<eMenuSoundTriggers>(158); break;
-    case 0x6E437A7Bu:
+    case FE_SOUND_RIV_BIO_LOGO_FLY_IN:
         trigger = static_cast<eMenuSoundTriggers>(159); break;
     }
     trigger = NotifySoundMessage(message, trigger);
     if (trigger != static_cast<eMenuSoundTriggers>(-1)) g_pEAXSound->PlayUISoundFX(trigger);
 }
 
-// Native frontend notification and online challenge dependency chain.
 #include "../../../world/OnlineManager.hpp"
 #include "../../../misc/GameFlow.hpp"
 #include "../../../Main/Event.h"
@@ -501,14 +495,13 @@ void MenuScreen::BaseNotifySound(unsigned int message, FEObject*, unsigned int, 
 extern Timer MessengerCreationTimer;
 extern float g_KBDelaySeconds;
 extern int ExitTheGameFlag;
-extern unsigned int pcRaceResultsBlockState,pcMainMenuOnlineState;
-extern unsigned char pcRaceResultsBlockFlag,pcMainMenuOnlineFlagA;
+extern unsigned int pcOnlineErrorDialogHandle,pcOnlineErrorStringHash;
+extern unsigned char pcOnlineErrorPending,pcOnlineErrorPauseRequestSent;
 extern int onlineSessionCountdown;
-// Native initialized value8F48E8 isFFFFFFFF. Original spelling is unresolved.
+
 static int challengeEntryFrameCountdown=-1;
 bool MenuScreen::EnteringChallenge;
 
-// Same original class definition as the existing challenge screen owner.
 struct ChallengeInfo
 {
     bool isActive;
@@ -522,21 +515,17 @@ struct ChallengeInfo
 };
 extern ChallengeInfo* gSelfChallengeInfo;
 
-// Complete distinct native scopes549460 and79F450; original spellings of
-// these helpers remain unproved. Their providers are tracked separately.
 bool ShowOnlineConnectionError(unsigned int messageHash);
 void ResetLobbySubsystems();
-void ExitOnlineMode(const char*);
+void ExitOnlineMode(const char* currentPackageName);
 extern "C" {
-    int LobbyApiDisconnect(LobbyApiRefT*,int);
-    int HLBListAnswerGameInvite(HLBApiRefT*,const char*,int,
-        void (*)(HLBApiRefT*,int,int,void*),void*);
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetString(const char*,char*,int,const char*);
+    int LobbyApiDisconnect(LobbyApiRefT* lobby,int code);
+    int HLBListAnswerGameInvite(HLBApiRefT* api,const char* name,int response,
+        void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
 }
 
-// Complete native005A4820..005A5012. A consumed keyboard message and the
-// explicit package-control/challenge exclusions bypass the derived callback.
 #pragma optimize("y", off)
 void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
                             unsigned int param1,unsigned int param2)
@@ -545,14 +534,14 @@ void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
         return;
     switch (message)
     {
-    case 0x62799A4C:
+    case FE_MSG_END_KEYBOARD_CAPTURE_INT:
     {
         FEPackage* base=cFEng::Get()->FindPackageAtBase();
-        FEPackage* control=cFEng::Get()->FindPackageWithControl();
+        FEPackage* fePackage=cFEng::Get()->FindPackageWithControl();
         FEPackage* package=GetPackage();
         if (TheGameFlowManager.IsInFrontend())
         {
-            // Native5864B0 evaluates all eight hash calls, even after a match.
+
             const unsigned int hash=GetPackage()->GetNameHash();
             bool allowed=hash!=FEngHashString("EA_TRAX_JUKEBOX.FNG");
             allowed&=hash!=FEngHashString("MC_MAIN.FNG");
@@ -562,36 +551,36 @@ void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
             allowed&=hash!=FEngHashString("MW_LS_ATTRACTFMV.FNG");
             allowed&=hash!=FEngHashString("MW_LS_SPLASH.FNG");
             allowed&=hash!=FEngHashString("LOADING.FNG");
-            if (allowed && package->IsInputEnabled() && package==control && control==base)
+            if (allowed && package->IsInputEnabled() && package==fePackage && fePackage==base)
                 DialogInterface::ShowTwoButtons(PackageFilename,"",dialog_confirmation,
-                    0x70E01038u,0x417B25E4u,0xBE34E004u,0x34DC1BCFu,
-                    0x34DC1BCFu,first_dialog_button2,0x075CAC3Bu);
+                    FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_MSG_CONFIRM_QUIT_GAME,dialog_message_no,
+                    dialog_message_no,first_dialog_button2,FE_TEXT_CONFIRM_QUIT_UNSAVED);
         }
         break;
     }
-    case 0x2C0E485A:
+    case FE_MSG_FEMSG_DISCONNECT_INT:
         if (TheOnlineManager.IsOnlineRace())
         {
             TheOnlineManager.EndOnlineRace(true);
             new EQuitToFE(GARAGETYPE_MAIN_FE,0);
         }
         break;
-    case 0x12B277AA:
+    case FE_MSG_RACE_RESULTS_UNBLOCKED_INT:
         {
-            pcRaceResultsBlockState=0;
-            pcMainMenuOnlineFlagA=0;
-            pcMainMenuOnlineState=0;
+            pcOnlineErrorDialogHandle=0;
+            pcOnlineErrorPauseRequestSent=0;
+            pcOnlineErrorStringHash=0;
         }
         new EQuitToFE(GARAGETYPE_MAIN_FE,0);
         break;
-    case 0x971391A2:
+    case FE_KEY_UPDATE_COUNTDOWN:
         if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode())
         {
             if (onlineSessionCountdown>0)
             {
-                FEngSetScript(PackageFilename,0xB977EEB0u,0x02C856EDu,false);
-                FEPrintf(PackageFilename,0xB977EEB0u,"%s %d",
-                         GetLocalizedString(0x250D0152u),onlineSessionCountdown);
+                FEngSetScript(PackageFilename,FE_KEY_RACE_RESULTS_COUNTDOWN,FE_KEY_FLASH,false);
+                FEPrintf(PackageFilename,FE_KEY_RACE_RESULTS_COUNTDOWN,"%s %d",
+                         GetLocalizedString(FE_TEXT_RACE_BEGINS),onlineSessionCountdown);
             }
             else if (onlineSessionCountdown==0)
             {
@@ -602,27 +591,27 @@ void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
                     cFEng::Get()->QueuePackagePop(1);
             }
             else
-                FEngSetScript(PackageFilename,0xB977EEB0u,0x0016A259u,true);
+                FEngSetScript(PackageFilename,FE_KEY_RACE_RESULTS_COUNTDOWN,FE_KEY_HIDE,true);
         }
         break;
-    case 0x9757A0C0:
+    case FE_MSG_UPDATE_MESSENGER_ICONS_NATIVE:
         UpdateEAMIcons();
         break;
-    case 0x9803F6E2:
+    case FE_KEY_UPDATE_MOUSE_SELECTION_NATIVE:
         if (!GetPackage()->GetControlMask())
             return;
         break;
-    case 0xA94D69F2:
+    case FE_MSG_FEMSG_EXIT_ONLINE_MODE_NATIVE:
         {
-            pcRaceResultsBlockState=0;
-            pcMainMenuOnlineFlagA=0;
-            pcMainMenuOnlineState=0;
+            pcOnlineErrorDialogHandle=0;
+            pcOnlineErrorPauseRequestSent=0;
+            pcOnlineErrorStringHash=0;
         }
         cFEng::Get()->QueuePackagePop(0);
         cFEng::Get()->PopErrorPackage();
         ExitOnlineMode(PackageFilename);
         break;
-    case 0xC98356BA:
+    case FE_KEY_INPUT_NOTIFICATION_NATIVE:
         if (challengeEntryFrameCountdown>=0 &&
             GetPackage()==cFEng::Get()->FindPackageAtBase())
         {
@@ -631,20 +620,20 @@ void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
             if (!challengeEntryFrameCountdown)
             {
                 challengeEntryFrameCountdown=-1;
-                cFEng::Get()->QueueGameMessage(0xE92E4847u,PackageFilename,0xFF);
+                cFEng::Get()->QueueGameMessage(FE_MSG_RACE_COUNTDOWN_FINISHED,PackageFilename,FE_MSG_ALL_PLAYERS);
             }
         }
         if (FEDatabase->GetOnlineSettings()->GetState()>=cOnlineSettings::OLS_LOBBY_LOGGED_IN &&
             NetworkCore::Instance().GetConnectionStatusPC()!=0)
         {
-            LobbyApiRefT* ref=LobbyCore::Instance().GetLobbyApiRef();
-            if (ref)
-                LobbyApiDisconnect(ref,0);
+            LobbyApiRefT* lobbyRef=LobbyCore::Instance().GetLobbyApiRef();
+            if (lobbyRef)
+                LobbyApiDisconnect(lobbyRef,0);
         }
-        if (pcRaceResultsBlockFlag==1 && pcRaceResultsBlockState==0)
+        if (pcOnlineErrorPending==1 && pcOnlineErrorDialogHandle==0)
             ShowOnlineConnectionError(0);
         break;
-    case 0xC519BFC0:
+    case FE_MSG_PAD_BUTTON1_NATIVE:
         if (!cFEng::Get()->FindPackage("Dialog.fng"))
         {
             const int elapsed=static_cast<int>(static_cast<unsigned int>(RealTimer.GetPackedTime())-
@@ -659,10 +648,10 @@ void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
             }
         }
         break;
-    case 0xBE34E004:
+    case FE_MSG_CONFIRM_QUIT_GAME_NATIVE:
         ExitTheGameFlag=1;
         break;
-    case 0xCAC20C24:
+    case FE_MSG_LOBBY_RESET_NATIVE:
         ResetLobbySubsystems();
         LobbyLogin::Instance().Finish();
         if (FEDatabase->IsLANMode())
@@ -673,10 +662,10 @@ void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
         else
             OnlineLoginScreenManager::Instance()->Start(PackageFilename,"OLEALogin.fng");
         break;
-    case 0xF764CBE7:
+    case FE_MSG_CHALLENGE_ENTRY:
         challengeEntryFrameCountdown=5;
         break;
-    case 0xE92E4847:
+    case FE_MSG_RACE_COUNTDOWN_FINISHED_NATIVE:
     {
         if (GetPackage()->GetNameHash()==FEHashUpper("GarageMain.fng") ||
             GetPackage()->GetNameHash()==FEHashUpper("EA_Trax.fng") ||
@@ -742,7 +731,7 @@ void MenuScreen::BaseNotify(unsigned int message,FEObject* object,
             }
             else
                 DialogInterface::ShowOneButton(PackageFilename,"",dialog_alert,
-                    0x417B2601u,~0u,~0u,GetLocalizedString(0x331F4F58u));
+                    text_hash_ok,~0u,~0u,GetLocalizedString(FE_TEXT_MATCH_UNAVAILABLE));
         }
         EnteringChallenge=false;
         break;

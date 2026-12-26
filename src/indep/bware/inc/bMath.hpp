@@ -1,8 +1,6 @@
 #pragma once
 #include <cstring>
 
-// Candidate declarations; PC accesses establish these component offsets.
-// The PC polygon traversal at 0x00460493 uses a 16-byte bVector3 stride.
 struct bVector2 { float x, y; bVector2() {} bVector2(float a, float b) : x(a), y(b) {} bVector2 operator+(const bVector2& other) const; bVector2 operator*(float scale) const; bVector2& operator-=(const bVector2& other); bVector2& operator/=(float divisor); bVector2 operator-(const bVector2& other) const; };
 struct bVector3 { float x, y, z, pad; bVector3() {} bVector3(const bVector3& from) : x(from.x), y(from.y), z(from.z) {} bVector3(float a, float b, float c) : x(a), y(b), z(c) {} bVector3(float a, float b, float c, float d) : x(a), y(b), z(c), pad(d) {} float PcDistanceSquared(const bVector3& other) const; bVector3& operator*=(float scale); bVector3& operator/=(float divisor); bVector3& operator-=(const bVector3& source); bVector3& operator+=(const bVector3& source); void PcAccumulate(const bVector3& source); bVector3 operator+(const bVector3& other) const; bVector3 operator-() const; bVector3 operator-(const bVector3& other) const; bVector3 operator*(float scale) const; };
 struct bVector4 {
@@ -12,14 +10,14 @@ struct bVector4 {
     bVector4& operator*=(float scale);
     bVector4 operator+(const bVector4& other) const;
     bVector4 operator-(const bVector4& other) const;
-    // Original bMath.hpp line1150; PC inline in bMatrixToQuaternion.
+
     const float& operator[](int index) const { return (&x)[index]; }
 };
 struct bMatrix4 {
     bVector4 v0, v1, v2, v3;
     bMatrix4& operator=(const bMatrix4& source);
     void PcSetTranslation(const bVector3& position);
-    // Original bMath.hpp line1246; native row stride is16 bytes.
+
     const bVector4& operator[](int index) const { return (&v0)[index]; }
 };
 struct bPolar { float r; unsigned short a; };
@@ -104,14 +102,11 @@ void bMatrixToQuaternion(bQuaternion& destination, const bMatrix4& matrix);
 bQuaternion* bConjugate(bQuaternion* destination, const bQuaternion* source);
 float bLength(const bQuaternion* quaternion);
 
-// Original bMath.hpp lines1477/1478, including original parameter spellings.
-// PC004700C0..004700CF forwards to bQuaternion::GetMatrix(bMatrix4*).
 inline void bQuaternionToMatrix(bMatrix4* matrix, const bQuaternion* quaternion)
 {
     quaternion->GetMatrix(matrix);
 }
 
-// Original bMath.hpp bBitTable declaration: FDR29 record017380B8.
 class bBitTable
 {
     int NumBits;
@@ -119,74 +114,56 @@ class bBitTable
 public:
     bBitTable();
     bBitTable(void* memory,int bits);
-    void Init(void* memory,int bits);
-    // PC inline0072397F..007239A1 in RemoveCurrentStreamingSections.
+    void Init(void* mem,int num_bits);
+
     void ClearTable() { std::memset(Bits,0,NumBits>>3); }
     void Set(int bit) { Bits[bit>>3]|=static_cast<unsigned char>(1u<<(bit&7)); }
     void Clear(int bit);
-    // PC00445100..00445121 returns the selected bit mask, not a Boolean.
-    // Original bMath.hpp line1536; original parameter spelling is bit.
+
     int IsSet(int bit) { return Bits[bit >> 3] & (1 << (bit & 7)); }
 };
 
-// Own original bMath.hpp constructor scope in TrackStreamer, lines576/1530.
 inline bBitTable::bBitTable()
 {
     Bits=0;
     NumBits=0;
 }
 
-// Original own Init procedure017B1984; PC complete inlined stores72BD0E..72BD25.
 inline void bBitTable::Init(void* mem,int num_bits)
 {
     Bits=static_cast<unsigned char*>(mem);
     NumBits=num_bits;
 }
 
-// Real PC standalone functions with registered temporary names. Their original
-// names and source owners are unproved; this placement follows their purpose.
 float PcScalarMinimum(float a, float b);
 float PcScalarMaximum(float a, float b);
 
-// Real PC function; original name and ownership remain provisional.
 float PcClampScalar(float value, float minimum, float maximum);
 
-// Real PC function; original name and ownership remain provisional.
 bMatrix4* PcCopyMatrix4(bMatrix4* destination, const bMatrix4* source);
 
-// Original bMath.hpp line1244, including its nested copy-helper scope.
-// PC inline004FB7B7..004FB7C8 calls the existing native matrix copy.
 inline bMatrix4& bMatrix4::operator=(const bMatrix4& source)
 {
     PcCopyMatrix4(this, &source);
     return *this;
 }
 
-// Real PC function; original name and ownership remain provisional.
 bMatrix4* PcIdentityMatrix4(bMatrix4* destination);
 
-// Real PC function; original name and ownership remain provisional.
 float PcDistanceVector3(const bVector3* first, const bVector3* second);
 
-// Real PC function; original name and ownership remain provisional.
 float PcDistanceVector4(const bVector4* first, const bVector4* second);
 
-// Real PC function; original name and ownership remain provisional.
 bVector3* PcNormalizeVector3(bVector3* destination, const bVector3* source);
 
-// Real PC function; original name and ownership remain provisional.
 bVector3* PcNormalizeVector3Scaled(bVector3* destination, const bVector3* source, float scale);
 
-// Real PC function; original name and ownership remain provisional.
 bVector4* PcNormalizeVector4XYZ(bVector4* destination, const bVector4* source);
 
-// Real PC function; original name and ownership remain provisional.
 bVector3* PcScaleAddVector3(bVector3* destination, const bVector3* first, const bVector3* second, float scale);
 
-// Real PC function; original name and ownership remain provisional.
 bVector4* PcScaleAddVector4(bVector4* destination, const bVector4* first, const bVector4* second, float scale);
 
-// Real PC function; original name and ownership remain provisional.
 float PcClampedRangeFraction(float value, float minimum, float maximum);
 
 bVector3* PcCrossVector3(bVector3* destination, const bVector3* first, const bVector3* second);
@@ -245,8 +222,6 @@ bVector2* PcScaleVector2Snapshot(bVector2* destination,const bVector2* source,fl
 
 bVector4* PcCopyVector4Snapshot(bVector4* destination,const bVector4* source);
 
-// Original bMath.hpp line1143; PC inline004FB778..004FB798 retains
-// the existing copy helper's four-component snapshot and store order.
 inline bVector4& bVector4::operator=(const bVector4& source)
 {
     const float y = source.y, w = source.w, z = source.z, x = source.x;
@@ -321,7 +296,6 @@ void PcRestoreQuaternionW(int negativeHemisphere,bQuaternion* quaternion);
 
 void PcQuaternionBetweenDirections2(const bVector2* first,const bVector2* second,bQuaternion* destination);
 
-// R25 native RET16 boundary; this annotation is a compatibility declaration.
 #ifndef BWARE_PC_STDCALL
 #if defined(_MSC_VER)
 #define BWARE_PC_STDCALL __stdcall
@@ -368,7 +342,6 @@ bool PcEqualVector3Strict(const bVector3* first,const bVector3* second,float tol
 
 float PcTriangleCrossAtMiddleXZ(const bVector3* first,const bVector3* middle,const bVector3* third);
 
-// Native mutable global00903658; original spelling remains provisional.
 extern float pcXYInterpolationScale;
 
 bVector4* PcAddVector4Snapshot(bVector4* destination,const bVector4* first,const bVector4* second);
@@ -397,24 +370,18 @@ void PcInterpolateVector3DestinationFirst(bVector3* destination,float fraction,c
 
 void PcInterpolateFloatReferences(float* destination,float fraction,const float* first,const float* second);
 
-// Observed signed-short receiver prefix at0/2/4/6, native00620AD0.
-// Original type/owner and complete allocation geometry are unconfirmed.
-// No allocation, sizeof assertion, unobserved suffix or padding is supplied.
 struct PcPackedQuaternion
 {
     short x,y,z,w;
     bQuaternion* Expand(bQuaternion* destination) const;
 };
 
-// R26 full fixed-point native boundaries.
 int PcRadiansToFixedAngle(float radians);
 float PcFixedAngleToRadians(unsigned short angle);
 int PcMultiplyFixed16(int first, int second);
 unsigned short PcArcCosFixedAngle(float value);
 int PcCosFixed16(unsigned short angle);
 
-// By-value comparisons used in the PC vector and spline code. On equality
-// or unordered input, both comparisons select the second operand.
 namespace bMath
 {
     inline float Minimum(float a, float b) { return a < b ? a : b; }

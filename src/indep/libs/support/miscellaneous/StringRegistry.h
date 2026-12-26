@@ -3,7 +3,6 @@
 #include "../../../tools/attribsys/runtime/attribhash.h"
 #include "../utility/UCrc.h"
 
-// Original declarations FDR15/0108DBF8 and0108DC04. PC StringPool is20 bytes.
 class StringPool
 {
     class StringStore;

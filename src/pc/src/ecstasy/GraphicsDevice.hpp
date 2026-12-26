@@ -43,10 +43,8 @@ void MoveTextCursor(int distance);
 void HandleTextInputCharacter(int key);
 bool IsAllowedTextCharacter(int key);
 
-// The actual remaining startup calls; their native bodies are restored in
-// this same dependency family, without replacement calls or empty fallbacks.
-void InitializeGraphicsSubmissionPools(); //006E42B0
-void InitializeShadowMapMeshManager();   //006DC510
+void InitializeGraphicsSubmissionPools();
+void InitializeShadowMapMeshManager();
 int eInitEnginePlat();
 HRESULT ResetGraphicsDevice();
 BOOL ToggleGraphicsWindowedMode();

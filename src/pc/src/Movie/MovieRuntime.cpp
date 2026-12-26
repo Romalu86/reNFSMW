@@ -1,3 +1,4 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
 #include <C99Format.h>
 #include "MovieRuntime.hpp"
 #include "../../../indep/libs/allocator/1.5.0/include/allocator/iallocator.h"
@@ -175,8 +176,8 @@ unsigned short PackMovieColor(const MovieColor& color,bool rgb565,bool alternate
     const unsigned int red=ClampMovieComponent(color.components[2]+dither[2]);
     const unsigned int alpha=color.components[3];
     return static_cast<unsigned short>(rgb565
-        ? ((green & 0xFCu)<<3) | ((red & 0xF8u)<<8) | (blue>>3)
-        : ((green & 0xF8u)<<2) | ((red & 0xF8u)<<7) | (blue>>3) | ((alpha & 1u)<<15));
+        ? ((green & MOVIE_SIX_BIT_COMPONENT_MASK)<<3) | ((red & MOVIE_FIVE_BIT_COMPONENT_MASK)<<8) | (blue>>3)
+        : ((green & MOVIE_FIVE_BIT_COMPONENT_MASK)<<2) | ((red & MOVIE_FIVE_BIT_COMPONENT_MASK)<<7) | (blue>>3) | ((alpha & 1u)<<15));
 }
 void WriteMovieColor(unsigned char* destination,const MovieColor& color,bool rgb565,bool alternateRow,bool secondPixel) {
     const unsigned short packed=PackMovieColor(color,rgb565,alternateRow,secondPixel);
@@ -392,7 +393,6 @@ int MovieRuntime::ConvertYuv420(const unsigned char* luma,const unsigned char* f
     }
     return 0;
 }
-
 
 RCMP::AV_PLAYER* MovieRuntime::CreatePlayer(const char* name,int bytes,int loadMode,int soundMode)
 {

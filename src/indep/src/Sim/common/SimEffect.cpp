@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "../SimEffect.h"
 #include "../SimServer.h"
 #include "../../World/WorldConn.h"
@@ -21,7 +22,7 @@ void Effect::Fire(const Attrib::Collection* effect,
     {
         WorldConn::Pkt_Effect_Send packet(effect, position, magnitude,
             owner, participant, context, actee);
-        SendService(UCrc32(0x998C21C0u), &packet);
+        SendService(UCrc32(WORLD_SERVICE_KEY_WORLD), &packet);
     }
 }
 
@@ -69,7 +70,7 @@ void Effect::Set(const Attrib::Collection* effect,
     if (!mService)
     {
         WorldConn::Pkt_Effect_Open packet(effect, mOwner, mParticipant, context, actee);
-        mService = OpenService(UCrc32(0x998C21C0u), this, &packet);
+        mService = OpenService(UCrc32(WORLD_SERVICE_KEY_WORLD), this, &packet);
     }
 }
 }

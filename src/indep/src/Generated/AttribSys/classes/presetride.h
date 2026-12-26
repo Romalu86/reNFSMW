@@ -1,12 +1,13 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 
 namespace Attrib { namespace Gen {
 
 class presetride : public Instance {
 public:
-    // PC 0056EA00.
-    static unsigned int ClassKey() { return 0x27E73952u; }
+
+    static unsigned int ClassKey() { return ATTR_CLASS_PRESET_RIDE; }
     presetride(unsigned int key, unsigned int msgPort, UTL::COM::IUnknown* owner);
     ~presetride();
 };

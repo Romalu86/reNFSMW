@@ -16,8 +16,7 @@ class copMap; class copList; class voiceIDs; class Observer;
 struct PursuitFlow; struct StrategyFlow; struct RoadblockFlow; class MusicFlow;
 enum SpeechObservations;
 }
-// PC constructor/factory prove the600-byte target object and the original
-// embedded tagged containers. The modern target ABI is asserted below.
+
 class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public UTL::Collections::Singleton<SoundAI> {
   public:
     enum CarCustomFlags {
@@ -26,25 +25,22 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
         RACING_NUMS = 4,
         DECALS = 8,
     };
-    
-    
+
     struct CarCustomizations {
-        Csis::Type_car_color color; 
-        unsigned int flags;         
+        Csis::Type_car_color color;
+        unsigned int flags;
     };
-    
-    
+
     struct HeatCutoffs {
-        float value;                      
-        Csis::Type_heat_level heat_level; 
+        float value;
+        Csis::Type_heat_level heat_level;
     };
-    
-    
+
     struct CarHeading {
-        unsigned int direction; 
-        RoadNames roadID;       
+        unsigned int direction;
+        RoadNames roadID;
     };
-    
+
     enum MachineState {
         kPursuitFlow = 1,
         kStrategyFlow = 2,
@@ -58,19 +54,19 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
         kTerminal = 999,
         kCullCheck = 0,
     };
-    
+
     enum BailoutType {
         kOutrunBail = 0,
         kForcedBail = 1,
     };
-    
+
     enum PursuitState {
         kActive = 0,
         kSearching = 1,
         kInactive = 2,
         kOtherTarget = 3,
     };
-    
+
     enum VehicleImpactType {
         kCopREperp = 0,
         kPerpRECop = 1,
@@ -82,7 +78,7 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
         kPerpSSCop = 7,
         kUnknown = 8,
     };
-    
+
     enum QuadrantState {
         kInitial = 0,
         kForming = 1,
@@ -104,13 +100,12 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
         SETUP_RESTARTED = 1 << 9,
         COPS_IMMUNE = 1 << 10,
         RACERS_PROXIMAL = 1 << 11,
-        // Actual PC bit; original member spelling is unavailable.
+
         PURSUIT_EXPIRY_REPORTED = 1 << 12,
 
     };
 
     typedef Activity Base;
-
 
     SoundAI();
     ~SoundAI() ;
@@ -121,22 +116,12 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
 
     void EnableObservations() ;
 
-    
-
-    
-
     void EnableAI() ;
-
-    
 
     void Enable() ;
 
-    
-
-    
     void Release() ;
 
-    
     bool OnTask(HSIMTASK htask, float dT) ;
 
     const Speech::copMap &GetActors() ;
@@ -198,14 +183,6 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
 
     unsigned int CalcPlayerDirection(bool force_set);
 
-    
-
-    
-
-    
-
-    
-
     RoadNames GetPlayerRoadID(int n) ;
 
     unsigned int GetPlayerDirection(int n) ;
@@ -229,8 +206,6 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
     float GetTimeSinceLastChase() ;
 
     float GetTimeInView() ;
-
-    
 
     void RandomBailoutDeny(EAXCop *wimp);
 
@@ -263,11 +238,10 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
     void Force911State();
 
   protected:
-    
+
     void OnAttached(IAttachable *pOther) ;
     void OnDetached(IAttachable *pOther) ;
 
-    
     void OnCollision(const Sim::Collision::Info &cinfo) ;
 
   public:
@@ -305,7 +279,7 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
 
     bool IsHighIntensity();
 
-    static const HeatCutoffs heat_cutoffs[4]; 
+    static const HeatCutoffs heat_cutoffs[4];
 
   private:
     int GetVoice(int type);
@@ -327,90 +301,84 @@ class SoundAI : public Sim::Activity, public Sim::Collision::IListener, public U
     void MessageTireBlown(const MGamePlayMoment &message);
 
   private:
-    HSIMTASK mMainUpdate;          
-    HSIMTASK mProcessObservations; 
+    HSIMTASK mMainUpdate;
+    HSIMTASK mProcessObservations;
 
-    static int mRefCount; 
+    static int mRefCount;
 
     unsigned int mFlags;
     Speech::copMap mActors;
     Speech::VoiceUsage mUsage;
 
-    EAXDispatch *mDispatch;                   
-    EAXCop *mLeader;                          
+    EAXDispatch *mDispatch;
+    EAXCop *mLeader;
     EAXAirSupport *mHeli;
     Speech::copList mCopsInFormation;
 
-    float mDeadAir;                           
-    EAXCop *mLastCopInFormation;              
-    EAXCop *mLatestCop;                       
-    int mPlayerHeat;                          
-    float mPlayerSpeed;                       
-    UMath::Vector3 mPlayerPos;                
-    UMath::Vector3 mPlayerFW;                 
-    UMath::Vector3 mSmoothedFWRoad;           
-    IPursuit *mPursuit;                       
-    IPursuit *mAIPursuit;                     
-    int mFocus;                               
-    float mPursuitDist;                       
-    float mPursuitDuration;                   
-    float mT_PerpLastSeen;                    
-    short mLOSCount;                          
-    int mTrafficHits911;                      
-    int mCTS911;                              
-    int mHavoc;                               
-    int mPursuitCount;                        
-    signed char mNumRoadBlocks;                      
-    signed char mRacerCount;                         
+    float mDeadAir;
+    EAXCop *mLastCopInFormation;
+    EAXCop *mLatestCop;
+    int mPlayerHeat;
+    float mPlayerSpeed;
+    UMath::Vector3 mPlayerPos;
+    UMath::Vector3 mPlayerFW;
+    UMath::Vector3 mSmoothedFWRoad;
+    IPursuit *mPursuit;
+    IPursuit *mAIPursuit;
+    int mFocus;
+    float mPursuitDist;
+    float mPursuitDuration;
+    float mT_PerpLastSeen;
+    short mLOSCount;
+    int mTrafficHits911;
+    int mCTS911;
+    int mHavoc;
+    int mPursuitCount;
+    signed char mNumRoadBlocks;
+    signed char mRacerCount;
     float mClosestRacerDist;
-    // PC caches the elapsed interval before the current pursuit becomes active.
-    // Original PC-only member spelling is unavailable.
+
     float mTimeBeforeCurrentPursuit;
 
-    Attrib::Gen::pvehicle mPVehicle;          
-    Attrib::Gen::speechtune mTune;            
-    Attrib::Gen::pursuitlevels mPursuitLevel; 
-    CarHeading mPlayerCurrent[2];             
-    CarHeading mAICurrent[2];                 
-    CarHeading mLastKnown;                    
-    CarHeading mAILastKnown;                  
-    PursuitState mPursuitState;               
-    QuadrantState mQuadrantState;             
-    Speech::BlowByRecord mRecentBlowby;       
-    int mInfraction;                          
-    int mNumCopsInWave;                       
-    int mNumActiveCopCars;                    
-    int mPlayerOffroadID;                     
-    unsigned char mCopsInView;                        
-    Speech::PursuitFlow *mPursuitFlow;        
-    Speech::StrategyFlow *mStrategyFlow;      
-    Speech::Observer *mObserver;              
-    Speech::RoadblockFlow *mRoadblockFlow;    
-    Speech::MusicFlow *mMusicFlow;            
-    Timer mT_outofFormation;                  
-    Timer mT_reallylowspeed;                  
-    Timer mT_noLOS;                           
-    Timer mT_LOS;                             
-    Timer mT_lastCrashed;                     
-    Timer mT_lastCopNailed;                   
-    Timer mT_pursuitStart;                    
-    Timer mT_sinceLastPursuit;                
-    CarCustomizations *mPlayerCarCustom;      
-    CarCustomizations *mAICarCustom;          
-    SlotPool *mActorPool;                     
-    Hermes::HHANDLER mMsgPerpBusted;          
-    Hermes::HHANDLER mMsgAIPerpBusted;        
-    Hermes::HHANDLER mMsgForcePursuitStart;   
-    Hermes::HHANDLER mMsgRestartRace;         
-    Hermes::HHANDLER mMsgInfraction;          
-    Hermes::HHANDLER mMsgUnspawnCop;          
-    Hermes::HHANDLER mMsgTireBlown;           
+    Attrib::Gen::pvehicle mPVehicle;
+    Attrib::Gen::speechtune mTune;
+    Attrib::Gen::pursuitlevels mPursuitLevel;
+    CarHeading mPlayerCurrent[2];
+    CarHeading mAICurrent[2];
+    CarHeading mLastKnown;
+    CarHeading mAILastKnown;
+    PursuitState mPursuitState;
+    QuadrantState mQuadrantState;
+    Speech::BlowByRecord mRecentBlowby;
+    int mInfraction;
+    int mNumCopsInWave;
+    int mNumActiveCopCars;
+    int mPlayerOffroadID;
+    unsigned char mCopsInView;
+    Speech::PursuitFlow *mPursuitFlow;
+    Speech::StrategyFlow *mStrategyFlow;
+    Speech::Observer *mObserver;
+    Speech::RoadblockFlow *mRoadblockFlow;
+    Speech::MusicFlow *mMusicFlow;
+    Timer mT_outofFormation;
+    Timer mT_reallylowspeed;
+    Timer mT_noLOS;
+    Timer mT_LOS;
+    Timer mT_lastCrashed;
+    Timer mT_lastCopNailed;
+    Timer mT_pursuitStart;
+    Timer mT_sinceLastPursuit;
+    CarCustomizations *mPlayerCarCustom;
+    CarCustomizations *mAICarCustom;
+    SlotPool *mActorPool;
+    Hermes::HHANDLER mMsgPerpBusted;
+    Hermes::HHANDLER mMsgAIPerpBusted;
+    Hermes::HHANDLER mMsgForcePursuitStart;
+    Hermes::HHANDLER mMsgRestartRace;
+    Hermes::HHANDLER mMsgInfraction;
+    Hermes::HHANDLER mMsgUnspawnCop;
+    Hermes::HHANDLER mMsgTireBlown;
 };
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(SoundAI) == 0x258, "Native SoundAI layout");
-#endif
-
 
 inline Speech::Observer* SoundAI::GetObserver()
 {
@@ -422,8 +390,6 @@ inline Speech::Observer* SoundAI::GetObserver()
 #include "../misc/Hermes.h"
 class MNotifySpeechStatus; class MReqBackup; class MReqRoadBlock; class MNotifyMusicFlow; class IRoadBlock;
 namespace Speech {
-
-
 
 struct StrategyFlow : public SpeechFlow {
     enum State {
@@ -444,10 +410,9 @@ struct StrategyFlow : public SpeechFlow {
         REQUESTABLE = 4,
     };
 
-    StrategyFlow(); 
+    StrategyFlow();
     ~StrategyFlow() ;
 
-    
     void Update() ;
     bool IsTransitionable() ;
     void Reset() ;
@@ -477,21 +442,21 @@ struct StrategyFlow : public SpeechFlow {
 
     void MessageEventComplete(const MNotifySpeechStatus &message);
 
-    unsigned int mFlags; 
-    float mDistance[2];  
-    float mSpeed[2];     
-    int mLOSCount;       
-    int mFormationCount; 
-    int mFormationType;  
-    int mBackupType;     
-    Timer mT_requested;  
-    int mLastBackupType; 
+    unsigned int mFlags;
+    float mDistance[2];
+    float mSpeed[2];
+    int mLOSCount;
+    int mFormationCount;
+    int mFormationType;
+    int mBackupType;
+    Timer mT_requested;
+    int mLastBackupType;
 
-    Hermes::HHANDLER mMsgReqBackup; 
+    Hermes::HHANDLER mMsgReqBackup;
 
-    Hermes::HHANDLER mMsgBackupDenied; 
+    Hermes::HHANDLER mMsgBackupDenied;
 
-    Hermes::HHANDLER mMsgNotifyEventCompletion; 
+    Hermes::HHANDLER mMsgNotifyEventCompletion;
 };
 
 };
@@ -501,8 +466,6 @@ struct StrategyFlow : public SpeechFlow {
 #include "../misc/Hermes.h"
 class MNotifySpeechStatus; class MReqBackup; class MReqRoadBlock; class MNotifyMusicFlow; class IRoadBlock;
 namespace Speech {
-
-
 
 class MusicFlow : public SpeechFlow {
   public:
@@ -521,11 +484,10 @@ class MusicFlow : public SpeechFlow {
         kHigh = 127,
     };
 
-    static const float kChaseDist; 
+    static const float kChaseDist;
 
-    MusicFlow(); 
+    MusicFlow();
 
-    
     ~MusicFlow() ;
     void Update() ;
     bool IsTransitionable() ;
@@ -535,8 +497,8 @@ class MusicFlow : public SpeechFlow {
     void Reacquire();
 
   private:
-    MusicFlow(const MusicFlow &);
-    MusicFlow &operator=(const MusicFlow &);
+    MusicFlow(const MusicFlow & musicFlow);
+    MusicFlow &operator=(const MusicFlow & other);
 
     float UpdateIntensity(float adj);
 
@@ -554,7 +516,6 @@ class MusicFlow : public SpeechFlow {
     void UpdateMusicStateZero();
     void UpdateMusicStateTwo();
 
-
     void MessageNewPart(const MNotifyMusicFlow &message);
 
     void MessageInitFlow(const MNotifyMusicFlow &message);
@@ -564,158 +525,135 @@ class MusicFlow : public SpeechFlow {
 
     void MessageDone(const MNotifyMusicFlow &message);
 
-
-
   private:
-    // R25 native order, complete nonallocating MusicFlow constructor proof.
-    bool mblockevent;                         // +10
-    int mPcInitialPart;                       // +14, provisional spelling
-    Timer mTimer;                            // +18
-    Timer mBoostTimer;                       // +1C
-    Timer mPcSwapTimer;                       // +20, R25 provisional spelling
-    float mElapsed;                          // +24
-    float mIntensity;                        // +28
-    float mAvgNumCopsInForm;                  // +2C
-    float mAvgNumCopsLOS;                     // +30
-    float mAvgPlayerSpeed;                    // +34
-    float mAvgPursuitDist;                    // +38
-    int mCurrentPart;                        // +3C
-    bool mRestrained;                        // +40
-    float mTopSpeed;                         // +44
-    float mPcSwapElapsed;                    // +48, ctor leaves indeterminate
-    bool mPcSwapRequested;                   // +4C, ctor leaves indeterminate
-    bool mPcUserMusicEnabled;                // +4D, provisional spelling
-    Hermes::HHANDLER mMsgNewPart;             // +50
-    Hermes::HHANDLER mMsgInitFlow;            // +54
-    Hermes::HHANDLER mMsgTerminate;           // +58
-    Hermes::HHANDLER mMsgDone;                // +5C
-    Hermes::HHANDLER mPcUserMusicHandler;     // +60, R20 provisional spelling
+
+    bool mblockevent;
+    int mPcInitialPart;
+    Timer mTimer;
+    Timer mBoostTimer;
+    Timer mPcSwapTimer;
+    float mElapsed;
+    float mIntensity;
+    float mAvgNumCopsInForm;
+    float mAvgNumCopsLOS;
+    float mAvgPlayerSpeed;
+    float mAvgPursuitDist;
+    int mCurrentPart;
+    bool mRestrained;
+    float mTopSpeed;
+    float mPcSwapElapsed;
+    bool mPcSwapRequested;
+    bool mPcUserMusicEnabled;
+    Hermes::HHANDLER mMsgNewPart;
+    Hermes::HHANDLER mMsgInitFlow;
+    Hermes::HHANDLER mMsgTerminate;
+    Hermes::HHANDLER mMsgDone;
+    Hermes::HHANDLER mPcUserMusicHandler;
 };
 
 };
 
 #include "Observer.h"
 
-
 inline EAXCop* SoundAI::GetLeader()
 {
     return mLeader;
 }
-
 
 inline EAXAirSupport* SoundAI::GetHeli()
 {
     return mHeli;
 }
 
-
 inline IPursuit* SoundAI::GetPursuit()
 {
     return mPursuit;
 }
-
 
 inline int SoundAI::GetHeat()
 {
     return mPlayerHeat;
 }
 
-
 inline float SoundAI::GetPlayerSpeed()
 {
     return mPlayerSpeed;
 }
-
 
 inline float SoundAI::GetPursuitDistance()
 {
     return mPursuitDist;
 }
 
-
 inline float SoundAI::GetPursuitDuration()
 {
     return mPursuitDuration;
 }
-
 
 inline signed char SoundAI::NumRoadBlocks()
 {
     return mNumRoadBlocks;
 }
 
-
 inline int SoundAI::GetFocus()
 {
     return mFocus;
 }
-
 
 inline unsigned int SoundAI::GetLastKnownDirection()
 {
     return mLastKnown.direction;
 }
 
-
 inline RoadNames SoundAI::GetLastKnownRoad()
 {
     return mLastKnown.roadID;
 }
-
 
 inline SoundAI::PursuitState SoundAI::GetPursuitState()
 {
     return mPursuitState;
 }
 
-
 inline int SoundAI::GetLastInfraction()
 {
     return mInfraction;
 }
-
 
 inline int SoundAI::NumTrafficHits()
 {
     return mTrafficHits911;
 }
 
-
 inline int SoundAI::GetHavoc()
 {
     return mCTS911;
 }
-
 
 inline const Attrib::Gen::pvehicle& SoundAI::GetPlayerSpecs()
 {
     return mPVehicle;
 }
 
-
 inline SlotPool* SoundAI::GetActorPool()
 {
     return mActorPool;
 }
-
 
 inline bool SoundAI::AreCopsAhead()
 {
     return (mFlags & COPS_ARE_AHEAD) != 0;
 }
 
-
 inline bool SoundAI::SpikesEnabled()
 {
     return (mFlags & SPIKES_ENABLED) != 0;
 }
 
-
 inline bool SoundAI::AreRacersNearby()
 {
     return (mFlags & RACERS_PROXIMAL) != 0;
 }
-
 
 inline Speech::SpeechObservations SoundAI::GetLastObservation()
 {
@@ -723,138 +661,115 @@ inline Speech::SpeechObservations SoundAI::GetLastObservation()
     return Speech::None;
 }
 
-
 inline EAXDispatch* SoundAI::GetDispatch()
 {
     return mDispatch;
 }
-
 
 inline const UMath::Vector3& SoundAI::GetPlayerPos()
 {
     return mPlayerPos;
 }
 
-
 inline const Speech::copMap& SoundAI::GetActors()
 {
     return mActors;
 }
-
 
 inline int SoundAI::NumCopsWithLOS()
 {
     return mLOSCount;
 }
 
-
 inline int SoundAI::NumPursuits()
 {
     return mPursuitCount;
 }
-
 
 inline const Attrib::Gen::speechtune& SoundAI::GetTune()
 {
     return mTune;
 }
 
-
 inline Speech::RoadblockFlow* SoundAI::GetRBFlow()
 {
     return mRoadblockFlow;
 }
 
-// Original SoundAI.h line201; full inline store0062D29F..0062D2A9.
 inline void SoundAI::SetFocus(MachineState s)
 {
     mFocus=s;
 }
-
 
 inline RoadNames SoundAI::GetPlayerRoadID(int n)
 {
     return mPlayerCurrent[n].roadID;
 }
 
-
 inline unsigned int SoundAI::GetPlayerDirection(int n)
 {
     return mPlayerCurrent[n].direction;
 }
-
 
 inline float SoundAI::GetPlayerStopTime()
 {
     return (WorldTimer - mT_reallylowspeed).GetSeconds();
 }
 
-
 inline float SoundAI::GetTimeInView()
 {
     return (WorldTimer - mT_LOS).GetSeconds();
 }
-
 
 inline float SoundAI::GetTimeLastCrashed()
 {
     return (WorldTimer - mT_lastCrashed).GetSeconds();
 }
 
-
 inline bool SoundAI::RoadblocksEnabled()
 {
     return (mFlags & RB_ENABLED) != 0;
 }
-
 
 inline bool SoundAI::HeliRoadblocksEnabled()
 {
     return (mFlags & HELIRB_ENABLED) != 0;
 }
 
-
 inline bool SoundAI::Is911Active()
 {
     return (mFlags & DISP911_ACTIVE) != 0;
 }
-
 
 inline unsigned int SoundAI::GetPlayerOffroadID()
 {
     return static_cast<unsigned int>(mPlayerOffroadID);
 }
 
-
 inline unsigned int SoundAI::GetPlayerCarColor()
 {
     return mPlayerCarCustom ? static_cast<unsigned int>(mPlayerCarCustom->color) : 0;
 }
-
 
 inline int SoundAI::GetNumActiveCopCars()
 {
     return mNumActiveCopCars;
 }
 
-
 inline Speech::BlowByRecord& SoundAI::GetRecentBlowby()
 {
     return mRecentBlowby;
 }
-
 
 inline void SoundAI::MakeCopsImmune()
 {
     mFlags |= COPS_IMMUNE;
 }
 
-
 inline void SoundAI::ClearImmunity()
 {
     mFlags &= ~COPS_IMMUNE;
 }
-
 
 inline float SoundAI::GetTimeLastNailedCop()
 {
@@ -873,24 +788,20 @@ inline float SoundAI::GetTimeLastNailedCop()
     return recent;
 }
 
-
 inline float SoundAI::GetPerpLostTime()
 {
     return (WorldTimer - mT_noLOS).GetSeconds();
 }
-
 
 inline void SoundAI::EnableAI()
 {
     ModifyTask(mMainUpdate, 0.10000000149011612f);
 }
 
-
 inline void SoundAI::EnableObservations()
 {
     ModifyTask(mProcessObservations, 0.25f);
 }
-
 
 inline void SoundAI::Enable()
 {
@@ -898,24 +809,20 @@ inline void SoundAI::Enable()
     EnableObservations();
 }
 
-// R24 native effect and original own header definition scope.
 inline const Speech::copList& SoundAI::GetCopsInFormation()
 {
     return mCopsInFormation;
 }
 
-// PC 00411477; R24 independent native audit in evidence.
 inline const Attrib::Gen::pursuitlevels& SoundAI::GetPursuitSpecs()
 {
     return mPursuitLevel;
 }
 
-// Native inline caller007180AA and007180EF. PC uses the cached pursuit gap.
 inline float SoundAI::GetTimeSinceLastChase()
 {
     return mTimeBeforeCurrentPursuit;
 }
-
 
 inline bool SoundAI::IsHighIntensity()
 {

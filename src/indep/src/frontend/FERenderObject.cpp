@@ -9,13 +9,11 @@ SlotPool* FERenderEPolySlotPool;
 SlotPool* FERenderEPolySlotPoolOverflow;
 #pragma bss_seg(pop)
 
-
 void FERenderObject::Initialize()
 {
     mpobFERenderObjectSlotPool=bNewSlotPool(sizeof(FERenderObject),384,"FERenderObjectSlotPool",0);
     FERenderEPolySlotPool=bNewSlotPool(sizeof(FERenderEPoly),840,"FERenderEPolySlotPool",0);
 }
-
 
 void FERenderObject::Terminate()
 {
@@ -23,7 +21,6 @@ void FERenderObject::Terminate()
     mpobFERenderObjectSlotPool=0;
     bDeleteSlotPool(FERenderEPolySlotPool);
 }
-
 
 FERenderObject::FERenderObject(FEObject* pOwner,TextureInfo* pTexture)
     : mpobOwner(pOwner),mulFlags(0),mulNumTimesRendered(0),mpobTexture(pTexture),mobPolyList(),mPolyCount(0)
@@ -34,12 +31,9 @@ FERenderObject::FERenderObject(FEObject* pOwner,TextureInfo* pTexture)
     mstTransform.v3.x=0.0f;mstTransform.v3.y=0.0f;mstTransform.v3.z=0.0f;mstTransform.v3.w=1.0f;
 }
 
-
 FERenderObject::~FERenderObject() {}
 
-
-
-void* FERenderEPoly::operator new(std::size_t)
+void* FERenderEPoly::operator new(std::size_t size)
 {
     if(FERenderEPolySlotPool->NumAllocatedSlots!=FERenderEPolySlotPool->TotalNumSlots)
         return FERenderEPolySlotPool->FastMalloc();
@@ -50,7 +44,6 @@ void* FERenderEPoly::operator new(std::size_t)
     }
     return FERenderEPolySlotPoolOverflow->Malloc();
 }
-
 
 void FERenderEPoly::operator delete(void* ptr)
 {
@@ -67,12 +60,10 @@ void FERenderEPoly::operator delete(void* ptr)
     }
 }
 
-
 #pragma optimize("s", on)
 bVector4 V4Mult(const bVector4& v,float d)
 { bVector4 result={v.x*d,v.y*d,v.z*d,v.w*d};return result; }
 #pragma optimize("", on)
-
 
 void FERenderObject::Render()
 {
@@ -91,8 +82,7 @@ void FERenderObject::Render()
     ReadyToRender();
 }
 
-
-void FERenderObject::Clear(FEPackageRenderInfo*)
+void FERenderObject::Clear(FEPackageRenderInfo* pkg_render_info)
 {
     while(!mobPolyList.IsEmpty())
     {
@@ -104,7 +94,6 @@ void FERenderObject::Clear(FEPackageRenderInfo*)
     mulNumTimesRendered=0;
     mulFlags&=~2u;
 }
-
 
 #pragma auto_inline(off)
 FERenderEPoly* FERenderObject::AddPoly(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,unsigned int* colors,FEPackageRenderInfo* pkg_render_info )
@@ -137,7 +126,6 @@ FERenderEPoly* FERenderObject::AddPoly(float x0,float y0,float x1,float y1,float
     return render;
 }
 #pragma auto_inline(on)
-
 
 void FERenderObject::AddPolyWithRotatedMask(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,float s2,float t2,float s3,float t3,float s4,float t4,float s5,float t5,unsigned int* colors,TextureInfo* texture,TextureInfo* textureMask)
 {
@@ -172,7 +160,6 @@ void FERenderObject::AddPolyWithRotatedMask(float x0,float y0,float x1,float y1,
     pPoly->SetFlailer(1);
 }
 
-
 void FERenderObject::AddPolyWithMask(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,float s2,float t2,float s3,float t3,unsigned int* colors,TextureInfo* texture,TextureInfo* textureMask)
 {
     FERenderEPoly* render=new FERenderEPoly;
@@ -206,13 +193,11 @@ void FERenderObject::AddPolyWithMask(float x0,float y0,float x1,float y1,float z
     pPoly->SetFlailer(1);
 }
 
-
 void FERenderObject::AddPoly(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,unsigned int* colors,TextureInfo* texture,FEPackageRenderInfo* pkg_render_info)
 {
     FERenderEPoly* render=AddPoly(x0,y0,x1,y1,z,s0,t0,s1,t1,colors,pkg_render_info);
     if(render)render->pTexture=texture;
 }
-
 
 unsigned int ClipLeft(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bVector3* pSrc,bVector2* pSrcUVs,bVector4* pSrcColors,unsigned int num_verts,float value)
 {
@@ -270,7 +255,6 @@ unsigned int ClipLeft(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bVec
     return new_num_verts;
 }
 
-
 unsigned int ClipTop(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bVector3* pSrc,bVector2* pSrcUVs,bVector4* pSrcColors,unsigned int num_verts,float value)
 {
     unsigned int new_num_verts=0;
@@ -326,7 +310,6 @@ unsigned int ClipTop(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bVect
     }
     return new_num_verts;
 }
-
 
 unsigned int ClipRight(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bVector3* pSrc,bVector2* pSrcUVs,bVector4* pSrcColors,unsigned int num_verts,float value)
 {
@@ -384,7 +367,6 @@ unsigned int ClipRight(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bVe
     return new_num_verts;
 }
 
-
 unsigned int ClipBottom(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bVector3* pSrc,bVector2* pSrcUVs,bVector4* pSrcColors,unsigned int num_verts,float value)
 {
     unsigned int new_num_verts=0;
@@ -441,7 +423,6 @@ unsigned int ClipBottom(bVector3* pDst,bVector2* pDstUVs,bVector4* pDstColors,bV
     return new_num_verts;
 }
 
-
 unsigned int FERenderObject::ClipAligned(FEClipInfo* pClipInfo,bVector3* v,bVector2* uv,bVector4* colors,bVector3* nv,bVector2* nuv,bVector4* ncolors)
 {
     unsigned int num_verts=ClipLeft(nv,nuv,ncolors,v,uv,colors,4,pClipInfo->constants[3]);
@@ -455,7 +436,6 @@ unsigned int FERenderObject::ClipAligned(FEClipInfo* pClipInfo,bVector3* v,bVect
         return ClipBottom(v,uv,colors,nv,nuv,ncolors,num_verts,pClipInfo->constants[2]);
     }
 }
-
 
 unsigned int FERenderObject::ClipGeneral(FEClipInfo* pClipInfo,bVector3* v,bVector2* uv,bVector4* colors,bVector3* nv,bVector2* nuv,bVector4* ncolors)
 {
@@ -538,7 +518,6 @@ unsigned int FERenderObject::ClipGeneral(FEClipInfo* pClipInfo,bVector3* v,bVect
     }
     return num_verts;
 }
-
 
 void FERenderObject::AddPoly(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,unsigned int* in_colors,FEClipInfo* pClipInfo,FEPackageRenderInfo* pkg_render_info)
 {

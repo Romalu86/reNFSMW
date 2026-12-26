@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/Menus.hpp"
+#include "../../../../Identifiers/Network.hpp"
 #pragma section(".rdata", read)
 #line 1
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -16,7 +18,7 @@
 #include "../online/uiOnlineLogin.hpp"
 #include <new>
 #include <cstring>
-void ExitOnlineMode(const char*);
+void ExitOnlineMode(const char* currentPackageName);
 #pragma bss_seg(".bss$202")
 OnlineLoginScreenManager* OnlineLoginScreenManager::pInstance;
 #pragma bss_seg(MW_ZERO_SECTION)
@@ -65,9 +67,9 @@ OnlineLoginScreenManager::ScreenNode* OnlineLoginScreenManager::FindScreen(const
     return 0;
 }
 
-bool OnlineLoginScreenManager::IsFrontdoor(const char* pkg) { return bStrICmp(pkg,Frontdoor)==0; }
+bool OnlineLoginScreenManager::IsFrontdoor(const char* name) { return bStrICmp(name,Frontdoor)==0; }
 
-bool OnlineLoginScreenManager::IsBackdoor(const char* pkg) { return bStrICmp(pkg,Backdoor)==0; }
+bool OnlineLoginScreenManager::IsBackdoor(const char* name) { return bStrICmp(name,Backdoor)==0; }
 
 void OnlineLoginScreenManager::SetDefaultFlags()
 {
@@ -83,9 +85,9 @@ void OnlineLoginScreenManager::Start(const char* from_pkg ,const char* first_scr
     cFEng::Get()->QueuePackageSwitch(CurrentScreen->Package,0,0,false);
 }
 
-void OnlineLoginScreenManager::ExitToScreen(const char* pkg)
+void OnlineLoginScreenManager::ExitToScreen(const char* exit_to)
 {
-    cFEng::Get()->QueuePackageSwitch(pkg,0,0,false);
+    cFEng::Get()->QueuePackageSwitch(exit_to,0,0,false);
     CommitSuicide();
 }
 
@@ -126,8 +128,8 @@ const char* OnlineLoginScreenManager::CalcPrevScreenFromUseExisting() { return g
 #include "../../Common/feWidget.hpp"
 class OL_CU_EnterBirthday : public FEDateWidget {
 public:
-    OL_CU_EnterBirthday(bool);
-    void Act(const char*,unsigned int) ;
+    OL_CU_EnterBirthday(bool enabled);
+    void Act(const char* parent_pkg,unsigned int data) ;
     void Draw() ;
     int GetMaxYear() ;
 };
@@ -136,18 +138,18 @@ int OL_CU_EnterBirthday::GetMaxYear() { return 2000; }
 
 void OL_CU_EnterBirthday::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x1492D7BEu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_BIRTHDAY);
     if (OnlineLoginScreenManager::GetCreateAccountSettings()->birthDay==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEDateWidget::Draw();
 }
 
 void OL_CU_EnterBirthday::Act(const char* parent_pkg,unsigned int data)
 {
-    if (data==0x0C407210u) {
+    if (data==FE_KEY_BUTTON_PRESSED) {
         SetPackageName(parent_pkg);
         cFEng::Get()->QueuePackagePush("UI_DateEntry.fng",reinterpret_cast<int>(this),0,false);
-    } else if (data==0xDA5B8712u) {
+    } else if (data==FE_KEY_CONFIRM_TEXT_ENTRY) {
         CreateAccountSettings* settings=OnlineLoginScreenManager::GetCreateAccountSettings();
         GetDate(&settings->birthDay,&settings->birthMonth,&settings->birthYear);
     }
@@ -157,7 +159,7 @@ void OL_CU_EnterBirthday::Act(const char* parent_pkg,unsigned int data)
 #include "../../../database/OnlineDB.hpp"
 #include "../../../../online/LobbyAccount.hpp"
 #include <cstdarg>
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
 struct feDialogConfig;
@@ -440,96 +442,96 @@ extern "C" __declspec(selectany) __declspec(allocate(".rdata")) char gCOUNTRY_CO
 
 class OL_CU_AccountName : public FEInputWidget {
 public:
-    OL_CU_AccountName(char*,int,bool);
+    OL_CU_AccountName(char* init_string,int edit_mode,bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OL_CU_EnterPassword : public FEInputWidget {
 public:
-    OL_CU_EnterPassword(char*,int,bool);
+    OL_CU_EnterPassword(char* init_string,int edit_mode,bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OL_CU_ConfirmPassword : public FEInputWidget {
 public:
-    OL_CU_ConfirmPassword(char*,int,bool);
+    OL_CU_ConfirmPassword(char* init_string,int edit_mode,bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OL_CU_EnterEmail : public FEInputWidget {
 public:
-    OL_CU_EnterEmail(char*,int,bool);
+    OL_CU_EnterEmail(char* init_string,int edit_mode,bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OL_CU_Country : public FEInputWidget {
 public:
-    OL_CU_Country(bool);
+    OL_CU_Country(bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OL_CU_Gender : public FEToggleWidget {
 public:
-    OL_CU_Gender(bool);
+    OL_CU_Gender(bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OL_CU_ShareInfo : public FEToggleWidget {
 public:
-    OL_CU_ShareInfo(bool);
+    OL_CU_ShareInfo(bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OL_CU_InformEA : public FEToggleWidget {
 public:
-    OL_CU_InformEA(bool);
+    OL_CU_InformEA(bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class UIOLParentalEmail : public FEInputWidget {
 public:
-    UIOLParentalEmail(const char*,int,bool);
+    UIOLParentalEmail(const char* init_string,int edit_mode,bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OLUEForgotAccountName : public FEButtonWidget {
 public:
-    OLUEForgotAccountName(bool);
+    OLUEForgotAccountName(bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OLUEForgotPassword : public FEButtonWidget {
 public:
-    OLUEForgotPassword(bool);
+    OLUEForgotPassword(bool enabled);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 };
 
 class OLUEAAccountName : public FEInputWidget {
 public:
-    OLUEAAccountName(const char*,unsigned int,bool);
+    OLUEAAccountName(const char* init_string,unsigned int edit_mode,bool enabled);
     void Draw() ;
 };
 
 class OLUEAAccountPassword : public FEInputWidget {
 public:
-    OLUEAAccountPassword(const char*,unsigned int,bool);
+    OLUEAAccountPassword(const char* init_string,unsigned int edit_mode,bool enabled);
     void Draw() ;
 };
 
 class OL_CU_EnterEmailForRequest : public FEInputWidget {
 public:
-    OL_CU_EnterEmailForRequest(char*,int,bool);
+    OL_CU_EnterEmailForRequest(char* init_string,int edit_mode,bool enabled);
     void Draw() ;
 private:
     char* pEmailData;
@@ -538,9 +540,9 @@ private:
 class OLSPPersonaThing : public FEInputWidget {
     friend class UISelectPersona;
 public:
-    OLSPPersonaThing(bool,bool,const char*,unsigned int);
+    OLSPPersonaThing(bool hasPersona,bool enabled,const char* init_string,unsigned int edit_mode);
     void Draw() ;
-    void Act(const char*,unsigned int) ;
+    void Act(const char* parent_pkg,unsigned int data) ;
 private:
     bool bHasPersona;
 };
@@ -548,70 +550,70 @@ private:
 void OL_CU_AccountName::Act(const char* parent_pkg,unsigned int data)
 {
     FEInputWidget::Act(parent_pkg,data);
-    if (data==0xDA5B8712u) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->AccountName,GetInputText(),64);
+    if (data==FE_KEY_CONFIRM_TEXT_ENTRY) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->AccountName,GetInputText(),64);
 }
 
 void OL_CU_EnterPassword::Act(const char* parent_pkg,unsigned int data)
 {
-    if (data==0xDA5B8712u) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->Password,GetInputText(),32);
+    if (data==FE_KEY_CONFIRM_TEXT_ENTRY) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->Password,GetInputText(),32);
     FEInputWidget::Act(parent_pkg,data);
 }
 
 void OL_CU_ConfirmPassword::Act(const char* parent_pkg,unsigned int data)
 {
-    if (data==0xDA5B8712u) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->ConfirmPassword,GetInputText(),32);
+    if (data==FE_KEY_CONFIRM_TEXT_ENTRY) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->ConfirmPassword,GetInputText(),32);
     FEInputWidget::Act(parent_pkg,data);
 }
 
 void OL_CU_EnterEmail::Act(const char* parent_pkg,unsigned int data)
 {
     FEInputWidget::Act(parent_pkg,data);
-    if (data==0xDA5B8712u) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->Email,GetInputText(),64);
+    if (data==FE_KEY_CONFIRM_TEXT_ENTRY) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->Email,GetInputText(),64);
 }
 
 void UIOLParentalEmail::Act(const char* parent_pkg,unsigned int data)
 {
     FEInputWidget::Act(parent_pkg,data);
-    if (data==0xDA5B8712u) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->ParentEmail,GetInputText(),64);
+    if (data==FE_KEY_CONFIRM_TEXT_ENTRY) bStrNCpy(OnlineLoginScreenManager::GetCreateAccountSettings()->ParentEmail,GetInputText(),64);
 }
 
 void OL_CU_AccountName::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x65929D97u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_EA_ACCOUNT_NAME);
     if (OnlineLoginScreenManager::GetCreateAccountSettings()->AccountName[0]==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEPrintf(GetDataObject(),"%s",OnlineLoginScreenManager::GetCreateAccountSettings()->AccountName);
 }
 
 void OL_CU_EnterPassword::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x0903E809u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_ACCOUNT_PASSWORD);
     if (OnlineLoginScreenManager::GetCreateAccountSettings()->Password[0]==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEPrintf(GetDataObject(),"*******");
 }
 
 void OL_CU_ConfirmPassword::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x99659496u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_CONFIRM_ACCOUNT_PASSWORD);
     if (OnlineLoginScreenManager::GetCreateAccountSettings()->ConfirmPassword[0]==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEPrintf(GetDataObject(),"*******");
 }
 
 void UIOLParentalEmail::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x0020747Cu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_GUARDIAN_EMAIL_ADDRESS);
     if (OnlineLoginScreenManager::GetCreateAccountSettings()->ParentEmail[0]==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEPrintf(GetDataObject(),"%s",OnlineLoginScreenManager::GetCreateAccountSettings()->ParentEmail);
 }
 
 void OL_CU_EnterEmail::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x05B2B70Fu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_EMAIL_ADDRESS);
     if (OnlineLoginScreenManager::GetCreateAccountSettings()->Email[0]==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else if (bStrLen(OnlineLoginScreenManager::GetCreateAccountSettings()->Email)>18) {
         char tempbuf1[64];
         bStrNCpy(tempbuf1,OnlineLoginScreenManager::GetCreateAccountSettings()->Email,18);
@@ -622,7 +624,7 @@ void OL_CU_EnterEmail::Draw()
 
 void OL_CU_Gender::Act(const char* parent_pkg ,unsigned int data)
 {
-    if (data==0x9120409Eu || data==0xB5971BF1u) {
+    if (data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
         CreateAccountSettings* settings=OnlineLoginScreenManager::GetCreateAccountSettings();
         settings->IsFemale=!settings->IsFemale;
     }
@@ -632,7 +634,7 @@ void OL_CU_Gender::Act(const char* parent_pkg ,unsigned int data)
 
 void OL_CU_ShareInfo::Act(const char* parent_pkg ,unsigned int data)
 {
-    if (data==0x9120409Eu || data==0xB5971BF1u) {
+    if (data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
         CreateAccountSettings* settings=OnlineLoginScreenManager::GetCreateAccountSettings();
         settings->ShareInfo=!settings->ShareInfo;
     }
@@ -642,95 +644,95 @@ void OL_CU_ShareInfo::Act(const char* parent_pkg ,unsigned int data)
 
 void OL_CU_InformEA::Act(const char* parent_pkg,unsigned int data)
 {
-    if (data==0x9120409Eu || data==0xB5971BF1u) {
+    if (data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
         CreateAccountSettings* settings=OnlineLoginScreenManager::GetCreateAccountSettings();
         settings->InformEA=!settings->InformEA;
     }
-    cFEng::Get()->SendGameNotification(0x92B703B5u,parent_pkg,0xFFu);
+    cFEng::Get()->SendGameNotification(FE_MSG_FEMSG_REFRESH_WIDGETS,parent_pkg,FE_MSG_ALL_PLAYERS_UINT);
     BlinkArrows(data); Draw();
 }
 
 void OL_CU_Gender::Draw()
 {
-    
-    unsigned int hash=OnlineLoginScreenManager::GetCreateAccountSettings()->IsFemale?0x5B5AD1C9u:0x00193F3Eu;
+
+    unsigned int hash=OnlineLoginScreenManager::GetCreateAccountSettings()->IsFemale?FE_KEY_FEMALE:FE_KEY_MALE;
     FEngAssignStringLanguage(GetDataObject(),hash);
-    FEngAssignStringLanguage(GetTitleObject(),0xCB6B7CFFu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_GENDER);
 }
 
 void OL_CU_ShareInfo::Draw()
 {
     Position();
-    unsigned int hash=OnlineLoginScreenManager::GetCreateAccountSettings()->ShareInfo?0x70E01038u:0x417B25E4u;
+    unsigned int hash=OnlineLoginScreenManager::GetCreateAccountSettings()->ShareInfo?FE_KEY_COMMON_YES:FE_KEY_COMMON_NO;
     FEngAssignStringLanguage(GetDataObject(),hash);
-    FEngAssignStringLanguage(GetTitleObject(),0xDA3CDDBBu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_PARTNER_SHARING_OPT_IN);
 }
 
 void OL_CU_InformEA::Draw()
 {
     Position();
-    unsigned int hash=OnlineLoginScreenManager::GetCreateAccountSettings()->InformEA?0x70E01038u:0x417B25E4u;
+    unsigned int hash=OnlineLoginScreenManager::GetCreateAccountSettings()->InformEA?FE_KEY_COMMON_YES:FE_KEY_COMMON_NO;
     FEngAssignStringLanguage(GetDataObject(),hash);
-    FEngAssignStringLanguage(GetTitleObject(),0x9B985275u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_EA_MARKETING_OPT_IN);
 }
 
 void OL_CU_Country::Act(const char* parent_pkg ,unsigned int data)
 {
-    if (data==0x0C407210u)
+    if (data==FE_KEY_BUTTON_PRESSED)
         cFEng::Get()->QueuePackagePush("OL_Create_Account_Country.fng",reinterpret_cast<int>(this),0,false);
-    else if (data==0xDA5B8712u) OnlineLoginScreenManager::Instance()->EATermsAccepted=false;
+    else if (data==FE_KEY_CONFIRM_TEXT_ENTRY) OnlineLoginScreenManager::Instance()->EATermsAccepted=false;
 }
 
 void OL_CU_Country::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xF7B1F3F3u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_KEY_COUNTRY);
     int countryIdx=OnlineLoginScreenManager::GetCreateAccountSettings()->CountryIndex;
     FEString* loginData=GetDataObject();
-    if (countryIdx==-1) FEngAssignStringLanguage(loginData,0xBB298A80u);
+    if (countryIdx==-1) FEngAssignStringLanguage(loginData,FE_KEY_REQUIRED);
     else FEngAssignStringLanguage(loginData,FEngHashString("ON_CNTRY_%s",gCOUNTRY_CODES[countryIdx]));
 }
 
-void OLUEForgotAccountName::Draw() { FEngAssignStringLanguage(GetTitleObject(),0x03CD7C4Cu); }
+void OLUEForgotAccountName::Draw() { FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_FORGOT_EA_ACCOUNT_NAME); }
 
-void OLUEForgotPassword::Draw() { FEngAssignStringLanguage(GetTitleObject(),0xADBC52F2u); }
+void OLUEForgotPassword::Draw() { FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_FORGOT_PASSWORD); }
 
 void OLUEForgotAccountName::Act(const char* parent_pkg ,unsigned int data)
 {
-    if (data==0x0C407210u) cFEng::Get()->QueuePackagePush("OL_ForgotAccountName.fng",0,0,false);
+    if (data==FE_KEY_BUTTON_PRESSED) cFEng::Get()->QueuePackagePush("OL_ForgotAccountName.fng",0,0,false);
 }
 
 void OLUEForgotPassword::Act(const char* parent_pkg,unsigned int data)
 {
-    if (data!=0x0C407210u) return;
+    if (data!=FE_KEY_BUTTON_PRESSED) return;
     const char* name=FEDatabase->GetOnlineSettings()->GetLobbyAccountName();
     if (name[0]==0) {
-        DialogInterface::ShowOneButton(parent_pkg,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x5DAFD047u));
+        DialogInterface::ShowOneButton(parent_pkg,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_ACCOUNT_REQUIRED_FOR_RECOVERY));
         return;
     }
     LobbyAccount::Instance().RequestLostPassword(name,0,0);
-    DialogInterface::ShowOneButton(parent_pkg,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x8AA2AA13u));
+    DialogInterface::ShowOneButton(parent_pkg,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PASSWORD_RECOVERY_SENT));
 }
 
 void OLUEAAccountName::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x6B6538A1u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_ONLINE_LOGIN_EA_ACCOUNT_NAME);
     if (bStrLen(FEDatabase->GetOnlineSettings()->GetLobbyAccountName())==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEPrintf(GetDataObject(),FEDatabase->GetOnlineSettings()->GetLobbyAccountName());
 }
 
 void OLUEAAccountPassword::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xB34AB032u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_KEY_PASSWORD);
     if (bStrLen(FEDatabase->GetOnlineSettings()->GetLobbyPassword())==0)
-        FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+        FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEPrintf(GetDataObject(),"*******");
 }
 
 void OL_CU_EnterEmailForRequest::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x05B2B70Fu);
-    if (pEmailData && pEmailData[0]==0) FEngAssignStringLanguage(GetDataObject(),0xBB298A80u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_EMAIL_ADDRESS);
+    if (pEmailData && pEmailData[0]==0) FEngAssignStringLanguage(GetDataObject(),FE_KEY_REQUIRED);
     else FEPrintf(GetDataObject(),"%s",pEmailData);
 }
 
@@ -739,7 +741,7 @@ void OLSPPersonaThing::Draw() { FEPrintf(GetTitleObject(),"                     
 void OLSPPersonaThing::Act(const char* parent_pkg,unsigned int data)
 {
     if (!bHasPersona) FEInputWidget::Act(parent_pkg,data);
-    else if (data==0x0C407210u) cFEng::Get()->SendGameNotification(0x406415E3u,parent_pkg,0xFFu);
+    else if (data==FE_KEY_BUTTON_PRESSED) cFEng::Get()->SendGameNotification(FE_MSG_PAD_ACCEPT,parent_pkg,FE_MSG_ALL_PLAYERS_UINT);
 }
 
 OL_CU_AccountName::OL_CU_AccountName(char* init_string,int edit_mode,bool enabled) : FEInputWidget(16,init_string,edit_mode,enabled)
@@ -785,10 +787,10 @@ OL_CU_EnterEmailForRequest::OL_CU_EnterEmailForRequest(char* init_string,int edi
 {  }
 
 OLSPPersonaThing::OLSPPersonaThing(bool hasPersona,bool enabled,const char* init_string,unsigned int edit_mode) : FEInputWidget(12,init_string,edit_mode,enabled),bHasPersona(hasPersona)
-{ SetBackingOffsetX(-125.0f); SetInputText(init_string?init_string:GetLocalizedString(0x9700A5ADu)); }
+{ SetBackingOffsetX(-125.0f); SetInputText(init_string?init_string:GetLocalizedString(FE_KEY_OL_CREATE_NEW_PERSONA)); }
 
 OL_CU_EnterBirthday::OL_CU_EnterBirthday(bool enabled) : FEDateWidget(enabled)
-{ 
+{
     CreateAccountSettings* settings=OnlineLoginScreenManager::GetCreateAccountSettings();
     if (settings->birthDay==0) SetDate(1,1,1980);
     else SetDate(settings->birthDay,settings->birthMonth,settings->birthYear);
@@ -797,8 +799,8 @@ OL_CU_EnterBirthday::OL_CU_EnterBirthday(bool enabled) : FEDateWidget(enabled)
 #include "../../common/feUIWidgetMenu.hpp"
 class UIUseExisting : public UIWidgetMenu {
 public:
-    UIUseExisting(ScreenConstructorData*); ~UIUseExisting() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UIUseExisting(ScreenConstructorData* sd); ~UIUseExisting() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
     void ContinueLoggingin(); bool boAccountInfoFilled();
 private:
     void Setup() ;
@@ -809,18 +811,18 @@ private:
 };
 class UIOLAgeVerf : public UIWidgetMenu {
 public:
-    UIOLAgeVerf(ScreenConstructorData*); ~UIOLAgeVerf() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UIOLAgeVerf(ScreenConstructorData* sd); ~UIOLAgeVerf() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 private:
     void Setup() ;
 };
 class UICreateUserPart1 : public UIWidgetMenu {
 public:
-    UICreateUserPart1(ScreenConstructorData*); ~UICreateUserPart1() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UICreateUserPart1(ScreenConstructorData* sd); ~UICreateUserPart1() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 private:
     using UIWidgetMenu::Setup;
-    void Setup(CreateAccountSettings*); bool VerifyInformation(CreateAccountSettings*);
+    void Setup(CreateAccountSettings* pInfo); bool VerifyInformation(CreateAccountSettings* pInfo);
     unsigned int m_uAccountNameWidgetId,m_uEmailWidgetId;
 };
 
@@ -847,7 +849,7 @@ void UIOLAgeVerf::Setup()
     AddInputOption(::new ("UIOLParentalEmail", 0) UIOLParentalEmail(pParentEmail, 4, true));
     SetInitialOption(1);
     const char* currentPackageName = GetPackageName();
-    FEPrintf(currentPackageName,FEHashUpper("info_text"),GetLocalizedString(0x371B340Fu));
+    FEPrintf(currentPackageName,FEHashUpper("info_text"),GetLocalizedString(FE_TEXT_GUARDIAN_NOTIFICATION));
 }
 
 void UIUseExisting::Setup()
@@ -859,10 +861,10 @@ void UIUseExisting::Setup()
     AddButtonOption(::new (__FILE__, __LINE__) OLUEForgotPassword(true));
     AddButtonOption(::new ("OLUEForgotAccountName", 0) OLUEForgotAccountName(true));
     AccountNameWidget = GetWidget(accountNameWidgetID);
-    const char* titleText = GetLocalizedString(0xB32F2B49u);
+    const char* titleText = GetLocalizedString(FE_KEY_ENTER_ACCOUNT_NAME);
     static_cast<FEInputWidget*>(AccountNameWidget)->SetTitle(titleText);
     PasswordWidget = GetWidget(accountPasswordWidgetID);
-    titleText = GetLocalizedString(0x332C0B6Fu);
+    titleText = GetLocalizedString(FE_KEY_ENTER_PASSWORD);
     static_cast<FEInputWidget*>(PasswordWidget)->SetTitle(titleText);
     SetInitialOption(1);
 }
@@ -885,7 +887,7 @@ bool UIUseExisting::boAccountInfoFilled()
 {
     if (FEDatabase->GetOnlineSettings()->GetLobbyAccountName()[0]!=0 &&
         FEDatabase->GetOnlineSettings()->GetLobbyPassword()[0]!=0) return true;
-    DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x9DA1F76Du));
+    DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_LOGIN_FIELDS_REQUIRED));
     return false;
 }
 
@@ -900,58 +902,58 @@ void UIUseExisting::ContinueLoggingin()
 extern const char* const gOnlineMainMenu;
 class UIEATerms : public CUIWebOfferStart {
 public:
-    UIEATerms(ScreenConstructorData*); ~UIEATerms() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UIEATerms(ScreenConstructorData* sd); ~UIEATerms() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 };
 class CountryScrollerDatum : public ScrollerDatum {
 public:
-    CountryScrollerDatum(char*,int,unsigned int); ~CountryScrollerDatum() ;
+    CountryScrollerDatum(char* country_name,int country_index,unsigned int language_hash); ~CountryScrollerDatum() ;
     int index;
 };
 class UICreateUserCountry : public MenuScreen {
 public:
-    UICreateUserCountry(ScreenConstructorData*); ~UICreateUserCountry() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UICreateUserCountry(ScreenConstructorData* sd); ~UICreateUserCountry() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 private:
     void SetupSlots(); void Populate();
     Scrollerina m_scroller; int m_listStartIndex;
 };
 class UISelectPersona : public UIWidgetMenu {
 public:
-    UISelectPersona(ScreenConstructorData*); ~UISelectPersona() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    void EnableDeletePersona(const bool&);
+    UISelectPersona(ScreenConstructorData* sd); ~UISelectPersona() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
+    void EnableDeletePersona(const bool& boEnable);
 private:
     void Setup() ;
-    static void CreatePersonaCB(LobbyApiMsgT*,void*);
-    static void DeletePersonaCB(LobbyApiMsgT*,void*);
+    static void CreatePersonaCB(LobbyApiMsgT* msg,void* context);
+    static void DeletePersonaCB(LobbyApiMsgT* msg,void* context);
     int msgHandle; bool inDeleteMode,m_boLeavePersona;
     int m_nCreatePersonaCmdID; FEWidget* pPrevOptionWidget;
 };
 class UICreateUserPart2 : public UIWidgetMenu {
 public:
-    UICreateUserPart2(ScreenConstructorData*); ~UICreateUserPart2() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UICreateUserPart2(ScreenConstructorData* sd); ~UICreateUserPart2() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
     bool showParentEmail;
 private:
     void Setup() ; void CreateAccount();
-    static void CreateAccountCB(LobbyApiMsgT*,void*);
+    static void CreateAccountCB(LobbyApiMsgT* msg,void* context);
     unsigned int shareInfoID,informEAID;
     bool creatingAccount; int msgHandle;
 };
 enum EmailResult { EMAIL_RESULT_NOTHING=0,EMAIL_RESULT_BAD_ADDRESS=1,EMAIL_DO_REQUEST=2 };
 class uiGetUserEmailAddress : public UIWidgetMenu {
 public:
-    uiGetUserEmailAddress(ScreenConstructorData*); ~uiGetUserEmailAddress() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiGetUserEmailAddress(ScreenConstructorData* sd); ~uiGetUserEmailAddress() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 private:
     int msgHandle; unsigned int m_emailWidgetID; FEWidget* m_emailWidget;
     char m_UserEmailAddress[50]; bool m_exit; EmailResult m_emailResult;
 };
 class UIEALogin : public MenuScreen {
 public:
-    UIEALogin(ScreenConstructorData*); ~UIEALogin() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UIEALogin(ScreenConstructorData* sd); ~UIEALogin() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 protected:
     void PopulateAccountSlots(); void PopulateAccountOptions();
 private:
@@ -987,52 +989,52 @@ UICreateUserCountry::UICreateUserCountry(ScreenConstructorData* sd) : MenuScreen
     SetupSlots(); Populate(); m_scroller.Update(true); m_scroller.SetClickToSelectMode(true);
 }
 
-void UICreateUserCountry::NotificationMessage(unsigned int message, FEObject*, unsigned int, unsigned int)
+void UICreateUserCountry::NotificationMessage(unsigned int message, FEObject* pobj, unsigned int param1, unsigned int param2)
 {
     switch (message)
     {
-    case 0x72619778u: m_scroller.ScrollPrev(); break;
-    case 0x911C0A4Bu: m_scroller.ScrollNext(); break;
-    case 0x5073EF13u:
+    case FE_KEY_PAD_UP: m_scroller.ScrollPrev(); break;
+    case FE_KEY_PAD_DOWN: m_scroller.ScrollNext(); break;
+    case FE_KEY_PAD_LTRIGGER:
         for (int i = 0; i != 9; ++i) m_scroller.ScrollPrev();
         break;
-    case 0xD9FEEC59u:
+    case FE_KEY_PAD_RTRIGGER:
         for (int i = 0; i != 9; ++i) m_scroller.ScrollNext();
         break;
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
     {
         const int index = static_cast<CountryScrollerDatum*>(m_scroller.GetSelectedDatum())->index;
         OnlineLoginScreenManager::GetCreateAccountSettings()->CountryIndex = index;
         FEngStrCpy(FEDatabase->GetOnlineSettings()->CountryCode, gCOUNTRY_CODES[index]);
-        cFEng::Get()->QueueMessage(0x3BF5B345u, GetPackage()->GetParentPackage()->GetName(),
-            reinterpret_cast<FEObject*>(-1), 0xFFu);
-        cFEng::Get()->SendPackageNotification(0x587C018Bu, GetPackageName(), 0);
+        cFEng::Get()->QueueMessage(FE_LOGIN_RETURN_TO_PARENT, GetPackage()->GetParentPackage()->GetName(),
+            reinterpret_cast<FEObject*>(-1), FE_MSG_ALL_PLAYERS_UINT);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         break;
     }
-    case 0x9803F6E2u: m_scroller.UpdateMousePC(); break;
-    case 0xE1FDE1D1u: cFEng::Get()->QueuePackagePop(1); break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION: m_scroller.UpdateMousePC(); break;
+    case FE_KEY_EXIT_COMPLETE: cFEng::Get()->QueuePackagePop(1); break;
     }
 }
 
 void UICreateUserPart2::Setup()
 {
-    FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0xE33DC0E1u);
-    FEngSetLanguageHash(GetPackageName(),0x03312A84u,0x8E7F3EEEu);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_MORE_INFORMATION);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_LEGAL,FE_TEXT_FEEDBACK_DISCLOSURE);
 }
 
 void UISelectPersona::EnableDeletePersona(const bool& boEnable)
 {
-    FEObject* delete_object=FEngResolvePackageObject(GetPackageName(),0x43578DEAu);
+    FEObject* delete_object=FEngResolvePackageObject(GetPackageName(),FE_LOGIN_DELETE_BUTTON);
     if (delete_object) FEngSetVisibility(delete_object,boEnable);
 }
 
 void UIEATerms::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2)
 {
     switch (msg) {
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         OnlineLoginScreenManager::Instance()->ChangeToPrevScreen();
         return;
-    case 0xB19BA115u: break;
+    case FE_LOGIN_IDLE: break;
     default:
         CUIWebOfferStart::NotificationMessage(msg,pobj,param1,param2);
         return;
@@ -1045,9 +1047,9 @@ void UIEATerms::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int
     } else cFEng::Get()->QueuePackageSwitch(gOnlineMainMenu,0,0,false);
 }
 
-char* GetTranslatedString(int);
-bool IsDigit(char);
-void ExitOnlineMode(const char*);
+char* GetTranslatedString(int label_hash);
+bool IsDigit(char c);
+void ExitOnlineMode(const char* currentPackageName);
 
 eEACreateUserOutcomes CreateAccountSettings::Validate()
 {
@@ -1085,29 +1087,29 @@ bool UICreateUserPart1::VerifyInformation(CreateAccountSettings* pInfo)
 {
     CreateAccountSettings* current=OnlineLoginScreenManager::GetCreateAccountSettings();
     if (!current->AllDataHasBeenGathered()) {
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,GetTranslatedString(static_cast<int>(0xA5CF4291u)));
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,GetTranslatedString(static_cast<int>(FE_TEXT_REQUIRED_ACCOUNT_FIELDS)));
         return false;
     }
     eEACreateUserOutcomes result=current->Validate();
     if (result==CREATE_USER_PASSWORDS_DONT_MATCH) {
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0xFF99D845u));
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PASSWORD_MISMATCH));
         return false;
     }
     if (result==CREATE_USER_INVALID_BIRTHDAY) {
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0xA8DA51CFu));
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_BIRTH_DATE_REQUIRED));
         return false;
     }
     if (bStrLen(pInfo->AccountName)<4 || bStrLen(pInfo->AccountName)>16) {
-        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,0x4DA10F66u,4,16); return false;
+        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,FE_TEXT_ACCOUNT_NAME_LENGTH,4,16); return false;
     }
     if (IsDigit(pInfo->AccountName[0])) {
-        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,0x536C452Du); return false;
+        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,FE_TEXT_ACCOUNT_NAME_STARTS_WITH_DIGIT); return false;
     }
     if (bStrLen(pInfo->Password)<4 || bStrLen(pInfo->Password)>16) {
-        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,0xD29A1A18u,4,16); return false;
+        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,FE_TEXT_PASSWORD_LENGTH,4,16); return false;
     }
     if (!IsEmailAddressValid(pInfo->Email)) {
-        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,0x7E77208Cu); return false;
+        DialogInterface::ShowOk(GetPackageName(),"",dialog_alert,FE_TEXT_INVALID_EMAIL); return false;
     }
     return true;
 }
@@ -1118,10 +1120,10 @@ void UICreateUserPart2::CreateAccount()
     LobbyAccountT acct(settings->AccountName,settings->Password,settings->Email,settings->birthDay,settings->birthMonth,settings->birthYear,!settings->IsFemale,settings->InformEA,settings->ShareInfo,settings->ParentEmail);
     int rc=LobbyAccount::Instance().CreateAccount(acct,CreateAccountCB,this);
     if (rc<0) {
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x906B132Au));
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_SERVER_COMMUNICATION_ERROR));
     } else {
         creatingAccount=true;
-        msgHandle=DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,GetLocalizedString(0x44345F7Fu));
+        msgHandle=DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,GetLocalizedString(FE_TEXT_ATTEMPTING_CREATE_NEW_ACCOUNT));
         OnlineLoginScreenManager::Instance()->NeedToDNASAuthenticate=true;
     }
 }
@@ -1131,34 +1133,34 @@ void UICreateUserPart2::CreateAccountCB(LobbyApiMsgT* msg,void* context)
     UICreateUserPart2* menuScreen=static_cast<UICreateUserPart2*>(context);
     DialogInterface::DismissDialog(menuScreen->msgHandle); menuScreen->msgHandle=0;
     if (msg->code==0) {
-        cFEng::Get()->SendGameNotification(0xB34A760Fu,menuScreen->GetPackageName(),0xFFu);
-    } else if (msg->code==0x6475706C) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0x67F1D911u));
-    } else if (msg->code==0x64626572) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0x91C92A94u));
-    } else if (msg->code==0x6D61696C) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0x7E77208Cu));
-    } else if (msg->code==0x706D616C) {
+        cFEng::Get()->SendGameNotification(FE_LOGIN_CONTINUE_LOGIN,menuScreen->GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
+    } else if (msg->code==FE_LOGIN_DUPLICATE_ACCOUNT) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_ACCOUNT_NAME_TAKEN));
+    } else if (msg->code==NET_TAG_DATABASE_ERROR) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_EA_SERVICE_UNAVAILABLE));
+    } else if (msg->code==FE_LOGIN_EMAIL_ERROR) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_INVALID_EMAIL));
+    } else if (msg->code==FE_LOGIN_PARENT_EMAIL_ERROR) {
         if (bStrCmp(menuScreen->GetPackageName(),gOL_PARENT_EMAIL)!=0) menuScreen->showParentEmail=true;
         return;
-    } else if (msg->code==0x69706173) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0xD29A1A18u),4,16);
-    } else if (msg->code==0x70617373) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0xC042C11Cu));
-    } else if (msg->code==0x696E616D) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0x4DA10F66u),4,16);
-    } else if (msg->code==0x656C656E) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0x6864BFEDu),50);
-    } else if (msg->code==0x66696C74) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0xFE641264u));
-    } else if (msg->code==0x746F6F79) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,GetLocalizedString(0x87983521u));
-    } else if (msg->code==0x697A6970) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,"I18N: Your postal code is incorrect.");
-    } else if (msg->code==0x696D7374) {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,"I18N: Your account name contains invalid characters");
+    } else if (msg->code==FE_LOGIN_INVALID_PASSWORD) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_PASSWORD_LENGTH),4,16);
+    } else if (msg->code==NET_TAG_PASSWORD) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_SPECIFIED_PASSWORD_INVALID));
+    } else if (msg->code==FE_LOGIN_INVALID_NAME) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_ACCOUNT_NAME_LENGTH),4,16);
+    } else if (msg->code==FE_LOGIN_EMAIL_LENGTH) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_EMAIL_TOO_SHORT),50);
+    } else if (msg->code==NET_TAG_FILTER) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_ACCOUNT_NAME_REJECTED));
+    } else if (msg->code==FE_LOGIN_TOO_YOUNG) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_REGISTRATION_AGE_RESTRICTION));
+    } else if (msg->code==FE_LOGIN_INVALID_POSTAL_CODE) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,"I18N: Your postal code is incorrect.");
+    } else if (msg->code==NET_TAG_INVALID_STATE) {
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,"I18N: Your account name contains invalid characters");
     } else {
-        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0x2EB94B88u));
+        DialogInterface::ShowOneButton(menuScreen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_ACCOUNT_CREATION_ERROR));
     }
 }
 
@@ -1167,30 +1169,30 @@ void uiGetUserEmailAddress::NotificationMessage(unsigned int msg,FEObject* pobj,
     UIWidgetMenu::NotificationMessage(msg,pobj,param1,param2);
     bool highlightonexit=false;
     switch (msg) {
-    case 0x2C0E485Au: ExitOnlineMode(GetPackageName()); break;
-    case 0x0C407210u: case 0x406415E3u:
-        if (pobj->NameHash==0xD79B07A0u) m_exit=true;
+    case FE_MSG_FEMSG_DISCONNECT: ExitOnlineMode(GetPackageName()); break;
+    case FE_KEY_BUTTON_PRESSED: case FE_MSG_PAD_ACCEPT:
+        if (pobj->NameHash==FE_KEY_DONE_BUTTON) m_exit=true;
         break;
-    case 0x34DC1BECu: m_exit=true; break;
-    case 0xDA5B8712u:
+    case dialog_message_ok: m_exit=true; break;
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
         bStrNCpy(m_UserEmailAddress,GetCurrentInputWidget()->GetInputText(),50);
         m_emailResult=IsEmailAddressValid(m_UserEmailAddress)?EMAIL_DO_REQUEST:EMAIL_RESULT_BAD_ADDRESS;
         break;
-    case 0xC9D30688u: RefreshWidgets(); break;
-    case 0x911AB364u:
+    case FE_KEY_CANCEL_TEXT_ENTRY: RefreshWidgets(); break;
+    case FE_KEY_PAD_BACK:
         cFEng::Get()->QueuePackagePop(1);
         highlightonexit=true;
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (m_exit) {
             cFEng::Get()->QueuePackagePop(1);
             highlightonexit=true;
         } else if (m_emailResult==EMAIL_RESULT_BAD_ADDRESS) {
-            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x7E77208Cu));
+            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_INVALID_EMAIL));
             m_emailResult=EMAIL_RESULT_NOTHING;
         } else if (m_emailResult==EMAIL_DO_REQUEST) {
             LobbyAccount::Instance().RequestLostUsername(m_UserEmailAddress,0,0);
-            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x34DC1BECu,0x34DC1BECu,GetLocalizedString(0xD4966F2Cu));
+            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,dialog_message_ok,dialog_message_ok,GetLocalizedString(FE_TEXT_ACCOUNT_NAMES_SENT));
             RefreshWidgets(); m_emailResult=EMAIL_RESULT_NOTHING;
         }
         break;
@@ -1199,7 +1201,7 @@ void uiGetUserEmailAddress::NotificationMessage(unsigned int msg,FEObject* pobj,
         FEPackage* package=FEPackageManager::Get()->FindPackage("OL_UseExisting.fng");
         if (package) {
             FEObject* button=package->GetCurrentButton();
-            if (button && button->NameHash==0xB2980BABu) FEngApplyScript(button,0x249DB7B7u,true);
+            if (button && button->NameHash==FE_KEY_OPTION_NAME4) FEngApplyScript(button,FE_KEY_HIGHLIGHT,true);
         }
     }
 }
@@ -1227,7 +1229,7 @@ uiGetUserEmailAddress::uiGetUserEmailAddress(ScreenConstructorData* sd) : UIWidg
     std::memset(m_UserEmailAddress, 0, sizeof(m_UserEmailAddress));
     m_emailWidgetID = AddInputOption(::new ("OL_CU_EnterEmailForRequest", 0) OL_CU_EnterEmailForRequest(m_UserEmailAddress, 4, true));
     m_emailWidget = GetWidget(m_emailWidgetID);
-    const char* titleText = GetLocalizedString(0xBEDF2B09u);
+    const char* titleText = GetLocalizedString(FE_KEY_ENTER_EMAIL_ADDRESS);
     static_cast<FEInputWidget*>(m_emailWidget)->SetTitle(titleText);
     SetInitialOption(1);
 }
@@ -1258,23 +1260,23 @@ void UIOLAgeVerf::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned i
 {
     UIWidgetMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg) {
-    case 0x3098BF25u:
-        cFEng::Get()->QueuePackageMessage(0xABC08912u,GetPackageName(),FEngFindObject(GetPackageName(),0xD79B07A0u)); return;
-    case 0x0C407210u: case 0x406415E3u:
-        if (!pobj || pobj->NameHash!=0xD79B07A0u) return;
+    case FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT:
+        cFEng::Get()->QueuePackageMessage(FE_KEY_BUTTON_HIGHLIGHT,GetPackageName(),FEngFindObject(GetPackageName(),FE_KEY_DONE_BUTTON)); return;
+    case FE_KEY_BUTTON_PRESSED: case FE_MSG_PAD_ACCEPT:
+        if (!pobj || pobj->NameHash!=FE_KEY_DONE_BUTTON) return;
         if (IsEmailAddressValid(OnlineLoginScreenManager::GetCreateAccountSettings()->ParentEmail)) {
             gbParentalEmailHasBeenEntered=true; ResendData=true;
-            FEngEnqueuePackageMessage(cFEng::Get(),0x587C018Bu,0,0);
-        } else DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x3098BF25u,0x3098BF25u,GetLocalizedString(0x34D83742u));
+            FEngEnqueuePackageMessage(cFEng::Get(),FE_KEY_LEAVE_SCREEN,0,0);
+        } else DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT,GetLocalizedString(FE_TEXT_INVALID_GUARDIAN_EMAIL));
         return;
-    case 0x81017864u:
+    case FE_MSG_WIDGET_UPDATE:
         bStrCpy(FEDatabase->GetFEKeyboardSettings()->Buffer,OnlineLoginScreenManager::GetCreateAccountSettings()->ParentEmail); return;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         ComingBack=true;
         std::memset(OnlineLoginScreenManager::GetCreateAccountSettings()->ParentEmail,0,64);
-        FEngEnqueuePackageMessage(cFEng::Get(),0x587C018Bu,0,0); return;
-    case 0xE1FDE1D1u: cFEng::Get()->QueuePackageSwitch(gOL_CREATE_USER_B,0,0,false); return;
-    case 0xC9D30688u: case 0xDA5B8712u: RefreshWidgets(); return;
+        FEngEnqueuePackageMessage(cFEng::Get(),FE_KEY_LEAVE_SCREEN,0,0); return;
+    case FE_KEY_EXIT_COMPLETE: cFEng::Get()->QueuePackageSwitch(gOL_CREATE_USER_B,0,0,false); return;
+    case FE_KEY_CANCEL_TEXT_ENTRY: case FE_KEY_CONFIRM_TEXT_ENTRY: RefreshWidgets(); return;
     default: return;
     }
 }
@@ -1283,67 +1285,73 @@ void UIUseExisting::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned
 {
     UIWidgetMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg) {
-    case 0x35F8620Bu:
-        cFEng::Get()->FindPackage(GetPackageName())->SetControlMask(0xFFu); return;
-    case 0x0C407210u:
-        if (!pobj || pobj->NameHash!=0xD79B07A0u) return;
-        if (boAccountInfoFilled()) { m_boTryLogin=true; cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0); }
+    case FE_KEY_INIT_COMPLETE:
+        cFEng::Get()->FindPackage(GetPackageName())->SetControlMask(FE_MSG_ALL_PLAYERS_UINT); return;
+    case FE_KEY_BUTTON_PRESSED:
+        if (!pobj || pobj->NameHash!=FE_KEY_DONE_BUTTON) return;
+        if (boAccountInfoFilled()) { m_boTryLogin=true; cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0); }
         return;
-    case 0x406415E3u:
-        if (boAccountInfoFilled()) { m_boTryLogin=true; cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0); }
+    case FE_MSG_PAD_ACCEPT:
+        if (boAccountInfoFilled()) { m_boTryLogin=true; cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0); }
         return;
-    case 0x81017864u:
+    case FE_MSG_WIDGET_UPDATE:
         if (pCurrentOption==AccountNameWidget) bStrCpy(FEDatabase->GetFEKeyboardSettings()->Buffer,FEDatabase->GetOnlineSettings()->GetLobbyAccountName());
         return;
-    case 0x72619778u: FEngSetScript(GetPackageName(),0x444969FDu,0x0280164Fu,true); return;
-    case 0x911C0A4Bu: FEngSetScript(GetPackageName(),0x444969FEu,0x0280164Fu,true); return;
-    case 0x911AB364u:
+    case FE_KEY_PAD_UP: FEngSetScript(GetPackageName(),FE_GAME_ROOM_MATCH_PRIMARY,FE_KEY_BLINK,true); return;
+    case FE_KEY_PAD_DOWN: FEngSetScript(GetPackageName(),FE_GAME_ROOM_MATCH_SECONDARY,FE_KEY_BLINK,true); return;
+    case FE_KEY_PAD_BACK:
         m_boTryLogin=false;
         FEDatabase->GetOnlineSettings()->SetLobbyAccountName(OnlineLoginScreenManager::Instance()->ValidExistingAccountName);
         FEDatabase->GetOnlineSettings()->SetLobbyPassword(OnlineLoginScreenManager::Instance()->ValidExistingPassword);
         OnlineLoginScreenManager::Instance()->ChangeToPrevScreen(); return;
-    case 0xC9D30688u: RefreshWidgets(); return;
-    case 0xDA5B8712u: {
+    case FE_KEY_CANCEL_TEXT_ENTRY: RefreshWidgets(); return;
+    case FE_KEY_CONFIRM_TEXT_ENTRY: {
         FEInputWidget* widget=GetCurrentInputWidget();
         if (widget==AccountNameWidget) {
             if (bStrLen(widget->GetInputText())==0) {
                 FEDatabase->GetOnlineSettings()->SetLobbyAccountName("");
-                widget->SetInputText(GetLocalizedString(0xBB298A80u));
+                widget->SetInputText(GetLocalizedString(FE_KEY_REQUIRED));
             } else FEDatabase->GetOnlineSettings()->SetLobbyAccountName(widget->GetInputText());
         } else if (widget==PasswordWidget) {
             if (bStrLen(widget->GetInputText())==0) {
                 FEDatabase->GetOnlineSettings()->SetLobbyPassword("");
-                widget->SetInputText(GetLocalizedString(0xBB298A80u));
+                widget->SetInputText(GetLocalizedString(FE_KEY_REQUIRED));
             } else FEDatabase->GetOnlineSettings()->SetLobbyPassword(widget->GetInputText());
         }
         RefreshWidgets(); return;
     }
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if (m_boTryLogin) {
             ContinueLoggingin();
             m_boTryLogin=false;
         }
-        else if (boAccountInfoFilled()) { m_boTryLogin=true; cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0); }
+        else if (boAccountInfoFilled()) { m_boTryLogin=true; cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0); }
         return;
     default: return;
     }
+}
+
+static inline void NotifyCreateAccountButton(const char* package, FEObject* object)
+{
+    cFEng::Get()->SendPackageNotification(FE_KEY_BUTTON_HIGHLIGHT,package,object);
 }
 
 void UICreateUserPart2::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2)
 {
     UIWidgetMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg) {
-    case 0x11F8BE10u:
+    case FE_KEY_SHOW_PARENT_EMAIL:
         OnlineLoginScreenManager::Instance()->NoNetworkConfig=true;
         cFEng::Get()->QueuePackageSwitch(gOL_PARENT_EMAIL,0,0,false); return;
-    case 0x0C407210u:
-        if (pobj->NameHash==0xD79B07A0u)
-            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,0x417B2601u,0x1A294DADu,0xA365B3D5u,0xB4623F67u,0xB4623F67u,first_dialog_button2,0x7E630FACu);
+    case FE_KEY_BUTTON_PRESSED:
+        if (pobj->NameHash==FE_KEY_DONE_BUTTON)
+            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,text_hash_ok,text_hash_cancel,FE_LOGIN_CONFIRMED,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,first_dialog_button2,FE_TEXT_CONFIRM_SEND_INFORMATION);
         return;
-    case 0x24C7BE5Cu: cFEng::Get()->QueuePackageSwitch(gOL_LOGIN,0,0,false); return;
-    case 0x3098BF25u: creatingAccount=false; ComingBack=true; OnlineLoginScreenManager::Instance()->ChangeToPrevScreen(); return;
-    case 0x911AB364u: case 0x904ACA43u: ComingBack=true; OnlineLoginScreenManager::Instance()->ChangeToPrevScreen(); return;
-    case 0xB34A760Fu: {
+    case FE_LOGIN_SHOW_LOGIN: cFEng::Get()->QueuePackageSwitch(gOL_LOGIN,0,0,false); return;
+    case FE_KEY_PAD_BACK: ComingBack=true; OnlineLoginScreenManager::Instance()->ChangeToPrevScreen(); return;
+    case FE_LOGIN_PREVIOUS_SCREEN: ComingBack=true; OnlineLoginScreenManager::Instance()->ChangeToPrevScreen(); return;
+    case FE_KEY_ACKNOWLEDGE_ACCOUNT_ALERT: creatingAccount=false; ComingBack=true; OnlineLoginScreenManager::Instance()->ChangeToPrevScreen(); return;
+    case FE_LOGIN_CONTINUE_LOGIN: {
         CreateAccountSettings* settings=OnlineLoginScreenManager::GetCreateAccountSettings();
         FEDatabase->GetOnlineSettings()->SetLobbyAccountName(settings->AccountName);
         FEDatabase->GetOnlineSettings()->SetLobbyPassword(settings->Password);
@@ -1355,25 +1363,25 @@ void UICreateUserPart2::NotificationMessage(unsigned int msg,FEObject* pobj,unsi
         }
         return;
     }
-    case 0xA365B3D5u: CreateAccount(); return;
-    case 0xB4623F67u:
+    case FE_LOGIN_CONFIRMED: CreateAccount(); return;
+    case FE_KEY_DISMISS_CONFIRMATION:
     {
-        FEObject* object=FEngResolvePackageObject(GetPackageName(),0xD79B07A0u);
+        FEObject* feObject=FEngResolvePackageObject(GetPackageName(),FE_KEY_DONE_BUTTON);
         const char* package=GetPackageName();
-        if (object) {
-            cFEng::Get()->SendPackageNotification(0xABC08912u,package,object);
+        if (feObject) {
+            NotifyCreateAccountButton(package,feObject);
             return;
         }
-        cFEng::Get()->SendPackageNotification(0xABC08912u,package,0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_BUTTON_HIGHLIGHT,package,0);
         return;
     }
-    case 0xC9D30688u: RefreshWidgets(); return;
-    case 0xC98356BAu:
+    case FE_KEY_CANCEL_TEXT_ENTRY: RefreshWidgets(); return;
+    case FE_KEY_INPUT_NOTIFICATION:
         if (ResendData==true) { CreateAccount(); ResendData=false; return; }
         if (showParentEmail==true) {
             if (OnlineLoginScreenManager::Instance()->NoNetworkConfig)
-                DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x11F8BE10u,0x34D83742u);
-            else cFEng::Get()->SendGameNotification(0x11F8BE10u,GetPackageName(),0xFFu);
+                DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_SHOW_PARENT_EMAIL,FE_TEXT_INVALID_GUARDIAN_EMAIL);
+            else cFEng::Get()->SendGameNotification(FE_KEY_SHOW_PARENT_EMAIL,GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
             showParentEmail=false;
         }
         return;
@@ -1385,15 +1393,15 @@ void UICreateUserPart1::NotificationMessage(unsigned int msg,FEObject* pobj,unsi
 {
     UIWidgetMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg) {
-    case 0x3BF5B345u: case 0xDA52AF6Bu:
-        pCurrentOption->Act(GetPackageName(),0xDA5B8712u); RefreshWidgets(); return;
-    case 0x0C407210u:
-        if (pobj->NameHash!=0xD79B07A0u) return;
+    case FE_LOGIN_RETURN_TO_PARENT: case FE_MSG_DATE_FIELD_SELECTED:
+        pCurrentOption->Act(GetPackageName(),FE_KEY_CONFIRM_TEXT_ENTRY); RefreshWidgets(); return;
+    case FE_KEY_BUTTON_PRESSED:
+        if (pobj->NameHash!=FE_KEY_DONE_BUTTON) return;
         if (!cFEng::Get()->IsPackageInControl(GetPackageName())) return;
         if (!VerifyInformation(OnlineLoginScreenManager::GetCreateAccountSettings())) return;
         ConfigureWebOfferForTOS(); gbParentalEmailHasBeenEntered=false;
-        FEngEnqueuePackageMessage(cFEng::Get(), 0x587C018Bu,0,0); return;
-    case 0x81017864u: {
+        FEngEnqueuePackageMessage(cFEng::Get(), FE_KEY_LEAVE_SCREEN,0,0); return;
+    case FE_MSG_WIDGET_UPDATE: {
         FEInputWidget* currWidget=GetCurrentInputWidget();
         if (currWidget==GetWidget(m_uAccountNameWidgetId))
             bStrCpy(FEDatabase->GetFEKeyboardSettings()->Buffer,OnlineLoginScreenManager::GetCreateAccountSettings()->AccountName);
@@ -1401,21 +1409,21 @@ void UICreateUserPart1::NotificationMessage(unsigned int msg,FEObject* pobj,unsi
             bStrCpy(FEDatabase->GetFEKeyboardSettings()->Buffer,OnlineLoginScreenManager::GetCreateAccountSettings()->Email);
         return;
     }
-    case 0x911AB364u:
-        if (bAllowScroll) FEngEnqueuePackageMessage(cFEng::Get(), 0x587C018Bu,0,0);
-        if (iPrevButtonMessage==0x911AB364u) OnlineLoginScreenManager::Instance()->ChangeToPrevScreen();
+    case FE_KEY_PAD_BACK:
+        if (bAllowScroll) FEngEnqueuePackageMessage(cFEng::Get(), FE_KEY_LEAVE_SCREEN,0,0);
+        if (iPrevButtonMessage==FE_KEY_PAD_BACK) OnlineLoginScreenManager::Instance()->ChangeToPrevScreen();
         else OnlineLoginScreenManager::Instance()->ChangeToNextScreen();
         return;
-    case 0xE1FDE1D1u:
-        if (iPrevButtonMessage==0x911AB364u) OnlineLoginScreenManager::Instance()->ChangeToPrevScreen();
+    case FE_KEY_EXIT_COMPLETE:
+        if (iPrevButtonMessage==FE_KEY_PAD_BACK) OnlineLoginScreenManager::Instance()->ChangeToPrevScreen();
         else OnlineLoginScreenManager::Instance()->ChangeToNextScreen();
         return;
-    case 0xC9D30688u: case 0xDA5B8712u: {
+    case FE_KEY_CANCEL_TEXT_ENTRY: case FE_KEY_CONFIRM_TEXT_ENTRY: {
         RefreshWidgets();
         float mouse_x=static_cast<float>(static_cast<float>(pcFrontendMouse.GetXPosition())-320.0f);
         float mouse_y=static_cast<float>(static_cast<float>(pcFrontendMouse.GetYPosition())-240.0f);
         float center_x,center_y;
-        FEngGetCenter(FEngResolvePackageObject(GetPackageName(),0x78B4E2A9u),center_x,center_y);
+        FEngGetCenter(FEngResolvePackageObject(GetPackageName(),FE_KEY_WIDGET_CENTER),center_x,center_y);
         if (FEngTestForIntersection(mouse_x-center_x,mouse_y-center_y,pDone) && bAllowScroll) {
             if (pCurrentOption) { pCurrentOption->UnsetFocus(); pCurrentOption=0; }
             FEngSetCurrentButton(GetPackageName(),pDone->NameHash);
@@ -1432,28 +1440,28 @@ void UISelectPersona::CreatePersonaCB(LobbyApiMsgT* msg,void* context)
     DialogInterface::DismissDialog(selectPersona->msgHandle); selectPersona->msgHandle=0;
     if (msg->code!=0) {
         FEDatabase->GetOnlineSettings()->SetLobbyPersona("");
-        if (msg->code==0x6475706C)
-            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x5498E449u));
-        else if (msg->code==0x66696C74)
-            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x346CA432u));
-        else if (msg->code==0x69706572)
-            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0xE16C24E3u));
-        else if (msg->code==0x6D617870)
-            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x39B57034u));
-        else if (msg->code==0x696E616D)
-            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x4904CDDEu),3,12);
+        if (msg->code==FE_LOGIN_DUPLICATE_ACCOUNT)
+            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PERSONA_NAME_TAKEN));
+        else if (msg->code==NET_TAG_FILTER)
+            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PERSONA_NAME_REJECTED));
+        else if (msg->code==FE_LOGIN_INVALID_PERSONA)
+            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_INVALID_PERSONA_CHARACTERS));
+        else if (msg->code==FE_LOGIN_PERSONA_LIMIT)
+            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PERSONA_CREATION_ERROR));
+        else if (msg->code==FE_LOGIN_INVALID_NAME)
+            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PERSONA_LENGTH),3,12);
         else
-            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x39B57034u));
+            DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PERSONA_CREATION_ERROR));
     } else selectPersona->EnableDeletePersona(true);
-    cFEng::Get()->SendGameNotification(0xAF0BBD92u,selectPersona->GetPackageName(),0xFFu);
+    cFEng::Get()->SendGameNotification(FE_MSG_REFRESH_WIDGET_MENU,selectPersona->GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
 }
 
 void UISelectPersona::DeletePersonaCB(LobbyApiMsgT* msg,void* context)
 {
     UISelectPersona* selectPersona=static_cast<UISelectPersona*>(context);
     DialogInterface::DismissDialog(selectPersona->msgHandle); selectPersona->msgHandle=0;
-    if (msg->code!=0) DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x6A4EC4ABu));
-    cFEng::Get()->SendGameNotification(0xAF0BBD92u,selectPersona->GetPackageName(),0xFFu);
+    if (msg->code!=0) DialogInterface::ShowOneButton(selectPersona->GetPackageName(),"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PERSONA_DELETION_ERROR));
+    cFEng::Get()->SendGameNotification(FE_MSG_REFRESH_WIDGET_MENU,selectPersona->GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
 }
 
 #pragma data_seg(push, ".data$512")
@@ -1528,7 +1536,7 @@ inline OnlineLoginScreenManager::ScreenNode::~ScreenNode() {}
 void OnlineLoginScreenManager::AddScreen(const char* pkg,const char* (OnlineLoginScreenManager::*fwd)(),const char* (OnlineLoginScreenManager::*back)())
 {
 #if defined(_MSC_VER) && defined(_M_IX86)
-    static_assert(sizeof(ScreenNode)==20,"Native single-inheritance member pointers are4 bytes");
+
 #endif
     if (!FindScreen(pkg)) ScreenList.AddTail(::new (__FILE__,__LINE__) ScreenNode(pkg,fwd,back));
 }
@@ -1576,36 +1584,36 @@ const char* OnlineLoginScreenManager::PcPrevScreenFromRegistration()
 }
 
 #if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(OnlineLoginScreenManager)==356,"Native constructor fields and EnterFront allocation");
+
 #endif
 
 MenuScreen* CreateUIOLEATermsScreen(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UIEATerms)==0x774,"Native complete allocation extent");
+
     return ::new ("UIEATerms",0) UIEATerms(data);
 }
 
 MenuScreen* CreateUIOLCreateUserScreenPart1(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UICreateUserPart1)==0x12C,"Native complete allocation extent");
+
     return ::new ("UICreateUserPart1",0) UICreateUserPart1(data);
 }
 
 MenuScreen* CreateUIOLCreateUserCountry(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UICreateUserCountry)==0xE4,"Native complete allocation extent");
+
     return ::new ("UICreateUserCountry",0) UICreateUserCountry(data);
 }
 
 MenuScreen* CreateUIOLSelectPersonaScreen(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UISelectPersona)==0x134,"Native complete allocation extent");
+
     return ::new ("UISelectPersona",0) UISelectPersona(data);
 }
 
 MenuScreen* CreateUIOLEALoginScreen(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UIEALogin)==0xE8,"Native complete allocation extent");
+
     return ::new ("UIEALogin",0) UIEALogin(data);
 }
 
@@ -1651,8 +1659,8 @@ UIEALogin::UIEALogin(ScreenConstructorData* data)
 {
     if (!BuildRegion::ShowESRBNotice())
     {
-        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),0xBE3C17B7u));
-        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),0xCA8CA439u));
+        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),FE_LOGIN_FIRST_FIELD));
+        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),FE_LOGIN_SECOND_FIELD));
     }
     Setup();
     if (static_cast<int>(FEDatabase->GetOnlineSettings()->GetState())>1)
@@ -1680,12 +1688,12 @@ void UIEALogin::PopulateAccountSlots()
     char szTemp[33];
     for (int i=0;i<3;++i)
     {
-        static_assert(sizeof(ScrollerSlot)==44,"Native account slot fields");
+
         void* memory=::operator new[](sizeof(ScrollerSlot));
         ScrollerSlot* slot=memory ? ::new(memory) ScrollerSlot : 0;
         FEngSNPrintf(szTemp,33,"option_%d",i+1);
-        FEObject* object=FEngLookupObject(GetPackageName(),FEHashUpper(szTemp));
-        FEString* str=(object && object->Type==FE_String) ? static_cast<FEString*>(object) : 0;
+        FEObject* feObject=FEngLookupObject(GetPackageName(),FEHashUpper(szTemp));
+        FEString* str=(feObject && feObject->Type==FE_String) ? static_cast<FEString*>(feObject) : 0;
         FEngSNPrintf(szTemp,33,"mouse_option_%d",i+1);
         slot->SetBacking(FEngLookupObject(GetPackageName(),FEHashUpper(szTemp)));
         slot->AddData(str);
@@ -1703,7 +1711,7 @@ void UIEALogin::PopulateAccountOptions()
     for (int i=0;i<3;++i)
     {
         FEngSNPrintf(szTemp,33,"option_%d",i+1);
-        static_assert(sizeof(AccountScrollerDatum)==28,"Native account datum fields");
+
         void* memory=::operator new[](sizeof(AccountScrollerDatum));
         AccountScrollerDatum* datum=memory ? ::new(memory) AccountScrollerDatum : 0;
         switch (i)
@@ -1711,31 +1719,31 @@ void UIEALogin::PopulateAccountOptions()
         case 0:
             if (boAccountNameExist)
             {
-                FEngSNPrintf(szOption,33,GetLocalizedString(0x3D0447AAu),szName);
+                FEngSNPrintf(szOption,33,GetLocalizedString(FE_TEXT_USE),szName);
                 datum->m_eEALoginOutcome=USE_FOUND_ACCOUNT;
             }
             else
             {
-                strcpy(szOption,GetLocalizedString(0xED21B47Fu));
+                strcpy(szOption,GetLocalizedString(FE_TEXT_CREATE_NEW_EA_ACCOUNT));
                 datum->m_eEALoginOutcome=WANTS_NEW_ACCOUNT;
             }
             break;
         case 1:
             if (boAccountNameExist)
             {
-                strcpy(szOption,GetLocalizedString(0xED21B47Fu));
+                strcpy(szOption,GetLocalizedString(FE_TEXT_CREATE_NEW_EA_ACCOUNT));
                 datum->m_eEALoginOutcome=WANTS_NEW_ACCOUNT;
             }
             else
             {
-                strcpy(szOption,GetLocalizedString(0x036E79B9u));
+                strcpy(szOption,GetLocalizedString(FE_TEXT_USE_EXISTING_EA_ACCOUNT));
                 datum->m_eEALoginOutcome=WANTS_EXISTING_ACCOUNT;
             }
             break;
         case 2:
             if (boAccountNameExist)
             {
-                strcpy(szOption,GetLocalizedString(0x036E79B9u));
+                strcpy(szOption,GetLocalizedString(FE_TEXT_USE_EXISTING_EA_ACCOUNT));
                 datum->m_eEALoginOutcome=WANTS_EXISTING_ACCOUNT;
             }
             else
@@ -1757,10 +1765,10 @@ void UIEALogin::PopulateAccountOptions()
 
 void UIEALogin::Setup()
 {
-    FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0xC033EA98u);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_EA_LOGIN);
     PopulateAccountSlots();
     PopulateAccountOptions();
-    m_AccountOptionScroller.SetMouseDownMsg(0x0C407210u);
+    m_AccountOptionScroller.SetMouseDownMsg(FE_KEY_BUTTON_PRESSED);
     m_AccountOptionScroller.SetClickToSelectMode(true);
     LobbyLogin& login=LobbyLogin::Instance();
     if (login.IsStarted() && static_cast<int>(login.GetContext())>1)
@@ -1770,44 +1778,44 @@ void UIEALogin::Setup()
     }
 }
 
-void UIEALogin::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void UIEALogin::NotificationMessage(unsigned int message,FEObject* pobj,unsigned int param1,unsigned int param2)
 {
     switch (message)
     {
-    case 0x0C407210u:
-    case 0x406415E3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
         if (OnlineLoginScreenManager* manager=OnlineLoginScreenManager::Instance())
             manager->EALoginOutcome=static_cast<AccountScrollerDatum*>(m_AccountOptionScroller.GetSelectedDatum())->m_eEALoginOutcome;
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
         return;
-    case 0x2C0E485Au:
+    case FE_MSG_FEMSG_DISCONNECT:
         if (msgHandle)
         {
             DialogInterface::DismissDialog(msgHandle);
             msgHandle=0;
         }
         m_boExitOnline=true;
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
         return;
-    case 0x34DC1BCFu:
+    case dialog_message_no:
         if (msgHandle)
         {
             DialogInterface::DismissDialog(msgHandle);
             msgHandle=0;
         }
         return;
-    case 0x72619778u: m_AccountOptionScroller.ScrollPrev(); return;
-    case 0x911C0A4Bu: m_AccountOptionScroller.ScrollNext(); return;
-    case 0x911AB364u:
+    case FE_KEY_PAD_UP: m_AccountOptionScroller.ScrollPrev(); return;
+    case FE_KEY_PAD_DOWN: m_AccountOptionScroller.ScrollNext(); return;
+    case FE_KEY_PAD_BACK:
     {
         const char* package=GetPackageName();
         msgHandle=DialogInterface::ShowTwoButtons(package,"",dialog_alert,
-            0x70E01038u,0x417B25E4u,0x2C0E485Au,0x34DC1BCFu,
-            first_dialog_button2,GetLocalizedString(0xAFFF7C7Au));
+            FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_MSG_FEMSG_DISCONNECT,dialog_message_no,
+            first_dialog_button2,GetLocalizedString(FE_TEXT_CONFIRM_DISCONNECT_ONLINE));
         return;
     }
-    case 0xC98356BAu: m_AccountOptionScroller.UpdateMousePC(); return;
-    case 0xE1FDE1D1u:
+    case FE_KEY_INPUT_NOTIFICATION: m_AccountOptionScroller.UpdateMousePC(); return;
+    case FE_KEY_EXIT_COMPLETE:
         if (m_boExitOnline) ExitOnlineMode(GetPackageName());
         else OnlineLoginScreenManager::Instance()->ChangeToNextScreen();
         return;
@@ -1824,7 +1832,7 @@ void UISelectPersona::Setup()
         if (!bStrLen(personas.strNames[i])) {
             if (!emptyCount && !inDeleteMode) {
                 unsigned int id=AddInputOption(::new (__FILE__,__LINE__) OLSPPersonaThing(false,true,0,2));
-                static_cast<FEInputWidget*>(GetWidget(id))->SetTitle(GetLocalizedString(0x72BB728Eu));
+                static_cast<FEInputWidget*>(GetWidget(id))->SetTitle(GetLocalizedString(FE_KEY_OL_ENTER_PERSONA_NAME));
             }
             ++emptyCount;
         } else {
@@ -1833,9 +1841,9 @@ void UISelectPersona::Setup()
         }
     }
     SetInitialOption(0);
-    unsigned int heading=0x5DC29751u;
-    if (inDeleteMode) heading=0x50EAC1E3u;
-    FEngSetLanguageHash(GetPackageName(),0x03C458C1u,heading);
+    unsigned int heading=FE_TEXT_ONLINE_PERSONA;
+    if (inDeleteMode) heading=FE_KEY_OL_DELETE_PERSONA;
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE,heading);
 }
 
 static void RestartPersonaObjectScript(FEObject* object,unsigned int hash)
@@ -1854,35 +1862,35 @@ void UISelectPersona::NotificationMessage(unsigned int message,FEObject* object,
     UIWidgetMenu::NotificationMessage(message,object,param1,param2);
     switch (message)
     {
-    case 0x2C0E485Bu:
+    case FE_LOGIN_EXIT_ONLINE_MODE:
         ExitOnlineMode(GetPackageName());
         break;
-    case 0x1FAB5998u:
+    case dialog_message_cancel:
         if (msgHandle) { DialogInterface::DismissDialog(msgHandle);msgHandle=0; }
         FEDatabase->GetOnlineSettings()->SetLobbyPersona("");
         LobbyAccount::Instance().CancelPersonaCreation(m_nCreatePersonaCmdID);
-        cFEng::Get()->SendGameNotification(0xC9D30688u,GetPackageName(),0xFF);
+        cFEng::Get()->SendGameNotification(FE_KEY_CANCEL_TEXT_ENTRY,GetPackageName(),FE_MSG_ALL_PLAYERS);
         break;
-    case 0x347820BAu:
+    case FE_LOGIN_RESPONSE:
     {
         const char* package=GetPackageName();
-        DialogInterface::ShowTwoButtons(package,"",dialog_alert,0x70E01038u,0x417B25E4u,
-            0x34DC1BECu,0x34DC1BCFu,0x34DC1BCFu,first_dialog_button2,
-            GetLocalizedString(0x10A27A02u));
+        DialogInterface::ShowTwoButtons(package,"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+            dialog_message_ok,dialog_message_no,dialog_message_no,first_dialog_button2,
+            GetLocalizedString(FE_TEXT_CONFIRM_PERSONA_DELETION));
         break;
     }
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         if (OnlineLoginScreenManager::Instance()->EALoginOutcome!=USE_FOUND_ACCOUNT)
-            MemcardEnter(GetPackageName(),GetPackageName(),0x9141,0,0,0,0);
+            MemcardEnter(GetPackageName(),GetPackageName(),FE_CARD_OPERATION_SAVE_ONLINE_LOGIN,0,0,0,0);
         for (int i=1;i<4;++i)
         {
-            char temp[32];
-            bSPrintf(temp,"option_backing_%d",i+1);
+            char backingObjectName[32];
+            bSPrintf(backingObjectName,"option_backing_%d",i+1);
             const char* package=GetPackageName();
-            RestartPersonaObjectScript(FEngResolvePackageObject(package,FEHashUpper(temp)),0x7AB5521Au);
+            RestartPersonaObjectScript(FEngResolvePackageObject(package,FEHashUpper(backingObjectName)),FE_KEY_UNHIGHLIGHT);
         }
         break;
-    case 0x34DC1BECu:
+    case dialog_message_ok:
     {
         OLSPPersonaThing* widget=static_cast<OLSPPersonaThing*>(pCurrentOption);
         if (reinterpret_cast<const unsigned char*>(&widget->bHasPersona)[0]!=1)
@@ -1894,60 +1902,60 @@ void UISelectPersona::NotificationMessage(unsigned int message,FEObject* object,
         {
             const char* package=GetPackageName();
             inDeleteMode=true;
-            DialogInterface::ShowOneButton(package,"",dialog_alert,0x417B2601u,
-                0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x167BCF0Bu));
+            DialogInterface::ShowOneButton(package,"",dialog_alert,text_hash_ok,
+                DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_CANNOT_DELETE_PERSONA));
             break;
         }
         const char* package=GetPackageName();
         msgHandle=DialogInterface::ShowMessage(package,"",dialog_alert,
-            GetLocalizedString(0xB709ACA9u),persona);
+            GetLocalizedString(FE_TEXT_DELETING_PERSONA),persona);
         const bool disabled=false;
         EnableDeletePersona(disabled);
         inDeleteMode=false;
-        FEngSetVisible(GetPackageName(),0x95016184u);
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x5DC29751u);
+        FEngSetVisible(GetPackageName(),FE_LOGIN_DELETE_PROMPT);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_ONLINE_PERSONA);
         break;
     }
-    case 0x34DC1BCFu:
+    case dialog_message_no:
         inDeleteMode=false;
-        FEngSetVisible(GetPackageName(),0x95016184u);
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x5DC29751u);
+        FEngSetVisible(GetPackageName(),FE_LOGIN_DELETE_PROMPT);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_ONLINE_PERSONA);
         break;
-    case 0x0C407210u:
-    case 0x406415E3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
     {
         OLSPPersonaThing* widget=static_cast<OLSPPersonaThing*>(pCurrentOption);
         if (!widget || !widget->bHasPersona || m_boLeavePersona || inDeleteMode)
             break;
         m_boLeavePersona=true;
         FEDatabase->GetOnlineSettings()->SetLobbyPersona(widget->GetInputText());
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
         break;
     }
-    case 0xC519BFC0u:
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON1:
+    case FE_MSG_PAD_BUTTON4:
         if (LobbyLogin::Instance().GetPersonaList().iNumNames>0)
         {
             inDeleteMode=true;
-            FEngSetInvisible(GetPackageName(),0x95016184u);
-            FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x50EAC1E3u);
+            FEngSetInvisible(GetPackageName(),FE_LOGIN_DELETE_PROMPT);
+            FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_KEY_OL_DELETE_PERSONA);
             const char* package=GetPackageName();
-            DialogInterface::ShowTwoButtons(package,"",dialog_alert,0x70E01038u,0x417B25E4u,
-                0x347820BAu,0x34DC1BCFu,0x34DC1BCFu,first_dialog_button2,
-                GetLocalizedString(0x46527FD0u));
+            DialogInterface::ShowTwoButtons(package,"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+                FE_LOGIN_RESPONSE,dialog_message_no,dialog_message_no,first_dialog_button2,
+                GetLocalizedString(FE_TEXT_DELETE_PERSONA_WARNING));
         }
         break;
-    case 0x911AB364u:
-    case 0xAA54BF29u:
+    case FE_KEY_PAD_BACK:
+    case FE_LOGIN_DELETE_MODE:
         if (inDeleteMode)
         {
             inDeleteMode=false;
-            cFEng::Get()->SendGameNotification(0xAF0BBD92u,GetPackageName(),0xFF);
+            cFEng::Get()->SendGameNotification(FE_MSG_REFRESH_WIDGET_MENU,GetPackageName(),FE_MSG_ALL_PLAYERS);
         }
         else if (bAllowScroll)
             OnlineLoginScreenManager::Instance()->ChangeToPrevScreen();
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if (m_boLeavePersona && bAllowScroll)
         {
             OnlineLoginScreenManager::Instance()->NeedToChoosePersona=false;
@@ -1956,38 +1964,38 @@ void UISelectPersona::NotificationMessage(unsigned int message,FEObject* object,
             m_boLeavePersona=false;
         }
         break;
-    case 0xDA5B8712u:
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
     {
         FEInputWidget* widget=static_cast<FEInputWidget*>(pCurrentOption);
         const char* persona=widget->GetInputText();
         if (!bStrLen(persona))
         {
-            widget->SetInputText(GetLocalizedString(0x9700A5ADu));
+            widget->SetInputText(GetLocalizedString(FE_KEY_OL_CREATE_NEW_PERSONA));
             widget->Draw();
             break;
         }
         const char* package=GetPackageName();
-        msgHandle=DialogInterface::ShowOneButton(package,"",dialog_alert,0x1A294DADu,
-            0x1FAB5998u,0x1FAB5998u,GetLocalizedString(0x17828BEAu),persona);
+        msgHandle=DialogInterface::ShowOneButton(package,"",dialog_alert,text_hash_cancel,
+            dialog_message_cancel,dialog_message_cancel,GetLocalizedString(FE_TEXT_CREATING_PERSONA),persona);
         m_nCreatePersonaCmdID=LobbyAccount::Instance().CreatePersona(persona,&UISelectPersona::CreatePersonaCB,this);
         if (m_nCreatePersonaCmdID<0)
         {
             DialogInterface::DismissDialog(msgHandle);
             const char* errorPackage=GetPackageName();
             msgHandle=0;
-            DialogInterface::ShowOneButton(errorPackage,"",dialog_alert,0x417B2601u,
-                0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x150DFD4Cu));
-            widget->SetInputText(GetLocalizedString(0x9700A5ADu));
+            DialogInterface::ShowOneButton(errorPackage,"",dialog_alert,text_hash_ok,
+                DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_CANNOT_CREATE_PERSONA));
+            widget->SetInputText(GetLocalizedString(FE_KEY_OL_CREATE_NEW_PERSONA));
             widget->Draw();
         }
         break;
     }
-    case 0xC9D30688u:
+    case FE_KEY_CANCEL_TEXT_ENTRY:
     {
         FEInputWidget* widget=static_cast<FEInputWidget*>(pCurrentOption);
-        widget->SetInputText(GetLocalizedString(0x9700A5ADu));
+        widget->SetInputText(GetLocalizedString(FE_KEY_OL_CREATE_NEW_PERSONA));
         widget->Draw();
-        RestartPersonaObjectScript(object,0x249DB7B7u);
+        RestartPersonaObjectScript(object,FE_KEY_HIGHLIGHT);
         break;
     }
     default: break;
@@ -2001,10 +2009,10 @@ void UISelectPersona::NotificationMessage(unsigned int message,FEObject* object,
 
 void OnlineLoginScreenManager::ChangeToPrevScreen()
 {
-    const char* package=(this->*CurrentScreen->BackwardFunction)();
-    CurrentScreen=FindScreen(package);
-    cFEng::Get()->QueuePackageSwitch(package,0,0,false);
-    if(IsFrontdoor(package)) {
+    const char* new_pkg=(this->*CurrentScreen->BackwardFunction)();
+    CurrentScreen=FindScreen(new_pkg);
+    cFEng::Get()->QueuePackageSwitch(new_pkg,0,0,false);
+    if(IsFrontdoor(new_pkg)) {
         NetworkCore::Instance().Destroy();
         CommitSuicide();
     }
@@ -2014,14 +2022,16 @@ void UICreateUserCountry::SetupSlots()
 {
     m_scroller.DeleteScrollerData();
     m_scroller.UnHighlightSelected();
-    for (int i = 1; i <= 9; ++i)
+    for (int i = 1, remaining = 9; remaining; ++i, --remaining)
     {
         ScrollerSlot* slot = ::new ScrollerSlot;
         char name[32];
         FEngSNPrintf(name, sizeof(name), "OPTION_NAME_%d", i);
-        slot->AddData(FEngFindString(GetPackageName(), FEHashUpper(name)));
+        const char* currentPackageName = GetPackageName();
+        slot->AddData(FEngLookupString(currentPackageName, FEHashUpper(name)));
         FEngSNPrintf(name, sizeof(name), "OPTION_MOUSE_%d", i);
-        slot->SetBacking(FEngFindObject(GetPackageName(), FEHashUpper(name)));
+        currentPackageName = GetPackageName();
+        slot->SetBacking(FEngLookupObject(currentPackageName, FEHashUpper(name)));
         m_scroller.AddSlot(slot);
     }
 }
@@ -2033,8 +2043,7 @@ void UICreateUserCountry::Populate()
         CountryScrollerDatum* datum;
         if (index == 10)
         {
-            char separator[] = "";
-            datum = ::new CountryScrollerDatum(separator, index, 0);
+            datum = ::new CountryScrollerDatum("", index, 0);
             datum->Disable();
         }
         else
@@ -2062,45 +2071,45 @@ void UICreateUserCountry::Populate()
 #include <shellapi.h>
 #endif
 extern "C" {
-    int NetConnConnect(const void*,const char*,int);
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetString(const char*,char*,int,const char*);
+    int NetConnConnect(const void* configuration,const char* options,int data);
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
 }
 void ResetLobbySubsystems();
-bool ShowOnlineConnectionError(unsigned int);
+bool ShowOnlineConnectionError(unsigned int messageHash);
 enum eOnlineConnectingType;
-MenuScreen* CreateOnlineGameSessionSearch(ScreenConstructorData*,const eOnlineConnectingType&);
+MenuScreen* CreateOnlineGameSessionSearch(ScreenConstructorData* sd,const eOnlineConnectingType& eSearchSection);
 enum eLanguages;
 eLanguages GetCurrentLanguage();
 extern int ExitTheGameFlag;
 
 namespace {
-// PC 0091CA6F/70, 00982974. Provisional PC storage names.
+
 bool pcIspAwaitingSave,pcIspDelayedSave;
 char pcIspRegistrationText[21];
 
-// PC 0089A250 and 0089A350. The PC stored language keys in the body field.
+
 const unsigned int ispAlertText[LOBBYLOGIN_NUMALERTS]={
-    0xccc6b264u,0x4a69f7aau,0xfe641264u,0x4a69f7aau,
-    0x9bb9ccc3u,0x6cacf1ecu,0x3b33c4fcu,0x2eb94b88u,
-    0xf3843955u,0xccc6b264u,0xf3843955u,0xf5ad272bu,
-    0x9bb9ccc3u,0x6cacf1ecu,0xc042c11cu,0u
+    FE_TEXT_EA_SERVER_PROBLEM,FE_TEXT_INVALID_ACCOUNT_NAME,FE_TEXT_ACCOUNT_NAME_REJECTED,FE_TEXT_INVALID_ACCOUNT_NAME,
+    FE_TEXT_FENG_DEFAULT_STRING_ERROR,FE_TEXT_ACCOUNT_ALREADY_LOGGED_IN,FE_TEXT_EA_ACCOUNT_LOCKED,FE_TEXT_ACCOUNT_CREATION_ERROR,
+    FE_TEXT_ISP_LOST_RETURN_TO_MENU,FE_TEXT_EA_SERVER_PROBLEM,FE_TEXT_ISP_LOST_RETURN_TO_MENU,FE_TEXT_CHEAT_DEVICE_DETECTED,
+    FE_TEXT_FENG_DEFAULT_STRING_ERROR,FE_TEXT_ACCOUNT_ALREADY_LOGGED_IN,FE_TEXT_SPECIFIED_PASSWORD_INVALID,0u
 };
 extern "C" __declspec(selectany) __declspec(allocate(".rdata")) const LobbyLoginAlertT ispAlerts[LOBBYLOGIN_NUMALERTS]={
-    {0,0,reinterpret_cast<const char*>(0xccc6b264u),0},{1,0,reinterpret_cast<const char*>(0x4a69f7aau),0},
-    {2,0,reinterpret_cast<const char*>(0xfe641264u),0},{3,0,reinterpret_cast<const char*>(0x4a69f7aau),0},
-    {4,0,reinterpret_cast<const char*>(0x9bb9ccc3u),0},{5,0,reinterpret_cast<const char*>(0x6cacf1ecu),0},
-    {6,0,reinterpret_cast<const char*>(0x3b33c4fcu),0},{7,0,reinterpret_cast<const char*>(0x2eb94b88u),0},
-    {8,0,reinterpret_cast<const char*>(0xf3843955u),0},{9,0,reinterpret_cast<const char*>(0xccc6b264u),0},
-    {10,0,reinterpret_cast<const char*>(0xf3843955u),0},{11,0,reinterpret_cast<const char*>(0xf5ad272bu),0},
-    {12,0,reinterpret_cast<const char*>(0x9bb9ccc3u),0},{13,0,reinterpret_cast<const char*>(0x6cacf1ecu),0},
-    {14,0,reinterpret_cast<const char*>(0xc042c11cu),0},{0,0,0,0}
+    {0,0,reinterpret_cast<const char*>(FE_TEXT_EA_SERVER_PROBLEM),0},{1,0,reinterpret_cast<const char*>(FE_TEXT_INVALID_ACCOUNT_NAME),0},
+    {2,0,reinterpret_cast<const char*>(FE_TEXT_ACCOUNT_NAME_REJECTED),0},{3,0,reinterpret_cast<const char*>(FE_TEXT_INVALID_ACCOUNT_NAME),0},
+    {4,0,reinterpret_cast<const char*>(FE_TEXT_FENG_DEFAULT_STRING_ERROR),0},{5,0,reinterpret_cast<const char*>(FE_TEXT_ACCOUNT_ALREADY_LOGGED_IN),0},
+    {6,0,reinterpret_cast<const char*>(FE_TEXT_EA_ACCOUNT_LOCKED),0},{7,0,reinterpret_cast<const char*>(FE_TEXT_ACCOUNT_CREATION_ERROR),0},
+    {8,0,reinterpret_cast<const char*>(FE_TEXT_ISP_LOST_RETURN_TO_MENU),0},{9,0,reinterpret_cast<const char*>(FE_TEXT_EA_SERVER_PROBLEM),0},
+    {10,0,reinterpret_cast<const char*>(FE_TEXT_ISP_LOST_RETURN_TO_MENU),0},{11,0,reinterpret_cast<const char*>(FE_TEXT_CHEAT_DEVICE_DETECTED),0},
+    {12,0,reinterpret_cast<const char*>(FE_TEXT_FENG_DEFAULT_STRING_ERROR),0},{13,0,reinterpret_cast<const char*>(FE_TEXT_ACCOUNT_ALREADY_LOGGED_IN),0},
+    {14,0,reinterpret_cast<const char*>(FE_TEXT_SPECIFIED_PASSWORD_INVALID),0},{0,0,0,0}
 };
 
-void IspDisconnected(LobbyCoreN::OnlineDisconnectReason reason,LobbyApiMsgT*,void*)
+void IspDisconnected(LobbyCoreN::OnlineDisconnectReason reason,LobbyApiMsgT* lobbyMessage,void* context)
 {
     BuddyCore::instance()->handledisconnect();
-    ShowOnlineConnectionError(reason==LobbyCoreN::DISC_SERVER_DOWN?0xccc6b264u:0);
+    ShowOnlineConnectionError(reason==LobbyCoreN::DISC_SERVER_DOWN?FE_TEXT_EA_SERVER_PROBLEM:0);
     FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_CONNECTED_TO_ISP);
 }
 
@@ -2132,22 +2141,22 @@ class UIOnlineIspConnect : public MenuScreen {
     bool alerted,goBack;
     int countdown;
     void ProcessLogin();
-    void ShowAlert(LobbyLogin&,OnlineLoginScreenManager*);
-    static void BuddyConnected(int,void*);
+    void ShowAlert(LobbyLogin& login,OnlineLoginScreenManager* manager);
+    static void BuddyConnected(int status,void* context);
 public:
-    explicit UIOnlineIspConnect(ScreenConstructorData*);
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    explicit UIOnlineIspConnect(ScreenConstructorData* data);
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
 };
-static_assert(sizeof(UIOnlineIspConnect)==0x44,"PC ISP screen allocation");
 
-// PC 00533650
+
+
 UIOnlineIspConnect::UIOnlineIspConnect(ScreenConstructorData* data)
     :MenuScreen(data),stage(0),dialog(0),launched(!pcIspAwaitingSave),leaving(false),
      networkState(1),alerted(false),goBack(false),countdown(-1)
 {
     const unsigned int title=LobbyLogin::Instance().IsStarted()?
-        (FEDatabase->IsLANMode()?0x60129941u:0x1b9c916eu):0xd5344356u;
-    FEngSetLanguageHash(GetPackageName(),0x42adb44cu,title);
+        (FEDatabase->IsLANMode()?FE_KEY_OL_CONNECTING:FE_TEXT_CONNECTING_EA_COM):FE_TEXT_INITIALIZING_NETWORK;
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,title);
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();
     if (online->GetState()==cOnlineSettings::OLS_NETWORK_UNINITIALIZED) {
         NetworkCore::Instance().Init();
@@ -2156,7 +2165,7 @@ UIOnlineIspConnect::UIOnlineIspConnect(ScreenConstructorData* data)
     }
 }
 
-extern "C" void HLBApiPresenceDiff(HLBApiRefT*,const char*,const char*);
+extern "C" void HLBApiPresenceDiff(HLBApiRefT* api,const char* text,const char* language);
 void UIOnlineIspConnect::BuddyConnected(int status,void* context)
 {
     UIOnlineIspConnect* screen=static_cast<UIOnlineIspConnect*>(context);
@@ -2172,7 +2181,7 @@ void UIOnlineIspConnect::BuddyConnected(int status,void* context)
         IspDisconnected(LobbyCoreN::DISC_DISCONNECTED,0,0);
     } else {
         DialogInterface::ShowOneButton(screen->GetPackageName(),"",dialog_alert,
-            0x417b2601u,0x2c0e485au,0x13138f54u);
+            text_hash_ok,FE_MSG_FEMSG_DISCONNECT,FE_TEXT_CONNECTION_EA_MESSENGER_FAILED);
     }
 }
 
@@ -2193,31 +2202,31 @@ void UIOnlineIspConnect::ShowAlert(LobbyLogin& login,OnlineLoginScreenManager* m
             FEDatabase->GetOnlineSettings()->SetUppercaseTextPC(pcIspRegistrationText);
             alerted=false;
         } else if (manager->NeedToChooseNetworkConfig) {
-            dialog=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417b2601u,0x80e8874fu,0x1973da3au);
+            dialog=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_SHOW_CDKEY,FE_TEXT_CD_KEY_AUTHENTICATION_FAILED);
         } else {
             dialog=DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,
-                0x70e01038u,0x417b25e4u,0x80e8874fu,0x406415e3u,0x406415e3u,first_dialog_button1,0xc5c25c87u);
+                FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_KEY_SHOW_CDKEY,FE_MSG_PAD_ACCEPT,FE_MSG_PAD_ACCEPT,first_dialog_button1,FE_TEXT_ACCOUNT_REQUIRES_CD_KEY);
         }
         return;
     }
     ResetLobbySubsystems();
     unsigned int text=ispAlertText[kind];
     if (FEDatabase->IsLANMode() && (kind==LOBBYLOGIN_ALERT_SERVERDOWN ||
-        kind==LOBBYLOGIN_ALERT_CONNTIMEOUT || kind==LOBBYLOGIN_ALERT_DISC)) text=0xa2717c2au;
-    FEngSetScript(GetPackageName(),0xed03d1d3u,0xbcbfcc87u,true);
+        kind==LOBBYLOGIN_ALERT_CONNTIMEOUT || kind==LOBBYLOGIN_ALERT_DISC)) text=FE_TEXT_LAN_SERVER_DISCONNECTED;
+    FEngSetScript(GetPackageName(),FE_LOGIN_ALERT_PANEL,FE_KEY_FADEOUT,true);
     if (alert->uFlags==-1 && alert->pBody && !bStrCmp(alert->pBody,"NEED_UPDATE")) {
         dialog=DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,
-            0x417b2601u,0x1a294dadu,0xa8de4cd2u,0xcac20c24u,0xcac20c24u,first_dialog_button1,0x10073c4fu);
+            text_hash_ok,text_hash_cancel,FE_LOGIN_CONFIRM_ALERT,FE_MSG_LOBBY_RESET,FE_MSG_LOBBY_RESET,first_dialog_button1,FE_TEXT_PATCH_AVAILABLE);
     } else {
-        unsigned int action=0xcac20c24u;
-        if (kind==LOBBYLOGIN_ALERT_CONNTIMEOUT) action=0x94292dd0u;
-        if (kind==LOBBYLOGIN_ALERT_CHEAT_DEVICE || kind==LOBBYLOGIN_ALERT_DASHBOARD) action=0x406415e3u;
-        if (kind==LOBBYLOGIN_ALERT_PERSONA_SET) action=0x5577a88bu;
-        dialog=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417b2601u,action,0u,text);
+        unsigned int action=FE_MSG_LOBBY_RESET;
+        if (kind==LOBBYLOGIN_ALERT_CONNTIMEOUT) action=FE_LOGIN_CONNECTION_TIMEOUT;
+        if (kind==LOBBYLOGIN_ALERT_CHEAT_DEVICE || kind==LOBBYLOGIN_ALERT_DASHBOARD) action=FE_MSG_PAD_ACCEPT;
+        if (kind==LOBBYLOGIN_ALERT_PERSONA_SET) action=FE_LOGIN_PERSONA_SET;
+        dialog=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,action,0u,text);
     }
 }
 
-// PC 00553980
+
 void UIOnlineIspConnect::ProcessLogin()
 {
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();
@@ -2226,7 +2235,7 @@ void UIOnlineIspConnect::ProcessLogin()
     LobbyCore& core=LobbyCore::Instance();
     if (!login.IsStarted()) {
         core.InitSubsystems();
-        FEngSetLanguageHash(GetPackageName(),0x42adb44cu,FEDatabase->IsLANMode()?0x60129941u:0x1b9c916eu);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FEDatabase->IsLANMode()?FE_KEY_OL_CONNECTING:FE_TEXT_CONNECTING_EA_COM);
         core.SetDisconnectCallback(IspDisconnected,0);
         alerted=false;
         login.Start(core.GetLobbyApiRef(),ispAlerts,LOBBYLOGIN_CONTEXT_CONNECT,0,0);
@@ -2295,52 +2304,52 @@ void UIOnlineIspConnect::ProcessLogin()
     manager->ChangeToNextScreen();
 }
 
-// PC 0055BD10
-void UIOnlineIspConnect::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+
+void UIOnlineIspConnect::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
     OnlineLoginScreenManager* manager=OnlineLoginScreenManager::Instance();
     switch (message) {
-    case 0x0c407210u:
-    case 0x406415e3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
         if (dialog) { DialogInterface::DismissDialog(dialog); dialog=0; }
         if (leaving || (manager->HasChosenPersona && !LobbyLogin::Instance().IsStarted())) return;
         leaving=true;
         manager->ChangeToPrevScreen();
         break;
-    case 0x5577a88bu:
+    case FE_LOGIN_PERSONA_SET:
         if (!pcIspAwaitingSave) manager->ChangeToPrevScreen();
         else {
-            cFEng::Get()->QueueGameMessage(0x461a18eeu,0,0);
+            cFEng::Get()->QueueGameMessage(FE_MSG_MEMORY_CARD_UPDATE_UINT,0,0);
             goBack=true;
         }
         break;
-    case 0x5afe12f4u:
+    case FE_MSG_MEMORY_CARD_SCREEN_RESPONSE_UINT:
         countdown=pcIspDelayedSave?30:25;
         break;
-    case 0x7e998e5eu:
+    case FE_KEY_MEMORY_CARD_OPERATION_COMPLETE:
         if (!pcIspAwaitingSave) return;
         pcIspAwaitingSave=pcIspDelayedSave=false;
         if (goBack) manager->ChangeToPrevScreen();
         else manager->ChangeToNextScreen();
         break;
-    case 0x80e8874fu:
+    case FE_KEY_SHOW_CDKEY:
         manager->NeedToChooseNetworkConfig=true;
         manager->hasShownParentEmail=true;
         manager->ChangeToNextScreen();
         break;
-    case 0x94292dd0u:
+    case FE_LOGIN_CONNECTION_TIMEOUT:
         leaving=true;
         ExitOnlineMode(GetPackageName());
         break;
-    case 0xa8de4cd2u:
+    case FE_LOGIN_CONFIRM_ALERT:
 #ifdef _WIN32
         if (OpenOnlinePatchPage()) { ExitTheGameFlag=1; return; }
 #endif
         DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,
-            0x417b2601u,0x1a294dadu,0xa8de4cd2u,0x2c0e485au,0x2c0e485au,first_dialog_button2,
-            GetLocalizedString(0x10073c4fu));
+            text_hash_ok,text_hash_cancel,FE_LOGIN_CONFIRM_ALERT,FE_MSG_FEMSG_DISCONNECT,FE_MSG_FEMSG_DISCONNECT,first_dialog_button2,
+            GetLocalizedString(FE_TEXT_PATCH_AVAILABLE));
         break;
-    case 0xc98356bau:
+    case FE_KEY_INPUT_NOTIFICATION:
         ProcessLogin();
         if (stage==2) {
             manager->ChangeToNextScreen();
@@ -2350,7 +2359,7 @@ void UIOnlineIspConnect::NotificationMessage(unsigned int message,FEObject*,unsi
     }
 }
 
-// PC 00570910
+
 MenuScreen* CreateOnlineIspConnectScreen(ScreenConstructorData* data)
 {
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();

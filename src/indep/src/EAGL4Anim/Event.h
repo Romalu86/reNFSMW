@@ -12,7 +12,7 @@ public:
     void SetInterfaceCRC(unsigned short crc) { mInterfaceCRC=crc; }
     int GetNumParameters();
     void SetNumParameters(int n) { mNumParams=n; }
-    int GetParameter(int);
+    int GetParameter(int distance);
     void SetParams(int* params) { mParams=params; }
     void* mUserData;
 private:

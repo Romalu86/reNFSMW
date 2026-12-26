@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../Physics/Behavior.h"
 #include "../AIAction.h"
 #include "../AITarget.h"
@@ -14,7 +15,6 @@ class IArticulatedVehicle; class IEngine; class ICheater;
 class MSetTrafficSpeed; class MJackKnife;
 namespace Attrib { namespace Gen { class pursuitlevels; } }
 
-// Original named fields and method declarations. Legacy base ABI remains open.
 class AIActionJackKnife : public AIAction {
   public:
     AIActionJackKnife(AIActionParams *params, float score);
@@ -23,7 +23,6 @@ class AIActionJackKnife : public AIAction {
 
     static AIAction *Construct(AIActionParams *params);
 
-    
     bool CanBeAttempted(float dT);
 
     bool IsFinished() ;
@@ -38,14 +37,14 @@ class AIActionJackKnife : public AIAction {
   private:
     void MessageJackKnife(const MJackKnife &message);
 
-    IVehicle *mIVehicle;                
-    IArticulatedVehicle *mArticulation; 
-    IInput *mIInput;                    
-    ISuspension *mISuspension;          
-    Hermes::HHANDLER mMsgJackKnife;     
-    float mAccelTime;                   
-    bool mForceJackKnife;               
-    bool SentAudioMsg;                  
+    IVehicle *mIVehicle;
+    IArticulatedVehicle *mArticulation;
+    IInput *mIInput;
+    ISuspension *mISuspension;
+    Hermes::HHANDLER mMsgJackKnife;
+    float mAccelTime;
+    bool mForceJackKnife;
+    bool SentAudioMsg;
 };
 
 AIActionJackKnife::~AIActionJackKnife()
@@ -54,24 +53,20 @@ AIActionJackKnife::~AIActionJackKnife()
         Hermes::Handler::Destroy(mMsgJackKnife);
 }
 
-
 bool AIActionJackKnife::IsFinished()
 {
     return false;
 }
-
 
 void AIActionJackKnife::BeginAction(float dT )
 {
 
 }
 
-
 void AIActionJackKnife::FinishAction(float dT )
 {
 
 }
-
 
 AIAction* AIActionJackKnife::Construct(AIActionParams* params)
 {
@@ -119,8 +114,6 @@ AIActionJackKnife::AIActionJackKnife(AIActionParams* params,float score)
     SentAudioMsg=false;
 }
 
-// Complete driving, pursuit and steering chain; all external operands own relocatable symbols.
-
 #include "../../world/WRoadNetwork.h"
 #include "../../world/WCollisionMgr.h"
 #include "../../world/WWorldMath.h"
@@ -136,33 +129,28 @@ AIActionJackKnife::AIActionJackKnife(AIActionParams* params,float score)
 #include "../AIAvoidable.h"
 #include "../../Misc/Table.hpp"
 #include "../../../bware/inc/bMath.hpp"
-extern "C" float rsqrt(float);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-unsigned int stringhash32(const char*);
-UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3&,const UMath::Vector3*);
+extern "C" float rsqrt(float x);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+unsigned int stringhash32(const char* k);
+UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector3* InUp);
 namespace AISteer {
-void Seperation(UMath::Vector3&,IBody*,IBody*,float,float);
-void VehicleSeperation(UMath::Vector3&,IVehicle*,const AIAvoidable::Neighbors&,float,float);
-void Ram(UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&);
-void Separation(UMath::Vector3&,const UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&,float);
-void SetupCapsule(const IBody*,UMath::Vector3&,UMath::Vector3&,float&);
+void Seperation(UMath::Vector3& separation,IBody* my_body,IBody* target_body,float absolute,float relative);
+void VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AIAvoidable::Neighbors& avoidList,float absolute,float relative);
+void Ram(UMath::Vector3& result,const UMath::Vector3& myPos,float mySpeed,const UMath::Vector3& targetPos,const UMath::Vector3& targetVelocity);
+void Separation(UMath::Vector3& result,const UMath::Vector3& myHead,const UMath::Vector3& myTail,float myRadius,const UMath::Vector3& otherHead,const UMath::Vector3& otherTail,float otherRadius);
+void SetupCapsule(const IBody* body,UMath::Vector3& head,UMath::Vector3& tail,float& radius);
 }
-
-
-
-
-
 
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../world/WWorldMath.h"
 #include "../../Generated/Events/EMomentStrm.h"
 #include <cmath>
 
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
 float kActionJackKnifeSpeed=50.0f;
 
 static float JackKnifeApproachAngle(const UMath::Vector3& position,const UMath::Vector3& forward,
@@ -219,16 +207,16 @@ bool AIActionJackKnife::CanBeAttempted(float dT )
     if (mForceJackKnife) { mForceJackKnife=false;return true; }
     const float minimum_speed=kActionJackKnifeSpeed*0.4470300078392029f;
     if (mIVehicle->GetSpeed()<=minimum_speed) return false;
-    const IRigidBody* player=IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetRigidBody();
+    const IRigidBody* rigidBody=IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetRigidBody();
     const IRigidBody* mine=mIVehicle->GetSimable()->GetRigidBody();
-    const UMath::Vector3 player_position=player->GetPosition();
+    const UMath::Vector3 player_position=rigidBody->GetPosition();
     const UMath::Vector3 position=mine->GetPosition();
     UMath::Vector3 forward;
     mine->GetForwardVector(forward);
-    const UMath::Vector3 player_velocity=player->GetLinearVelocity();
+    const UMath::Vector3 player_velocity=rigidBody->GetLinearVelocity();
     const UMath::Vector3 velocity=mine->GetLinearVelocity();
     const float collision_time=JackKnifeCollisionTime(position,velocity,mine->GetRadius(),
-        player_position,player_velocity,player->GetRadius());
+        player_position,player_velocity,rigidBody->GetRadius());
     if (!(collision_time<=4.25f) || collision_time==0.0f) return false;
     if (JackKnifeApproachAngle(position,forward,player_position)>0.0694444477558136f) return false;
     mAccelTime=0.5f;
@@ -247,7 +235,7 @@ void AIActionJackKnife::Update(float dT)
         SentAudioMsg=true;
         const UMath::Vector3 position=mIVehicle->GetPosition();
         const UMath::Vector4 event_position={position.x,position.y,position.z,1.0f};
-        new EMomentStrm(event_position,UMath::Vector4::kZero,UMath::Vector4::kZero,0,0,0x5202C045u);
+        new EMomentStrm(event_position,UMath::Vector4::kZero,UMath::Vector4::kZero,0,0,GAMEPLAY_MOMENT_TRUCK_JACKKNIFE);
     }
     mIInput->SetControlHandBrake(1.0f);
     mIInput->SetControlSteering(-1.0f);

@@ -5,19 +5,19 @@
 class CWorldAnimEntityTree;
 class CWorldAnimEntity : public IAnimEntity {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*);
-    static void operator delete(void* memory, const char*) noexcept { operator delete(memory); }
-    static void EndianSwapEntityData(void*,int);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* ptr);
+    static void operator delete(void* memory, const char* allocationName) noexcept { operator delete(memory); }
+    static void EndianSwapEntityData(void* data,int size);
     CWorldAnimEntity();
     virtual ~CWorldAnimEntity();
-    virtual bool Init(void*,SpaceNode*);
+    virtual bool Init(void* init_data,SpaceNode* parent_space_node);
     virtual void Purge();
     virtual unsigned int GetTypeID() { return mTypeID; }
     virtual unsigned int GetInstanceNameHash() { return mThisInstanceNameHash; }
     virtual SpaceNode* GetSpaceNode() { return mSpaceNode; }
-    virtual void SetTime(float);
-    virtual void UpdateTimeStep(float);
+    virtual void SetTime(float timeValue);
+    virtual void UpdateTimeStep(float time_step);
     virtual WorldModel* GetWorldModel() { return mWorldModel; }
     CWorldAnimCtrl* GetAnimCtrl() { return mAnimCtrl; }
     unsigned int GetParentInstanceNameHash();
@@ -26,10 +26,10 @@ public:
     void Pause();
     void Stop();
     bool IsPlaying();
-    void SetCurrentEvalTime(float,bool);
-    float GetCurrentEvalTime(bool);
-    float GetNumSecondsUntilThisFrame(float);
-    float GetNumSecondsBetweenFrames(float,float);
+    void SetCurrentEvalTime(float timeValue,bool in_seconds);
+    float GetCurrentEvalTime(bool in_seconds);
+    float GetNumSecondsUntilThisFrame(float frame_number);
+    float GetNumSecondsBetweenFrames(float start_frame,float end_frame);
 private:
     friend class CAnimWorldScene;
     unsigned int mTypeID,mThisInstanceNameHash;
@@ -42,13 +42,13 @@ private:
 };
 class CWorldAnimEntityTree : public bTNode<CWorldAnimEntityTree> {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*);
-    static void operator delete(void* memory, const char*) noexcept { operator delete(memory); }
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* ptr);
+    static void operator delete(void* memory, const char* allocationName) noexcept { operator delete(memory); }
     CWorldAnimEntityTree();
     virtual ~CWorldAnimEntityTree();
-    CWorldAnimEntity* GetEntityByNameHash(unsigned int);
-    void SetTime(float);
+    CWorldAnimEntity* GetEntityByNameHash(unsigned int namehash);
+    void SetTime(float timeValue);
     void Pause();
     void Play();
     void Stop();
@@ -62,9 +62,9 @@ public:
 };
 class WorldAnimEntityTreeInfo : public bTNode<WorldAnimEntityTreeInfo> {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*);
-    WorldAnimEntityTreeInfo(unsigned int,bPList<WorldAnimEntityInfo>&,WorldAnimNamedRange*);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* ptr);
+    WorldAnimEntityTreeInfo(unsigned int treenamehash,bPList<WorldAnimEntityInfo>& temporary,WorldAnimNamedRange* ranges);
     virtual ~WorldAnimEntityTreeInfo();
 private:
     WorldAnimEntityTreeInfo();
@@ -82,5 +82,5 @@ struct WorldAnimEntityTreeMarker {
 int GetMaxWorldAnimEntities();
 int GetMaxNumWorldAnimEntityTrees();
 int GetMaxNumWorldAnimEntityTreeInfos();
-unsigned int GetAnimChannelHash(unsigned int,unsigned int);
+unsigned int GetAnimChannelHash(unsigned int anim_hash,unsigned int dof);
 extern bPList<WorldAnimEntityInfo> temp_loaded_world_anim_entity_chunks;

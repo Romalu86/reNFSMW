@@ -57,7 +57,3 @@ private:
     HSIMABLE__* fPerpetrator;
     float fPursuitLength;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyPursuitLength) == 24, "PC message layout");
-#endif

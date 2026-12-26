@@ -1,7 +1,6 @@
 #pragma once
 #include "../../libs/support/utility/UCOM.h"
 
-// Original opaque service handle; SimTypes.h declaration placement remains pending.
 struct HSIMSERVICE__;
 typedef HSIMSERVICE__* HSIMSERVICE;
 
@@ -16,14 +15,12 @@ protected:
     explicit IServiceable(UTL::COM::Object* object);
     virtual ~IServiceable() {}
 private:
-    IServiceable(const IServiceable&);
-    IServiceable& operator=(const IServiceable&);
+    IServiceable(const IServiceable& serviceable);
+    IServiceable& operator=(const IServiceable& other);
 };
 }
 
-
 inline void* Sim::IServiceable::_IHandle() { return reinterpret_cast<void*>(&Sim::IServiceable::_IHandle); }
-
 
 inline Sim::IServiceable::IServiceable(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}

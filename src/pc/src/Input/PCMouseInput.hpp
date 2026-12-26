@@ -16,7 +16,7 @@ class PcFrontendMouse
     unsigned char middleButton,middlePressed,middleReleased;
 public:
     PcFrontendMouse();
-    
+
     void UpdatePosition();
     int Update();
     bool HasActivity();

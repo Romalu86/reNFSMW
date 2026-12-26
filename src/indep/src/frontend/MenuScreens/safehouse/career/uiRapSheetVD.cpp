@@ -1,12 +1,12 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiRapSheetVD.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEButtons.hpp"
 #include "../../../FEPackageData.hpp"
 #include "../../../../feng/FEList.h"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 
-// PC 00546A50; native rows contain seven strings and complete48-byte slots.
 uiRapSheetVD::uiRapSheetVD(ScreenConstructorData* sd)
 : ArrayScrollerMenu(sd,1,2,false)
 {
@@ -39,7 +39,6 @@ uiRapSheetVD::uiRapSheetVD(ScreenConstructorData* sd)
     Setup();
 }
 
-// PC 0052D640. Native scans all200 car records before filling vacant rows.
 void uiRapSheetVD::Setup()
 {
     ClearData();
@@ -48,7 +47,7 @@ void uiRapSheetVD::Setup()
     for (int i=0;i<200;++i)
     {
         FECarRecord* fe_car=stable->GetCarByIndex(i);
-        if (!fe_car->IsValid() || !fe_car->MatchesFilter(0x000F0002)) continue;
+        if (!fe_car->IsValid() || !fe_car->MatchesFilter(FE_CAR_CAREER_FILTER)) continue;
         FECareerRecord* record=stable->GetCareerRecordByHandle(fe_car->CareerHandle);
         if (!record) continue;
         unsigned int name_hash=fe_car->GetNameHash();
@@ -57,14 +56,14 @@ void uiRapSheetVD::Setup()
         unsigned short unserved=stable->GetNumInfractionsOnCar(fe_car->Handle,true);
         unsigned int evaded=record->GetNumEvadedPursuits();
         unsigned int busted=record->GetNumBustedPursuits();
-        unsigned int status_hash=record->TheImpoundData.IsImpounded()?0x35E4E01Fu:(busted?0x2089554Cu:0xD3EFE2E5u);
+        unsigned int status_hash=record->TheImpoundData.IsImpounded()?FE_TEXT_VEHICLE_IMPOUNDED_UPPER:(busted?FE_TEXT_CONFIRMED_TO_DRIVE_UPPER:FE_TEXT_SUSPECTED_TO_DRIVE_UPPER);
         AddDatum(::new ("RapSheetVDDatum", 0) RapSheetVDDatum(name_hash,status_hash,bounty,fines,unserved,evaded,busted));
         ++numCars;
     }
     for (int i=numCars+1;i<=GetWidth()*GetHeight();++i)
     {
         const char* currentPackageName=GetPackageName();
-        char* text=GetLocalizedString(0x73AF0386u);
+        char* text=GetLocalizedString(FE_TEXT_NO_RECORD_LOWER);
         unsigned int lookupHash=FEngHashString("CAR_%d",i);
         FEPrintf(currentPackageName,lookupHash,text);
         currentPackageName=GetPackageName();
@@ -94,20 +93,20 @@ void RapSheetVDArraySlot::Update(ArrayDatum* datum, bool isSelected)
 {
     ArraySlot::Update(datum,isSelected);
     if (!datum) return;
-    RapSheetVDDatum* d=static_cast<RapSheetVDDatum*>(datum);
-    FEngAssignStringLanguage(pCar,d->getCarHash());
-    FEPrintf(pBounty,GetLocalizedString(0xDFC1111Bu),d->getBounty());
-    FEPrintf(pFines,GetLocalizedString(0x092D727Eu),d->getFines());
-    FEPrintf(pUnserved,GetLocalizedString(0x71DAD325u),d->getUnserved());
-    FEPrintf(pToDrive,"%s",GetLocalizedString(d->getStatusHash()));
-    FEPrintf(pEvaded,GetLocalizedString(0x49F29E04u),d->getEvaded());
-    FEPrintf(pBusted,GetLocalizedString(0x42EB2E82u),d->getBusted());
+    RapSheetVDDatum* vehicleDatum=static_cast<RapSheetVDDatum*>(datum);
+    FEngAssignStringLanguage(pCar,vehicleDatum->getCarHash());
+    FEPrintf(pBounty,GetLocalizedString(FE_TEXT_RAP_SHEET_VD_BOUNTY),vehicleDatum->getBounty());
+    FEPrintf(pFines,GetLocalizedString(FE_TEXT_RAP_SHEET_VD_FINES_DUE),vehicleDatum->getFines());
+    FEPrintf(pUnserved,GetLocalizedString(FE_TEXT_RAP_SHEET_VD_UNSERVED_INFRACTIONS),vehicleDatum->getUnserved());
+    FEPrintf(pToDrive,"%s",GetLocalizedString(vehicleDatum->getStatusHash()));
+    FEPrintf(pEvaded,GetLocalizedString(FE_TEXT_RAP_SHEET_VD_TIMES_EVADED),vehicleDatum->getEvaded());
+    FEPrintf(pBusted,GetLocalizedString(FE_TEXT_RAP_SHEET_VD_TIMES_BUSTED),vehicleDatum->getBusted());
 }
 
 void uiRapSheetVD::NotificationMessage(unsigned int msg, FEObject* pobj, unsigned int param1, unsigned int param2)
 {
     ArrayScrollerMenu::NotificationMessage(msg,pobj,param1,param2);
-    if (msg==0xE1FDE1D1u) cFEng::Get()->QueuePackageSwitch("RapSheetMain.fng",0,0,false);
+    if (msg==FE_KEY_EXIT_COMPLETE) cFEng::Get()->QueuePackageSwitch("RapSheetMain.fng",0,0,false);
 }
 
 void uiRapSheetVD::RefreshHeader()
@@ -115,12 +114,12 @@ void uiRapSheetVD::RefreshHeader()
     UserProfile* prof=FEDatabase->GetUserProfile(0);
     FEPlayerCarDB* stable=FEDatabase->GetPlayerCarStable(0);
     HighScoresDatabase* scores=prof->GetHighScores();
-    FEPrintf(GetPackageName(),0x1232703Au,GetLocalizedString(0xE21D083Cu),prof->GetCareer()->GetCaseFileName());
-    FEPrintf(GetPackageName(),0x1FFFB988u,GetLocalizedString(0x6031106Eu),prof->GetProfileName());
-    FEPrintf(GetPackageName(),0x1FFFB989u,GetLocalizedString(0x364E4525u),stable->GetTotalBounty());
-    unsigned int preferred=stable->GetPreferedCarName()?stable->GetPreferedCarName():0x73AF0386u;
-    FEPrintf(GetPackageName(),0x1FFFB98Au,GetLocalizedString(0xFBAF89DFu),GetLocalizedString(preferred));
-    unsigned int previous=scores->GetPreviouslyPursuedCarNameHash()?scores->GetPreviouslyPursuedCarNameHash():0x73AF0386u;
-    FEPrintf(GetPackageName(),0x1FFFB98Bu,GetLocalizedString(0x074A86E1u),GetLocalizedString(previous));
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_CASE_FILE,GetLocalizedString(FE_TEXT_CASE_FILE),prof->GetCareer()->GetCaseFileName());
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTIONS_NAME,GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_NAME),prof->GetProfileName());
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTION_COUNT,GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_BOUNTY),stable->GetTotalBounty());
+    unsigned int preferred=stable->GetPreferedCarName()?stable->GetPreferedCarName():FE_TEXT_NO_RECORD_LOWER;
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTION_BOUNTY,GetLocalizedString(FE_TEXT_PREFERRED_VEHICLE),GetLocalizedString(preferred));
+    unsigned int previous=scores->GetPreviouslyPursuedCarNameHash()?scores->GetPreviouslyPursuedCarNameHash():FE_TEXT_NO_RECORD_LOWER;
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTION_FINES,GetLocalizedString(FE_TEXT_RECENT_VEHICLE),GetLocalizedString(previous));
     ArrayScrollerMenu::RefreshHeader();
 }

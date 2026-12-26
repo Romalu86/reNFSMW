@@ -55,18 +55,18 @@ public:
     FERenderObject* Cached;
 
     FEObject();
-    FEObject(const FEObject& object, bool copyData);
+    FEObject(const FEObject& object, bool bReference);
     virtual ~FEObject();
-    virtual FEObject* Clone(bool copyData);
-    void SetCurrentScript(FEScript* script);
+    virtual FEObject* Clone(bool bReference);
+    void SetCurrentScript(FEScript* pScript);
     void SetScript(FEScript* script, bool force);
     void SetScript(unsigned int id, bool force);
     void SetupMoveToTracks();
-    void SetPivot(const FEVector3&, bool);
-    void SetPosition(const FEVector3&, bool);
-    void SetRotation(const FEQuaternion&, bool);
-    void SetSize(const FEVector3&, bool);
-    void SetColor(const FEColor&, bool);
+    void SetPivot(const FEVector3& pivot, bool bRelative);
+    void SetPosition(const FEVector3& position, bool bRelative);
+    void SetRotation(const FEQuaternion& rotation, bool bRelative);
+    void SetSize(const FEVector3& size, bool bRelative);
+    void SetColor(const FEColor& color, bool bRelative);
     unsigned int GetDataOffset(FEKeyTrack_Indices track);
     FEObjData* GetObjData() const { return reinterpret_cast<FEObjData*>(pData); }
     FEScript* GetFirstScript() const { return static_cast<FEScript*>(Scripts.GetHead()); }
@@ -76,16 +76,16 @@ public:
     FEMessageResponse* GetFirstResponse() const { return static_cast<FEMessageResponse*>(Responses.GetHead()); }
     unsigned int GetNumResponses() const;
     FEMessageResponse* GetResponse(unsigned int index) const;
-    FEMessageResponse* FindResponse(unsigned int hash) const;
+    FEMessageResponse* FindResponse(unsigned int MsgID) const;
     void SetDataSize(unsigned int size);
     void SetName(const char* name);
-    void SetNameHash(unsigned int hash) { NameHash = hash; }
+    void SetNameHash(unsigned int nameHash) { NameHash = nameHash; }
     FEObject* GetNext() const { return static_cast<FEObject*>(FEMinNode::GetNext()); }
     FEObject* GetPrev() const;
 protected:
-    void SetTrackValue(FEKeyTrack_Indices, const FEVector3&, bool);
-    void SetTrackValue(FEKeyTrack_Indices, const FEVector2&, bool);
-    void SetTrackValue(FEKeyTrack_Indices, const FEColor&, bool);
+    void SetTrackValue(FEKeyTrack_Indices index, const FEVector3& value, bool relative);
+    void SetTrackValue(FEKeyTrack_Indices index, const FEVector2& value, bool relative);
+    void SetTrackValue(FEKeyTrack_Indices index, const FEColor& value, bool relative);
 };
 
 inline void FEObject::SetCurrentScript(FEScript* script)

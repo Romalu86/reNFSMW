@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationFlags.hpp"
 #include "AnimEntity_BasicCharacter.hpp"
 #include "../world/WorldModel.hpp"
 #include "../ecstasy/Texture.hpp"
@@ -69,26 +70,24 @@ float CBasicCharacterAnimEntity::GetCurrentEvalTime(bool in_seconds)
     return 0.0f;
 }
 
-float CBasicCharacterAnimEntity::GetNumSecondsUntilThisFrame(float frame)
+float CBasicCharacterAnimEntity::GetNumSecondsUntilThisFrame(float frame_number)
 {
     float seconds=1.0e13f;
     if (IsPlaying())
-        seconds=GetNumSecondsBetweenFrames(mAnimCtrl->GetEvalTime(),frame);
+        seconds=GetNumSecondsBetweenFrames(mAnimCtrl->GetEvalTime(),frame_number);
     return seconds;
 }
 
-__declspec(noinline) float CBasicCharacterAnimEntity::GetNumSecondsBetweenFrames(float start,float end)
+__declspec(noinline) float CBasicCharacterAnimEntity::GetNumSecondsBetweenFrames(float start_frame,float end_frame)
 {
     float seconds=9999999.0f;
     if (mAnimCtrl) {
-        if (start>mAnimCtrl->GetAnimLength() || end>mAnimCtrl->GetAnimLength()) return 9999999.0f;
-        seconds=((end-start)/mAnimCtrl->GetTimeScale())*0.0333333350718021392822265625f;
+        if (start_frame>mAnimCtrl->GetAnimLength() || end_frame>mAnimCtrl->GetAnimLength()) return 9999999.0f;
+        seconds=((end_frame-start_frame)/mAnimCtrl->GetTimeScale())*0.0333333350718021392822265625f;
     }
     return seconds;
 }
 
-
-// Complete native scene and character providers
 #include "AnimationSceneBindings.hpp"
 #include "../world/TrackStreamer.hpp"
 #include "../world/VisibleSection.hpp"
@@ -96,12 +95,11 @@ __declspec(noinline) float CBasicCharacterAnimEntity::GetNumSecondsBetweenFrames
 #include "AnimPlayer.hpp"
 using namespace EAGL4Internal;
 
-
 #include "AnimLocator.hpp"
 #include "../world/WCollisionMgr.h"
 #include "../world/FacePixelate.hpp"
 #include "../eagl4anim/Skeleton.h"
-void CBasicCharacterAnimEntity::FindWorldBonePosition(int bone,bVector3* output)
+void CBasicCharacterAnimEntity::FindWorldBonePosition(int bone,bVector3* position)
 {
     __declspec(align(16)) bMatrix4 world,bind,posed;
     world=*mSpaceNode->GetWorldMatrix();
@@ -109,18 +107,18 @@ void CBasicCharacterAnimEntity::FindWorldBonePosition(int bone,bVector3* output)
     EAGL4Anim::Skeleton* skeleton=mAnimCtrl->GetAnimPart()->GetSkeleton()->GetEAGLSkeleton();
     bInvertMatrix(&bind,reinterpret_cast<const bMatrix4*>(&skeleton->GetBoneData(bone).mInvBaseMatrix));
     bMulMatrix(&posed,reinterpret_cast<const bMatrix4*>(&matrices[bone].m),&bind);
-    output->x=posed.v3.x;
-    output->y=posed.v3.y;
-    output->z=posed.v3.z;
-    bMulMatrix(output,&world,output);
+    position->x=posed.v3.x;
+    position->y=posed.v3.y;
+    position->z=posed.v3.z;
+    bMulMatrix(position,&world,position);
 }
-bool CBasicCharacterAnimEntity::Init(void* data,SpaceNode* parent)
+bool CBasicCharacterAnimEntity::Init(void* init_data,SpaceNode* parent_space_node)
 {
     Purge();
-    BasicCharacterAnimEntityInfo* info=static_cast<BasicCharacterAnimEntityInfo*>(data);
+    BasicCharacterAnimEntityInfo* info=static_cast<BasicCharacterAnimEntityInfo*>(init_data);
     mTypeID=info->mTypeID;mThisInstanceNameHash=info->mThisInstanceNameHash;
     const unsigned int parentNameHash=info->mParentInstanceNameHash;
-    mSpaceNode=CreateSpaceNode(0);mSpaceNode->SetParent(parent);
+    mSpaceNode=CreateSpaceNode(0);mSpaceNode->SetParent(parent_space_node);
     mSpaceNode->SetNameHash(mThisInstanceNameHash);mSpaceNode->SetLocalMatrix(&info->mLocalMatrix);
     mWorldModel=new WorldModel(mSpaceNode,info->mLODNameHash,true);
     mAnimCtrl=::new (AllocateAnimCtrl) CAnimCtrl;
@@ -128,25 +126,25 @@ bool CBasicCharacterAnimEntity::Init(void* data,SpaceNode* parent)
     if(mAnimCtrl->GetTimeScale()==0.0f) mAnimCtrl->SetTimeScale(1.0f);
     const unsigned int flags=info->mPlayFlags;
     unsigned int controllerFlags=0;
-    if(flags&0x40) controllerFlags=0x60;
-    else if(flags&0x20) controllerFlags=0x20;
-    if(flags&0x10) controllerFlags|=0x10;
+    if(flags&AC_PLAY_FLAG_RANGE) controllerFlags=AC_PLAY_FLAGS_LOOP_RANGE;
+    else if(flags&AC_PLAY_FLAG_LOOP) controllerFlags=AC_PLAY_FLAG_LOOP;
+    if(flags&AC_PLAY_TYPE_FLAG_PINGPONG) controllerFlags|=AC_PLAY_TYPE_FLAG_PINGPONG;
     else controllerFlags|=8;
-    if(flags&0x80) controllerFlags|=0x80;
-    if(flags&0x100) controllerFlags|=0x100;
-    if(flags&0x200) controllerFlags|=0x200;
-    if(flags&0x400) controllerFlags|=0x400;
+    if(flags&AC_START_FLAG_DELAY_MASTER) controllerFlags|=AC_START_FLAG_DELAY_MASTER;
+    if(flags&AC_START_FLAG_DELAY_LOCAL) controllerFlags|=AC_START_FLAG_DELAY_LOCAL;
+    if(flags&AC_START_FLAG_RANDOM_DELAY) controllerFlags|=AC_START_FLAG_RANDOM_DELAY;
+    if(flags&AC_START_FLAG_RANDOM_START_FRAME) controllerFlags|=AC_START_FLAG_RANDOM_START_FRAME;
     CAnimPart* part=mAnimCtrl->GetAnimPart();
     if(info->mSkelNameHash) {
         CAnimSkeleton* skeleton=GetSkeletonFromList(info->mSkelNameHash);
         if(!skeleton) return false;
         part->Init(skeleton);
-        mAnimCtrl->SetFlags(controllerFlags?controllerFlags|1:0x29);
+        mAnimCtrl->SetFlags(controllerFlags?controllerFlags|1:AC_DEFAULT_CHARACTER_PLAY_FLAGS);
     } else {
         CAnimSkeleton* skeleton=GetSkeletonFromList(skel_ROOT_hash);
         if(!skeleton) return false;
         part->Init(skeleton);
-        mAnimCtrl->SetFlags(controllerFlags?controllerFlags|2:0x2a);
+        mAnimCtrl->SetFlags(controllerFlags?controllerFlags|2:AC_DEFAULT_ROOT_PLAY_FLAGS);
     }
     if(info->mTransAnimNameHash) mAnimCtrl->CreateFnAnimFromNamehash(info->mTransAnimNameHash,0);
     if(info->mQuatsAnimNameHash) mAnimCtrl->CreateFnAnimFromNamehash(info->mQuatsAnimNameHash,1);
@@ -159,7 +157,7 @@ bool CBasicCharacterAnimEntity::Init(void* data,SpaceNode* parent)
     }
     if(!mAnimCtrl->GetAllocated()) return false;
     if(mAnimCtrl) {
-        if(info->mPlayFlags&0x40) mAnimCtrl->SetLoopRange(info->mLoopRangeStart,info->mLoopRangeEnd);
+        if(info->mPlayFlags&AC_PLAY_FLAG_RANGE) mAnimCtrl->SetLoopRange(info->mLoopRangeStart,info->mLoopRangeEnd);
         mAnimCtrl->SetMasterDelayTime(info->mPlayDelay);
     }
     if(mAnimCtrl && mAnimCtrl->GetFlags()==8) bBreak();
@@ -182,12 +180,12 @@ bool CBasicCharacterAnimEntity::Init(void* data,SpaceNode* parent)
     }
     return true;
 }
-void CBasicCharacterAnimEntity::UpdateTimeStep(float delta)
+void CBasicCharacterAnimEntity::UpdateTimeStep(float time_step)
 {
     if(!mAnimCtrl) return;
     const bVector4& translation=mSpaceNode->GetLocalMatrix()->v3;
     const UMath::Vector3 previous={translation.x,translation.y,translation.z};
-    mAnimCtrl->AdvanceAnimTime(delta);mAnimCtrl->UpdateAnimPose(true);
+    mAnimCtrl->AdvanceAnimTime(time_step);mAnimCtrl->UpdateAnimPose(true);
     EAGL4::Transform* pose=mAnimCtrl->GetAnimPart()->GetGlobalMatrices();
     if(mAnimCtrl->GetFlags()&1) {
         mSpaceNode->SetBlendingMatrices(reinterpret_cast<bMatrix4*>(pose));
@@ -219,26 +217,26 @@ void CBasicCharacterAnimEntity::UpdateTimeStep(float delta)
         bMulMatrix(&combined,&local,reinterpret_cast<const bMatrix4*>(&pose[1].m));
         mSpaceNode->SetLocalMatrix(&combined);
     }
-    if(delta>0.00009999999747378752f) {
+    if(time_step>0.00009999999747378752f) {
         const bVector4& current=mSpaceNode->GetLocalMatrix()->v3;
         bVector3 velocity;
         velocity.x=current.x-previous.x;
         velocity.y=current.y-previous.y;
         velocity.z=current.z-previous.z;
-        const float inverse=1.0f/delta;
+        const float inverse=1.0f/time_step;
         velocity.x*=inverse;
         velocity.y*=inverse;
         velocity.z*=inverse;
         mSpaceNode->SetLocalVelocity(&velocity);
     }
 }
-void CBasicCharacterAnimEntity::RenderEffects(eView* view,int pass)
+void CBasicCharacterAnimEntity::RenderEffects(eView* view,int is_reflection)
 {
     if(mBoneMapType==3) {
         bVector3 head;FindWorldBonePosition(AnimationSceneRuntime::CharacterBoneIndices[3][4],&head);
         FacePixelation::SetLocation(head);
     }
-    if(!RenderCharacterShadows || !mDrawShadow || pass || !CharacterShadowTexture || mBoneMapType==-1) return;
+    if(!RenderCharacterShadows || !mDrawShadow || is_reflection || !CharacterShadowTexture || mBoneMapType==-1) return;
     bVector3 first,second;
     FindWorldBonePosition(AnimationSceneRuntime::CharacterBoneIndices[mBoneMapType][0],&first);
     FindWorldBonePosition(AnimationSceneRuntime::CharacterBoneIndices[mBoneMapType][1],&second);

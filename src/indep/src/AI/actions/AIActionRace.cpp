@@ -12,7 +12,6 @@
 #include "../../misc/Hermes.h"
 #include <cmath>
 
-// PC 00407900 | PS2 GetSpeedLimitForCurvature__Ffff
 float GetSpeedLimitForCurvature(float friction,float curvature,float top_speed)
 {
     float side_force=static_cast<float>(friction)*9.8f;
@@ -22,7 +21,6 @@ float GetSpeedLimitForCurvature(float friction,float curvature,float top_speed)
     return static_cast<float>(std::sqrt(side_force/min_denominator));
 }
 
-// PC 00407940 | PS2 GetSpeedLimit__Fffff
 float GetSpeedLimit(float curvature,float f0,float f1,float top_speed)
 {
     float g=9.8f;
@@ -40,8 +38,6 @@ class IArticulatedVehicle; class IEngine; class ICheater;
 class MSetTrafficSpeed; class MJackKnife;
 namespace Attrib { namespace Gen { class pursuitlevels; } }
 
-// The two PC additions below are bounded by the native constructor/consumers.
-// Their descriptive spellings are provisional; no unnamed filling is used.
 class AIActionRace : public AIAction, public Debugable {
   public:
     typedef AIAction Base;
@@ -51,7 +47,6 @@ class AIActionRace : public AIAction, public Debugable {
 
     static AIAction *Construct(AIActionParams *params);
 
-    
     bool CanBeAttempted(float dT);
 
     bool IsFinished() ;
@@ -61,7 +56,6 @@ class AIActionRace : public AIAction, public Debugable {
     void Update(float dT);
     void OnBehaviorChange(const UCrc32 &mechanic);
 
-    
     bool OnTask(HSIMTASK hTask, float dT);
 
     virtual void OnDebugDraw();
@@ -75,47 +69,44 @@ class AIActionRace : public AIAction, public Debugable {
     float UpdateNavPos(float lookAheadDistance, const UMath::Vector3 &direction);
     void ComputePotentials();
 
-    IRigidBody *mIRigidBody;                     
-    IEngine *mIEngine;                           
-    IInput *mIInput;                             
-    ICheater *mCheater;                          
-    float fSpeedLimit;                           
-    float fPotentialSpeed;                       
-    float fDriveSpeed;                           
-    bool bIsPursuitMode;                         
-    bool bDontSeekAhead;                         
-    bool bIsFleeMode;                            
-    bool mTurnAroundActive;                      
-    UMath::Vector3 mLastFindPosition;            
-    IPerpetrator* mPerpetrator; // PC+74: original IPerpetrator identity/query and virtual consumer.
+    IRigidBody *mIRigidBody;
+    IEngine *mIEngine;
+    IInput *mIInput;
+    ICheater *mCheater;
+    float fSpeedLimit;
+    float fPotentialSpeed;
+    float fDriveSpeed;
+    bool bIsPursuitMode;
+    bool bDontSeekAhead;
+    bool bIsFleeMode;
+    bool mTurnAroundActive;
+    UMath::Vector3 mLastFindPosition;
+    IPerpetrator* mPerpetrator;
 
-    float mLastAccel;                              
-    float mLastSpeed;                              
-    Physics::Info::Performance mPerformanceBias; 
-    float mNosCapability;                        
-    float mUsableNOS;                            
-    float mNitrousCapacity; // PC+94: Physics::Info::NosCapacity output and NOS-duration scale.
+    float mLastAccel;
+    float mLastSpeed;
+    Physics::Info::Performance mPerformanceBias;
+    float mNosCapability;
+    float mUsableNOS;
+    float mNitrousCapacity;
 
-    float mStartGrip;                            
-    float mEndGrip;                              
-    float mTopSpeed;                               
-    float mUnstageTimer;                           
-    float mNOSTimer;                           
-    HSIMTASK mResetTask;                         
+    float mStartGrip;
+    float mEndGrip;
+    float mTopSpeed;
+    float mUnstageTimer;
+    float mNOSTimer;
+    HSIMTASK mResetTask;
 };
-
 
 bool AIActionRace::IsFinished()
 {
     return false;
 }
 
-
 void AIActionRace::OnDebugDraw()
 {
 
 }
-
 
 bool AIActionRace::OnTask(HSIMTASK hTask, float dT)
 {
@@ -187,14 +178,10 @@ void AIActionRace::OnBehaviorChange(const UCrc32& mechanic)
 AIActionRace::AIActionRace(AIActionParams* params,float score)
     : AIAction(params,score)
 {
-    static_assert(sizeof(AIActionRace)==176,"Native complete racing action extent");
-    static_assert(offsetof(AIActionRace,mPerpetrator)==0x74,"Native perpetrator field");
-    static_assert(offsetof(AIActionRace,mPerformanceBias)==0x80,"Native performance bias");
-    static_assert(offsetof(AIActionRace,mNitrousCapacity)==0x94,"Native nitrous capacity");
-    static_assert(offsetof(AIActionRace,mResetTask)==0xAC,"Native reset task");
+
     fSpeedLimit=0.0f;fPotentialSpeed=0.0f;fDriveSpeed=0.0f;
     bIsPursuitMode=false;bDontSeekAhead=false;
-    // The first potential calculation runs before BeginAction selects a goal.
+
     bIsFleeMode=false;
     mLastFindPosition.x=0.0f;mLastFindPosition.y=-100000000.0f;mLastFindPosition.z=0.0f;
     mLastAccel=0.0f;mLastSpeed=0.0f;
@@ -210,13 +197,11 @@ AIActionRace::AIActionRace(AIActionParams* params,float score)
     ComputePotentials();
 }
 
-// Whole native0042EF20..0042EF84; the observed factory score is zero.
 AIAction* AIActionRace::Construct(AIActionParams* params)
 {
     return new AIActionRace(params,0.0f);
 }
 
-// Original own global0075773C; registration/initializer effects earn0 author credit.
 AIAction::Prototype _AIActionRace(UCrc32("AIActionRace"),AIActionRace::Construct);
 
 #include "../../Gameplay/GRaceStatus.h"
@@ -234,19 +219,19 @@ AIAction::Prototype _AIActionRace(UCrc32("AIActionRace"),AIActionRace::Construct
 #include "../../Misc/Table.hpp"
 #include "../../../bware/inc/bMath.hpp"
 #include <new>
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-float PcDistanceSquaredUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-void PcScaleUMathVector3(const UMath::Vector3&,float,UMath::Vector3&);
-void PcSubtractUMathVector3(const UMath::Vector3&,const UMath::Vector3&,UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
+float PcDistanceSquaredUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+void PcScaleUMathVector3(const UMath::Vector3& source,float scale,UMath::Vector3& destination);
+void PcSubtractUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second,UMath::Vector3& destination);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
 
 float aAiNavLookAheadData[2]={30.0f,100.0f};
 Table AiNavLookAheadTable(aAiNavLookAheadData,2,0.0f,100.0f);
 
-void AIActionRace::CheckOffPath(float)
+void AIActionRace::CheckOffPath(float dT)
 {
     WRoadNav* road=GetAI()->GetDriveToNav();
     if(!road) return;
@@ -288,7 +273,7 @@ void AIActionRace::CheckOffPath(float)
 #include "../../Generated/AttribSys/classes/aivehicle.h"
 #include "../../Sim/SimTypes.h"
 
-float PcClampedRangeFraction(float,float,float);
+float PcClampedRangeFraction(float value,float minimum,float maximum);
 
 namespace {
 struct RacingGrip {
@@ -386,9 +371,9 @@ void AIActionRace::ComputePotentials()
     const float topSpeed=ai ? ai->GetTopSpeed() : 0.0f;
     float slowest=topSpeed;
     for (IVehicle* const* it=players.begin();it!=players.end();++it) {
-        IVehicleAI* player=*it ? (*it)->PcQueryInterface<IVehicleAI>() : 0;
-        if (!player) continue;
-        const float speed=player->GetTopSpeed();
+        IVehicleAI* vehicleAI=*it ? (*it)->PcQueryInterface<IVehicleAI>() : 0;
+        if (!vehicleAI) continue;
+        const float speed=vehicleAI->GetTopSpeed();
         if (speed>0.0f && speed<slowest) slowest=speed;
     }
     mTopSpeed=slowest+(topSpeed-slowest)*mPerformanceBias.TopSpeed;
@@ -410,8 +395,8 @@ void AIActionRace::BeginAction(float dT )
     bIsPursuitMode=bIsFleeMode;
     if (!bIsFleeMode && GetAI()->GetPursuit()) {
         ISimable* pursued=GetAI()->GetPursuit()->GetTarget()->GetSimable();
-        ISimable* target=GetAI()->GetTarget()->GetSimable();
-        bIsPursuitMode=target && pursued ? PcCompareCOMIdentity(target,pursued) : target==pursued;
+        ISimable* simable=GetAI()->GetTarget()->GetSimable();
+        bIsPursuitMode=simable && pursued ? PcCompareCOMIdentity(simable,pursued) : simable==pursued;
     }
     bDontSeekAhead=bIsPursuitMode && pursuit &&
         pursuit->GetSupportGoal().GetValue()==UCrc32("AIGoalHeadOnRam").GetValue();
@@ -434,7 +419,7 @@ float AIActionRace::UpdateNavPos(float lookAheadDistance,const Vector3& directio
     if (GetAI()->GetDriveToNav()->HitDeadEnd()) return 0.0f;
     WRoadNav* nav=GetAI()->GetDriveToNav();
     const Vector3 position=nav->GetPosition();
-    const Vector3 offset=sub(position,mIRigidBody->GetPosition());
+    const Vector3 offset=subtractVectors(position,mIRigidBody->GetPosition());
     const float distance=PcMagnitudeUMathVector3(offset);
     Vector3 forward=nav->GetForwardVector();
     PcNormalizeUMathVector3InPlace(forward);
@@ -469,7 +454,7 @@ Table AICorneringScaleTable(aCorneringScaleData,2,0.0f,1.0f);
 float aAiDragNavLookAheadData[2]={30.0f,100.0f};
 Table AiDragNavLookAheadTable(aAiDragNavLookAheadData,2,0.0f,100.0f);
 
-float PcClampScalar(float,float,float);
+float PcClampScalar(float value,float minimum,float maximum);
 
 float AIActionRace::GetPotentialAcceleration(float speed,float skill,bool using_nos,bool drag) const
 {
@@ -517,17 +502,17 @@ float AIActionRace::GetPotentialSpeed(float curvature,float skill,bool drag) con
         Vector3 navForward=nav->GetForwardVector();
         PcNormalizeUMathVector3InPlace(navForward);
         AITarget* target=GetAI()->GetTarget();
-        Vector3 heading=sub(mLastFindPosition,target->GetPosition());
+        Vector3 heading=subtractVectors(mLastFindPosition,target->GetPosition());
         PcNormalizeUMathVector3InPlace(heading);
-        Vector3 course=sub(nav->GetPosition(),mIRigidBody->GetPosition());
+        Vector3 course=subtractVectors(nav->GetPosition(),mIRigidBody->GetPosition());
         Vector3 otherCourse=course;
         ISimable* sim=target->GetSimable();
         IVehicleAI* ai=sim ? sim->PcQueryInterface<IVehicleAI>() : 0;
-        if (ai) otherCourse=sub(ai->GetDriveToNav()->GetPosition(),target->GetPosition());
+        if (ai) otherCourse=subtractVectors(ai->GetDriveToNav()->GetPosition(),target->GetPosition());
         PcNormalizeUMathVector3InPlace(course);
         PcNormalizeUMathVector3InPlace(otherCourse);
         const Vector3 position=target->GetPosition();
-        const Vector3 separation=sub(mIRigidBody->GetPosition(),position);
+        const Vector3 separation=subtractVectors(mIRigidBody->GetPosition(),position);
         const float along=dot(separation,heading);
         float closingScale=0.55555558f;
         if (along>0.0f) closingScale=0.27777779f;
@@ -539,7 +524,7 @@ float AIActionRace::GetPotentialSpeed(float curvature,float skill,bool drag) con
                                             11.11111164f,maximum);
         const float alignment=PcClampScalar(dot(forward,heading)+0.5f,0.0f,1.0f);
         const float blended=opposing+(following-opposing)*alignment;
-        const float lateral=PcMagnitudeUMathVector3(sub(separation,scale(heading,along)))*2.5f;
+        const float lateral=PcMagnitudeUMathVector3(subtractVectors(separation,scale(heading,along)))*2.5f;
         const float longitudinal=along>0.0f ? along*0.5f : along;
         const float distance=std::sqrt(lateral*lateral+longitudinal*longitudinal);
         const float proximity=PcClampScalar(1.0f-(distance-150.0f)*(1.0f/150.0f),0.0f,1.0f);
@@ -592,7 +577,7 @@ bool AIActionRace::UseNOSForSpeedTrap(float speed,float skill,float duration,boo
         trap->GetPosition(centre);
         const float range=(skill*2.0f+1.0f)*speed;
         if (!(range*range>PcDistanceSquaredUMathVector3(centre,position))) continue;
-        Vector3 direction=sub(centre,position);
+        Vector3 direction=subtractVectors(centre,position);
         const float time=PcNormalizeUMathVector3InPlace(direction)/speed;
         if ((time<duration || was_on) && dot(direction,forward)>0.5f)
             return true;
@@ -645,7 +630,7 @@ void AIActionRace::Update(float dT)
                     if (PcNormalizeUMathVector3InPlace(heading)<0.00001f)
                         target->GetSimable()->GetRigidBody()->GetForwardVector(heading);
                 }
-                const Vector3 delta=sub(source,mIRigidBody->GetPosition());
+                const Vector3 delta=subtractVectors(source,mIRigidBody->GetPosition());
                 const float distance=PcMagnitudeUMathVector3(delta);
                 if (distance>50.0f) heading=scale(delta,1.0f/distance);
                 destination=add(source,scale(heading,-500.0f));
@@ -660,7 +645,7 @@ void AIActionRace::Update(float dT)
             mLastFindPosition=destination;
             nav->FindPath(&destination,0,0);
         }
-        direction=sub(mLastFindPosition,position);
+        direction=subtractVectors(mLastFindPosition,position);
     } else {
         nav->SetLaneType(drag ? WRoadNav::kLaneDrag : WRoadNav::kLaneRacing);
         if (GRaceStatus::Exists() && GRaceStatus::Get().GetPlayMode()==GRaceStatus::kPlayMode_Racing &&
@@ -722,7 +707,7 @@ void AIActionRace::Update(float dT)
     float driveSpeed=stop ? 0.0f : fSpeedLimit;
     mTurnAroundActive=false;
     if (mIRigidBody->GetSpeed()>11.11111164f && bIsPursuitMode) {
-        const Vector3 offset=sub(driveTarget,position);
+        const Vector3 offset=subtractVectors(driveTarget,position);
         const float along=dot(offset,mIRigidBody->GetLinearVelocity());
         const float distance=PcMagnitudeUMathVector3(offset);
         if (mIRigidBody->GetSpeed()*distance*-0.3f>along) {

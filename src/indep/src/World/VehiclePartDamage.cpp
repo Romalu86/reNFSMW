@@ -1,3 +1,4 @@
+#include "../Identifiers/Vehicles.hpp"
 #include "../world/CarRenderInfo.hpp"
 #include "VehiclePartDamage.h"
 #include "../world/CarInfo.hpp"
@@ -10,9 +11,6 @@
 class WCollider;
 namespace VehicleFX { enum ID; }
 extern float RealTimeElapsed;
-
-
-
 
 SlotPool* VehicleDamagePartSlotPool=0;
 SlotPool* VehiclePartDamageZoneSlotPool=0;
@@ -139,13 +137,13 @@ VehiclePartDamageZone::DamageZoneSlotMapDataType VehiclePartDamageBehaviour::mSl
     {65535,65535},
 };
 VehiclePartDamageBehaviour::BreakableWindowInfoDataType VehiclePartDamageBehaviour::mBreakableWindowInfoList[5] = {
-    {1,0x7B220DDFu,13,20},
-    {18,0xE7E4EF49u,15,22},
-    {17,0x4CDEBFCAu,16,23},
-    {19,0x60F8B13Cu,17,24},
-    {20,0x0AB88F5Du,18,25},
+    {1,CAR_PART_KEY_WINDOW_FRONT,13,20},
+    {18,CAR_PART_KEY_WINDOW_LEFT_FRONT,15,22},
+    {17,CAR_PART_KEY_WINDOW_LEFT_REAR,16,23},
+    {19,CAR_PART_KEY_WINDOW_RIGHT_FRONT,17,24},
+    {20,CAR_PART_KEY_WINDOW_RIGHT_REAR,18,25},
 };
-VehiclePartDamageBehaviour::BreakableWindowHashDataType VehiclePartDamageBehaviour::mDamageWindowHashList[1] = {{0x0A155545u,0x0A155545u}};
+VehiclePartDamageBehaviour::BreakableWindowHashDataType VehiclePartDamageBehaviour::mDamageWindowHashList[1] = {{CAR_PART_KEY_WINDOW_DAMAGE0_UINT,CAR_PART_KEY_WINDOW_DAMAGE0_UINT}};
 #pragma data_seg(push, ".data$W63")
 static unsigned int unitTestDelay=400;
 #pragma data_seg(pop)
@@ -153,8 +151,8 @@ static unsigned int unitTestDelay=400;
 static unsigned int uniTestLevel;
 #pragma bss_seg(pop)
 
-float VehiclePartDamageBehaviour::CalcPartRotation(bMatrix4* worldMatrix,float maximum,
-    float springRate,float dampingRate,float frictionRate)
+float VehiclePartDamageBehaviour::CalcPartRotation(bMatrix4* worldMatrix,float maxAngle,
+    float springRate,float dampingRate,float inertia)
 {
     bMatrix4 inverse,localBasis;
     PcCopyMatrix4(&inverse,worldMatrix);
@@ -169,7 +167,7 @@ float VehiclePartDamageBehaviour::CalcPartRotation(bMatrix4* worldMatrix,float m
     angularVel_ch.x*=0.15915493667125702f;
     angularVel_ch.y*=0.15915493667125702f;
     angularVel_ch.z*=0.15915493667125702f;
-    if (maximum<=0.0f) {
+    if (maxAngle<=0.0f) {
         mTrunkAngle=0.0f;
         return mTrunkAngle;
     }
@@ -178,7 +176,7 @@ float VehiclePartDamageBehaviour::CalcPartRotation(bMatrix4* worldMatrix,float m
     const float target=-(incline<0.0f?incline:0.0f);
     static float spring=springRate;
     static float damping=dampingRate;
-    static float friction=frictionRate;
+    static float friction=inertia;
     float acceleration=((target)-mTrunkAngle)*spring-
         (damping)*mTrunkVel;
     if (std::fabs(linearAcc_ch.x)>0.1f) acceleration-=(linearAcc_ch.x)/friction;
@@ -191,21 +189,21 @@ float VehiclePartDamageBehaviour::CalcPartRotation(bMatrix4* worldMatrix,float m
         mTrunkVel*=-0.2f;
         mTrunkAngle=0.0f;
     }
-    else if (angle>maximum) {
-        mTrunkAngle=maximum;
+    else if (angle>maxAngle) {
+        mTrunkAngle=maxAngle;
         mTrunkVel*=-0.5f;
     }
     return mTrunkAngle;
 }
 
-void VehiclePartDamageBehaviour::AnimatePart(unsigned int slot,const bVector3& rotation,bMatrix4* worldMatrix)
+void VehiclePartDamageBehaviour::AnimatePart(unsigned int slotId,const bVector3& rotation,bMatrix4* worldMatrix)
 {
     Init();
-    if (slot>23) return;
-    VehicleDamagePart* part=mDamagePartList[slot];
+    if (slotId>23) return;
+    VehicleDamagePart* part=mDamagePartList[slotId];
     for (int lod=static_cast<int>(mCarRenderInfo->GetMinLodLevel());
          lod<=static_cast<int>(mCarRenderInfo->GetMaxLodLevel());++lod) {
-        if (mCarRenderInfo->mCarPartModels[slot][0][lod].IsHidden()) return;
+        if (mCarRenderInfo->mCarPartModels[slotId][0][lod].IsHidden()) return;
         if (!part) continue;
         bMatrix4 inverse;
         PcCopyMatrix4(&inverse,worldMatrix);
@@ -306,8 +304,8 @@ void VehiclePartDamageBehaviour::ManageGlassDamage()
         {
             if (level>0)
             {
-                mCarRenderInfo->MasterReplacementTextureTable[info.mReplaceTexId].SetNewNameHash(0x0A155545);
-                mCarRenderInfo->MasterReplacementTextureTable[19].SetNewNameHash(0x0A155545);
+                mCarRenderInfo->MasterReplacementTextureTable[info.mReplaceTexId].SetNewNameHash(CAR_PART_KEY_WINDOW_DAMAGE0);
+                mCarRenderInfo->MasterReplacementTextureTable[19].SetNewNameHash(CAR_PART_KEY_WINDOW_DAMAGE0);
             }
             else {
                 const unsigned int hash=info.mOriginalHash;
@@ -372,23 +370,23 @@ void VehiclePartDamageBehaviour::UnitTest()
     }
 }
 #pragma inline_depth(1)
-VehiclePartDamageZone::VehiclePartDamageZone(int zoneId,DamageZoneSlotMapDataType* data)
+VehiclePartDamageZone::VehiclePartDamageZone(int zoneId,DamageZoneSlotMapDataType* zoneSlotMappingDataList)
     : mZoneId(zoneId),mDamageLevel(0)
 {
     mSlotIdList.reserve(20);
-    if (data)
+    if (zoneSlotMappingDataList)
     {
         int zone;
         do {
-            zone=data->mZoneId;
-            if (zone==mZoneId) mSlotIdList.push_back(data->mSlotId);
-            ++data;
+            zone=zoneSlotMappingDataList->mZoneId;
+            if (zone==mZoneId) mSlotIdList.push_back(zoneSlotMappingDataList->mSlotId);
+            ++zoneSlotMappingDataList;
         } while (zone!=65535);
     }
 }
 #pragma inline_depth()
 void VehiclePartDamageZone::Reset() { mDamageLevel=0; }
-void VehiclePartDamageZone::SetDamageLevel(unsigned short level) { mDamageLevel=level; }
+void VehiclePartDamageZone::SetDamageLevel(unsigned short damageLevel) { mDamageLevel=damageLevel; }
 int VehiclePartDamageZone::GetSlotNum() const {
     if (!mSlotIdList.data()) return 0;
     return static_cast<int>(mSlotIdList.end()-mSlotIdList.begin());
@@ -426,7 +424,6 @@ void CloseVehicleDamage()
     bDeleteSlotPool(VehicleDamagePartSlotPool);
     bDeleteSlotPool(VehiclePartDamageZoneSlotPool);
 }
-
 
 void VehiclePartDamageBehaviour::Pose(bMatrix4* worldMatrix)
 {

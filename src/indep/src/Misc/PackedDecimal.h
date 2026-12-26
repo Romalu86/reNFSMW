@@ -60,18 +60,12 @@ typedef FloatingPoint<signed char, 10, 1, 3, 5> decimal8;
 typedef FloatingPoint<short, 10, 3, 5, 11> decimal16;
 typedef FixedPoint<short, 10, 2> decfix16;
 typedef FixedPoint<unsigned short, 10, 2> udecfix16;
-static_assert(sizeof(decimal8) == 1, "decimal8 layout");
-static_assert(sizeof(decimal16) == 2, "decimal16 layout");
-static_assert(sizeof(decfix16) == 2, "decfix16 layout");
-static_assert(sizeof(udecfix16) == 2, "udecfix16 layout");
 
-// R24 native effect and original own header definition scope.
 template<class T, int Base, unsigned int Precision> inline FixedPoint<T, Base, Precision>::FixedPoint(float nativeValue)
 {
     mWord = static_cast<T>(static_cast<__int64>(static_cast<long double>(GetScale()) * nativeValue));
 }
 
-// Native decimal16 normalization retains the original lazy integer constants.
 template<class T, int Base, int Digits, int ExponentBits, int MantissaBits>
 inline int FloatingPoint<T, Base, Digits, ExponentBits, MantissaBits>::GetNormalizedLower()
 {

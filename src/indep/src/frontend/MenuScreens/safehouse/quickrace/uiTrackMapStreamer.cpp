@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../../Identifiers/InterfaceLimits.hpp"
 #include "uiTrackMapStreamer.hpp"
 #include "../../../../feng/FEMultiImage.h"
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -5,11 +7,10 @@
 #include "../../../../ecstasy/Texture.hpp"
 #include "../../../../misc/Timer.hpp"
 
-unsigned int CalcLanguageHash(const char*,GRaceParameters*);
-unsigned int FEngHashString(const char*,...);
+unsigned int CalcLanguageHash(const char* prefix,GRaceParameters* pRaceParams);
+unsigned int FEngHashString(const char* fmt,...);
 static UITrackMapStreamer* pInstance;
 
-// PC 00510AC0.
 unsigned int UITrackMapStreamer::CalcMapTextureHash()
 {
     if(pCurrentTrack) return CalcLanguageHash("TRACK_MAP_",pCurrentTrack);
@@ -17,7 +18,6 @@ unsigned int UITrackMapStreamer::CalcMapTextureHash()
     return FEHashUpper("TRACK_MAP");
 }
 
-// PC 00510B00.
 #pragma inline_depth(0)
 void UITrackMapStreamer::UpdateMap()
 {
@@ -40,7 +40,6 @@ void UITrackMapStreamer::UpdateMap()
 }
 #pragma inline_depth()
 
-// PC 00510C10.
 void UITrackMapStreamer::CalcBoundsForRace(bVector2& top_left,bVector2& bottom_right)
 {
     if(pCurrentTrack) {
@@ -53,7 +52,6 @@ void UITrackMapStreamer::CalcBoundsForRace(bVector2& top_left,bVector2& bottom_r
     }
 }
 
-// PC 00510C70.
 void UITrackMapStreamer::UpdateAnimation()
 {
     cPoint::SplineSeek(&ZoomCubic,RealTimeElapsed);
@@ -61,8 +59,6 @@ void UITrackMapStreamer::UpdateAnimation()
     UpdateMap();
 }
 
-
-// PC 00510CE0.
 void UITrackMapStreamer::GetPan(bVector2& pan)
 {
     PanCubic.GetVal(&pan);
@@ -70,9 +66,6 @@ void UITrackMapStreamer::GetPan(bVector2& pan)
     pan.y-=0.5f;
 }
 
-
-
-// PC 00510D30.
 void UITrackMapStreamer::ZoomToTrack()
 {
     bUsingTrackForAnim=true;
@@ -82,7 +75,6 @@ void UITrackMapStreamer::ZoomToTrack()
     ZoomCubic.SetValDesired(&zoom);
 }
 
-// PC 00510DA0.
 void UITrackMapStreamer::PanToTrack()
 {
     bUsingTrackForAnim=true;
@@ -96,13 +88,6 @@ void UITrackMapStreamer::PanToTrack()
     PanCubic.SetValDesired(&pan);
 }
 
-
-
-
-
-
-
-// PC 0051DBC0.
 #pragma optimize("s", on)
 void UITrackMapStreamer::SetMapLoaded(unsigned int texture)
 {
@@ -119,7 +104,7 @@ void UITrackMapStreamer::SetMapLoaded(unsigned int texture)
     bLoadingMap=false;
     if(TrackMap && TrackMap->Handle!=texture) {
         TrackMap->Handle=texture;
-        TrackMap->Flags|=0x2400000u;
+        TrackMap->Flags|=FE_DIRTY_AND_CODE;
     }
     FEngSetVisible(TrackMap);
     if(bUsingTrackForAnim) {
@@ -129,13 +114,11 @@ void UITrackMapStreamer::SetMapLoaded(unsigned int texture)
 }
 #pragma optimize("", on)
 
-// PC 0052C2A0.
 void UITrackMapStreamer::MapLoadCallback(unsigned int texture)
 {
     pInstance->SetMapLoaded(texture);
 }
 
-// PC 0052C2C0.
 void UITrackMapStreamer::SetMapPackLoaded()
 {
     if(eIsStreamingTexturePackLoaded("TRACKS\\L2RA\\TrackMaps.bin")) {
@@ -147,10 +130,9 @@ void UITrackMapStreamer::SetMapPackLoaded()
     }
 }
 
-// PC 00546400.
-void UITrackMapStreamer::Init(GRaceParameters* track,FEMultiImage* map,int,int region)
+void UITrackMapStreamer::Init(GRaceParameters* track,FEMultiImage* map,int unused,int region_unlock)
 {
-    RegionUnlock=region;
+    RegionUnlock=region_unlock;
     pCurrentTrack=track;
     TrackMap=map;
     FEngSetInvisible(map);
@@ -165,17 +147,14 @@ void UITrackMapStreamer::Init(GRaceParameters* track,FEMultiImage* map,int,int r
     }
 }
 
-// PC 00546480.
 void UITrackMapStreamer::MapPackLoadCallback(unsigned int screenPtr)
 {
     reinterpret_cast<UITrackMapStreamer*>(screenPtr)->SetMapPackLoaded();
 }
 
-
 #include "../../../../misc/GameFlow.hpp"
 #include "../../../../world/TrackStreamer.hpp"
 #include <cstdint>
-
 
 UITrackMapStreamer::UITrackMapStreamer():bMapPackLoaded(false),bLoadingMap(false),pCurrentTrack(0),TrackMap(0),MapHash(0),ZoomCubic(1,1.0f),PanCubic(1,1.0f)
 {
@@ -187,17 +166,15 @@ UITrackMapStreamer::UITrackMapStreamer():bMapPackLoaded(false),bLoadingMap(false
     bUseTrackStreamerMem=TheGameFlowManager.IsInGame();
     if(bUseTrackStreamerMem) {
         MemPoolNum=7;TheTrackStreamer.DisableZoneSwitching();
-        TheTrackStreamer.MakeSpaceInPool(0x300000,MakeSpaceInPoolCallbackBridge,static_cast<int>(reinterpret_cast<std::uintptr_t>(this)));
+        TheTrackStreamer.MakeSpaceInPool(FE_TEXTURE_STREAMING_RESERVE_BYTES,MakeSpaceInPoolCallbackBridge,static_cast<int>(reinterpret_cast<std::uintptr_t>(this)));
     } else eLoadStreamingTexturePack("TRACKS\\L2RA\\TrackMaps.bin",MapPackLoadCallback,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
 }
-
 
 void UITrackMapStreamer::MakeSpaceInPoolCallback()
 {
     spaceInPoolComplete_=true;
     eLoadStreamingTexturePack("TRACKS\\L2RA\\TrackMaps.bin",MapPackLoadCallback,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
 }
-
 
 UITrackMapStreamer::~UITrackMapStreamer()
 {

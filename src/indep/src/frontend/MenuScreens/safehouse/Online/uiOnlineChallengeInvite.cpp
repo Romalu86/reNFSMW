@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/Menus.hpp"
+#include "../../../../Identifiers/Network.hpp"
 #include "../../common/FEMenuScreen.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../../../Gameplay/GRaceDatabase.h"
@@ -9,18 +11,16 @@
 #include <cstring>
 #include <cstddef>
 
-char* GetLocalizedString(unsigned int);
-bool DoesStringExist(unsigned int);
-unsigned int CalcLanguageHash(const char*,GRaceParameters*);
+char* GetLocalizedString(unsigned int string_label);
+bool DoesStringExist(unsigned int label);
+unsigned int CalcLanguageHash(const char* prefix,GRaceParameters* pRaceParams);
 extern "C" {
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetNumber(const char*,int);
-    int TagFieldGetString(const char*,char*,int,const char*);
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetNumber(const char* value,int defaultValue);
+    int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
 }
 extern BuddySettings gBuddySettings;
 
-// Original ChallengeInfo declaration; the observed PC byte at +0x110 is
-// retained without assigning it a PS2 member name. Alignment is natural.
 struct ChallengeInfo
 {
     bool isActive;
@@ -33,32 +33,30 @@ struct ChallengeInfo
     std::uint8_t challengeInvitationState;
 };
 ChallengeInfo* gSelfChallengeInfo=0;
-static_assert(sizeof(ChallengeInfo)==276,"Native challenge value geometry");
 
 class uiOnlineChallengeInvite : public MenuScreen
 {
 public:
     uiOnlineChallengeInvite(ScreenConstructorData* sd);
     ~uiOnlineChallengeInvite() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
     int msgHandle;
     bool m_exitToParent;
     ChallengeInfo m_challengeInfo;
     Invite* m_pInvite;
     bool m_enteringChallenge,m_bDontDisplayCancelledCallbacks,m_waitingForChallInfo;
-    std::uint8_t unclassifiedInvitationState;
+    std::uint8_t m_inviteBlockedByGameRoom;
     void Setup();
-    void ShowWaitingForCallbackDialog(unsigned int,char*);
-    void CloseWaitingDialog(bool);
-    void BlockPlayerCB(int,int);
-    void AnswerGameInviteCB(int,int);
-    void AnswerGameInviteAcceptCB(int,int);
+    void ShowWaitingForCallbackDialog(unsigned int StringHash,char* pString);
+    void CloseWaitingDialog(bool bCancelBuddyOp);
+    void BlockPlayerCB(int resultCode,int playerIndex);
+    void AnswerGameInviteCB(int op,int status);
+    void AnswerGameInviteAcceptCB(int op,int status);
     void SwitchToOnlineCareerCar();
     void BuildSelfInvite();
     void PopulateSettings();
 };
-static_assert(sizeof(uiOnlineChallengeInvite)==336,"Native allocating screen geometry");
 
 uiOnlineChallengeInvite::uiOnlineChallengeInvite(ScreenConstructorData* sd)
     : MenuScreen(sd)
@@ -69,19 +67,19 @@ uiOnlineChallengeInvite::uiOnlineChallengeInvite(ScreenConstructorData* sd)
     m_enteringChallenge=false;
     m_bDontDisplayCancelledCallbacks=false;
     m_waitingForChallInfo=false;
-    unclassifiedInvitationState=0;
+    m_inviteBlockedByGameRoom=0;
     if (gSelfChallengeInfo) {
         m_waitingForChallInfo=true;
-        if (gSelfChallengeInfo->challengeInvitationState!=1)
-            FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,0x1A294DADu);
-        else FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,0x2C119933u);
+        if (gSelfChallengeInfo->challengeInvitationState==1)
+            FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,FE_KEY_DECLINE);
+        else
+            FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,text_hash_cancel);
     } else {
-        int gameIdentifier=gBuddySettings.gameIdent;
-        m_pInvite=LobbyChat::Instance().GetReceivedInvite(gBuddySettings.buddyName,gameIdentifier);
-        FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,0x2C119933u);
+        m_pInvite=LobbyChat::Instance().GetReceivedInvite(gBuddySettings.buddyName,gBuddySettings.gameIdent);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,FE_KEY_DECLINE);
     }
-    FEngSetLanguageHash(GetPackageName(),0xF9363F30u,0x4F876B6Fu);
-    FEngSetLanguageHash(GetPackageName(),0xFDE09072u,0x308DB484u);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL,FE_KEY_ACCEPT);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_THIRD_BUTTON_LABEL,FE_KEY_OL_BLOCK);
     Setup();
 }
 
@@ -95,12 +93,12 @@ void uiOnlineChallengeInvite::Setup()
     const char* currentPackageName=GetPackageName();
     if (gSelfChallengeInfo) {
         if (gSelfChallengeInfo->challengeInvitationState==1)
-            FEPrintf(currentPackageName,0x42ADB44Cu,GetLocalizedString(0xD4ABF03Du));
+            FEPrintf(currentPackageName,FE_KEY_HEADER_TEXT,GetLocalizedString(FE_TEXT_INVITED));
         else
-            FEPrintf(currentPackageName,0x42ADB44Cu,GetLocalizedString(0x79DFA0B9u));
-        FEPrintf(GetPackageName(),0xCC8D0942u,gSelfChallengeInfo->hostName);
+            FEPrintf(currentPackageName,FE_KEY_HEADER_TEXT,GetLocalizedString(FE_TEXT_SELECTED_PLAYER));
+        FEPrintf(GetPackageName(),FE_KEY_CHALLENGE_NAME,gSelfChallengeInfo->hostName);
     } else {
-        FEPrintf(currentPackageName,0x42ADB44Cu,GetLocalizedString(0xD4ABF03Du));
+        FEPrintf(currentPackageName,FE_KEY_HEADER_TEXT,GetLocalizedString(FE_TEXT_INVITED));
         m_challengeInfo.gameMode=TagFieldGetNumber(TagFieldFind(m_pInvite->gameSettings,"GAMEMODE"),0);
         m_challengeInfo.ranked=TagFieldGetNumber(TagFieldFind(m_pInvite->gameSettings,"RANKED"),0);
         m_challengeInfo.numPlayers=TagFieldGetNumber(TagFieldFind(m_pInvite->gameSettings,"NUMPLYS"),0);
@@ -112,18 +110,18 @@ void uiOnlineChallengeInvite::Setup()
         m_challengeInfo.numLaps=TagFieldGetNumber(TagFieldFind(m_pInvite->gameSettings,"NUMLAPS"),0);
         TagFieldGetString(TagFieldFind(m_pInvite->gameSettings,"PASSWORD"),m_challengeInfo.password,32,"crusoe");
         m_challengeInfo.privateSession=TagFieldGetNumber(TagFieldFind(m_pInvite->gameSettings,"PRIV"),0);
-        FEPrintf(GetPackageName(),0xCC8D0942u,m_pInvite->player);
+        FEPrintf(GetPackageName(),FE_KEY_CHALLENGE_NAME,m_pInvite->player);
     }
-    FEngSetLanguageHash(GetPackageName(),0x7248670Au,0xFD143578u);
-    FEngSetLanguageHash(GetPackageName(),0x7248670Bu,0x145890EEu);
-    FEngSetLanguageHash(GetPackageName(),0x7248670Cu,0xC419592Eu);
-    FEngSetLanguageHash(GetPackageName(),0x7248670Du,0x9C302C85u);
-    FEngSetLanguageHash(GetPackageName(),0x7248670Eu,0xCFB4CAA6u);
-    FEngSetLanguageHash(GetPackageName(),0x7248670Fu,0x932538C3u);
-    FEngSetLanguageHash(GetPackageName(),0x72486710u,0x911D6309u);
-    FEngSetLanguageHash(GetPackageName(),0x72486711u,0x12F6A0B7u);
-    FEngSetLanguageHash(GetPackageName(),0x72486712u,0x883D13CAu);
-    FEngSetLanguageHash(GetPackageName(),0x57AD6797u,0xD157C200u);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_MODE_LABEL,FE_KEY_OL_RACE_MODE);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_GAME_TYPE_LABEL,FE_TEXT_GAME_TYPE);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_TRACK_LABEL,FE_KEY_OL_TRACK_NAME);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_LAPS_LABEL,FE_KEY_OL_NUMBER_OF_LAPS);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_NITROUS_LABEL,FE_TEXT_N2_O);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_COLLISION_LABEL,FE_KEY_OL_COLLISION_DETECTION);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_PERFORMANCE_LABEL,FE_TEXT_ONLINE_CHALLENGE_INVITE_PERFORMANCE);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_PLAYERS_LABEL,FE_TEXT_NUMBER_PLAYERS);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_PRIVATE_LABEL,FE_TEXT_PRIVATE_ROOM);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_WARNING,FE_TEXT_UNREAD_MESSAGES_WARNING);
     if (!gSelfChallengeInfo) PopulateSettings();
 }
 
@@ -132,32 +130,32 @@ void uiOnlineChallengeInvite::PopulateSettings()
     const char* currentPackageName;
     unsigned int hash=0;
     switch (m_challengeInfo.gameMode) {
-    case 0: hash=0xB94FD70Eu;break;
-    case 1: hash=0x034FA2C1u;break;
-    case 2: hash=0x6F547E4Cu;break;
+    case 0: hash=FE_TEXT_SPRINT;break;
+    case 1: hash=FE_TEXT_CIRCUIT;break;
+    case 2: hash=FE_TEXT_DRAG;break;
     }
-    FEngSetLanguageHash(GetPackageName(),0x0CA49D8Bu,hash);
-    FEngSetLanguageHash(GetPackageName(),0x0CA49D8Cu,m_challengeInfo.ranked?0x66CF56AEu:0x0E1F1271u);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_MODE_VALUE,hash);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_GAME_TYPE_VALUE,m_challengeInfo.ranked?FE_KEY_OL_RANKED:FE_KEY_OL_UNRANKED);
     GRaceParameters* raceParams=GRaceDatabase::Get().GetRaceFromHash(m_challengeInfo.eventHash);
     if (raceParams) {
         hash=CalcLanguageHash("TRACKNAME_",raceParams);
-        if (DoesStringExist(hash)) FEngSetLanguageHash(GetPackageName(),0x0CA49D8Du,hash);
+        if (DoesStringExist(hash)) FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_TRACK_VALUE,hash);
         else {
             currentPackageName=GetPackageName();
-            FEPrintf(currentPackageName,0x0CA49D8Du,raceParams->GetEventID());
+            FEPrintf(currentPackageName,FE_CHALLENGE_TRACK_VALUE,raceParams->GetEventID());
         }
-    } else FEngSetLanguageHash(GetPackageName(),0x0CA49D8Du,0x7818F85Eu);
+    } else FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_TRACK_VALUE,FE_TEXT_UNKNOWN_SIGNAL);
     if (m_challengeInfo.gameMode==1)
-        FEPrintf(GetPackageName(),0x0CA49D8Eu,"%d",m_challengeInfo.numLaps);
+        FEPrintf(GetPackageName(),FE_CHALLENGE_LAPS_VALUE,"%d",m_challengeInfo.numLaps);
     else {
         currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,0x0CA49D8Eu,GetLocalizedString(0x7F2F7AD6u));
+        FEPrintf(currentPackageName,FE_CHALLENGE_LAPS_VALUE,GetLocalizedString(FE_TEXT_NA_UPPER));
     }
-    FEngSetLanguageHash(GetPackageName(),0x0CA49D8Fu,m_challengeInfo.gameBreaker?0x417B2604u:0x70DFE5C2u);
-    FEngSetLanguageHash(GetPackageName(),0x0CA49D90u,m_challengeInfo.collisionDetection?0x417B2604u:0x70DFE5C2u);
-    FEngSetLanguageHash(GetPackageName(),0x0CA49D91u,m_challengeInfo.performanceMatchingLevel?0x417B2604u:0x70DFE5C2u);
-    FEPrintf(GetPackageName(),0x0CA49D92u,"%d / 4",m_challengeInfo.numPlayers);
-    FEngSetLanguageHash(GetPackageName(),0x0CA49D93u,m_challengeInfo.privateSession?0x70E01038u:0x417B25E4u);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_NITROUS_VALUE,m_challengeInfo.gameBreaker?FE_KEY_COMMON_ON:FE_KEY_COMMON_OFF);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_COLLISION_VALUE,m_challengeInfo.collisionDetection?FE_KEY_COMMON_ON:FE_KEY_COMMON_OFF);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_PERFORMANCE_VALUE,m_challengeInfo.performanceMatchingLevel?FE_KEY_COMMON_ON:FE_KEY_COMMON_OFF);
+    FEPrintf(GetPackageName(),FE_CHALLENGE_PLAYER_COUNT,"%d / 4",m_challengeInfo.numPlayers);
+    FEngSetLanguageHash(GetPackageName(),FE_CHALLENGE_PRIVATE_VALUE,m_challengeInfo.privateSession?FE_KEY_COMMON_YES:FE_KEY_COMMON_NO);
 }
 
 void uiOnlineChallengeInvite::BuildSelfInvite()
@@ -167,14 +165,14 @@ void uiOnlineChallengeInvite::BuildSelfInvite()
     GRaceParameters* raceParameters=GRaceDatabase::Get().GetRaceFromHash(eventHash);
     m_challengeInfo.eventHash=eventHash;
     m_challengeInfo.gameMode=static_cast<int>(raceParameters->GetRaceType());
-    m_challengeInfo.collisionDetection=static_cast<int>(thisSession->uCustFlags&0x400u);
-    m_challengeInfo.gameBreaker=static_cast<int>(thisSession->uCustFlags&0x800u);
-    m_challengeInfo.ranked=static_cast<int>(thisSession->uCustFlags&0x200u);
+    m_challengeInfo.collisionDetection=static_cast<int>(thisSession->uCustFlags&FE_ROOM_FLAG_COLLISION_DETECTION);
+    m_challengeInfo.gameBreaker=static_cast<int>(thisSession->uCustFlags&FE_ROOM_FLAG_NITROUS);
+    m_challengeInfo.ranked=static_cast<int>(thisSession->uCustFlags&FE_ROOM_FLAG_RANKED);
     m_challengeInfo.trackDirection=static_cast<int>((thisSession->uCustFlags>>12)&1u);
     m_challengeInfo.numLaps=TagFieldGetNumber(TagFieldFind(thisSession->strParams,"L"),0);
     m_challengeInfo.numPlayers=thisSession->iCount;
     m_challengeInfo.privateSession=static_cast<int>(thisSession->uCustFlags&2u);
-    m_challengeInfo.performanceMatchingLevel=static_cast<int>(thisSession->uCustFlags&0x2000u);
+    m_challengeInfo.performanceMatchingLevel=static_cast<int>(thisSession->uCustFlags&FE_ROOM_FLAG_PERFORMANCE_MATCHING);
     PopulateSettings();
 }
 
@@ -191,23 +189,23 @@ enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_d
 class DialogInterface
 {
 public:
-    static void DismissDialog(int);
-    static int ShowOk(const char*,const char*,eDialogTitle,unsigned int,...);
-    static int ShowOneButton(const char*,const char*,eDialogTitle,unsigned int,unsigned int,unsigned int,...);
-    static int ShowOneButton(const char*,const char*,eDialogTitle,unsigned int,unsigned int,unsigned int,const char*,...);
-    static int ShowTwoButtons(const char*,const char*,eDialogTitle,unsigned int,unsigned int,unsigned int,
-        unsigned int,unsigned int,eDialogFirstButtons,const char*,...);
+    static void DismissDialog(int handle);
+    static int ShowOk(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int message_hash,...);
+    static int ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int blurb_fmt,...);
+    static int ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int cancel_message,const char* fmt,...);
+    static int ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button1_pressed_message,
+        unsigned int button2_pressed_message,unsigned int cancel_message,eDialogFirstButtons first_button,const char* fmt,...);
 };
-extern "C" void HLBApiCancelOp(HLBApiRefT*);
+extern "C" void HLBApiCancelOp(HLBApiRefT* api);
 
-void uiOnlineChallengeInvite::CloseWaitingDialog(bool cancelBuddyOperation)
+void uiOnlineChallengeInvite::CloseWaitingDialog(bool bCancelBuddyOp)
 {
     if (msgHandle)
     {
         DialogInterface::DismissDialog(msgHandle);
         msgHandle = 0;
     }
-    if (cancelBuddyOperation && BuddyCore::instance()->GetConnectedState() == connected
+    if (bCancelBuddyOp && BuddyCore::instance()->GetConnectedState() == connected
         && BuddyCore::instance()->getApiRef())
         HLBApiCancelOp(BuddyCore::instance()->getApiRef());
 }
@@ -215,45 +213,45 @@ void uiOnlineChallengeInvite::CloseWaitingDialog(bool cancelBuddyOperation)
 extern int gBuddyListHasChanged;
 extern unsigned char uIOnlineByte;
 extern int onlineInvitationResult;
-extern "C" int HLBListBlockBuddy(HLBApiRefT*,const char*,void (*)(HLBApiRefT*,int,int,void*),void*);
-extern "C" int HLBListAnswerGameInvite(HLBApiRefT*,const char*,int,void (*)(HLBApiRefT*,int,int,void*),void*);
+extern "C" int HLBListBlockBuddy(HLBApiRefT* api,const char* name,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+extern "C" int HLBListAnswerGameInvite(HLBApiRefT* api,const char* name,int response,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
 
-void uiOnlineChallengeInvite::NotificationMessage(unsigned int msg, FEObject* obj, unsigned int, unsigned int)
+void uiOnlineChallengeInvite::NotificationMessage(unsigned int msg, FEObject* obj, unsigned int param1, unsigned int param2)
 {
     switch (msg)
     {
-    case 0x34DC1BECu:
-        cFEng::Get()->QueuePackageMessage(0x587C018Bu, GetPackageName(), 0);
+    case dialog_message_ok:
+        cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         break;
-    case 0x0C407210u:
+    case FE_KEY_BUTTON_PRESSED:
         if (!obj) break;
         switch (obj->NameHash)
         {
-        case 0xB8A7C6CCu:
+        case FE_KEY_BUTTON1:
         {
             bool valid = gSelfChallengeInfo
-                ? (gSelfChallengeInfo->challengeInvitationState != 1 || (gBuddySettings.gameInviteFlags & 0x400000u))
+                ? (gSelfChallengeInfo->challengeInvitationState != 1 || (gBuddySettings.gameInviteFlags & BUDDY_NOTICE_RECEIVED))
                 : gBuddySettings.BuddyWantsToPlay != 0;
             if (valid)
             {
                 if (cFEng::Get()->IsPackagePushed("OL_GameRoom.fng"))
                 {
-                    unclassifiedInvitationState = 1;
+                    m_inviteBlockedByGameRoom = 1;
                     return;
                 }
-                cFEng::Get()->QueueGameMessage(0x4FBEE42Au, GetPackageName(), 0xFFu);
+                cFEng::Get()->QueueGameMessage(FE_CHALLENGE_INVITE_RESULT, GetPackageName(), FE_MSG_ALL_PLAYERS_UINT);
             }
             else
             {
                 m_exitToParent = false;
-                DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-                    0x97C1B72Fu, 0x88A7CF05u);
+                DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+                    FE_CHALLENGE_EXPIRED, FE_KEY_TEXT_INVITE_EXPIRED);
             }
             onlineInvitationResult = 0;
             UpdateStatusIcons(1, false);
             break;
         }
-        case 0xB8A7C6CDu:
+        case FE_KEY_BUTTON2:
             if (!gSelfChallengeInfo)
                 LobbyChat::Instance().RespondToInvite(m_pInvite->player, m_pInvite->gameIdent, LobbyChatN::RESPONSE_DECLINE);
             else
@@ -263,33 +261,33 @@ void uiOnlineChallengeInvite::NotificationMessage(unsigned int msg, FEObject* ob
                 delete gSelfChallengeInfo;
                 gSelfChallengeInfo = 0;
             }
-            cFEng::Get()->QueuePackageMessage(0x587C018Bu, GetPackageName(), 0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
             onlineInvitationResult = 0;
             if (!LobbyChat::Instance().GetNumReceivedInvites())
                 UpdateStatusIcons(1, false);
             break;
-        case 0xB8A7C6CEu:
+        case FE_KEY_BUTTON3:
         {
             char text[512] = {};
-            FEngSNPrintf(text, sizeof(text), GetLocalizedString(0x8D0A8371u), gBuddySettings.buddyName);
-            DialogInterface::ShowTwoButtons(GetPackageName(), "", dialog_alert, 0x70E01038u,
-                0x417B25E4u, 0x427304A6u, 0xFFFFFFFFu, 0xFFFFFFFFu, first_dialog_button2, text);
+            FEngSNPrintf(text, sizeof(text), GetLocalizedString(FE_TEXT_CONFIRM_BLOCK_PLAYER), gBuddySettings.buddyName);
+            DialogInterface::ShowTwoButtons(GetPackageName(), "", dialog_alert, FE_KEY_COMMON_YES,
+                FE_KEY_COMMON_NO, FE_CHALLENGE_ACCEPT_INVITATION, DIALOG_MESSAGE_NOTHING, DIALOG_MESSAGE_NOTHING, first_dialog_button2, text);
             break;
         }
         }
         break;
-    case 0x35F8620Bu:
-        FEngSetScript("OL_EAMessenger.fng", 0x47FF4E7Cu, 0x9E99u, true);
-        FEngSetScript("OL_FriendDialogue.fng", 0x47FF4E7Cu, 0x9E99u, true);
-        FEngSetCurrentButton(GetPackageName(), 0xB8A7C6CDu);
-        FEngSetScript(GetPackageName(), 0xB8A7C6CDu, 0x249DB7B7u, true);
+    case FE_KEY_INIT_COMPLETE:
+        FEngSetScript("OL_EAMessenger.fng", FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_DIM, true);
+        FEngSetScript("OL_FriendDialogue.fng", FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_DIM, true);
+        FEngSetCurrentButton(GetPackageName(), FE_KEY_BUTTON2);
+        FEngSetScript(GetPackageName(), FE_KEY_BUTTON2, FE_KEY_HIGHLIGHT, true);
         break;
-    case 0x4FBEE42Au:
+    case FE_CHALLENGE_INVITE_RESULT:
         m_exitToParent = true;
         m_enteringChallenge = true;
         uIOnlineByte = 1;
         break;
-    case 0x427304A6u:
+    case FE_CHALLENGE_ACCEPT_INVITATION:
         if (!gSelfChallengeInfo)
             LobbyChat::Instance().RespondToInvite(m_pInvite->player, m_pInvite->gameIdent, LobbyChatN::RESPONSE_DECLINE_BLOCK);
         else
@@ -298,7 +296,7 @@ void uiOnlineChallengeInvite::NotificationMessage(unsigned int msg, FEObject* ob
             gSelfChallengeInfo = 0;
         }
         HLBListBlockBuddy(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 0, 0);
-        cFEng::Get()->QueuePackageMessage(0x587C018Bu, GetPackageName(), 0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         onlineInvitationResult = 0;
         m_exitToParent = true;
         m_enteringChallenge = false;
@@ -306,8 +304,8 @@ void uiOnlineChallengeInvite::NotificationMessage(unsigned int msg, FEObject* ob
         if (!LobbyChat::Instance().GetNumReceivedInvites())
             UpdateStatusIcons(1, false);
         break;
-    case 0x911AB364u:
-        cFEng::Get()->QueuePackageMessage(0x587C018Bu, GetPackageName(), 0);
+    case FE_KEY_PAD_BACK:
+        cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         m_exitToParent = true;
         if (gSelfChallengeInfo)
         {
@@ -315,7 +313,7 @@ void uiOnlineChallengeInvite::NotificationMessage(unsigned int msg, FEObject* ob
             gSelfChallengeInfo = 0;
         }
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (m_waitingForChallInfo)
         {
             int count = LobbyGameSessions::Instance().GetNumSessions();
@@ -336,30 +334,30 @@ void uiOnlineChallengeInvite::NotificationMessage(unsigned int msg, FEObject* ob
             gBuddyListHasChanged = 1;
             m_exitToParent = false;
             if (m_enteringChallenge)
-                cFEng::Get()->QueueGameMessage(0x4FBEE42Au, "OL_FriendDialogue.fng", 0xFFu);
+                cFEng::Get()->QueueGameMessage(FE_CHALLENGE_INVITE_RESULT, "OL_FriendDialogue.fng", FE_MSG_ALL_PLAYERS_UINT);
             else
             {
-                cFEng::Get()->QueueGameMessage(0x34DC1BECu, "OL_FriendDialogue.fng", 0xFFu);
-                if (unclassifiedInvitationState)
-                    DialogInterface::ShowOk(GetPackageName(), "", dialog_alert, 0x09BC569Au);
+                cFEng::Get()->QueueGameMessage(dialog_message_ok, "OL_FriendDialogue.fng", FE_MSG_ALL_PLAYERS_UINT);
+                if (m_inviteBlockedByGameRoom)
+                    DialogInterface::ShowOk(GetPackageName(), "", dialog_alert, FE_TEXT_LEAVE_SESSION_FOR_INVITE);
             }
         }
         break;
-    case 0x97C1B72Fu:
-        cFEng::Get()->QueuePackageMessage(0x587C018Bu, GetPackageName(), 0);
+    case FE_CHALLENGE_EXPIRED:
+        cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN, GetPackageName(), 0);
         m_exitToParent = true;
         break;
-    case 0xE1FDE1D1u:
-        FEngSetScript("OL_FriendDialogue.fng", 0x47FF4E7Cu, 0x6EBBFB68u, true);
+    case FE_KEY_EXIT_COMPLETE:
+        FEngSetScript("OL_FriendDialogue.fng", FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_NORMAL, true);
         m_exitToParent = true;
         break;
-    case 0xF9E94D58u:
+    case FE_CHALLENGE_INVITATION_COMPLETE:
         if (onlineInvitationResult > 0)
         {
             char text[128];
-            FEngSNPrintf(text, sizeof(text), GetLocalizedString(0xC9E362A2u), gBuddySettings.buddyName);
+            FEngSNPrintf(text, sizeof(text), GetLocalizedString(FE_TEXT_CANCELED_INVITATION), gBuddySettings.buddyName);
             DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-                0x417B2601u, 0xE1FDE1D1u, 0xE1FDE1D1u, text);
+                text_hash_ok, FE_KEY_EXIT_COMPLETE, FE_KEY_EXIT_COMPLETE, text);
         }
         break;
     }

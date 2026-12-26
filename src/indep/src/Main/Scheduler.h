@@ -4,24 +4,23 @@
 
 #include "Event.h"
 class TaskList;
-// Original Schedule fields; PC vptr0, bucket count4, array8..27, handle28.
+
 class Schedule
 {
 public:
-    // Original class allocation declarations; native callsites use FastMem
-    // with the actual class size and a null allocation label.
+
     static void* operator new(std::size_t size)
     { return gFastMem.Alloc(static_cast<unsigned int>(size), 0); }
     static void operator delete(void* memory, std::size_t size)
     { if (memory) gFastMem.Free(memory, static_cast<unsigned int>(size), 0); }
     explicit Schedule(int numBuckets);
     virtual ~Schedule();
-    int AddTask(int,Event::StaticData*,unsigned short,bool,int,int);
-    bool RemoveTask(int);
+    int AddTask(int tag,Event::StaticData* staticData,unsigned short priority,bool deterministic,int tickDelay,int repeat);
+    bool RemoveTask(int handle);
     void RemoveAllTasks();
     virtual void Process(int time,unsigned short priority) = 0;
 protected:
-    void RunTasks(int,unsigned short);
+    void RunTasks(int bankIndex,unsigned short priority);
 private:
     int fNumBuckets;
     TaskList* fTaskList[8];
@@ -58,9 +57,6 @@ public:
 };
 class ScheduleList;
 
-// Original declaration: PS2 FDR9 0x00A9FA30. Native ctor 0x006482D0
-// establishes these PC fields (44 bytes, naturally packed bools).
-// ScheduleList uses the restored native list, including its sentinel lifetime.
 class Scheduler
 {
 public:
@@ -68,11 +64,11 @@ public:
     Schedule* fSchedule_SimRate;
     Schedule* fSchedule_HalfSimRate;
     Schedule* fSchedule_QuarterSimRate;
-    static void Init(float);
+    static void Init(float timestep);
     static void Shutdown();
     float GetTime();
     float GetTimeStep() const;
-    void AddSchedule(Schedule*);
+    void AddSchedule(Schedule* schedule);
     float Run(bool full_speed);
     static Scheduler& Get() { return *fgScheduler; }
     void Synchronize(Timer to);
@@ -92,13 +88,11 @@ private:
     unsigned int mEventTick;
     Timer GetTargetTimer();
     void RunNormalSpeed(unsigned int delta_tick);
-    explicit Scheduler(float);
+    explicit Scheduler(float timestep);
     ~Scheduler();
     static void InterruptHandler();
 };
 
-// Original own header constructors012B243C/012B26E8/012B2604/012B2520.
-// The installed PC tables distinguish all four inlined constructor bodies.
 inline Schedule_OncePerGameLoop::Schedule_OncePerGameLoop() : Schedule(1) {}
 inline Schedule_SimRate::Schedule_SimRate() : Schedule(1) {}
 inline Schedule_HalfSimRate::Schedule_HalfSimRate() : Schedule(2) {}

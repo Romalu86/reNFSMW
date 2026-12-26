@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/AnimationFlags.hpp"
 #include "AnimPart.hpp"
 #include "../eagl4anim/FnAnim.h"
 struct bMatrix4;
@@ -9,32 +10,32 @@ public:
     enum eAC_PlayState { eACPS_ERROR=-1,eACPS_STOPPED=0,eACPS_PLAYING=1,eACPS_PAUSED=2 };
     CWorldAnimCtrl();
     ~CWorldAnimCtrl();
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*);
-    static void operator delete(void* memory, const char*) noexcept { operator delete(memory); }
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* ptr);
+    static void operator delete(void* memory, const char* allocationName) noexcept { operator delete(memory); }
     void Init();
     void Purge();
     void Clear();
     void Cleanup();
-    void SetLoopRange(unsigned int,unsigned int);
+    void SetLoopRange(unsigned int start,unsigned int end);
     EAGL4Anim::FnAnim* GetFnAnim(int dof) { return m_pFnAnim[dof]; }
-    int CreateFnAnim(EAGL4Anim::AnimMemoryMap*,int);
-    int CreateFnAnimFromBank(EAGL4Anim::AnimBank*,int,int);
-    int CreateFnAnimFromNamehash(unsigned int,int);
+    int CreateFnAnim(EAGL4Anim::AnimMemoryMap* memMap,int dof);
+    int CreateFnAnimFromBank(EAGL4Anim::AnimBank* animBank,int animIndex,int dof);
+    int CreateFnAnimFromNamehash(unsigned int namehash,int dof);
     void UpdateAnim();
     void AdvanceAnim();
-    int AdvanceAnimTime(float);
+    int AdvanceAnimTime(float timestep);
     void JumpToEnd();
     void JumpToEndForTrigger();
     void JumpToBeginForTrigger();
-    void ApplySpeedModifier(float);
+    void ApplySpeedModifier(float speed_modifier);
     float GetLoopRangeScaledStart();
     float GetLoopRangeScaledEnd();
     float GetEffectiveTimeScale() { return m_timeScale*m_f_speed_modifier; }
     bool IsCurrentlyDelayingBeforeWorldStart();
     bool IsCurrentlyDelayingBetweenLoops();
     int UpdateAnimPose();
-    void PredictPositionAtTime(float,bMatrix4*);
+    void PredictPositionAtTime(float timeValue,bMatrix4* world_position);
     CAnimPart* GetAnimPart() { return &m_animPart; }
     unsigned int GetNameHash();
     void SetNameHash(unsigned int hash) { m_NameHash=hash; }
@@ -44,32 +45,32 @@ public:
     int IsPaused();
     void SetFlags(int flags) { m_flags|=flags; }
     void ClearFlags(int flags) { m_flags&=~flags; }
-    void XorFlags(int);
+    void XorFlags(int flags);
     int GetCurIntFrame();
     float GetCurFloatFrame();
     float GetLength();
     int GetNumFrames();
     int GetStartTime();
-    void SetStartTime(int);
+    void SetStartTime(int startTime);
     float GetTimeScale() { return m_timeScale; }
     void SetTimeScale(float scale) { m_timeScale=scale; }
     float GetMasterDelayTime();
-    void SetMasterDelayTime(float delay) { m_masterDelayTime=delay; m_flags|=0x80; }
+    void SetMasterDelayTime(float delay) { m_masterDelayTime=delay; m_flags|=WAC_START_FLAG_DELAY_MASTER; }
     float GetLocalDelayTime();
-    void SetLocalDelayTime(float delay) { m_localDelayTime=delay; m_flags|=0x100; }
+    void SetLocalDelayTime(float delay) { m_localDelayTime=delay; m_flags|=WAC_START_FLAG_DELAY_LOCAL; }
     float GetAnimLength() { return m_animLength; }
     float GetAnimLengthInSeconds();
     float GetEvalTime() { return m_evalTime; }
-    void SetEvalTime(float);
+    void SetEvalTime(float evalTime);
     float GetEvalTimeInSeconds() { return (m_evalTime*0.0333333350718021392822265625f)/(m_timeScale*m_f_speed_modifier); }
-    void SetEvalTimeInSeconds(float);
+    void SetEvalTimeInSeconds(float seconds);
     void Play() { PlayState=eACPS_PLAYING; }
     void Stop() { PlayState=eACPS_STOPPED; m_evalTime=0.0f; }
     void Pause() { PlayState=eACPS_PAUSED; }
-    void DoSnapshot(class ReplaySnapshot*);
+    void DoSnapshot(class ReplaySnapshot* snapshot);
     int GetAllocated() { return m_isAllocated; }
     void SetAllocated() { m_isAllocated=1; }
-    void GetFlagString(unsigned int,char*,int);
+    void GetFlagString(unsigned int flag,char* buffer,int size);
     eAC_PlaybackDirection PlayDirection;
     eAC_StartType StartType;
     eAC_PlayState PlayState;
@@ -106,5 +107,5 @@ inline void CWorldAnimCtrl::JumpToEndForTrigger() { m_evalTime=m_animLength; Pla
 
 inline void CWorldAnimCtrl::SetLoopRange(unsigned int start,unsigned int end)
 {
-    m_flags|=0x40; m_loop_range_start=start; m_loop_range_end=end;
+    m_flags|=WAC_PLAY_FLAG_RANGE; m_loop_range_start=start; m_loop_range_end=end;
 }

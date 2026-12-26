@@ -1,3 +1,7 @@
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include <new>
 #include "../../frontend/fenginterfaces/FEngInterface.hpp"
 #include "../../frontend/fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -6,7 +10,7 @@
 #include "../../misc/GameFlow.hpp"
 void PcRequestDisplayFrameSkip(int frames);
 enum eSNDCTLSTATE;
-void SetSoundControlState(bool,eSNDCTLSTATE,char*);
+void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
 #include "../../Main/Event.h"
 
 class ESndGameState : public Event
@@ -33,24 +37,16 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011FF894.
-
-
-
-// PC 0x00621EF0; PS2 procedure 0x011FFFC0.
 #pragma optimize("w", on)
 EFadeScreenOn::~EFadeScreenOn()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x00621F00; PS2 procedure 0x01200038.
 const char* EFadeScreenOn::GetEventName() const
 {
     return "EFadeScreenOn";
 }
-
-
 
 void EFadeScreenOn_MakeEvent_Callback(const void* staticData)
 {
@@ -58,23 +54,22 @@ void EFadeScreenOn_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EFadeScreenOn))) EFadeScreenOn(data->fPcFastFade);
 }
 
-
 EFadeScreenOn::EFadeScreenOn(bool pcFastFade)
 : Event(16),fPcFastFade(pcFastFade)
 {
     PcRequestDisplayFrameSkip(2);
     if(!cFEng::Get()->IsPackagePushed("FadeScreen.fng"))
-        cFEng::Get()->PushNoControlPackage("FadeScreen.fng",static_cast<FE_PACKAGE_PRIORITY>(0x67));
+        cFEng::Get()->PushNoControlPackage("FadeScreen.fng",static_cast<FE_PACKAGE_PRIORITY>(MW_FE_PACKAGE_PRIORITY_SECOND_CLOSEST));
     if(TheGameFlowManager.GetState()==GAMEFLOW_STATE_IN_FRONTEND
        && cFEngJoyInput::Get()->IsJoyEnabled(JOYSTICK_PORT_ALL))
         cFEngJoyInput::Get()->JoyDisable(JOYSTICK_PORT_ALL,true);
     FEManager::Get()->SuppressControllerError(true);
-    if(!FEngIsScriptSet("FadeScreen.fng",0x027FF2DC,0x5079C8F8))
+    if(!FEngIsScriptSet("FadeScreen.fng",PAINT_COLOR_KEY_BLACK,FE_KEY_APPEAR_INT))
         {
             if (fPcFastFade)
-                FEngSetScript("FadeScreen.fng",0x027FF2DC,0xD42290DD,true);
+                FEngSetScript("FadeScreen.fng",PAINT_COLOR_KEY_BLACK,FADE_SCREEN_SCRIPT_SHOW_BLACK,true);
             else
-                FEngSetScript("FadeScreen.fng",0x027FF2DC,0x5079C8F8,true);
+                FEngSetScript("FadeScreen.fng",PAINT_COLOR_KEY_BLACK,FE_KEY_APPEAR_INT,true);
         }
     void* memory=Event::operator new(16);
     if(memory)::new(memory) ESndGameState(11,true);

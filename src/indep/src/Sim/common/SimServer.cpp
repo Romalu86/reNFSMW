@@ -31,15 +31,15 @@ bool Connection::Service(Packet* packet)
     return false;
 }
 
-ConnStatus CheckService(HSIMSERVICE service)
+ConnStatus CheckService(HSIMSERVICE hservice)
 {
-    return service ? reinterpret_cast<Connection*>(service)->DoStatusCheck() : CONNSTATUS_INVALID;
+    return hservice ? reinterpret_cast<Connection*>(hservice)->DoStatusCheck() : CONNSTATUS_INVALID;
 }
 
-void CloseService(HSIMSERVICE service)
+void CloseService(HSIMSERVICE hservice)
 {
-    if (service)
-        reinterpret_cast<Connection*>(service)->Close();
+    if (hservice)
+        reinterpret_cast<Connection*>(hservice)->Close();
 }
 
 }

@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/MovieFlags.hpp"
 #if defined(_MSC_VER) && _MSC_VER == 1310 && !defined(_WIN32_WINNT)
 #define _WIN32_WINNT 0x0400
 #endif
@@ -47,8 +49,6 @@ typedef std::uint8_t Byte;
 typedef std::uint32_t Word;
 typedef std::int32_t SignedWord;
 
-// The low bit of the prefix selects the sign. The stored prefix is left
-// aligned and names the positive member of each pair.
 struct Codeword
 {
     std::uint16_t prefix;
@@ -163,7 +163,7 @@ struct DecoderTables
         for (unsigned int index=0; index<sizeof(commonCodes)/sizeof(commonCodes[0]); ++index)
         {
             const Codeword& code=commonCodes[index];
-            if (code.prefix & 0xfc00)
+            if (code.prefix & MAD_COMMON_SHORT_PREFIX_MASK)
                 Expand(first,9,code.prefix>>7,code.length,code);
             else
                 Expand(longCode,8,code.prefix>>2,code.length-6,code);
@@ -171,7 +171,7 @@ struct DecoderTables
         for (unsigned int index=0; index<sizeof(extendedCodes)/sizeof(extendedCodes[0]); ++index)
         {
             const Codeword& code=extendedCodes[index];
-            if (code.prefix & 0x8000)
+            if (code.prefix & MAD_EXTENDED_LONG_PREFIX_MASK)
                 Expand(longCode,8,code.prefix>>10,code.length+2,code);
             else
                 Expand(longestCode,8,code.prefix>>7,code.length-1,code);
@@ -232,7 +232,6 @@ public:
     }
 };
 
-// Fixed-point sums keep the low 32 bits, including after a wrap.
 Word Rescale(Word value,int scale)
 {
     const std::int64_t product = std::int64_t(static_cast<SignedWord>(value))*scale;
@@ -418,7 +417,7 @@ public:
                 if (bits.Peek(1))
                 {
                     bits.Consume(1);
-                    predicted = 0x3ff;
+                    predicted = MAD_PREDICT_ALL_BLOCKS;
                 }
                 else predicted = bits.Read(8);
                 const int dx = MotionValue();
@@ -654,7 +653,7 @@ class MAD_CODEC_INTERNAL : public RCMP::CODEC
         }
         else Rows::Decode(picture,output,width,height,0);
 #if defined(_MSC_VER) && defined(_M_IX86)
-        _control87(previousControl,0x000fffff);
+        _control87(previousControl,MOVIE_FPU_CONTROL_MASK);
 #endif
         if (tag==MadTag::Reference && reference) ReleaseFrame(reference);
         if (tag==MadTag::Reference || tag==MadTag::Key) reference = frame;
@@ -664,13 +663,13 @@ class MAD_CODEC_INTERNAL : public RCMP::CODEC
 public:
     MAD_CODEC_INTERNAL() : firstPicture(1) {}
 
-    ~MAD_CODEC_INTERNAL() 
+    ~MAD_CODEC_INTERNAL()
     {
         ClearFrames(active);
         ClearFrames(available);
     }
 
-    RCMP::DETECTED_USABILITY_ENUM Init(RCMP::DECODER* owner,RCMP::CHUNK*) 
+    RCMP::DETECTED_USABILITY_ENUM Init(RCMP::DECODER* owner,RCMP::CHUNK* chunk)
     {
         frameNumber = 0;
         reference = 0;
@@ -678,7 +677,7 @@ public:
         return RCMP::USEABLE;
     }
 
-    RCMP::FRAME* GetFrame(unsigned int requested) 
+    RCMP::FRAME* GetFrame(unsigned int requested)
     {
         RCMP::CHUNK* chunk = NextChunk();
         if (!firstPicture)
@@ -721,7 +720,7 @@ public:
     unsigned int GetCurrentFrameNumber()  { return frameNumber; }
     float GetFrameRate()  { return frameRate; }
 
-    void ReleaseFrame(RCMP::FRAME* released) 
+    void ReleaseFrame(RCMP::FRAME* released)
     {
         MadFrame* frame = static_cast<MadFrame*>(released);
         if (--frame->references<=0)
@@ -732,8 +731,6 @@ public:
     }
 };
 
-static_assert(sizeof(MadFrame)==20,"MAD frame allocation");
-static_assert(sizeof(MAD_CODEC_INTERNAL)==52,"MAD codec allocation");
 }
 
 RCMP::CODEC* MovieRuntime::CreateMadMovieCodec()

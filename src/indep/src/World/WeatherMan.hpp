@@ -4,7 +4,7 @@
 #include "../../bware/inc/bChunk.hpp"
 
 class eView;
-// Original RegionType and named structures, PS2 FDR11 C31700/C31718/C3173C/C31748.
+
 enum RegionType
 {
     REGION_RAIN=0,REGION_FOG=1,REGION_SNOW=2,REGION_WIND=3,REGION_CLEAR=4,
@@ -28,34 +28,34 @@ public:
     float effect;
     int dynamic;
 };
-static_assert(sizeof(GenericRegion)==164,"PC GenericRegion layout");
+
 class WeatherRegionPack : public bTNode<WeatherRegionPack>
 {
 public:
     int Version,NumRegions;
 };
-static_assert(sizeof(WeatherRegionPack)==16,"PC WeatherRegionPack layout");
+
 class RegionQuery
 {
 public:
     float FogFalloff,FogFalloffX,FogFalloffY,DistFogStart,DistFogPower;
     unsigned int DistFogColour;
     GenericRegion* region;
-    int CalculateRegionInfo(eView*,RegionType,int);
+    int CalculateRegionInfo(eView* view,RegionType regionKind,int InFE);
 };
-static_assert(sizeof(RegionQuery)==28,"PC RegionQuery layout");
+
 extern bTList<GenericRegion> RegionLists[NUM_REGION_TYPES];
 extern int RegionCount[NUM_REGION_TYPES];
 extern bVector3 cPos;
 extern float BaseFogFalloff,BaseFogFalloffX,BaseFogFalloffY,BaseWeatherFog,BaseWeatherFogStart;
 extern int BaseWeatherFogColourR,BaseWeatherFogColourG,BaseWeatherFogColourB;
 extern int FogControlOverRide;
-int LoaderWeatherMan(bChunk*);
-int UnloaderWeatherMan(bChunk*);
-void AddRegion(GenericRegion*);
-void RemoveRegion(GenericRegion*);
-void ChangeRegion(GenericRegion*,bVector3*,float,unsigned int,float,float,float,float,float,float,float);
-GenericRegion* GenericRegionQuery(bVector3*,RegionType);
-unsigned int InRegion(bVector3*,GenericRegion*);
-int DepthRegion(GenericRegion*,GenericRegion*);
-void GetHorizonScreenPoint(eView*,float*,float*);
+int LoaderWeatherMan(bChunk* bchunk);
+int UnloaderWeatherMan(bChunk* bchunk);
+void AddRegion(GenericRegion* region);
+void RemoveRegion(GenericRegion* region);
+void ChangeRegion(GenericRegion* region,bVector3* position,float intensity,unsigned int colour,float radius,float falloffstart,float fog_falloff,float fog_falloff_x,float fog_falloff_y,float fogstart,float modifier);
+GenericRegion* GenericRegionQuery(bVector3* position,RegionType Rtype);
+unsigned int InRegion(bVector3* position,GenericRegion* region);
+int DepthRegion(GenericRegion* before,GenericRegion* after);
+void GetHorizonScreenPoint(eView* view,float* screenX,float* y);

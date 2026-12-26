@@ -34,7 +34,7 @@ public:
     unsigned int ID;
 
     FEScript() { Init(); }
-    FEScript(FEScript& script, bool copyData);
+    FEScript(FEScript& script, bool bReference);
     virtual ~FEScript();
     void Init();
     void operator=(FEScript& script);
@@ -46,10 +46,10 @@ public:
     const char* GetName() const { return pName; }
     void SetName(const char* name);
     void SetTrackCount(int count);
-    void SetPlayAction(unsigned char action);
-    void SetLength(int length);
-    void GenerateBaseKeyFrom(FEScript* script, int time);
-    FEKeyTrack* FindTrack(FEKeyTrack_Indices index) const;
+    void SetPlayAction(unsigned char ActionType);
+    void SetLength(int NewLength);
+    void GenerateBaseKeyFrom(FEScript* pSrcScript, int iSrcTime);
+    FEKeyTrack* FindTrack(FEKeyTrack_Indices TrackIndex) const;
     bool SetKeyTrackValueAt(int time, unsigned int track, FEVector2& value);
     bool SetKeyTrackValueAt(int time, unsigned int track, FEVector3& value);
     bool SetKeyTrackValueAt(int time, unsigned int track, FEQuaternion& value);
@@ -58,7 +58,7 @@ public:
     bool SetKeyTrackValueAt(int time, unsigned int track, float& value);
     bool SetKeyTrackValueAt(int time, unsigned int track, bool& value);
     void SetBaseTrackValueAt(int time, unsigned int track, FEVector3& value);
-    void ScaleScript(int length);
+    void ScaleScript(int NewLength);
     FEScript* GetNext() const { return static_cast<FEScript*>(FEMinNode::GetNext()); }
     FEScript* GetPrev() const;
 };

@@ -1,3 +1,4 @@
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
 #include "GraphicsShadowMeshes.hpp"
 #include "GraphicsEffect.hpp"
 #include "GraphicsSubmission.hpp"
@@ -7,30 +8,26 @@
 #include <cstring>
 #include <new>
 
-ShadowMapMeshManager* shadowMapMeshManager; //00982D10
+ShadowMapMeshManager* shadowMapMeshManager;
 #pragma bss_seg(push, ".bss$844")
-int shadowMeshColourSequence;              //0098856C
+int shadowMeshColourSequence;
 #pragma bss_seg(pop)
-bool stopAfterFirstShadowMesh;             //00988570
-// Existing original callback identities shared by scenery loading/unloading.
-void (*SectionConnectionCallback)(ScenerySectionHeader*);    //009A3A40
-void (*SectionDisconnectionCallback)(ScenerySectionHeader*); //009A3A44
+bool stopAfterFirstShadowMesh;
+
+void (*SectionConnectionCallback)(ScenerySectionHeader*);
+void (*SectionDisconnectionCallback)(ScenerySectionHeader*);
 namespace SimpleModelAnim { bool IsAnimatedModel(unsigned int hash); }
 
-// PC006C9780..006C9791 and the inlined allocation in006D7E09..006D7E18.
-void* ShadowMapMesh::operator new(std::size_t)
+void* ShadowMapMesh::operator new(std::size_t size)
 {
     return bOMalloc(shadowMapMeshManager->Pool);
 }
 
-// PC006C97A0..006C97B8. The deleting wrapper and constructor unwind use
-// this same class-specific allocator pair; no separate heap is introduced.
 void ShadowMapMesh::operator delete(void* memory)
 {
     bFree(shadowMapMeshManager->Pool,memory);
 }
 
-// PC006D7B30..006D7C0F. Native does not initialize list links or lock cursors.
 ShadowMapMesh::ShadowMapMesh(int section, unsigned int indices, unsigned int vertices)
 {
     SectionNumber = section;
@@ -53,7 +50,6 @@ ShadowMapMesh::ShadowMapMesh(int section, unsigned int indices, unsigned int ver
     Colour.w = 1.0f;
 }
 
-// PC006D7C10..006D7C35. Native leaves the released pointer fields unchanged.
 ShadowMapMesh::~ShadowMapMesh()
 {
     if (VertexBuffer)
@@ -62,7 +58,6 @@ ShadowMapMesh::~ShadowMapMesh()
         IndexBuffer->Release();
 }
 
-// PC006C9810..006C985F.
 void ShadowMapMesh::Lock()
 {
     IndexCount = 0;
@@ -75,8 +70,6 @@ void ShadowMapMesh::Lock()
         VertexBuffer->Lock(0,0,reinterpret_cast<void**>(&VertexWrite),0);
 }
 
-// PC006C9AA0..006C9B11. Native binds the vertex buffer even when the
-// index count is zero; the division of the count uses signed arithmetic.
 void ShadowMapMesh::Draw()
 {
     if (!VertexBuffer || !IndexBuffer)
@@ -90,8 +83,6 @@ void ShadowMapMesh::Draw()
     }
 }
 
-// PC006D7F70..006D806A. One selected effect/pass is used for the entire
-// list. The native debug byte may stop traversal after its first mesh.
 void ShadowMapMeshManager::Render(eView* view)
 {
     if (Meshes.IsEmpty())
@@ -105,15 +96,15 @@ void ShadowMapMeshManager::Render(eView* view)
     effect->Effect->BeginPass(0);
     SetGraphicsWorldTransform(&eMathIdentityMatrix,view->ID);
     effect->Effect->CommitChanges();
-    bNode* link=Meshes.GetHead();
-    while (link!=Meshes.EndOfList())
+    bNode* listNode=Meshes.GetHead();
+    while (listNode!=Meshes.EndOfList())
     {
-        ShadowMapMesh* mesh=link ? reinterpret_cast<ShadowMapMesh*>(
-            reinterpret_cast<unsigned char*>(link)-offsetof(ShadowMapMesh,Links)) : 0;
+        ShadowMapMesh* mesh=listNode ? reinterpret_cast<ShadowMapMesh*>(
+            reinterpret_cast<unsigned char*>(listNode)-offsetof(ShadowMapMesh,Links)) : 0;
         mesh->Draw();
         if (stopAfterFirstShadowMesh)
             break;
-        link=mesh->Links.Next;
+        listNode=mesh->Links.Next;
     }
     effect->Effect->EndPass();
     effect->Cleanup();
@@ -122,42 +113,39 @@ void ShadowMapMeshManager::Render(eView* view)
     graphicsDevice->SetRenderState(D3DRS_CULLMODE,D3DCULL_CW);
 }
 
-// PC006C9860..006C9A6B. The platform records remain opaque serialized104-
-// byte data. The first pass rebases triangle indices, then the second pass
-// copies each distinct shader group's positions through the actual matrix.
 void ShadowMapMesh::Append(eSolid* solid, const bMatrix4* transform)
 {
     if (!IndexWrite || !VertexWrite)
         return;
     unsigned char* platform = reinterpret_cast<unsigned char*>(solid->PlatInfo);
     int count;
-    std::memcpy(&count,platform+0x10,sizeof(count));
+    std::memcpy(&count,platform+MESH_PLATFORM_OFFSET_MESH_COUNT,sizeof(count));
     unsigned char* previous = 0;
     unsigned int vertexOffset = 0;
     for (int i=0; i<count; ++i)
     {
         unsigned char* records = 0;
-        std::memcpy(&records,platform+0x14,sizeof(records));
+        std::memcpy(&records,platform+MESH_PLATFORM_OFFSET_MESH_RECORDS,sizeof(records));
         unsigned char* record = records + static_cast<unsigned int>(i)*104u;
         unsigned int bytes;
-        std::memcpy(&bytes,record+0x50,sizeof(bytes));
+        std::memcpy(&bytes,record+MESH_RECORD_OFFSET_VERTEX_BYTES,sizeof(bytes));
         if (bytes > 0)
         {
             if (previous)
             {
                 GraphicsEffect* effect;
-                std::memcpy(&effect,previous+0x34,sizeof(effect));
+                std::memcpy(&effect,previous+MESH_RECORD_OFFSET_EFFECT,sizeof(effect));
                 unsigned int previousBytes;
-                std::memcpy(&previousBytes,previous+0x50,sizeof(previousBytes));
+                std::memcpy(&previousBytes,previous+MESH_RECORD_OFFSET_VERTEX_BYTES,sizeof(previousBytes));
                 vertexOffset += previousBytes/static_cast<unsigned int>(effect->VertexStride);
             }
             previous = record;
         }
         unsigned short* indices;
-        std::memcpy(&indices,platform+0x24,sizeof(indices));
+        std::memcpy(&indices,platform+MESH_PLATFORM_OFFSET_INDEX_BUFFER,sizeof(indices));
         unsigned int firstIndex, triangles;
-        std::memcpy(&firstIndex,record+0x44,sizeof(firstIndex));
-        std::memcpy(&triangles,record+0x40,sizeof(triangles));
+        std::memcpy(&firstIndex,record+MESH_RECORD_OFFSET_FIRST_INDEX,sizeof(firstIndex));
+        std::memcpy(&triangles,record+MESH_RECORD_OFFSET_TRIANGLES,sizeof(triangles));
         indices += firstIndex;
         const unsigned int indicesAdded = triangles*3u;
         for (unsigned int triangle=0; triangle<triangles; ++triangle)
@@ -168,31 +156,31 @@ void ShadowMapMesh::Append(eSolid* solid, const bMatrix4* transform)
             ++IndexWrite;
             *IndexWrite = static_cast<unsigned short>(*indices++ + vertexOffset + VertexCount);
             ++IndexWrite;
-            std::memcpy(&triangles,record+0x40,sizeof(triangles));
+            std::memcpy(&triangles,record+MESH_RECORD_OFFSET_TRIANGLES,sizeof(triangles));
         }
         IndexCount += indicesAdded;
-        std::memcpy(&count,platform+0x10,sizeof(count));
+        std::memcpy(&count,platform+MESH_PLATFORM_OFFSET_MESH_COUNT,sizeof(count));
     }
-    unsigned int previousShader = 0xFFFFFFFFu;
-    std::memcpy(&count,platform+0x10,sizeof(count));
+    unsigned int previousShader = GRAPHICS_NO_PREVIOUS_SHADER;
+    std::memcpy(&count,platform+MESH_PLATFORM_OFFSET_MESH_COUNT,sizeof(count));
     for (int i=0; i<count; ++i)
     {
         unsigned char* records = 0;
-        std::memcpy(&records,platform+0x14,sizeof(records));
+        std::memcpy(&records,platform+MESH_PLATFORM_OFFSET_MESH_RECORDS,sizeof(records));
         unsigned char* record = records + static_cast<unsigned int>(i)*104u;
         unsigned int shader;
-        std::memcpy(&shader,record+0x30,sizeof(shader));
+        std::memcpy(&shader,record+MESH_RECORD_OFFSET_SHADER,sizeof(shader));
         if (shader != previousShader)
         {
             unsigned int bytes;
-            std::memcpy(&bytes,record+0x50,sizeof(bytes));
+            std::memcpy(&bytes,record+MESH_RECORD_OFFSET_VERTEX_BYTES,sizeof(bytes));
             previousShader = shader;
             if (bytes)
             {
                 const unsigned char* vertex;
                 GraphicsEffect* effect;
-                std::memcpy(&vertex,record+0x4C,sizeof(vertex));
-                std::memcpy(&effect,record+0x34,sizeof(effect));
+                std::memcpy(&vertex,record+MESH_RECORD_OFFSET_VERTEX_DATA,sizeof(vertex));
+                std::memcpy(&effect,record+MESH_RECORD_OFFSET_EFFECT,sizeof(effect));
                 int vertices = static_cast<int>(bytes/static_cast<unsigned int>(effect->VertexStride));
                 const int stride = graphicsEffects[shader]->VertexStride;
                 for (; vertices>0; --vertices)
@@ -210,11 +198,10 @@ void ShadowMapMesh::Append(eSolid* solid, const bMatrix4* transform)
                 }
             }
         }
-        std::memcpy(&count,platform+0x10,sizeof(count));
+        std::memcpy(&count,platform+MESH_PLATFORM_OFFSET_MESH_COUNT,sizeof(count));
     }
 }
 
-// PC006DC430..006DC4A8. Existing non-null callbacks are preserved.
 #pragma inline_depth(0)
 ShadowMapMeshManager::ShadowMapMeshManager()
 {
@@ -226,8 +213,6 @@ ShadowMapMeshManager::ShadowMapMeshManager()
 }
 #pragma inline_depth()
 
-// PC006DC4B0..006DC507 plus the existing list-destruction emission006D9A00.
-// Native deletes/nulls the pool before destroying any remaining list nodes.
 #pragma inline_depth(0)
 ShadowMapMeshManager::~ShadowMapMeshManager()
 {
@@ -235,17 +220,14 @@ ShadowMapMeshManager::~ShadowMapMeshManager()
     Pool = 0;
     while (!Meshes.IsEmpty())
     {
-        bNode* link = Meshes.RemoveHead();
+        bNode* listNode = Meshes.RemoveHead();
         ShadowMapMesh* mesh = reinterpret_cast<ShadowMapMesh*>(
-            reinterpret_cast<unsigned char*>(link)-offsetof(ShadowMapMesh,Links));
+            reinterpret_cast<unsigned char*>(listNode)-offsetof(ShadowMapMesh,Links));
         delete mesh;
     }
 }
 #pragma inline_depth()
 
-// PC006D7C40..006D7F0E. All qualifying segments must have supported shaders
-// and opaque textures. Native keeps two4096-entry stack arrays without an
-// additional capacity guard, then creates one mesh for the section.
 void ShadowMapMeshManager::LoadSection(ScenerySectionHeader* section)
 {
     SceneryInstance* instances[4096];
@@ -258,8 +240,8 @@ void ShadowMapMeshManager::LoadSection(ScenerySectionHeader* section)
         SceneryInfo* info = &section->pSceneryInfo[instance->SceneryInfoNumber];
         if (SimpleModelAnim::IsAnimatedModel(info->NameHash[0]))
             continue;
-        if ((instance->ExcludeFlags & 0x40000000u)
-            || !(instance->ExcludeFlags & 0x300000u))
+        if ((instance->ExcludeFlags & SCENERY_SHADOW_EXCLUDED)
+            || !(instance->ExcludeFlags & SCENERY_SHADOW_CASTER_FLAGS))
             continue;
         eModel* model = info->pModel[0];
         if (!model || !model->Solid)
@@ -267,32 +249,32 @@ void ShadowMapMeshManager::LoadSection(ScenerySectionHeader* section)
         eSolid* solid = model->Solid;
         unsigned char* platform = reinterpret_cast<unsigned char*>(solid->PlatInfo);
         int count;
-        std::memcpy(&count,platform+0x10,sizeof(count));
+        std::memcpy(&count,platform+MESH_PLATFORM_OFFSET_MESH_COUNT,sizeof(count));
         unsigned int indices = 0, vertices = 0;
         bool collect = count > 0;
         unsigned char* records = 0;
         if (count > 0)
-            std::memcpy(&records,platform+0x14,sizeof(records));
+            std::memcpy(&records,platform+MESH_PLATFORM_OFFSET_MESH_RECORDS,sizeof(records));
         for (int part=0; part<count; ++part)
         {
             const unsigned char* record = records + static_cast<unsigned int>(part)*104u;
             unsigned int segmentIndices, bytes, shader;
-            std::memcpy(&segmentIndices,record+0x5C,sizeof(segmentIndices));
+            std::memcpy(&segmentIndices,record+MESH_RECORD_OFFSET_SEGMENT_INDICES,sizeof(segmentIndices));
             indices += segmentIndices;
-            std::memcpy(&bytes,record+0x50,sizeof(bytes));
+            std::memcpy(&bytes,record+MESH_RECORD_OFFSET_VERTEX_BYTES,sizeof(bytes));
             if (bytes > 0)
             {
                 GraphicsEffect* effect;
-                std::memcpy(&effect,record+0x34,sizeof(effect));
+                std::memcpy(&effect,record+MESH_RECORD_OFFSET_EFFECT,sizeof(effect));
                 vertices += bytes/static_cast<unsigned int>(effect->VertexStride);
             }
-            std::memcpy(&shader,record+0x30,sizeof(shader));
+            std::memcpy(&shader,record+MESH_RECORD_OFFSET_SHADER,sizeof(shader));
             if (shader!=0 && shader!=3 && shader!=5 && shader!=1 && shader!=6)
             {
                 collect = false;
                 break;
             }
-            const unsigned char textureIndex = record[0x18];
+            const unsigned char textureIndex = record[MESH_RECORD_OFFSET_TEXTURE_INDEX];
             TextureInfo* texture = solid->pTextureTable[textureIndex].pTextureInfo;
             if (!texture || texture->AlphaUsageType == 1)
             {
@@ -309,7 +291,7 @@ void ShadowMapMeshManager::LoadSection(ScenerySectionHeader* section)
             ++selectedCount;
         }
         if (std::strncmp(solid->Name,"SHADOW",6)==0)
-            instance->ExcludeFlags |= 0x10u;
+            instance->ExcludeFlags |= SCENERY_SHADOW_SHADOW_ONLY;
     }
     if (static_cast<int>(totalIndices)<=0 || static_cast<int>(totalVertices)<=0
         || static_cast<int>(pcVideoSettingsWords[32])<=0)
@@ -337,7 +319,7 @@ void ShadowMapMeshManager::LoadSection(ScenerySectionHeader* section)
         transform.v3.z = instance->Position[2];
         transform.v3.w = 1.0f;
         mesh->Append(solids[i],&transform);
-        instance->ExcludeFlags |= 0x04000000u;
+        instance->ExcludeFlags |= SCENERY_SHADOW_MESH_MERGED;
     }
     if (mesh->IndexBuffer)
         mesh->IndexBuffer->Unlock();
@@ -349,29 +331,27 @@ void ShadowMapMeshManager::LoadSection(ScenerySectionHeader* section)
     Meshes.AddTail(&mesh->Links);
 }
 
-// PC006D7F10..006D7F63. Only the first matching section mesh is removed.
 #pragma optimize("y", off)
 #pragma inline_depth(0)
 void ShadowMapMeshManager::UnloadSection(ScenerySectionHeader* section)
 {
-    bNode* link = Meshes.GetHead();
-    while (link != Meshes.EndOfList())
+    bNode* listNode = Meshes.GetHead();
+    while (listNode != Meshes.EndOfList())
     {
-        ShadowMapMesh* mesh = link ? reinterpret_cast<ShadowMapMesh*>(
-            reinterpret_cast<unsigned char*>(link)-offsetof(ShadowMapMesh,Links)) : 0;
+        ShadowMapMesh* mesh = listNode ? reinterpret_cast<ShadowMapMesh*>(
+            reinterpret_cast<unsigned char*>(listNode)-offsetof(ShadowMapMesh,Links)) : 0;
         if (mesh->SectionNumber == section->SectionNumber)
         {
             mesh->Links.Remove();
             delete mesh;
             return;
         }
-        link = mesh->Links.Next;
+        listNode = mesh->Links.Next;
     }
 }
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC006DC3F0..006DC401 and006DC410..006DC421, installed callback bodies.
 void LoadSectionShadowMeshes(ScenerySectionHeader* section)
 {
     shadowMapMeshManager->LoadSection(section);
@@ -381,7 +361,6 @@ void UnloadSectionShadowMeshes(ScenerySectionHeader* section)
     shadowMapMeshManager->UnloadSection(section);
 }
 
-// PC006DC510..006DC570 with its scalar-construction unwind boundary.
 void InitializeShadowMapMeshManager()
 {
     void* allocation = ::operator new(sizeof(ShadowMapMeshManager));

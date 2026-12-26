@@ -15,62 +15,62 @@ struct UnlockDatum
 extern UnlockDatum TheUnlockData[57];
 extern char gMaxPartLevels[57];
 void DefaultUnlockData();
-void UnlockUnlockableThing(eUnlockableEntity,unsigned int,int,const char*);
-void MarkUnlockableThingSeen(eUnlockableEntity,unsigned int);
-bool DoesCategoryHaveNewUnlock(eUnlockableEntity);
-eUnlockableEntity MapCarPartToUnlockable(int,CarPart*);
-eUnlockableEntity MapPerfPkgToUnlockable(Physics::Upgrades::Type);
-const FECarPartInfo* LookupFEPartInfo(eUnlockableEntity,int);
-eUnlockableEntity ConvertBigBangUpgradeAward(const char*);
-void AwardUnlockUpgrade(Attrib::Gen::gameplay&);
+void UnlockUnlockableThing(eUnlockableEntity entity,unsigned int filter,int level,const char* part_name);
+void MarkUnlockableThingSeen(eUnlockableEntity entity,unsigned int filter);
+bool DoesCategoryHaveNewUnlock(eUnlockableEntity entity);
+eUnlockableEntity MapCarPartToUnlockable(int carslot,CarPart* part);
+eUnlockableEntity MapPerfPkgToUnlockable(Physics::Upgrades::Type pkg_type);
+const FECarPartInfo* LookupFEPartInfo(eUnlockableEntity unlockable,int upgrade_level);
+eUnlockableEntity ConvertBigBangUpgradeAward(const char* partname);
+void AwardUnlockUpgrade(Attrib::Gen::gameplay& inst);
 class UnlockSystem
 {
 public:
-    static bool IsUnlockableUnlocked(eUnlockFilters,eUnlockableEntity,int,int,bool);
-    static bool IsCarPartUnlocked(eUnlockFilters,int,CarPart*,int,bool);
-    static bool IsPerfPackageUnlocked(eUnlockFilters,Physics::Upgrades::Type,int,int,bool);
-    static bool IsTrackUnlocked(eUnlockFilters,int,int);
-    static bool IsCarUnlocked(eUnlockFilters,unsigned int,int);
-    static bool IsBackroomAvailable(eUnlockFilters,eUnlockableEntity,int);
-    static bool IsUnlockableNew(eUnlockFilters,eUnlockableEntity,int);
-    static void ClearNewUnlock(eUnlockableEntity,unsigned int);
-    static int GetPerfPackageCost(eUnlockFilters,Physics::Upgrades::Type,int,int);
-    static int GetCarPartCost(eUnlockFilters,int,CarPart*,int);
-    static int GetCarPartRep(eUnlockFilters,int,CarPart*,int);
-    static bool IsEventAvailable(unsigned int);
-    static bool IsUnlockableAvailable(unsigned int);
-    static bool IsBonusCarAvailable(unsigned int);
-    static bool IsBonusCarCEOnly(unsigned int);
+    static bool IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity thing,int level,int player,bool backroom);
+    static bool IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,int player,bool backroom);
+    static bool IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,int player,bool backroom);
+    static bool IsTrackUnlocked(eUnlockFilters filter,int event_hash,int player);
+    static bool IsCarUnlocked(eUnlockFilters filter,unsigned int handle,int player);
+    static bool IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level);
+    static bool IsUnlockableNew(eUnlockFilters filter,eUnlockableEntity ent,int level);
+    static void ClearNewUnlock(eUnlockableEntity ent,unsigned int filter);
+    static int GetPerfPackageCost(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,int player);
+    static int GetCarPartCost(eUnlockFilters filter,int carslot,CarPart* part,int player);
+    static int GetCarPartRep(eUnlockFilters filter,int carslot,CarPart* part,int player);
+    static bool IsEventAvailable(unsigned int event_hash);
+    static bool IsUnlockableAvailable(unsigned int part_name_hash);
+    static bool IsBonusCarAvailable(unsigned int name_hash);
+    static bool IsBonusCarCEOnly(unsigned int name_hash);
 };
 class QuickRaceUnlocker
 {
 public:
-    static bool IsUnlockableUnlocked(eUnlockFilters,eUnlockableEntity,int,int,bool);
-    static bool IsCarPartUnlocked(eUnlockFilters,int,CarPart*,int,bool);
-    static bool IsPerfPackageUnlocked(eUnlockFilters,Physics::Upgrades::Type,int,int,bool);
-    static bool IsTrackUnlocked(eUnlockFilters,int,int);
-    static bool IsCarUnlocked(eUnlockFilters,unsigned int,int);
-    static bool IsBackroomAvailable(eUnlockFilters,eUnlockableEntity,int,int);
+    static bool IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity ent,int level,int player,bool backroom);
+    static bool IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,int player,bool backroom);
+    static bool IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,int player,bool backroom);
+    static bool IsTrackUnlocked(eUnlockFilters filter,int event_hash,int player);
+    static bool IsCarUnlocked(eUnlockFilters filter,unsigned int car,int player);
+    static bool IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level,int player);
 };
 class OnlineUnlocker
 {
 public:
-    static bool IsUnlockableUnlocked(eUnlockFilters,eUnlockableEntity,int,bool);
-    static bool IsCarPartUnlocked(eUnlockFilters,int,CarPart*,bool);
-    static bool IsPerfPackageUnlocked(eUnlockFilters,Physics::Upgrades::Type,int,bool);
-    static bool IsTrackUnlocked(eUnlockFilters,int);
-    static bool IsCarUnlocked(eUnlockFilters,unsigned int);
-    static bool IsBackroomAvailable(eUnlockFilters,eUnlockableEntity,int);
+    static bool IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity ent,int level,bool backroom);
+    static bool IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,bool backroom);
+    static bool IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,bool backroom);
+    static bool IsTrackUnlocked(eUnlockFilters filter,int event_hash);
+    static bool IsCarUnlocked(eUnlockFilters filter,unsigned int car);
+    static bool IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level);
 };
 class CareerUnlocker
 {
 public:
-    static bool IsUnlockableUnlocked(eUnlockFilters,eUnlockableEntity,int,bool);
-    static bool IsCarPartUnlocked(eUnlockFilters,int,CarPart*,bool);
-    static bool IsPerfPackageUnlocked(eUnlockFilters,Physics::Upgrades::Type,int,bool);
-    static bool IsTrackUnlocked(eUnlockFilters,int);
-    static bool IsCarUnlocked(eUnlockFilters,unsigned int);
-    static bool IsBackroomAvailable(eUnlockFilters,eUnlockableEntity,int);
+    static bool IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity ent,int level,bool backroom);
+    static bool IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,bool backroom);
+    static bool IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,bool backroom);
+    static bool IsTrackUnlocked(eUnlockFilters filter,int event_hash);
+    static bool IsCarUnlocked(eUnlockFilters filter,unsigned int car);
+    static bool IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level);
 };
 class FEMarkerManager
 {
@@ -83,25 +83,25 @@ public:
     void Default();
     void CheatToGetMarkers();
     int GetNumTempMarkers();
-    void GetMarkerForLaterSelection(int,ePossibleMarker&,int&);
-    void AddMarkerForLaterSelection(ePossibleMarker,int);
+    void GetMarkerForLaterSelection(int index,ePossibleMarker& marker,int& param);
+    void AddMarkerForLaterSelection(ePossibleMarker marker,int param);
     void ClearMarkersForLaterSelection();
-    void AddMarkerToInventory(ePossibleMarker,int);
-    void UtilizeMarker(ePossibleMarker,int);
-    void UtilizeMarker(unsigned int);
-    void UtilizeMarker(Physics::Upgrades::Type);
-    bool IsMarkerAvailable(ePossibleMarker,int);
-    bool IsMarkerAvailable(CarPart*);
-    bool IsMarkerAvailable(Physics::Upgrades::Type);
+    void AddMarkerToInventory(ePossibleMarker marker,int param);
+    void UtilizeMarker(ePossibleMarker marker,int param);
+    void UtilizeMarker(unsigned int slot_id);
+    void UtilizeMarker(Physics::Upgrades::Type type);
+    bool IsMarkerAvailable(ePossibleMarker marker,int param);
+    bool IsMarkerAvailable(CarPart* carPart);
+    bool IsMarkerAvailable(Physics::Upgrades::Type type);
     int GetNumCustomizeMarkers();
-    int GetNumMarkers(ePossibleMarker,int);
-    int GetNumMarkers(CarPart*);
-    int GetNumMarkers(Physics::Upgrades::Type);
-    bool HasMarker(ePossibleMarker,int);
-    ePossibleMarker ConvertBigBangMarkerAward(const char*,const char*);
-    void AwardMarker(Attrib::Gen::gameplay&,bool);
-    char* SaveToBuffer(char*);
-    char* LoadFromBuffer(char*);
+    int GetNumMarkers(ePossibleMarker marker,int param);
+    int GetNumMarkers(CarPart* part);
+    int GetNumMarkers(Physics::Upgrades::Type pkg_type);
+    bool HasMarker(ePossibleMarker possibleMarker,int markerIndex);
+    ePossibleMarker ConvertBigBangMarkerAward(const char* marker_name,const char* partid);
+    void AwardMarker(Attrib::Gen::gameplay& inst,bool immediate_reward);
+    char* SaveToBuffer(char* buffer);
+    char* LoadFromBuffer(char* buffer);
     unsigned int GetSaveBufferSize();
 private:
     OwnedMarker OwnedMarkers[63];
@@ -110,14 +110,12 @@ private:
 };
 extern FEMarkerManager TheFEMarkerManager;
 
-// PC 00577620.
 inline char* FEMarkerManager::LoadFromBuffer(char* buffer)
 {
     std::memcpy(OwnedMarkers,buffer,sizeof(OwnedMarkers));
     return buffer+sizeof(OwnedMarkers);
 }
 
-// PC 00577600.
 inline char* FEMarkerManager::SaveToBuffer(char* buffer)
 {
     std::memcpy(buffer,OwnedMarkers,sizeof(OwnedMarkers));

@@ -148,34 +148,34 @@ void Average::Recalculate()
     fAverage = fTotal * reciprocal;
 }
 
-void Average::Record(float value)
+void Average::Record(float fValue)
 {
     if (nSamples < nSlots)
         ++nSamples;
-    fTotal += value;
+    fTotal += fValue;
     fTotal -= pData[nCurrentSlot];
-    pData[nCurrentSlot] = value;
+    pData[nCurrentSlot] = fValue;
     fAverage = fTotal / static_cast<int>(nSamples);
     ++nCurrentSlot;
     if (nCurrentSlot >= nSlots)
         nCurrentSlot = 0;
 }
 
-void Average::Reset(float value)
+void Average::Reset(float fValue)
 {
     for (int i = 0; i < nSlots; ++i)
-        pData[i] = value;
+        pData[i] = fValue;
     nSamples = 0;
-    fTotal = value * static_cast<int>(nSlots);
+    fTotal = fValue * static_cast<int>(nSlots);
 }
 
-void Average::Flush(float value)
+void Average::Flush(float fValue)
 {
     for (int i = 0; i < nSlots; ++i)
-        pData[i] = value;
-    fTotal = value * static_cast<int>(nSlots);
+        pData[i] = fValue;
+    fTotal = fValue * static_cast<int>(nSlots);
     nSamples = nSlots;
-    fAverage = value;
+    fAverage = fValue;
 }
 
 float Average::GetLastRecordedValue() const
@@ -205,14 +205,14 @@ AverageWindow::~AverageWindow()
     DeAllocate(pTimeData, AllocSize, "AverageWindow::TimeData");
 }
 
-void AverageWindow::Reset(float value)
+void AverageWindow::Reset(float fValue)
 {
     for (int i = 0; i < nSlots; ++i)
     {
-        pData[i] = value;
+        pData[i] = fValue;
         pTimeData[i] = 0.0f;
     }
-    fTotal = value * static_cast<int>(nSlots);
+    fTotal = fValue * static_cast<int>(nSlots);
     fAverage = 0.0f;
     nSamples = 0;
     iOldestValue = 0;
@@ -301,7 +301,6 @@ float Linear::GetInverse(float y)
     return (y - b) / m;
 }
 
-
 template<> void tTable<bVector2>::Blend(bVector2* dest,bVector2* a,bVector2* b,float blend_a)
 {
     float ay=a->y;
@@ -310,12 +309,10 @@ template<> void tTable<bVector2>::Blend(bVector2* dest,bVector2* a,bVector2* b,f
     bScaleAdd(dest,dest,b,static_cast<float>(1.0f-blend_a));
 }
 
-
 template<> void tTable<float>::Blend(float* dest,float* a,float* b,float blend_a)
 {
     *dest=static_cast<float>((1.0f-blend_a)*(*b)+static_cast<float>(blend_a)*(*a));
 }
-
 
 template<> void tGraph<float>::Blend(float* dest,float* a,float* b,float blend_a)
 {

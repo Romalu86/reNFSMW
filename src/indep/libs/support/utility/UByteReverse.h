@@ -1,10 +1,8 @@
 #pragma once
 
-// Original APIs: FDR15 procedure records 010624DC / 01062860.
 void PrepareBitField(void* data, int count, ...);
 void UnprepareBitField(void* data, int count, ...);
 
-// Reconstructed PC operations; original spellings are not established.
 template<class T>
 T ReverseLowBits(T value, int count)
 {

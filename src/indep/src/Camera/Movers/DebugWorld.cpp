@@ -1,3 +1,5 @@
+#include "../../Identifiers/EngineLimits.hpp"
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../camera/CameraMover.hpp"
 #include "../../../../pc/src/ecstasy/eViewPlat.hpp"
 void bRefreshTweaker();
@@ -7,9 +9,8 @@ bVector3 DebugWorldCameraMover::Eye(20.0f,20.0f,100.0f,0.0f);
 bVector3 DebugWorldCameraMover::Look(0.0f,0.0f,0.0f,0.0f);
 int DebugWorldCameraMover::TurboOn=0;
 int DebugWorldCameraMover::SuperTurboOn=0;
-// Native mutable float008F86F4, provisional original spelling tracked in database.
-static float PcDebugCameraNearZ=0.5f;
 
+static float PcDebugCameraNearZ=0.5f;
 
 DebugWorldCameraMover::DebugWorldCameraMover(int view_id,const bVector3* start_position,const bVector3* start_direction,JoystickPort jp)
     : CameraMover(view_id,CM_DEBUG_WORLD),JoyPort(jp)
@@ -23,9 +24,8 @@ DebugWorldCameraMover::DebugWorldCameraMover(int view_id,const bVector3* start_p
     Look.z=look_z; Look.x=look_x; Look.y=look_y;
     PrevNearZ=pCamera->GetNearZ();
     pCamera->SetNearZ(PcDebugCameraNearZ);
-    mActionQ=new ActionQueue(JoyPort,0x98C7A2F5u,"DebugWorld",false);
+    mActionQ=new ActionQueue(JoyPort,WORLD_SERVICE_KEY_DEBUG_ACTION_QUEUE,"DebugWorld",false);
 }
-
 
 DebugWorldCameraMover::~DebugWorldCameraMover()
 {
@@ -40,7 +40,7 @@ DebugWorldCameraMover::~DebugWorldCameraMover()
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/simables/ISimable.h"
 #include "../../interfaces/simables/IRigidBody.h"
-// Original FDR4 0097EB6C; native object008EE2A0 points at five entries008EDEB0.
+
 GraphEntry<float> fDebugCameraInputData[5]={
     {0.0f,0.0f},
     {0.30000001192092896f,0.029999999329447746f},
@@ -50,44 +50,43 @@ GraphEntry<float> fDebugCameraInputData[5]={
 };
 tGraph<float> gDebugCameraInputGraph(fDebugCameraInputData,5);
 
-
 void DebugWorldCameraMover::JoyHandler()
 {
     if (!mActionQ || mActionQ->IsEmpty()) return;
     do {
         ActionRef aRef=mActionQ->GetAction();
         float data=gDebugCameraInputGraph.GetValue(aRef.Data());
-        float temp=data;
+        float strafeInput=data;
         switch (aRef.ID()) {
         case DEBUGACTION_MOVE_UP:
             HeightInc=static_cast<float>(static_cast<float>(data)*10.0f); break;
         case DEBUGACTION_MOVE_DOWN:
             HeightInc=static_cast<float>(static_cast<float>(data)*-10.0f); break;
         case DEBUGACTION_MOVE_LEFT: case DEBUGACTION_MOVE_D_LEFT:
-            temp=static_cast<float>(static_cast<float>(data)*-1.0f);
-            
+            strafeInput=static_cast<float>(static_cast<float>(data)*-1.0f);
+
         case DEBUGACTION_MOVE_RIGHT: case DEBUGACTION_MOVE_D_RIGHT:
-            StrafeInc=static_cast<float>(static_cast<float>(temp)*-20.0f); break;
+            StrafeInc=static_cast<float>(static_cast<float>(strafeInput)*-20.0f); break;
         case DEBUGACTION_MOVE_BACK:
-            temp=static_cast<float>(static_cast<float>(data)*-1.0f);
-            
+            strafeInput=static_cast<float>(static_cast<float>(data)*-1.0f);
+
         case DEBUGACTION_MOVE_FORWARD:
-            ForwardAnalogInc=static_cast<float>(static_cast<float>(temp)*20.0f); break;
+            ForwardAnalogInc=static_cast<float>(static_cast<float>(strafeInput)*20.0f); break;
         case DEBUGACTION_MOVE_D_BACK:
-            temp=static_cast<float>(static_cast<float>(data)*-1.0f);
-            
+            strafeInput=static_cast<float>(static_cast<float>(data)*-1.0f);
+
         case DEBUGACTION_MOVE_D_FORWARD:
-            ForwardInc=static_cast<float>(static_cast<float>(temp)*-1.0f*20.0f); break;
+            ForwardInc=static_cast<float>(static_cast<float>(strafeInput)*-1.0f*20.0f); break;
         case DEBUGACTION_LOOK_DOWN: case DEBUGACTION_LOOK_D_DOWN:
-            temp=static_cast<float>(static_cast<float>(data)*-1.0f);
-            
+            strafeInput=static_cast<float>(static_cast<float>(data)*-1.0f);
+
         case DEBUGACTION_LOOK_UP: case DEBUGACTION_LOOK_D_UP:
-            TurnVInc=static_cast<short>(static_cast<long long>(static_cast<float>(temp)*-1.0f*20000.0f)); break;
+            TurnVInc=static_cast<short>(static_cast<long long>(static_cast<float>(strafeInput)*-1.0f*20000.0f)); break;
         case DEBUGACTION_LOOK_LEFT: case DEBUGACTION_LOOK_D_LEFT:
-            temp=static_cast<float>(static_cast<float>(data)*-1.0f);
-            
+            strafeInput=static_cast<float>(static_cast<float>(data)*-1.0f);
+
         case DEBUGACTION_LOOK_RIGHT: case DEBUGACTION_LOOK_D_RIGHT:
-            TurnHInc=static_cast<short>(static_cast<long long>(static_cast<float>(temp)*-20000.0f)); break;
+            TurnHInc=static_cast<short>(static_cast<long long>(static_cast<float>(strafeInput)*-20000.0f)); break;
         case DEBUGACTION_TURBO: TurboOn=(data!=0.0f); break;
         case DEBUGACTION_SUPER_TURBO: SuperTurboOn=(data!=0.0f); break;
         case DEBUGACTION_DROPCAR: {
@@ -178,8 +177,8 @@ void DebugWorldCameraMover::Update(float elapsed)
             static_cast<float>(direction.x)*direction.x+static_cast<float>(direction.z)*direction.z)*65536.0f),
             static_cast<int>(static_cast<float>(direction.z)*65536.0f));
         vertical=static_cast<unsigned short>(vertical+static_cast<int>(static_cast<float>(TurnVInc)*elapsed));
-        if (vertical>0x3FF6 && vertical<0x8000) vertical=0x3FF6;
-        else if (vertical<0xC00A && vertical>=0x8000) vertical=0xC00A;
+        if (vertical>DEBUG_CAMERA_UPPER_PITCH_LIMIT && vertical<B_ANGLE_HALF_TURN_INT) vertical=DEBUG_CAMERA_UPPER_PITCH_LIMIT;
+        else if (vertical<DEBUG_CAMERA_LOWER_PITCH_LIMIT && vertical>=B_ANGLE_HALF_TURN_INT) vertical=DEBUG_CAMERA_LOWER_PITCH_LIMIT;
         Eye.z=static_cast<float>(Eye.z+static_cast<float>(speed)*HeightInc*elapsed);
         const float cosine=bCos(vertical);
         Look.x=static_cast<float>(Eye.x+static_cast<float>(bCos(horizontal))*cosine*20.0f);
@@ -208,7 +207,7 @@ void DebugWorldCameraMover::Update(float elapsed)
     if (StrafeInc!=0.0f)
     {
         const float amount=static_cast<float>(static_cast<float>(speed)*elapsed*StrafeInc);
-        const unsigned short side=static_cast<unsigned short>(horizontal+0x4000);
+        const unsigned short side=static_cast<unsigned short>(horizontal+B_ANGLE_QUARTER_TURN);
         const float y=static_cast<float>(static_cast<float>(bSin(side))*amount);
         const float x=static_cast<float>(static_cast<float>(bCos(side))*amount);
         Eye.x+=x; Eye.y+=y;
@@ -218,7 +217,7 @@ void DebugWorldCameraMover::Update(float elapsed)
     ComputeBankedUpVector(&up,&Eye,&Look,0);
     bMatrix4 matrix;
     BuildGraphicsLookAtMatrix(&matrix,&Eye,&Look,&up);
-    pCamera->SetFieldOfView(0x32DC);
+    pCamera->SetFieldOfView(DEBUG_CAMERA_FIELD_OF_VIEW);
     pCamera->SetCameraMatrix(matrix,elapsed);
 }
 #pragma inline_depth()

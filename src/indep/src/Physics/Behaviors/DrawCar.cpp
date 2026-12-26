@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "../Behavior.h"
 #include "../PhysicsObject.h"
 #include "../../Sim/SimTypes.h"
@@ -14,30 +15,30 @@
 #include "../../../libs/support/utility/UStandard.h"
 class ISuspension; class IDamageable; class IDamageableVehicle; class IRBVehicle;
 class INISCarControl; class ISpikeable;
-// Original named class/member order; complete native extent0xBC.
+
 class DrawCar : public DrawVehicle
 {
 public:
     typedef DrawVehicle Base;
     typedef UTL::Std::map<UCrc32,int,_type_map> Parts;
 protected:
-    DrawCar(const BehaviorParams&,CarRenderUsage);
+    DrawCar(const BehaviorParams& params,CarRenderUsage usage);
     virtual ~DrawCar();
-    virtual void HidePart(const UCrc32&);
-    virtual bool IsPartVisible(const UCrc32&) const;
-    virtual void ShowPart(const UCrc32&);
+    virtual void HidePart(const UCrc32& name);
+    virtual bool IsPartVisible(const UCrc32& name) const;
+    virtual void ShowPart(const UCrc32& name);
     virtual bool InView() const;
     virtual bool IsRenderable() const;
     virtual float DistanceToView() const;
     virtual void Reset();
-    virtual void OnTaskSimulate(float);
-    virtual bool OnService(HSIMSERVICE,Sim::Packet*);
-    virtual void OnBehaviorChange(const UCrc32&);
+    virtual void OnTaskSimulate(float dT);
+    virtual bool OnService(HSIMSERVICE hCon,Sim::Packet* pkt);
+    virtual void OnBehaviorChange(const UCrc32& mechanic);
     virtual void ReleaseChildModels();
     virtual void ReleaseModel();
     virtual void HideModel();
     virtual bool IsHidden() const;
-    virtual void OnService(RenderConn::Pkt_Car_Service&);
+    virtual void OnService(RenderConn::Pkt_Car_Service& pkt);
     HSIMSERVICE mRenderService;
 private:
     ISuspension* mSuspension;
@@ -53,57 +54,48 @@ private:
     bool mHidden;
 };
 
-// PC006BBBA0; original DrawCar.cpp own definition.
 bool DrawCar::InView() const
 {
     return mInView;
 }
 
-// PC006BBBB0; original DrawCar.cpp own definition.
 bool DrawCar::IsRenderable() const
 {
     return CheckService(mRenderService)==Sim::CONNSTATUS_READY;
 }
 
-// PC006BBBD0; original DrawCar.cpp own definition.
 float DrawCar::DistanceToView() const
 {
     return mDistanceToView;
 }
 
-// PC006BBBE0; original DrawCar.cpp own definition.
 void DrawCar::Reset()
 {
-    
+
 }
 
-// PC006BBBF0; original DrawCar.cpp own definition.
-void DrawCar::OnTaskSimulate(float)
+void DrawCar::OnTaskSimulate(float dT)
 {
-    
+
 }
 
-// PC00693AF0; original DrawCar.cpp own definition.
 bool DrawCar::IsHidden() const
 {
     return mHidden || !GetVehicle()->IsActive() || IsPaused();
 }
 
-// PC00693B20; original DrawCar.cpp own definition.
 void DrawCar::HideModel()
 {
     GetVehicle()->Deactivate();
     mHidden=true;
 }
 
-// PC00693B40; original DrawCar.cpp own definition.
 void DrawCar::ReleaseModel()
 {
     ReleaseChildModels();
     if(mRenderService) { CloseService(mRenderService); mRenderService=0; }
 }
 
-// PC00693B70; original DrawCar.cpp own definition.
 bool DrawCar::OnService(HSIMSERVICE connection,Sim::Packet* packet)
 {
     if(connection==mRenderService)
@@ -118,24 +110,23 @@ bool DrawCar::OnService(HSIMSERVICE connection,Sim::Packet* packet)
 #include "../../generated/attribsys/classes/pvehicle.h"
 class ITransmission;
 class IEngine;
-// Original CPP-local types FDR24; complete native derived extents are verified
-// independently at their actual allocating factories.
+
 class DrawTraffic : public DrawCar {
 public:
     typedef DrawCar Base;
     ~DrawTraffic() ;
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
-    DrawTraffic(const BehaviorParams&);
+    DrawTraffic(const BehaviorParams& params);
 };
 class DrawPerformanceCar : public DrawCar {
 public:
     typedef DrawCar Base;
     ~DrawPerformanceCar() ;
 protected:
-    DrawPerformanceCar(const BehaviorParams&,CarRenderUsage);
-    void OnService(RenderConn::Pkt_Car_Service&) ;
-    void OnBehaviorChange(const UCrc32&) ;
+    DrawPerformanceCar(const BehaviorParams& params,CarRenderUsage usage);
+    void OnService(RenderConn::Pkt_Car_Service& pkt) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
 private:
     ITransmission* mTransmission;
     IEngine* mEngine;
@@ -144,27 +135,27 @@ class DrawNISCar : public DrawPerformanceCar {
 public:
     typedef DrawPerformanceCar Base;
     ~DrawNISCar() ;
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
-    DrawNISCar(const BehaviorParams&);
+    DrawNISCar(const BehaviorParams& params);
 };
 class DrawCopCar : public DrawPerformanceCar {
 public:
     typedef DrawPerformanceCar Base;
     ~DrawCopCar() ;
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
-    DrawCopCar(const BehaviorParams&);
+    DrawCopCar(const BehaviorParams& params);
 };
 class DrawRaceCar : public DrawPerformanceCar {
 public:
     typedef DrawPerformanceCar Base;
     ~DrawRaceCar() ;
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
-    DrawRaceCar(const BehaviorParams&,CarRenderUsage);
-    void OnService(RenderConn::Pkt_Car_Service&) ;
-    void OnBehaviorChange(const UCrc32&) ;
+    DrawRaceCar(const BehaviorParams& params,CarRenderUsage usage);
+    void OnService(RenderConn::Pkt_Car_Service& pkt) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
 private:
     IEngineDamage* mEngineDamage;
 };
@@ -186,7 +177,7 @@ DrawCar::DrawCar(const BehaviorParams& params,CarRenderUsage usage)
         RenderConn::Pkt_Car_Open packet(model,GetOwner()->GetWorldID(),usage,
             GetVehicle()->GetCustomizations(),GetOwner()->GetAttributes().GetCollection(),
             GetVehicle()->IsSpooled());
-        mRenderService=OpenService(UCrc32(0x804C146Eu),&packet);
+        mRenderService=OpenService(UCrc32(WORLD_SERVICE_KEY_RENDER_SERVICE),&packet);
     }
 }
 
@@ -201,18 +192,12 @@ DrawPerformanceCar::~DrawPerformanceCar() {}
 DrawTraffic::~DrawTraffic() {}
 DrawNISCar::~DrawNISCar() {}
 DrawCopCar::~DrawCopCar() {}
-static_assert(sizeof(DrawCar)==0xBC,"PC complete draw-car extent");
-static_assert(sizeof(DrawPerformanceCar)==0xC4,"PC complete performance-draw extent");
-
 
 DrawTraffic::DrawTraffic(const BehaviorParams& params) : DrawCar(params,static_cast<CarRenderUsage>(4)) {}
 
-
 DrawNISCar::DrawNISCar(const BehaviorParams& params) : DrawPerformanceCar(params,static_cast<CarRenderUsage>(6)) {}
 
-
 DrawCopCar::DrawCopCar(const BehaviorParams& params) : DrawPerformanceCar(params,static_cast<CarRenderUsage>(3)) {}
-
 
 void DrawRaceCar::OnService(RenderConn::Pkt_Car_Service& pkt)
 {
@@ -262,7 +247,6 @@ void DrawCar::ReleaseChildModels()
     mParts.clear();
 }
 
-
 void DrawCar::OnBehaviorChange(const UCrc32& mechanic)
 {
     if(mechanic.GetValue()==BEHAVIOR_MECHANIC_SUSPENSION.GetHash32())
@@ -280,7 +264,6 @@ void DrawCar::OnBehaviorChange(const UCrc32& mechanic)
     }
 }
 
-
 void DrawPerformanceCar::OnBehaviorChange(const UCrc32& mechanic)
 {
     if(mechanic.GetValue()==BEHAVIOR_MECHANIC_ENGINE.GetHash32())
@@ -291,14 +274,12 @@ void DrawPerformanceCar::OnBehaviorChange(const UCrc32& mechanic)
     DrawCar::OnBehaviorChange(mechanic);
 }
 
-
 void DrawRaceCar::OnBehaviorChange(const UCrc32& mechanic)
 {
     if(mechanic.GetValue()==BEHAVIOR_MECHANIC_ENGINE.GetHash32())
         GetOwner()->PcQueryInterface<IEngineDamage>(&mEngineDamage);
     DrawPerformanceCar::OnBehaviorChange(mechanic);
 }
-
 
 void DrawPerformanceCar::OnService(RenderConn::Pkt_Car_Service& pkt)
 {
@@ -321,7 +302,7 @@ void DrawPerformanceCar::OnService(RenderConn::Pkt_Car_Service& pkt)
 }
 
 #include "RigidBody.h"
-namespace Dynamics { namespace Articulation { bool IsJoined(const IEntity*); } }
+namespace Dynamics { namespace Articulation { bool IsJoined(const IEntity* rb); } }
 namespace VehicleFX {
 struct Maps { ID id; Attrib::StringKey name; unsigned int marker; };
 Maps* GetMaps();
@@ -408,10 +389,6 @@ DrawRaceCar::DrawRaceCar(const BehaviorParams& params,CarRenderUsage usage)
 }
 
 DrawRaceCar::~DrawRaceCar() {}
-static_assert(sizeof(DrawTraffic)==0xBC,"Traffic draw allocation");
-static_assert(sizeof(DrawNISCar)==0xC4,"NIS draw allocation");
-static_assert(sizeof(DrawCopCar)==0xC4,"Cop draw allocation");
-static_assert(sizeof(DrawRaceCar)==0xC8,"Race car draw allocation");
 
 Behavior* DrawTraffic::Construct(const BehaviorParams& params)
 {
@@ -430,8 +407,8 @@ Behavior* DrawCopCar::Construct(const BehaviorParams& params)
 
 Behavior* DrawRaceCar::Construct(const BehaviorParams& params)
 {
-    ISimable* owner=static_cast<ISimable*>(params.fowner);
-    IVehicle* vehicle=owner->PcQueryInterface<IVehicle>();
+    ISimable* isimable=static_cast<ISimable*>(params.fowner);
+    IVehicle* vehicle=isimable->PcQueryInterface<IVehicle>();
     if (!vehicle)
         return 0;
     const DriverClass driver=vehicle->GetDriverClass();

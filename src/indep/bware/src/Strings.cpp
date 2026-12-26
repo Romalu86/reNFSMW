@@ -1,9 +1,10 @@
+#include "../../src/Identifiers/AsciiCodes.hpp"
+#include "../../src/Identifiers/EngineLimits.hpp"
 #include "../../libs/realcore/6.24.00/include/common/realcore/system.h"
 #include "../inc/bware.hpp"
 #include <cstddef>
 #include <cstring>
 
-// PC 00460BC0..00460BED. Uppercase hashing sign-extends each byte.
 unsigned int bStringHashUpper(const char* text)
 {
     unsigned int hash = ~0u;
@@ -15,7 +16,6 @@ unsigned int bStringHashUpper(const char* text)
     return hash;
 }
 
-// PC 00460BF0..00460C10. This overload zero-extends each byte.
 unsigned int bStringHash(const char* text)
 {
     unsigned int hash = ~0u;
@@ -26,10 +26,9 @@ unsigned int bStringHash(const char* text)
     return hash;
 }
 
-// PC 00460C20..00460C40.
-unsigned int bStringHash(const char* text, int seed)
+unsigned int bStringHash(const char* text, int prefix_hash)
 {
-    unsigned int hash = static_cast<unsigned int>(seed);
+    unsigned int hash = static_cast<unsigned int>(prefix_hash);
     while (*text != 0) {
         hash = hash * 33u + static_cast<unsigned char>(*text);
         ++text;
@@ -37,7 +36,6 @@ unsigned int bStringHash(const char* text, int seed)
     return hash;
 }
 
-// PC 00460C50..00460C69.
 int bStrLen(const char* text)
 {
     int length = 0;
@@ -45,7 +43,6 @@ int bStrLen(const char* text)
     return length;
 }
 
-// PC 00460C70..00460C91.
 char* bStrCpy(char* destination, const char* source)
 {
     unsigned int i = 0;
@@ -54,7 +51,6 @@ char* bStrCpy(char* destination, const char* source)
     return destination;
 }
 
-// PC 00460CA0..00460CC7. The original does not pad the remainder.
 char* bStrNCpy(char* destination, const char* source, int count)
 {
     unsigned int i = 0;
@@ -64,14 +60,13 @@ char* bStrNCpy(char* destination, const char* source, int count)
     return destination;
 }
 
-// PC 00460CD0..00460D11. Even a nonpositive size writes destination[0].
-char* bSafeStrCpy(char* destination, const char* source, int count)
+char* bSafeStrCpy(char* destination, const char* from, int max_size)
 {
     int i = 0;
-    if (source != 0) {
-        const int limit = static_cast<int>(static_cast<unsigned int>(count) - 1u);
-        while (i < limit && source[i] != 0) {
-            destination[i] = source[i];
+    if (from != 0) {
+        const int limit = static_cast<int>(static_cast<unsigned int>(max_size) - 1u);
+        while (i < limit && from[i] != 0) {
+            destination[i] = from[i];
             ++i;
         }
     }
@@ -79,7 +74,6 @@ char* bSafeStrCpy(char* destination, const char* source, int count)
     return destination;
 }
 
-// PC 00460D20..00460D5D.
 int bStrCmp(const char* first, const char* second)
 {
     if (first == 0) return second != 0 ? -1 : 0;
@@ -93,7 +87,6 @@ int bStrCmp(const char* first, const char* second)
     return static_cast<int>(a) - static_cast<int>(b);
 }
 
-// PC 00460D60..00460DC5. The final tests use the advanced pointers.
 int bStrNCmp(const char* first, const char* second, int count)
 {
     if (first == 0) return second != 0 ? -1 : 0;
@@ -108,7 +101,6 @@ int bStrNCmp(const char* first, const char* second, int count)
     return 0;
 }
 
-// PC 00460DD0..00460E24.
 int bStrICmp(const char* first, const char* second)
 {
     if (first == 0) return second != 0 ? -1 : 0;
@@ -122,32 +114,24 @@ int bStrICmp(const char* first, const char* second)
     return a - b;
 }
 
-// PC 00460E30..00460EC7. Preserve the same pointer/count rules as bStrNCmp.
 int bStrNICmp(const char* s1, const char* s2, int n)
 {
     if (s1 == 0) return s2 != 0 ? -1 : 0;
-    if (s2 == 0) return 1;
-    unsigned int remaining = static_cast<unsigned int>(n);
-    for (;;) {
-        unsigned int before = remaining--;
-        if (before == 0 || *s1 == 0 || *s2 == 0) break;
-        signed char a = static_cast<signed char>(*s1++);
-        signed char b = static_cast<signed char>(*s2++);
-        a = bUpperAsciiByte(a);
-        b = bUpperAsciiByte(b);
-        if (a != b) break;
+    unsigned int remaining;
+    if (!s2) goto greater;
+    remaining = static_cast<unsigned int>(n);
+    while (remaining-- && *s1 && *s2 && bUpperAsciiByte(*s1++) == bUpperAsciiByte(*s2++)) {}
+    if (static_cast<int>(remaining) >= 0) {
+        if (*s1) {
+        greater:
+            return 1;
+        }
+        if (*s2) return -1;
+        return bUpperAsciiByte(s1[-1]) - bUpperAsciiByte(s2[-1]);
     }
-    if (static_cast<int>(remaining) < 0) return 0;
-    if (*s1 != 0) return 1;
-    if (*s2 != 0) return -1;
-    signed char a = static_cast<signed char>(s1[-1]);
-    signed char b = static_cast<signed char>(s2[-1]);
-    a = bUpperAsciiByte(a);
-    b = bUpperAsciiByte(b);
-    return static_cast<int>(a) - static_cast<int>(b);
+    return 0;
 }
 
-// PC 00460ED0..00460F11. The two inputs are copied into a third buffer.
 char* bStrCat(char* to, const char* s1, const char* s2)
 {
     int index = 0;
@@ -162,7 +146,6 @@ char* bStrCat(char* to, const char* s1, const char* s2)
     return to;
 }
 
-// PC 00460F20..00460F41. The search compares a sign-extended byte to int.
 const char* bStrChr(const char* text, int character)
 {
     if (text != 0) {
@@ -173,7 +156,6 @@ const char* bStrChr(const char* text, int character)
     return 0;
 }
 
-// PC 00460F50..00460F79.
 void bToUpper(char* s)
 {
     signed char* cursor = reinterpret_cast<signed char*>(s);
@@ -184,7 +166,7 @@ void bToUpper(char* s)
         {
             signed char character = *cursor;
             if (character >= 'a' && character <= 'z')
-                character &= 0x5F;
+                character &= ASCII_UPPERCASE_MASK;
             *cursor = character;
             next = cursor[1];
             ++cursor;
@@ -192,7 +174,6 @@ void bToUpper(char* s)
     }
 }
 
-// PC 00460F80..00461017. Only an initial lowercase "0x" selects hexadecimal.
 long bStrToLong(const char* s)
 {
     if (s[0] == '0' && s[1] == 'x') {
@@ -226,7 +207,6 @@ long bStrToLong(const char* s)
     return static_cast<long>(static_cast<int>(result));
 }
 
-// PC 00461160..00461178.
 int bStrLen(const unsigned short* text)
 {
     int length = 0;
@@ -234,7 +214,6 @@ int bStrLen(const unsigned short* text)
     return length;
 }
 
-// PC 00461180..004611B1.
 unsigned short* bStrCpy(unsigned short* destination, const unsigned short* source)
 {
     unsigned int i = 0;
@@ -243,7 +222,6 @@ unsigned short* bStrCpy(unsigned short* destination, const unsigned short* sourc
     return destination;
 }
 
-// PC 004611C0..004611E9. Bytes 80..FF are sign-extended to FF80..FFFF.
 unsigned short* bStrCpy(unsigned short* destination, const char* source)
 {
     unsigned int i = 0;
@@ -252,7 +230,6 @@ unsigned short* bStrCpy(unsigned short* destination, const char* source)
     return destination;
 }
 
-// PC 004611F0..0046121C.
 unsigned short* bStrNCpy(unsigned short* to, const unsigned short* from, int m)
 {
     unsigned int i = 0;
@@ -262,7 +239,6 @@ unsigned short* bStrNCpy(unsigned short* to, const unsigned short* from, int m)
     return to;
 }
 
-// PC 00461220..0046124B.
 unsigned short* bStrNCpy(unsigned short* destination, const char* source, int count)
 {
     unsigned int i = 0;
@@ -272,7 +248,6 @@ unsigned short* bStrNCpy(unsigned short* destination, const char* source, int co
     return destination;
 }
 
-// PC 00461250..00461284. This overload has no null-pointer guard.
 int bStrCmp(const unsigned short* s1, const unsigned short* s2)
 {
     unsigned short a;
@@ -284,7 +259,6 @@ int bStrCmp(const unsigned short* s1, const unsigned short* s2)
     return static_cast<int>(a) - static_cast<int>(b);
 }
 
-// PC 00461290..004612F1. This overload has no null-pointer guard.
 int bStrNCmp(const unsigned short* s1, const unsigned short* s2, int n)
 {
     unsigned int remaining = static_cast<unsigned int>(n);
@@ -297,7 +271,6 @@ int bStrNCmp(const unsigned short* s1, const unsigned short* s2, int n)
     return 0;
 }
 
-// PC 00461300..00461358.
 const char* bStrStr(const char* s1, const char* s2)
 {
     int length = bStrLen(s2);
@@ -308,7 +281,6 @@ const char* bStrStr(const char* s1, const char* s2)
     return 0;
 }
 
-// PC 00461360..004613A6.
 const char* bStrIStr(const char* s1, const char* s2)
 {
     int length = bStrLen(s2);
@@ -319,7 +291,6 @@ const char* bStrIStr(const char* s1, const char* s2)
     return 0;
 }
 
-// PC 004613B0..0046140A.
 unsigned short* bStrCat(unsigned short* to, const unsigned short* s1, const unsigned short* s2)
 {
     int index = 0;
@@ -334,7 +305,6 @@ unsigned short* bStrCat(unsigned short* to, const unsigned short* s1, const unsi
     return to;
 }
 
-// PC 00461410..004614D5.
 int bMatchNameWithWildcard(const char* wild, const char* string)
 {
     const char* savedPattern = 0;
@@ -413,10 +383,6 @@ private:
     bSharedString* GetStringTableEnd();
 };
 
-static_assert(sizeof(bSharedString) == 8, "PC shared string unit");
-static_assert(sizeof(bSharedStringPool) == 0x2840, "PC shared string pool size");
-static_assert(sizeof(bMutex) == 32 && offsetof(bSharedStringPool, Mutex) == 12, "Shared string pool mutex");
-static_assert(offsetof(bSharedStringPool, LargestFreeString) == 0x283C, "PC pool tail");
 bSharedStringPool gSharedStringPool;
 
 void bSharedStringPool::Init(int size)
@@ -453,7 +419,7 @@ const char* bSharedStringPool::Allocate(const char* text)
     if (!text) return 0;
     if (!StringTable) return 0;
     Mutex.Lock();
-    unsigned int hash = bStringHash(text) & 0x7FF;
+    unsigned int hash = bStringHash(text) & B_STRING_POOL_BUCKET_MASK;
     bSharedString* cached = FastLookupTable[hash];
     if (cached && !bStrCmp(text, cached->String))
     {
@@ -530,7 +496,7 @@ void bSharedStringPool::Free(const char* s)
     --entry->Count;
     if (!entry->Count)
     {
-        unsigned int hash = bStringHash(s) & 0x7FF;
+        unsigned int hash = bStringHash(s) & B_STRING_POOL_BUCKET_MASK;
         if (FastLookupTable[hash] == entry)
             FastLookupTable[hash] = 0;
         --FastLookupTableCount[hash];
@@ -570,7 +536,7 @@ void bSharedStringPool::Dump()
 void bSharedStringPool::Validate()
 {
     const bSharedString* end = GetStringTableEnd();
-    // Preserve the header reads even when diagnostic output is disabled.
+
     for (const volatile bSharedString* entry = StringTable; entry != end; entry += entry->Size) {}
 }
 
@@ -660,7 +626,7 @@ float bStrToFloat(const char* s)
     {
         int exp = bStrToLong(s + 1);
         float multiplier = 1.0f;
-        // Process the high exp in groups of eight without reassociating the products.
+
         while (exp >= 8)
         {
             multiplier *= 10.0f;

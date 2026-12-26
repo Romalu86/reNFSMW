@@ -22,7 +22,7 @@ private:
 };
 enum eLanguages;
 eLanguages GetCurrentLanguage();
-int FEngMapJoyportToJoyParam(int);
+int FEngMapJoyportToJoyParam(int joyport);
 extern "C" {
 #include <lua.h>
 }
@@ -70,7 +70,7 @@ const char* ECellCall::GetEventName() const
     return "ECellCall";
 }
 
-void ECellCall_ResolveEvent_Callback(void* data , const UGroup* context )
+void ECellCall_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -83,16 +83,14 @@ void ECellCall_MakeEvent_Callback(const void* staticData)
         ::new (memory) ECellCall(data->fID);
 }
 
-int ECellCall_MakeEvent_LuaBinding(lua_State* L)
+int ECellCall_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (gCreationPoint) ECellCall(static_cast<int>(lua_tonumber(L, 1)));
+        new (gCreationPoint) ECellCall(static_cast<int>(lua_tonumber(luaState, 1)));
     }
     return 0;
 }
-
-
 
 ECellCall::~ECellCall()
 {

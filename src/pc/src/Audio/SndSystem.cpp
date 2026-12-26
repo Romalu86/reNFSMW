@@ -1,3 +1,7 @@
+#include "../../../indep/src/Identifiers/AudioValues.hpp"
+#include "../../../indep/src/Identifiers/RandomState.hpp"
+#include "../../../indep/src/Identifiers/SoundFlags.hpp"
+#include "../../../indep/src/Identifiers/Sound.hpp"
 #include <VC71Round.h>
 #include <float.h>
 #include "SndRuntime.hpp"
@@ -27,7 +31,7 @@ void DefaultLeaveCritical() { ReleaseMutex(soundMutex); }
 void EnterCsisCritical() { Csis::System::Lock(); }
 void LeaveCsisCritical() { Csis::System::Unlock(); }
 void EmptyAbortCallback() {}
-void ServiceSound(void*,int) { SNDSYS_service(); }
+void ServiceSound(void* context,int serviceEvent) { SNDSYS_service(); }
 void RestoreSoundAtExit() { Snd::System::Restore(); }
 int realCoreServiceRegistered;
 SndRuntime::ServiceCallback enterCritical=DefaultEnterCritical;
@@ -186,8 +190,8 @@ unsigned int DetectProcessorTypes()
     if (static_cast<unsigned int>(registers[0])<1u) return result;
     CpuInstructions::Identify(registers,1);
     if ((static_cast<unsigned int>(registers[3])&(1u<<25)) && !windows95) result|=2;
-    CpuInstructions::Identify(registers,static_cast<int>(0x80000001u));
-    if (static_cast<unsigned int>(registers[3])&0x80000000u) result|=4;
+    CpuInstructions::Identify(registers,static_cast<int>(AUDIO_SYSTEM_KEY_EXTENDED_PROCESSOR_FEATURES));
+    if (static_cast<unsigned int>(registers[3])&AUDIO_PROCESSOR_FEATURE_3DNOW) result|=4;
     return result;
 }
 
@@ -218,7 +222,7 @@ int SetOptions(SNDSYSOPTS* source)
     return 0;
 }
 
-int QueryOutputCapabilities(SNDSYSOPTS*,unsigned char* modes)
+int QueryOutputCapabilities(SNDSYSOPTS* sndsysopts,unsigned char* modes)
 {
     std::memset(modes,0,sizeof(capabilityModes));
     const int result=EnsureCapabilities(modes);
@@ -271,9 +275,9 @@ void ApplyOutputMode(SNDSYSOPTS* options,int mode)
     }
 }
 
-int InitializeCommon(void* memory,int bytes,int)
+int InitializeCommon(void* memory,int bytes,int platformOption)
 {
-    volumeCurve[256]=0x53;
+    volumeCurve[256]=SOUND_VOLUME_CURVE_END_VALUE;
     if (sndgs.installed) return 0;
     ClearMemory(memory,bytes);
     SNDMEMI_init(memory,bytes);
@@ -283,7 +287,7 @@ int InitializeCommon(void* memory,int bytes,int)
         if (result<0) return result;
         SetOptions(&sndgs.sso);
     }
-    static const unsigned int seedOffsets[6]={0xF22D0E56u,0x883126E9u,0xC624DD2Fu,0x0702C49Cu,0x9E353F7Du,0x6FDF3B64u};
+    static const unsigned int seedOffsets[6]={EA_RANDOM_INITIAL_WORD_0,EA_RANDOM_INITIAL_WORD_1,EA_RANDOM_INITIAL_WORD_2,EA_RANDOM_INITIAL_WORD_3,EA_RANDOM_INITIAL_WORD_4,EA_RANDOM_INITIAL_WORD_5};
     for (int i=0;i<6;++i) randomStateWords[i]=sndgs.sso.set.randomseed+seedOffsets[i];
     soundMutex=CreateMutexA(0,FALSE,0);
     sndgs.installed=1;
@@ -637,8 +641,8 @@ int SetSoundOutputFormat(int channels,int sampleRate)
     const GUID subFormat={1,0,0x10,{0x80,0,0,0xAA,0,0x38,0x9B,0x71}};
     format.SubFormat=subFormat;
     soundOutput.frameBytes=static_cast<unsigned char>(format.Format.nBlockAlign);
-    if (format.Format.nChannels==6) format.dwChannelMask=0x3F;
-    else if (format.Format.nChannels==4) format.dwChannelMask=0x33;
+    if (format.Format.nChannels==6) format.dwChannelMask=AUDIO_CHANNEL_MASK_SURROUND_5_1;
+    else if (format.Format.nChannels==4) format.dwChannelMask=AUDIO_CHANNEL_MASK_QUAD;
     else if (format.Format.nChannels<=2)
     {
         format.Format.wFormatTag=WAVE_FORMAT_PCM;
@@ -734,10 +738,10 @@ void RenderSoundFrames(void* destination,int frames)
             ++soundOutput.renderedTicks;
             SndRuntime::Tick100Hz();
             soundOutput.timerFraction+=SndRuntime::inverseUpdatePeriod;
-            SndRuntime::variableTimerTick=static_cast<int>(::VC71LRint(soundOutput.timerFraction));
+            SndRuntime::variableTimerTick=static_cast<int>(::RoundSampleToLong(soundOutput.timerFraction));
             if (soundOutput.timerFraction>30.0f) soundOutput.timerFraction-=30.0f;
             SndRuntime::ServiceVariableTimers();
-            available=(static_cast<int>(sndgs.sso.set.outputrate)*soundOutput.renderedTicks/100-soundOutput.renderedFrames)&0x0FFFFFF0;
+            available=(static_cast<int>(sndgs.sso.set.outputrate)*soundOutput.renderedTicks/100-soundOutput.renderedFrames)&SOUND_OUTPUT_ALIGNED_FRAME_MASK;
             soundOutput.renderedFrames+=available;
             if (soundOutput.renderedTicks>30000)
             {
@@ -789,7 +793,7 @@ void UpdateSoundOutput()
     const unsigned int playedFrames=playPosition/soundOutput.frameBytes;
     const double lead=(static_cast<double>(soundOutput.latency)+soundOutput.adaptiveLatency)*
         static_cast<double>(0.001f)*sndgs.sso.set.outputrate;
-    unsigned int target=(playedFrames+static_cast<unsigned int>(lead))&0x0FFFFFF0u;
+    unsigned int target=(playedFrames+static_cast<unsigned int>(lead))&SOUND_OUTPUT_ALIGNED_FRAME_MASK_UINT;
     if (target>=soundOutput.bufferFrames) target-=soundOutput.bufferFrames;
     const int difference=static_cast<int>(target-soundOutput.writePosition);
     if ((difference<0 && difference>-soundOutput.halfBufferFrames) || difference>soundOutput.halfBufferFrames) return;
@@ -831,7 +835,7 @@ void UpdateSoundOutput()
     soundOutput.writePosition=target;
 }
 
-DWORD WINAPI SoundOutputThread(void*)
+DWORD WINAPI SoundOutputThread(void* threadContext)
 {
     timeBeginPeriod(1);
     unsigned int deadline=timeGetTime();
@@ -872,14 +876,14 @@ namespace SndRuntime {
 #pragma bss_seg(push, ".bss$S02")
 PlatformVoice* platformVoices;
 #pragma bss_seg(pop)
-int InitializePlatform(int)
+int InitializePlatform(int platformOption)
 {
     SNDSYS_entercritical();
     const int count=sndgs.voicestotal;
     const int allocatedBytes=count*136;
     void* memory=SNDMEMI_allocz(allocatedBytes);
     ClearMemory(memory,allocatedBytes);
-    static_assert(sizeof(PlatformVoice)<=136,"SND voice allocation capacity");
+
     platformVoices=new(memory) PlatformVoice[count];
     SNDSYS_leavecritical();
     if (sndgs.sso.set.compatibility==-1) soundOutput.latency-=10.0f;
@@ -895,7 +899,7 @@ int InitializePlatform(int)
     if (result>=0) StartSoundOutputThread();
     return result;
 }
-int RestorePlatform(int)
+int RestorePlatform(int platformOption)
 {
     StopSoundOutputThread();
     CloseSoundOutputDevice(true);

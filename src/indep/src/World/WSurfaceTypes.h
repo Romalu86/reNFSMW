@@ -1,7 +1,7 @@
 #pragma once
 #include "../../libs/support/miscellaneous/CARP.h"
 class SimSurface;
-// Original two-byte resource type. Raw declaration: FDR31 018D7840.
+
 class WSurface : private CARP::CollisionSurface
 {
 public:

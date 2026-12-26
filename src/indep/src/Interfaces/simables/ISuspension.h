@@ -12,8 +12,8 @@ class ISuspension : public UTL::COM::IUnknown {
     ISuspension(UTL::COM::Object* object);
     virtual ~ISuspension();
   private:
-    ISuspension(const ISuspension&);
-    ISuspension& operator=(const ISuspension&);
+    ISuspension(const ISuspension& suspension);
+    ISuspension& operator=(const ISuspension& other);
   public:
 
     virtual float GetWheelTraction(unsigned int index) const = 0;
@@ -47,10 +47,8 @@ class ISuspension : public UTL::COM::IUnknown {
     virtual float GetRenderMotion() const = 0;
 };
 
-
 inline void* ISuspension::_IHandle() { return reinterpret_cast<void*>(&ISuspension::_IHandle); }
 
-// Native Chassis construction006B1A5E..006B1A75 and destruction0069D0DC.
 inline ISuspension::ISuspension(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object,_IHandle()) {}
 inline ISuspension::~ISuspension() {}

@@ -1,3 +1,6 @@
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../../eaxsound/EAXSound.hpp"
 #include "../database/FEDatabase.hpp"
 #include "../FEManager.hpp"
@@ -13,15 +16,11 @@
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeMenuZoneTrigger.hpp"
 
-// PC 00569010 | PS2 ShouldSeeMenuZoneCluster__15MenuZoneTrigger
 bool MenuZoneTrigger::ShouldSeeMenuZoneCluster()
 { return GRaceStatus::Get().GetPlayMode()==0; }
 
-// PC 00569170 | PS2 IsType__15MenuZoneTriggerPCc
 bool MenuZoneTrigger::IsType(const char* t)
 { return bStrCmp(mZoneType,t)==0; }
-
-// Original complete Event declarations used by this consumer. Implementations retain their owners.
 
 class ERequestEventInfoDialog : public Event
 {
@@ -35,13 +34,11 @@ private:
     GRuntimeInstance* fRaceActivity;
 };
 
-// PC 00569030; installed IMenuZoneTrigger entry.
 bool MenuZoneTrigger::IsPlayerInsideTrigger()
 {
-    return FEngIsScriptSet(mEventIcon, 0x0280164F);
+    return FEngIsScriptSet(mEventIcon, FE_KEY_BLINK_INT);
 }
 
-// PC 00569050; Event allocator sizes12/16 and complete original declarations.
 void MenuZoneTrigger::RequestEventInfoDialog(int port)
 {
     if (mpRaceActivity)
@@ -54,16 +51,12 @@ void MenuZoneTrigger::RequestEventInfoDialog(int port)
     }
 }
 
-// PC 00569100; exact native three-way zone comparison and message post.
 void MenuZoneTrigger::RequestZoneInfoDialog(int port )
 {
     if (bStrCmp(mZoneType, "safehouse") == 0 || bStrCmp(mZoneType, "carlot") == 0 || bStrCmp(mZoneType, "customshop") == 0)
-        MEnterSafeHouse(mZoneType).Post(UCrc32(0x20D60DBF));
+        MEnterSafeHouse(mZoneType).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL_INT));
 }
 
-
-
-// PC 0058C640; the three original zone actions and gameplay customization entry.
 void MenuZoneTrigger::RequestDoAction()
 {
     if (bStrCmp(mZoneType, "safehouse") == 0)
@@ -74,7 +67,7 @@ void MenuZoneTrigger::RequestDoAction()
     {
         FEPlayerCarDB* stable = FEDatabase->GetPlayerCarStable(0);
         FECarRecord* record = stable->GetCarRecordByHandle(FEDatabase->GetCareerSettings()->GetCurrentCar());
-        if (record->Customization != 0xFF)
+        if (record->Customization != FE_RECORD_INVALID_HANDLE)
         {
             BeginCarCustomize(CEP_GAMEPLAY, record);
             new EQuitToFE(GARAGETYPE_CUSTOMIZATION_SHOP, "CustomizeMain.fng");
@@ -82,67 +75,62 @@ void MenuZoneTrigger::RequestDoAction()
     }
 }
 
-// Full PC005A0530..005A0639, base COM registration and native resources.
 MenuZoneTrigger::MenuZoneTrigger(UTL::COM::Object* pOuter,const char* pkg_name,int player_number )
-    : HudElement(pkg_name,0x400000ull),IMenuZoneTrigger(pOuter),mZoneType(0),
+    : HudElement(pkg_name,HUD_FEATURE_MENU_ZONE_TRIGGER),IMenuZoneTrigger(pOuter),mZoneType(0),
       mpRaceActivity(0),mbShowingForAutoSave(false),mbInsideTrigger(false),
       pcAutoSaveTimestamp()
 {
     pcMechanicGroup=RegisterGroup(FEHashUpper("Engage_Mechanic"));
     mEventIcon=RegisterImage(FEHashUpper("EventIcon"));
-    pcAutoSaveGroup=RegisterGroup(0xDA8141D4u);
+    pcAutoSaveGroup=RegisterGroup(FE_KEY_AUTO_SAVE_GROUP);
 }
 
-// Complete real standalone PC00569190..00569365, provisional spelling.
 void MenuZoneTrigger::HideDPadButtonPC()
 {
-    if(!FEngIsScriptSet(mEventIcon,0x033113ACu) && !FEngIsScriptSet(mEventIcon,0x0016A259u))
-        FEngSetScript(mEventIcon,0x033113ACu,true);
-    if(!FEngIsScriptSet(pcAutoSaveGroup,0x033113ACu) && !FEngIsScriptSet(pcAutoSaveGroup,0x0016A259u))
-        FEngSetScript(pcAutoSaveGroup,0x033113ACu,true);
-    FEObject* object=FEngFindObject(GetPackageName(),0x0A729B1Bu);
-    if(object && !FEngIsScriptSet(object,0x033113ACu) && !FEngIsScriptSet(object,0x001744B3u))
-        FEngSetScript(object,0x033113ACu,true);
-    object=FEngFindObject(GetPackageName(),0x717C82AEu);
-    if(object && !FEngIsScriptSet(object,0x033113ACu) && !FEngIsScriptSet(object,0x001744B3u))
-        FEngSetScript(object,0x033113ACu,true);
-    object=FEngFindObject(GetPackageName(),0xA206A0B4u);
-    if(object && !FEngIsScriptSet(object,0x033113ACu) && !FEngIsScriptSet(object,0x001744B3u))
-        FEngSetScript(object,0x033113ACu,true);
-    object=FEngFindObject(GetPackageName(),0x7180B901u);
-    if(object && !FEngIsScriptSet(object,0x033113ACu) && !FEngIsScriptSet(object,0x001744B3u))
-        FEngSetScript(object,0x033113ACu,true);
-    if(FEngIsScriptSet(pcMechanicGroup,0x5079C8F8u))
-        FEngSetScript(pcMechanicGroup,0x033113ACu,true);
+    if(!FEngIsScriptSet(mEventIcon,FE_KEY_LEAVE) && !FEngIsScriptSet(mEventIcon,FE_KEY_HIDE))
+        FEngSetScript(mEventIcon,FE_KEY_LEAVE,true);
+    if(!FEngIsScriptSet(pcAutoSaveGroup,FE_KEY_LEAVE) && !FEngIsScriptSet(pcAutoSaveGroup,FE_KEY_HIDE))
+        FEngSetScript(pcAutoSaveGroup,FE_KEY_LEAVE,true);
+    FEObject* feObject=FEngFindObject(GetPackageName(),FE_KEY_MENU_ZONE_PROMPT);
+    if(feObject && !FEngIsScriptSet(feObject,FE_KEY_LEAVE) && !FEngIsScriptSet(feObject,FE_KEY_INIT))
+        FEngSetScript(feObject,FE_KEY_LEAVE,true);
+    feObject=FEngFindObject(GetPackageName(),FE_KEY_MENU_ZONE_ALTERNATE);
+    if(feObject && !FEngIsScriptSet(feObject,FE_KEY_LEAVE) && !FEngIsScriptSet(feObject,FE_KEY_INIT))
+        FEngSetScript(feObject,FE_KEY_LEAVE,true);
+    feObject=FEngFindObject(GetPackageName(),FE_KEY_MENU_ZONE_EXIT);
+    if(feObject && !FEngIsScriptSet(feObject,FE_KEY_LEAVE) && !FEngIsScriptSet(feObject,FE_KEY_INIT))
+        FEngSetScript(feObject,FE_KEY_LEAVE,true);
+    feObject=FEngFindObject(GetPackageName(),FE_KEY_MENU_ZONE_DISMISS);
+    if(feObject && !FEngIsScriptSet(feObject,FE_KEY_LEAVE) && !FEngIsScriptSet(feObject,FE_KEY_INIT))
+        FEngSetScript(feObject,FE_KEY_LEAVE,true);
+    if(FEngIsScriptSet(pcMechanicGroup,FE_KEY_APPEAR))
+        FEngSetScript(pcMechanicGroup,FE_KEY_LEAVE,true);
 }
 
-// Native PC signature differs from PS2 PulseDPadButton(enum,bool): its second
-// argument is a real FEObject pointer and direction0 is an additional mode.
 void MenuZoneTrigger::PulseDPadButtonPC(int direction,FEObject* icon)
 {
     HideDPadButtonPC();
-    if(icon && !FEngIsScriptSet(icon,0x5079C8F8u) && !FEngIsScriptSet(icon,0x0280164Fu))
-        FEngSetScript(icon,0x5079C8F8u,true);
+    if(icon && !FEngIsScriptSet(icon,FE_KEY_APPEAR) && !FEngIsScriptSet(icon,FE_KEY_BLINK))
+        FEngSetScript(icon,FE_KEY_APPEAR,true);
     if(direction!=0) {
         unsigned int hash=0;
         switch(direction) {
-        case 1: hash=0x0A729B1Bu; break;
-        case 2: hash=0x717C82AEu; break;
-        case 3: hash=0x7180B901u; break;
-        case 4: hash=0xA206A0B4u; break;
+        case 1: hash=FE_KEY_MENU_ZONE_PROMPT; break;
+        case 2: hash=FE_KEY_MENU_ZONE_ALTERNATE; break;
+        case 3: hash=FE_KEY_MENU_ZONE_DISMISS; break;
+        case 4: hash=FE_KEY_MENU_ZONE_EXIT; break;
         default: break;
         }
-        FEObject* object=FEngFindObject(GetPackageName(),hash);
-        if(!object || FEngIsScriptSet(object,0x5079C8F8u)) return;
-        FEngSetScript(object,0x5079C8F8u,true);
+        FEObject* feObject=FEngFindObject(GetPackageName(),hash);
+        if(!feObject || FEngIsScriptSet(feObject,FE_KEY_APPEAR)) return;
+        FEngSetScript(feObject,FE_KEY_APPEAR,true);
     } else {
-        if(FEngIsScriptSet(pcMechanicGroup,0x5079C8F8u)) return;
-        FEngSetScript(pcMechanicGroup,0x5079C8F8u,true);
+        if(FEngIsScriptSet(pcMechanicGroup,FE_KEY_APPEAR)) return;
+        FEngSetScript(pcMechanicGroup,FE_KEY_APPEAR,true);
     }
     g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(19));
 }
 
-// PC interface secondary vtable8A24F8 slot5; receiver is complete-object+30.
 void MenuZoneTrigger::EnterTrigger(GRuntimeInstance* pRaceActivity)
 {
     FEImage* icon=mEventIcon;
@@ -155,7 +143,6 @@ void MenuZoneTrigger::EnterTrigger(GRuntimeInstance* pRaceActivity)
     FEngSetTextureHash(mEventIcon,hash);
 }
 
-// PC interface secondary vtable8A24F8 slot4, complete byte range0057BDE0..BE9C.
 void MenuZoneTrigger::EnterTrigger(const char* zoneType)
 {
     FEImage* icon=mEventIcon;
@@ -166,7 +153,6 @@ void MenuZoneTrigger::EnterTrigger(const char* zoneType)
     FEngSetTextureHash(mEventIcon,hash);
 }
 
-// PC interface slot6. All three native state writes precede the real tail call.
 void MenuZoneTrigger::ExitTrigger()
 {
     mbInsideTrigger=false;
@@ -175,14 +161,12 @@ void MenuZoneTrigger::ExitTrigger()
     HideDPadButtonPC();
 }
 
-// PC interface slot7; original explicit flag-setting method.
 void MenuZoneTrigger::EnterTriggerForAutoSave()
 {
     mbShowingForAutoSave=true;
 }
 
-// Full PC0057BBC0..0057BD0F. The timer compare retains extended x87 precision.
-void MenuZoneTrigger::Update(IPlayer*)
+void MenuZoneTrigger::Update(IPlayer* player)
 {
     if(mbShowingForAutoSave) {
         mbShowingForAutoSave=false;

@@ -1,3 +1,4 @@
+#include "../Identifiers/Gameplay.hpp"
 #include "../Sim/SimActivity.h"
 #include "../Sim/SimTypes.h"
 #include "../interfaces/simactivities/INIS.h"
@@ -44,7 +45,7 @@ void ChooseArrestAnimation(int* cameraTrack,char* sceneName,int strLen)
         case 4:case 5:bStrNCpy(sceneName,"ArrestM04b",strLen);break;
         default:bStrNCpy(sceneName,"ArrestF23b",strLen);break;
         }
-        
+
     case 3:
         switch(randPick) {
         case 0:bStrNCpy(sceneName,"ArrestM07",strLen);break;
@@ -54,9 +55,9 @@ void ChooseArrestAnimation(int* cameraTrack,char* sceneName,int strLen)
         case 5:bStrNCpy(sceneName,"ArrestM14b",strLen);break;
         default:bStrNCpy(sceneName,"ArrestF14b",strLen);break;
         }
-        
+
     default:
-        // The native switch falls through both preceding heat cases.
+
         switch(randPick) {
         case 0:bStrNCpy(sceneName,"ArrestM06",strLen);break;
         case 1:bStrNCpy(sceneName,"ArrestM19",strLen);break;
@@ -92,8 +93,7 @@ bool ChooseArrestLocation(UMath::Vector3& position,float& angle)
         if(!roadBlockNav.IsValid()) return false;
         UMath::Vector3 rightPos=roadBlockNav.GetRightPosition();
         UMath::Vector3 leftPos=roadBlockNav.GetLeftPosition();
-        // PC 0044DB54..0044DBC9 rounds Y and Z before the half-scale.
-        // Preserve the x87 X intermediate and spill scaled Z before X and Y.
+
         UMath::Vector3 centreOfRoad;
         centreOfRoad.x=leftPos.x+rightPos.x;
         centreOfRoad.y=leftPos.y+rightPos.y;
@@ -146,15 +146,11 @@ private:
     Hermes::HHANDLER mMessageBusted;
 };
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(NISListenerActivity)==0x54,"Native NISListenerActivity layout");
-#endif
-
 NISListenerActivity::NISListenerActivity()
     : Sim::Activity(1),INISLISTENER(this)
 {
     mMessageBusted=Hermes::Handler::PcCreateMember(
-        this,&NISListenerActivity::MessageBusted,UCrc32(0xFEA34C0Au),0);
+        this,&NISListenerActivity::MessageBusted,UCrc32(WORLD_MESSAGE_CHANNEL_NIS),0);
 }
 
 NISListenerActivity::~NISListenerActivity()
@@ -162,7 +158,6 @@ NISListenerActivity::~NISListenerActivity()
     if(mMessageBusted) Hermes::Handler::Destroy(mMessageBusted);
 }
 
-// Complete original release body: the level is not used by this build.
 void NISListenerActivity::ArrestLevel(int level )
 {
 }

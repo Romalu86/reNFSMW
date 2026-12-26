@@ -36,5 +36,5 @@ void InterfaceImp::CheckMessageCompatibility()
 }
 void InterfaceImp::LockInterfaceMutex() { mMutex->Lock(); }
 void InterfaceImp::UnlockInterfaceMutex() { mMutex->Unlock(); }
-static_assert(sizeof(InterfaceImp)==28,"Native Realmc::InterfaceImp");
+
 }

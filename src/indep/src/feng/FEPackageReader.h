@@ -12,11 +12,11 @@ public:
     unsigned int Getu32(unsigned int index) { return reinterpret_cast<unsigned int*>(Data())[index]; }
     int Geti32(unsigned int index) { return reinterpret_cast<int*>(Data())[index]; }
     unsigned short Getu16(unsigned int index) { return reinterpret_cast<unsigned short*>(Data())[index]; }
-    short Geti16(unsigned int);
+    short Geti16(unsigned int byteOffset);
     float Getf32(unsigned int index) { return reinterpret_cast<float*>(Data())[index]; }
     FETag* Next() { return reinterpret_cast<FETag*>(Data() + GetSize()); }
 };
-// PC has one-byte bools (object size 0x50); PS2 names only, not its bool layout.
+
 class FEPackageReader
 {
     FEPackage* pPack;
@@ -34,8 +34,8 @@ class FEPackageReader
     FEGameInterface* pInterface;
     FEngine* pEngine;
     unsigned int ResourceCount, ObjectCount, ButtonCount, CurButton;
-    FEChunk* FindChild(FEChunk*, unsigned int);
-    unsigned int GetTypeSize(unsigned int);
+    FEChunk* FindChild(FEChunk* pChunk, unsigned int ID);
+    unsigned int GetTypeSize(unsigned int TypeID);
     bool ReadTypeSizes();
     bool ReadHeaderChunk();
     bool ReadReferencedPackagesChunk();
@@ -43,20 +43,20 @@ class FEPackageReader
     bool ReadResourceChunk();
     bool ReadPackageResponseChunk();
     bool ReadObjectChunk();
-    FEObject* CreateObject(unsigned int);
-    bool ReadObjectTags(FETag*, unsigned int);
-    void ProcessStringTag(FETag*);
-    void ProcessImageTag(FETag*);
-    void ProcessMultiImageTag(FETag*);
-    void ProcessListBoxTag(FETag*);
-    void ProcessCodeListBoxTag(FETag*);
-    bool ReadScriptTags(FETag*, unsigned int);
-    bool ReadMessageResponseTags(FETag*, unsigned int, bool);
+    FEObject* CreateObject(unsigned int Type);
+    bool ReadObjectTags(FETag* pTag, unsigned int Length);
+    void ProcessStringTag(FETag* pTag);
+    void ProcessImageTag(FETag* pTag);
+    void ProcessMultiImageTag(FETag* pTag);
+    void ProcessListBoxTag(FETag* pTag);
+    void ProcessCodeListBoxTag(FETag* pTag);
+    bool ReadScriptTags(FETag* pTag, unsigned int Length);
+    bool ReadMessageResponseTags(FETag* pTag, unsigned int Length, bool bPackage);
     bool ReadMessageTargetListChunk();
-    bool FindReferencedObject(unsigned int, FEObject**, FEPackage**);
+    bool FindReferencedObject(unsigned int ObjGUID, FEObject** pRefObj, FEPackage** pRefPack);
 public:
     FEPackageReader();
     ~FEPackageReader();
     void Reset();
-    FEPackage* Load(const void*, FEGameInterface*, FEngine*, bool, bool, bool);
+    FEPackage* Load(const void* pDataPtr, FEGameInterface* interfaceRef, FEngine* pEng, bool bLoadObjNames, bool bLoadScrNames, bool bLibrary);
 };

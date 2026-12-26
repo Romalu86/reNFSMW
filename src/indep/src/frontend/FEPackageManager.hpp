@@ -37,12 +37,12 @@ private:
     void PackageWasLoaded(FEPackage* package);
     void PackageWillBeUnloaded(FEPackage* package);
     void BroadcastMessage(unsigned int message);
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int);
-    void NotifySoundMessage(unsigned int,FEObject*,unsigned int,unsigned int);
+    void NotificationMessage(unsigned int Message,FEObject* pObject,unsigned int Param1,unsigned int Param2);
+    void NotifySoundMessage(unsigned int Message,FEObject* obj,unsigned int controller_mask,unsigned int pkg_ptr);
     void* GetPackageData(const char* name);
     friend class cFEngGameInterface;
     friend class DialogInterface;
-    friend void LoadingTips_FinishLoadingTexBridge(unsigned int);
+    friend void LoadingTips_FinishLoadingTexBridge(unsigned int callbackData);
 };
 MenuScreen* FEngFindScreen(const char* name);
 unsigned int FEngGetActiveScreensChecksum();
@@ -50,6 +50,5 @@ FEPackageRenderInfo* HACK_FEPkgMgr_GetPackageRenderInfo(FEPackage* package);
 int LoaderFEngPackage(bChunk* chunk);
 int UnloaderFEngPackage(bChunk* chunk);
 
-// PC 0058BD00 | PS2 _$_16FEPackageManager
 inline FEPackageManager::~FEPackageManager()
 {}

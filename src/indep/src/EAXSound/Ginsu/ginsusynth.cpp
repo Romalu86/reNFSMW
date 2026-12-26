@@ -2,8 +2,6 @@
 #include "ginsuhelper.h"
 #include "../Stream/SpeechModule.hpp"
 #include "../../../bware/inc/bware.hpp"
-// SND public records and calls share the real SDK declaration owner.
-
 
 GinsuSynthesis::GinsuSynthesis(void* memblock, int size)
 {
@@ -19,20 +17,17 @@ GinsuSynthesis::GinsuSynthesis(void* memblock, int size)
     }
 }
 
-
 GinsuSynthesis::~GinsuSynthesis()
 {
     StopSynthesis();
     SNDPKTPLAY_destroy(mPacketHandle);
 }
 
-
 void GinsuSynthesis::PacketReleaseCallback(void* samples, void* clientdata)
 {
     static_cast<GinsuSynthesis*>(clientdata)->HandlePacketRelease(static_cast<short*>(samples));
 }
 
-// PC 004E17F0..004E1BC2; complete packet release, including its real epilogue.
 #pragma inline_depth(0)
 void GinsuSynthesis::HandlePacketRelease(short* samples)
 {
@@ -89,8 +84,8 @@ void GinsuSynthesis::HandlePacketRelease(short* samples)
         float blend=0.0f;
         float blendstep=static_cast<float>(1.0f/mOverlapSize);
         for (int i=0; i<mOverlapSize; ++i) {
-            float val=static_cast<float>(static_cast<float>(static_cast<int>(buff[i])-dest[i])*blend+dest[i]);
-            int roundedValue = RoundGinsuSamplePosition(val);
+            float samplePosition=static_cast<float>(static_cast<float>(static_cast<int>(buff[i])-dest[i])*blend+dest[i]);
+            int roundedValue = RoundGinsuSamplePosition(samplePosition);
             dest[i]=static_cast<short>(static_cast<unsigned short>(roundedValue));
             blend=static_cast<float>(static_cast<float>(blendstep)+blend);
         }
@@ -118,7 +113,6 @@ void GinsuSynthesis::HandlePacketRelease(short* samples)
 }
 #pragma inline_depth()
 
-
 int GinsuSynthesis::GetMemblockSize()
 {
 int overhead=SNDPKTPLAY_overhead(8);
@@ -127,14 +121,13 @@ int overhead=SNDPKTPLAY_overhead(8);
                             static_cast<unsigned int>(packetsize)*4u+4u);
 }
 
-
 bool GinsuSynthesis::SetSynthData(GinsuSynthData& data)
 {
 int samprate=data.GetSampleRate();
     if (!samprate || (mSampleRate>0 && samprate!=mSampleRate)) return false;
     float sampleRate=static_cast<float>(samprate);
     float duration=static_cast<float>(static_cast<float>(samprate)*0.011f);
-    // Each product is within signed32 for every possible original int rate.
+
     int nojumpsize=RoundGinsuSamplePosition(duration);
     int packetsize=RoundGinsuSamplePosition(duration);
     duration=static_cast<float>((sampleRate)*0.0005f);
@@ -146,7 +139,6 @@ int samprate=data.GetSampleRate();
     SNDSYS_leavecritical();
     return true;
 }
-
 
 bool GinsuSynthesis::UpdateFrequency(float targetFreq, float latency)
 {
@@ -161,14 +153,12 @@ int sample=0;
     return true;
 }
 
-
 float GinsuSynthesis::GetCurrentPitch()
 {
     if (!mSampleRate || !mSynthData) return 0.0f;
     float rate=static_cast<float>(mSampleRate);
     return rate/mSynthData->CyclePeriod(mCurrentCycle+0.5f);
 }
-
 
 void GinsuSynthesis::StopSynthesis()
 {
@@ -179,7 +169,6 @@ void GinsuSynthesis::StopSynthesis()
         mSampleRate=0;
     }
 }
-
 
 int GinsuSynthesis::StartSynthesis(float startFreq)
 {

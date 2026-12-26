@@ -1,15 +1,15 @@
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/NetworkFlags.hpp"
 #include "../world/TrackStreamer.hpp"
 #include "../../bware/inc/bware.hpp"
 void* onlineMemoryPoolStorage;
 
-
 void AllocOnlineMemoryPool()
 {
-    TheTrackStreamer.MakeSpaceInPool(0x34800,true);
-    onlineMemoryPoolStorage=TheTrackStreamer.AllocateUserMemory(0x34800,"Online Buffer",0);
-    bInitMemoryPool(8,onlineMemoryPoolStorage,0x34800,"Online");
+    TheTrackStreamer.MakeSpaceInPool(ONLINE_MEMORY_POOL_SIZE,true);
+    onlineMemoryPoolStorage=TheTrackStreamer.AllocateUserMemory(ONLINE_MEMORY_POOL_SIZE,"Online Buffer",0);
+    bInitMemoryPool(8,onlineMemoryPoolStorage,ONLINE_MEMORY_POOL_SIZE,"Online");
 }
-
 
 void FreeOnlineMemoryPool()
 {
@@ -24,7 +24,7 @@ extern "C" void* LobbyAlloc(int iSize)
 {
     static int count=0;
     count=static_cast<int>(static_cast<unsigned int>(count)+1u);
-    return bMalloc(iSize,0x40);
+    return bMalloc(iSize,B_MEMORY_FROM_TOP);
 }
 
 extern "C" void LobbyFree(void* pMem)

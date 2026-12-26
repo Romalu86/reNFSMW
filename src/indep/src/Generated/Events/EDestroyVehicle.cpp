@@ -21,11 +21,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F8820.
 class EDestroyVehicle : public Event
 {
 public:
-    // Original nested type record 0x011F8814.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -36,7 +35,6 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 0x006214F0; PS2 procedure 0x011F8850.
 #pragma optimize("w", on)
 EDestroyVehicle::EDestroyVehicle(unsigned int phSimable)
     : Event(16),
@@ -45,18 +43,15 @@ EDestroyVehicle::EDestroyVehicle(unsigned int phSimable)
 }
 #pragma optimize("", on)
 
-// PC 0x00621510; PS2 procedure 0x011F8D00.
 const char* EDestroyVehicle::GetEventName() const
 {
     return "EDestroyVehicle";
 }
 
-// PC 0x00621520; PS2 procedure 0x011F8E8C.
-void EDestroyVehicle_ResolveEvent_Callback(void* data , const UGroup* context )
+void EDestroyVehicle_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062BB40; PS2 procedure 0x011F8D78.
 void EDestroyVehicle_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -65,7 +60,6 @@ void EDestroyVehicle_MakeEvent_Callback(const void* staticData )
         ::new (memory) EDestroyVehicle(gEventDynamicData.fhSimable);
 }
 
-// PC 0x0062BB70; PS2 procedure 0x011F8DF0.
 int EDestroyVehicle_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)
@@ -78,7 +72,6 @@ int EDestroyVehicle_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// R26 complete event executor; actual native destructor 00637F20..00637FA4.
 EDestroyVehicle::~EDestroyVehicle()
 {
     ISimable* iowner = ISimable::FindInstance(reinterpret_cast<HSIMABLE>(fhSimable));

@@ -1,3 +1,4 @@
+#include "../../indep/src/Identifiers/MenuFlags.hpp"
 #include "../../indep/src/Main/Event.h"
 #include "../../indep/src/frontend/FEManager.hpp"
 #include "../../indep/src/frontend/fenginterfaces/FEngInterface.hpp"
@@ -7,9 +8,6 @@
 #include "../../indep/src/misc/GameFlow.hpp"
 #include "../../indep/src/frontend/movieplayer/MoviePlayer.hpp"
 #include "../../indep/src/frontend/MenuScreens/safehouse/Customize/CustomizeManager.hpp"
-
-// These original named definitions use their own /Oa compiler context.
-// Other translation units keep their original options and inline contexts.
 
 EQuitToFE::EQuitToFE(eGarageType pGarageType,const char* pFirstScreenName)
     : Event(16),fGarageType(pGarageType),fFirstScreenName(pFirstScreenName)
@@ -28,7 +26,7 @@ void FEManager::SetEATraxSecondButton()
     if (gMoviePlayer && gMoviePlayer->IsMoviePlaying())
         return;
     if (!FEngPackageIsPushed(cFEng::Get(), "EA_Trax_Jukebox.fng") && TheGameFlowManager.IsInFrontend())
-        MControlPathfinder(true, 0xFFFFFFFF, 0, 0).Send(UCrc32("Pathfinder5"));
+        MControlPathfinder(true, FE_PATHFINDER_EVENT_UNSPECIFIED_NATIVE, 0, 0).Send(UCrc32("Pathfinder5"));
 }
 
 int CarCustomizeManager::GetInstalledPerfPkg(Physics::Upgrades::Type type)

@@ -4,7 +4,7 @@
 #include "../../../libs/support/utility/UMath.h"
 #include "ICause.h"
 struct HSIMABLE__; typedef HSIMABLE__* HSIMABLE;
-// Original raw IExplosion and Listable<IExplosion,96> declarations.
+
 class IExplosion : public UTL::COM::IUnknown,
                    public UTL::Collections::Listable<IExplosion,96>
 {
@@ -20,19 +20,16 @@ public:
     virtual unsigned int GetTargets() const = 0;
     virtual HSIMABLE GetSource() const = 0;
 protected:
-    IExplosion(UTL::COM::Object*);
+    IExplosion(UTL::COM::Object* object);
     virtual ~IExplosion();
 private:
-    IExplosion(const IExplosion&);
-    IExplosion& operator=(const IExplosion&);
+    IExplosion(const IExplosion& explosion);
+    IExplosion& operator=(const IExplosion& other);
 };
-
 
 inline void* IExplosion::_IHandle() { return reinterpret_cast<void*>(&IExplosion::_IHandle); }
 
-
 inline IExplosion::IExplosion(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline IExplosion::~IExplosion() {}

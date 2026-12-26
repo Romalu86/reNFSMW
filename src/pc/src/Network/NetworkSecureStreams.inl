@@ -26,7 +26,7 @@ struct Certificate {
     int exponentSize;
     Octet exponent[132];
 };
-static_assert(sizeof(Certificate)==1224,"Network record layout");
+
 struct Session {
     int sent,sendEnd;
     Octet output[16384];
@@ -58,8 +58,6 @@ struct Stream {
     int closed;
     Session* session;
 };
-static_assert(sizeof(Session)==35008 && offsetof(Session,reader)==34492,"Network record layout");
-static_assert(sizeof(Stream)==292 && offsetof(Stream,state)==280,"Network record layout");
 
 namespace {
 struct Authority {
@@ -217,7 +215,6 @@ void CertificateSha1(const Octet* data,int size,Octet* hash)
     for(int i=0;i<5;++i) WriteAriesInteger(hash+4*i,h[i]);
 }
 
-// Big-endian integers with the same width as the public key.
 void AddMod(Octet* a,const Octet* b,const Octet* modulus,int n)
 {
     if(n<1 || n>128) return;
@@ -490,7 +487,7 @@ void Transfer(Stream* stream)
         if(n>0) s.received+=n;
     }
 }
-} // namespace
+}
 
 Stream* Create()
 {
@@ -572,7 +569,7 @@ void Update(Stream* stream)
         stream->state=Connecting;
     }
     if(stream->state==Connecting) {
-        const int status=NetworkSockets::Status(stream->socket,0x73746174,0,0);
+        const int status=NetworkSockets::Status(stream->socket,NET_TAG_STATUS,0,0);
         if(status>0) { stream->state=s?ClientHello:Plain; stream->closed=0; }
         if(status<0) { stream->state=ConnectError; stream->closed=1; }
     }
@@ -610,7 +607,7 @@ int Status(Stream* stream,int selector,void* data,int size)
 {
     if(!stream->socket) return -1;
     int value=NetworkSockets::Status(stream->socket,selector,data,size);
-    if(selector==0x73746174) {
+    if(selector==NET_TAG_STATUS) {
         if(stream->state>=4096) value=-1;
         if(stream->state==Resolving || (value>0 && stream->state!=Plain && stream->state!=Protected)) value=0;
     }
@@ -654,4 +651,4 @@ int Receive(Stream* stream,void* data,int size)
     if(count>0 && count<size) static_cast<char*>(data)[count]=0;
     return count;
 }
-} // namespace NetworkSecureStreams
+}

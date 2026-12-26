@@ -1,7 +1,5 @@
 #pragma once
 
-// Shared declaration extracted from the existing original source consumers.
-// The header placement is provisional; class/member identities retain their evidence.
 class FEString;
 class FEObject;
 struct SubtitleInfo { unsigned short startTime; unsigned int stringHash; };
@@ -12,11 +10,11 @@ class SubTitler
     float timeElapsed; unsigned int lastTime; bool tutorialMovie_; bool mSubtitlePaused;
     static SubTitler* gCurrentSubtitler_;
 public:
-    SubTitler(); ~SubTitler(); void Unload(); void Load(const char*,const char*);
-    void BeginningMovie(const char*,const char*); void Update(unsigned int);
-    void Pause(); void UnPause(); bool ShouldShowSubTitles(const char*);
+    SubTitler(); ~SubTitler(); void Unload(); void Load(const char* movieName,const char* packageName);
+    void BeginningMovie(const char* moviename,const char* packagename); void Update(unsigned int msg);
+    void Pause(); void UnPause(); bool ShouldShowSubTitles(const char* movie_name);
     static void NotifyFirstFrame(); float GetElapsedTime();
 private: void Start();
-    void ClassifyTutorialMoviePC(const char*);
+    void ClassifyTutorialMoviePC(const char* moviename);
     void DisplayCurrentSubtitlePC();
 };

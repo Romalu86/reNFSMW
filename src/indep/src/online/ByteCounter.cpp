@@ -1,13 +1,12 @@
 class ByteCounter {
     int m_lengthOfSecond,m_time,m_bytes,m_bps;
-    void RollCounter(int);
+    void RollCounter(int delta);
 public:
-    explicit ByteCounter(int);
+    explicit ByteCounter(int LengthOfSecond);
     ~ByteCounter();
-    void Increment(int,int);
-    int GetBytesPerSecond(int);
+    void Increment(int now,int bytes);
+    int GetBytesPerSecond(int now);
 };
-
 
 ByteCounter::ByteCounter(int LengthOfSecond)
 {
@@ -17,7 +16,6 @@ ByteCounter::ByteCounter(int LengthOfSecond)
     m_bps=0;
 }
 
-
 void ByteCounter::RollCounter(int delta)
 {
     const int periods=delta/m_lengthOfSecond;
@@ -25,7 +23,6 @@ void ByteCounter::RollCounter(int delta)
     if(periods==1) { m_bps=m_bytes; m_bytes=0; }
     else { m_bytes=0; m_bps=0; }
 }
-
 
 void ByteCounter::Increment(int now,int bytes)
 {
@@ -39,7 +36,6 @@ void ByteCounter::Increment(int now,int bytes)
     }
     m_bytes+=bytes;
 }
-
 
 int ByteCounter::GetBytesPerSecond(int now)
 {

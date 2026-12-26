@@ -18,7 +18,6 @@
 namespace VehicleSystem { extern float PAD_DEAD_ZONE; }
 extern bool gCinematicMomementCamera;
 
-// Original event type01218B24, identical to its generated source declaration.
 class EPlayerTriggeredNOS : public Event
 {
 public:
@@ -34,46 +33,43 @@ private:
 };
 
 class IHumanAI;
-// The original classes are owned by this CPP, not by an invented PInput.h.
-// Named members/bases are retained. R25 records the complete native PInput74 /
-// InputPlayer330 allocation geometry; compiled modern MSVC ABI remains unverified.
-// GetControls returns the independently confirmed original mutable reference.
+
 class PInput : public Behavior, public IInput {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
-    void OnTaskSimulate(float) ;
+    void OnTaskSimulate(float dT) ;
     void Reset() ;
     void ClearInput() ;
     InputControls& GetControls() const ;
-    void SetControlSteering(float) ;
-    void SetControlGas(float) ;
-    void SetControlBrake(float) ;
-    void SetControlHandBrake(float) ;
+    void SetControlSteering(float steer) ;
+    void SetControlGas(float gas) ;
+    void SetControlBrake(float brake) ;
+    void SetControlHandBrake(float hbrake) ;
     bool GetControlHandBrake() const ;
-    void SetControlActionButton(bool) ;
+    void SetControlActionButton(bool hAction) ;
     bool GetControlActionButton() const ;
-    void SetControlSteeringVertical(float) ;
-    void SetControlBanking(float) ;
+    void SetControlSteeringVertical(float steer) ;
+    void SetControlBanking(float bank) ;
     float GetControlBanking() ;
-    void SetControlNOS(bool) ;
+    void SetControlNOS(bool nos_on) ;
     bool IsLookBackButtonPressed() const ;
     bool IsPullBackButtonPressed() const ;
     bool IsAutomaticShift() const ;
-    PInput(const BehaviorParams&);
+    PInput(const BehaviorParams& bp);
     ~PInput() ;
-    virtual void SetControlStrafeVertical(float);
-    virtual void SetControlStrafeHorizontal(float);
-    void SetControls(const InputControls&);
+    virtual void SetControlStrafeVertical(float steer);
+    virtual void SetControlStrafeHorizontal(float steer);
+    void SetControls(const InputControls& controls);
 private:
     InputControls mControls;
 };
 
 class InputPlayer : public PInput, public IInputPlayer {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
-    void BlockInput(bool) ;
+    void BlockInput(bool block) ;
     bool IsBlocked() const ;
     void FlushInput() ;
     void FetchInput() ;
@@ -81,17 +77,17 @@ protected:
     bool IsLookBackButtonPressed() const ;
     bool IsPullBackButtonPressed() const ;
     bool IsAutomaticShift() const ;
-    void OnTaskSimulate(float) ;
-    void OnBehaviorChange(const UCrc32&) ;
+    void OnTaskSimulate(float dT) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
     void Reset() ;
-    InputPlayer(const BehaviorParams&);
+    InputPlayer(const BehaviorParams& bp);
     ~InputPlayer() ;
-    virtual bool OnAction(const ActionRef&);
+    virtual bool OnAction(const ActionRef& a);
     IVehicle* GetVehicle() const;
 private:
-    void DoAutoBraking(float,float);
-    bool DoShifting(int);
-    void DoAutoReverse(float,float);
+    void DoAutoBraking(float gas_input,float brake_input);
+    bool DoShifting(int shift_dir);
+    void DoAutoReverse(float gas_input,float brake_input);
     IVehicle* mVehicle;
     IHumanAI* mHumanAI;
     ActionQueue mActionQ;
@@ -107,73 +103,62 @@ private:
 
 class InputPlayerDrag : public InputPlayer {
 public:
-    static Behavior* Construct(const BehaviorParams&);
-    InputPlayerDrag(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
+    InputPlayerDrag(const BehaviorParams& bp);
     void FetchInput() ;
 protected:
-    bool OnAction(const ActionRef&) ;
+    bool OnAction(const ActionRef& a) ;
 };
 
-
-void PInput::SetControlSteering(float value)
+void PInput::SetControlSteering(float steer)
 {
-    mControls.fSteering=value;
+    mControls.fSteering=steer;
 }
 
-
-void PInput::SetControlGas(float value)
+void PInput::SetControlGas(float gas)
 {
-    mControls.fGas=value;
+    mControls.fGas=gas;
 }
 
-
-void PInput::SetControlBrake(float value)
+void PInput::SetControlBrake(float brake)
 {
-    mControls.fBrake=value;
+    mControls.fBrake=brake;
 }
 
-
-void PInput::SetControlHandBrake(float value)
+void PInput::SetControlHandBrake(float hbrake)
 {
-    mControls.fHandBrake=value;
+    mControls.fHandBrake=hbrake;
 }
 
-
-void PInput::SetControlSteeringVertical(float value)
+void PInput::SetControlSteeringVertical(float steer)
 {
-    mControls.fSteeringVertical=value;
+    mControls.fSteeringVertical=steer;
 }
 
-
-void PInput::SetControlBanking(float value)
+void PInput::SetControlBanking(float bank)
 {
-    mControls.fBanking=value;
+    mControls.fBanking=bank;
 }
 
-
-void PInput::SetControlStrafeVertical(float value)
+void PInput::SetControlStrafeVertical(float steer)
 {
-    mControls.fStrafeVertical=value;
+    mControls.fStrafeVertical=steer;
 }
 
-
-void PInput::SetControlStrafeHorizontal(float value)
+void PInput::SetControlStrafeHorizontal(float steer)
 {
-    mControls.fStrafeHorizontal=value;
+    mControls.fStrafeHorizontal=steer;
 }
 
-
-void PInput::SetControlActionButton(bool value)
+void PInput::SetControlActionButton(bool hAction)
 {
-    mControls.fActionButton=value ? true : false;
+    mControls.fActionButton=hAction ? true : false;
 }
 
-
-void PInput::SetControlNOS(bool value)
+void PInput::SetControlNOS(bool nos_on)
 {
-    mControls.fNOS=value;
+    mControls.fNOS=nos_on;
 }
-
 
 bool PInput::GetControlHandBrake() const
 {
@@ -181,91 +166,75 @@ bool PInput::GetControlHandBrake() const
     return false;
 }
 
-
 bool PInput::GetControlActionButton() const
 {
     return (mControls.fActionButton) ? true : false;
 }
-
 
 float PInput::GetControlBanking()
 {
     return mControls.fBanking;
 }
 
-
 bool PInput::IsLookBackButtonPressed() const
 {
     return false;
 }
-
 
 bool PInput::IsPullBackButtonPressed() const
 {
     return false;
 }
 
-
 bool PInput::IsAutomaticShift() const
 {
     return true;
 }
-
 
 void PInput::OnTaskSimulate(float dT )
 {
 
 }
 
-
 void PInput::Reset()
 {
     ClearInput();
 }
-
 
 void PInput::ClearInput()
 {
     mControls=InputControls();
 }
 
-
 PInput::PInput(const BehaviorParams& bp) : Behavior(bp,0), IInput(bp.fowner) {}
 
-
 PInput::~PInput() {}
-
 
 bool InputPlayer::OnAction(const ActionRef& action )
 {
     return true;
 }
 
-
 bool InputPlayer::IsBlocked() const
 {
     return mBlocked;
 }
-
 
 bool InputPlayer::IsLookBackButtonPressed() const
 {
     return mLookBackButton>0.0f;
 }
 
-
 bool InputPlayer::IsPullBackButtonPressed() const
 {
     return mPullBackButton>0.0f;
 }
-
 
 void InputPlayer::Reset()
 {
     FlushInput();
     PInput::Reset();
 }
-
 
 void InputPlayer::ClearInput()
 {
@@ -280,12 +249,10 @@ void InputPlayer::ClearInput()
     mActionQ.Flush();
 }
 
-
 void InputPlayer::FlushInput()
 {
     mActionQ.Flush();
 }
-
 
 void InputPlayer::BlockInput(bool block)
 {
@@ -295,7 +262,6 @@ void InputPlayer::BlockInput(bool block)
         else mActionQ.Enable(true);
     }
 }
-
 
 void InputPlayer::OnTaskSimulate(float dT)
 {
@@ -311,18 +277,15 @@ void InputPlayer::OnTaskSimulate(float dT)
     }
 }
 
-
 void InputPlayerDrag::FetchInput()
 {
     InputPlayer::FetchInput();
 }
 
-
 InputControls& PInput::GetControls() const
 {
     return const_cast<InputControls&>(mControls);
 }
-
 
 bool InputPlayer::IsAutomaticShift() const
 {
@@ -332,10 +295,8 @@ bool InputPlayer::IsAutomaticShift() const
     return (static_cast<int>(GetVehicle()->GetDriverStyle())!=1) ? true : false;
 }
 
-
 IVehicle* InputPlayer::GetVehicle() const { return mVehicle; }
 
-// Complete original authored destructor; compiler deleting wrapper adds no source body.
 InputPlayer::~InputPlayer()
 {}
 
@@ -352,11 +313,11 @@ void InputPlayer::OnBehaviorChange(const UCrc32& mechanic)
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../../bware/inc/bMath.hpp"
 
-void InputPlayer::DoAutoBraking(float gas,float brake)
+void InputPlayer::DoAutoBraking(float gas_input,float brake_input)
 {
     ITransmission* transmission;
     mVehicle->PcQueryInterface(&transmission);
-    if(!transmission||gas>0.0f||brake>0.0f) return;
+    if(!transmission||gas_input>0.0f||brake_input>0.0f) return;
     const GearID gear=transmission->GetGear();
     const float speed=mVehicle->GetSpeed();
     float fraction;
@@ -369,15 +330,15 @@ void InputPlayer::DoAutoBraking(float gas,float brake)
     SetControlBrake(static_cast<float>(1.0f-fraction*0.75f));
 }
 
-bool InputPlayer::DoShifting(int direction)
+bool InputPlayer::DoShifting(int shift_dir)
 {
-    if(!direction||!mVehicle) return false;
+    if(!shift_dir||!mVehicle) return false;
     ITransmission* transmission;
     mVehicle->PcQueryInterface(&transmission);
     if(!transmission) return false;
     const int top=transmission->GetTopGear();
     const int current=transmission->GetGear();
-    const int requested=static_cast<int>(static_cast<unsigned int>(current)+static_cast<unsigned int>(direction));
+    const int requested=static_cast<int>(static_cast<unsigned int>(current)+static_cast<unsigned int>(shift_dir));
     const GearID target=static_cast<GearID>(requested<1?1:(requested>top?top:requested));
     if(!current||target==current) return false;
     if(mVehicle->IsStaging()&&target>G_FIRST) return false;
@@ -419,7 +380,7 @@ InputPlayer::InputPlayer(const BehaviorParams& bp)
     GetOwner()->PcQueryInterface<IHumanAI>(&mHumanAI);
 }
 
-void InputPlayer::DoAutoReverse(float gas,float brake)
+void InputPlayer::DoAutoReverse(float gas_input,float brake_input)
 {
     if(!mVehicle) return;
     ITransmission* transmission;
@@ -427,19 +388,18 @@ void InputPlayer::DoAutoReverse(float gas,float brake)
     if(!transmission) return;
     const float speed=mVehicle->GetSpeed();
     if(transmission->GetGear()!=G_REVERSE) {
-        if(speed<2.5f && brake>0.0f && gas==0.0f)
+        if(speed<2.5f && brake_input>0.0f && gas_input==0.0f)
             transmission->Shift(G_REVERSE);
     } else {
-        if(speed>-5.0f && (brake==0.0f || gas>0.0f))
+        if(speed>-5.0f && (brake_input==0.0f || gas_input>0.0f))
             transmission->Shift(G_FIRST);
     }
     if(transmission->GetGear()==G_REVERSE) {
-        SetControlGas(brake);
-        SetControlBrake(gas);
+        SetControlGas(brake_input);
+        SetControlBrake(gas_input);
     }
 }
 
-// Original CPP-local fieldless derived class, raw FDR24 0149B1F0.
 class InputNIS : public PInput
 {
 public:
@@ -472,7 +432,6 @@ Behavior* InputPlayerDrag::Construct(const BehaviorParams& params)
     return new InputPlayerDrag(params);
 }
 
-// Native006A8870..006A8E20; exact original own definition0149804C.
 void InputPlayer::FetchInput()
 {
     if(mBlocked) {
@@ -597,14 +556,7 @@ void InputPlayer::FetchInput()
     }
 }
 
-// Original global records01495EB0/01496558/0149B1E4/0149B28C;
-// native CRT008883A0/008883E0/00888420/00888460 retains this order.
 Behavior::Prototype __PInput(UCrc32("PInput"),&PInput::Construct);
 Behavior::Prototype __InputPlayer(UCrc32("InputPlayer"),&InputPlayer::Construct);
 Behavior::Prototype __InputPlayerDrag(UCrc32("InputPlayerDrag"),&InputPlayerDrag::Construct);
 Behavior::Prototype __InputNIS(UCrc32("InputNIS"),&InputNIS::Construct);
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(PInput)==0x74,"native PInput allocation");
-static_assert(sizeof(InputPlayer)==0x330,"native InputPlayer allocation");
-#endif

@@ -1,7 +1,6 @@
 #pragma once
 #include "bMath.hpp"
 
-// Original header path: PS2 N_SOL 0x0090359C (case preserved).
 extern bMatrix4 eMathIdentityMatrix;
 extern bMatrix4 eMathZeroMatrix;
 void eMulMatrix(bMatrix4* destination, bMatrix4* first, bMatrix4* second);
@@ -20,5 +19,4 @@ bMatrix4* eInvertTransformationMatrix(bMatrix4* destination, const bMatrix4* sou
 bMatrix4* eVectorStarMatrix(bMatrix4* destination, bVector3* vector, bMatrix4* source);
 bMatrix4* eInvertRotationMatrix(bMatrix4* destination, bMatrix4* source);
 
-// Original named dependency, own source eMathE.cpp; body still pending.
-void eCreateLookAtMatrix(bMatrix4*,bVector3&,bVector3&,bVector3&);
+void eCreateLookAtMatrix(bMatrix4* mat,bVector3& eye,bVector3& center,bVector3& up);

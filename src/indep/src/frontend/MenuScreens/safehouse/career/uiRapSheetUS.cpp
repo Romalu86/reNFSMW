@@ -1,12 +1,12 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiRapSheetUS.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEButtons.hpp"
 #include "../../../FEPackageData.hpp"
 #include "../../../../feng/FEList.h"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 
-// PC 005466D0; the native view flag follows the complete224-byte base.
 uiRapSheetUS::uiRapSheetUS(ScreenConstructorData* sd)
 : ArrayScrollerMenu(sd,1,8,false),view_unserved(true)
 {
@@ -26,36 +26,36 @@ uiRapSheetUS::uiRapSheetUS(ScreenConstructorData* sd)
     Setup();
 }
 
-// PC 0052CF40. Both counts and their sum are narrowed to16 bits by native code.
+
 void uiRapSheetUS::Setup()
 {
     ClearData();
     FEPlayerCarDB* stringTable=FEDatabase->GetPlayerCarStable(0);
     unsigned short unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_Speeding,view_unserved);
     unsigned short total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_Speeding,!view_unserved));
-    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(0x676B575Cu,unserved,total));
+    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(FE_TEXT_SPEEDING_UPPER,unserved,total));
     unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_Racing,view_unserved);
     total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_Racing,!view_unserved));
-    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(0x81705AC5u,unserved,total));
+    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(FE_TEXT_EXCESSIVE_SPEEDING_UPPER,unserved,total));
     unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_Reckless,view_unserved);
     total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_Reckless,!view_unserved));
-    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(0x0E9D1CB6u,unserved,total));
+    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(FE_TEXT_RECKLESS_DRIVING_UPPER,unserved,total));
     unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_Assault,view_unserved);
     total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_Assault,!view_unserved));
-    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(0x1536B1FAu,unserved,total));
+    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(FE_TEXT_RAMMING_A_POLICE_VEHICLE_UPPER,unserved,total));
     unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_HitAndRun,view_unserved);
     total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_HitAndRun,!view_unserved));
-    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(0xAAF89AB3u,unserved,total));
+    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(FE_TEXT_HIT_AND_RUN_UPPER,unserved,total));
     unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_Damage,view_unserved);
     total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_Damage,!view_unserved));
-    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(0x706C0F0Du,unserved,total));
+    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(FE_TEXT_RAP_SHEET_US_DAMAGE_TO_PROPERTY_UPPER,unserved,total));
     unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_Resist,view_unserved);
     total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_Resist,!view_unserved));
-    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(0xAD524B30u,unserved,total));
+    AddDatum(::new (__FILE__,__LINE__) RapSheetUSDatum(FE_TEXT_RESISTING_ARREST_UPPER,unserved,total));
     unserved=stringTable->GetNumInfraction(GInfractionManager::kInfraction_OffRoad,view_unserved);
     total=static_cast<unsigned short>(unserved+stringTable->GetNumInfraction(GInfractionManager::kInfraction_OffRoad,!view_unserved));
-    AddDatum(::new ("RapSheetUSDatum", 0) RapSheetUSDatum(0xF9748B0Bu,unserved,total));
-    FEngSetLanguageHash(GetPackageName(),0x9D974DF3u,view_unserved?0xC225D554u:0x6A1151D1u);
+    AddDatum(::new ("RapSheetUSDatum", 0) RapSheetUSDatum(FE_TEXT_DRIVING_OFF_ROADWAY_UPPER,unserved,total));
+    FEngSetLanguageHash(GetPackageName(),FE_RAP_SHEET_INFRACTIONS_TITLE,view_unserved?FE_TEXT_UNSERVED_UPPER:FE_TEXT_SERVED_UPPER);
     RefreshHeader();
 }
 
@@ -63,10 +63,10 @@ void RapSheetUSArraySlot::Update(ArrayDatum* datum, bool isSelected)
 {
     ArraySlot::Update(datum,isSelected);
     if (!datum) return;
-    RapSheetUSDatum* d=static_cast<RapSheetUSDatum*>(datum);
-    FEngAssignStringLanguage(pItemName,d->getItemName());
-    FEPrintf(pUnserved,"%$d",d->getNumUnserved());
-    FEPrintf(pTotal,"%$d",d->getTotalUnserved());
+    RapSheetUSDatum* infractionDatum=static_cast<RapSheetUSDatum*>(datum);
+    FEngAssignStringLanguage(pItemName,infractionDatum->getItemName());
+    FEPrintf(pUnserved,"%$d",infractionDatum->getNumUnserved());
+    FEPrintf(pTotal,"%$d",infractionDatum->getTotalUnserved());
 }
 
 void uiRapSheetUS::ToggleView()
@@ -79,10 +79,10 @@ void uiRapSheetUS::NotificationMessage(unsigned int msg, FEObject* pobj, unsigne
     ArrayScrollerMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg)
     {
-    case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON5:
         ToggleView();
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         cFEng::Get()->QueuePackageSwitch("RapSheetMain.fng",0,0,false);
         break;
     }
@@ -91,17 +91,17 @@ void uiRapSheetUS::NotificationMessage(unsigned int msg, FEObject* pobj, unsigne
 void uiRapSheetUS::RefreshHeader()
 {
     UserProfile* prof=FEDatabase->GetUserProfile(0);
-    FEPrintf(GetPackageName(),0x1232703Au,GetLocalizedString(0xE21D083Cu),prof->GetCareer()->GetCaseFileName());
-    FEPrintf(GetPackageName(),0x1FFFB988u,GetLocalizedString(0x6031106Eu),prof->GetProfileName());
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_CASE_FILE,GetLocalizedString(FE_TEXT_CASE_FILE),prof->GetCareer()->GetCaseFileName());
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTIONS_NAME,GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_NAME),prof->GetProfileName());
     FEPlayerCarDB* stable=FEDatabase->GetPlayerCarStable(0);
     unsigned int value=stable->GetTotalNumInfractions(view_unserved);
-    FEPrintf(GetPackageName(),0x1FFFB989u,GetLocalizedString(view_unserved?0xBDFE114Cu:0xAD0B7F09u),value);
-    FEPrintf(GetPackageName(),0x1FFFB98Au,GetLocalizedString(0x364E4525u),stable->GetTotalBounty());
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTION_COUNT,GetLocalizedString(view_unserved?FE_TEXT_RAP_SHEET_US_UNSERVED_INFRACTIONS:FE_TEXT_SERVED_INFRACTIONS),value);
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTION_BOUNTY,GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_BOUNTY),stable->GetTotalBounty());
     value=stable->GetTotalFines(view_unserved);
-    FEPrintf(GetPackageName(),0x1FFFB98Bu,GetLocalizedString(view_unserved?0x1FF24DD3u:0x1E424873u),value);
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTION_FINES,GetLocalizedString(view_unserved?FE_TEXT_RAP_SHEET_US_FINES_DUE:FE_TEXT_RAP_SHEET_US_FINES_PAID),value);
     value=stable->GetTotalNumInfractions(view_unserved);
-    FEPrintf(GetPackageName(),0x2ECAFA80u,GetLocalizedString(view_unserved?0x8422B22Au:0x3177BB0Du),value);
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTIONS_SECONDARY,GetLocalizedString(view_unserved?FE_TEXT_RAP_SHEET_US_SERVED_INFRACTIONS:FE_TEXT_RAP_SHEET_US_UNSERVED_INFRACTIONS_VARIANT),value);
     value=stable->GetTotalNumInfractions(view_unserved);
-    FEPrintf(GetPackageName(),0xBBE88932u,GetLocalizedString(view_unserved?0x8422B22Au:0x3177BB0Du),value);
+    FEPrintf(GetPackageName(),FE_RAP_SHEET_INFRACTIONS_TERTIARY,GetLocalizedString(view_unserved?FE_TEXT_RAP_SHEET_US_SERVED_INFRACTIONS:FE_TEXT_RAP_SHEET_US_UNSERVED_INFRACTIONS_VARIANT),value);
     ArrayScrollerMenu::RefreshHeader();
 }

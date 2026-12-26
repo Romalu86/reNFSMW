@@ -1,9 +1,3 @@
-/*
-** $Id: lcode.h,v 1.38 2002/12/11 12:34:22 roberto Exp $
-** Code generator for Lua
-** See Copyright Notice in lua.h
-*/
-
 #ifndef lcode_h
 #define lcode_h
 
@@ -12,17 +6,8 @@
 #include "lopcodes.h"
 #include "lparser.h"
 
-
-/*
-** Marks the end of a patch list. It is an invalid value both as an absolute
-** address, and as a list link (would link an element to itself).
-*/
 #define NO_JUMP (-1)
 
-
-/*
-** grep "ORDER OPR" if you change these enums
-*/
 typedef enum BinOpr {
   OPR_ADD, OPR_SUB, OPR_MULT, OPR_DIV, OPR_POW,
   OPR_CONCAT,
@@ -35,7 +20,6 @@ typedef enum BinOpr {
 #define binopistest(op)	((op) >= OPR_NE)
 
 typedef enum UnOpr { OPR_MINUS, OPR_NOT, OPR_NOUNOPR } UnOpr;
-
 
 #define getcode(fs,e)	((fs)->f->code[(e)->info])
 
@@ -69,6 +53,5 @@ int luaK_getlabel (FuncState *fs);
 void luaK_prefix (FuncState *fs, UnOpr op, expdesc *v);
 void luaK_infix (FuncState *fs, BinOpr op, expdesc *v);
 void luaK_posfix (FuncState *fs, BinOpr op, expdesc *v1, expdesc *v2);
-
 
 #endif

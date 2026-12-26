@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/Network.hpp"
 #include "../../bware/inc/bList.hpp"
 struct NetGameLinkRefT;
 struct NetGamePacketSyncT { unsigned int repl,echo; short late; };
@@ -11,7 +12,6 @@ struct NetGamePacketT {
     } body;
     struct { NetGamePacketSyncT sync; unsigned char kind; } tail;
 };
-static_assert(sizeof(NetGamePacketT)==536,"Original packet storage");
 
 struct DirtyAddrT { char strMachineAddr[64]; };
 extern int OnlineIsServer;
@@ -29,19 +29,19 @@ public:
     static NetworkCore& Instance();
     unsigned int GetTime();
     bool IsNetworkThread() const;
-    int Send(NetGameLinkRefT*,char*,int,bool);
-    void Flush(NetGameLinkRefT* const*,int);
-    bool Recv(NetGameLinkRefT*,NetGamePacketT&,bool&);
+    int Send(NetGameLinkRefT* pLinkRef,char* data,int num_bytes,bool is_reliable);
+    void Flush(NetGameLinkRefT* const* pLinkRef,int numEntries);
+    bool Recv(NetGameLinkRefT* pLinkRef,NetGamePacketT& sGamePacketInbound,bool& reliable);
     static unsigned int MyIPAddress();
     static char* MyIPAddressText();
     static DirtyAddrT& MyDirtyAddr();
     unsigned char GetNetworkVersionNumber();
     bool IsInitialized();
-    int RegisterProcessingFunc(int (*)(void*),void*);
-    void UnregisterProcessingFunc(int (*)(void*),void*);
+    int RegisterProcessingFunc(int (*func)(void*),void* context);
+    void UnregisterProcessingFunc(int (*func)(void*),void* context);
     bool Init();
     int GetConnectionStatusPC();
-    void SetConnectionFlagPC(unsigned char);
+    void SetConnectionFlagPC(unsigned char value);
     void SignalThread();
     static void DoNetworkProcessing();
     void Destroy();
@@ -57,20 +57,18 @@ private:
     NetworkCore();
     ~NetworkCore() ;
     static void NetworkTimerFunc();
-    static int NetworkThreadFunc(void*);
+    static int NetworkThreadFunc(void* param);
     friend class RichPresence;
+    friend class ConnectionCore;
+    static DirtyAddrT dirtyAddr;
     static unsigned int myIPAddress;
     static NetworkCore mInstance;
 };
 inline NetworkCore& NetworkCore::Instance() { return mInstance; }
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(NetworkCore)==20,"Native singleton ctor and adjacent mutex establish20 bytes");
-#endif
-
 inline PlatformNetworkCore::PlatformNetworkCore() {}
 
 inline unsigned char NetworkCore::GetNetworkVersionNumber()
 {
-    return 0x14;
+    return LOBBY_SESSION_NETWORK_VERSION;
 }

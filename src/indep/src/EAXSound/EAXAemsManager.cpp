@@ -1,3 +1,6 @@
+#include "../Identifiers/EngineLimits.hpp"
+#include "../Identifiers/MediaLimits.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
 #include "../../../pc/src/Audio/SndRuntime.hpp"
 #include "../misc/bFile.hpp"
 #include "../Camera/ICE/ICEManager.hpp"
@@ -18,7 +21,6 @@ extern int IsSoundEnabled;
 #include "SND_GEN/STITCH_AEMS.h"
 #include "../misc/Joylog.hpp"
 #include <cstdint>
-
 
 bool EAXAemsManager::AreResourceLoadsPending()
 {
@@ -41,13 +43,10 @@ char* g_DataPaths[13] = {
     const_cast<char*>("sound\\FXEdit\\")
 };
 
-// Original SND SDK declaration; the seven-argument PC call is0081B065.
 extern "C" int SNDAEMS_asyncloadmodulebank(const char* moduleBankFileName,
     int moduleBankFileOffset, const char* streamFileName, int streamFileOffset,
     void* pMem, int memSize, void* (*mallocCb)(int));
 
-// PC 004CFFA0..004D0217. Preserve every emitted allocation branch, including
-// the branches normally excluded by the preceding PC memory-location store.
 int EAXAemsManager::InitiateLoad()
 {
     bStrCat(m_csTemp1, g_DataPaths[m_pCurLoadSDLP->AssetDescription.DataPath],
@@ -62,7 +61,7 @@ int EAXAemsManager::InitiateLoad()
     QueuedFileParams queued_file_params;
     queued_file_params.Priority = static_cast<int>(
         static_cast<unsigned int>(QueuedFileDefaultPriority) - 2u);
-    queued_file_params.BlockSize = 0x07FFFFFF;
+    queued_file_params.BlockSize = QUEUED_FILE_DEFAULT_BLOCK_SIZE;
     queued_file_params.Compressed = false;
     queued_file_params.UncompressedSize = 0;
     switch (m_pCurLoadSDLP->MemLocation) {
@@ -70,7 +69,7 @@ int EAXAemsManager::InitiateLoad()
         const int size = m_pCurLoadSDLP->nSize;
         if (bLargestMalloc(0) < size)
             return -2;
-        m_pCurLoadSDLP->pmem = bMalloc(size, 0x1040);
+        m_pCurLoadSDLP->pmem = bMalloc(size, B_MEMORY_ALIGN_64_FROM_TOP);
         AddQueuedFile(m_pCurLoadSDLP->pmem, m_csTemp1, 0, m_pCurLoadSDLP->nSize,
             &DataLoadCB, static_cast<int>(reinterpret_cast<std::uintptr_t>(m_pCurLoadSDLP)),
             &queued_file_params);
@@ -121,12 +120,10 @@ int EAXAemsManager::InitiateLoad()
     return 0;
 }
 
-
 void EAXAemsManager::InitSPUram()
 {
     m_SPU_UpperAddress=-2;
 }
-
 
 void EAXAemsManager::EvtSysLoadCallback(int parameter, int error_status )
 {
@@ -134,12 +131,10 @@ void EAXAemsManager::EvtSysLoadCallback(int parameter, int error_status )
     SubscribeEventSys();
 }
 
-
 void* EAXAemsManager::GetCallbackEventSys()
 {
     return m_pEvtSystems[m_nCallbackEvtSys];
 }
-
 
 void SubscribeEventSys()
 {
@@ -147,7 +142,6 @@ void SubscribeEventSys()
     void* event_system=gAEMSMgr.m_pEvtSystems[gAEMSMgr.m_nCallbackEvtSys];
     if (event_system) Csis::System::Subscribe(event_system);
 }
-
 
 void EAXAemsManager::ResolveCurrentDataMemory()
 {
@@ -170,7 +164,6 @@ void EAXAemsManager::ResolveCurrentDataMemory()
     }
 }
 
-
 int EAXAemsManager::IsAssetInList(Attrib::StringKey filename)
 {
     const int count=m_nEndOfList;
@@ -179,14 +172,12 @@ int EAXAemsManager::IsAssetInList(Attrib::StringKey filename)
     return -1;
 }
 
-
 int EAXAemsManager::IsAssetLoaded(Attrib::StringKey filename)
 {
     int index=IsAssetInList(filename);
     if (index==-1 || !g_SndAssetList[index].bResolvedSync) return -1;
     return index;
 }
-
 
 void EAXAemsManager::RemoveBankListing(int index)
 {
@@ -198,7 +189,6 @@ void EAXAemsManager::RemoveBankListing(int index)
     --m_nCurLoadedBankIndex;
     --m_nEndOfList;
 }
-
 
 void EAXAemsManager::SetupNextLoad()
 {
@@ -213,17 +203,14 @@ void EAXAemsManager::SetupNextLoad()
     }
 }
 
-
-
-void EAXAemsManager::InitializeSlots(bool do_pathfinder_slot)
+void EAXAemsManager::InitializeSlots(bool bDoPFSlot)
 {
     if (DISABLE_SLOT_LOADING) return;
     mBankSlots.DestroySlots();
     m_SPUMainAllocsEnd=m_SPU_UpperAddress;
     for (int index=0; index<4; ++index)
-        RegisterSlots(static_cast<eBANK_SLOT_TYPE>(index),m_RequiredSlots[index],m_SlotSizes[index][0],m_SlotSizes[index][1],do_pathfinder_slot);
+        RegisterSlots(static_cast<eBANK_SLOT_TYPE>(index),m_RequiredSlots[index],m_SlotSizes[index][0],m_SlotSizes[index][1],bDoPFSlot);
 }
-
 
 void EAXAemsManager::ResetBankLoadParams()
 {
@@ -232,7 +219,6 @@ void EAXAemsManager::ResetBankLoadParams()
     mWaitForResolve.clear();
     DestroySlots(true);
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -247,29 +233,26 @@ void EAXAemsManager::Init()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
-int EAXAemsManager::AddEventSystem(eEVTSYS event_system, eSNDDATAPATH path)
+int EAXAemsManager::AddEventSystem(eEVTSYS eESIndex, eSNDDATAPATH eSDP)
 {
     Attrib::Gen::audiosystem& attributes=g_pEAXSound->GetAttributes();
-    bStrCat(m_csTemp1,g_DataPaths[path],attributes.EvtSys(event_system).GetString());
+    bStrCat(m_csTemp1,g_DataPaths[eSDP],attributes.EvtSys(eESIndex).GetString());
     const int size=bFileSize(m_csTemp1);
-    m_pEvtSystems[event_system]=gAudioMemoryManager.AllocateMemoryChar(size,attributes.EvtSys(event_system).GetString(),false);
+    m_pEvtSystems[eESIndex]=gAudioMemoryManager.AllocateMemoryChar(size,attributes.EvtSys(eESIndex).GetString(),false);
     AddQueuedFile(m_pEvtSystems[m_NumEvtSysLoaded],m_csTemp1,0,size,EvtSysLoadCallback,m_NumEvtSysLoaded,0);
     const int previous=m_NumEvtSysLoaded;
     m_NumEvtSysLoaded=previous+1;
     return previous;
 }
 
-
-void* EAXAemsManager::ResidentAllocCB(void* bank , int resident_size, int total_size )
+void* EAXAemsManager::ResidentAllocCB(void* pbank , int residentsize, int totalsize )
 {
     if (gAEMSMgr.m_pCurLoadSDLP->mBankSlot) {
-        gAEMSMgr.m_pCurLoadSDLP->mBankSlot->pLastAlloc+=resident_size;
+        gAEMSMgr.m_pCurLoadSDLP->mBankSlot->pLastAlloc+=residentsize;
         return gAEMSMgr.m_pCurLoadSDLP->mBankSlot->MAINmemLocation;
     }
     return gAEMSMgr.m_pCurLoadSDLP->pmem;
 }
-
 
 void EAXAemsManager::CompleteAsyncLoad()
 {
@@ -283,7 +266,6 @@ void EAXAemsManager::CompleteAsyncLoad()
     current->bResolvedAsync = true;
     current->t_load = WorldTimer;
 }
-
 
 void* EAXAemsManager::AsyncResidentAllocCB(int size)
 {
@@ -301,7 +283,6 @@ void* EAXAemsManager::AsyncResidentAllocCB(int size)
     return allocation;
 }
 
-
 char* GetSlotName(eBANK_SLOT_TYPE type)
 {
     switch (type) {
@@ -313,7 +294,6 @@ char* GetSlotName(eBANK_SLOT_TYPE type)
     }
 }
 
-
 void BankSlotSystem::DestroySlots()
 {
     for (iterator i=begin(); i!=end(); ++i) {
@@ -324,29 +304,26 @@ void BankSlotSystem::DestroySlots()
     clear();
 }
 
-
-void EAXAemsManager::RegisterSlots(eBANK_SLOT_TYPE type, int count, int spu_size, int main_size, bool do_pathfinder_slot )
+void EAXAemsManager::RegisterSlots(eBANK_SLOT_TYPE type, int NumSlots, int SizePerSlotSPU, int SizePerSlotMainMem, bool bDoPFSlot )
 {
     stBankSlot slot;
-    for (int index=0; index<count; ++index) {
+    for (int index=0; index<NumSlots; ++index) {
         slot.Type=type;
         slot.Index=static_cast<unsigned char>(index);
-        slot.MAINmemLocation=gAudioMemoryManager.AllocateMemoryChar(main_size,GetSlotName(type),false);
+        slot.MAINmemLocation=gAudioMemoryManager.AllocateMemoryChar(SizePerSlotMainMem,GetSlotName(type),false);
         slot.pLastAlloc=slot.MAINmemLocation;
-        m_SPUMainAllocsEnd-=spu_size;
+        m_SPUMainAllocsEnd-=SizePerSlotSPU;
         slot.BANKmemLocation=m_SPUMainAllocsEnd;
-        slot.MAINmemSize=main_size;
-        slot.BANKMemSize=spu_size;
+        slot.MAINmemSize=SizePerSlotMainMem;
+        slot.BANKMemSize=SizePerSlotSPU;
         slot.pAssetParams=0;
         mBankSlots.push_back(slot);
     }
 }
 
-// Original SDK declarations; no SDK implementation/body credit.
 extern "C" int SNDAEMS_asyncloadmodulebankdone();
 extern "C" int SNDAEMS_asyncloadmodulebankmemdone();
 
-// PC 004C7620; R24 independent native audit in evidence.
 stBankSlot* BankSlotSystem::GetFreeSlot(eBANK_SLOT_TYPE Type)
 {
     for (iterator i=begin(); i!=end(); ++i)
@@ -354,7 +331,6 @@ stBankSlot* BankSlotSystem::GetFreeSlot(eBANK_SLOT_TYPE Type)
     return 0;
 }
 
-// PC 004B9280; R24 independent native audit in evidence.
 void EAXAemsManager::CheckForCompleteAsyncLoad()
 {
     if (m_pCurLoadSDLP->bResolvedAsync) return;
@@ -369,7 +345,6 @@ void EAXAemsManager::CheckForCompleteAsyncLoad()
     }
 }
 
-// PC 004CA7C0; R24 independent native audit in evidence.
 int EAXAemsManager::AddBankListing(stAssetDescription& asset)
 {
     g_SndAssetList[m_nEndOfList].Clear();
@@ -378,14 +353,12 @@ int EAXAemsManager::AddBankListing(stAssetDescription& asset)
     return m_nEndOfList-1;
 }
 
-// PC 004D0C00; R24 independent native audit in evidence.
 void EAXAemsManager::UnloadSndData(Attrib::StringKey filename)
 {
     int index=IsAssetInList(filename);
     if (index!=-1) UnloadSndData(index);
 }
 
-// PC 004CE960; R24 independent native audit in evidence.
 void EAXAemsManager::QueueFileLoad(stSndAssetQueue& queueitem, eBANK_SLOT_TYPE SlotType)
 {
     int BankIndex=IsAssetInList(queueitem.Asset.FileName);
@@ -408,10 +381,8 @@ void EAXAemsManager::QueueFileLoad(stSndAssetQueue& queueitem, eBANK_SLOT_TYPE S
     mWaitForResolve.push_back(queueitem);
 }
 
-// Original SDK boundary, raw FDR193/01B84368; external dependency, zero source credit.
 extern "C" int SNDAEMS_removemodulebank(int mbhandle);
 
-// PC 004D0A60; R24 independent native audit in evidence.
 #pragma inline_depth(0)
 void EAXAemsManager::UnloadSndData(int Index)
 {
@@ -450,14 +421,10 @@ void EAXAemsManager::UnloadSndData(int Index)
 }
 #pragma inline_depth()
 
-// R25 declaration-only PC AEMS dependency, no SDK source credit.
-
-// PC 0091206C: observed static storage and original initial bytes 00000000.
 #pragma bss_seg(".bss$110")
 int gPcAemsDebugPrintLatch;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void EAXAemsManager::DebugPrints()
 {
     if (TheICEManager.IsEditorOn()) return;
@@ -465,16 +432,13 @@ void EAXAemsManager::DebugPrints()
     (void)SNDAEMS_asyncloadmodulebankdone();
 }
 
-// R25 SDK declarations only; the original supplied SDK implementations are external.
 extern "C" int PcSndLoadModuleBankMemory(void* bank, const char* streamFileName,
     int streamFileOffset, void* (*allocate)(void*, int, int));
 extern "C" int SNDAEMS_asyncloadmodulebankmem(void* bank, const char* streamFileName,
     int streamFileOffset, void* (*allocate)(int));
-// PC 0091207C: observed static storage and original initial bytes 00000000.
+
 unsigned int gPcAemsLoadCallbackStartTick = 0;
 
-
-// R25 complete PC reconstruction; see lane/evidence audit.
 void EAXAemsManager::DataLoadCB(int param, int error_status )
 {
     const unsigned int nativeTick = bGetTicker();
@@ -518,23 +482,18 @@ void EAXAemsManager::DataLoadCB(int param, int error_status )
     gAEMSMgr.m_IsWaitingForFileCB = false;
 }
 
-// PC 00912270, constructed by 008855F0 and destroyed by 0088E210.
 #pragma bss_seg(push, ".bss$682")
 EAXAemsManager gAEMSMgr;
 #pragma bss_seg(pop)
 
-// PC 00885610 constructs48 records of104 bytes after gAEMSMgr; the
-// registered 0088E190 exit routine destroys the same array in reverse order.
 #pragma bss_seg(push, ".bss$684")
 stSndDataLoadParams g_SndAssetList[48];
 #pragma bss_seg(pop)
 
-// PC 004CF990..004CFABC. Members absent from the initializer list are
-// intentionally untouched, including the callback parameter and file-wait flag.
 #pragma inline_depth(2)
 EAXAemsManager::EAXAemsManager()
     : m_pAsyncBuff(0), m_NumEvtSysLoaded(0), mNumEvtSys(-1),
-      mAsyncBuffSize(0x10000), m_nCallbackEvtSys(-1), m_pCurLoadSDLP(0),
+      mAsyncBuffSize(AEMS_ASYNC_BUFFER_SIZE), m_nCallbackEvtSys(-1), m_pCurLoadSDLP(0),
       mPcAsyncLoadParams(0), mPcPendingAsyncResolveCount(0), mPcDeferAsyncLoad(false)
 {
     m_ExternalLoadCallback = 0;
@@ -546,8 +505,6 @@ EAXAemsManager::EAXAemsManager()
 }
 #pragma inline_depth()
 
-// PC 004CD3A0..004CD515. The early vector release is distinct from the
-// automatic member destruction that follows buffer disposal.
 EAXAemsManager::~EAXAemsManager()
 {
     m_pEvtSystems.ReleaseStorage();
@@ -570,8 +527,6 @@ EAXAemsManager::~EAXAemsManager()
 
 extern "C" void SNDSYS_service();
 
-// PC 004D02E0..004D0607. Completed requests may invoke code that changes
-// the queue, so every removal restarts at the live head exactly as in the EXE.
 #pragma inline_depth(0)
 void EAXAemsManager::Update()
 {

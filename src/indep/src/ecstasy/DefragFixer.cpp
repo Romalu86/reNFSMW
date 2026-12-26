@@ -1,10 +1,8 @@
 #include "DefragFixer.hpp"
 #include <cstdint>
 
-// PC009160B0, original DefragFixer.cpp global; zero-initialized data.
 DefragFixer gDefragFixer;
 
-// PC004FD580..004FD5D7; PS2 Add__11DefragFixerPvii.
 void DefragFixer::Add(void* pmem,int mem_size,int movement_offset)
 {
     unsigned int mem_low=static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(pmem));
@@ -28,7 +26,6 @@ void DefragFixer::Add(void* pmem,int mem_size,int movement_offset)
     range->MemHigh=mem_high;
 }
 
-// PC004FD5E0..004FD628; PS2 Fix__11DefragFixerPv.
 void* DefragFixer::Fix(void* pmem)
 {
     unsigned int address=static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(pmem));

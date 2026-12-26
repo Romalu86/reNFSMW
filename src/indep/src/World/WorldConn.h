@@ -50,7 +50,6 @@ public:
     unsigned int mID;
 };
 
-// Full native inline0067B5A6..0067B5C3; no extra packet state is present.
 inline WorldConn::Pkt_Body_Open::Pkt_Body_Open(unsigned int id, const UMath::Matrix4& matrix)
     : mMatrix(matrix), mID(id)
 {
@@ -77,7 +76,6 @@ public:
     unsigned int mID;
 };
 
-// Full native inline00685F1D..00685F44: inherited packet vptr, matrix, then ID.
 inline WorldConn::Pkt_Body_Send::Pkt_Body_Send(unsigned int id, const UMath::Matrix4& matrix)
     : mMatrix(matrix), mID(id)
 {

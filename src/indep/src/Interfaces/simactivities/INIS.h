@@ -5,27 +5,26 @@
 #include "../../../libs/support/utility/UCrc.h"
 #include "../../../bware/inc/bMath.hpp"
 class IVehicle; class ICEScene; class CAnimScene;
-// Exact original nested enum; its declaration-owner header is absent from
-// the supplied source tree. No replacement header is invented.
+
 class CAnimChooser {
 public:
     enum eType { Intro=0,Arrest=1,Ending=2,World=3,Moment=4,MaxTypes=5 };
     CAnimChooser(); virtual ~CAnimChooser();
-    char* ChooseAnim(eType,char*,int&);
+    char* ChooseAnim(eType type,char* animName,int& camera_track_number);
 };
 class INIS : public UTL::COM::IUnknown, public UTL::Collections::Singleton<INIS> {
 public:
     static void* _IHandle();
-    virtual void AddCar(UCrc32,IVehicle*)=0;
-    virtual IVehicle* GetCar(UCrc32)=0;
-    virtual void StartLocation(const UMath::Vector3&,float)=0;
-    virtual void StartLocationInRenderCoords(const bVector3&,unsigned short)=0;
+    virtual void AddCar(UCrc32 carKey,IVehicle* vehicle)=0;
+    virtual IVehicle* GetCar(UCrc32 carKey)=0;
+    virtual void StartLocation(const UMath::Vector3& position,float direction)=0;
+    virtual void StartLocationInRenderCoords(const bVector3& position,unsigned short direction)=0;
     virtual const UMath::Vector3* GetStartLocation()=0;
     virtual const UMath::Vector3* GetStartCameraLocation()=0;
-    virtual void SetPreMovie(const char*)=0;
-    virtual void SetPostMovie(const char*)=0;
+    virtual void SetPreMovie(const char* preMovie)=0;
+    virtual void SetPostMovie(const char* postMovie)=0;
     virtual CAnimChooser::eType GetType()=0;
-    virtual void Load(CAnimChooser::eType,const char*,int,bool)=0;
+    virtual void Load(CAnimChooser::eType type,const char* sceneName,int sceneIndex,bool loadOptions)=0;
     virtual bool SkipOverNIS()=0;
     virtual void Pause()=0;
     virtual void UnPause()=0;
@@ -37,23 +36,20 @@ public:
     virtual CAnimScene* GetAnimScene() const=0;
     virtual void Release()=0;
     virtual void StartEvents()=0;
-    virtual void FireEventTag(const char*)=0;
-    virtual void ResetEvents(float)=0;
+    virtual void FireEventTag(const char* tagName)=0;
+    virtual void ResetEvents(float SetTime)=0;
     virtual void StartPlayingNow()=0;
     virtual bool IsWorldMomement() const=0;
 protected:
-    INIS(UTL::COM::Object*); virtual ~INIS();
+    INIS(UTL::COM::Object* object); virtual ~INIS();
 private:
-    INIS(const INIS&); INIS& operator=(const INIS&);
+    INIS(const INIS& inis); INIS& operator=(const INIS& other);
 };
-
 
 inline void* INIS::_IHandle() { return reinterpret_cast<void*>(&INIS::_IHandle); }
 
-
 inline INIS::INIS(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline INIS::~INIS() {}
 
@@ -61,21 +57,18 @@ class INISLISTENER : public UTL::COM::IUnknown
 {
 public:
     static void* _IHandle();
-    virtual void ArrestLevel(int)=0;
+    virtual void ArrestLevel(int level)=0;
 protected:
-    INISLISTENER(UTL::COM::Object*);
+    INISLISTENER(UTL::COM::Object* object);
     virtual ~INISLISTENER();
 private:
-    INISLISTENER(const INISLISTENER&);
-    INISLISTENER& operator=(const INISLISTENER&);
+    INISLISTENER(const INISLISTENER& inislistener);
+    INISLISTENER& operator=(const INISLISTENER& other);
 };
-
 
 inline void* INISLISTENER::_IHandle() { return reinterpret_cast<void*>(&INISLISTENER::_IHandle); }
 
-
 inline INISLISTENER::INISLISTENER(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline INISLISTENER::~INISLISTENER() {}

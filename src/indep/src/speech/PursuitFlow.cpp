@@ -1,3 +1,5 @@
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "../../bware/inc/bMath.hpp"
 #include "../Gameplay/GRaceStatus.h"
 #include "SoundAI.h"
@@ -11,14 +13,12 @@
 #include "../Generated/Messages/MNotifySpeechStatus.h"
 #include "../interfaces/simables/IAI.h"
 
-
 void Speech::PursuitFlow::OnCopRemoved(EAXCop *cop)
 {
     if (this->mFirstOnScene != 0 && (this->mFirstOnScene->GetHandle() == cop->GetHandle())) {
         this->mFirstOnScene = 0;
     }
 }
-
 
 void Speech::PursuitFlow::Reset()
 {
@@ -29,12 +29,10 @@ void Speech::PursuitFlow::Reset()
     this->mCauseofPursuit = kUnknown;
 }
 
-
 bool Speech::PursuitFlow::IsTransitionable()
 {
     return static_cast<bool>(this->mState == kTransition);
 }
-
 
 void Speech::PursuitFlow::CullCheck()
 {
@@ -43,7 +41,6 @@ void Speech::PursuitFlow::CullCheck()
         this->ChangeStateTo(kCloseInCheck);
     }
 }
-
 
 bool Speech::PursuitFlow::RequiresRestart()
 {
@@ -72,7 +69,6 @@ bool Speech::PursuitFlow::RequiresRestart()
     this->mBusy = 0;
     return true;
 }
-
 
 void Speech::PursuitFlow::Update()
 {
@@ -118,14 +114,12 @@ void Speech::PursuitFlow::Update()
     }
 }
 
-
 Speech::PursuitFlow::~PursuitFlow()
 {
     if (this->mMsgNotifyEventCompletion != 0) {
         Hermes::Handler::Destroy(this->mMsgNotifyEventCompletion);
     }
 }
-
 
 void Speech::PursuitFlow::CloseInCheck()
 {
@@ -156,7 +150,6 @@ void Speech::PursuitFlow::CloseInCheck()
         default: ChangeStateTo(kScriptedBranch); return;
     }
 }
-
 
 void Speech::PursuitFlow::PrimaryBranch()
 {
@@ -230,7 +223,6 @@ void Speech::PursuitFlow::PrimaryBranch()
     }
 }
 
-
 void Speech::PursuitFlow::PlayerStopped()
 {
     SoundAI* ai = SoundAI::Get();
@@ -273,7 +265,6 @@ void Speech::PursuitFlow::PlayerStopped()
     }
 }
 
-
 void Speech::PursuitFlow::SpotterBranch()
 {
     SoundAI* ai = SoundAI::Get();
@@ -285,7 +276,7 @@ void Speech::PursuitFlow::SpotterBranch()
         default: return;
     }
     if (!mBusy) {
-        if (ai->IsHighIntensity() || ai->GetLastInfraction() == 0x40) {
+        if (ai->IsHighIntensity() || ai->GetLastInfraction() == MW_kInfraction_Resist) {
             EAXCop* closest = ai->FindClosestCop(false, true);
             if (!closest) return;
             mFirstOnScene = closest;
@@ -328,7 +319,6 @@ void Speech::PursuitFlow::SpotterBranch()
     }
 }
 
-
 void Speech::PursuitFlow::ScriptedBranch()
 {
     SoundAI* ai = SoundAI::Get();
@@ -343,7 +333,6 @@ void Speech::PursuitFlow::ScriptedBranch()
         mBusy = 0;
     }
 }
-
 
 void Speech::PursuitFlow::LostWhileSpotterWait()
 {
@@ -369,7 +358,6 @@ void Speech::PursuitFlow::LostWhileSpotterWait()
         mBusy = 0;
     }
 }
-
 
 void Speech::PursuitFlow::SpotterWait()
 {
@@ -414,7 +402,6 @@ void Speech::PursuitFlow::SpotterWait()
     }
 }
 
-
 void Speech::PursuitFlow::Bailout()
 {
     SoundAI* ai = SoundAI::Get();
@@ -424,7 +411,6 @@ void Speech::PursuitFlow::Bailout()
     ChangeStateTo(kTransition);
     Reset();
 }
-
 
 void Speech::PursuitFlow::ChangeTarget()
 {
@@ -436,7 +422,6 @@ void Speech::PursuitFlow::ChangeTarget()
     ChangeStateTo(kTransition);
     Reset();
 }
-
 
 void Speech::PursuitFlow::Terminal()
 {
@@ -466,7 +451,6 @@ void Speech::PursuitFlow::Terminal()
     }
 }
 
-
 void Speech::PursuitFlow::MessageEventComplete(const MNotifySpeechStatus& message)
 {
     ScheduledSpeechEvent* event = message.GetEvent();
@@ -485,7 +469,6 @@ void Speech::PursuitFlow::MessageEventComplete(const MNotifySpeechStatus& messag
     }
 }
 
-// PC 00704710; R24 independent native audit in evidence.
 void Speech::PursuitFlow::Reacquire()
 {
     SoundAI* ai=SoundAI::Get();
@@ -495,11 +478,10 @@ void Speech::PursuitFlow::Reacquire()
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 Speech::PursuitFlow::PursuitFlow()
     : mCauseofPursuit(kUnknown), mFirstOnScene(0), mReqRestart(false),
       mAVSUnitRammedSaid(false), mSpeaker(0),
-      mMsgNotifyEventCompletion(Hermes::Handler::PcCreateMember<MNotifySpeechStatus>(this, &PursuitFlow::MessageEventComplete, UCrc32(0x20D60DBFu), 0))
+      mMsgNotifyEventCompletion(Hermes::Handler::PcCreateMember<MNotifySpeechStatus>(this, &PursuitFlow::MessageEventComplete, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0))
 {
-    // Complete native field initialization and original registration are in the initializer list.
+
 }

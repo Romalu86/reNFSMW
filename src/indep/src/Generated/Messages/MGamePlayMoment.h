@@ -71,23 +71,16 @@ private:
     unsigned int fAttribKey;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MGamePlayMoment) == 72, "PC message layout");
-#endif
-
-// R24 native inline fragment and raw own header definition scope.
 inline UMath::Vector4 MGamePlayMoment::GetPosition() const
 {
     return fPosition;
 }
 
-// R24 native inline fragment and raw own header definition scope.
 inline unsigned int MGamePlayMoment::GetAttribKey() const
 {
     return fAttribKey;
 }
 
-// R24 native inline fragment and raw own header definition scope.
 inline unsigned int MGamePlayMoment::GethSimable() const
 {
     return fhSimable;

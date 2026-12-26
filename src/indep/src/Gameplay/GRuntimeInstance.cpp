@@ -1,3 +1,4 @@
+#include "../Identifiers/GameplayFlags.hpp"
 #include "GRuntimeInstance.h"
 #include "GManager.h"
 #include "GMarker.h"
@@ -75,13 +76,12 @@ GRuntimeInstance::~GRuntimeInstance()
     GManager::Get().UnregisterInstance(this);
     DisconnectInstances();
     RemoveFromTypeList();
-    mFlags &= static_cast<unsigned short>(0xFFFEu);
+    mFlags &= static_cast<unsigned short>(GAME_INSTANCE_CLEAR_REGISTERED);
 }
 
-
-void GRuntimeInstance::AllocateConnectionBuffer(unsigned int count)
+void GRuntimeInstance::AllocateConnectionBuffer(unsigned int numEntries)
 {
-    mConnected = new ConnectedInstance[count];
+    mConnected = new ConnectedInstance[numEntries];
     mFlags |= 4;
     mNumConnected = 0;
 }
@@ -115,15 +115,14 @@ GRuntimeInstance* GRuntimeInstance::GetConnectedInstance(const unsigned int& key
     return 0;
 }
 
-
 void GRuntimeInstance::DisconnectInstances()
 {
     if (mFlags & 4)
     {
         delete[] mConnected;
-        mFlags &= static_cast<unsigned short>(0xFFFBu);
+        mFlags &= static_cast<unsigned short>(GAME_INSTANCE_CLEAR_CONNECTION_OWNERSHIP);
     }
-    mFlags &= static_cast<unsigned short>(0xFFFDu);
+    mFlags &= static_cast<unsigned short>(GAME_INSTANCE_CLEAR_CONNECTIONS);
     mConnected = 0;
     mNumConnected = 0;
 }
@@ -162,18 +161,17 @@ void GRuntimeInstance::RemoveFromTypeList()
     mPrev = 0;
 }
 
-
 GRuntimeInstance* GRuntimeInstance::GetConnectionAt(unsigned int index) const
 {
     return mConnected[index].mInstance;
 }
 
-bool GRuntimeInstance::IsDerivedFromTemplate(unsigned int key) const
+bool GRuntimeInstance::IsDerivedFromTemplate(unsigned int templateKey) const
 {
     unsigned int parentKey = GetParent();
     while (parentKey)
     {
-        if (parentKey == key)
+        if (parentKey == templateKey)
             return true;
         Attrib::Gen::gameplay parent(parentKey, 0, 0);
         parentKey = parent.GetParent();
@@ -203,8 +201,6 @@ template<> struct GameplayObjectIndex<GState> { enum { index = kGameplayObjType_
 template<> struct GameplayObjectIndex<GTrigger> { enum { index = kGameplayObjType_Trigger }; };
 }
 
-// One original generic definition. The source spelling of the compile-time
-// type-to-ring selection is unconfirmed; its six class enum values are proved.
 template<class T>
 T* GRuntimeInstance::FindObject(unsigned int key)
 {
@@ -221,15 +217,11 @@ T* GRuntimeInstance::FindObject(unsigned int key)
     return 0;
 }
 
-// Required emitted uses of the same original definition; no extra count.
 template GActivity* GRuntimeInstance::FindObject<GActivity>(unsigned int);
 template GCharacter* GRuntimeInstance::FindObject<GCharacter>(unsigned int);
 template GMarker* GRuntimeInstance::FindObject<GMarker>(unsigned int);
 template GTrigger* GRuntimeInstance::FindObject<GTrigger>(unsigned int);
 
-// Original generic iterator definitions belong to this .cpp. The native
-// GTrigger constructor is inline005FF228..005FF254; each instantiation uses
-// the corresponding original gameplay type's ring, with no runtime type test.
 template<class T>
 GObjectIterator<T>::GObjectIterator(unsigned int flagMask)
     : mInstance(0), mFlagMask(flagMask)
@@ -240,8 +232,6 @@ GObjectIterator<T>::GObjectIterator(unsigned int flagMask)
         Advance();
 }
 
-// Native GTrigger advance inline005FF288..005FF2A1. The current iterator must
-// be valid, and reaching its ring head ends the traversal before testing flags.
 template<class T>
 void GObjectIterator<T>::Advance()
 {
@@ -258,7 +248,6 @@ void GObjectIterator<T>::Advance()
     while (!mInstance->GetFlag(mFlagMask));
 }
 
-// Actual connected uses; each template definition receives one source credit.
 template GObjectIterator<GActivity>::GObjectIterator(unsigned int);
 template GObjectIterator<GHandler>::GObjectIterator(unsigned int);
 template GObjectIterator<GState>::GObjectIterator(unsigned int);

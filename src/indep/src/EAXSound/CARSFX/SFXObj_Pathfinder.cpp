@@ -1,3 +1,6 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 extern "C" void SNDSYS_service();
 #include "../../Gameplay/GRaceDatabase.h"
@@ -22,12 +25,9 @@ extern int IsAudioStreamingEnabled;
 #include "../carsfx/SFXObj_Pathfinder.hpp"
 #include "../EAXSndUtil.h"
 #include "../../../bware/inc/bware.hpp"
-
-// PC TypeInfo 0x8efd08; all four original fields traced.
 #pragma data_seg(push, ".data$W77")
-SndBase::TypeInfo SFXObj_Pathfinder::s_TypeInfo = {static_cast<int>(0x1010000u), const_cast<char*>("SFXObj_Pathfinder"), &SndBase::s_TypeInfo, &SFXObj_Pathfinder::CreateObject};
+SndBase::TypeInfo SFXObj_Pathfinder::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_PATHFINDER), const_cast<char*>("SFXObj_Pathfinder"), &SndBase::s_TypeInfo, &SFXObj_Pathfinder::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXObj_Pathfinder::GetTypeInfo() const
 {
@@ -39,9 +39,9 @@ const char* SFXObj_Pathfinder::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efd58; all four original fields traced.
+
 #pragma data_seg(push, ".data$W76")
-SndBase::TypeInfo SFXObj_PFEATrax::s_TypeInfo = {static_cast<int>(0x1010010u), const_cast<char*>("SFXObj_PFEATrax"), &SFXObj_Pathfinder::s_TypeInfo, &SFXObj_PFEATrax::CreateObject};
+SndBase::TypeInfo SFXObj_PFEATrax::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_PFEA_TRAX), const_cast<char*>("SFXObj_PFEATrax"), &SFXObj_Pathfinder::s_TypeInfo, &SFXObj_PFEATrax::CreateObject};
 #pragma data_seg(pop)
 
 
@@ -63,11 +63,11 @@ int SFXObj_Pathfinder::GetController(int index)
 }
 
 
-void SFXObj_Pathfinder::AttachController(SFXCTL* control)
+void SFXObj_Pathfinder::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 0: m_pSFXCTL_Pathfinder = static_cast<SFXCTL_Pathfinder*>(control); break;
+    case 0: m_pSFXCTL_Pathfinder = static_cast<SFXCTL_Pathfinder*>(psfxctl); break;
     }
 }
 
@@ -93,7 +93,7 @@ SFXObj_Pathfinder::SFXObj_Pathfinder()
 void SFXObj_PFEATrax::Stop()
 {
     m_EATraxState=EATRAX_OFF;
-    PATH_clearallevents(0x0F000000);
+    PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
     PATH_stop(m_PFParms[m_ActiveProject].PATH_TRACK);
     m_PFParms[m_ActiveProject].queue_next=0;
 }
@@ -103,7 +103,7 @@ void SFXObj_PFEATrax::StartAmbience(unsigned int PathEvent)
 {
     m_PrevMusicType=m_MusicType;
     m_MusicType=eMUSIC_TYPE_AMBIENCE;
-    PATH_clearallevents(0x0F000000);
+    PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
     m_ActiveProject=PF_LICENSED_MUSIC;
     m_PFParms[0].bAttached=true;
     if (SFXCTL_Pathfinder::m_pPFParms[m_ActiveProject] &&
@@ -131,7 +131,7 @@ void SFXObj_PFEATrax::SetupSFX(CSTATE_Base* state)
     m_PFParms[0].musfile=const_cast<char*>("MW_Music.mus");
     m_PFParms[0].ramfile=0;
     m_PFParms[0].pmapfile=0;
-    m_PFParms[0].PATH_TRACK=0x11000001;
+    m_PFParms[0].PATH_TRACK=PATH_TRACK_KEY_PRIMARY_MUSIC;
     m_PFParms[0].PATH_VOICE=-1;
     m_PFParms[0].PATH_TRACKID=-1;
     m_PFParms[0].PATH_TRACK_BYTESPERSEC=94670;
@@ -149,31 +149,31 @@ eEATRAXSTATES SFXObj_PFEATrax::GenEATraxState()
 
 void SFXObj_PFEATrax::Pause()
 {
-    m_Flags|=0x400u;
+    m_Flags|=MUSIC_FLAG_IS_PATH_PAUSED;
 }
 
 
 void SFXObj_PFEATrax::UnPause()
 {
-    if (m_Flags&0x400u) m_Flags&=~0x400u;
+    if (m_Flags&MUSIC_FLAG_IS_PATH_PAUSED) m_Flags&=~MUSIC_FLAG_IS_PATH_PAUSED;
 }
 
 
 void SFXObj_PFEATrax::MessageInitSongsList(const MControlPathfinder& message)
 {
-    if (message.GetPathEvent()==0xFFFFFFFFu) {
+    if (message.GetPathEvent()==PATH_EVENT_KEY_RESET_SONG_LIST) {
         PATH_stop(m_PFParms[m_ActiveProject].PATH_TRACK);
         InitializeEATrax(true);
     } else InitializeEATrax(false);
 }
 
-int PATH_control(int, unsigned int);
-int PATH_event(int, unsigned int);
-int PATH_volume(int, signed char);
-void SummonChyron(char*, char*, char*);
+int PATH_control(int handle, unsigned int control);
+int PATH_event(int handles, unsigned int id);
+int PATH_volume(int handle, signed char volume);
+void SummonChyron(char* title, char* artist, char* album);
 extern int PFXMAP[4][21][2];
 stEATraxParms SFXObj_PFEATrax::m_EATrax[2] = {
-    {0,0xFFFFFFFFu,0,-1,-1,-1}, {0,0xFFFFFFFFu,0,-1,-1,-1}
+    {0,PLAYLIST_MASK_ALL_PLAY_BITS,0,-1,-1,-1}, {0,PLAYLIST_MASK_ALL_PLAY_BITS,0,-1,-1,-1}
 };
 
 
@@ -181,7 +181,7 @@ void SFXObj_PFEATrax::RestartRace()
 {
     if (m_MusicType==eMUSIC_TYPE_INTERACTIVE || m_MusicType==eMUSIC_TYPE_LICENCED) {
         PATH_stop(m_PFParms[m_ActiveProject].PATH_TRACK);
-        PATH_clearallevents(0x0F000000);
+        PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
         m_MusicType=eMUSIC_TYPE_LICENCED;
         mPcPathFailed=false;
     }
@@ -191,13 +191,13 @@ void SFXObj_PFEATrax::RestartRace()
 
 void SFXObj_PFEATrax::SwapInteractiveProjects()
 {
-    m_Flags|=0x10;
+    m_Flags|=MUSIC_FLAG_LOAD_INTERACTIVE_INT;
 }
 
 
 void SFXObj_PFEATrax::SendPathEvent()
 {
-    if (m_EATraxState==EATRAX_UNINIT || !(m_Flags&4) || m_CurPathEvent==m_PrevPathEvent || (m_Flags&0x800)) return;
+    if (m_EATraxState==EATRAX_UNINIT || !(m_Flags&4) || m_CurPathEvent==m_PrevPathEvent || (m_Flags&MUSIC_FLAG_XENON_USERTUNES)) return;
     m_PrevPathEvent=m_CurPathEvent;
     mPcPathFailed=false;
     int status=PATH_event(m_PFParms[m_ActiveProject].PATH_TRACK,m_CurPathEvent);
@@ -211,7 +211,7 @@ void SFXObj_PFEATrax::SendPathEvent()
         SNDSYS_leavecritical();
     }
     m_PFParms[m_ActiveProject].queue_next=0;
-    if (m_CurPathEvent==0x01C53FC7u) {
+    if (m_CurPathEvent==PATH_EVENT_KEY_SPLASH) {
         m_PrevMusicType=m_MusicType;
         m_MusicType=eMUSIC_TYPE_SPLASH;
     }
@@ -224,8 +224,8 @@ void SFXObj_PFEATrax::MessageSendPathEvent(const MControlPathfinder& message)
     unsigned int curr_event=m_CurPathEvent;
     int ntmp=static_cast<int>(message.GetPathEvent());
     if (m_MusicType==eMUSIC_TYPE_LICENCED || m_MusicType==eMUSIC_TYPE_AMBIENCE || m_MusicType==eMUSIC_TYPE_SPLASH) {
-        if (ntmp==9) m_CurPathEvent=0x01C3FA91u;
-        else if (ntmp==16) m_CurPathEvent=0x01C53FC7u;
+        if (ntmp==9) m_CurPathEvent=PATH_EVENT_KEY_NON_INTERACTIVE_TRANSITION;
+        else if (ntmp==16) m_CurPathEvent=PATH_EVENT_KEY_SPLASH;
         else if (ntmp>9) return;
     } else m_CurPathEvent=PFXMAP[m_InteractiveProj][ntmp][0];
     if (m_CurPathEvent!=curr_event) {
@@ -253,7 +253,7 @@ void SFXObj_PFEATrax::MessagePartUpdate(const MControlPathfinder& message)
     m_CurPart=static_cast<int>(message.GetPartID());
     mPcClearSkipUpdate=true;
     if (m_CurPart<-1 || m_CurPart>8) return;
-    if (m_Flags&0x100) m_Flags&=~0x100u;
+    if (m_Flags&MUSIC_FLAG_WAIT_4_COMPOSED_INT) m_Flags&=~MUSIC_FLAG_WAIT_4_COMPOSED;
 }
 
 
@@ -275,7 +275,7 @@ void SFXObj_PFEATrax::NotifyChyron()
     if (index<0 || index>static_cast<int>(Songs.size())) return;
     Sound::stSongInfo* currSong=Songs[index];
     SummonChyron(currSong->SongName,currSong->Artist,currSong->Album);
-    m_Flags|=0x40;
+    m_Flags|=MUSIC_FLAG_CHYRON_SERVICED;
 }
 
 
@@ -340,13 +340,13 @@ void InitializeEATrax(bool breset)
 void SFXObj_PFEATrax::GenNextMusicTrackID()
 {
     m_EATrax[m_EATraxState].PlayTrackIndex=-1;
-    m_EATrax[m_EATraxState].TraxMask&=0x0FFFFFFFu;
+    m_EATrax[m_EATraxState].TraxMask&=PLAYLIST_ENABLED_TRACKS_MASK;
     if (m_EATraxState==EATRAX_OFF) return;
     int maxSongs=g_MaxSongs;
     while (m_EATrax[m_EATraxState].TraxMask!=0 && m_EATraxState!=EATRAX_OFF) {
         UserProfile* puser=FEDatabase->GetUserProfile(0);
         if (m_EATrax[m_EATraxState].PlayBits==0 && m_EATrax[m_EATraxState].NumEnabledSongs!=0) {
-            m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&0x0FFFFFFFu;
+            m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&PLAYLIST_ENABLED_TRACKS_MASK;
             m_EATrax[m_EATraxState].LastPlaylistSong=-1;
         }
         if (m_EATrax[m_EATraxState].PBMode==0) {
@@ -358,7 +358,7 @@ void SFXObj_PFEATrax::GenNextMusicTrackID()
                     m_EATrax[m_EATraxState].PlayTrackIndex=static_cast<int>(nSongindex);
                     m_EATrax[m_EATraxState].PlayBits^=1u<<(nSongindex&31);
                     if (m_EATrax[m_EATraxState].PlayBits==0) {
-                        m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&0x0FFFFFFFu;
+                        m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&PLAYLIST_ENABLED_TRACKS_MASK;
                         m_EATrax[m_EATraxState].PlayBits^=1u<<(static_cast<unsigned int>(n)&31);
                     }
                     return;
@@ -366,10 +366,10 @@ void SFXObj_PFEATrax::GenNextMusicTrackID()
                 maxSongs=g_MaxSongs;
             }
             if (m_EATrax[m_EATraxState].NumEnabledSongs==0) return;
-            m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&0x0FFFFFFFu;
+            m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&PLAYLIST_ENABLED_TRACKS_MASK;
             m_EATrax[m_EATraxState].LastPlaylistSong=-1;
             m_EATrax[m_EATraxState].PlayTrackIndex=-1;
-            m_EATrax[m_EATraxState].TraxMask&=0x0FFFFFFFu;
+            m_EATrax[m_EATraxState].TraxMask&=PLAYLIST_ENABLED_TRACKS_MASK;
             if (m_EATraxState==EATRAX_OFF) return;
             continue;
         }
@@ -387,7 +387,7 @@ void SFXObj_PFEATrax::GenNextMusicTrackID()
                     m_EATrax[m_EATraxState].PlayTrackIndex=n;
                     m_EATrax[m_EATraxState].PlayBits^=1u<<(static_cast<unsigned int>(n)&31);
                     if (m_EATrax[m_EATraxState].PlayBits==0) {
-                        m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&0x0FFFFFFFu;
+                        m_EATrax[m_EATraxState].PlayBits=m_EATrax[m_EATraxState].TraxMask&PLAYLIST_ENABLED_TRACKS_MASK;
                         m_EATrax[m_EATraxState].PlayBits^=1u<<(static_cast<unsigned int>(n)&31);
                     }
                     return;
@@ -404,7 +404,7 @@ void SFXObj_PFEATrax::GenNextMusicTrackID()
 
 void SFXObj_PFEATrax::StartLicensedMusic(unsigned int PathEvent)
 {
-    if (!(m_Flags&0x800)) {
+    if (!(m_Flags&MUSIC_FLAG_XENON_USERTUNES)) {
         if (m_ActiveProject!=PF_LICENSED_MUSIC) {
             PATH_stop(m_PFParms[m_ActiveProject].PATH_TRACK);
             m_ActiveProject=PF_LICENSED_MUSIC;
@@ -417,12 +417,12 @@ void SFXObj_PFEATrax::StartLicensedMusic(unsigned int PathEvent)
     if (esgm!=SND_FRONTEND && esgm!=SND_FREEROAM) {
         if (esgm==SND_CHALLENGERACE) {
             if (g_pEAXSound->GetCurAudioSettings()->InteractiveMusicMode!=0) return;
-        } else if (!(m_Flags&1) || (m_Flags&0x200)) return;
+        } else if (!(m_Flags&1) || (m_Flags&MUSIC_FLAG_NIS_ISPLAYING_INT)) return;
     }
     m_PrevMusicType=m_MusicType;
     m_MusicType=eMUSIC_TYPE_LICENCED;
-    if (m_Flags&0x800) return;
-    PATH_clearallevents(0x0F000000);
+    if (m_Flags&MUSIC_FLAG_XENON_USERTUNES) return;
+    PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
     m_PrevPathEvent=m_CurPathEvent;
     if (m_EATrax[m_EATraxState].PlayTrackIndex!=-1)
         m_EATrax[m_EATraxState].LastPlaylistSong=m_EATrax[m_EATraxState].PlayTrackIndex;
@@ -434,7 +434,7 @@ void SFXObj_PFEATrax::StartLicensedMusic(unsigned int PathEvent)
             if (CurSong->PathEvent==static_cast<int>(PathEvent)) {
                 m_EATrax[m_EATraxState].PlayTrackIndex=n;
                 PathEventToUse=Songs[m_EATrax[m_EATraxState].PlayTrackIndex]->PathEvent;
-                m_Flags&=~0x40u;
+                m_Flags&=~MUSIC_FLAG_CHYRON_SERVICED_UINT;
                 m_PrevPathEvent=0;
                 foundevent=true;
             }
@@ -448,7 +448,7 @@ void SFXObj_PFEATrax::StartLicensedMusic(unsigned int PathEvent)
         GenNextMusicTrackID();
         if (m_EATrax[m_EATraxState].PlayTrackIndex==-1) return;
         PathEventToUse=Songs[m_EATrax[m_EATraxState].PlayTrackIndex]->PathEvent;
-        m_Flags&=~0x40u;
+        m_Flags&=~MUSIC_FLAG_CHYRON_SERVICED_UINT;
         m_PrevPathEvent=0;
     }
     m_CurPathEvent=static_cast<unsigned int>(PathEventToUse);
@@ -466,18 +466,18 @@ eMUSIC_TYPE SFXObj_PFEATrax::GenMusicType()
 {
     if (m_EATraxState==EATRAX_IG) {
         if (FEDatabase->GetAudioSettings()->IGMusicVol>0.0f) {
-            if (!(m_Flags&0x800)) {
+            if (!(m_Flags&MUSIC_FLAG_XENON_USERTUNES)) {
                 SoundAI* ai=SoundAI::Get();
                 if (ai && (ai->GetPursuitState()==SoundAI::kActive || ai->GetPursuitState()==SoundAI::kSearching)) return eMUSIC_TYPE_INTERACTIVE;
             }
             return eMUSIC_TYPE_LICENCED;
         }
-        return (m_Flags&0x800)?eMUSIC_TYPE_LICENCED:eMUSIC_TYPE_AMBIENCE;
+        return (m_Flags&MUSIC_FLAG_XENON_USERTUNES)?eMUSIC_TYPE_LICENCED:eMUSIC_TYPE_AMBIENCE;
     } else if (m_EATraxState==EATRAX_FE) {
         if (FEDatabase->GetAudioSettings()->FEMusicVol>0.0f) return eMUSIC_TYPE_LICENCED;
-        return (m_Flags&0x800)?eMUSIC_TYPE_LICENCED:eMUSIC_TYPE_AMBIENCE;
+        return (m_Flags&MUSIC_FLAG_XENON_USERTUNES)?eMUSIC_TYPE_LICENCED:eMUSIC_TYPE_AMBIENCE;
     } else if (m_EATraxState==EATRAX_OFF) {
-        return (m_Flags&0x800)?eMUSIC_TYPE_LICENCED:eMUSIC_TYPE_AMBIENCE;
+        return (m_Flags&MUSIC_FLAG_XENON_USERTUNES)?eMUSIC_TYPE_LICENCED:eMUSIC_TYPE_AMBIENCE;
     }
     return eMUSIC_TYPE_AMBIENCE;
 }
@@ -488,17 +488,17 @@ void SFXObj_PFEATrax::MessageStartPathfinder(const MControlPathfinder& message)
     if (m_EATraxState==EATRAX_OFF) { Stop(); return; }
     if (!IsAudioStreamingEnabled) return;
     unsigned int event=message.GetPathEvent();
-    if (m_MusicType==eMUSIC_TYPE_SPLASH && event==0xFFFFFFFFu) return;
+    if (m_MusicType==eMUSIC_TYPE_SPLASH && event==PATH_EVENT_KEY_NO_EVENT) return;
     if (event==0) { m_MusicType=GenMusicType(); return; }
-    if (event==0xFFFFFFFFu) {
-        if (!(g_pEAXSound->GetCurMusicVolume()<=0.0f) && !(m_Flags&0x800) && g_pEAXSound->GetCurAudioSettings()->EATraxMode!=0 && m_EATrax[m_EATraxState].TraxMask!=0 && m_MusicType==eMUSIC_TYPE_LICENCED && !m_bSkipUpdate) {
-            PATH_clearallevents(0x0F000000);
+    if (event==PATH_EVENT_KEY_NO_EVENT) {
+        if (!(g_pEAXSound->GetCurMusicVolume()<=0.0f) && !(m_Flags&MUSIC_FLAG_XENON_USERTUNES) && g_pEAXSound->GetCurAudioSettings()->EATraxMode!=0 && m_EATrax[m_EATraxState].TraxMask!=0 && m_MusicType==eMUSIC_TYPE_LICENCED && !m_bSkipUpdate) {
+            PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
             PATH_stop(m_PFParms[m_ActiveProject].PATH_TRACK);
         }
         return;
     }
-    if (m_EATrax[0].TraxMask==0) m_EATrax[0].TraxMask=0x80000000u;
-    PATH_clearallevents(0x0F000000);
+    if (m_EATrax[0].TraxMask==0) m_EATrax[0].TraxMask=PLAYLIST_EMPTY_FALLBACK;
+    PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
     m_MusicType=GenMusicType();
     m_CurPathEvent=event;
     m_PrevPathEvent=event;
@@ -512,8 +512,8 @@ void SFXObj_PFEATrax::ProcessUpdate()
 {
     if (!IsAudioStreamingEnabled) return;
     if (mPcClearSkipUpdate) { mPcClearSkipUpdate=false; m_bSkipUpdate=false; }
-    if (!(m_Flags&0x800)) {
-        if (!(m_Flags&4) || (m_Flags&0x400)) return;
+    if (!(m_Flags&MUSIC_FLAG_XENON_USERTUNES)) {
+        if (!(m_Flags&4) || (m_Flags&MUSIC_FLAG_IS_PATH_PAUSED_INT)) return;
         if (m_PFParms[m_ActiveProject].queue_next==1) {
             SendPathEvent();
             SNDSYS_service();
@@ -521,7 +521,7 @@ void SFXObj_PFEATrax::ProcessUpdate()
             if (pch) pch->SetVol(0,false);
             return;
         }
-        if (m_MusicType==eMUSIC_TYPE_LICENCED && !(m_Flags&0x40) && !m_bSkipUpdate && m_CurPathEvent!=0x01C53FC7u && m_CurPathEvent!=0x01C3FA91u) {
+        if (m_MusicType==eMUSIC_TYPE_LICENCED && !(m_Flags&MUSIC_FLAG_CHYRON_SERVICED) && !m_bSkipUpdate && m_CurPathEvent!=PATH_EVENT_KEY_SPLASH && m_CurPathEvent!=PATH_EVENT_KEY_NON_INTERACTIVE_TRANSITION) {
             if (!gMoviePlayer || !gMoviePlayer->IsMoviePlaying()) NotifyChyron();
         }
     }
@@ -530,7 +530,7 @@ void SFXObj_PFEATrax::ProcessUpdate()
         if (pch) pch->SetVol(0,false);
         return;
     }
-    if (m_Flags&0x800) return;
+    if (m_Flags&MUSIC_FLAG_XENON_USERTUNES) return;
     stPFParms* params=&m_PFParms[m_ActiveProject];
     if (params->track_status!=5 && params->track_status!=2) return;
     int nvol=0;
@@ -560,24 +560,24 @@ void SFXObj_PFEATrax::ProcessUpdate()
 
 bool SFXObj_PFEATrax::TestToPursuit()
 {
-    if (g_pEAXSound->GetCurAudioSettings()->InteractiveMusicMode==0 || g_pEAXSound->GetCurMusicVolume()==0.0f || (m_Flags&2) || (m_Flags&0x800)) return false;
+    if (g_pEAXSound->GetCurAudioSettings()->InteractiveMusicMode==0 || g_pEAXSound->GetCurMusicVolume()==0.0f || (m_Flags&2) || (m_Flags&MUSIC_FLAG_XENON_USERTUNES)) return false;
     SoundAI* ai=SoundAI::Get();
     if (!ai || (ai->GetPursuitState()!=SoundAI::kActive && ai->GetPursuitState()!=SoundAI::kSearching)) return false;
     m_CurPathEvent=0;
-    StartInteractiveMusic(0x016E7282u);
+    StartInteractiveMusic(PATH_EVENT_KEY_PURSUIT_START);
     return true;
 }
 
 extern unsigned int g_ActiveSFXStates;
-// C-init00885D00 and destructor0088E2B0 use the original "Ambience" string.
-ParameterAccessor AmbientAccessor("Ambience"); // native00914A30
+
+ParameterAccessor AmbientAccessor("Ambience");
 int PURSUIT_TO_LIC_DELAY=40;
-unsigned int AmbientCrossMap[14]={0x011BBC15u,0x01E40616u,0x01919B1Bu,0x01C505B7u,0x0134209Fu,0x012F7671u,0x0127205Fu,0x01B2D374u,0x019509F2u,0x0146EDA3u,0x0196E300u,0x017690D2u,0x01E6FF17u,0x01531659u};
+unsigned int AmbientCrossMap[14]={PATH_EVENT_KEY_AMBIENT_CROSSFADE_A,PATH_EVENT_KEY_AMBIENT_CROSSFADE_B,PATH_EVENT_KEY_AMBIENT_CROSSFADE_C,PATH_EVENT_KEY_AMBIENT_CROSSFADE_D,PATH_EVENT_KEY_AMBIENT_CROSSFADE_E,PATH_EVENT_KEY_AMBIENT_CROSSFADE_F,PATH_EVENT_KEY_AMBIENT_CROSSFADE_G,PATH_EVENT_KEY_AMBIENT_CROSSFADE_H,PATH_EVENT_KEY_AMBIENT_CROSSFADE_I,PATH_EVENT_KEY_AMBIENT_CROSSFADE_J,PATH_EVENT_KEY_AMBIENT_CROSSFADE_K,PATH_EVENT_KEY_AMBIENT_CROSSFADE_L,PATH_EVENT_KEY_AMBIENT_CROSSFADE_M,PATH_EVENT_KEY_AMBIENT_CROSSFADE_N};
 
 
 bool SFXObj_PFEATrax::TestToLicensed(bool bstart)
 {
-    if (m_bSkipUpdate || (m_Flags&0x800)) return false;
+    if (m_bSkipUpdate || (m_Flags&MUSIC_FLAG_XENON_USERTUNES)) return false;
     if (g_pEAXSound->GetCurMusicVolume()>0.0f && g_pEAXSound->GetCurAudioSettings()->EATraxMode==1 && m_EATrax[m_EATraxState].TraxMask!=0) {
         if (g_pEAXSound->GetSndGameMode()==SND_FRONTEND) {
             if (FEDatabase->IsRapSheetMode()) return false;
@@ -656,13 +656,13 @@ void SFXObj_PFEATrax::UpdateAmbience(float t )
 void SFXObj_PFEATrax::UpdateInGame(float t)
 {
     if (mPcPathFailed || (g_ActiveSFXStates&1)) return;
-    if (!(m_Flags&0x800)) {
-        if (!(m_Flags&4) || (m_Flags&0x400) || m_PFParms[m_ActiveProject].track_status==3 || m_bSkipUpdate) return;
+    if (!(m_Flags&MUSIC_FLAG_XENON_USERTUNES)) {
+        if (!(m_Flags&4) || (m_Flags&MUSIC_FLAG_IS_PATH_PAUSED_INT) || m_PFParms[m_ActiveProject].track_status==3 || m_bSkipUpdate) return;
     }
     int status=SFXCTL_Pathfinder::m_pPFParms[m_ActiveProject]?SFXCTL_Pathfinder::m_pPFParms[m_ActiveProject]->track_status:1;
     switch (m_MusicType) {
     case eMUSIC_TYPE_AMBIENCE:
-        if (TestToPursuit() || TestToLicensed(true) || (m_Flags&0x800)) return;
+        if (TestToPursuit() || TestToLicensed(true) || (m_Flags&MUSIC_FLAG_XENON_USERTUNES)) return;
         if (status==1) {
             if (m_CurPathEvent==m_PrevPathEvent) m_CurPathEvent=0;
             UpdateAmbience(t);
@@ -679,13 +679,13 @@ void SFXObj_PFEATrax::UpdateInGame(float t)
         }
         if (TestToAmbience() || status!=1) return;
         m_CurPathEvent=0;
-        if (SoundAI::Get() && !SoundAI::Get()->IsMusicActive()) StartInteractiveMusic(0x016E7282u);
+        if (SoundAI::Get() && !SoundAI::Get()->IsMusicActive()) StartInteractiveMusic(PATH_EVENT_KEY_PURSUIT_START);
         return;
     case eMUSIC_TYPE_LICENCED:
         if (TestToPursuit() || TestToAmbience()) return;
         if (TestToLicensed(false)) {
-            if (!(m_Flags&0x800) && status==1) StartLicensedMusic(0);
-        } else if (!(m_Flags&0x800)) {
+            if (!(m_Flags&MUSIC_FLAG_XENON_USERTUNES) && status==1) StartLicensedMusic(0);
+        } else if (!(m_Flags&MUSIC_FLAG_XENON_USERTUNES)) {
             UpdateAmbience(t);
             StartAmbience(AmbientCrossMap[m_nAmbientZone]);
         }
@@ -702,7 +702,7 @@ SndBase* SFXObj_Pathfinder::CreateObject(unsigned int allocator)
     return new (s_TypeInfo.typeName, true) SFXObj_Pathfinder;
 }
 
-// PC 004E7410; R24 independent native audit in evidence.
+
 void SFXObj_PFEATrax::Destroy()
 {
     PATH_stop(m_PFParms[m_ActiveProject].PATH_TRACK);
@@ -713,7 +713,7 @@ void SFXObj_PFEATrax::Destroy()
     SNDSYS_service();
 }
 
-// PC 004DF7E0; R24 independent native audit in evidence.
+
 void SFXObj_PFEATrax::UpdatePursuitBreaker(float t)
 {
     if (static_cast<int>(g_pEAXSound->GetSndGameMode()) == 10) {
@@ -738,7 +738,7 @@ void SFXObj_PFEATrax::UpdatePursuitBreaker(float t)
     m_FilterFreq = m_FilterFade ? m_FilterFade->iGetValue() : 65535;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
+
 void SFXObj_PFEATrax::PcMessageSwapInteractive(const MControlPathfinder& message )
 {
     m_CurPathEvent = PFXMAP[m_InteractiveProj][18][0];
@@ -746,14 +746,14 @@ void SFXObj_PFEATrax::PcMessageSwapInteractive(const MControlPathfinder& message
     m_PFParms[m_ActiveProject].queue_next = 1;
 }
 
-// R25 dependency-only native SDK boundary; original spelling remains unconfirmed.
 
-// Native 009121E8 is SFXCTL_Pathfinder::m_curinteractive, shared by callbacks.
-// Preserve the previously certified standalone storage contribution; no executable code may reference it.
+
+
+
 eINTERACTIVE_PROJ_ID gPcCurrentInteractiveProject=PF_INTERACTIVE_00;
 extern int GameFlowSndState[15];
 
-// R25 complete PC reconstruction; see lane/evidence audit.
+
 SFXObj_PFEATrax::SFXObj_PFEATrax()
     : m_FilterFade(0), m_FilterFreq(65535), m_Volume(0), m_CurPart(-1),
       m_PartStart(0), mT_ambienceStart(0),
@@ -762,7 +762,7 @@ SFXObj_PFEATrax::SFXObj_PFEATrax()
       mMsgSendPathEvent(Hermes::Handler::PcCreateMember<MControlPathfinder>(this, &SFXObj_PFEATrax::MessageSendPathEvent, UCrc32("Event"), 0)),
       mMsgSendPathControl(Hermes::Handler::PcCreateMember<MControlPathfinder>(this, &SFXObj_PFEATrax::MessageSendPathControl, UCrc32("Control"), 0)),
       mMsgNotifyPartUpdate(Hermes::Handler::PcCreateMember<MControlPathfinder>(this, &SFXObj_PFEATrax::MessagePartUpdate, UCrc32("PartUpdate"), 0)),
-      mMsgPerpBusted(Hermes::Handler::PcCreateMember<MPerpBusted>(this, &SFXObj_PFEATrax::MessagePerpBusted, UCrc32(0x20D60DBFu), 0)),
+      mMsgPerpBusted(Hermes::Handler::PcCreateMember<MPerpBusted>(this, &SFXObj_PFEATrax::MessagePerpBusted, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0)),
       mMsgInteractiveDone(Hermes::Handler::PcCreateMember<MControlPathfinder>(this, &SFXObj_PFEATrax::MessageInteractiveDone, UCrc32("InteractiveDone"), 0)),
       mPcSwapHandler(Hermes::Handler::PcCreateMember<MControlPathfinder>(this, &SFXObj_PFEATrax::PcMessageSwapInteractive, UCrc32("Swap"), 0))
 {
@@ -770,7 +770,7 @@ SFXObj_PFEATrax::SFXObj_PFEATrax()
     m_PrevMusicType = static_cast<eMUSIC_TYPE>(3);
     m_MusicType = static_cast<eMUSIC_TYPE>(3);
     m_CurPathEvent = 0;
-    m_PrevPathEvent = 0xFFFFFFFFu;
+    m_PrevPathEvent = PATH_EVENT_KEY_NO_EVENT;
     m_nAmbientZone = -1;
     m_AmbZoneVol = 0;
     m_CurIntensity = 0;
@@ -780,14 +780,14 @@ SFXObj_PFEATrax::SFXObj_PFEATrax()
     m_InteractiveProj = static_cast<eINTERACTIVE_PROJ_ID>((bRandom(4) + 1u) & 3u);
     m_bSkipUpdate = false;
     mPcClearSkipUpdate = false;
-    m_Flags = 0x40;
+    m_Flags = MUSIC_FLAG_CHYRON_SERVICED;
     mT_ambienceStart = Timer(0);
-    mPcPreviousControlValue = 0xFFFFFFFFu;
+    mPcPreviousControlValue = PATH_EVENT_KEY_NO_CONTROL_VALUE;
     mPcPathFailed = false;
     mPcPendingControlValue = 0;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
+
 SndBase* SFXObj_PFEATrax::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -795,7 +795,7 @@ SndBase* SFXObj_PFEATrax::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXObj_PFEATrax;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
+
 void SFXObj_PFEATrax::InitSFX()
 {
     SndBase::InitSFX();
@@ -820,22 +820,22 @@ void SFXObj_PFEATrax::InitSFX()
     m_Flags = flags | 4u;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
+
 void SFXObj_PFEATrax::UpdateParams(float t)
 {
     const unsigned int flags = m_Flags;
     bool active = false;
-    if (!(flags & 0x800u)) {
+    if (!(flags & MUSIC_FLAG_XENON_USERTUNES_UINT)) {
         const int status = m_PFParms[m_ActiveProject].track_status;
         active = status == 5 || status == 6 || status == 2;
     }
-    if (m_PFParms[m_ActiveProject].track_status == 3 && !(flags & 0x800u)) return;
-    if ((flags & 0x10u) && g_pEAXSound->GetSndGameMode() != SND_FRONTEND &&
-        !(flags & 2u) && !(flags & 0x800u)) {
+    if (m_PFParms[m_ActiveProject].track_status == 3 && !(flags & MUSIC_FLAG_XENON_USERTUNES_UINT)) return;
+    if ((flags & MUSIC_FLAG_LOAD_INTERACTIVE) && g_pEAXSound->GetSndGameMode() != SND_FRONTEND &&
+        !(flags & 2u) && !(flags & MUSIC_FLAG_XENON_USERTUNES_UINT)) {
         m_InteractiveProj = static_cast<eINTERACTIVE_PROJ_ID>((static_cast<unsigned int>(m_InteractiveProj) + 1u) & 3u);
         SFXCTL_Pathfinder::m_curinteractive = static_cast<int>(m_InteractiveProj);
         PATH_setnamedvalue(m_PFParms[0].PATH_TRACK, "PursuitID", static_cast<int>(m_InteractiveProj) + 1);
-        m_Flags &= ~0x10u;
+        m_Flags &= ~MUSIC_FLAG_LOAD_INTERACTIVE;
     }
     if (!active) {
         GetOutputBlockPtr()[6] = 0;
@@ -861,7 +861,7 @@ void SFXObj_PFEATrax::UpdateParams(float t)
             break;
         }
     }
-    if (!IsAudioStreamingEnabled || (m_Flags & 0x2000u)) return;
+    if (!IsAudioStreamingEnabled || (m_Flags & MUSIC_FLAG_X360_UI_ISUP)) return;
     if (m_EATraxState == static_cast<eEATRAXSTATES>(-1) &&
         !GameFlowSndState[4] && !GameFlowSndState[5] && !GameFlowSndState[7] &&
         !GameFlowSndState[6] && !GameFlowSndState[11]) {
@@ -873,31 +873,31 @@ void SFXObj_PFEATrax::UpdateParams(float t)
     UpdatePursuitBreaker(t);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
+
 void SFXObj_PFEATrax::StartInteractiveMusic(unsigned int PathEvent)
 {
-    if (!(m_Flags & 4u) || (m_Flags & 8u) || (m_Flags & 0x800u)) return;
+    if (!(m_Flags & 4u) || (m_Flags & 8u) || (m_Flags & MUSIC_FLAG_XENON_USERTUNES_UINT)) return;
     PATH_setnamedvalue(m_PFParms[0].PATH_TRACK, "PursuitID", static_cast<int>(m_InteractiveProj) + 1);
     m_PrevMusicType = m_MusicType;
     m_MusicType = eMUSIC_TYPE_INTERACTIVE;
-    PATH_clearallevents(0x0F000000);
+    PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
     if (SFXCTL_Pathfinder::m_pPFParms[m_ActiveProject] &&
         SFXCTL_Pathfinder::m_pPFParms[m_ActiveProject]->track_status == PATHTRACK_PAUSED)
         PATH_pause(m_PFParms[m_ActiveProject].PATH_TRACK, 0);
     m_ActiveProject = PF_LICENSED_MUSIC;
     PATH_stop(m_PFParms[0].PATH_TRACK);
     m_PFParms[m_ActiveProject].bAttached = true;
-    const unsigned int nativeEvent = (m_PrevPathEvent == 0xFFFFFFFFu || m_PrevPathEvent == 0) ?
-        0x016E7282u : PathEvent;
+    const unsigned int nativeEvent = (m_PrevPathEvent == PATH_EVENT_KEY_NO_EVENT || m_PrevPathEvent == 0) ?
+        PATH_EVENT_KEY_PURSUIT_START : PathEvent;
     const UCrc32 nativePort("Init");
     MNotifyMusicFlow(static_cast<int>(nativeEvent)).Send(nativePort);
-    m_Flags |= 0x100u;
+    m_Flags |= MUSIC_FLAG_WAIT_4_COMPOSED;
 }
 
 
 bool SFXObj_PFEATrax::TestToAmbience()
 {
-    if (m_Flags & 0x800u)
+    if (m_Flags & MUSIC_FLAG_XENON_USERTUNES_UINT)
         return false;
     UpdateAmbience(0.1f);
     if (m_MusicType == eMUSIC_TYPE_INTERACTIVE) {
@@ -907,8 +907,8 @@ bool SFXObj_PFEATrax::TestToAmbience()
             return false;
     } else if (m_MusicType == eMUSIC_TYPE_LICENCED) {
         if (g_pEAXSound->GetSndGameMode() == static_cast<eSndGameMode>(1)) {
-            // Both native condition chains are retained, including the fresh
-            // volume/settings reads and NaN != 0 behavior.
+
+
             if (g_pEAXSound->GetCurMusicVolume() != 0.0f &&
                 g_pEAXSound->GetCurAudioSettings()->EATraxMode != 0 &&
                 m_EATrax[m_EATraxState].TraxMask != 0 &&

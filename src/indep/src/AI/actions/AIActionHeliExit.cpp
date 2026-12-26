@@ -13,7 +13,6 @@ class IArticulatedVehicle; class IEngine; class ICheater;
 class MSetTrafficSpeed; class MJackKnife;
 namespace Attrib { namespace Gen { class pursuitlevels; } }
 
-// Original named fields and method declarations. Legacy base ABI remains open.
 class AIActionHeliExit : public AIAction, public Debugable {
   public:
     enum kExitMode {
@@ -23,11 +22,9 @@ class AIActionHeliExit : public AIAction, public Debugable {
     };
 
     AIActionHeliExit(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    
     bool CanBeAttempted(float dT) ;
 
     bool IsFinished();
@@ -45,41 +42,36 @@ class AIActionHeliExit : public AIAction, public Debugable {
   private:
     WRoadNav *GetPursuitNav() ;
 
-    IVehicleAI *mIVehicleAI;                 
-    IVehicle *mIVehicle;                     
-    IRigidBody *mIRigidBody;                 
-    IAIHelicopter *mIAIHelicopter;           
-    IPursuitAI *mIPursuitAI;                 
-    float mExitTime;                         
-    bool mBuildingPath;                      
-    UMath::Vector3 mSeekPosition; 
-    kExitMode mExitMode;                     
+    IVehicleAI *mIVehicleAI;
+    IVehicle *mIVehicle;
+    IRigidBody *mIRigidBody;
+    IAIHelicopter *mIAIHelicopter;
+    IPursuitAI *mIPursuitAI;
+    float mExitTime;
+    bool mBuildingPath;
+    UMath::Vector3 mSeekPosition;
+    kExitMode mExitMode;
 };
-
 
 bool AIActionHeliExit::CanBeAttempted(float dT )
 {
     return true;
 }
 
-
 void AIActionHeliExit::OnBehaviorChange(const UCrc32& mechanic )
 {
 
 }
-
 
 bool AIActionHeliExit::ShouldRestartWhenFinished()
 {
     return true;
 }
 
-
 void AIActionHeliExit::OnDebugDraw()
 {
 
 }
-
 
 AIAction* AIActionHeliExit::Construct(AIActionParams* params)
 {
@@ -88,7 +80,6 @@ AIAction* AIActionHeliExit::Construct(AIActionParams* params)
 
 AIAction::Prototype _AIActionHeliExit(UCrc32("AIActionHeliExit"), AIActionHeliExit::Construct);
 
-
 void AIActionHeliExit::FinishAction(float dT )
 {
     mExitTime = 0.0f;
@@ -96,7 +87,6 @@ void AIActionHeliExit::FinishAction(float dT )
 }
 
 float Exit_Height = 25.0f;
-
 
 void AIActionHeliExit::BeginAction(float dT )
 {
@@ -123,13 +113,13 @@ AIActionHeliExit::AIActionHeliExit(AIActionParams* params,float score)
 
 bool AIActionHeliExit::IsFinished()
 {
-    IRigidBody* player=IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetRigidBody();
+    IRigidBody* rigidBody=IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetRigidBody();
     const UMath::Vector3& position=mIRigidBody->GetPosition();
-    const UMath::Vector3& playerPosition=player->GetPosition();
+    const UMath::Vector3& playerPosition=rigidBody->GetPosition();
     if(mExitMode!=kFlyOut || !(static_cast<long double>(position.y)-playerPosition.y>25.0f))
         return false;
     UMath::Vector3 forward;
-    player->GetForwardVector(forward);
+    rigidBody->GetForwardVector(forward);
     const long double dx=static_cast<long double>(position.x)-playerPosition.x;
     const long double dy=static_cast<long double>(position.y)-playerPosition.y;
     const long double dz=static_cast<long double>(position.z)-playerPosition.z;
@@ -145,11 +135,11 @@ bool AIActionHeliExit::IsFinished()
 void AIActionHeliExit::Update(float dT)
 {
     mExitTime+=dT;
-    IRigidBody* player=IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetRigidBody();
-    const UMath::Vector3 playerPosition=player->GetPosition();
+    IRigidBody* rigidBody=IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetRigidBody();
+    const UMath::Vector3 playerPosition=rigidBody->GetPosition();
     const UMath::Vector3 position=mIRigidBody->GetPosition();
     UMath::Vector3 forward;
-    player->GetForwardVector(forward);
+    rigidBody->GetForwardVector(forward);
     if(mExitMode==kSeekUp)
     {
         if(static_cast<long double>(position.y)-playerPosition.y>15.0f)
@@ -169,7 +159,7 @@ void AIActionHeliExit::Update(float dT)
         if((dx*dx+dy*dy)+dz*dz<25.0f)
         {
             UMath::Vector3 right;
-            player->GetRightVector(right);
+            rigidBody->GetRightVector(right);
             const UMath::Vector3& velocity=mIRigidBody->GetLinearVelocity();
             const long double dot=(static_cast<long double>(right.z)*velocity.z+
                 static_cast<long double>(right.y)*velocity.y)+static_cast<long double>(right.x)*velocity.x;

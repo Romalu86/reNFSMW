@@ -1,10 +1,10 @@
+#include "../../Identifiers/WorldFlags.hpp"
 #include "../../world/WCollisionMgr.h"
 #include "../WWorldPos.h"
 #include "../WWorldMath.h"
 #include "../../../libs/support/utility/UTLFastVector.h"
 #include "../../../bware/inc/bMath.hpp"
 
-// PC007897C0.
 #pragma inline_depth(0)
 bool WCollisionMgr::GetWorldHeightAtPoint(const UMath::Vector3& pt,float& height,UMath::Vector3* normal)
 {
@@ -18,7 +18,7 @@ bool WCollisionMgr::GetWorldHeightAtPoint(const UMath::Vector3& pt,float& height
     return true;
 }
 #pragma inline_depth()
-// PC00789870. First vertical search is reused; fallback endpoints are down2/up1000.
+
 #pragma inline_depth(0)
 bool WCollisionMgr::GetWorldHeightAtPointRigorous(const UMath::Vector3& pt,float& height,UMath::Vector3* normal)
 {
@@ -42,11 +42,9 @@ bool WCollisionMgr::GetWorldHeightAtPointRigorous(const UMath::Vector3& pt,float
 #include "../WCollisionSTL.h"
 #include "../../physics/dynamics/collision.h"
 
-extern "C" void v3crossprod(const UMath::Vector3*,const UMath::Vector3*,UMath::Vector3*);
-extern "C" void v3unit(const UMath::Vector3*,UMath::Vector3*);
+extern "C" void v3crossprod(const UMath::Vector3* p1,const UMath::Vector3* p2,UMath::Vector3* result);
+extern "C" void v3unit(const UMath::Vector3* v,UMath::Vector3* result);
 
-// PC 00763D40. Native internal calling convention uses ESI/EAX for the two
-// original pointer parameters; no machine-register convention is fabricated.
 static void CalcCollisionFaceNormal(UMath::Vector3* norm,UMath::Vector4* facePts)
 {
     UMath::Vector3 vecX,vecZ,normal;
@@ -66,8 +64,6 @@ static void CalcCollisionFaceNormal(UMath::Vector3* norm,UMath::Vector4* facePts
     if(norm->y>=0.99989998340606689453125f) norm->y=0.99989998340606689453125f;
 }
 
-// PC 007640A0. The native delta multiplies zero velocity by dt, including
-// nonfinite dt; replacing it with a constant zero would change that operation.
 void WCollisionMgr::BuildGeomFromWorldObb(const WCollisionObject& object,float dt,Dynamics::Collision::Geometry& geom,UMath::Vector3& vel,WSurface& surface)
 {
     surface=object.GetWSurface();
@@ -87,8 +83,6 @@ void WCollisionMgr::BuildGeomFromWorldObb(const WCollisionObject& object,float d
     geom.Set(objMat,pos,dim,Dynamics::Collision::Geometry::BOX,dP);
 }
 
-// PC 0077A8B0..0077AA27. The static original wPos retains its face cache
-// between calls; the segment search's return value is not the validity flag.
 #pragma inline_depth(0)
 bool WCollisionMgr::GetWorldNormal(const WCollisionInstanceCacheList* instList,
     const WCollisionBarrierList* barrierList,const UMath::Vector4* seg,
@@ -138,8 +132,6 @@ bool WCollisionMgr::GetWorldNormal(const WCollisionInstanceCacheList* instList,
 }
 #pragma inline_depth()
 
-// PC 0077AA30..0077AE1E. The four original opposite-corner segments are
-// offset by accepted responses. Geometry itself is not moved by this query.
 bool WCollisionMgr::Collide(Dynamics::Collision::Geometry* geom,
     const WCollisionInstanceCacheList* instanceList,ICollisionHandler* results,
     void* userdata)
@@ -162,18 +154,18 @@ bool WCollisionMgr::Collide(Dynamics::Collision::Geometry* geom,
     {
         for(unsigned int j=0;j<2;++j)
         {
-            UMath::Vector4 tmp;
-            tmp.x=dim.x*offsets[i][j].x;
-            tmp.y=dim.y*offsets[i][j].y;
-            tmp.z=dim.z*offsets[i][j].z;
-            tmp.w=1.0f;
-            UMath::Vector4 tmp2;
-            PcRotateVector4XYZ(reinterpret_cast<const bVector4*>(&tmp),
+            UMath::Vector4 localCornerOffset;
+            localCornerOffset.x=dim.x*offsets[i][j].x;
+            localCornerOffset.y=dim.y*offsets[i][j].y;
+            localCornerOffset.z=dim.z*offsets[i][j].z;
+            localCornerOffset.w=1.0f;
+            UMath::Vector4 rotatedCornerOffset;
+            PcRotateVector4XYZ(reinterpret_cast<const bVector4*>(&localCornerOffset),
                 reinterpret_cast<const bMatrix4*>(&geom->GetOrientation()),
-                reinterpret_cast<bVector4*>(&tmp2));
-            arms[i][j].x=static_cast<float>(static_cast<float>(cp.x)+tmp2.x);
-            arms[i][j].y=static_cast<float>(static_cast<float>(cp.y)+tmp2.y);
-            arms[i][j].z=static_cast<float>(static_cast<float>(cp.z)+tmp2.z);
+                reinterpret_cast<bVector4*>(&rotatedCornerOffset));
+            arms[i][j].x=static_cast<float>(static_cast<float>(cp.x)+rotatedCornerOffset.x);
+            arms[i][j].y=static_cast<float>(static_cast<float>(cp.y)+rotatedCornerOffset.y);
+            arms[i][j].z=static_cast<float>(static_cast<float>(cp.z)+rotatedCornerOffset.z);
             arms[i][j].w=1.0f;
         }
     }
@@ -269,7 +261,7 @@ bool WCollisionMgr::Collide(Dynamics::Collision::Geometry* geom,
             Dynamics::Collision::Geometry::BOX,UMath::Vector3::kZero);
         if(!Dynamics::Collision::Geometry::FindIntersection(geom,&bgeom,geom))
             continue;
-        if(force_single_sided || !(iter->fB.GetWSurface().Flags()&0x10u))
+        if(force_single_sided || !(iter->fB.GetWSurface().Flags()&WORLD_SURFACE_DOUBLE_SIDED))
         {
             const UMath::Vector3& normal=geom->GetCollisionNormal();
             const float facing=(mat.v2.z*normal.z+
@@ -305,8 +297,6 @@ bool WCollisionMgr::Collide(Dynamics::Collision::Geometry* geom,
     return hit;
 }
 
-// PC 00773170. Strict vertical bounds and the extended distance comparison
-// are retained; only a newly selected best distance is rounded to float.
 bool WCollisionMgr::GetClosestIntersectingBarrier(const WCollisionBarrierList& barrierList,const UMath::Vector4* testSegment,WorldCollisionInfo& cInfo)
 {
     cInfo.fType=0;
@@ -335,7 +325,6 @@ bool WCollisionMgr::GetClosestIntersectingBarrier(const WCollisionBarrierList& b
     return cInfo.HitSomething();
 }
 
-
 bool PcCollisionTriangleContainsXZ(const UMath::Vector3& point,const WCollisionTri& triangle)
 {
     const float edge1=(point.z-triangle.fPt1.z)*(triangle.fPt0.x-triangle.fPt1.x)-(point.x-triangle.fPt1.x)*(triangle.fPt0.z-triangle.fPt1.z);
@@ -352,7 +341,6 @@ bool PcCollisionTriangleContainsXZ(const UMath::Vector3& point,const WCollisionT
     return edge3>=0.0f;
 }
 
-
 bool PcCollisionTriangleContainsXZNonpositive(const UMath::Vector3& point,const WCollisionTri& triangle)
 {
     const float edge1=(point.z-triangle.fPt1.z)*(triangle.fPt0.x-triangle.fPt1.x)-(static_cast<const volatile float&>(point.x)-triangle.fPt1.x)*(triangle.fPt0.z-triangle.fPt1.z);
@@ -364,7 +352,6 @@ bool PcCollisionTriangleContainsXZNonpositive(const UMath::Vector3& point,const 
     return false;
 }
 
-
 bool PcCollisionTriangleContainsXZNonnegative(const UMath::Vector3& point,const WCollisionTri& triangle)
 {
     const float edge1=(point.z-triangle.fPt1.z)*(triangle.fPt0.x-triangle.fPt1.x)-(static_cast<const volatile float&>(point.x)-triangle.fPt1.x)*(triangle.fPt0.z-triangle.fPt1.z);
@@ -375,7 +362,6 @@ bool PcCollisionTriangleContainsXZNonnegative(const UMath::Vector3& point,const 
     if (edge3>=0.0f) return true;
     return false;
 }
-
 
 bool WCollisionMgr::FindFaceInTriStrip(const UMath::Vector3& pt,const WCollisionStripSphere* sp,const WCollisionStrip* strip,WCollisionTri& retFace)
 {
@@ -410,20 +396,19 @@ bool WCollisionMgr::FindFaceInTriStrip(const UMath::Vector3& pt,const WCollision
     return false;
 }
 
-
-void WCollisionMgr::ClosestCollisionInfo(const UMath::Vector4* point,const WorldCollisionInfo& first,const WorldCollisionInfo& second,WorldCollisionInfo& result)
+void WCollisionMgr::ClosestCollisionInfo(const UMath::Vector4* seg,const WorldCollisionInfo& first,const WorldCollisionInfo& second,WorldCollisionInfo& result)
 {
     if(!first.fType&&!second.fType)return;
     float firstDistance=9.899999922296324e31f;
     float secondDistance=9.899999922296324e31f;
     if(first.fType)
     {
-        const float z=point->z-first.fCollidePt.z,y=point->y-first.fCollidePt.y,x=point->x-first.fCollidePt.x;
+        const float z=seg->z-first.fCollidePt.z,y=seg->y-first.fCollidePt.y,x=seg->x-first.fCollidePt.x;
         firstDistance=(x*x+y*y)+z*z;
     }
     if(second.fType)
     {
-        const float z=point->z-second.fCollidePt.z,y=point->y-second.fCollidePt.y,x=point->x-second.fCollidePt.x;
+        const float z=seg->z-second.fCollidePt.z,y=seg->y-second.fCollidePt.y,x=seg->x-second.fCollidePt.x;
         secondDistance=static_cast<float>((x*x+y*y)+z*z);
     }
     const WorldCollisionInfo* chosen=firstDistance<secondDistance?&first:&second;
@@ -434,10 +419,8 @@ void WCollisionMgr::ClosestCollisionInfo(const UMath::Vector4* point,const World
 #include "../../world/WCollisionAssets.h"
 #include "../../world/Scenery.hpp"
 
-// PC009B38A4. This independent query stamp is not WTriggerManager::fIterCount.
 unsigned short pcCollisionQueryStamp=0;
 
-// PC00783B80..00783D6F. The one remaining PC bool argument is not read.
 void WCollisionMgr::GetInstanceListGuts(const UTL::Vector<unsigned int,16>& nodeInds,
     WCollisionInstanceCacheList& instList,const UMath::Vector3& inPt,float radius,bool cylinderTest )
 {
@@ -468,7 +451,6 @@ void WCollisionMgr::GetInstanceListGuts(const UTL::Vector<unsigned int,16>& node
     }
 }
 
-// PC00783D70..00783E44. PC has one bool parameter; the PS2 declaration has two.
 void WCollisionMgr::GetInstanceList(WCollisionInstanceCacheList& instList,const UMath::Vector3& pt,float radius,bool cylinderTest)
 {
     UTL::FastVector<unsigned int,16> nodeInds;
@@ -477,7 +459,6 @@ void WCollisionMgr::GetInstanceList(WCollisionInstanceCacheList& instList,const 
     GetInstanceListGuts(nodeInds,instList,pt,radius,cylinderTest);
 }
 
-// PC00783E50..007840D5. Query stamps are written before spatial rejection.
 #pragma inline_depth(0)
 void WCollisionMgr::GetInstanceListGuts(const UTL::Vector<unsigned int,16>& nodeInds,
     WCollisionInstanceCacheList& instList,const UMath::Vector4* seg)
@@ -524,7 +505,6 @@ void WCollisionMgr::GetInstanceListGuts(const UTL::Vector<unsigned int,16>& node
 }
 #pragma inline_depth()
 
-// PC007840E0..0078416C.
 void WCollisionMgr::GetInstanceList(WCollisionInstanceCacheList& instList,const UMath::Vector4* seg)
 {
     UTL::FastVector<unsigned int,16> nodeInds;
@@ -533,7 +513,6 @@ void WCollisionMgr::GetInstanceList(WCollisionInstanceCacheList& instList,const 
     GetInstanceListGuts(nodeInds,instList,seg);
 }
 
-// PC00784170..007842F0. Objects are not deduplicated and fType must be zero.
 void WCollisionMgr::GetObjectListGuts(const UTL::Vector<unsigned int,16>& nodeInds,
     WCollisionObjectList& objectList,const UMath::Vector3& pt,float radius)
 {
@@ -556,7 +535,6 @@ void WCollisionMgr::GetObjectListGuts(const UTL::Vector<unsigned int,16>& nodeIn
     }
 }
 
-// PC00784410..007844EA. FindNodes contains the original public bounding-box construction.
 void WCollisionMgr::GetObjectList(WCollisionObjectList& objectList,const UMath::Vector3& pt,float radius)
 {
     UTL::FastVector<unsigned int,16> nodeInds;
@@ -566,7 +544,6 @@ void WCollisionMgr::GetObjectList(WCollisionObjectList& objectList,const UMath::
     GetObjectListGuts(nodeInds,objectList,pt,radius);
 }
 
-// PC007842F0..00784401. The z midpoint sum has an explicit native float store.
 void WCollisionMgr::GetObjectList(WCollisionObjectList& objectList,const UMath::Vector4* seg)
 {
     UTL::FastVector<unsigned int,16> nodeInds;
@@ -587,7 +564,6 @@ void WCollisionMgr::GetObjectList(WCollisionObjectList& objectList,const UMath::
 
 #include <algorithm>
 
-// PC007844F0..00784797. Original private method; no outside access is introduced.
 void WCollisionMgr::GetBarrierList(WCollisionBarrierList& barrierList,const WCollisionInstanceCacheList& instList,const UMath::Vector3& pos,float radius)
 {
     barrierList.reserve(21);
@@ -632,7 +608,6 @@ void WCollisionMgr::GetBarrierList(WCollisionBarrierList& barrierList,const WCol
     }
 }
 
-// PC00785850..00785981. Local instance-list storage is released before nodeInds.
 void WCollisionMgr::GetBarrierList(WCollisionBarrierList& barrierList,const UMath::Vector3& pos,float radius)
 {
     UTL::FastVector<unsigned int,16> nodeInds;
@@ -645,7 +620,6 @@ void WCollisionMgr::GetBarrierList(WCollisionBarrierList& barrierList,const UMat
     GetBarrierList(barrierList,instList,pos,radius);
 }
 
-// PC00773650..007736E0. The sign of the XZ dot product faces the normal toward the query start.
 bool WCollisionMgr::GetBarrierNormal(const WCollisionBarrierList& barrierList,const UMath::Vector4* testSegment,WorldCollisionInfo& cInfo)
 {
     cInfo.fType=0;
@@ -667,7 +641,6 @@ bool WCollisionMgr::GetBarrierNormal(const WCollisionBarrierList& barrierList,co
     return cInfo.fType!=0;
 }
 
-// Native0076C810..0076C9AC. A selected face is reconstructed in local coordinates.
 bool WCollisionMgr::FindFaceInTriStrip(const UMath::Matrix4& vectorMat,const UMath::Vector3& pt,
     const WCollisionStripSphere* sp,const WCollisionStrip* strip,float& faceY,WCollisionTri& retFace)
 {
@@ -706,7 +679,6 @@ bool WCollisionMgr::FindFaceInTriStrip(const UMath::Matrix4& vectorMat,const UMa
     return foundFace;
 }
 
-// Native00763B40..00763BAD. Actual cdecl function; only the observed triangle fields are copied.
 void PcTransformCollisionTriangleFromInverse(WCollisionTri& destination,const WCollisionTri& source,const UMath::Matrix4& inverse)
 {
     UMath::Matrix4 matrix=inverse;
@@ -718,7 +690,6 @@ void PcTransformCollisionTriangleFromInverse(WCollisionTri& destination,const WC
     PcTransformPoint3ByMatrix4(source.fPt2,matrix,destination.fPt2);
 }
 
-// Native0076C9B0..0076CC0C. The inverse local bounds are tested before strip traversal.
 #pragma inline_depth(0)
 bool WCollisionMgr::FindFaceInCInst(const UMath::Vector3& pt,const WCollisionInstance& cInst,WCollisionTri& retFace,float& retDist)
 {
@@ -764,7 +735,6 @@ bool WCollisionMgr::FindFaceInCInst(const UMath::Vector3& pt,const WCollisionIns
 }
 #pragma inline_depth()
 
-// Native0076CC10..0076CEAA. Full matrix/segment overload, including the strip-sphere prefilter.
 bool WCollisionMgr::FindFaceInCInst(const UMath::Matrix4& vectorMat,const UMath::Vector3& endPt,
     const WCollisionInstance& cInst,WCollisionTri& retFace,float& retDist)
 {
@@ -815,13 +785,12 @@ bool WCollisionMgr::FindFaceInCInst(const UMath::Matrix4& vectorMat,const UMath:
     return true;
 }
 
-// Actual native16-byte result and three input vector references; exact original type name remains unproved.
 struct PcTriangleBoundsXZ
 {
     float minimumX,minimumZ,maximumX,maximumZ;
-    PcTriangleBoundsXZ(const UMath::Vector3&,const UMath::Vector3&,const UMath::Vector3&);
+    PcTriangleBoundsXZ(const UMath::Vector3& first,const UMath::Vector3& second,const UMath::Vector3& third);
 };
-// Native007641F0..007642C6. Ordered choices start with the third point.
+
 PcTriangleBoundsXZ::PcTriangleBoundsXZ(const UMath::Vector3& first,const UMath::Vector3& second,const UMath::Vector3& third)
 {
     const float lowerX=bMath::Minimum(second.x, third.x);
@@ -834,7 +803,6 @@ PcTriangleBoundsXZ::PcTriangleBoundsXZ(const UMath::Vector3& first,const UMath::
     maximumZ=bMath::Maximum(first.z, upperZ);
 }
 
-// Native00787710..00787C83. All triangle, line and coarse-region tests are retained.
 #pragma inline_depth(0)
 void WCollisionMgr::GetTriList(const WCollisionInstanceCacheList& instList,const UMath::Vector3& pt,float radius,WCollisionTriList& triList)
 {
@@ -925,16 +893,14 @@ void WCollisionMgr::GetTriList(const WCollisionInstanceCacheList& instList,const
 }
 #pragma inline_depth()
 
-// Whole world segment/barrier query family, with its real vector and cached
-// position lifetimes. Native API/owners are distinct from the private bindings.
 #include <cstdlib>
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 extern "C" void __CxxFrameHandler3();
-float PcDistanceSquaredUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-void PcCrossUMathVector4XYZ(const UMath::Vector4&,const UMath::Vector4&,UMath::Vector4&);
-void PcTransformPoint3ByMatrix4(const UMath::Vector3&,const UMath::Matrix4&,UMath::Vector3&);
+float PcDistanceSquaredUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+void PcCrossUMathVector4XYZ(const UMath::Vector4& first,const UMath::Vector4& second,UMath::Vector4& destination);
+void PcTransformPoint3ByMatrix4(const UMath::Vector3& source,const UMath::Matrix4& matrix,UMath::Vector3& destination);
 
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
 
 bool WCollisionMgr::GetBarrierNormal(const WCollisionInstanceCacheList& instances,
     const UMath::Vector4* segment,WorldCollisionInfo& info)
@@ -1008,11 +974,11 @@ bool WCollisionMgr::GetBarrierNormal(const WCollisionInstanceCacheList& instance
     return true;
 }
 
-int WCollisionMgr::CheckHitWorld(const UMath::Vector4* segment,WorldCollisionInfo& info,
-    unsigned int mask)
+int WCollisionMgr::CheckHitWorld(const UMath::Vector4* inputSeg,WorldCollisionInfo& cInfo,
+    unsigned int primMask)
 {
-    info.fType = 0;
-    UMath::Vector4 test[2] = {segment[0],segment[1]};
+    cInfo.fType = 0;
+    UMath::Vector4 test[2] = {inputSeg[0],inputSeg[1]};
     UMath::Vector3& from = reinterpret_cast<UMath::Vector3&>(test[0]);
     UMath::Vector3& to = reinterpret_cast<UMath::Vector3&>(test[1]);
     const float length = PcDistanceUMathVector3(from,to);
@@ -1026,12 +992,12 @@ int WCollisionMgr::CheckHitWorld(const UMath::Vector4* segment,WorldCollisionInf
     }
     WCollisionInstanceCacheList instances;
     instances.reserve(64);
-    fPrimitiveMask = mask;
+    fPrimitiveMask = primMask;
     GetInstanceList(instances,test);
     fPrimitiveMask = 3;
-    if ((mask & 2) && GetBarrierNormal(instances,test,info))
-        test[1] = info.fCollidePt;
-    if (mask & 1)
+    if ((primMask & 2) && GetBarrierNormal(instances,test,cInfo))
+        test[1] = cInfo.fCollidePt;
+    if (primMask & 1)
     {
         static WWorldPos world(0.025f);
         world.FindClosestFace(instances,from,to);
@@ -1052,11 +1018,11 @@ int WCollisionMgr::CheckHitWorld(const UMath::Vector4* segment,WorldCollisionInf
                     normal.y = -normal.y;
                     normal.z = -normal.z;
                 }
-                if (!info.HitSomething() || PcDistanceSquaredUMathVector3(from,point) <
-                    PcDistanceSquaredUMathVector3(from,reinterpret_cast<const UMath::Vector3&>(info.fCollidePt)))
-                    info = face;
+                if (!cInfo.HitSomething() || PcDistanceSquaredUMathVector3(from,point) <
+                    PcDistanceSquaredUMathVector3(from,reinterpret_cast<const UMath::Vector3&>(cInfo.fCollidePt)))
+                    cInfo = face;
             }
         }
     }
-    return info.HitSomething();
+    return cInfo.HitSomething();
 }

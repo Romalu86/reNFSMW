@@ -9,16 +9,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 struct AIActionGetUnstuck : public AIAction {
   public:
     AIActionGetUnstuck(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
     bool IsFinished();
     void BeginAction(float dT);
@@ -32,18 +29,15 @@ struct AIActionGetUnstuck : public AIAction {
     IInput *mIInput;
 };
 
-
 void AIActionGetUnstuck::BeginAction(float dT )
 {
 
 }
 
-
 AIAction* AIActionGetUnstuck::Construct(AIActionParams* params)
 {
     return new AIActionGetUnstuck(params, 1.0f);
 }
-
 
 void AIActionGetUnstuck::FinishAction(float dT )
 {
@@ -51,12 +45,10 @@ void AIActionGetUnstuck::FinishAction(float dT )
         GetAI()->ResetDriveToNav(SELECT_VALID_LANE);
 }
 
-
 bool AIActionGetUnstuck::IsFinished()
 {
     return !GetAI()->GetReverseOverride();
 }
-
 
 void AIActionGetUnstuck::Update(float dT )
 {
@@ -65,7 +57,6 @@ void AIActionGetUnstuck::Update(float dT )
     GetAI()->DoGasBrake();
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionGetUnstuck(UCrc32("AIActionGetUnstuck"), AIActionGetUnstuck::Construct);
 
 #include "../../interfaces/simables/ISimable.h"

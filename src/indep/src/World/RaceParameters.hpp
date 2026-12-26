@@ -1,6 +1,6 @@
 #pragma once
 #include "../misc/Timer.hpp"
-// Original enum/field declarations. PC has byte booleans: native size132.
+
 enum eTrackDirection { eDIRECTION_FORWARD=0,eDIRECTION_BACKWARD=1,NUM_TRACK_DIRECTIONS=2 };
 enum eTrafficDensity { eTRAFFICDENSITY_OFF=0,eTRAFFICDENSITY_LOW=1,eTRAFFICDENSITY_MEDIUM=2,eTRAFFICDENSITY_HIGH=3,NUM_TRAFFIC_DENSITIES=4 };
 enum RaceTypes { RACE_TYPE_NONE=0,RACE_TYPE_SINGLE_RACE=1,RACE_TYPE_TIME_TRIAL=2,RACE_TYPE_LAP_KNOCKOUT=3,RACE_TYPE_RACE_KNOCKOUT=4,RACE_TYPE_TOURNAMENT=5,RACE_TYPE_CAR_SHOW=6,RACE_TYPE_GET_AWAY=7 };
@@ -13,8 +13,8 @@ struct RaceParameters {
     void InitWithDefaults();
     bool IsDriftRace();
     bool IsShortTrackRace();
-    void AddDriverInfo(DriverInfo&);
-    int GetDriverNumber(int);
+    void AddDriverInfo(DriverInfo& driver_info);
+    int GetDriverNumber(int player_number);
     int TrackNumber;
     eTrackDirection TrackDirection;
     eTrafficDensity TrafficDensity;

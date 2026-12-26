@@ -1,3 +1,4 @@
+#include "../../../Identifiers/Sound.hpp"
 #include "STATEMGR_CarState.hpp"
 #include "../../SoundConn.h"
 #include "../../EAXSndUtil.h"
@@ -13,8 +14,6 @@
 bool CSTATEMGR_CarState::CopsCanBeInGame = true;
 #pragma data_seg(pop)
 
-// PC CRT00885A30..00885AA5 and matching exit callbacks establish these
-// four original containers and their construction order.
 #pragma bss_seg(push, ".bss$697")
 UTL::FixedVector<EngineMappingPair, 24, 16> CSTATEMGR_CarState::FinalMapping;
 #pragma bss_seg(pop)
@@ -28,13 +27,11 @@ UTL::FixedVector<unsigned int, 8, 16> CSTATEMGR_CarState::FinalCopV8Engines;
 UTL::FixedVector<CSTATEMGR_CarState::EngToCarStruct, 24, 16> CSTATEMGR_CarState::EngineToCarMapping;
 #pragma bss_seg(pop)
 int DEBUG_CAR_BANK_TEST_CASE = -1;
-// The supplied PC code indexes four entries. PS2 retained the original name
-// but has only three entries; the PC table is authoritative for this extent.
+
 static unsigned int V8CopEngines[4] = {
-    0xF6A7F776u, 0x6F1563C2u, 0xEFF995DDu, 0x7A947AB6u
+    POLICE_ENGINE_KEY_V8_BANK_A, POLICE_ENGINE_KEY_V8_BANK_B, POLICE_ENGINE_KEY_V8_BANK_C, POLICE_ENGINE_KEY_V8_BANK_D
 };
 
-// PC 004E6480; R24 independent native audit in evidence.
 bool sort_engine_priority(unsigned int firstkey, unsigned int secondkey)
 {
     Attrib::Gen::engineaudio First(firstkey, 0, 0);
@@ -42,7 +39,6 @@ bool sort_engine_priority(unsigned int firstkey, unsigned int secondkey)
     return First.Priority() > Second.Priority();
 }
 
-// PC 004F30D0; R24 independent native audit in evidence.
 void CSTATEMGR_CarState::ResetCarBanks()
 {
     FinalMapping.clear();
@@ -51,7 +47,6 @@ void CSTATEMGR_CarState::ResetCarBanks()
     EngineToCarMapping.clear();
 }
 
-// PC 004EBD10; R24 independent native audit in evidence.
 void CSTATEMGR_CarState::AddMapping(unsigned int key1, unsigned int key2)
 {
     EngineMappingPair mapping;
@@ -65,7 +60,6 @@ void CSTATEMGR_CarState::AddMapping(unsigned int key1, unsigned int key2)
     FinalMapping.push_back(mapping);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void CSTATEMGR_CarState::UpdateParams(float t)
 {
     for (CarSoundConn** iter = CarSoundConn::GetList().begin(); iter != CarSoundConn::GetList().end(); ++iter) {
@@ -101,7 +95,6 @@ void CSTATEMGR_CarState::UpdateParams(float t)
     CSTATEMGR_Base::UpdateParams(t);
 }
 
-// PC 004F3200..004F334E.
 void CSTATEMGR_CarState::DestroyCar(EAX_CarState* eax_car)
 {
     if (eax_car->GetContext() != static_cast<Sound::Context>(1) &&
@@ -140,9 +133,6 @@ void CSTATEMGR_CarState::DestroyCar(EAX_CarState* eax_car)
     }
 }
 
-// PC 004F9020..004F9BCA. Three original FixedVector<uint,8,16> temporaries,
-// original priority predicate, and the native STL sort retain the PC choices
-// among equal-priority engines and the order of all attribute lifetimes.
 void CSTATEMGR_CarState::ResolveCarBanks()
 {
     UTL::FixedVector<unsigned int, 8, 16> AIEnginesWeWantToLoad;

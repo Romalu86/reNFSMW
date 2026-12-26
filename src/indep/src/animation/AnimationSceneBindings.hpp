@@ -1,8 +1,7 @@
 #pragma once
 #include "AnimScene.hpp"
 #include "../world/SpaceNode.hpp"
-// Host linkage for complete scene/character providers. This integration
-// header's historical source placement is unproved; binding glue has0 credit.
+
 struct TextureInfo;
 extern int RenderCharacterShadows;
 extern TextureInfo* CharacterShadowTexture;
@@ -21,7 +20,6 @@ extern const char CarAnimationSkeletonNames[16][16];
 extern int AnimationControllerFailureDiagnosticsEnabled;
 struct Bindings;
 }
-
 
 namespace AnimationSceneRuntime {
 struct Bindings {

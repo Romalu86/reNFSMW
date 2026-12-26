@@ -15,11 +15,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01206BF0.
 class ELoadingScreenOff : public Event
 {
 public:
-    // Original nested type record 0x01206BE4.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -28,23 +27,17 @@ public:
     virtual const char* GetEventName() const;
 };
 
-// PC 0x00622670; PS2 procedure 0x01207028.
 const char* ELoadingScreenOff::GetEventName() const
 {
     return "ELoadingScreenOff";
 }
 
-
-// PC 0x0062D520; PS2 procedure 0x012070A0.
 void ELoadingScreenOff_MakeEvent_Callback(const void* staticData )
 {
     new (static_cast<int>(sizeof(ELoadingScreenOff))) ELoadingScreenOff();
 }
 
-
-
 const char* GetLoadingScreenPackageName();
-
 
 #pragma optimize("w", on)
 ELoadingScreenOff::ELoadingScreenOff() : Event(16)
@@ -59,7 +52,6 @@ ELoadingScreenOff::ELoadingScreenOff() : Event(16)
     }
 }
 #pragma optimize("", on)
-
 
 ELoadingScreenOff::~ELoadingScreenOff()
 {

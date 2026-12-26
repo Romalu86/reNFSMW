@@ -1,3 +1,8 @@
+#include "../Identifiers/FrontEndFlags.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/FrontEnd.hpp"
+#include "../Identifiers/MenuObjects.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "FEKeyTrack.h"
 #include "FEMovie.h"
 #include "FECodeListBox.h"
@@ -11,7 +16,7 @@
 FEPackage::FEPackage()
     : bExecuting(false), bUseIdleList(false), bIsLibrary(false),
       bStartEqualsAccept(false), bErrorScreen(false), Priority(0),
-      Controllers(0xff), OldControllers(0xff), bInputEnabled(false),
+      Controllers(FE_MSG_ALL_PLAYERS), OldControllers(FE_MSG_ALL_PLAYERS), bInputEnabled(false),
       pFilename(0), pParentPackage(0), UserParam(0), NumRequests(0),
       pRequests(0), NumMsgTargets(0), pMsgTargets(0), NumLibRefs(0),
       pLibRefs(0), pCurrentButton(0), pResourceNames(0),
@@ -45,47 +50,46 @@ void FEPackage::SetFilename(const char* packageFilename)
     }
 }
 
-bool FEPackage::Startup(FEGameInterface* game)
+bool FEPackage::Startup(FEGameInterface* pGameInterface)
 {
     bool result = true;
-    if (!game->LoadResources(this, NumRequests, pRequests))
+    if (!pGameInterface->LoadResources(this, NumRequests, pRequests))
         result = false;
     ConnectObjectResources();
     BuildMouseObjectStateList();
     return result;
 }
 
-
-FEMessageResponse* FEPackage::FindResponse(unsigned int id)
+FEMessageResponse* FEPackage::FindResponse(unsigned int MsgID)
 {
     FEMessageResponse* response = GetFirstResponse();
-    while (response != 0 && response->GetMsgID() != id)
+    while (response != 0 && response->GetMsgID() != MsgID)
         response = response->GetNext();
     return response;
 }
 
-bool FEPackage::ForAllChildren(FEGroup* group, FEObjectCallback& callback)
+bool FEPackage::ForAllChildren(FEGroup* pGroup, FEObjectCallback& callback)
 {
-    FEObject* object = group->GetFirstChild();
-    while (object != 0) {
-        if (!callback.Callback(object))
+    FEObject* feObject = pGroup->GetFirstChild();
+    while (feObject != 0) {
+        if (!callback.Callback(feObject))
             return false;
-        if (object->Type == FE_Group && !ForAllChildren(static_cast<FEGroup*>(object), callback))
+        if (feObject->Type == FE_Group && !ForAllChildren(static_cast<FEGroup*>(feObject), callback))
             return false;
-        object = object->GetNext();
+        feObject = feObject->GetNext();
     }
     return true;
 }
 
 bool FEPackage::ForAllObjects(FEObjectCallback& callback)
 {
-    FEObject* object = GetFirstObject();
-    while (object != 0) {
-        if (!callback.Callback(object))
+    FEObject* feObject = GetFirstObject();
+    while (feObject != 0) {
+        if (!callback.Callback(feObject))
             return false;
-        if (object->Type == FE_Group && !ForAllChildren(static_cast<FEGroup*>(object), callback))
+        if (feObject->Type == FE_Group && !ForAllChildren(static_cast<FEGroup*>(feObject), callback))
             return false;
-        object = object->GetNext();
+        feObject = feObject->GetNext();
     }
     return true;
 }
@@ -105,10 +109,10 @@ public:
     }
 };
 
-FEObject* FEPackage::FindObjectByHash(unsigned int hash)
+FEObject* FEPackage::FindObjectByHash(unsigned int NameHash)
 {
     FEFindByHash find;
-    find.Hash = hash;
+    find.Hash = NameHash;
     find.pFound = 0;
     ForAllObjects(find);
     return find.pFound;
@@ -157,21 +161,21 @@ const char* FEPackage::FindComment(unsigned int guid)
     return 0;
 }
 
-void FEPackage::SetNumLibraryRefs(unsigned int count)
+void FEPackage::SetNumLibraryRefs(unsigned int NewCount)
 {
-    if (count == 0) {
+    if (NewCount == 0) {
         if (pLibRefs != 0) delete[] pLibRefs;
         pLibRefs = 0;
         return;
     }
-    FELibraryRef* refs = new FELibraryRef[count];
-    unsigned int copyCount = count;
-    if (count > NumLibRefs)
+    FELibraryRef* refs = new FELibraryRef[NewCount];
+    unsigned int copyCount = NewCount;
+    if (NewCount > NumLibRefs)
         copyCount = NumLibRefs;
     if (copyCount != 0)
         std::memcpy(refs, pLibRefs, copyCount * sizeof(FELibraryRef));
     if (pLibRefs != 0) delete[] pLibRefs;
-    NumLibRefs = count;
+    NumLibRefs = NewCount;
     pLibRefs = refs;
 }
 
@@ -207,14 +211,12 @@ bool FEPackage::RemoveLibraryReference(unsigned int guid)
     return true;
 }
 
-
-// Original FEPackage.cpp callback classes, with compiler-generated special members.
 class ResourceConnector : public FEObjectCallback
 {
 public:
     FEPackage* pPack;
     FEResourceRequest** pReqList;
-    void ConnectListBoxResources(FEListBox* list);
+    void ConnectListBoxResources(FEListBox* pList);
     bool Callback(FEObject* object) ;
 };
 class MouseStateObjectCounter : public FEObjectCallback
@@ -238,68 +240,63 @@ public:
 extern unsigned int eFrameCounter;
 unsigned int eFrameCounterOLD = 0;
 unsigned int objCount = 0;
-unsigned int FEPackage::uHoldDirtyFlags = 0xFFFFFFFFu;
-void FEKeyInterp(FEKeyTrack*, int, void*);
-void FEKeyInterpFast(FEKeyTrack*, int, void*);
+unsigned int FEPackage::uHoldDirtyFlags = FE_HOLD_ALL_DIRTY_FLAGS_UINT;
+void FEKeyInterp(FEKeyTrack* pTrack, int tTime, void* pOutDataPtr);
+void FEKeyInterpFast(FEKeyTrack* pTrack, int tTime, void* pOutDataPtr);
 
-// PC 005B8470 | PS2 Callback__18PackageInitStateCBP8FEObject
 bool PackageInitStateCB::Callback(FEObject* pObj)
 {
     FEScript* pScript = pObj->GetFirstScript();
-    while (pScript && pScript->ID != 0x001744B3u)
+    while (pScript && pScript->ID != FE_KEY_INIT)
         pScript = pScript->GetNext();
     pObj->SetCurrentScript(pScript);
     pObj->pCurrentScript->CurTime = 0;
-    pObj->Flags |= 0x03C00000;
+    pObj->Flags |= FE_ALL_DIRTY_FLAGS;
     return true;
 }
 
-// PC 005B8510 | PS2 InitializePackage__9FEPackage
 bool FEPackage::InitializePackage()
 {
     PackageInitStateCB callback;
     return ForAllObjects(callback);
 }
 
-// PC 005B8610 | PS2 SetCurrentButton__9FEPackageP8FEObjectb
-void FEPackage::SetCurrentButton(FEObject* object, bool sendMessages)
+void FEPackage::SetCurrentButton(FEObject* pNewButton, bool bSendMsgs)
 {
-    if (sendMessages)
+    if (bSendMsgs)
     {
         if (pCurrentButton)
         {
-            pEnginePtr->QueueMessage(0x55D1E635, 0, this, pCurrentButton, 0);
-            pEnginePtr->QueueMessage(0x55D1E635, pCurrentButton, this, reinterpret_cast<FEObject*>(-5), 0);
+            pEnginePtr->QueueMessage(FE_MSG_BUTTON_UNHIGHLIGHT, 0, this, pCurrentButton, 0);
+            pEnginePtr->QueueMessage(FE_MSG_BUTTON_UNHIGHLIGHT, pCurrentButton, this, reinterpret_cast<FEObject*>(-5), 0);
         }
-        if (object)
+        if (pNewButton)
         {
-            pEnginePtr->QueueMessage(0xABC08912, 0, this, object, 0);
-            pEnginePtr->QueueMessage(0xABC08912, object, this, reinterpret_cast<FEObject*>(-5), 0);
+            pEnginePtr->QueueMessage(FE_KEY_BUTTON_HIGHLIGHT_NATIVE, 0, this, pNewButton, 0);
+            pEnginePtr->QueueMessage(FE_KEY_BUTTON_HIGHLIGHT_NATIVE, pNewButton, this, reinterpret_cast<FEObject*>(-5), 0);
         }
     }
-    pCurrentButton = object;
+    pCurrentButton = pNewButton;
 }
 
-// PC 005B86E0 | PS2 ConnectListBoxResources__17ResourceConnectorP9FEListBox
-void ResourceConnector::ConnectListBoxResources(FEListBox* list)
+void ResourceConnector::ConnectListBoxResources(FEListBox* pList)
 {
-    list->SetCurrentColumn(0);
-    list->SetCurrentRow(0);
-    unsigned int columns = list->GetNumColumns();
-    unsigned int rows = list->GetNumRows();
+    pList->SetCurrentColumn(0);
+    pList->SetCurrentRow(0);
+    unsigned int columns = pList->GetNumColumns();
+    unsigned int rows = pList->GetNumRows();
     for (unsigned int row = 0; row < rows; ++row)
         for (unsigned int column = 0; column < columns; ++column)
         {
-            unsigned int index = list->GetCurrentCellData()->stResource.ResourceIndex;
-            if (index != 0xFFFFFFFF)
-                list->SetCellResource((*pReqList)[index].Handle, (*pReqList)[index].UserParam, index);
+            unsigned int index = pList->GetCurrentCellData()->stResource.ResourceIndex;
+            if (index != FE_RESPONSE_NOT_FOUND)
+                pList->SetCellResource((*pReqList)[index].Handle, (*pReqList)[index].UserParam, index);
             else
-                list->SetCellResource(0, 0, 0xFFFFFFFF);
-            list->IncrementCellByColumn();
+                pList->SetCellResource(0, 0, FE_RECORD_EMPTY_CELL_RESOURCE);
+            pList->IncrementCellByColumn();
         }
 }
 
-// PC 005BC670 | PS2 Callback__17ResourceConnectorP8FEObject
 bool ResourceConnector::Callback(FEObject* object)
 {
     switch (object->Type)
@@ -311,7 +308,7 @@ bool ResourceConnector::Callback(FEObject* object)
     case FE_Group:
         break;
     default:
-        if (object->ResourceIndex != 0xFFFF)
+        if (object->ResourceIndex != RESOURCE_INDEX_NOT_FOUND)
         {
             object->UserParam = (*pReqList)[object->ResourceIndex].UserParam;
             object->Handle = (*pReqList)[object->ResourceIndex].Handle;
@@ -321,7 +318,6 @@ bool ResourceConnector::Callback(FEObject* object)
     return true;
 }
 
-// PC 005B87E0 | PS2 ConnectObjectResources__9FEPackage
 void FEPackage::ConnectObjectResources()
 {
     ResourceConnector callback;
@@ -330,7 +326,6 @@ void FEPackage::ConnectObjectResources()
     ForAllObjects(callback);
 }
 
-// PC 005B1A90 | PS2 __18FEObjectMouseState
 FEObjectMouseState::FEObjectMouseState()
 {
     pObject = 0;
@@ -339,35 +334,30 @@ FEObjectMouseState::FEObjectMouseState()
     Flags = 0;
 }
 
-// PC 005B1AB0 | PS2 _$_18FEObjectMouseState
 FEObjectMouseState::~FEObjectMouseState()
 {}
 
-// PC 005B1AD0 | PS2 Callback__23MouseStateObjectCounterP8FEObject
 bool MouseStateObjectCounter::Callback(FEObject* object)
 {
-    if (object->Flags & 0x00020000)
+    if (object->Flags & FF_MOUSE_OBJECT)
         ++NumMouseObjects;
     return true;
 }
 
-// PC 005B88D0 | PS2 Callback__22MouseStateArrayBuilderP8FEObject
 bool MouseStateArrayBuilder::Callback(FEObject* object)
 {
-    if (object->Flags & 0x00020000)
+    if (object->Flags & FF_MOUSE_OBJECT)
         pPack->AddMouseObjectState(object);
     return true;
 }
 
-// PC 005B85F0 | PS2 Callback__28MouseStateArrayOffsetUpdaterP8FEObject
 bool MouseStateArrayOffsetUpdater::Callback(FEObject* object)
 {
-    if (object->Flags & 0x00020000)
+    if (object->Flags & FF_MOUSE_OBJECT)
         pPack->UpdateMouseObjectOffsets(object);
     return true;
 }
 
-// PC 005B88F0 | PS2 BuildMouseObjectStateList__9FEPackage
 void FEPackage::BuildMouseObjectStateList()
 {
     if (MouseObjectStates)
@@ -388,12 +378,11 @@ void FEPackage::BuildMouseObjectStateList()
     }
 }
 
-// PC 005B1B60 | PS2 OffsetCalculatron__FUiP8FEObjectR7FEPoint
 #pragma optimize("s", on)
 #pragma auto_inline(off)
-bool OffsetCalculatron(unsigned int hash, FEObject* object, FEPoint& offset)
+bool OffsetCalculatron(unsigned int mouseable, FEObject* object, FEPoint& offset)
 {
-    if (hash == object->NameHash)
+    if (mouseable == object->NameHash)
     {
         offset.h += object->GetObjData()->Pos.x;
         offset.v += object->GetObjData()->Pos.y;
@@ -401,13 +390,13 @@ bool OffsetCalculatron(unsigned int hash, FEObject* object, FEPoint& offset)
     }
     if (object->Type == FE_Group)
     {
-        FEGroup* group = static_cast<FEGroup*>(object);
-        if (group->FindChildRecursive(hash))
+        FEGroup* feGroup = static_cast<FEGroup*>(object);
+        if (feGroup->FindChildRecursive(mouseable))
         {
             offset.h += object->GetObjData()->Pos.x;
             offset.v += object->GetObjData()->Pos.y;
-            for (FEObject* child = group->GetFirstChild(); child; child = child->GetNext())
-                OffsetCalculatron(hash, child, offset);
+            for (FEObject* child = feGroup->GetFirstChild(); child; child = child->GetNext())
+                OffsetCalculatron(mouseable, child, offset);
             return true;
         }
     }
@@ -416,7 +405,6 @@ bool OffsetCalculatron(unsigned int hash, FEObject* object, FEPoint& offset)
 #pragma auto_inline(on)
 #pragma optimize("", on)
 
-// PC 005B1BE0 | PS2 AddMouseObjectState__9FEPackageP8FEObject
 void FEPackage::AddMouseObjectState(FEObject* object)
 {
     if (!object)
@@ -450,7 +438,6 @@ void FEPackage::AddMouseObjectState(FEObject* object)
     ++NumMouseObjects;
 }
 
-// PC 005B1CE0 | PS2 UpdateMouseObjectOffsets__9FEPackageP8FEObject
 void FEPackage::UpdateMouseObjectOffsets(FEObject* object)
 {
     if (!object)
@@ -482,23 +469,21 @@ void FEPackage::UpdateMouseObjectOffsets(FEObject* object)
     }
 }
 
-// PC 005B1670 | PS2 UpdateGroup__9FEPackageP7FEGroupi
-void FEPackage::UpdateGroup(FEGroup* group, int delta)
+void FEPackage::UpdateGroup(FEGroup* pGroup, int tDeltaTicks)
 {
-    for (FEObject* child = group->GetFirstChild(); child; child = child->GetNext())
+    for (FEObject* child = pGroup->GetFirstChild(); child; child = child->GetNext())
     {
-        UpdateObject(child, delta);
-        child->Flags |= group->Flags & 0x03C00000;
+        UpdateObject(child, tDeltaTicks);
+        child->Flags |= pGroup->Flags & FE_ALL_DIRTY_FLAGS;
     }
 }
 
-// PC 005C1B30 | PS2 Update__9FEPackageP7FEnginei
-void FEPackage::Update(FEngine* engine, int delta)
+void FEPackage::Update(FEngine* pEngine, int tDeltaTicks)
 {
-    pEnginePtr = engine;
-    iTickIncrement = delta;
-    for (FEObject* object = GetFirstObject(); object; object = object->GetNext())
-        UpdateObject(object, delta);
+    pEnginePtr = pEngine;
+    iTickIncrement = tDeltaTicks;
+    for (FEObject* feObject = GetFirstObject(); feObject; feObject = feObject->GetNext())
+        UpdateObject(feObject, tDeltaTicks);
     if (NumMouseObjects > 0)
     {
         NumMouseObjectsCounter = 0;
@@ -508,44 +493,43 @@ void FEPackage::Update(FEngine* engine, int delta)
     }
 }
 
-// PC 005BC530 | PS2 IssueScriptMessages__9FEPackageP7FEngineP8FEObjectP8FEScriptii
-void FEPackage::IssueScriptMessages(FEngine* engine, FEObject* object, FEScript* script, int from, int to)
+void FEPackage::IssueScriptMessages(FEngine* pEngine, FEObject* pObjPtr, FEScript* pScript, int tFrom, int tTo)
 {
-    int count = static_cast<int>(script->Events.GetCount());
-    FEEvent* events = &script->Events[0];
-    if (to < from)
+    int count = static_cast<int>(pScript->Events.GetCount());
+    FEEvent* events = &pScript->Events[0];
+    if (tTo < tFrom)
         return;
-    if (to == script->Length)
-        ++to;
+    if (tTo == pScript->Length)
+        ++tTo;
     int index = 0;
-    while (index < count && events[index].tTime < static_cast<unsigned int>(from))
+    while (index < count && events[index].tTime < static_cast<unsigned int>(tFrom))
         ++index;
-    while (index < count && events[index].tTime < static_cast<unsigned int>(to))
+    while (index < count && events[index].tTime < static_cast<unsigned int>(tTo))
     {
         FEEvent& event = events[index];
         switch (event.Target)
         {
         case 0:
-            if (event.EventID == 0x1B3909AA)
+            if (event.EventID == FE_MSG_FOCUS_DEFAULT_BUTTON)
                 SetCurrentButton(FindObjectByGUID(0), true);
             else
-                engine->QueueMessage(event.EventID, object, this, 0, 0);
+                pEngine->QueueMessage(event.EventID, pObjPtr, this, 0, 0);
             break;
-        case 0xFFFFFFFF:
-            engine->SendMessageToGame(event.EventID, object, this, 0);
+        case DIALOG_MESSAGE_NOTHING_NATIVE:
+            pEngine->SendMessageToGame(event.EventID, pObjPtr, this, 0);
             break;
-        case 0xFFFFFFFC:
-        case 0xFFFFFFFB:
-        case 0xFFFFFFFA:
-            engine->QueueMessage(event.EventID, object, this, reinterpret_cast<FEObject*>(event.Target), 0);
+        case FE_TARGET_CURRENT_AND_OBJECTS_NATIVE:
+        case FE_TARGET_AUDIO:
+        case FE_TARGET_INPUT:
+            pEngine->QueueMessage(event.EventID, pObjPtr, this, reinterpret_cast<FEObject*>(event.Target), 0);
             break;
         default:
         {
-            FEObject* target = FindObjectByGUID(event.Target);
-            if (event.EventID == 0x1B3909AA)
+            FEObject* feObject = FindObjectByGUID(event.Target);
+            if (event.EventID == FE_MSG_FOCUS_DEFAULT_BUTTON)
                 SetCurrentButton(FindObjectByGUID(event.Target), true);
-            else if (object)
-                engine->QueueMessage(event.EventID, object, this, target, 0);
+            else if (pObjPtr)
+                pEngine->QueueMessage(event.EventID, pObjPtr, this, feObject, 0);
             break;
         }
         }
@@ -553,28 +537,27 @@ void FEPackage::IssueScriptMessages(FEngine* engine, FEObject* object, FEScript*
     }
 }
 
-// PC 005BEC90 | PS2 UpdateObjectTracks__9FEPackageP8FEObjectP8FEScript
-void FEPackage::UpdateObjectTracks(FEObject* object, FEScript* script)
+void FEPackage::UpdateObjectTracks(FEObject* object, FEScript* pScript)
 {
-    int time = script->CurTime;
-    FEKeyTrack* track = script->pTracks;
+    int time = pScript->CurTime;
+    FEKeyTrack* track = pScript->pTracks;
     unsigned char* destination = object->pData;
     if (bExecuting)
     {
         if (track && track->LongOffset == 0)
         {
-            if (track->InterpAction & 0x80)
-                object->Flags &= uHoldDirtyFlags | 0xFF7FFFFF;
+            if (track->InterpAction & FE_TRACK_INTERPOLATION_DONE)
+                object->Flags &= uHoldDirtyFlags | FE_KEEP_EXCEPT_DIRTY_COLOR;
             else
-                object->Flags |= 0x00800000;
+                object->Flags |= FF_DIRTY_COLOR;
             FEKeyInterpFast(track, time, destination);
         }
         else
-            object->Flags &= uHoldDirtyFlags | 0xFF7FFFFF;
-        unsigned int mask = 0x80;
+            object->Flags &= uHoldDirtyFlags | FE_KEEP_EXCEPT_DIRTY_COLOR;
+        unsigned int mask = FE_TRACK_INTERPOLATION_DONE;
         if (object->GetObjData()->Col.a)
         {
-            unsigned char count = static_cast<unsigned char>(script->TrackCount);
+            unsigned char count = static_cast<unsigned char>(pScript->TrackCount);
             for (unsigned char index = 0; index < count; ++index, ++track)
             {
                 mask &= track->InterpAction;
@@ -582,9 +565,9 @@ void FEPackage::UpdateObjectTracks(FEObject* object, FEScript* script)
             }
         }
         if (mask)
-            object->Flags &= uHoldDirtyFlags | 0xFEFFFFFF;
+            object->Flags &= uHoldDirtyFlags | FE_KEEP_EXCEPT_DIRTY_TRANSFORM;
         else
-            object->Flags |= 0x01000000;
+            object->Flags |= FF_DIRTY_TRANSFORM;
     }
     else
     {
@@ -592,17 +575,16 @@ void FEPackage::UpdateObjectTracks(FEObject* object, FEScript* script)
             FEKeyInterp(track, time, destination);
         if (object->GetObjData()->Col.a)
         {
-            unsigned char count = static_cast<unsigned char>(script->TrackCount);
+            unsigned char count = static_cast<unsigned char>(pScript->TrackCount);
             for (unsigned char index = 0; index < count; ++index, ++track)
                 FEKeyInterp(track, time, destination + track->LongOffset * 4);
         }
     }
-    if (object->Flags & 0x01C00000)
-        object->Flags |= 0x02000000;
+    if (object->Flags & FE_DIRTY_INPUT_FLAGS)
+        object->Flags |= FF_DIRTY;
 }
 
-// PC 005C17E0 | PS2 UpdateObject__9FEPackageP8FEObjecti
-void FEPackage::UpdateObject(FEObject* object, int delta)
+void FEPackage::UpdateObject(FEObject* object, int tDeltaTicks)
 {
     if (eFrameCounterOLD == eFrameCounter)
         ++objCount;
@@ -611,10 +593,10 @@ void FEPackage::UpdateObject(FEObject* object, int delta)
         objCount = 0;
         eFrameCounterOLD = eFrameCounter;
     }
-    if (object->Flags & 0x01C00000)
-        object->Flags |= 0x02000000;
+    if (object->Flags & FE_DIRTY_INPUT_FLAGS)
+        object->Flags |= FF_DIRTY;
     else
-        object->Flags &= uHoldDirtyFlags | 0xFDFFFFFF;
+        object->Flags &= uHoldDirtyFlags | FE_KEEP_EXCEPT_DIRTY;
     FEScript* script = object->pCurrentScript;
     int previous = script->CurTime;
     int length = script->Length;
@@ -705,27 +687,27 @@ void FEPackage::UpdateObject(FEObject* object, int delta)
             break;
         }
     }
-    if (!(bExecuting && previous == script->CurTime && previous == script->Length + 1 && !(object->Flags & 0x00400000)))
+    if (!(bExecuting && previous == script->CurTime && previous == script->Length + 1 && !(object->Flags & FF_DIRTY_CODE_INT)))
         UpdateObjectTracks(object, script);
     switch (static_cast<int>(object->Type))
     {
     case FE_Group:
-        UpdateGroup(static_cast<FEGroup*>(object), delta);
+        UpdateGroup(static_cast<FEGroup*>(object), tDeltaTicks);
         break;
     case FE_List:
-        static_cast<FEListBox*>(object)->Update(static_cast<float>(delta));
+        static_cast<FEListBox*>(object)->Update(static_cast<float>(tDeltaTicks));
         break;
     case FE_CodeList:
-        static_cast<FECodeListBox*>(object)->Update(static_cast<float>(delta));
+        static_cast<FECodeListBox*>(object)->Update(static_cast<float>(tDeltaTicks));
         break;
     case FE_Movie:
         if (bExecuting)
-            static_cast<FEMovie*>(object)->Update(delta);
+            static_cast<FEMovie*>(object)->Update(tDeltaTicks);
         break;
     }
-    if (bExecuting == true && previous == script->CurTime && previous == script->Length + 1 && !(object->Flags & 0x00400000))
-        object->Flags &= uHoldDirtyFlags | 0xFE7FFFFF;
-    object->Flags &= uHoldDirtyFlags | 0xFFBFFFFF;
-    if (object->Flags & 0x01C00000)
-        object->Flags |= 0x02000000;
+    if (bExecuting == true && previous == script->CurTime && previous == script->Length + 1 && !(object->Flags & FF_DIRTY_CODE_INT))
+        object->Flags &= uHoldDirtyFlags | FE_KEEP_EXCEPT_DIRTY_TRANSFORM_AND_COLOR;
+    object->Flags &= uHoldDirtyFlags | FE_KEEP_EXCEPT_DIRTY_CODE;
+    if (object->Flags & FE_DIRTY_INPUT_FLAGS)
+        object->Flags |= FF_DIRTY;
 }

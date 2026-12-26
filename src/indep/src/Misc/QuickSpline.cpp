@@ -1,17 +1,14 @@
+#include "../Identifiers/Resources.hpp"
 #include "QuickSpline.hpp"
 #include <cstdlib>
 #include "../../bware/inc/bList.hpp"
 
-// Original globals012C5258/012C5264/012CE684. Native addresses9259D0,
-// 9257E0 and925B08; original symbol references are retained in the audit.
 bMatrix4 OverhauserBasisMatricies[3];
 int BasisMatrixInitDone=0;
 #pragma bss_seg(push, ".bss$786")
 bPList<QuickSpline> LoadedSplineList;
 #pragma bss_seg(pop)
 
-// PC006490E0. These are the constants actually written by the PC body,
-// before its three in-place transpose calls.
 void InitBasisMatricies()
 {
     if (BasisMatrixInitDone) return;
@@ -69,7 +66,6 @@ void InitBasisMatricies()
     BasisMatrixInitDone=1;
 }
 
-// Full original own procedure; PC inlined in LoaderQuickSpline0065D4D4.
 void QuickSpline::MemoryImageLoad(bVector4* control_point_buffer)
 {
     pControlPointBuffer=control_point_buffer;
@@ -81,7 +77,6 @@ void QuickSpline::MemoryImageLoad(bVector4* control_point_buffer)
     InitBasisMatricies();
 }
 
-// Every adjacent pair of control-point segments contributes to the result.
 bool QuickSpline::HasKink()
 {
     bool b_ret=false;
@@ -100,7 +95,7 @@ bool QuickSpline::HasKink()
         v1.x=static_cast<double>(pPoints[i].x)-pPoints[i-1].x;
         v1.y=static_cast<double>(pPoints[i].y)-pPoints[i-1].y;
         v1.z=static_cast<double>(pPoints[i].z)-pPoints[i-1].z;
-        // A full group reuses float components. The final dot and tail keep more precision.
+
         if (i<groupEnd) {
             const volatile float x0=static_cast<float>(v0.x);
             const volatile float z0=static_cast<float>(v0.z);
@@ -119,24 +114,22 @@ bool QuickSpline::HasKink()
     return b_ret;
 }
 
-// PC0065D4A0. The native loader does not perform PS2 endian swaps.
 int LoaderQuickSpline(bChunk* pChunk)
 {
-    if (pChunk->ID!=0x8003B000u) return 0;
-    for (bChunk* c=pChunk+1;
-         c<reinterpret_cast<bChunk*>(reinterpret_cast<char*>(pChunk+1)+pChunk->Size);
-         c=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(c+1)+c->Size)) {
+    if (pChunk->ID!=CHUNK_QUICK_SPLINE) return 0;
+    for (bChunk* chunk=pChunk+1;
+         chunk<reinterpret_cast<bChunk*>(reinterpret_cast<char*>(pChunk+1)+pChunk->Size);
+         chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size)) {
         QuickSpline* pSpline=reinterpret_cast<QuickSpline*>(
-            (reinterpret_cast<unsigned int>(c+2)+15u)&~15u);
+            (reinterpret_cast<unsigned int>(chunk+2)+15u)&~15u);
         pSpline->MemoryImageLoad(reinterpret_cast<bVector4*>(
-            (reinterpret_cast<unsigned int>(c+2)+(c+1)->Size+23u)&~15u));
+            (reinterpret_cast<unsigned int>(chunk+2)+(chunk+1)->Size+23u)&~15u));
         LoadedSplineList.AddTail(pSpline);
         pSpline->HasKink();
     }
     return 1;
 }
 
-// PC complete inline removal inside0065E550; original own UnloadSpline scope.
 void UnloadSpline(QuickSpline* pSplineToRemove)
 {
     unsigned int hash_to_remove=pSplineToRemove->GetHash();
@@ -149,17 +142,16 @@ void UnloadSpline(QuickSpline* pSplineToRemove)
     }
 }
 
-// PC0065E550; separately proven UnloaderTable slot16.
 int UnloaderQuickSpline(bChunk* pChunk)
 {
-    if (pChunk->ID == 0x8003B000u)
+    if (pChunk->ID == CHUNK_QUICK_SPLINE)
     {
-        for (bChunk* c=pChunk+1;
-             c<reinterpret_cast<bChunk*>(reinterpret_cast<char*>(pChunk+1)+pChunk->Size);
-             c=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(c+1)+c->Size))
+        for (bChunk* chunk=pChunk+1;
+             chunk<reinterpret_cast<bChunk*>(reinterpret_cast<char*>(pChunk+1)+pChunk->Size);
+             chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size))
         {
             QuickSpline* pSplineToRemove=reinterpret_cast<QuickSpline*>(
-                (reinterpret_cast<unsigned int>(c+2)+15u)&~15u);
+                (reinterpret_cast<unsigned int>(chunk+2)+15u)&~15u);
             unsigned int hash_to_remove=pSplineToRemove->GetHash();
             for (bPNode* pNode=LoadedSplineList.GetHead();pNode!=LoadedSplineList.EndOfList();
                  pNode=pNode->GetNext()) {
@@ -173,7 +165,6 @@ int UnloaderQuickSpline(bChunk* pChunk)
     }
     return 0;
 }
-
 
 void QuickSpline::SetNumControlPoints(int num_control_points)
 {
@@ -203,7 +194,6 @@ void QuickSpline::SetNumControlPoints(int num_control_points)
         MinParam = 0.0f;
     }
 }
-
 
 void QuickSpline::FixupEndpoints()
 {
@@ -248,7 +238,6 @@ void QuickSpline::FixupEndpoints()
     }
 }
 
-
 void QuickSpline::EvaluateSpline(bVector4* point,float t,int deriv,const bVector4* control_points)
 {
     const float pc_square=(t)*t;
@@ -257,7 +246,6 @@ void QuickSpline::EvaluateSpline(bVector4* point,float t,int deriv,const bVector
     bMulMatrix(&b_vector,pBasisMatricies+deriv,&t_vector);
     bMulMatrix(point,reinterpret_cast<const bMatrix4*>(control_points),&b_vector);
 }
-
 
 float QuickSpline::ClampParam(float param)
 {
@@ -269,7 +257,6 @@ float QuickSpline::ClampParam(float param)
     }
     return param;
 }
-
 
 void QuickSpline::GenerateExtrapolatedControlPoints(bVector4* extrapolated_control_points,int control_point_num)
 {
@@ -302,7 +289,6 @@ void QuickSpline::GenerateExtrapolatedControlPoints(bVector4* extrapolated_contr
     }
 }
 
-
 bVector4* QuickSpline::GetPoint(bVector4* point,float param,int deriv)
 {
     if(ControlPointsDirty){FixupEndpoints();ControlPointsDirty=0;}
@@ -321,7 +307,6 @@ bVector4* QuickSpline::GetPoint(bVector4* point,float param,int deriv)
     else EvaluateSpline(point,t,deriv,pControlPoints+floor_param-1);
     return point;
 }
-
 
 int QuickSpline::FindClosestControlPoint(const bVector3& point,int start_point_number)
 {
@@ -342,7 +327,6 @@ int QuickSpline::FindClosestControlPoint(const bVector3& point,int start_point_n
     return best_point_number;
 }
 
-
 int QuickSpline::FindClosestControlPoint(const bVector3& point)
 {
     int best_point_num=-1;float best_distance=0.0f;
@@ -355,7 +339,6 @@ int QuickSpline::FindClosestControlPoint(const bVector3& point)
     return best_point_num;
 }
 
-
 void QuickSpline::ZeroAllZValues()
 { for(int i=0;i<static_cast<int>(MaxControlPoints)+3;++i)pControlPointBuffer[i].z=0.0f; }
 
@@ -363,11 +346,9 @@ void QuickSpline::ZeroAllZValues()
 #include <cmath>
 #include <cstring>
 
-// Original globals012CC0D4/012CC0E0; native009257E4/E8 zero-fill.
 int nQuickSplineDistanceWorstCaseIterations=0;
 float fQuickSplineDistanceWorstCaseError=0.0f;
 
-// PC00657D90..00657DDE.
 void QuickSpline::Init(QuickSplineEndPointType endpoint_type,QuickSplineBasisType basis_type)
 {
     EndPointType=endpoint_type;
@@ -385,7 +366,6 @@ void QuickSpline::Init(QuickSplineEndPointType endpoint_type,QuickSplineBasisTyp
     InitBasisMatricies();
 }
 
-// PC0065D3B0..0065D424. The count is truncated to unsigned short before allocation.
 QuickSpline::QuickSpline(QuickSplineEndPointType endpoint_type,QuickSplineBasisType basis_type,int max_control_points)
 {
     MaxControlPoints=static_cast<unsigned short>(max_control_points);
@@ -408,7 +388,6 @@ QuickSpline::QuickSpline(QuickSplineEndPointType endpoint_type,QuickSplineBasisT
     InitBasisMatricies();
 }
 
-// PC0065D430..0065D498. The supplied buffer includes3endpoint entries.
 QuickSpline::QuickSpline(QuickSplineEndPointType endpoint_type,QuickSplineBasisType basis_type,bVector4* control_point_buffer,int num_buffer_entries)
 {
     MaxControlPoints=static_cast<unsigned short>(static_cast<unsigned int>(num_buffer_entries)-3u);
@@ -430,14 +409,12 @@ QuickSpline::QuickSpline(QuickSplineEndPointType endpoint_type,QuickSplineBasisT
     InitBasisMatricies();
 }
 
-// PC00657D70..00657D82; actual array allocator/deallocator boundaries are SDK0.
 QuickSpline::~QuickSpline()
 {
     if (BufferWasAllocated)
         std::free(pControlPointBuffer);
 }
 
-// PC00657D30..00657D53. The fourth spline component is its calibrated distance.
 float QuickSpline::PcGetDistanceAtParameter(float param)
 {
     __declspec(align(16)) bVector4 point;
@@ -445,7 +422,6 @@ float QuickSpline::PcGetDistanceAtParameter(float param)
     return point.w;
 }
 
-// PC00657E00..00658046; native early-return behavior is intentionally retained.
 float QuickSpline::FindClosestParam(const bVector3& point,float initial_param,float error_tolerance,int use_euans_hack )
 {
     if(ControlPointsDirty) { FixupEndpoints();ControlPointsDirty=0; }
@@ -454,7 +430,7 @@ float QuickSpline::FindClosestParam(const bVector3& point,float initial_param,fl
     float max_param_adjust=1.0f;
     float last_param_adjust=0.0f;
     float last_distance=0.0f;
-    float distance=0.0f; // No displacement has been calculated at the initial tangent.
+    float distance=0.0f;
     int max_tries=998;
     do
     {
@@ -500,7 +476,6 @@ float QuickSpline::FindClosestParam(const bVector3& point,float initial_param,fl
     return param;
 }
 
-// PC00658050..0065813F. GetPoint and both vector calls are actual native callees.
 float QuickSpline::FindClosestLateralOffset(const bVector3& point,float initial_param,float* closest_param,float error_tolerance,int use_euans_hack)
 {
     const float closest_param_local=FindClosestParam(point,initial_param,error_tolerance,use_euans_hack);
@@ -518,7 +493,6 @@ float QuickSpline::FindClosestLateralOffset(const bVector3& point,float initial_
     return static_cast<float>(closest_offset_local);
 }
 
-// PC00658140..006582F6. Both comparison ordering and the native lower-bound return are retained.
 float QuickSpline::GetParam(float f_distance)
 {
     float f_param_lo=MinParam,f_param_hi=MaxParam;
@@ -530,7 +504,7 @@ float QuickSpline::GetParam(float f_distance)
         f_param_hi=static_cast<float>(static_cast<int>(NumControlPoints)*2);
     }
     if(f_param_lo>=f_param_hi) return f_param_lo;
-    __declspec(align(16)) bVector4 pc_lo,pc_hi,temp;
+    __declspec(align(16)) bVector4 pc_lo,pc_hi,samplePoint;
     GetPoint(&pc_lo,f_param_lo,0);
     GetPoint(&pc_hi,f_param_hi,0);
     float f_distance_lo=pc_lo.w,f_distance_hi=pc_hi.w;
@@ -543,8 +517,8 @@ float QuickSpline::GetParam(float f_distance)
         const float f_blend=((f_distance)-f_distance_lo)/
             ((f_distance_hi)-f_distance_lo);
         const float f_param_new=static_cast<float>((1.0f-f_blend)*f_param_lo+f_blend*f_param_hi);
-        GetPoint(&temp,f_param_new,0);
-        const float f_distance_new=temp.w;
+        GetPoint(&samplePoint,f_param_new,0);
+        const float f_distance_new=samplePoint.w;
         f_error=std::fabs((f_distance)-f_distance_new);
         ++n_iterations;
         if(f_error<=(0.001f)) break;
@@ -560,7 +534,6 @@ float QuickSpline::GetParam(float f_distance)
     return f_param_lo;
 }
 
-// PC00658300..0065847F. Each control point W receives the running arc length before its segment.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void QuickSpline::CalibrateLength(int num_steps)
@@ -579,15 +552,15 @@ void QuickSpline::CalibrateLength(int num_steps)
             ? static_cast<float>(static_cast<int>(NumControlPoints)-1) : MaxParam;
         if(param<max_param)
         {
-            __declspec(align(16)) bVector4 temp;
-            GetPoint(&temp,param,0);
-            bVector3 prev_point(temp.x, temp.y, temp.z, 0.0f);
+            __declspec(align(16)) bVector4 samplePoint;
+            GetPoint(&samplePoint,param,0);
+            bVector3 prev_point(samplePoint.x, samplePoint.y, samplePoint.z, 0.0f);
             for(int step_num=1;step_num<=num_steps;++step_num)
             {
                 const float pc_sample_param=static_cast<float>((step_num)/
                     static_cast<float>(num_steps)+param);
-                GetPoint(&temp,pc_sample_param,0);
-                bVector3 point(temp.x, temp.y, temp.z, 0.0f);
+                GetPoint(&samplePoint,pc_sample_param,0);
+                bVector3 point(samplePoint.x, samplePoint.y, samplePoint.z, 0.0f);
                 length=static_cast<float>((PcDistanceVector3(&point,&prev_point))+length);
                 prev_point=point;
             }
@@ -600,7 +573,6 @@ void QuickSpline::CalibrateLength(int num_steps)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC006586B0..006588A6, including both allocation/free pairs and all4passes.
 void QuickSpline::MakeControlPointsEquiDistant()
 {
     const int pc_table_count=EndPointType==QUICKSPLINE_LINE ? NumControlPoints : NumControlPoints+1;
@@ -631,7 +603,6 @@ void QuickSpline::MakeControlPointsEquiDistant()
     delete[] pc_new_points;
 }
 
-// PC006588B0..006588D6; original loaded-spline list and hash field.
 QuickSpline* GetSpline(unsigned int hash)
 {
     for(bPNode* node=LoadedSplineList.GetHead();node!=LoadedSplineList.EndOfList();node=node->GetNext())
@@ -644,7 +615,6 @@ QuickSpline* GetSpline(unsigned int hash)
 
 #include "Replay.hpp"
 
-// PC00657DE0..00657DF9. Release PC performs no MoveData operations here.
 void QuickSpline::DoSnapshot(ReplaySnapshot* snapshot,int num_fields )
 {
     const int restoring=snapshot->IsRestoringSnapshot();

@@ -1,10 +1,10 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "WeatherMan.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 #include "../camera/Camera.hpp"
 #include <cmath>
 
-// Original globals. PC RegionLists=009AA380, RegionCount=009A3A88,
-// cPos=009A3B40, BaseFog* and BaseWeather* at00903190..009031AC.
 #pragma bss_seg(push, ".bss$865")
 bTList<GenericRegion> RegionLists[NUM_REGION_TYPES];
 #pragma bss_seg(pop)
@@ -21,10 +21,9 @@ int BaseWeatherFogColourR=75;
 int BaseWeatherFogColourG=105;
 int BaseWeatherFogColourB=110;
 
-// PC 0072CAB0..0072CB3E. PC data is native endian.
 int LoaderWeatherMan(bChunk* bchunk)
 {
-    if (bchunk->GetID()!=0x34250) return 0;
+    if (bchunk->GetID()!=WORLD_CHUNK_WEATHER_INFO) return 0;
     WeatherRegionPack* region_pack=reinterpret_cast<WeatherRegionPack*>(bchunk->GetAlignedData(16));
     if (region_pack->Version==2)
     {
@@ -35,10 +34,9 @@ int LoaderWeatherMan(bChunk* bchunk)
     return 1;
 }
 
-// PC 0072CB40..0072CB89.
 int UnloaderWeatherMan(bChunk* bchunk)
 {
-    if (bchunk->GetID()!=0x34250) return 0;
+    if (bchunk->GetID()!=WORLD_CHUNK_WEATHER_INFO) return 0;
     WeatherRegionPack* region_pack=reinterpret_cast<WeatherRegionPack*>(bchunk->GetAlignedData(16));
     if (region_pack->Version==2)
     {
@@ -49,7 +47,6 @@ int UnloaderWeatherMan(bChunk* bchunk)
     return 1;
 }
 
-// PC 00729E40..00729E8C.
 void AddRegion(GenericRegion* region)
 {
     RegionType type=region->GetType();
@@ -65,33 +62,30 @@ void AddRegion(GenericRegion* region)
     }
 }
 
-// PC 00729EA0..00729EAF. Removal does not decrement RegionCount.
 void RemoveRegion(GenericRegion* region)
 {
     region->Remove();
 }
 
-// PC 007250F0..00725150.
 void ChangeRegion(GenericRegion* region,bVector3* position,float intensity,unsigned int colour,
-                  float radius,float far_falloff_start,float fog_falloff,float fog_falloff_x,
-                  float fog_falloff_y,float fog_start,float modifier)
+                  float radius,float falloffstart,float fog_falloff,float fog_falloff_x,
+                  float fog_falloff_y,float fogstart,float modifier)
 {
     if (!region) return;
     region->FogColour=colour;
     region->Intensity=intensity;
     region->Radius=radius;
-    region->FarFalloffStart=far_falloff_start;
+    region->FarFalloffStart=falloffstart;
     region->PositionX=position->x;
     region->PositionY=position->y;
     region->PositionZ=position->z;
     region->FogFalloff=fog_falloff;
     region->FogFalloffX=fog_falloff_x;
     region->FogFalloffY=fog_falloff_y;
-    region->FogStart=fog_start;
+    region->FogStart=fogstart;
     region->modifier=modifier;
 }
 
-// PC 00729EB0..00729F30. Full 3D test; strict radius boundary.
 GenericRegion* GenericRegionQuery(bVector3* position,RegionType Rtype)
 {
     bTList<GenericRegion>& region_list=RegionLists[Rtype];
@@ -106,7 +100,6 @@ GenericRegion* GenericRegionQuery(bVector3* position,RegionType Rtype)
     return 0;
 }
 
-// PC 00725150..007251A0.
 unsigned int InRegion(bVector3* position,GenericRegion* region)
 {
     float dx=std::fabs(position->x-region->PositionX);
@@ -115,7 +108,6 @@ unsigned int InRegion(bVector3* position,GenericRegion* region)
     return (dz*dz+dy*dy)+dx*dx<region->Radius*region->Radius;
 }
 
-// PC 00729F30..00729FDB.
 #pragma optimize("y", off)
 #pragma inline_depth(0)
 int DepthRegion(GenericRegion* before,GenericRegion* after)
@@ -133,7 +125,6 @@ int DepthRegion(GenericRegion* before,GenericRegion* after)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 0072A170..0072A4FA. InFE is unused in this PC build.
 int RegionQuery::CalculateRegionInfo(eView* view,RegionType regionKind,int InFE )
 {
     static unsigned int oldDistFogColour=999;
@@ -152,8 +143,8 @@ int RegionQuery::CalculateRegionInfo(eView* view,RegionType regionKind,int InFE 
         DistFogPower=BaseWeatherFog;
         unsigned int fog_colour=((static_cast<unsigned int>(BaseWeatherFogColourB)<<16)
             |(static_cast<unsigned int>(BaseWeatherFogColourG)<<8)
-            |static_cast<unsigned int>(BaseWeatherFogColourR))&0x00ffffffu;
-        unsigned int retcol=fog_colour|0x80000000u;
+            |static_cast<unsigned int>(BaseWeatherFogColourR))&PACKED_RGB_MASK;
+        unsigned int retcol=fog_colour|DIST_FOG_PACKED_ALPHA;
         DistFogStart=BaseWeatherFogStart;
         DistFogColour=retcol;
         if (oldDistFogColour==retcol && oldDistFogPower==DistFogPower && oldDistFogStart==DistFogStart)
@@ -220,7 +211,7 @@ int RegionQuery::CalculateRegionInfo(eView* view,RegionType regionKind,int InFE 
             colr_b+=static_cast<unsigned int>(((currentRegion->FogColour>>16)&0xffu)*currentRegion->effect);
         }
     }
-    unsigned int retcol=(colr_b<<16)|(colr_g<<8)|colr_r|0x80000000u;
+    unsigned int retcol=(colr_b<<16)|(colr_g<<8)|colr_r|DIST_FOG_PACKED_ALPHA;
     DistFogColour=retcol;
     if (oldDistFogColour==retcol && oldDistFogPower==DistFogPower && oldDistFogStart==DistFogStart)
         return 0;

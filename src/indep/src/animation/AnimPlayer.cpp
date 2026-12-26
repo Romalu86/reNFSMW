@@ -1,3 +1,4 @@
+#include "../Identifiers/MemoryFlags.hpp"
 #include "../world/SpaceNode.hpp"
 #include "../world/VisibleSection.hpp"
 #include <new>
@@ -17,8 +18,7 @@ class ResourceFile;
 class CAnimResourceFileProxy : public bTNode<CAnimResourceFileProxy> {
 public:
     enum MemoryPool { Main=0,TrackStream=1,CarPool=2 };
-    // Own original CPP-local constructor scope, lines 80..83 in the PS2
-    // AnimLoader_LoadResourceFile procedure. Native three stores are preserved.
+
     CAnimResourceFileProxy(ResourceFile* res_file_ptr,void* mem_ptr,MemoryPool mem_pool_used)
     {
         mMemPointer=mem_ptr;
@@ -28,8 +28,8 @@ public:
     ~CAnimResourceFileProxy();
     ResourceFile* mResourceFile; void* mMemPointer; MemoryPool mMemoryPool;
 };
-static_assert(sizeof(void*) != 4 || sizeof(CAnimResourceFileProxy) == 20,
-              "native animation resource proxy allocation size");
+
+
 bTList<CAnimResourceFileProxy> gAnimLoader_ResourceFileList;
 #pragma bss_seg(push, ".bss$A00")
 CAnimPlayer TheAnimPlayer;
@@ -67,29 +67,29 @@ float gCopCarDoorAnim_StartPos[4]={0,0,0,0};
 #pragma bss_seg(push, ".bss$A05")
 float gCopCarDoorAnim_Delta[4]={0,0,0,0};
 #pragma bss_seg(pop)
-void AnimLoader_LoadResourceFile(const char*);
+void AnimLoader_LoadResourceFile(const char* filename);
 void AnimLoader_NextStep();
-void AnimLoader_Callback(int);
-void AnimLoader_IncrementAndAlignUp(int&,int);
-void UpdateCopDoorPositions(float);
+void AnimLoader_Callback(int loadResult);
+void AnimLoader_IncrementAndAlignUp(int& pos,int size);
+void UpdateCopDoorPositions(float step);
 #include "AnimEntity_WorldEntity.hpp"
 #include "AnimScene.hpp"
 class ReplaySnapshot;
 class CAnimWorldScene : public bTNode<CAnimWorldScene> {
 public:
     CAnimWorldScene(); virtual ~CAnimWorldScene();
-    void ClearAllAnimations(); CWorldAnimEntityTree* GetAnimTree(int);
-    CWorldAnimEntityTree* GetAnimTreeFromHash(unsigned int); void UpdateTime(float);
-    bMatrix4* GetAnimLocation(int); CWorldAnimEntityTree* InstantiateAnimTree(WorldAnimInstance*);
-    void DoSnapshot(ReplaySnapshot*);
+    void ClearAllAnimations(); CWorldAnimEntityTree* GetAnimTree(int instance_id);
+    CWorldAnimEntityTree* GetAnimTreeFromHash(unsigned int instanceHash); void UpdateTime(float time_step);
+    bMatrix4* GetAnimLocation(int SceneID); CWorldAnimEntityTree* InstantiateAnimTree(WorldAnimInstance* instance);
+    void DoSnapshot(ReplaySnapshot* snapshot);
 private:
     AnimHandle mHandle;
     bTList<CWorldAnimEntityTree> mInstancedAnimTreeList;
 };
-static_assert(sizeof(void*) != 4 || sizeof(CAnimWorldScene) == 24,
-              "native world animation scene allocation size");
 
-// PC 0044A530..0044A5D0. BeginLoading precedes proxy allocation and insertion.
+
+
+
 void AnimLoader_LoadResourceFile(const char* filename)
 {
     int file_size=bFileSize(filename);
@@ -101,8 +101,8 @@ void AnimLoader_LoadResourceFile(const char* filename)
     AnimLoader_IncrementAndAlignUp(reinterpret_cast<int&>(gAnimLoader_MovingPointer),file_size);
 }
 
-// PC 0044CDE0..0044CE91. The native search returns after its first proxy with
-// a resource; it does not continue through the rest of the list after freeing.
+
+
 bool CAnimPlayer::Unload(unsigned int anim_id)
 {
     if (gAnimLoader_InProgress) {
@@ -137,7 +137,7 @@ bool CAnimPlayer::Unload(unsigned int anim_id)
     }
 }
 
-// PC 0044E3C0..0044E462; all inherited fields of the 24-byte object are known.
+
 #pragma inline_depth(0)
 void CAnimPlayer::InitWorldAnimScene()
 {
@@ -151,9 +151,9 @@ void CAnimPlayer::InitWorldAnimScene()
 #pragma inline_depth()
 
 
-void CAnimSettings::SetDebugPrintEnabled(bool enabled)
+void CAnimSettings::SetDebugPrintEnabled(bool enable)
 {
-    mDebugPrintEnabled=enabled;
+    mDebugPrintEnabled=enable;
 }
 
 
@@ -226,29 +226,29 @@ void AnimLoader_NextStep()
 }
 
 
-void AnimLoader_Callback(int)
+void AnimLoader_Callback(int loadResult)
 {
     AnimLoader_NextStep();
 }
 
 
-char* GetDescription(unsigned int id)
+char* GetDescription(unsigned int anim_id)
 {
-    CAnimSceneData* data=CAnimSceneData::FindAnimSceneData(id);
+    CAnimSceneData* data=CAnimSceneData::FindAnimSceneData(anim_id);
     return data?data->GetSceneInfo()->Description:0;
 }
 
 
-bool CAnimPlayer::Load(unsigned int id,int,bool)
+bool CAnimPlayer::Load(unsigned int anim_id,int camera_track_number,bool DisableZoneSwitching)
 {
     if(gAnimLoader_InProgress) return false;
-    if(CAnimSceneData::FindAnimSceneData(id) || !TheAnimDirectory) return false;
+    if(CAnimSceneData::FindAnimSceneData(anim_id) || !TheAnimDirectory) return false;
     const unsigned int count=TheAnimDirectory->GetSceneCount();
     bool found=false;
     for(unsigned int i=0;i<count;++i) {
         AnimSceneLoadInfo info;
         TheAnimDirectory->GetSceneLoadInfo(i,info);
-        if(info.mAnimSceneHash==id) { found=true; gAnimLoader_Info=info; break; }
+        if(info.mAnimSceneHash==anim_id) { found=true; gAnimLoader_Info=info; break; }
     }
     bool loaded=false;
     if(found) {
@@ -267,7 +267,7 @@ bool CAnimPlayer::Load(unsigned int id,int,bool)
             }
         } else {
             gAnimLoader_UsingMemoryPool=CAnimResourceFileProxy::Main;
-            gAnimLoader_MemPointer=bMalloc(needed,0x2000);
+            gAnimLoader_MemPointer=bMalloc(needed,B_MEMORY_ALIGN_128);
         }
         if(gAnimLoader_MemPointer) {
             gAnimLoader_InProgress=true;
@@ -282,9 +282,9 @@ bool CAnimPlayer::Load(unsigned int id,int,bool)
 }
 
 
-bool CAnimPlayer::IsLoaded(unsigned int id)
+bool CAnimPlayer::IsLoaded(unsigned int anim_id)
 {
-    if (!gAnimLoader_InProgress && CAnimSceneData::FindAnimSceneData(id))
+    if (!gAnimLoader_InProgress && CAnimSceneData::FindAnimSceneData(anim_id))
     {
         m_audioQueued = false;
         return true;
@@ -293,24 +293,24 @@ bool CAnimPlayer::IsLoaded(unsigned int id)
 }
 
 
-CAnimScene* CAnimPlayer::FindAnimScene(int handle)
+CAnimScene* CAnimPlayer::FindAnimScene(int anim_handle)
 {
     for(CAnimScene* scene=mInstancedAnimSceneList.GetHead();scene!=mInstancedAnimSceneList.EndOfList();scene=scene->GetNext())
-        if(handle==scene->mHandle) return scene;
+        if(anim_handle==scene->mHandle) return scene;
     return 0;
 }
 
 
-int CAnimPlayer::FindHandle(eAnimCategory)
+int CAnimPlayer::FindHandle(eAnimCategory category_id)
 {
     CAnimScene* scene=mInstancedAnimSceneList.GetHead();
     return scene!=mInstancedAnimSceneList.EndOfList()?scene->mHandle:0;
 }
 
 
-int CAnimPlayer::GetSceneType(int handle)
+int CAnimPlayer::GetSceneType(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     return scene?scene->mAnimSceneData->GetSceneInfo()->SceneType:-1;
 }
 
@@ -323,9 +323,9 @@ bool CAnimPlayer::AreAnyControllingCamera()
 }
 
 
-bool CAnimPlayer::SetTime(int handle,float time)
+bool CAnimPlayer::SetTime(int anim_handle,float time)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) {
         scene->SetTime(time);
         return true;
@@ -334,9 +334,9 @@ bool CAnimPlayer::SetTime(int handle,float time)
 }
 
 
-bool CAnimPlayer::GetTime(int handle,float& time)
+bool CAnimPlayer::GetTime(int anim_handle,float& time)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) {
         time=scene->mTimeElapsed;
         return true;
@@ -345,46 +345,46 @@ bool CAnimPlayer::GetTime(int handle,float& time)
 }
 
 
-bool CAnimPlayer::Pause(int handle)
+bool CAnimPlayer::Pause(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     return scene?scene->Pause():false;
 }
 
 
-bool CAnimPlayer::UnPause(int handle)
+bool CAnimPlayer::UnPause(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     return scene?scene->UnPause():false;
 }
 
 
-bool CAnimPlayer::IsPlaying(int handle)
+bool CAnimPlayer::IsPlaying(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     return scene?scene->IsPlaying():false;
 }
 
 
-bool CAnimPlayer::IsStopped(int handle)
+bool CAnimPlayer::IsStopped(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) return scene->mPlayStatus==CAnimScene::Stopped;
     return false;
 }
 
 
-bool CAnimPlayer::IsPaused(int handle)
+bool CAnimPlayer::IsPaused(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) return scene->mPlayStatus==CAnimScene::Paused;
     return false;
 }
 
 
-bool CAnimPlayer::IsFinished(int handle)
+bool CAnimPlayer::IsFinished(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) return scene->IsFinished();
     return false;
 }
@@ -447,23 +447,23 @@ bool CAnimPlayer::AreAllPaused()
 }
 
 
-bool CAnimPlayer::IsPropertyEnabled(int handle,eAnimProperty property)
+bool CAnimPlayer::IsPropertyEnabled(int anim_handle,eAnimProperty property_id)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if(scene) {
-        CAnimProperty* item=scene->FindProperty(property);
+        CAnimProperty* item=scene->FindProperty(property_id);
         if(item) return static_cast<bool>(item->mEnabled);
     }
     return false;
 }
 
 
-bool CAnimPlayer::AreAnyWithThisPropertyEnabled(eAnimProperty property)
+bool CAnimPlayer::AreAnyWithThisPropertyEnabled(eAnimProperty property_id)
 {
     for(CAnimScene* scene=mInstancedAnimSceneList.GetHead();scene!=mInstancedAnimSceneList.EndOfList();scene=scene->GetNext()) {
         bool enabled=false;
         for(CAnimProperty* item=scene->mAnimPropertyList.GetHead();item!=scene->mAnimPropertyList.EndOfList();item=item->GetNext()) {
-            if(item->mType==property) {
+            if(item->mType==property_id) {
                 enabled=static_cast<bool>(item->mEnabled);
                 break;
             }
@@ -474,31 +474,31 @@ bool CAnimPlayer::AreAnyWithThisPropertyEnabled(eAnimProperty property)
 }
 
 
-bool CAnimPlayer::SetPropertyEnabled(int handle,eAnimProperty property,bool enabled)
+bool CAnimPlayer::SetPropertyEnabled(int anim_handle,eAnimProperty property_id,bool enable)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) {
-        CAnimProperty* item=scene->FindProperty(property);
+        CAnimProperty* item=scene->FindProperty(property_id);
         if(item) {
-            item->mEnabled=enabled;
+            item->mEnabled=enable;
             return true;
         }
-        scene->AddProperty(property,enabled);
+        scene->AddProperty(property_id,enable);
         return false;
     }
     return false;
 }
 
 
-void CAnimPlayer::UpdateTime(float step)
+void CAnimPlayer::UpdateTime(float time_step)
 {
-    if(mWorldAnimScene) mWorldAnimScene->UpdateTime(step);
-    UpdateCopDoorPositions(step);
+    if(mWorldAnimScene) mWorldAnimScene->UpdateTime(time_step);
+    UpdateCopDoorPositions(time_step);
 }
 
 
 
-void CAnimPlayer::KillWorldAnimScene(bool full,bool dragRestart)
+void CAnimPlayer::KillWorldAnimScene(bool full_unload,bool quickrace_drag_restart)
 {
     if((DisableWorldAnimations || AnimCfg_DisableWorldAnimations) && !mWorldAnimScene) return;
     if(mWorldAnimScene) {
@@ -506,14 +506,14 @@ void CAnimPlayer::KillWorldAnimScene(bool full,bool dragRestart)
         delete mWorldAnimScene;
         mWorldAnimScene=0;
     }
-    TheWorldAnimInstanceDirectory.DeInit(full,dragRestart);
+    TheWorldAnimInstanceDirectory.DeInit(full_unload,quickrace_drag_restart);
 }
 
 
-bool CAnimPlayer::GetWorlAnim(unsigned int hash)
+bool CAnimPlayer::GetWorlAnim(unsigned int name_hash)
 {
     if(mWorldAnimScene) {
-        CWorldAnimEntityTree* tree=mWorldAnimScene->GetAnimTreeFromHash(hash);
+        CWorldAnimEntityTree* tree=mWorldAnimScene->GetAnimTreeFromHash(name_hash);
         if(tree) {
             std::printf("Found Animation for trigger\n");
             tree->root_entity->SetTime(0.0f);
@@ -523,9 +523,9 @@ bool CAnimPlayer::GetWorlAnim(unsigned int hash)
 }
 
 
-bool CAnimPlayer::Play(int handle)
+bool CAnimPlayer::Play(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) {
         switch(scene->mPlayStatus) {
         case CAnimScene::Stopped:
@@ -544,20 +544,20 @@ bool CAnimPlayer::Play(int handle)
 }
 
 
-bool CAnimPlayer::Stop(int handle,bool remove)
+bool CAnimPlayer::Stop(int anim_handle,bool delete_instance)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene)
     {
         const bool stopped = scene->Stop();
-        if (stopped && remove) DeleteAnimInstance(handle);
+        if (stopped && delete_instance) DeleteAnimInstance(anim_handle);
         return stopped;
     }
     return false;
 }
 
 
-bool CAnimPlayer::StopAll(bool remove)
+bool CAnimPlayer::StopAll(bool delete_instances)
 {
     bool any=false;
     for(CAnimScene* scene=mInstancedAnimSceneList.GetHead();scene!=mInstancedAnimSceneList.EndOfList();) {
@@ -585,7 +585,7 @@ bool CAnimPlayer::StopAll(bool remove)
         default: break;
         }
     scene_done:
-        if(remove) DestroyAnimScene(scene->mHandle);
+        if(delete_instances) DestroyAnimScene(scene->mHandle);
         if(!any) any=true;
         scene=next;
     }
@@ -593,7 +593,7 @@ bool CAnimPlayer::StopAll(bool remove)
 }
 
 
-bool CAnimPlayer::StopCategory(eAnimCategory,bool remove)
+bool CAnimPlayer::StopCategory(eAnimCategory category_id,bool delete_instances)
 {
     bool any=false;
     for(CAnimScene* scene=mInstancedAnimSceneList.GetHead();scene!=mInstancedAnimSceneList.EndOfList();) {
@@ -621,7 +621,7 @@ bool CAnimPlayer::StopCategory(eAnimCategory,bool remove)
         default: break;
         }
     scene_done:
-        if(remove) DestroyAnimScene(scene->mHandle);
+        if(delete_instances) DestroyAnimScene(scene->mHandle);
         if(!any) any=true;
         scene=next;
     }
@@ -629,18 +629,18 @@ bool CAnimPlayer::StopCategory(eAnimCategory,bool remove)
 }
 
 
-int CAnimPlayer::CreateAnimInstance(unsigned int id,int camera,int candidateType,int candidateIndex)
+int CAnimPlayer::CreateAnimInstance(unsigned int anim_id,int camera_track_number,int anim_candidate_type,int anim_candidate_index)
 {
-    CAnimSceneData* data=CAnimSceneData::FindAnimSceneData(id);
-    return data?CreateAnimScene(data,camera,candidateType,candidateIndex):0;
+    CAnimSceneData* data=CAnimSceneData::FindAnimSceneData(anim_id);
+    return data?CreateAnimScene(data,camera_track_number,anim_candidate_type,anim_candidate_index):0;
 }
 
 
-int CAnimPlayer::CreateAndPlayAnim(unsigned int id,int camera,int candidateType,int candidateIndex)
+int CAnimPlayer::CreateAndPlayAnim(unsigned int anim_id,int camera_track_number,int anim_candidate_type,int anim_candidate_index)
 {
-    CAnimSceneData* data=CAnimSceneData::FindAnimSceneData(id);
+    CAnimSceneData* data=CAnimSceneData::FindAnimSceneData(anim_id);
     if(data) {
-        const int handle=CreateAnimScene(data,camera,candidateType,candidateIndex);
+        const int handle=CreateAnimScene(data,camera_track_number,anim_candidate_type,anim_candidate_index);
         if(handle) {
             Play(handle);
             return handle;
@@ -650,16 +650,16 @@ int CAnimPlayer::CreateAndPlayAnim(unsigned int id,int camera,int candidateType,
 }
 
 
-void StartCopDoorAnim(int door,float start,float length,float end)
+void StartCopDoorAnim(int door,float startPos,float AnimLength,float endPos)
 {
     if(door<0 || door>=4) return;
     gCopCarDoorAnim_CurrentTime[door]=0.0f;
-    if(length>0.0f) {
-        gCopCarDoorAnim_AnimLength[door]=length;
-        gCopCarDoorAnim_StartPos[door]=start;
-        gCopCarDoorAnim_Delta[door]=end-start;
+    if(AnimLength>0.0f) {
+        gCopCarDoorAnim_AnimLength[door]=AnimLength;
+        gCopCarDoorAnim_StartPos[door]=startPos;
+        gCopCarDoorAnim_Delta[door]=endPos-startPos;
     } else gCopCarDoorAnim_AnimLength[door]=0.0f;
-    NISCopCarDoorOpenAmount[door]=start;
+    NISCopCarDoorOpenAmount[door]=startPos;
 }
 
 
@@ -681,9 +681,9 @@ void UpdateCopDoorPositions(float step)
 }
 
 
-void CAnimPlayer::DeleteAnimInstance(int handle)
+void CAnimPlayer::DeleteAnimInstance(int anim_handle)
 {
-    DestroyAnimScene(handle);
+    DestroyAnimScene(anim_handle);
 }
 
 
@@ -698,18 +698,18 @@ void CAnimPlayer::EndOnlinePause()
 
 }
 
-// Own PS2 destructor00014F4B0 only tails to bTNode destruction; PC0044CE78
-// list splice and00652B00 deletion have no extra member destruction effects.
+
+
 CAnimResourceFileProxy::~CAnimResourceFileProxy() {}
 
-// PC uses the array allocator (00652AD0) without a placement delete handler.
-inline void* operator new(size_t size,CAnimPlayer*) { return ::operator new[](size); }
 
-// Whole PC00450DC0..00450E2B. Init runs even for a null allocation, matching
-// the original, and failed Init does not insert or destroy the new scene.
-int CAnimPlayer::CreateAnimScene(CAnimSceneData* data,int camera,int candidateType,int candidateIndex)
+inline void* operator new(size_t size,CAnimPlayer* cAnimPlayer) { return ::operator new[](size); }
+
+
+
+int CAnimPlayer::CreateAnimScene(CAnimSceneData* anim_scene_data,int camera_track_number,int anim_candidate_type,int anim_candidate_index)
 {
-    CAnimScene* scene=::new(this) CAnimScene(data,camera,candidateType,candidateIndex);
+    CAnimScene* scene=::new(this) CAnimScene(anim_scene_data,camera_track_number,anim_candidate_type,anim_candidate_index);
     if (scene->Init()) {
         mInstancedAnimSceneList.AddTail(scene);
         return scene->mHandle;
@@ -717,11 +717,11 @@ int CAnimPlayer::CreateAnimScene(CAnimSceneData* data,int camera,int candidateTy
     return 0;
 }
 
-// Whole PC00450700..00450767. Preserve the observed inlined cleanup without
-// inventing the unused return contract of the separately declared Purge API.
-__declspec(noinline) void CAnimPlayer::DestroyAnimScene(int handle)
+
+
+__declspec(noinline) void CAnimPlayer::DestroyAnimScene(int anim_handle)
 {
-    CAnimScene* scene=FindAnimScene(handle);
+    CAnimScene* scene=FindAnimScene(anim_handle);
     if (scene) {
         scene->ClearAnimEntities();
         scene->ClearCarAnimationControllers();

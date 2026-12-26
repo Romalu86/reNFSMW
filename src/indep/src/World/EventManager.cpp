@@ -1,3 +1,4 @@
+#include "../Identifiers/Resources.hpp"
 #include "EventManager.hpp"
 #include "VisibleSection.hpp"
 #include "bChunk.hpp"
@@ -5,7 +6,7 @@
 #include "../../bware/inc/bware.hpp"
 #include <cmath>
 #include <cstring>
-// Original CPP-local class, FDR29 raw017916D4; no invented virtual methods.
+
 class emEventHandler : public bTNode<emEventHandler>
 {
 public:
@@ -13,10 +14,10 @@ public:
     unsigned int StreamMask;
     int ReferenceCount;
     float TotalTime;
-    static void* operator new(unsigned int) { return bOMalloc(EventHandlerSlotPool); }
+    static void* operator new(unsigned int size) { return bOMalloc(EventHandlerSlotPool); }
     static void operator delete(void* ptr) { bFree(EventHandlerSlotPool,ptr); }
 };
-// Original globals FDR29 raw017916EC..01791788, independently bound by PC consumers.
+
 #pragma bss_seg(".bss$517")
 int EventManagerStats[5];
 #pragma bss_seg()
@@ -37,34 +38,33 @@ bTList<emEvent>* CurrentEventQueue=&MasterEventQueue;
 emEvent* CurrentlyHandlingEvent;
 #pragma bss_seg()
 
-// PC00725700.
 void emEventManagerInit()
 {
     EventSlotPool=bNewSlotPool(36,60,"EventSlotPool",0);
     EventHandlerSlotPool=bNewSlotPool(24,20,"EventHandlerSlotPool",0);
 }
-// PC0072B130; PC retains the original named tree SwapEndian call, an independent empty native body.
+
 int LoaderEventManager(bChunk* bchunk)
 {
-    if (bchunk->ID!=0x80036000u) return 0;
+    if (bchunk->ID!=WORLD_CHUNK_EVENT_TRIGGERS) return 0;
     EventTriggerPack* trigger_pack=0;
     bChunk* chunk=bchunk->GetFirstChunk();
     bChunk* last_chunk=bchunk->GetLastChunk();
     for (;chunk!=last_chunk;chunk=chunk->GetNext()) {
         switch (chunk->ID) {
-        case 0x36001u:
+        case WORLD_CHUNK_EVENT_TRIGGER_PACK:
             trigger_pack=reinterpret_cast<EventTriggerPack*>(chunk->GetAlignedData(16));
             if (trigger_pack->Version!=2) return 1;
             TheVisibleSectionManager.AllocateUserInfo(trigger_pack->ScenerySectionNumber)->pEventTriggerPack=trigger_pack;
             break;
-        case 0x36002u:
+        case WORLD_CHUNK_EVENT_TRIGGER_TREE:
             if (trigger_pack) {
                 trigger_pack->EventTree=reinterpret_cast<vAABBTree*>(chunk->GetAlignedData(16));
                 trigger_pack->EventTree->NodeArray=reinterpret_cast<vAABB*>(trigger_pack->EventTree+1);
                 if (!trigger_pack->EndianSwapped) trigger_pack->EventTree->SwapEndian();
             }
             break;
-        case 0x36003u:
+        case WORLD_CHUNK_EVENT_TRIGGER_ARRAY:
             if (trigger_pack) trigger_pack->EventTriggerArray=reinterpret_cast<EventTrigger*>(chunk->GetAlignedData(16));
             break;
         }
@@ -75,14 +75,14 @@ int LoaderEventManager(bChunk* bchunk)
     else EmptyEventTriggerPackList.AddTail(trigger_pack);
     return 1;
 }
-// PC0072B220. Original PC loop has no chunk advancement when the first record is not aheader.
+
 int UnloaderEventManager(bChunk* bchunk)
 {
-    if (bchunk->ID!=0x80036000u) return 0;
+    if (bchunk->ID!=WORLD_CHUNK_EVENT_TRIGGERS) return 0;
     bChunk* chunk=bchunk->GetFirstChunk();
     bChunk* last_chunk=bchunk->GetLastChunk();
     while (chunk!=last_chunk) {
-        if (chunk->ID==0x36001u) {
+        if (chunk->ID==WORLD_CHUNK_EVENT_TRIGGER_PACK) {
             EventTriggerPack* trigger_pack=reinterpret_cast<EventTriggerPack*>(chunk->GetAlignedData(16));
             if (trigger_pack->Version==2) trigger_pack->Remove();
             TheVisibleSectionManager.GetUserInfo(trigger_pack->ScenerySectionNumber)->pEventTriggerPack=0;
@@ -92,13 +92,13 @@ int UnloaderEventManager(bChunk* bchunk)
     }
     return 1;
 }
-// PC0072CC80, independently called by native client004B9BB0.
+
 int emAddHandler(EVENT_HANDLER_FUNC function,unsigned int stream_mask)
 {
     if (!function || !stream_mask) return 0;
     for (emEventHandler* handler=EventHandlerList.GetHead();handler!=EventHandlerList.EndOfList();handler=handler->GetNext())
         if (handler->HandlerFunction==function) { ++handler->ReferenceCount;return 1; }
-    // Default initialization deliberately leaves TotalTime untouched, as native.
+
     emEventHandler* handler=new emEventHandler;
     if (!handler) return 0;
     handler->HandlerFunction=function;
@@ -109,7 +109,7 @@ int emAddHandler(EVENT_HANDLER_FUNC function,unsigned int stream_mask)
     if (EventManagerStats[1]>EventManagerStats[4]) EventManagerStats[4]=EventManagerStats[1];
     return 1;
 }
-// PC0072E030, independently called by nativeclient004B9C30.
+
 void emRemoveHandler(EVENT_HANDLER_FUNC function)
 {
     for (emEventHandler* handler=EventHandlerList.GetHead();handler!=EventHandlerList.EndOfList();handler=handler->GetNext()) {
@@ -123,7 +123,7 @@ void emRemoveHandler(EVENT_HANDLER_FUNC function)
         }
     }
 }
-// PC0072CD40, live call fromtrigger query0072CE9B.
+
 emEvent* emAddEvent(EVENT_ID event_id)
 {
     emEvent* event=new emEvent;
@@ -135,7 +135,7 @@ emEvent* emAddEvent(EVENT_ID event_id)
     ++EventManagerStats[0];
     return event;
 }
-// PC0072E0C0. Existing original bTList destructor selects event class pool delete.
+
 void emProcessAllEvents()
 {
     bTList<emEvent> temp_event_queue;
@@ -163,7 +163,7 @@ void emProcessAllEvents()
     while (!temp_event_queue.IsEmpty()) MasterEventQueue.AddTail(temp_event_queue.RemoveHead());
     CurrentEventQueue=&MasterEventQueue;
 }
-// PC0072CDC0. Distance compare uses unrounded x87 z/y/x term order; allocation null remains unchecked.
+
 emEvent** emTriggerEventsInSection(bVector3* position,int section_number)
 {
     emEvent** current_event=TriggerEventArray;
@@ -197,7 +197,6 @@ emEvent** emTriggerEventsInSection(bVector3* position,int section_number)
     return TriggerEventArray;
 }
 
-// R26, PC00725730: the native close leaves both pool globals unchanged.
 void emEventManagerClose()
 {
     if (EventSlotPool)
@@ -206,7 +205,6 @@ void emEventManagerClose()
         bDeleteSlotPool(EventHandlerSlotPool);
 }
 
-// R26, PC00725760/00725770: native INC/DEC wrap at 32 bits.
 void emLockEvent(emEvent* event)
 {
     event->ReferenceCount = static_cast<int>(
@@ -219,7 +217,6 @@ void emUnlockEvent(emEvent* event)
         static_cast<unsigned int>(event->ReferenceCount) - 1u);
 }
 
-// R26, PC0072E080: the currently dispatched event cannot be removed here.
 void emRemoveEvent(emEvent* event)
 {
     if (event != CurrentlyHandlingEvent) {

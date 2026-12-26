@@ -5,76 +5,75 @@
 #include "../../../../generated/attribsys/classes/pvehicle.h"
 enum ePerformanceRatingType { PRT_TOP_SPEED = 0, PRT_HANDLING = 1, PRT_ACCELERATION = 2 };
 
-// Full named PC object: 0x1C4 bytes, no virtual table. Dependencies can remain partial.
 class CarCustomizeManager
 {
     friend class CustomizeMain;
     friend class CustomizePerformance;
 public:
     CarCustomizeManager();
-    void TakeControl(eCustomizeEntryPoint, FECarRecord*);
+    void TakeControl(eCustomizeEntryPoint entry_point, FECarRecord* tuning_car);
     void RelinquishControl();
-    void AddToCart(SelectablePart*);
-    bool RemoveFromCart(ShoppingCartItem*);
-    void AddRemovalCarPart(unsigned int);
-    ShoppingCartItem* IsPartTypeInCart(SelectablePart*);
-    ShoppingCartItem* IsPartTypeInCart(unsigned int);
-    ShoppingCartItem* IsPartTypeInCart(Physics::Upgrades::Type);
-    ShoppingCartItem* IsPartInCart(SelectablePart*);
-    CarPart* GetActivePartFromSlot(unsigned int);
+    void AddToCart(SelectablePart* part);
+    bool RemoveFromCart(ShoppingCartItem* item);
+    void AddRemovalCarPart(unsigned int slot_id);
+    ShoppingCartItem* IsPartTypeInCart(SelectablePart* part);
+    ShoppingCartItem* IsPartTypeInCart(unsigned int slot);
+    ShoppingCartItem* IsPartTypeInCart(Physics::Upgrades::Type type);
+    ShoppingCartItem* IsPartInCart(SelectablePart* to_find);
+    CarPart* GetActivePartFromSlot(unsigned int slot_id);
     ShoppingCartItem* GetFirstCartItem();
     ShoppingCartItem* GetLastCartItem();
     int GetNumCartItems();
-    ShoppingCartItem* GetCartItem(int);
-    int GetCartTotal(eCustomizeCartTotals);
+    ShoppingCartItem* GetCartItem(int index);
+    int GetCartTotal(eCustomizeCartTotals type);
     void Checkout();
     void EmptyCart();
     bool DoesCartHaveActiveParts();
-    int GetPartPrice(SelectablePart*);
+    int GetPartPrice(SelectablePart* part);
     SelectablePart* GetTempColoredPart();
-    void SetTempColoredPart(SelectablePart*);
+    void SetTempColoredPart(SelectablePart* part);
     void ClearTempColoredPart();
-    CarPart* GetStockCarPart(unsigned int);
+    CarPart* GetStockCarPart(unsigned int slot_id);
     void ResetToStockCarParts();
     void ResetToStockPerformance();
     void ResetPreview();
-    void PreviewPart(int, CarPart*);
-    void InstallPart(int, CarPart*);
-    CarPart* GetInstalledCarPart(int);
-    void PreviewPerfPkg(Physics::Upgrades::Type, int);
-    void InstallPerfPkg(Physics::Upgrades::Type, int);
-    int GetInstalledPerfPkg(Physics::Upgrades::Type);
-    bool IsJunkmanInstalled(Physics::Upgrades::Type);
-    int GetMaxPackages(Physics::Upgrades::Type);
-    int GetNumPackages(Physics::Upgrades::Type);
+    void PreviewPart(int slot, CarPart* part);
+    void InstallPart(int slot, CarPart* part);
+    CarPart* GetInstalledCarPart(int slot_id);
+    void PreviewPerfPkg(Physics::Upgrades::Type part_type, int level);
+    void InstallPerfPkg(Physics::Upgrades::Type part_type, int level);
+    int GetInstalledPerfPkg(Physics::Upgrades::Type type);
+    bool IsJunkmanInstalled(Physics::Upgrades::Type type);
+    int GetMaxPackages(Physics::Upgrades::Type type);
+    int GetNumPackages(Physics::Upgrades::Type type);
     void MaxOutPerformance();
-    float GetPerformanceRating(ePerformanceRatingType, bool);
-    void UpdateHeatOnVehicle(SelectablePart*, FECareerRecord*);
+    float GetPerformanceRating(ePerformanceRatingType type, bool preview);
+    void UpdateHeatOnVehicle(SelectablePart* part, FECareerRecord* record);
     eUnlockFilters GetUnlockFilter();
-    unsigned int GetUnlockHash(eCustomizeCategory, int);
-    bool IsPartInstalled(SelectablePart*);
-    bool IsPartLocked(SelectablePart*, int);
-    bool IsPartNew(SelectablePart*, int);
-    bool IsCategoryNew(unsigned int);
-    bool IsCategoryLocked(unsigned int, bool);
+    unsigned int GetUnlockHash(eCustomizeCategory cat, int upgrade_lvl);
+    bool IsPartInstalled(SelectablePart* part);
+    bool IsPartLocked(SelectablePart* part, int performanceLevel);
+    bool IsPartNew(SelectablePart* part, int performanceLevel);
+    bool IsCategoryNew(unsigned int cat);
+    bool IsCategoryLocked(unsigned int category, bool backroom);
     int GetOuterRadius();
     int GetMinInnerRadius();
     int GetMaxInnerRadius();
-    void GetCarPartList(int, bTList<SelectablePart>&, unsigned int);
-    void GetPerformancePartsList(Physics::Upgrades::Type, bTList<SelectablePart>&);
+    void GetCarPartList(int slot, bTList<SelectablePart>& parts, unsigned int filter);
+    void GetPerformancePartsList(Physics::Upgrades::Type type, bTList<SelectablePart>& the_list);
     CarType GetTuningCarType();
-    void SetInBackRoom(bool);
+    void SetInBackRoom(bool in_back);
     bool IsInBackRoom();
     bool IsCareerMode();
     float GetMaxRPM();
     bool IsTurbo();
-    void SetInPerformance(bool);
+    void SetInPerformance(bool b);
     bool IsInPerformance();
-    void SetInParts(bool);
+    void SetInParts(bool b);
     bool IsInParts();
     float GetActualHeat();
     float GetActualRep();
-    float GetPreviewHeat(SelectablePart*);
+    float GetPreviewHeat(SelectablePart* part);
     float GetPreviewRep();
     float GetCartHeat();
     const FECustomizationRecord* GetPreviewRecord();
@@ -94,7 +93,7 @@ private:
 };
 extern CarCustomizeManager gCarCustomizeManager;
 extern bool g_bTestCareerCustomization;
-inline void CarCustomizeManager::SetInBackRoom(bool value) { CustomizeSetInBackRoom(value); }
+inline void CarCustomizeManager::SetInBackRoom(bool in_back) { CustomizeSetInBackRoom(in_back); }
 inline void CarCustomizeManager::SetInPerformance(bool value) { CustomizeSetInPerformance(value); }
 inline void CarCustomizeManager::SetInParts(bool value) { CustomizeSetInParts(value); }
 inline bool CarCustomizeManager::IsInBackRoom() { return CustomizeIsInBackRoom(); }

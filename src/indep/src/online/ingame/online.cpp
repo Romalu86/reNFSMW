@@ -75,87 +75,82 @@ IntQuantizer Online::m_driverNumberQuantizer;
 IntQuantizer onlinePositionPriorityQuantizer;
 #pragma bss_seg(pop)
 
-
 #include <new>
 #include <cstring>
 extern IntQuantizer messageTypeQuantizer;
 
-// Whole native794180; the five-byte fragment header shares the first byte
-// with the message quantizer. Preserve its extra final fragment calculation.
-void Online::SplitPacket(MessageTypesEnum type,SmartBitStream& input,bTList<SplitPacketNode>& packets)
+void Online::SplitPacket(MessageTypesEnum type,SmartBitStream& bitstream_data,bTList<SplitPacketNode>& splitPackets)
 {
-    const int bytes=input.PcGetInlineByteLength();
-    unsigned char chunks=static_cast<unsigned char>(bytes/243+1);
-    chunks+=bytes%243+static_cast<int>(chunks)*5>243;
-    for(unsigned char index=1;index<=chunks;++index) {
+    const int bytes=bitstream_data.PcGetInlineByteLength();
+    unsigned char numChunks=static_cast<unsigned char>(bytes/243+1);
+    numChunks+=bytes%243+static_cast<int>(numChunks)*5>243;
+    for(unsigned char index=1;index<=numChunks;++index) {
         void* memory=::operator new[](sizeof(SplitPacketNode));
         SplitPacketNode* packet=memory?::new(memory) SplitPacketNode:0;
         AddMessageType(packet->data,type);
         packet->data.AddBits(0,8-messageTypeQuantizer.GetNumBits());
         packet->chunk=index;
         packet->data.AddByte(index);
-        packet->totalChunks=chunks;
-        packet->data.AddByte(chunks);
-        packet->totalBits=static_cast<unsigned short>(index<chunks?1904:input.GetBitLengthRemaining());
+        packet->totalChunks=numChunks;
+        packet->data.AddByte(numChunks);
+        packet->totalBits=static_cast<unsigned short>(index<numChunks?1904:bitstream_data.GetBitLengthRemaining());
         packet->data.AddShort(static_cast<short>(packet->totalBits));
-        int copyBytes;
-        if(index<chunks) copyBytes=238;
+        int bytesThisPacket;
+        if(index<numChunks) bytesThisPacket=238;
         else {
-            const float length=static_cast<float>(input.GetBitLengthRemaining())/8;
+            const float length=static_cast<float>(bitstream_data.GetBitLengthRemaining())/8;
             const int whole=static_cast<int>(length);
-            copyBytes=static_cast<int>(whole<length?whole+1.0f:static_cast<float>(whole));
+            bytesThisPacket=static_cast<int>(whole<length?whole+1.0f:static_cast<float>(whole));
         }
-        if(index==chunks && copyBytes>0) --copyBytes;
+        if(index==numChunks && bytesThisPacket>0) --bytesThisPacket;
         unsigned char buffer[243]={0};
-        for(int i=0;i<copyBytes;++i) buffer[i]=input.GetByte();
-        for(int i=0;i<copyBytes;++i) packet->data.AddByte(buffer[i]);
-        if(index==chunks && input.GetBitLengthRemaining()!=0) {
-            const int bits=input.GetBitLengthRemaining();
-            packet->data.AddBits(input.GetBits(bits),bits);
+        for(int i=0;i<bytesThisPacket;++i) buffer[i]=bitstream_data.GetByte();
+        for(int i=0;i<bytesThisPacket;++i) packet->data.AddByte(buffer[i]);
+        if(index==numChunks && bitstream_data.GetBitLengthRemaining()!=0) {
+            const int bits=bitstream_data.GetBitLengthRemaining();
+            packet->data.AddBits(bitstream_data.GetBits(bits),bits);
         }
-        packets.AddTail(packet);
+        splitPackets.AddTail(packet);
     }
 }
 
-bool Online::ReceiveChunk(SmartBitStream& input,bTList<SplitPacketNode>& packets)
+bool Online::ReceiveChunk(SmartBitStream& bitstream_data,bTList<SplitPacketNode>& splitPackets)
 {
     void* memory=::operator new[](sizeof(SplitPacketNode));
     SplitPacketNode* packet=memory?::new(memory) SplitPacketNode:0;
-    input.GetBits(8-messageTypeQuantizer.GetNumBits());
-    packet->chunk=input.GetByte();
-    packet->totalChunks=input.GetByte();
-    packet->totalBits=static_cast<unsigned short>(input.GetShort());
+    bitstream_data.GetBits(8-messageTypeQuantizer.GetNumBits());
+    packet->chunk=bitstream_data.GetByte();
+    packet->totalChunks=bitstream_data.GetByte();
+    packet->totalBits=static_cast<unsigned short>(bitstream_data.GetShort());
     unsigned char buffer[243]={0};
-    const float length=static_cast<float>(input.GetBitLengthRemaining())/8;
+    const float length=static_cast<float>(bitstream_data.GetBitLengthRemaining())/8;
     const int whole=static_cast<int>(length);
     const int bytes=static_cast<int>(whole<length?whole+1.0f:static_cast<float>(whole));
     if(bytes>0) {
-        input.GetRawDataWithoutSize(reinterpret_cast<char*>(buffer),bytes);
+        bitstream_data.GetRawDataWithoutSize(reinterpret_cast<char*>(buffer),bytes);
         packet->data.AddRawDataWithoutSize(reinterpret_cast<const char*>(buffer),bytes);
     }
-    const int remaining=input.GetBitLengthRemaining();
-    if(remaining==8) packet->data.AddByte(input.GetByte());
-    else if(remaining>0) packet->data.AddBits(input.GetBits(remaining),remaining);
-    packets.AddTail(packet);
+    const int bitsLeft=bitstream_data.GetBitLengthRemaining();
+    if(bitsLeft==8) packet->data.AddByte(bitstream_data.GetByte());
+    else if(bitsLeft>0) packet->data.AddBits(bitstream_data.GetBits(bitsLeft),bitsLeft);
+    splitPackets.AddTail(packet);
     return packet->chunk==packet->totalChunks;
 }
 
-// Whole native794420. Each chunk's bit cursor is consumed, then its node is
-// unlinked and released before the next list-head query.
-void Online::JoinPackets(SmartBitStream& output,bTList<SplitPacketNode>& packets)
+void Online::JoinPackets(SmartBitStream& joinedPacket,bTList<SplitPacketNode>& splitPackets)
 {
-    output.ClearPacket();
-    while(!packets.IsEmpty()) {
-        SplitPacketNode* packet=packets.GetHead();
+    joinedPacket.ClearPacket();
+    while(!splitPackets.IsEmpty()) {
+        SplitPacketNode* packet=splitPackets.GetHead();
         const unsigned char bytes=static_cast<unsigned char>(packet->totalBits>>3);
         unsigned char buffer[243]={0};
         for(int i=0;i<bytes;++i) buffer[i]=packet->data.GetByte();
-        for(int i=0;i<bytes;++i) output.AddByte(buffer[i]);
+        for(int i=0;i<bytes;++i) joinedPacket.AddByte(buffer[i]);
         if(packet->chunk==packet->totalChunks) {
             const unsigned char bits=static_cast<unsigned char>(packet->totalBits-static_cast<unsigned char>(bytes<<3));
-            if(bits) output.AddBits(packet->data.GetBits(bits),bits);
+            if(bits) joinedPacket.AddBits(packet->data.GetBits(bits),bits);
         }
-        packets.RemoveHead();
+        splitPackets.RemoveHead();
         delete packet;
     }
 }
@@ -168,7 +163,8 @@ void Online::Init()
     if(OnlineIsServer) Server::Init();
     else {
         Client::Init();
-        Client::hostConnection=ConnectionCore::Instance().GetPlayer(0);
+        ConnectionCore& connection=ConnectionCore::Instance();
+        Client::hostConnection=connection.GetPlayer(0);
         Client::m_state=CLIENTSTATE_CONNECTED;
     }
 }

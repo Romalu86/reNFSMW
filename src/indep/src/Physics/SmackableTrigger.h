@@ -4,11 +4,11 @@
 #include "../../libs/support/utility/FastMem.h"
 class WTrigger;
 struct HMODEL__;
-// Declaration names: PS2 type record 0x01232618.
+
 class ESpawnSmackable : public Event
 {
 public:
-    // Original nested type record 0x0123260C.
+
     struct StaticData : public Event::StaticData
     {
         UMath::Vector3 fPosition;

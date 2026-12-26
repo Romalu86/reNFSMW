@@ -12,17 +12,17 @@ public:
     virtual ~FastVector() { this->clear(); }
     FastVector(unsigned int count);
     FastVector(unsigned int count, const T& value);
-    FastVector(const FastVector&);
-    FastVector& operator=(const FastVector&);
+    FastVector(const FastVector& fastVector);
+    FastVector& operator=(const FastVector& other);
 
 protected:
-    virtual T* AllocVectorSpace(unsigned int count, unsigned int)
+    virtual T* AllocVectorSpace(unsigned int count, unsigned int alignment)
     {
         return static_cast<T*>(gFastMem.Alloc(count * sizeof(T), "FastVector"));
     }
-    virtual void FreeVectorSpace(T* memory, unsigned int count)
+    virtual void FreeVectorSpace(T* buffer, unsigned int count)
     {
-        gFastMem.Free(memory, count * sizeof(T), "FastVector");
+        gFastMem.Free(buffer, count * sizeof(T), "FastVector");
     }
 };
 

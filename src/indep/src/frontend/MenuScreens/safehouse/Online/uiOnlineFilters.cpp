@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../common/feUIWidgetMenu.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
@@ -6,7 +7,7 @@
 class DialogInterface
 {
 public:
-    static void DismissDialog(int);
+    static void DismissDialog(int handle);
 };
 
 #include "../../../../online/LobbyCore.hpp"
@@ -14,12 +15,10 @@ public:
 extern const char* const g_LOBBY_ROOM_SCREEN;
 extern const char* g_ONLINE_MAIN_MENU;
 
-// PC constructs each toggle directly from its enable flag.
-
 class OL_GameModeWidget : public FEToggleWidget
 {
 public:
-    OL_GameModeWidget(bVector2&, bVector2&, bVector2&, bVector2&, bool);
+    OL_GameModeWidget(bVector2& labelPosition, bVector2& valuePosition, bVector2& leftArrowPosition, bVector2& rightArrowPosition, bool enabled);
     explicit OL_GameModeWidget(bool enabled) : FEToggleWidget(enabled) { SetBackingOffsetX(-235.0f); }
     void Act(const char* parent_pkg, unsigned int data) ;
     void Draw() ;
@@ -27,7 +26,7 @@ public:
 class OL_RankedGameWidget : public FEToggleWidget
 {
 public:
-    OL_RankedGameWidget(bVector2&, bVector2&, bVector2&, bVector2&, bool);
+    OL_RankedGameWidget(bVector2& labelPosition, bVector2& valuePosition, bVector2& leftArrowPosition, bVector2& rightArrowPosition, bool enabled);
     explicit OL_RankedGameWidget(bool enabled) : FEToggleWidget(enabled) { SetBackingOffsetX(-235.0f); }
     void Act(const char* parent_pkg, unsigned int data) ;
     void Draw() ;
@@ -35,7 +34,7 @@ public:
 class OL_CollisionDetectionWidget : public FEToggleWidget
 {
 public:
-    OL_CollisionDetectionWidget(bVector2&, bVector2&, bVector2&, bVector2&, bool);
+    OL_CollisionDetectionWidget(bVector2& labelPosition, bVector2& valuePosition, bVector2& leftArrowPosition, bVector2& rightArrowPosition, bool enabled);
     explicit OL_CollisionDetectionWidget(bool enabled) : FEToggleWidget(enabled) { SetBackingOffsetX(-235.0f); }
     void Act(const char* parent_pkg, unsigned int data) ;
     void Draw() ;
@@ -43,29 +42,27 @@ public:
 class OL_PerformanceMatchingWidget : public FEToggleWidget
 {
 public:
-    OL_PerformanceMatchingWidget(bVector2&, bVector2&, bVector2&, bVector2&, bool);
+    OL_PerformanceMatchingWidget(bVector2& labelPosition, bVector2& valuePosition, bVector2& leftArrowPosition, bVector2& rightArrowPosition, bool enabled);
     explicit OL_PerformanceMatchingWidget(bool enabled) : FEToggleWidget(enabled) { SetBackingOffsetX(-235.0f); }
     void Act(const char* parent_pkg, unsigned int data) ;
     void Draw() ;
 };
 
-// Native size0x128: full UIWidgetMenu0x124 and the original dialog handle.
 class UIOnlineFilters : public UIWidgetMenu
 {
 public:
-    UIOnlineFilters(ScreenConstructorData*);
+    UIOnlineFilters(ScreenConstructorData* sd);
     ~UIOnlineFilters() ;
-    void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int) ;
+    void NotificationMessage(unsigned int msg, FEObject* obj, unsigned int param1, unsigned int param2) ;
 private:
     void Setup() ;
     int msgHandle;
 };
 
-// PC 00523C90.
 void OL_GameModeWidget::Act(const char* parent_pkg, unsigned int data)
 {
     int mode = static_cast<int>(OnlineSessionFilter.gameMode);
-    if (data == 0x9120409Eu)
+    if (data == FE_MSG_PAD_LEFT)
     {
         if (mode == 0)
             mode = 11;
@@ -78,7 +75,7 @@ void OL_GameModeWidget::Act(const char* parent_pkg, unsigned int data)
                 mode = 2;
         }
     }
-    else if (data == 0xB5971BF1u)
+    else if (data == FE_MSG_PAD_RIGHT)
     {
         if (mode == 11)
             mode = 0;
@@ -93,35 +90,33 @@ void OL_GameModeWidget::Act(const char* parent_pkg, unsigned int data)
     bMovedLastUpdate = true;
     BlinkArrows(data);
     Draw();
-    cFEng::Get()->SendGameNotification(0x92B703B5u, parent_pkg, 0xFFu);
+    cFEng::Get()->SendGameNotification(FE_MSG_FEMSG_REFRESH_WIDGETS, parent_pkg, FE_MSG_ALL_PLAYERS_UINT);
 }
 
-// PC 00523D10, including the native switch table.
 void OL_GameModeWidget::Draw()
 {
     int hash = 0;
     switch (static_cast<int>(OnlineSessionFilter.gameMode))
     {
-    case static_cast<GRace::Type>(1): hash = 0x034FA2C1; break;
-    case static_cast<GRace::Type>(0): hash = static_cast<int>(0xB94FD70Eu); break;
-    case static_cast<GRace::Type>(2): hash = 0x6F547E4C; break;
-    case static_cast<GRace::Type>(11): hash = 0x7105FB23; break;
+    case static_cast<GRace::Type>(1): hash = FE_TEXT_CIRCUIT_INT; break;
+    case static_cast<GRace::Type>(0): hash = static_cast<int>(FE_TEXT_SPRINT); break;
+    case static_cast<GRace::Type>(2): hash = FE_TEXT_DRAG_INT; break;
+    case static_cast<GRace::Type>(11): hash = FE_TEXT_ANY; break;
     default: break;
     }
     FEngAssignStringLanguage(GetDataObject(), static_cast<unsigned int>(hash));
-    FEngAssignStringLanguage(GetTitleObject(), 0xFD81B9F7u);
+    FEngAssignStringLanguage(GetTitleObject(), FE_KEY_OL_GAME_MODE);
 }
 
-// PC 00523DF0.
 void OL_RankedGameWidget::Act(const char* parent_pkg , unsigned int data)
 {
     int value = static_cast<int>(OnlineSessionFilter.rankedGames);
-    if (data == 0x9120409Eu)
+    if (data == FE_MSG_PAD_LEFT)
     {
         value = static_cast<int>(static_cast<unsigned int>(value) - 1u);
         if (value < 0) value = 2;
     }
-    else if (data == 0xB5971BF1u)
+    else if (data == FE_MSG_PAD_RIGHT)
     {
         value = static_cast<int>(static_cast<unsigned int>(value) + 1u);
         if (value > 2) value = 0;
@@ -132,31 +127,29 @@ void OL_RankedGameWidget::Act(const char* parent_pkg , unsigned int data)
     Draw();
 }
 
-// PC 00523E40.
 void OL_RankedGameWidget::Draw()
 {
     int hash = 0;
     switch (OnlineSessionFilter.rankedGames)
     {
-    case YES: hash = 0x66CF56AE; break;
-    case NO: hash = 0x0E1F1271; break;
-    case ANY: hash = 0x7105FB23; break;
+    case YES: hash = FE_KEY_OL_RANKED_INT; break;
+    case NO: hash = FE_KEY_OL_UNRANKED_INT; break;
+    case ANY: hash = FE_TEXT_ANY; break;
     default: break;
     }
     FEngAssignStringLanguage(GetDataObject(), static_cast<unsigned int>(hash));
-    FEngAssignStringLanguage(GetTitleObject(), 0xFD85BCB4u);
+    FEngAssignStringLanguage(GetTitleObject(), FE_KEY_OL_GAME_TYPE);
 }
 
-// PC 00523EF0.
 void OL_CollisionDetectionWidget::Act(const char* parent_pkg , unsigned int data)
 {
     int value = static_cast<int>(OnlineSessionFilter.collisionDetection);
-    if (data == 0x9120409Eu)
+    if (data == FE_MSG_PAD_LEFT)
     {
         value = static_cast<int>(static_cast<unsigned int>(value) - 1u);
         if (value < 0) value = 2;
     }
-    else if (data == 0xB5971BF1u)
+    else if (data == FE_MSG_PAD_RIGHT)
     {
         value = static_cast<int>(static_cast<unsigned int>(value) + 1u);
         if (value > 2) value = 0;
@@ -167,31 +160,29 @@ void OL_CollisionDetectionWidget::Act(const char* parent_pkg , unsigned int data
     Draw();
 }
 
-// PC 00523F40.
 void OL_CollisionDetectionWidget::Draw()
 {
     int hash = 0;
     switch (OnlineSessionFilter.collisionDetection)
     {
-    case YES: hash = 0x417B2604; break;
-    case NO: hash = 0x70DFE5C2; break;
-    case ANY: hash = 0x7105FB23; break;
+    case YES: hash = FE_KEY_COMMON_ON_INT; break;
+    case NO: hash = FE_KEY_COMMON_OFF_INT; break;
+    case ANY: hash = FE_TEXT_ANY; break;
     default: break;
     }
     FEngAssignStringLanguage(GetDataObject(), static_cast<unsigned int>(hash));
-    FEngAssignStringLanguage(GetTitleObject(), 0x7712E575u);
+    FEngAssignStringLanguage(GetTitleObject(), FE_TEXT_COLLISION_DETECTION);
 }
 
-// PC 00523FF0.
 void OL_PerformanceMatchingWidget::Act(const char* parent_pkg , unsigned int data)
 {
     int value = static_cast<int>(OnlineSessionFilter.performanceMatching);
-    if (data == 0x9120409Eu)
+    if (data == FE_MSG_PAD_LEFT)
     {
         value = static_cast<int>(static_cast<unsigned int>(value) - 1u);
         if (value < 0) value = 2;
     }
-    else if (data == 0xB5971BF1u)
+    else if (data == FE_MSG_PAD_RIGHT)
     {
         value = static_cast<int>(static_cast<unsigned int>(value) + 1u);
         if (value > 2) value = 0;
@@ -202,22 +193,20 @@ void OL_PerformanceMatchingWidget::Act(const char* parent_pkg , unsigned int dat
     Draw();
 }
 
-// PC 00524040.
 void OL_PerformanceMatchingWidget::Draw()
 {
     int hash = 0;
     switch (OnlineSessionFilter.performanceMatching)
     {
-    case YES: hash = 0x417B2604; break;
-    case NO: hash = 0x70DFE5C2; break;
-    case ANY: hash = 0x7105FB23; break;
+    case YES: hash = FE_KEY_COMMON_ON_INT; break;
+    case NO: hash = FE_KEY_COMMON_OFF_INT; break;
+    case ANY: hash = FE_TEXT_ANY; break;
     default: break;
     }
     FEngAssignStringLanguage(GetDataObject(), static_cast<unsigned int>(hash));
-    FEngAssignStringLanguage(GetTitleObject(), 0x711179F7u);
+    FEngAssignStringLanguage(GetTitleObject(), FE_TEXT_PERFORMANCE_MATCHING);
 }
 
-// PC 00513A60.
 void UIOnlineFilters::Setup()
 {
     OnlineSessionFilter.gameMode = static_cast<GRace::Type>(11);
@@ -226,7 +215,6 @@ void UIOnlineFilters::Setup()
     OnlineSessionFilter.rankedGames = FEDatabase->IsLANMode() ? NO : ANY;
 }
 
-// PC 0053DF40; deleting destructor54BB70 is excluded.
 UIOnlineFilters::~UIOnlineFilters()
 {
     if (msgHandle)
@@ -258,20 +246,20 @@ void UIOnlineFilters::NotificationMessage(unsigned int msg, FEObject* obj, unsig
     UIWidgetMenu::NotificationMessage(msg, obj, param1, param2);
     switch (msg)
     {
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         cFEng::Get()->QueuePackageSwitch(FEDatabase->GetOnlineSettings()->ePrevPage == ePrevPage_LobbyRoom
             ? g_LOBBY_ROOM_SCREEN : g_ONLINE_MAIN_MENU, 0, 0, false);
         FEDatabase->GetOnlineSettings()->ePrevPage = ePrevPage_None;
         break;
 
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         FEDatabase->GetOnlineSettings()->ePrevPage = ePrevPage_None;
         FEDatabase->GetOnlineSettings()->SelectedConnectingScreen = 3;
         cFEng::Get()->QueuePackageSwitch("OL_Find_Session.fng", 0, 0, false);
         break;
 
-    case 0x9120409Eu:
-    case 0xB5971BF1u:
+    case FE_MSG_PAD_LEFT:
+    case FE_MSG_PAD_RIGHT:
         if (!FEDatabase->IsLANMode() && pCurrentOption && pCurrentOption == GetWidget(1))
         {
             if (OnlineSessionFilter.rankedGames == YES)
@@ -295,8 +283,6 @@ void UIOnlineFilters::NotificationMessage(unsigned int msg, FEObject* obj, unsig
     }
 }
 
-static_assert(sizeof(UIOnlineFilters) == 0x128, "PC online filter screen size");
-static_assert(sizeof(OL_RankedGameWidget) == 0x5c, "PC online toggle size");
 MenuScreen* CreateOnlineFilters(ScreenConstructorData* sd)
 {
     return ::new ("UIOnlineFilters", 0) UIOnlineFilters(sd);

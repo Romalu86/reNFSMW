@@ -1,3 +1,4 @@
+#include "../../Identifiers/Events.hpp"
 #include "../../interfaces/simables/ISimable.h"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../Gameplay/GRaceStatus.h"
@@ -59,8 +60,6 @@ void EVehicleDestroyed_MakeEvent_Callback(const void* staticData)
         ::new (memory) EVehicleDestroyed(data->fhSimable);
 }
 
-
-
 EVehicleDestroyed::~EVehicleDestroyed()
 {
     if (fhSimable)
@@ -71,7 +70,7 @@ EVehicleDestroyed::~EVehicleDestroyed()
                 if (!player->PcIsLocalPlayer()) return;
                 if (player->InGameBreaker()) player->ToggleGameBreaker();
             }
-            MNotifyVehicleDestroyed(simable->GetInstanceHandle()).Post(UCrc32(0x20D60DBFu));
+            MNotifyVehicleDestroyed(simable->GetInstanceHandle()).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
             GRacerInfo* racer=GRaceStatus::Get().GetRacerInfo(simable);
             if (racer) racer->TotalVehicle();
             if (IInputPlayer* input=simable->PcQueryInterface<IInputPlayer>()) input->BlockInput(true);

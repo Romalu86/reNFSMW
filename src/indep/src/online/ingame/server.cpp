@@ -1,9 +1,9 @@
+#include "../../Identifiers/Network.hpp"
 #include "server.hpp"
 #include <cstring>
 #include "client.hpp"
 #include "online.hpp"
 #include "../../../bware/inc/bware.hpp"
-
 void Server::SetState(ServerStateEnum new_state)
 {
     m_state=new_state;
@@ -105,19 +105,19 @@ Timer Server::m_readyStateStartTime;
 #include "../../world/OnlineManager.hpp"
 #include <new>
 
-void Server::Init()
-{
-    OnlinePlayerMgr::Init();
-    ConnectionCore::Instance().SetCallback(&ConnectionCoreCB,0);
-    m_driverNumber=FindRandomAvailableDriverNumber();
-    SetState(SERVERSTATE_WELCOME);
-}
-
 #include "../OnlineMutex.hpp"
 #ifdef SendMessage
 #undef SendMessage
 #endif
 extern OnlineMutex networkMutex;
+
+void Server::Init()
+{
+    OnlinePlayerMgr::Init();
+    ConnectionCore::Instance().SetRaceCallback(&ConnectionCoreCB,networkMutex);
+    m_driverNumber=FindRandomAvailableDriverNumber();
+    SetState(SERVERSTATE_WELCOME);
+}
 
 void Server::Close()
 {
@@ -139,7 +139,7 @@ void Server::Close()
     m_state=SERVERSTATE_INITIAL;
 }
 
-extern "C" int NetGameLinkRecv(NetGameLinkRefT*,NetGamePacketT*,int);
+extern "C" int NetGameLinkRecv(NetGameLinkRefT* link,NetGamePacketT* packets,int capacity);
 
 __forceinline bool ReceiveRacePacket(NetGameLinkRefT* link,NetGamePacketT& packet,bool& reliable)
 {
@@ -161,26 +161,26 @@ void Server::ReadIncomingPackets()
         ConnApiClientT* player=connection.GetPlayer(i);
         if(player->GameInfo.eStatus!=CONNAPI_STATUS_ACTV) continue;
         for(;;) {
-            NetGameLinkRefT* link=player->pGameLinkRef;
+            NetGameLinkRefT* gameLink=player->pGameLinkRef;
             NetGamePacketT packet;
             bool reliable;
-            if(!ReceiveRacePacket(link,packet,reliable)) break;
+            if(!ReceiveRacePacket(gameLink,packet,reliable)) break;
             HandleIncomingPacket(i,reinterpret_cast<char*>(packet.body.data),packet.head.len,reliable);
         }
     }
     Think();
 }
 
-void Server::SendMessageToOneClient(int client,unsigned char type ,SmartBitStream& data,bool reliable)
+void Server::SendMessageToOneClient(int client_id,unsigned char msg_type ,SmartBitStream& bitstream_data,bool is_reliable)
 {
-    ConnApiClientT* player=ConnectionCore::Instance().GetPlayer(client);
+    ConnApiClientT* player=ConnectionCore::Instance().GetPlayer(client_id);
     if(player && player->GameInfo.eStatus==CONNAPI_STATUS_ACTV)
-        NetworkCore::Instance().Send(player->pGameLinkRef,data.GetBuffer(),data.GetByteLength(),reliable);
+        NetworkCore::Instance().Send(player->pGameLinkRef,bitstream_data.GetBuffer(),bitstream_data.GetByteLength(),is_reliable);
 }
 
-void Server::SendMessageToAllClients(unsigned char type,SmartBitStream& data,bool reliable)
+void Server::SendMessageToAllClients(unsigned char msg_type,SmartBitStream& bitstream_data,bool is_reliable)
 {
-    static_cast<void>(type);
+    static_cast<void>(msg_type);
     for(int i=0;i<3;++i) {
         OnlinePlayer* player=0;
         const int client=OnlinePlayerMgr::m_OnlinePlayer[i].GetClientId();
@@ -188,36 +188,36 @@ void Server::SendMessageToAllClients(unsigned char type,SmartBitStream& data,boo
         if(!player) continue;
         ConnApiClientT* connection=ConnectionCore::Instance().GetPlayer(client);
         if(connection && connection->GameInfo.eStatus==CONNAPI_STATUS_ACTV)
-            NetworkCore::Instance().Send(connection->pGameLinkRef,data.GetBuffer(),data.PcGetInlineByteLength(),reliable);
+            NetworkCore::Instance().Send(connection->pGameLinkRef,bitstream_data.GetBuffer(),bitstream_data.PcGetInlineByteLength(),is_reliable);
     }
 }
 
-void Server::SendMessageToAlmostAllClients(int excluded,unsigned char type,SmartBitStream& data,bool reliable)
+void Server::SendMessageToAlmostAllClients(int exclude_client_id,unsigned char msg_type,SmartBitStream& bitstream_data,bool is_reliable)
 {
-    static_cast<void>(type);
+    static_cast<void>(msg_type);
     for(int i=0;i<3;++i) {
         OnlinePlayer* player=0;
         const int client=OnlinePlayerMgr::m_OnlinePlayer[i].GetClientId();
         if(client!=-1) player=&OnlinePlayerMgr::m_OnlinePlayer[i];
-        if(!player || client==excluded) continue;
+        if(!player || client==exclude_client_id) continue;
         ConnApiClientT* connection=ConnectionCore::Instance().GetPlayer(client);
         if(connection && connection->GameInfo.eStatus==CONNAPI_STATUS_ACTV) {
-            const int bytes=data.PcGetInlineByteLength();
-            NetworkCore::Instance().Send(connection->pGameLinkRef,data.GetBuffer(),bytes,reliable);
+            const int bytes=bitstream_data.PcGetInlineByteLength();
+            NetworkCore::Instance().Send(connection->pGameLinkRef,bitstream_data.GetBuffer(),bytes,is_reliable);
         }
     }
 }
 
-void Server::SignalDriverFinish(SmartBitStream& payload)
+void Server::SignalDriverFinish(SmartBitStream& payload_data)
 {
-    bTList<SplitPacketNode> packets;
-    Online::SplitPacket(R_BI_DRIVERFINISH,payload,packets);
-    SplitPacketNode* packet=packets.GetHead();
-    while(packet!=packets.EndOfList()) {
+    bTList<SplitPacketNode> splitPackets;
+    Online::SplitPacket(R_BI_DRIVERFINISH,payload_data,splitPackets);
+    SplitPacketNode* packet=splitPackets.GetHead();
+    while(packet!=splitPackets.EndOfList()) {
         SendMessageToAllClients(7,packet->data,true);
-        packets.RemoveHead();
+        splitPackets.RemoveHead();
         if(packet) delete packet;
-        packet=packets.GetHead();
+        packet=splitPackets.GetHead();
     }
 }
 
@@ -244,75 +244,75 @@ void Server::DisconnectLaggers()
     }
 }
 
-void Server::HandleIncomingPacket(int client,char* packet,int length,bool reliable )
+void Server::HandleIncomingPacket(int client_id,char* raw_data,int num_bytes,bool is_reliable )
 {
-    SmartBitStream data(true);
-    data.LoadPacket(packet,length);
-    const unsigned char type=static_cast<unsigned char>(messageTypeQuantizer.Dequantize(data.GetBits(messageTypeQuantizer.GetNumBits())));
-    if(type>=16) return;
-    switch(type) {
-    case U_BI_CARSPAM: ProcessCarMessage(data,client);break;
-    case U_CS_CLOCKSYNC: ProcessClockSyncMessage(data,client);break;
-    case U_BI_SCORE: ProcessScoreMessage(data,client);break;
-    case R_BI_CARDESCRIPTION: ProcessCarDescriptionMessage(data,client);break;
-    case R_CS_CLIENTQUIT: HandleClientDeparture(client,true);break;
-    case R_BI_DRIVERFINISH: ProcessDriverFinishMessage(data,client);break;
-    case R_CS_CSTATECHANGE: ProcessClientStateChangeMessage(data,client);break;
-    case R_BI_DATACRC: ProcessDataCRCMessage(data,client);break;
-    case U_BI_STARTRACESYNC: ProcessStartRaceSyncMessage(data,client);break;
+    SmartBitStream bitstream_data(true);
+    bitstream_data.LoadPacket(raw_data,num_bytes);
+    const unsigned char message_type=static_cast<unsigned char>(messageTypeQuantizer.Dequantize(bitstream_data.GetBits(messageTypeQuantizer.GetNumBits())));
+    if(message_type>=16) return;
+    switch(message_type) {
+    case U_BI_CARSPAM: ProcessCarMessage(bitstream_data,client_id);break;
+    case U_CS_CLOCKSYNC: ProcessClockSyncMessage(bitstream_data,client_id);break;
+    case U_BI_SCORE: ProcessScoreMessage(bitstream_data,client_id);break;
+    case R_BI_CARDESCRIPTION: ProcessCarDescriptionMessage(bitstream_data,client_id);break;
+    case R_CS_CLIENTQUIT: HandleClientDeparture(client_id,true);break;
+    case R_BI_DRIVERFINISH: ProcessDriverFinishMessage(bitstream_data,client_id);break;
+    case R_CS_CSTATECHANGE: ProcessClientStateChangeMessage(bitstream_data,client_id);break;
+    case R_BI_DATACRC: ProcessDataCRCMessage(bitstream_data,client_id);break;
+    case U_BI_STARTRACESYNC: ProcessStartRaceSyncMessage(bitstream_data,client_id);break;
     default: break;
     }
 }
 
 void Server::SendQuitMessage()
 {
-    SmartBitStream data(true);
-    AddMessageType(data, 9);
-    data.AddBool(m_bForceClientShutdown);
-    SendMessageToAllClients(9,data,true);
+    SmartBitStream bitstream_data(true);
+    AddMessageType(bitstream_data, 9);
+    bitstream_data.AddBool(m_bForceClientShutdown);
+    SendMessageToAllClients(9,bitstream_data,true);
 }
 
-void Server::SendClientLeftMessage(int client,int driver,bool disconnected)
+void Server::SendClientLeftMessage(int leaving_client_id,int driver_number,bool he_quit)
 {
-    SmartBitStream data(true);
-    AddMessageType(data, 10);
-    data.AddInt(driver);
-    data.AddBool(disconnected);
-    SendMessageToAlmostAllClients(client,10,data,true);
+    SmartBitStream bitstream_data(true);
+    AddMessageType(bitstream_data, 10);
+    bitstream_data.AddInt(driver_number);
+    bitstream_data.AddBool(he_quit);
+    SendMessageToAlmostAllClients(leaving_client_id,10,bitstream_data,true);
 }
 
-void Server::SendClientLoadMessage(int client,int driver)
+void Server::SendClientLoadMessage(int client_id,int driver_num)
 {
-    TheOnlineManager.SignalRestartLoad(driver);
-    SmartBitStream data(true);
-    AddMessageType(data, 14);
-    data.AddInt(driver);
-    SendMessageToAlmostAllClients(client,14,data,true);
+    TheOnlineManager.SignalRestartLoad(driver_num);
+    SmartBitStream bitstream_data(true);
+    AddMessageType(bitstream_data, 14);
+    bitstream_data.AddInt(driver_num);
+    SendMessageToAlmostAllClients(client_id,14,bitstream_data,true);
 }
 
-void Server::HandleClientDeparture(int client,bool disconnected)
+void Server::HandleClientDeparture(int client_id,bool he_quit)
 {
-    OnlinePlayer* player=OnlinePlayerMgr::FindPlayerWithClientId(client);
+    OnlinePlayer* player=OnlinePlayerMgr::FindPlayerWithClientId(client_id);
     if(!player) return;
     const int driver=player->m_driverNumber;
-    OnlinePlayerMgr::RemoveOnlinePlayer(client);
-    TheOnlineManager.DriverLeft(driver,disconnected);
-    SendClientLeftMessage(client,driver,disconnected);
+    OnlinePlayerMgr::RemoveOnlinePlayer(client_id);
+    TheOnlineManager.DriverLeft(driver,he_quit);
+    SendClientLeftMessage(client_id,driver,he_quit);
 }
 
-void Server::ConnectionCoreCB(ConnApiRefT*,ConnApiCbInfoT* info,void*)
+void Server::ConnectionCoreCB(ConnApiRefT* connapi,ConnApiCbInfoT* cbinfo,void* context)
 {
-    if(info->eType==CONNAPI_CBTYPE_GAMEEVENT && info->eNewStatus==CONNAPI_STATUS_DISC)
-        HandleClientDeparture(info->iClientId,false);
+    if(cbinfo->eType==CONNAPI_CBTYPE_GAMEEVENT && cbinfo->eNewStatus==CONNAPI_STATUS_DISC)
+        HandleClientDeparture(cbinfo->iClientId,false);
 }
 
-void Server::ProcessClientStateChangeMessage(SmartBitStream& data,int client)
+void Server::ProcessClientStateChangeMessage(SmartBitStream& bitstream_data,int client_id)
 {
-    const int state=data.GetInt();
+    const int state=bitstream_data.GetInt();
     OnlinePlayer* player=0;
     for(int slot=0;slot<3;++slot) {
         OnlinePlayer* candidate=&OnlinePlayerMgr::m_OnlinePlayer[slot];
-        if(candidate->m_clientId==client) {
+        if(candidate->m_clientId==client_id) {
             player=candidate;
             break;
         }
@@ -320,36 +320,36 @@ void Server::ProcessClientStateChangeMessage(SmartBitStream& data,int client)
     const int oldState=player->m_clientState;
     player->m_clientState=state;
     if(state==CLIENTSTATE_LOADING) {
-        if(oldState!=CLIENTSTATE_DESCRIBED) SendClientLoadMessage(client,player->m_driverNumber);
-    } else if(state==CLIENTSTATE_READY) player->m_ticker=static_cast<unsigned int>(data.GetInt());
+        if(oldState!=CLIENTSTATE_DESCRIBED) SendClientLoadMessage(client_id,player->m_driverNumber);
+    } else if(state==CLIENTSTATE_READY) player->m_ticker=static_cast<unsigned int>(bitstream_data.GetInt());
 }
 
-void Server::SendWelcomeMessage(int client)
+void Server::SendWelcomeMessage(int client_id)
 {
     OnlinePlayer* player=0;
     for(int slot=0;slot<3;++slot) {
         OnlinePlayer* candidate=&OnlinePlayerMgr::m_OnlinePlayer[slot];
-        if(candidate->m_clientId==client) {
+        if(candidate->m_clientId==client_id) {
             player=candidate;
             break;
         }
     }
     const int driver=player->m_driverNumber;
-    SmartBitStream data(true);
-    AddMessageType(data, 0);
-    data.AddInt(client);
-    data.AddInt(driver);
+    SmartBitStream bitstream_data(true);
+    AddMessageType(bitstream_data, 0);
+    bitstream_data.AddInt(client_id);
+    bitstream_data.AddInt(driver);
     const int hostDriver=m_driverNumber;
-    data.AddInt(hostDriver);
-    TheOnlineManager.ExportRaceParams(hostDriver,data);
-    ConnApiClientT* recipient=ConnectionCore::Instance().GetPlayer(client);
+    bitstream_data.AddInt(hostDriver);
+    TheOnlineManager.ExportRaceParams(hostDriver,bitstream_data);
+    ConnApiClientT* recipient=ConnectionCore::Instance().GetPlayer(client_id);
     if(recipient && recipient->GameInfo.eStatus==CONNAPI_STATUS_ACTV)
-        NetworkCore::Instance().Send(recipient->pGameLinkRef,data.GetBuffer(),data.PcGetInlineByteLength(),true);
+        NetworkCore::Instance().Send(recipient->pGameLinkRef,bitstream_data.GetBuffer(),bitstream_data.PcGetInlineByteLength(),true);
 }
 
-void Server::ProcessClockSyncMessage(SmartBitStream& data,int client)
+void Server::ProcessClockSyncMessage(SmartBitStream& bitstream_data,int client_id)
 {
-    const unsigned int packedTime=data.GetBits(32);
+    const unsigned int packedTime=bitstream_data.GetBits(32);
     float time;
     std::memcpy(&time,&packedTime,sizeof(time));
     const float elapsed=RealTimer.GetSeconds()-time;
@@ -357,7 +357,7 @@ void Server::ProcessClockSyncMessage(SmartBitStream& data,int client)
     OnlinePlayer* player=0;
     for(int slot=0;slot<3;++slot) {
         OnlinePlayer* candidate=&OnlinePlayerMgr::m_OnlinePlayer[slot];
-        if(candidate->m_clientId==client) {
+        if(candidate->m_clientId==client_id) {
             player=candidate;
             break;
         }
@@ -368,20 +368,20 @@ void Server::ProcessClockSyncMessage(SmartBitStream& data,int client)
     }
 }
 
-void Server::ProcessScoreMessage(SmartBitStream& data,int client)
+void Server::ProcessScoreMessage(SmartBitStream& bitstream_data,int client_id)
 {
-    TheOnlineManager.SignalScoreMessage(data);
-    SendMessageToAlmostAllClients(client,5,data,false);
+    TheOnlineManager.SignalScoreMessage(bitstream_data);
+    SendMessageToAlmostAllClients(client_id,5,bitstream_data,false);
 }
 
-void Server::ProcessDataCRCMessage(SmartBitStream& data,int client)
+void Server::ProcessDataCRCMessage(SmartBitStream& bitstream_data,int client_id)
 {
-    TheOnlineManager.SignalDataCRCMessage(data);
-    SendMessageToAlmostAllClients(client,13,data,true);
+    TheOnlineManager.SignalDataCRCMessage(bitstream_data);
+    SendMessageToAlmostAllClients(client_id,13,bitstream_data,true);
 }
 
 #include "../LobbyCore.hpp"
-extern "C" int LobbyApiInfo(LobbyApiRefT*,int);
+extern "C" int LobbyApiInfo(LobbyApiRefT* lobby,int kind);
 
 void Server::Think()
 {
@@ -425,7 +425,7 @@ void Server::Think()
         if(ready_count!=OnlinePlayerMgr::m_numPlayers) break;
         m_readyStateStartTime=RealTimer;
         m_ticker=static_cast<int>(bGetTicker());
-        const unsigned int seconds=static_cast<unsigned int>(LobbyApiInfo(LobbyCore::Instance().GetLobbyApiRef(),0x7374696D))+2u;
+        const unsigned int seconds=static_cast<unsigned int>(LobbyApiInfo(LobbyCore::Instance().GetLobbyApiRef(),NET_TAG_SERVER_TIME))+2u;
         TheOnlineManager.SetStartRaceTime(bGetTicker(),2.0f,0.0f,seconds);
         SetState(SERVERSTATE_READY);
         break;
@@ -437,7 +437,7 @@ void Server::Think()
     }
 }
 
-void Server::ProcessCarDescriptionMessage(SmartBitStream& data,int client)
+void Server::ProcessCarDescriptionMessage(SmartBitStream& bitstream_data,int client_id)
 {
     static bTList<SplitPacketNode>* partial[4]={};
     static bool first=true;
@@ -445,30 +445,31 @@ void Server::ProcessCarDescriptionMessage(SmartBitStream& data,int client)
         first=false;
         for(int i=0;i<4;++i) partial[i]=0;
     }
-    if(!partial[client]) {
-        void* memory=::operator new[](sizeof(bTList<SplitPacketNode>));
-        partial[client]=memory?::new(memory) bTList<SplitPacketNode>:0;
+    if(!partial[client_id]) {
+        partial[client_id]=new(__FILE__,__LINE__) bTList<SplitPacketNode>;
     }
-    if(Online::ReceiveChunk(data,*partial[client])!=true) return;
-    SmartBitStream joined;
-    Online::JoinPackets(joined,*partial[client]);
-    const int driver=joined.GetInt();
-    TheOnlineManager.ImportDriverInfo(driver,joined);
-    delete partial[client];
-    partial[client]=0;
-    bTList<SplitPacketNode> packets;
-    joined.Rewind();
-    Online::SplitPacket(R_BI_CARDESCRIPTION,joined,packets);
-    SplitPacketNode* packet=packets.GetHead();
-    while(packet!=packets.EndOfList()) {
-        SendMessageToAlmostAllClients(client,1,packet->data,true);
-        packets.RemoveHead();
-        if(packet) delete packet;
-        packet=packets.GetHead();
+    if(Online::ReceiveChunk(bitstream_data,*partial[client_id])!=true) return;
+    SmartBitStream reassembledData(true);
+    Online::JoinPackets(reassembledData,*partial[client_id]);
+    const int driver=reassembledData.GetInt();
+    for(int slot=0;slot<3;++slot)
+        if(OnlinePlayerMgr::m_OnlinePlayer[slot].m_clientId==client_id) break;
+    TheOnlineManager.ImportDriverInfo(driver,reassembledData);
+    delete partial[client_id];
+    partial[client_id]=0;
+    bTList<SplitPacketNode> packetsToSend;
+    reassembledData.Rewind();
+    Online::SplitPacket(R_BI_CARDESCRIPTION,reassembledData,packetsToSend);
+    SplitPacketNode* node=packetsToSend.GetHead();
+    while(node!=packetsToSend.EndOfList()) {
+        SendMessageToAlmostAllClients(client_id,1,node->data,true);
+        packetsToSend.RemoveHead();
+        if(node) delete node;
+        node=packetsToSend.GetHead();
     }
 }
 
-void Server::ProcessDriverFinishMessage(SmartBitStream& data,int client)
+void Server::ProcessDriverFinishMessage(SmartBitStream& bitstream_data,int client_id)
 {
     static bTList<SplitPacketNode>* partial[4]={};
     static bool first=true;
@@ -476,55 +477,62 @@ void Server::ProcessDriverFinishMessage(SmartBitStream& data,int client)
         first=false;
         for(int i=0;i<4;++i) partial[i]=0;
     }
-    if(!partial[client]) {
+    if(!partial[client_id]) {
         void* memory=::operator new[](sizeof(bTList<SplitPacketNode>));
-        partial[client]=memory?::new(memory) bTList<SplitPacketNode>:0;
+        partial[client_id]=memory?::new(memory) bTList<SplitPacketNode>:0;
     }
-    if(Online::ReceiveChunk(data,*partial[client])!=true) return;
-    SmartBitStream joined(true);
-    Online::JoinPackets(joined,*partial[client]);
-    TheOnlineManager.SignalDriverFinish(joined);
-    delete partial[client];
-    partial[client]=0;
-    bTList<SplitPacketNode> packets;
-    joined.Rewind();
-    Online::SplitPacket(R_BI_DRIVERFINISH,joined,packets);
-    SplitPacketNode* packet=packets.GetHead();
-    while(packet!=packets.EndOfList()) {
-        SendMessageToAlmostAllClients(client,7,packet->data,true);
-        packets.RemoveHead();
+    if(Online::ReceiveChunk(bitstream_data,*partial[client_id])!=true) return;
+    SmartBitStream reassembledData(true);
+    Online::JoinPackets(reassembledData,*partial[client_id]);
+    TheOnlineManager.SignalDriverFinish(reassembledData);
+    delete partial[client_id];
+    partial[client_id]=0;
+    bTList<SplitPacketNode> packetsToSend;
+    reassembledData.Rewind();
+    Online::SplitPacket(R_BI_DRIVERFINISH,reassembledData,packetsToSend);
+    SplitPacketNode* packet=packetsToSend.GetHead();
+    while(packet!=packetsToSend.EndOfList()) {
+        SendMessageToAlmostAllClients(client_id,7,packet->data,true);
+        packetsToSend.RemoveHead();
         if(packet) delete packet;
-        packet=packets.GetHead();
+        packet=packetsToSend.GetHead();
     }
 }
 
 #include "../../world/World.hpp"
 extern IntQuantizer onlinePositionPriorityQuantizer;
 
-void Server::ProcessCarMessage(SmartBitStream& data,int client)
+bool ExtrapolatedCar::IsAbleToSee(ExtrapolatedCar& extrapolatedCar,ePosDataPriorityMask posDataPriorityMask)
+{
+    return true;
+}
+
+void Server::ProcessCarMessage(SmartBitStream& bitstream_data,int client_id)
 {
     OnlinePlayer* player=0;
     for(int slot=0;slot<3;++slot) {
         OnlinePlayer* candidate=&OnlinePlayerMgr::m_OnlinePlayer[slot];
-        if(candidate->m_clientId==client) {
+        if(candidate->m_clientId==client_id) {
             player=candidate;
             break;
         }
     }
     if(m_state<SERVERSTATE_READY || TheOnlineManager.GetState()!=OLS_RACING || !player) return;
-    data.GetQuantizedInt(Online::m_driverNumberQuantizer);
-    const unsigned int mask=static_cast<unsigned int>(data.GetQuantizedInt(onlinePositionPriorityQuantizer));
-    const int driver=player->m_driverNumber;
-    OnlineRacer* sender=TheOnlineManager.GetOnlineRacer(driver);
-    if(!sender || !sender->IsConnected()) return;
-    TheOnlineManager.ImportPositionData(driver,data,static_cast<ePosDataPriorityMask>(mask));
+    int (SmartBitStream::*readInt)(IntQuantizer&)=&SmartBitStream::GetQuantizedInt;
+    (bitstream_data.*readInt)(Online::m_driverNumberQuantizer);
+    const ePosDataPriorityMask pos_priority=static_cast<ePosDataPriorityMask>((bitstream_data.*readInt)(onlinePositionPriorityQuantizer));
+    const int driver_number=player->GetDriverNumber();
+    OnlineRacer* sender=TheOnlineManager.GetOnlineRacer(driver_number);
+    bool (OnlineRacer::*connected)()=&OnlineRacer::IsConnected;
+    if(!sender || !(sender->*connected)()) return;
+    TheOnlineManager.ImportPositionData(driver_number,bitstream_data,pos_priority);
     for(int i=0;i<3;++i) {
-        OnlinePlayer* destination=&OnlinePlayerMgr::m_OnlinePlayer[i];
-        if(destination->m_clientId==-1 || destination->m_clientId==client || destination->m_clientState<CLIENTSTATE_NIS) continue;
-        OnlineRacer* receiver=TheOnlineManager.GetOnlineRacer(destination->m_driverNumber);
-        if(receiver) SendMessageToOneClient(destination->m_clientId,2,data,false);
+        OnlinePlayer* destination=OnlinePlayerMgr::GetOnlinePlayer(i);
+        if(!destination || destination->GetClientId()==client_id || destination->m_clientState<CLIENTSTATE_NIS) continue;
+        OnlineRacer* receiver=TheOnlineManager.GetOnlineRacer(destination->GetDriverNumber());
+        if(receiver && receiver->IsAbleToSee(*sender,pos_priority)) SendMessageToOneClient(destination->GetClientId(),2,bitstream_data,false);
     }
-    SendCarSpamClockSyncMessage(client,mask);
+    SendCarSpamClockSyncMessage(client_id,pos_priority);
 }
 
 static inline void AddPositionField(SmartBitStream& data,int value,const IntQuantizer& quantizer)
@@ -535,24 +543,24 @@ static inline void AddPositionField(SmartBitStream& data,int value,const IntQuan
     data.AddBits(static_cast<unsigned int>(value)-static_cast<unsigned int>(minimum),quantizer.GetNumBits());
 }
 
-void Server::SendCarSpamClockSyncMessage(int client,unsigned int mask)
+void Server::SendCarSpamClockSyncMessage(int to_client_id,unsigned int priority_mask)
 {
     if(!pCurrentWorld || !TheOnlineManager.pRacers[m_driverNumber]) return;
-    SmartBitStream data(true);
-    AddMessageType(data, 4);
-    data.AddInt(TheOnlineManager.GetMasterTime());
-    const int driver=m_driverNumber;
-    AddPositionField(data,driver,Online::m_driverNumberQuantizer);
-    AddPositionField(data,mask&15,onlinePositionPriorityQuantizer);
-    TheOnlineManager.ExportPositionData(driver,data,static_cast<ePosDataPriorityMask>(mask));
-    SendMessageToOneClient(client,4,data,false);
+    SmartBitStream bitstream_data(true);
+    AddMessageType(bitstream_data, 4);
+    bitstream_data.AddInt(TheOnlineManager.GetMasterTime());
+    const int driver_number=m_driverNumber;
+    AddPositionField(bitstream_data,driver_number,Online::m_driverNumberQuantizer);
+    AddPositionField(bitstream_data,priority_mask&15,onlinePositionPriorityQuantizer);
+    TheOnlineManager.ExportPositionData(driver_number,bitstream_data,static_cast<ePosDataPriorityMask>(priority_mask));
+    SendMessageToOneClient(to_client_id,4,bitstream_data,false);
 }
 
-void Server::ProcessStartRaceSyncMessage(SmartBitStream& data,int client)
+void Server::ProcessStartRaceSyncMessage(SmartBitStream& bitstream_data,int client_id)
 {
-    const unsigned int tick=static_cast<unsigned int>(data.GetInt());
+    const unsigned int tick=static_cast<unsigned int>(bitstream_data.GetInt());
     for(int i=0;i<3;++i) {
-        if(OnlinePlayerMgr::m_OnlinePlayer[i].m_clientId==client) break;
+        if(OnlinePlayerMgr::m_OnlinePlayer[i].m_clientId==client_id) break;
     }
     if(m_state!=SERVERSTATE_READY) return;
     SmartBitStream reply(true);
@@ -563,7 +571,7 @@ void Server::ProcessStartRaceSyncMessage(SmartBitStream& data,int client)
     std::memcpy(&packed,&startTime,sizeof(packed));
     reply.AddBits(packed,32);
     reply.AddInt(TheOnlineManager.mSunPhaseTime);
-    ConnApiClientT* player=ConnectionCore::Instance().GetPlayer(client);
+    ConnApiClientT* player=ConnectionCore::Instance().GetPlayer(client_id);
     if(player && player->GameInfo.eStatus==CONNAPI_STATUS_ACTV) {
         const int length=reply.PcGetInlineByteLength();
         NetworkCore::Instance().Send(player->pGameLinkRef,reply.GetBuffer(),length,false);

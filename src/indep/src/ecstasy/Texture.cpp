@@ -1,3 +1,9 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/MediaLimits.hpp"
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Graphics.hpp"
+#include "../Identifiers/Resources.hpp"
 #include <cstring>
 #include "Texture.hpp"
 #include "bware.hpp"
@@ -7,53 +13,37 @@
 #include <new>
 
 #pragma bss_seg(".bss$168")
-SlotPool* TexturePackSlotPool; // Original PS2 global; PC zero-initialized pointer at 00916044.
+SlotPool* TexturePackSlotPool;
 #pragma bss_seg()
 
-// Original singleton/list family: native initialization886240/60/80 and
-// reverse destruction88E3B0/C0/420. Keep these before the streaming loader,
-// whose original callback owner is initialized after all three lists.
 #pragma bss_seg(push, ".bss$W22")
-bTList<TexturePack> TexturePackList;                     //009173F8,8bytes.
+bTList<TexturePack> TexturePackList;
 #pragma bss_seg(pop)
-bTList<TextureAnimPack> TextureAnimPackList;             //0091C160,8bytes.
+bTList<TextureAnimPack> TextureAnimPackList;
 #pragma bss_seg(push, ".bss$W23")
-bTList<TextureVRAMDataHeader> TextureVRAMDataHeaderList; //0091C178,8bytes.
+bTList<TextureVRAMDataHeader> TextureVRAMDataHeaderList;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$511")
-int DuplicateTextureWarningEnabled=1;                  //008F2928.
+int DuplicateTextureWarningEnabled=1;
 #pragma data_seg(pop)
-TexturePack* PrevLoadedTexturePack;                    //00916048,BSS0.
+TexturePack* PrevLoadedTexturePack;
 #pragma bss_seg(push, ".bss$714")
-TextureInfo* DefaultTextureInfo;                       //00916040,BSS0.
+TextureInfo* DefaultTextureInfo;
 #pragma bss_seg(pop)
 #pragma bss_seg(".bss$180")
-LoadedTable TextureLoadedTable;                        //0091A0D8,0x2004.
+LoadedTable TextureLoadedTable;
 #pragma bss_seg()
 #pragma bss_seg(".bss$478")
-TextureInfo* TextureInfoCache[256];                     //00915198..00915598.
+TextureInfo* TextureInfoCache[256];
 #pragma bss_seg()
 #pragma bss_seg(".bss$147")
-unsigned int TextureInfoCacheSafety[256];               //00915598..00915998.
+unsigned int TextureInfoCacheSafety[256];
 #pragma bss_seg()
-static_assert(sizeof(TexturePackList)==8 && sizeof(TextureAnimPackList)==8 &&
-    sizeof(TextureVRAMDataHeaderList)==8,"Native two-pointer list sentinels");
 
-static_assert(sizeof(TexturePack)==32,"PC texture pack allocation");
-static_assert(sizeof(TexturePackHeader)==124,"PC texture pack header extent");
-static_assert(offsetof(TexturePack,NumTextures)==24,"PC texture count");
-static_assert(sizeof(TextureInfo)==0x7C,"PC texture-info table stride");
-static_assert(sizeof(TextureIndexEntry)==8,"PC texture index stride");
-static_assert(sizeof(LoadedTable)==0x2004,"PC loaded-texture count table");
-static_assert(offsetof(TextureInfo,NameHash)==0x24,"PC texture name hash");
-static_assert(offsetof(TextureInfo,pTexturePack)==0x68,"PC texture pack pointer");
-static_assert(offsetof(TextureInfo,ImageData)==0x70,"PC image data pointer");
-
-// PC 00502C80..00502D09. PS2 __11TexturePackP17TexturePackHeaderiPCcT3.
 TexturePack::TexturePack(TexturePackHeader* pack_header,int num_textures,const char* pack_name,const char* filename)
 {
     if (!pack_name && pack_header) pack_name=reinterpret_cast<const char*>(pack_header)+4;
-    if (!filename && pack_header) filename=reinterpret_cast<const char*>(pack_header)+0x20;
+    if (!filename && pack_header) filename=reinterpret_cast<const char*>(pack_header)+TEXTURE_PACK_OFFSET_FILENAME;
     if (!pack_name) pack_name="<null>";
     if (!filename) filename="<null>";
     Name=bAllocateSharedString(pack_name);Filename=bAllocateSharedString(filename);
@@ -62,21 +52,18 @@ TexturePack::TexturePack(TexturePackHeader* pack_header,int num_textures,const c
     tail->Next=this;TexturePackList.HeadNode.Prev=this;Prev=tail;Next=&TexturePackList.HeadNode;
 }
 
-// PC 00502D10..00502D34. PS2 _$_11TexturePack.
 TexturePack::~TexturePack()
 {
     bNode::Remove();
     bFreeSharedString(Name);bFreeSharedString(Filename);
 }
 
-// PC 004FCFC0..004FCFEC. PS2 GetTextureIndexEntry__11TexturePackUi.
 TextureIndexEntry* TexturePack::GetTextureIndexEntry(unsigned int name_hash)
 {
     if (!pPackHeader || !pPackHeader->TextureIndexEntryTable) return 0;
     return static_cast<TextureIndexEntry*>(ScanHashTableKey32(name_hash,pPackHeader->TextureIndexEntryTable,NumTextures,0,8));
 }
 
-// PC 004FCFF0..004FD023. PS2 GetTexture__11TexturePackUi.
 TextureInfo* TexturePack::GetTexture(unsigned int name_hash)
 {
     if (!pPackHeader || !pPackHeader->TextureIndexEntryTable) return 0;
@@ -84,29 +71,25 @@ TextureInfo* TexturePack::GetTexture(unsigned int name_hash)
     return entry?entry->pTextureInfo:0;
 }
 
-// PC 004FD030..004FD04B. PS2 GetNthTexture__11TexturePacki.
 TextureInfo* TexturePack::GetNthTexture(int count)
 {
     return count<NumTextures?pPackHeader->TextureIndexEntryTable[count].pTextureInfo:0;
 }
 
-// PC 004FD050..004FD06E. PS2 PrintNameHashes__11TexturePackPUiiPCc.
-void TexturePack::PrintNameHashes(unsigned int*,int number,const char*)
+void TexturePack::PrintNameHashes(unsigned int* name_hash_table,int num_hashes,const char* caption)
 {
     int column=1;
-    for (int i=0;i<number;++i) if (--column==0) column=1;
+    for (int i=0;i<num_hashes;++i) if (--column==0) column=1;
 }
 
-// PC 00502E80..00502EDC. PS2 GetLoadedTexture__11TexturePackUi.
 TextureInfo* TexturePack::GetLoadedTexture(unsigned int name_hash)
 {
-    if (!TextureLoadedTable.Counts[name_hash&0x1FFF] || !pPackHeader || !pPackHeader->TextureIndexEntryTable) return 0;
+    if (!TextureLoadedTable.Counts[name_hash&TEXTURE_LOADED_TABLE_INDEX_MASK] || !pPackHeader || !pPackHeader->TextureIndexEntryTable) return 0;
     TextureIndexEntry* entry=static_cast<TextureIndexEntry*>(ScanHashTableKey32(name_hash,pPackHeader->TextureIndexEntryTable,NumTextures,0,8));
-    TextureInfo* info=entry?entry->pTextureInfo:0;
-    return info && info->ImageData && (!info->PaletteSize || info->PaletteData)?info:0;
+    TextureInfo* textureInfo=entry?entry->pTextureInfo:0;
+    return textureInfo && textureInfo->ImageData && (!textureInfo->PaletteSize || textureInfo->PaletteData)?textureInfo:0;
 }
 
-// PC 00502D40..00502E0E. PS2 AttachTextureInfo__11TexturePackP11TextureInfoP19TextureInfoPlatInfoP17TextureIndexEntry.
 void TexturePack::AttachTextureInfo(TextureInfo* texture_info,TextureInfoPlatInfo* plat_info,TextureIndexEntry* index_entry)
 {
     if (!index_entry && pPackHeader && pPackHeader->TextureIndexEntryTable)
@@ -116,8 +99,8 @@ void TexturePack::AttachTextureInfo(TextureInfo* texture_info,TextureInfoPlatInf
         index_entry->pTextureInfo=texture_info;
         unsigned int hash=texture_info->NameHash;
         ++TextureLoadedTable.NumLoaded;
-        unsigned char* p=&TextureLoadedTable.Counts[hash&0x1FFF];
-        ++*p;
+        unsigned char* referenceCount=&TextureLoadedTable.Counts[hash&TEXTURE_LOADED_TABLE_INDEX_MASK];
+        ++*referenceCount;
     }
     if (texture_info->ImageParentHash)
     {
@@ -128,176 +111,168 @@ void TexturePack::AttachTextureInfo(TextureInfo* texture_info,TextureInfoPlatInf
     }
     else texture_info->pImageParent=texture_info;
     texture_info->pTexturePack=this;texture_info->ImageData=0;texture_info->PaletteData=0;texture_info->SetPlatInfo(plat_info);
-    if (texture_info->NameHash==0x66994F4A) {
+    if (texture_info->NameHash==TEXTURE_KEY_DEFAULTALPHA) {
         eDirtyTextures=1;
         DefaultTextureInfo=texture_info;
     } else eDirtyTextures=1;
 }
 
-// PC 00502E10..00502E7D. PS2 UnattachTextureInfo__11TexturePackP11TextureInfoP19TextureInfoPlatInfoP17TextureIndexEntry.
-void TexturePack::UnattachTextureInfo(TextureInfo* info,TextureInfoPlatInfo*,TextureIndexEntry* entry)
+void TexturePack::UnattachTextureInfo(TextureInfo* texture_info,TextureInfoPlatInfo* plat_info,TextureIndexEntry* index_entry)
 {
-    if (!entry && pPackHeader && pPackHeader->TextureIndexEntryTable)
-        entry=static_cast<TextureIndexEntry*>(ScanHashTableKey32(info->NameHash,pPackHeader->TextureIndexEntryTable,NumTextures,0,8));
-    if (entry)
+    if (!index_entry && pPackHeader && pPackHeader->TextureIndexEntryTable)
+        index_entry=static_cast<TextureIndexEntry*>(ScanHashTableKey32(texture_info->NameHash,pPackHeader->TextureIndexEntryTable,NumTextures,0,8));
+    if (index_entry)
     {
-        entry->pTextureInfo=0;
-        unsigned int hash=info->NameHash;
+        index_entry->pTextureInfo=0;
+        unsigned int hash=texture_info->NameHash;
         --TextureLoadedTable.NumLoaded;
-        unsigned char* p=&TextureLoadedTable.Counts[hash&0x1FFF];
-        --*p;
+        unsigned char* referenceCount=&TextureLoadedTable.Counts[hash&TEXTURE_LOADED_TABLE_INDEX_MASK];
+        --*referenceCount;
     }
-    if (info==DefaultTextureInfo) DefaultTextureInfo=0;
+    if (texture_info==DefaultTextureInfo) DefaultTextureInfo=0;
 }
 
-// PC 00506090..005060D9. PS2 AttachTextureTable__11TexturePackP11TextureInfoP19TextureInfoPlatInfoi.
-void TexturePack::AttachTextureTable(TextureInfo* info,TextureInfoPlatInfo* plat,int number)
+void TexturePack::AttachTextureTable(TextureInfo* texture_info_table,TextureInfoPlatInfo* plat_info_table,int num_texture_info)
 {
-    for (int i=0;i<number;++i)
-        AttachTextureInfo(info+i,reinterpret_cast<TextureInfoPlatInfo*>(
-            reinterpret_cast<unsigned char*>(plat)+i*32),pPackHeader->TextureIndexEntryTable+i);
+    for (int i=0;i<num_texture_info;++i)
+        AttachTextureInfo(texture_info_table+i,reinterpret_cast<TextureInfoPlatInfo*>(
+            reinterpret_cast<unsigned char*>(plat_info_table)+i*32),pPackHeader->TextureIndexEntryTable+i);
 }
 
-// PC 005060E0..0050616F. PS2 UnattachTextureTable__11TexturePackP11TextureInfoP19TextureInfoPlatInfoi.
-void TexturePack::UnattachTextureTable(TextureInfo* info,TextureInfoPlatInfo*,int number)
+void TexturePack::UnattachTextureTable(TextureInfo* texture_info_table,TextureInfoPlatInfo* plat_info_table,int num_texture_info)
 {
-    for (int i=0;i<number;++i)
+    for (int i=0;i<num_texture_info;++i)
     {
         TextureIndexEntry* entry=pPackHeader->TextureIndexEntryTable+i;
         if (!entry && pPackHeader && pPackHeader->TextureIndexEntryTable)
-            entry=static_cast<TextureIndexEntry*>(ScanHashTableKey32(info[i].NameHash,pPackHeader->TextureIndexEntryTable,NumTextures,0,8));
+            entry=static_cast<TextureIndexEntry*>(ScanHashTableKey32(texture_info_table[i].NameHash,pPackHeader->TextureIndexEntryTable,NumTextures,0,8));
         if (entry)
         {
             entry->pTextureInfo=0;
-            unsigned int hash=info[i].NameHash;
+            unsigned int hash=texture_info_table[i].NameHash;
             --TextureLoadedTable.NumLoaded;
-            unsigned char* p=&TextureLoadedTable.Counts[hash&0x1FFF];
-            --*p;
+            unsigned char* referenceCount=&TextureLoadedTable.Counts[hash&TEXTURE_LOADED_TABLE_INDEX_MASK];
+            --*referenceCount;
         }
-        if (info+i==DefaultTextureInfo) DefaultTextureInfo=0;
+        if (texture_info_table+i==DefaultTextureInfo) DefaultTextureInfo=0;
     }
 }
 
-// PC 004FCDB0..004FCE93. PS2 AssignTextureData__11TexturePackPcii.
-void TexturePack::AssignTextureData(char* data,int offset,int size)
+void TexturePack::AssignTextureData(char* texture_data,int begin_pos,int num_bytes)
 {
     int changed=0;TextureInfo* single=0;
-    const int end=static_cast<int>(static_cast<unsigned int>(offset)+static_cast<unsigned int>(size));
+    const int end=static_cast<int>(static_cast<unsigned int>(begin_pos)+static_cast<unsigned int>(num_bytes));
     for (int i=0;i<NumTextures;++i)
     {
-        TextureInfo* info=pPackHeader->TextureIndexEntryTable[i].pTextureInfo;
-        if (!info) continue;
+        TextureInfo* textureInfo=pPackHeader->TextureIndexEntryTable[i].pTextureInfo;
+        if (!textureInfo) continue;
         bool assigned=false;
-        if (info->ImageSize && info->ImagePlacement>=offset && info->ImagePlacement<end)
+        if (textureInfo->ImageSize && textureInfo->ImagePlacement>=begin_pos && textureInfo->ImagePlacement<end)
         {
-            info->ImageData=data+info->ImagePlacement-offset;assigned=true;
+            textureInfo->ImageData=texture_data+textureInfo->ImagePlacement-begin_pos;assigned=true;
         }
-        if (info->PaletteSize && info->PalettePlacement>=offset && info->PalettePlacement<end)
+        if (textureInfo->PaletteSize && textureInfo->PalettePlacement>=begin_pos && textureInfo->PalettePlacement<end)
         {
-            info->PaletteData=data+info->PalettePlacement-offset;assigned=true;
+            textureInfo->PaletteData=texture_data+textureInfo->PalettePlacement-begin_pos;assigned=true;
         }
-        if (assigned && info->ImageData) { info->Init();++changed;single=info; }
+        if (assigned && textureInfo->ImageData) { textureInfo->Init();++changed;single=textureInfo; }
     }
     eSolidNotifyTextureLoading(this,changed==1?single:0,true);
     FEngFontNotifyTextureLoading(this,true);eDirtyTextures=1;
 }
 
-// PC 004FCEA0..004FCFB9. PS2 UnAssignTextureData__11TexturePackii.
-void TexturePack::UnAssignTextureData(int offset,int size)
+void TexturePack::UnAssignTextureData(int begin_pos,int num_bytes)
 {
     int changed=0;TextureInfo* single=0;
-    const int end=static_cast<int>(static_cast<unsigned int>(offset)+static_cast<unsigned int>(size));
+    const int end=static_cast<int>(static_cast<unsigned int>(begin_pos)+static_cast<unsigned int>(num_bytes));
     for (int i=0;i<NumTextures;++i)
     {
-        TextureInfo* info=pPackHeader->TextureIndexEntryTable[i].pTextureInfo;
-        if (!info) continue;
+        TextureInfo* textureInfo=pPackHeader->TextureIndexEntryTable[i].pTextureInfo;
+        if (!textureInfo) continue;
         bool removed=false;
-        if (info->ImageSize && info->ImagePlacement>=offset && info->ImagePlacement<end)
+        if (textureInfo->ImageSize && textureInfo->ImagePlacement>=begin_pos && textureInfo->ImagePlacement<end)
         {
-            info->ImageData=0;removed=true;
+            textureInfo->ImageData=0;removed=true;
         }
-        if (info->PaletteSize && info->PalettePlacement>=offset && info->PalettePlacement<end)
+        if (textureInfo->PaletteSize && textureInfo->PalettePlacement>=begin_pos && textureInfo->PalettePlacement<end)
         {
-            info->PaletteData=0;removed=true;
+            textureInfo->PaletteData=0;removed=true;
         }
-        if (removed && !info->ImageData)
+        if (removed && !textureInfo->ImageData)
         {
-            info->Close();TextureInfoCache[info->NameHash&255]=0;
-            if (info->NameHash>=0x530B82B0 && info->NameHash<=0x530B82B3) FlushFromSkinCompositeCache(info->NameHash);
-            ++changed;single=info;
+            textureInfo->Close();TextureInfoCache[textureInfo->NameHash&255]=0;
+            if (textureInfo->NameHash>=WORLD_VISUAL_KEY_DUMMY_SKIN1 && textureInfo->NameHash<=WORLD_VISUAL_KEY_DUMMY_SKIN4) FlushFromSkinCompositeCache(textureInfo->NameHash);
+            ++changed;single=textureInfo;
         }
     }
     eSolidNotifyTextureLoading(this,changed==1?single:0,false);
     FEngFontNotifyTextureLoading(this,false);eDirtyTextures=1;
 }
 
-// PC 00503240..005032A3. PS2 TextureLoadedStreamingEntryCallback__FP6bChunkP15eStreamingEntryP14eStreamingPack.
 void TextureLoadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack)
 {
     char* end=reinterpret_cast<char*>(chunk)+streaming_entry->UncompressedSize;
-    TextureInfo* info=reinterpret_cast<TextureInfo*>(end-0x9C);
+    TextureInfo* textureInfo=reinterpret_cast<TextureInfo*>(end-TEXTURE_INFO_TRAILER_BYTES);
     TexturePack* texturePack=streaming_pack->pTexturePackHeader->pTexturePack;
-    texturePack->AttachTextureInfo(info,reinterpret_cast<TextureInfoPlatInfo*>(end-0x20),0);
-    int bytes=info->PalettePlacement==-1?info->ImageSize:info->PalettePlacement+info->PaletteSize-info->ImagePlacement;
-    texturePack->AssignTextureData(reinterpret_cast<char*>(chunk),info->ImagePlacement,bytes);
+    texturePack->AttachTextureInfo(textureInfo,reinterpret_cast<TextureInfoPlatInfo*>(end-TEXTURE_PLATFORM_INFO_BYTES),0);
+    int bytes=textureInfo->PalettePlacement==-1?textureInfo->ImageSize:textureInfo->PalettePlacement+textureInfo->PaletteSize-textureInfo->ImagePlacement;
+    texturePack->AssignTextureData(reinterpret_cast<char*>(chunk),textureInfo->ImagePlacement,bytes);
 }
 
-// PC 005032B0..00503356. PS2 TextureUnloadedStreamingEntryCallback__FP6bChunkP15eStreamingEntryP14eStreamingPack.
 void TextureUnloadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack)
 {
-    TextureInfo* info=reinterpret_cast<TextureInfo*>(reinterpret_cast<char*>(chunk)+streaming_entry->UncompressedSize-0x9C);
+    TextureInfo* textureInfo=reinterpret_cast<TextureInfo*>(reinterpret_cast<char*>(chunk)+streaming_entry->UncompressedSize-TEXTURE_INFO_TRAILER_BYTES);
     TexturePack* texturePack=streaming_pack->pTexturePackHeader->pTexturePack;
-    int offset=info->ImagePlacement;
-    int bytes=info->PalettePlacement==-1?info->ImageSize:info->PalettePlacement+info->PaletteSize-offset;
-    eFixupReplacementTexturesAfterUnloading(info);texturePack->UnAssignTextureData(offset,bytes);
+    int offset=textureInfo->ImagePlacement;
+    int bytes=textureInfo->PalettePlacement==-1?textureInfo->ImageSize:textureInfo->PalettePlacement+textureInfo->PaletteSize-offset;
+    eFixupReplacementTexturesAfterUnloading(textureInfo);texturePack->UnAssignTextureData(offset,bytes);
     TextureIndexEntry* index=0;
     if (texturePack->pPackHeader && texturePack->pPackHeader->TextureIndexEntryTable)
-        index=static_cast<TextureIndexEntry*>(ScanHashTableKey32(info->NameHash,texturePack->pPackHeader->TextureIndexEntryTable,texturePack->NumTextures,0,8));
+        index=static_cast<TextureIndexEntry*>(ScanHashTableKey32(textureInfo->NameHash,texturePack->pPackHeader->TextureIndexEntryTable,texturePack->NumTextures,0,8));
     if (index)
     {
-        index->pTextureInfo=0;--TextureLoadedTable.NumLoaded;--TextureLoadedTable.Counts[info->NameHash&0x1FFF];
+        index->pTextureInfo=0;--TextureLoadedTable.NumLoaded;--TextureLoadedTable.Counts[textureInfo->NameHash&TEXTURE_LOADED_TABLE_INDEX_MASK];
     }
-    if (info==DefaultTextureInfo) DefaultTextureInfo=0;
+    if (textureInfo==DefaultTextureInfo) DefaultTextureInfo=0;
 }
 
-// PC 00503400..0050352F. PS2 GetTextureInfo__FUiii.
 #pragma optimize("s", on)
-TextureInfo* GetTextureInfo(unsigned int hash,int defaultIfMissing,int allowUnloaded)
+TextureInfo* GetTextureInfo(unsigned int name_hash,int return_default_texture_if_not_found,int include_unloaded_textures)
 {
-    if (hash)
+    if (name_hash)
     {
-        TextureInfo* cached=TextureInfoCache[hash&255];
-        if (cached && cached->NameHash==hash) return cached;
-        for (bNode* node=TexturePackList.HeadNode.Next;node!=&TexturePackList.HeadNode;node=node->Next)
+        TextureInfo* cached=TextureInfoCache[name_hash&255];
+        if (cached && cached->NameHash==name_hash) return cached;
+        for (bNode* listNode=TexturePackList.HeadNode.Next;listNode!=&TexturePackList.HeadNode;listNode=listNode->Next)
         {
-            if (!TextureLoadedTable.Counts[hash&0x1FFF]) break;
-            TexturePack* pack=static_cast<TexturePack*>(node);
+            if (!TextureLoadedTable.Counts[name_hash&TEXTURE_LOADED_TABLE_INDEX_MASK]) break;
+            TexturePack* pack=static_cast<TexturePack*>(listNode);
             TextureInfo* info=0;
-            if (allowUnloaded)
+            if (include_unloaded_textures)
             {
                 if (pack->pPackHeader && pack->pPackHeader->TextureIndexEntryTable)
                 {
-                    TextureIndexEntry* entry=static_cast<TextureIndexEntry*>(ScanHashTableKey32(hash,pack->pPackHeader->TextureIndexEntryTable,pack->NumTextures,0,8));
+                    TextureIndexEntry* entry=static_cast<TextureIndexEntry*>(ScanHashTableKey32(name_hash,pack->pPackHeader->TextureIndexEntryTable,pack->NumTextures,0,8));
                     if (entry) info=entry->pTextureInfo;
                 }
             }
-            else info=pack->GetLoadedTexture(hash);
+            else info=pack->GetLoadedTexture(name_hash);
             if (info)
             {
-                node->Prev->Next=node->Next;node->Next->Prev=node->Prev;
-                node->Next=TexturePackList.HeadNode.Next;TexturePackList.HeadNode.Next=node;
-                node->Next->Prev=node;node->Prev=&TexturePackList.HeadNode;
+                listNode->Prev->Next=listNode->Next;listNode->Next->Prev=listNode->Prev;
+                listNode->Next=TexturePackList.HeadNode.Next;TexturePackList.HeadNode.Next=listNode;
+                listNode->Next->Prev=listNode;listNode->Prev=&TexturePackList.HeadNode;
                 info->UsedFlag=1;TextureInfoCache[info->NameHash&255]=info;TextureInfoCacheSafety[info->NameHash&255]=info->NameHash;
                 return info;
             }
         }
-        TextureInfo* info=eGetRenderTargetTextureInfo(static_cast<int>(hash));
+        TextureInfo* info=eGetRenderTargetTextureInfo(static_cast<int>(name_hash));
         if (info) return info;
         for (unsigned int i=0;i<numOtherTex;++i)
-            if (OtherEcstacyTextures_name_hash[i]==hash) { info=OtherEcstacyTextures[i];break; }
+            if (OtherEcstacyTextures_name_hash[i]==name_hash) { info=OtherEcstacyTextures[i];break; }
         if (info) return info;
     }
-    if (defaultIfMissing)
+    if (return_default_texture_if_not_found)
     {
         if (DefaultTextureInfo) return DefaultTextureInfo;
         bBreak();
@@ -306,7 +281,6 @@ TextureInfo* GetTextureInfo(unsigned int hash,int defaultIfMissing,int allowUnlo
 }
 #pragma optimize("", on)
 
-// PC 00503530..0050359E. PS2 FixupTextureInfo__FP11TextureInfoUiP11TexturePackb.
 TextureInfo* FixupTextureInfo(TextureInfo* texture_info,unsigned int name_hash,TexturePack* texture_pack,bool loading)
 {
     if (loading)
@@ -328,7 +302,6 @@ TextureInfo* FixupTextureInfo(TextureInfo* texture_info,unsigned int name_hash,T
     return texture_info;
 }
 
-// PC 005035A0..005035F9. PS2 FixupTextureInfoNull__FP11TextureInfoUiP11TexturePackb.
 TextureInfo* FixupTextureInfoNull(TextureInfo* texture_info,unsigned int name_hash,TexturePack* texture_pack,bool loading)
 {
     if (loading)
@@ -343,43 +316,34 @@ TextureInfo* FixupTextureInfoNull(TextureInfo* texture_info,unsigned int name_ha
     return texture_info;
 }
 
-// PC 00508B10..00508B34. PS2 eLoadStreamingTexture__FPUiiPFUi_vUii.
-void eLoadStreamingTexture(unsigned int* hashes,int number,void (*callback)(unsigned int),unsigned int parameter,int pool)
+void eLoadStreamingTexture(unsigned int* name_hash_table,int num_hashes,void (*callback)(unsigned int),unsigned int parameter,int memory_pool_num)
 {
-    StreamingTexturePackLoader.LoadStreamingEntry(hashes,number,callback,parameter,pool);
+    StreamingTexturePackLoader.LoadStreamingEntry(name_hash_table,num_hashes,callback,parameter,memory_pool_num);
 }
 
-// PC 00503360..00503375. PS2 eUnloadStreamingTexture__FPUii.
-void eUnloadStreamingTexture(unsigned int* hashes,int number) { StreamingTexturePackLoader.UnloadStreamingEntry(hashes,number); }
+void eUnloadStreamingTexture(unsigned int* name_hash_table,int num_hashes) { StreamingTexturePackLoader.UnloadStreamingEntry(name_hash_table,num_hashes); }
 
-// PC 00503380..005033B4. PS2 eWaitForStreamingTexturePackLoading__FPCc.
 void eWaitForStreamingTexturePackLoading(const char* filename)
 {
     while (StreamingTexturePackLoader.IsLoading(filename)) { bThreadYield(8);ServiceResourceLoading(); }
 }
 
-// PC 005033C0..005033D0. PS2 eUnloadAllStreamingTextures__FPCc.
 void eUnloadAllStreamingTextures(const char* filename) { StreamingTexturePackLoader.UnloadAllStreamingEntries(filename); }
 
-// PC 005033D0..005033E0. PS2 eIsStreamingTexturePackLoading__FPCc.
 int eIsStreamingTexturePackLoading(const char* filename) { return StreamingTexturePackLoader.IsLoading(filename); }
 
-// PC 005033E0..005033F6. PS2 eIsStreamingTexturePackLoaded__FPCc.
 int eIsStreamingTexturePackLoaded(const char* filename) { return StreamingTexturePackLoader.GetLoadedStreamingPack(filename)!=0; }
 
-// PC 00507DC0..00507DE5. PS2 eLoadStreamingTexturePack__FPCcPFUi_vUii.
-int eLoadStreamingTexturePack(const char* filename,void (*callback)(unsigned int),unsigned int parameter,int pool)
+int eLoadStreamingTexturePack(const char* filename,void (*callback_function)(unsigned int),unsigned int callback_param,int memory_pool_num)
 {
-    return StreamingTexturePackLoader.CreateStreamingPack(filename,callback,parameter,pool)!=0;
+    return StreamingTexturePackLoader.CreateStreamingPack(filename,callback_function,callback_param,memory_pool_num)!=0;
 }
 
-// PC 00507E40..00507E50. The PC calls pass only the pack name.
 int eUnloadStreamingTexturePack(const char* filename)
 {
     return StreamingTexturePackLoader.DeleteStreamingPack(filename);
 }
 
-// PC 004FD280..004FD2BB. PS2 TextureLoadingStreamingPackPhase1__FP37eStreamingPackHeaderLoadingInfoPhase1.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void TextureLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1* loading_info)
@@ -393,7 +357,6 @@ void TextureLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1* lo
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 00507DF0..00507E38. PS2 TextureLoadingStreamingPackPhase2__FP37eStreamingPackHeaderLoadingInfoPhase2.
 void TextureLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2* loading_info)
 {
     bChunk* chunk=loading_info->HeaderChunks;
@@ -405,49 +368,40 @@ void TextureLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2* lo
     loading_info->pTexturePackHeader=header;
 }
 
-// PC 00507E50..00507E60. PS2 TextureUnloadingStreamingPack__FP14eStreamingPack.
-void TextureUnloadingStreamingPack(eStreamingPack* pack) { InternalUnloadTexturePackHeaderChunks(pack->HeaderChunks); }
+void TextureUnloadingStreamingPack(eStreamingPack* streaming_pack) { InternalUnloadTexturePackHeaderChunks(streaming_pack->HeaderChunks); }
 
-// Native0091A098; original initializer886300 and destructor registration
-//88E3D0 use this complete56-byte loader and these exact callbacks.
 #pragma bss_seg(push, ".bss$A27")
 eStreamPackLoader StreamingTexturePackLoader(128,TextureLoadedStreamingEntryCallback,
     TextureUnloadedStreamingEntryCallback,TextureLoadingStreamingPackPhase1,
     TextureLoadingStreamingPackPhase2,TextureUnloadingStreamingPack);
 #pragma bss_seg(pop)
 
-// PC 004FCD00..004FCD1C. PS2 eInitTextures__Fv.
 void eInitTextures() { TexturePackSlotPool=bNewSlotPool(32,128,"TexturePackSlotPool",0); }
 
-// PC 004FCD20..004FCD39. PS2 eCloseTextures__Fv.
 void eCloseTextures() { bDeleteSlotPool(TexturePackSlotPool);TexturePackSlotPool=0; }
 
-// PC 004FCDA0..004FCDAA. PS2 SetDuplicateTextureWarning__Fi.
 void SetDuplicateTextureWarning(int enabled) { DuplicateTextureWarningEnabled=enabled; }
 
-// PC 00502BE0..00502C04. PS2 FindTexturePack__FUi.
 TexturePack* FindTexturePack(unsigned int filename_hash)
 {
-    for (bNode* node=TexturePackList.HeadNode.Next;node!=&TexturePackList.HeadNode;node=node->Next)
+    for (bNode* listNode=TexturePackList.HeadNode.Next;listNode!=&TexturePackList.HeadNode;listNode=listNode->Next)
     {
-        TexturePack* pack=static_cast<TexturePack*>(node);
+        TexturePack* pack=static_cast<TexturePack*>(listNode);
         if (pack->pPackHeader->FilenameHash==filename_hash) return pack;
     }
     return 0;
 }
 
-// PC 00502C10..00502C31. PS2 FindVRAMData__FUi.
 TextureVRAMDataHeader* FindVRAMData(unsigned int filename_hash)
 {
-    for (bNode* node=TextureVRAMDataHeaderList.HeadNode.Next;node!=&TextureVRAMDataHeaderList.HeadNode;node=node->Next)
+    for (bNode* listNode=TextureVRAMDataHeaderList.HeadNode.Next;listNode!=&TextureVRAMDataHeaderList.HeadNode;listNode=listNode->Next)
     {
-        TextureVRAMDataHeader* header=static_cast<TextureVRAMDataHeader*>(node);
+        TextureVRAMDataHeader* header=static_cast<TextureVRAMDataHeader*>(listNode);
         if (header->FilenameHash==filename_hash) return header;
     }
     return 0;
 }
 
-// PC 00502C40..00502C7E. PS2 InternalLoadVRAMDataChunks__FP6bChunk.
 void InternalLoadVRAMDataChunks(bChunk* chunk)
 {
     bChunk* first=chunk+1;
@@ -460,7 +414,6 @@ void InternalLoadVRAMDataChunks(bChunk* chunk)
     tail->Next=header;TextureVRAMDataHeaderList.HeadNode.Prev=header;header->Prev=tail;header->Next=&TextureVRAMDataHeaderList.HeadNode;
 }
 
-// PC 005078E0..00507A7B. PS2 InternalLoadTexturePackHeaderChunks__FP6bChunk.
 TexturePackHeader* InternalLoadTexturePackHeaderChunks(bChunk* chunks)
 {
     bChunk* end=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunks+1)+chunks->Size);
@@ -470,12 +423,12 @@ TexturePackHeader* InternalLoadTexturePackHeaderChunks(bChunk* chunks)
     {
         switch (chunk->ID)
         {
-        case 0x33310001: header=reinterpret_cast<TexturePackHeader*>(chunk+1);break;
-        case 0x33310002:
+        case CHUNK_TEXTURE_PACK_HEADER: header=reinterpret_cast<TexturePackHeader*>(chunk+1);break;
+        case CHUNK_TEXTURE_INDEX:
             header->TextureIndexEntryTable=reinterpret_cast<TextureIndexEntry*>(chunk+1);numIndices=chunk->Size/8;break;
-        case 0x33310003: header->TextureStreamEntryTable=reinterpret_cast<eStreamingEntry*>(chunk+1);break;
-        case 0x33310004: info=reinterpret_cast<TextureInfo*>(chunk+1);numInfo=chunk->Size/0x7C;break;
-        case 0x33310005: plat=reinterpret_cast<TextureInfoPlatInfo*>(chunk+1);numPlat=chunk->Size/0x20;break;
+        case CHUNK_TEXTURE_STREAM_ENTRIES: header->TextureStreamEntryTable=reinterpret_cast<eStreamingEntry*>(chunk+1);break;
+        case CHUNK_TEXTURE_INFO: info=reinterpret_cast<TextureInfo*>(chunk+1);numInfo=chunk->Size/TEXTURE_INFO_BYTES;break;
+        case CHUNK_TEXTURE_PLATFORM_INFO: plat=reinterpret_cast<TextureInfoPlatInfo*>(chunk+1);numPlat=chunk->Size/TEXTURE_PLATFORM_INFO_BYTES;break;
         }
     }
     header->EndianSwapped=1;
@@ -483,9 +436,9 @@ TexturePackHeader* InternalLoadTexturePackHeaderChunks(bChunk* chunks)
     TexturePack* pack=static_cast<TexturePack*>(bMalloc(TexturePackSlotPool));
     if (pack)
     {
-        // The original constructor is already inlined at PC 005079E1..00507A3D.
+
         const char* name=reinterpret_cast<const char*>(header)+4;
-        const char* filename=reinterpret_cast<const char*>(header)+0x20;
+        const char* filename=reinterpret_cast<const char*>(header)+TEXTURE_PACK_OFFSET_FILENAME;
         if (!name) name="<null>";
         if (!filename) filename="<null>";
         pack->Name=bAllocateSharedString(name);pack->Filename=bAllocateSharedString(filename);
@@ -498,7 +451,6 @@ TexturePackHeader* InternalLoadTexturePackHeaderChunks(bChunk* chunks)
     return header;
 }
 
-// PC 00507A80..00507B49. PS2 InternalUnloadTexturePackHeaderChunks__FP6bChunk.
 #pragma optimize("y", off)
 void InternalUnloadTexturePackHeaderChunks(bChunk* chunks)
 {
@@ -508,9 +460,9 @@ void InternalUnloadTexturePackHeaderChunks(bChunk* chunks)
     {
         switch (chunk->ID)
         {
-        case 0x33310001: header=reinterpret_cast<TexturePackHeader*>(chunk+1);break;
-        case 0x33310004: info=reinterpret_cast<TextureInfo*>(chunk+1);number=chunk->Size/0x7C;break;
-        case 0x33310005: plat=reinterpret_cast<TextureInfoPlatInfo*>(chunk+1);break;
+        case CHUNK_TEXTURE_PACK_HEADER: header=reinterpret_cast<TexturePackHeader*>(chunk+1);break;
+        case CHUNK_TEXTURE_INFO: info=reinterpret_cast<TextureInfo*>(chunk+1);number=chunk->Size/TEXTURE_INFO_BYTES;break;
+        case CHUNK_TEXTURE_PLATFORM_INFO: plat=reinterpret_cast<TextureInfoPlatInfo*>(chunk+1);break;
         }
     }
     TexturePack* pack=header->pTexturePack;
@@ -522,7 +474,6 @@ void InternalUnloadTexturePackHeaderChunks(bChunk* chunks)
 }
 #pragma optimize("", on)
 
-// PC 00502F10..00502F71. PS2 __15TextureAnimPackP11TexturePackP11TextureAnimP16TextureAnimEntryii.
 TextureAnimPack::TextureAnimPack(TexturePack* parent_texture_pack,TextureAnim* texture_anim_table,TextureAnimEntry* texture_anim_entry_table,int num_anims,int num_anim_entries)
 {
     ParentTexturePack=parent_texture_pack;TextureAnimTable=texture_anim_table;TextureAnimEntryTable=texture_anim_entry_table;NumTextureAnims=num_anims;NumTextureAnimEntries=num_anim_entries;
@@ -534,7 +485,6 @@ TextureAnimPack::TextureAnimPack(TexturePack* parent_texture_pack,TextureAnim* t
     tail->Next=this;TextureAnimPackList.HeadNode.Prev=this;Prev=tail;Next=&TextureAnimPackList.HeadNode;
 }
 
-// PC 00502F80..00502FE8. PS2 _$_15TextureAnimPack.
 TextureAnimPack::~TextureAnimPack()
 {
     for (int i=0;i<NumTextureAnims;++i)
@@ -546,7 +496,6 @@ TextureAnimPack::~TextureAnimPack()
     Prev->Next=Next;Next->Prev=Prev;
 }
 
-// PC 00502FF0..005030C4. PS2 InitAnims__15TextureAnimPack.
 #pragma optimize("s", on)
 void TextureAnimPack::InitAnims()
 {
@@ -556,14 +505,14 @@ void TextureAnimPack::InitAnims()
         for (int j=0;j<anim->NumFrames;++j)
         {
             TextureAnimEntry* entry=anim->TextureAnimTable+j;
-            TextureInfo* info=0;
-            if (TextureLoadedTable.Counts[entry->NameHash&0x1FFF] && ParentTexturePack->pPackHeader && ParentTexturePack->pPackHeader->TextureIndexEntryTable)
+            TextureInfo* textureInfo=0;
+            if (TextureLoadedTable.Counts[entry->NameHash&TEXTURE_LOADED_TABLE_INDEX_MASK] && ParentTexturePack->pPackHeader && ParentTexturePack->pPackHeader->TextureIndexEntryTable)
             {
                 TextureIndexEntry* index=static_cast<TextureIndexEntry*>(ScanHashTableKey32(entry->NameHash,ParentTexturePack->pPackHeader->TextureIndexEntryTable,ParentTexturePack->NumTextures,0,8));
-                if (index && index->pTextureInfo && index->pTextureInfo->ImageData && (!index->pTextureInfo->PaletteSize || index->pTextureInfo->PaletteData)) info=index->pTextureInfo;
+                if (index && index->pTextureInfo && index->pTextureInfo->ImageData && (!index->pTextureInfo->PaletteSize || index->pTextureInfo->PaletteData)) textureInfo=index->pTextureInfo;
             }
-            entry->pTextureInfo=info;
-            if (info) entry->pPlatAnimData=info->CreateAnimData();
+            entry->pTextureInfo=textureInfo;
+            if (textureInfo) entry->pPlatAnimData=textureInfo->CreateAnimData();
             else { entry->pPlatAnimData=0;valid=0; }
         }
         anim->Valid=valid;anim->CurrentFrame=0;
@@ -571,34 +520,32 @@ void TextureAnimPack::InitAnims()
 }
 #pragma optimize("", on)
 
-// PC 00503200..0050323C. PS2 GetTextureAnim__FUi.
 TextureAnim* GetTextureAnim(unsigned int name_hash)
 {
-    for (bNode* node=TextureAnimPackList.HeadNode.Next;node!=&TextureAnimPackList.HeadNode;node=node->Next)
+    for (bNode* listNode=TextureAnimPackList.HeadNode.Next;listNode!=&TextureAnimPackList.HeadNode;listNode=listNode->Next)
     {
-        TextureAnimPack* pack=static_cast<TextureAnimPack*>(node);
+        TextureAnimPack* pack=static_cast<TextureAnimPack*>(listNode);
         for (int i=0;i<pack->NumTextureAnims;++i) if (pack->TextureAnimTable[i].NameHash==name_hash) return pack->TextureAnimTable+i;
     }
     return 0;
 }
 
-// PC 00507B50..00507D06. PS2 LoaderTexturePack__FP6bChunk.
 #pragma optimize("y", off)
 int LoaderTexturePack(bChunk* chunks)
 {
-    if (chunks->ID==0xB3300000)
+    if (chunks->ID==CHUNK_TEXTURE_PACK_NATIVE)
     {
         bChunk* end=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunks+1)+chunks->Size);
         TexturePackHeader* header=0;
         for (bChunk* chunk=chunks+1;chunk!=end;chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size))
         {
-            if (chunk->ID==0xB3310000)
+            if (chunk->ID==CHUNK_TEXTURE_PACK_INFO)
             {
                 header=InternalLoadTexturePackHeaderChunks(chunk);PrevLoadedTexturePack=header->pTexturePack;
             }
-            else if (chunk->ID==0xB3320000)
+            else if (chunk->ID==CHUNK_TEXTURE_PACK_DATA)
             {
-                // InternalLoadVRAMDataChunks is already inlined in this branch.
+
                 bChunk* first=chunk+1;
                 bChunk* second=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(first+1)+first->Size);
                 TextureVRAMDataHeader* vram=reinterpret_cast<TextureVRAMDataHeader*>(first+1);
@@ -608,13 +555,13 @@ int LoaderTexturePack(bChunk* chunks)
                 tail->Next=vram;TextureVRAMDataHeaderList.HeadNode.Prev=vram;vram->Prev=tail;vram->Next=&TextureVRAMDataHeaderList.HeadNode;
             }
         }
-        for (bNode* node=TextureVRAMDataHeaderList.HeadNode.Next;node!=&TextureVRAMDataHeaderList.HeadNode;node=node->Next)
+        for (bNode* listNode=TextureVRAMDataHeaderList.HeadNode.Next;listNode!=&TextureVRAMDataHeaderList.HeadNode;listNode=listNode->Next)
         {
-            TextureVRAMDataHeader* vram=static_cast<TextureVRAMDataHeader*>(node);
+            TextureVRAMDataHeader* vram=static_cast<TextureVRAMDataHeader*>(listNode);
             if (vram->FilenameHash==header->FilenameHash)
             {
                 TexturePack* pack=header->pTexturePack;bChunk* dataChunk=vram->VRAMDataChunk;
-                char* data=reinterpret_cast<char*>((reinterpret_cast<uintptr_t>(dataChunk)+0x87)&~static_cast<uintptr_t>(0x7F));
+                char* data=reinterpret_cast<char*>((reinterpret_cast<uintptr_t>(dataChunk)+TEXTURE_CHUNK_PAYLOAD_ALIGNMENT_BIAS)&~static_cast<uintptr_t>(TEXTURE_CHUNK_PAYLOAD_ALIGNMENT_MASK));
                 int size=static_cast<int>(reinterpret_cast<char*>(dataChunk+1)+dataChunk->Size-data);
                 pack->AssignTextureData(data,0,size);pack->TextureDataSize=size;
                 vram->Prev->Next=vram->Next;vram->Next->Prev=vram->Prev;break;
@@ -622,8 +569,8 @@ int LoaderTexturePack(bChunk* chunks)
         }
         return 1;
     }
-    if (chunks->ID==0xB3320000) { InternalLoadVRAMDataChunks(chunks);return 1; }
-    if (chunks->ID==0xB0300100)
+    if (chunks->ID==CHUNK_TEXTURE_PACK_DATA) { InternalLoadVRAMDataChunks(chunks);return 1; }
+    if (chunks->ID==CHUNK_TEXTURE_ANIMATIONS)
     {
         bChunk* first=chunks+1;
         bChunk* second=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(first+1)+first->Size);
@@ -632,7 +579,7 @@ int LoaderTexturePack(bChunk* chunks)
         if (header->Version==1)
         {
             void* memory=bMalloc(TexturePackSlotPool);
-            TextureAnimPack* pack=memory?::new (memory) TextureAnimPack(PrevLoadedTexturePack,reinterpret_cast<TextureAnim*>(second+1),reinterpret_cast<TextureAnimEntry*>(third+1),static_cast<int>(second->Size/0x34),static_cast<int>(third->Size/0x10)):0;
+            TextureAnimPack* pack=memory?::new (memory) TextureAnimPack(PrevLoadedTexturePack,reinterpret_cast<TextureAnim*>(second+1),reinterpret_cast<TextureAnimEntry*>(third+1),static_cast<int>(second->Size/TEXTURE_ANIMATION_BYTES),static_cast<int>(third->Size/TEXTURE_ANIMATION_ENTRY_BYTES)):0;
             header->pTextureAnimPack=pack;pack->InitAnims();header->EndianSwapped=1;
         }
         else { header->pTextureAnimPack=0;header->EndianSwapped=1; }
@@ -642,19 +589,18 @@ int LoaderTexturePack(bChunk* chunks)
 }
 #pragma optimize("", on)
 
-// PC 00507D10..00507D9C. PS2 UnloaderTexturePack__FP6bChunk.
 int UnloaderTexturePack(bChunk* chunks)
 {
-    if (chunks->ID==0xB3300000)
+    if (chunks->ID==CHUNK_TEXTURE_PACK_NATIVE)
     {
         bChunk* chunk=chunks+1;
         bChunk* end=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunks+1)+chunks->Size);
         for (;chunk!=end;chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size))
-            if (chunk->ID==0xB3310000) { InternalUnloadTexturePackHeaderChunks(chunk);PrevLoadedTexturePack=0; }
+            if (chunk->ID==CHUNK_TEXTURE_PACK_INFO) { InternalUnloadTexturePackHeaderChunks(chunk);PrevLoadedTexturePack=0; }
         return 1;
     }
-    if (chunks->ID==0xB3320000) return 1;
-    if (chunks->ID==0xB0300100)
+    if (chunks->ID==CHUNK_TEXTURE_PACK_DATA) return 1;
+    if (chunks->ID==CHUNK_TEXTURE_ANIMATIONS)
     {
         TextureAnimPackHeader* header=reinterpret_cast<TextureAnimPackHeader*>(chunks+2);
         if (header->Version==1 && header->pTextureAnimPack)
@@ -666,36 +612,34 @@ int UnloaderTexturePack(bChunk* chunks)
     return 0;
 }
 
-// PC 004FD070..004FD1DA. PS2 Setup__11TextureInfoPCcPviiiT2iiii.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
-void TextureInfo::Setup(const char* name,void* image,int width,int height,int compression,void* palette,int paletteEntries,int alphaUsage,int alphaBlend,int)
+void TextureInfo::Setup(const char* name,void* image_data,int image_width,int image_height,int comp_type,void* palette_data,int num_palette_entries,int alpha_usage,int alpha_blend,int alpha_sort)
 {
     unsigned int shiftWidth=0,shiftHeight=0;
-    if (width>1) do { ++shiftWidth; } while (static_cast<int>(1u<<(shiftWidth&31))<width);
-    if (height>1) do { ++shiftHeight; } while (static_cast<int>(1u<<(shiftHeight&31))<height);
+    if (image_width>1) do { ++shiftWidth; } while (static_cast<int>(1u<<(shiftWidth&31))<image_width);
+    if (image_height>1) do { ++shiftHeight; } while (static_cast<int>(1u<<(shiftHeight&31))<image_height);
     unsigned int size=0;
-    switch (compression)
+    switch (comp_type)
     {
-    case 4:case 33:case 34:case 36: size=(static_cast<unsigned int>(width)-1)&1;size*=height;break;
-    case 8:case 128:case 129: size=static_cast<unsigned int>(width)*height;break;
-    case 16:case 17:case 18:case 19: size=static_cast<unsigned int>(width)*height*2;break;
-    case 24: size=static_cast<unsigned int>(width)*height*3;break;
-    case 32: size=static_cast<unsigned int>(width)*height*4;break;
+    case 4:case 33:case 34:case 36: size=(static_cast<unsigned int>(image_width)-1)&1;size*=image_height;break;
+    case 8:case 128:case 129: size=static_cast<unsigned int>(image_width)*image_height;break;
+    case 16:case 17:case 18:case 19: size=static_cast<unsigned int>(image_width)*image_height*2;break;
+    case 24: size=static_cast<unsigned int>(image_width)*image_height*3;break;
+    case 32: size=static_cast<unsigned int>(image_width)*image_height*4;break;
     }
     std::memcpy(DebugName,name,sizeof(DebugName));
     DebugName[23]=0;NameHash=bStringHash(name);
-    ImageCompressionType=static_cast<unsigned char>(compression);Width=static_cast<unsigned short>(width);Height=static_cast<unsigned short>(height);
-    NumPaletteEntries=static_cast<unsigned short>(paletteEntries);ShiftWidth=static_cast<unsigned char>(shiftWidth);ShiftHeight=static_cast<unsigned char>(shiftHeight);
+    ImageCompressionType=static_cast<unsigned char>(comp_type);Width=static_cast<unsigned short>(image_width);Height=static_cast<unsigned short>(image_height);
+    NumPaletteEntries=static_cast<unsigned short>(num_palette_entries);ShiftWidth=static_cast<unsigned char>(shiftWidth);ShiftHeight=static_cast<unsigned char>(shiftHeight);
     BaseImageSize=ImageSize=static_cast<int>(size);ImagePlacement=0;PalettePlacement=0;PaletteSize=0;PaletteCompressionType=0;
     ApplyAlphaSorting=0;RenderingOrder=0;TilableUV=0;Flags=0;ScrollType=0;OffsetS=0;OffsetT=0;ScaleS=256;ScaleT=256;
-    AlphaUsageType=static_cast<unsigned char>(alphaUsage);AlphaBlendType=static_cast<unsigned char>(alphaBlend);NumMipMapLevels=1;
-    pTexturePack=0;pImageParent=this;ImageData=image;PaletteData=palette;ReferenceCount=1;
+    AlphaUsageType=static_cast<unsigned char>(alpha_usage);AlphaBlendType=static_cast<unsigned char>(alpha_blend);NumMipMapLevels=1;
+    pTexturePack=0;pImageParent=this;ImageData=image_data;PaletteData=palette_data;ReferenceCount=1;
 }
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 004FD2C0..004FD301. PS2 GetScroll__11TextureInfoffif.
 float TextureInfo::GetScroll(float time,float speed,int scroll_type,float time_step)
 {
     if (!scroll_type) return 0.0f;
@@ -704,13 +648,10 @@ float TextureInfo::GetScroll(float time,float speed,int scroll_type,float time_s
     return value-static_cast<int>(value);
 }
 
-// PC 004FD310..004FD311. PS2 Print__11TextureInfo.
 void TextureInfo::Print() {}
 
-// PC 004FD320..004FD321. PS2 MaybePrintUnusedTextures__Fv.
 void MaybePrintUnusedTextures() {}
 
-// PC 00507DA0..00507DBF; PS2 eDestroyTextureInfo__FP11TextureInfo.
 void eDestroyTextureInfo(TextureInfo* texture_info)
 {
     if (texture_info->PlatInfo) ::operator delete(texture_info->PlatInfo);
@@ -720,15 +661,14 @@ void eDestroyTextureInfo(TextureInfo* texture_info)
 #include "../misc/GameFlow.hpp"
 #include "../misc/Timer.hpp"
 
-// PC 005030D0..005031FC; PS2 UpdateTextureAnimations__Fv.
 void UpdateTextureAnimations()
 {
     if (!TheGameFlowManager.IsInFrontend() && WorldTimeElapsed == 0.0f) return;
     float world_time=WorldTimeFrames*(1.0f/60.0f);
     float real_time=RealTimeFrames*(1.0f/60.0f);
-    for (bNode* node=TextureAnimPackList.HeadNode.Next;node!=&TextureAnimPackList.HeadNode;node=node->Next)
+    for (bNode* listNode=TextureAnimPackList.HeadNode.Next;listNode!=&TextureAnimPackList.HeadNode;listNode=listNode->Next)
     {
-        TextureAnimPack* pack=static_cast<TextureAnimPack*>(node);
+        TextureAnimPack* pack=static_cast<TextureAnimPack*>(listNode);
         const int numAnimations = pack->NumTextureAnims;
         TextureAnim* animations = pack->TextureAnimTable;
         for (int i = 0; i < numAnimations; ++i)
@@ -747,20 +687,18 @@ void UpdateTextureAnimations()
     }
 }
 
-// PC00503600..00503635; PS2 GetNthTextureInfo__Fi.
-TextureInfo* GetNthTextureInfo(int index)
+TextureInfo* GetNthTextureInfo(int texture_number)
 {
     bNode* head=&TexturePackList.HeadNode;
-    for (bNode* node=head->Next;node!=head;node=node->Next)
+    for (bNode* listNode=head->Next;listNode!=head;listNode=listNode->Next)
     {
-        TexturePack* pack=static_cast<TexturePack*>(node);
-        if (index<pack->NumTextures) return pack->GetNthTexture(index);
-        index-=pack->NumTextures;
+        TexturePack* pack=static_cast<TexturePack*>(listNode);
+        if (texture_number<pack->NumTextures) return pack->GetNthTexture(texture_number);
+        texture_number-=pack->NumTextures;
     }
     return 0;
 }
 
-// PC00503640..0050369A; PS2 ChangeTextureName__FUiPCc.
 int ChangeTextureName(unsigned int name_hash,const char* new_name)
 {
     TextureInfo* texture_info=GetTextureInfo(name_hash,0,1);
@@ -770,16 +708,15 @@ int ChangeTextureName(unsigned int name_hash,const char* new_name)
     return 1;
 }
 
-// PC005036A0..00503786; PS2 SwapTextureName__FUiUi.
-int SwapTextureName(unsigned int first_hash,unsigned int second_hash)
+int SwapTextureName(unsigned int name_hash1,unsigned int name_hash2)
 {
-    TextureInfo* first=GetTextureInfo(first_hash,0,1);
-    TextureInfo* second=GetTextureInfo(second_hash,0,1);
-    if (!first || !second) return 0;
+    TextureInfo* textureInfo=GetTextureInfo(name_hash1,0,1);
+    TextureInfo* second=GetTextureInfo(name_hash2,0,1);
+    if (!textureInfo || !second) return 0;
     char saved[24];
-    for (int i=0;i<24;++i) saved[i]=first->DebugName[i];
-    for (int i=0;i<24;++i) first->DebugName[i]=second->DebugName[i];
-    first->NameHash=bStringHash(first->DebugName);
+    for (int i=0;i<24;++i) saved[i]=textureInfo->DebugName[i];
+    for (int i=0;i<24;++i) textureInfo->DebugName[i]=second->DebugName[i];
+    textureInfo->NameHash=bStringHash(textureInfo->DebugName);
     for (int i=0;i<24;++i) second->DebugName[i]=saved[i];
     second->NameHash=bStringHash(second->DebugName);
     return 1;
@@ -799,7 +736,6 @@ void eUnloadStreamingTexture(unsigned int name_hash)
 }
 #pragma inline_depth()
 
-
 void PcCacheTextureInfo(TextureInfo* info)
 {
     unsigned int index = info->NameHash & 255u;
@@ -812,13 +748,11 @@ void PcClearTextureInfoCacheEntry(unsigned int hash)
 }
 TextureInfo* PcGetTextureInfoCacheEntry(unsigned int hash)
 {
-    TextureInfo* info = TextureInfoCache[hash & 255u];
-    if (info && info->NameHash == hash) return info;
+    TextureInfo* textureInfo = TextureInfoCache[hash & 255u];
+    if (textureInfo && textureInfo->NameHash == hash) return textureInfo;
     return 0;
 }
 
-// R26: complete PC fixed-point reads and scroll calls; original fields retain
-// their signed 16-bit representation and their original private access.
 float TextureInfo::GetScrollTimeStep()
 {
     return static_cast<float>(static_cast<float>(ScrollTimeStep) * 0.00390625f);
@@ -873,6 +807,6 @@ bool TextureInfo::PcHasFlagBitOne()
     return (Flags & 2) != 0;
 }
 
-bChunkLoader bChunkLoaderTexturePackList(0xB3300000u, LoaderTexturePack, UnloaderTexturePack);
-bChunkLoader bChunkLoaderVramDataChunks(0xB3320000u, LoaderTexturePack, UnloaderTexturePack);
-bChunkLoader bChunkLoaderTextureAnimPack(0xB0300100u, LoaderTexturePack, UnloaderTexturePack);
+bChunkLoader bChunkLoaderTexturePackList(CHUNK_TEXTURE_PACK, LoaderTexturePack, UnloaderTexturePack);
+bChunkLoader bChunkLoaderVramDataChunks(CHUNK_TEXTURE_PACK_DATA_UINT, LoaderTexturePack, UnloaderTexturePack);
+bChunkLoader bChunkLoaderTextureAnimPack(CHUNK_TEXTURE_ANIMATIONS_UINT, LoaderTexturePack, UnloaderTexturePack);

@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "../../../../tools/attribsys/runtime/attribsys.h"
 #include "../../../../libs/support/utility/UMath.h"
 
@@ -22,10 +23,9 @@ public:
         UMath::Matrix4 graph;
         float _testvalue, length, magnitude, heattrigger;
     };
-    // PC 006C29D0.
-    static unsigned int ClassKey() { return 0x6AB2D241u; }
-    // Original generated getters: PC instance layout pointer+08.
-    // Original named _LayoutStruct is proved by raw PS2 declarations.
+
+    static unsigned int ClassKey() { return ATTR_CLASS_VISUAL_LOOK_EFFECT; }
+
     const UMath::Matrix4& graph() const
     {
         return static_cast<const _LayoutStruct*>(mLayoutPtr)->graph;
@@ -44,13 +44,13 @@ public:
     }
     const float& radialblur_uvoffset() const
     {
-        const void* value=GetAttributePointer(0x8BC39288u,0);
+        const void* value=GetAttributePointer(ATTR_KEY_RADIAL_BLUR_UV_OFFSET,0);
         if (!value) value=Attrib::DefaultDataArea(4);
         return *static_cast<const float*>(value);
     }
     const float& radialblur_scale() const
     {
-        const void* value = GetAttributePointer(0xD0B003F4u, 0);
+        const void* value = GetAttributePointer(ATTR_KEY_RADIAL_BLUR_SCALE, 0);
         if (!value) value = Attrib::DefaultDataArea(4);
         return *static_cast<const float*>(value);
     }
@@ -58,7 +58,6 @@ public:
 
 } }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::visuallookeffect::visuallookeffect(unsigned int nativeCollectionKey, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(FindCollection(ClassKey(), nativeCollectionKey), nativeMsgPort, nativeOwner)
 {

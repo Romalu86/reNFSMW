@@ -18,7 +18,7 @@ public:
     UCrc32 GetActionName();
     bool IsCurrentAction(UCrc32 name);
 protected:
-    AIGoal(ISimable* owner);
+    AIGoal(ISimable* isimable);
     ISimable* GetOwner() const;
     void AddAction(const char* name);
     AIAction::List& GetActions() const;
@@ -28,18 +28,15 @@ private:
     ISimable* mOwner;
 };
 
-
 inline UCrc32 AIGoal::GetActionName()
 {
     return mCurrentAction ? mCurrentAction->GetActionName() : UCrc32(static_cast<const char*>(0));
 }
 
-
 inline bool AIGoal::IsCurrentAction(UCrc32 name)
 {
     return mCurrentAction ? name.GetValue() == mCurrentAction->GetActionName().GetValue() : false;
 }
-
 
 inline ISimable* AIGoal::GetOwner() const
 {

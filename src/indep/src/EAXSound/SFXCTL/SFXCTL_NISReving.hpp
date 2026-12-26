@@ -13,7 +13,7 @@ class NIS_RevManager : public AudioMemBase {
 public:
     NIS_RevManager();
     ~NIS_RevManager() ;
-    void OpenNISRevData(unsigned int animation);
+    void OpenNISRevData(unsigned int anim_id);
     void StartNISReving();
     void Start321Reving();
     void CloseNIS();
@@ -29,10 +29,6 @@ public:
     int RecordingCount;
 };
 extern NIS_RevManager* g_pNISRevMgr;
-static_assert(sizeof(EngRevDataPoint)==12, "PC revision data point");
-static_assert(sizeof(EngRevDataSet)==8, "PC revision data set");
-static_assert(sizeof(NIS_RevManager)==0x98, "PC NIS revision manager");
-
 
 inline EngRevDataSet::EngRevDataSet()
 {

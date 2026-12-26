@@ -1,29 +1,26 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include "../EAXCarState.hpp"
 #include "SFXCTL_Wheel.hpp"
 
-// PC TypeInfo 0x8ee698; all four original fields traced.
 #pragma data_seg(push, ".data$457")
-SndBase::TypeInfo SFXCTL_Wheel::s_TypeInfo = {static_cast<int>(0x20010u), const_cast<char*>("SFXCTL_Wheel"), &SFXCTL::s_TypeInfo, &SFXCTL_Wheel::CreateObject};
+SndBase::TypeInfo SFXCTL_Wheel::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_WHEEL), const_cast<char*>("SFXCTL_Wheel"), &SFXCTL::s_TypeInfo, &SFXCTL_Wheel::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXCTL_Wheel::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_Wheel::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
 
-
 void SFXCTL_Wheel::UpdateParams(float t )
 {
     UpdateTireParams();
 }
-
 
 bVector3* SFXCTL_Wheel::GetWheelPos(int wheelID, int numtires)
 {
@@ -35,7 +32,6 @@ bVector3* SFXCTL_Wheel::GetWheelPos(int wheelID, int numtires)
     default: return GetPhysCar()->GetPosition();
     }
 }
-
 
 SFXCTL_Wheel::SFXCTL_Wheel()
     : LeftSideTerrain(static_cast<const Attrib::Collection*>(0), 0, 0),
@@ -51,12 +47,10 @@ SFXCTL_Wheel::SFXCTL_Wheel()
     PrevRightSideTerrain = Attrib::Gen::simsurface(static_cast<const Attrib::Collection*>(0), 0, 0);
 }
 
-
 SFXCTL_Wheel::~SFXCTL_Wheel()
 {
 
 }
-
 
 void SFXCTL_Wheel::InitSFX()
 {
@@ -66,7 +60,6 @@ void SFXCTL_Wheel::InitSFX()
     PrevRightSideTerrain=Attrib::Gen::simsurface(static_cast<const Attrib::Collection*>(0),0,0);
 }
 
-
 SndBase* SFXCTL_Wheel::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_Wheel;
@@ -75,7 +68,6 @@ SndBase* SFXCTL_Wheel::CreateObject(unsigned int allocator)
 float gfTireOffsetDist = 5.0f;
 float gfTireFwdOffsetDist = 3.0f;
 
-// PC 004BB580; R24 independent native audit in evidence.
 void SFXCTL_Wheel::GenerateWheelPosition()
 {
     EAX_CarState* nativeForwardCar = GetPhysCar();
@@ -112,12 +104,10 @@ void SFXCTL_Wheel::GenerateWheelPosition()
 #include "../EAXSndUtil.h"
 #include <cmath>
 
-// Original two-element tuning array and named slope dependency.
 float gWheelSlipSensitivity[2] = {200.0f, 81.0f};
-// Exact initialized native data; do not invoke endpoint-adjusting Initialize.
+
 Slope g_WheelLoadSlope(Slope::PreserveFields,0.0f,1023.0f,0.0f,0.0f,0.0f,0.0f,false);
 
-// PC 004BB6B0; R24 independent native audit in evidence.
 void SFXCTL_Wheel::GenerateTerrainTypes()
 {
     Attrib::Gen::simsurface FLTerrainType(GetPhysCar()->GetWheelTerrain(0));
@@ -136,15 +126,14 @@ void SFXCTL_Wheel::GenerateTerrainTypes()
         GetPhysCar()->TireState(2) != static_cast<eTireDamage>(2))
         RightSideTerrain = CurRight;
     else
-        RightSideTerrain = Attrib::Gen::simsurface(0x8EE645B3u, 0, 0);
+        RightSideTerrain = Attrib::Gen::simsurface(ATTR_COLLECTION_INITIAL_WHEEL_SURFACE, 0, 0);
     if (GetPhysCar()->TireState(0) != static_cast<eTireDamage>(2) &&
         GetPhysCar()->TireState(3) != static_cast<eTireDamage>(2))
         LeftSideTerrain = CurLeft;
     else
-        LeftSideTerrain = Attrib::Gen::simsurface(0x8EE645B3u, 0, 0);
+        LeftSideTerrain = Attrib::Gen::simsurface(ATTR_COLLECTION_INITIAL_WHEEL_SURFACE, 0, 0);
 }
 
-// PC 004C4B90; R24 independent native audit in evidence.
 void SFXCTL_Wheel::UpdateTireParams()
 {
     GenerateWheelPosition();

@@ -1,3 +1,5 @@
+#include "../../Identifiers/FrontEndFlags.hpp"
+#include "../../Identifiers/MenuFlags.hpp"
 #include "../../../../pc/src/Input/PCMouseInput.hpp"
 #include "../../../bware/inc/bMath.hpp"
 #include "../../ecstasy/Texture.hpp"
@@ -7,40 +9,37 @@
 #include "FEngInterface.hpp"
 #include "FEngInterfaceFEObjects.hpp"
 
-// PC 00524850 | PS2 FEngFindObject__FPCcUi
-FEObject* FEngFindObject(const char* name, unsigned int hash)
+FEObject* FEngFindObject(const char* pkg_name, unsigned int obj_hash)
 {
-    if (name)
+    if (pkg_name)
     {
-        FEPackage* package = cFEng::Get()->FindPackage(name);
+        FEPackage* package = cFEng::Get()->FindPackage(pkg_name);
         if (package)
         {
-            FEObject* object = package->FindObjectByHash(hash);
-            if (object) return object;
+            FEObject* feObject = package->FindObjectByHash(obj_hash);
+            if (feObject) return feObject;
         }
     }
     return 0;
 }
 
-// PC 00524880 | PS2 FEngFindGroup__FPCcUi
-FEGroup* FEngFindGroup(const char* name, unsigned int hash)
+FEGroup* FEngFindGroup(const char* pkg_name, unsigned int grp_hash)
 {
-    FEObject* object = FEngFindObject(name, hash);
-    if (!object || object->Type != FE_Group) return 0;
-    return static_cast<FEGroup*>(object);
+    FEObject* feObject = FEngFindObject(pkg_name, grp_hash);
+    if (!feObject || feObject->Type != FE_Group) return 0;
+    return static_cast<FEGroup*>(feObject);
 }
 
-// PC 00514C70 | PS2 FEngSetInvisible__FP8FEObject
 void FEngSetInvisible(FEObject* object)
 {
     if (object)
     {
-        object->Flags |= 0x02400001u;
+        object->Flags |= FE_DIRTY_CODE_AND_HIDDEN;
         if (object->Type == FE_Group)
         {
-            FEGroup* group = static_cast<FEGroup*>(object);
-            FEObject* child = group->GetFirstChild();
-            int count = static_cast<int>(group->GetNumChildren());
+            FEGroup* feGroup = static_cast<FEGroup*>(object);
+            FEObject* child = feGroup->GetFirstChild();
+            int count = static_cast<int>(feGroup->GetNumChildren());
             for (int i = 0; i < count; ++i)
             {
                 FEngSetInvisible(child);
@@ -50,17 +49,16 @@ void FEngSetInvisible(FEObject* object)
     }
 }
 
-// PC 00514CC0 | PS2 FEngSetVisible__FP8FEObject
 void FEngSetVisible(FEObject* object)
 {
-    if (object && !(object->Flags & 0x40u))
+    if (object && !(object->Flags & FE_EXCLUDE_ON_PC))
     {
-        object->Flags = (object->Flags & ~1u) | 0x02400000u;
+        object->Flags = (object->Flags & ~1u) | FE_DIRTY_AND_CODE;
         if (object->Type == FE_Group)
         {
-            FEGroup* group = static_cast<FEGroup*>(object);
-            FEObject* child = group->GetFirstChild();
-            int count = static_cast<int>(group->GetNumChildren());
+            FEGroup* feGroup = static_cast<FEGroup*>(object);
+            FEObject* child = feGroup->GetFirstChild();
+            int count = static_cast<int>(feGroup->GetNumChildren());
             for (int i = 0; i < count; ++i)
             {
                 FEngSetVisible(child);
@@ -70,10 +68,9 @@ void FEngSetVisible(FEObject* object)
     }
 }
 
-// PC 005248C0 | PS2 FEngSetAllObjectsInPackageVisibility__FPCcb
-void FEngSetAllObjectsInPackageVisibility(const char* name, bool visible)
+void FEngSetAllObjectsInPackageVisibility(const char* pkg_name, bool visible)
 {
-    FEPackage* package = cFEng::Get()->FindPackage(name);
+    FEPackage* package = cFEng::Get()->FindPackage(pkg_name);
     if (package)
     {
         ObjectVisibilitySetter setter(visible);
@@ -81,155 +78,137 @@ void FEngSetAllObjectsInPackageVisibility(const char* name, bool visible)
     }
 }
 
-// PC 00514D10 | PS2 FEngSetScript__FP8FEObjectUib
-void FEngSetScript(FEObject* object, unsigned int hash, bool startAtBeginning)
+void FEngSetScript(FEObject* object, unsigned int script_hash, bool start_at_beginning)
 {
     if (object)
     {
-        FEScript* script = object->FindScript(hash);
+        FEScript* script = object->FindScript(script_hash);
         if (script)
         {
             object->SetScript(script, false);
-            if (startAtBeginning) script->CurTime = 0;
+            if (start_at_beginning) script->CurTime = 0;
         }
     }
 }
 
-// PC 00524920 | PS2 FEngSetScript__FPCcUiUib
-void FEngSetScript(const char* name, unsigned int objectHash, unsigned int scriptHash, bool startAtBeginning)
+void FEngSetScript(const char* pkg_name, unsigned int obj_hash, unsigned int script_hash, bool start_at_beginning)
 {
-    FEngSetScript(FEngFindObject(name, objectHash), scriptHash, startAtBeginning);
+    FEngSetScript(FEngFindObject(pkg_name, obj_hash), script_hash, start_at_beginning);
 }
 
-// PC 00514D50 | PS2 FEngGetScript__FP8FEObjectPCc
 FEScript* FEngGetScript(FEObject* object, const char* name)
 {
     return object ? object->FindScript(FEHashUpper(name)) : 0;
 }
 
-// PC 00514D80 | PS2 FEngGetScript__FP8FEObjectUi
 FEScript* FEngGetScript(FEObject* object, unsigned int hash)
 {
     return object ? object->FindScript(hash) : 0;
 }
 
-// PC 00524980 | PS2 FEngGetScript__FPCcUiT0
 FEScript* FEngGetScript(const char* name, unsigned int objectHash, const char* scriptName)
 {
-    FEObject* object = FEngFindObject(name, objectHash);
+    FEObject* feObject = FEngFindObject(name, objectHash);
     unsigned int hash = FEHashUpper(scriptName);
-    return FEngGetScript(object, hash);
+    return FEngGetScript(feObject, hash);
 }
 
-// PC 005249D0 | PS2 FEngGetScript__FPCcUiUi
 FEScript* FEngGetScript(const char* name, unsigned int objectHash, unsigned int scriptHash)
 {
     return FEngGetScript(FEngFindObject(name, objectHash), scriptHash);
 }
 
-// PC 00514DA0 | PS2 FEngIsScriptSet__FP8FEObjectUi
-bool FEngIsScriptSet(FEObject* object, unsigned int hash)
+bool FEngIsScriptSet(FEObject* object, unsigned int script_hash)
 {
-    if (object && object->pCurrentScript && object->pCurrentScript->ID == hash) return true;
+    if (object && object->pCurrentScript && object->pCurrentScript->ID == script_hash) return true;
     return false;
 }
 
-// PC 00514DF0 | PS2 FEngIsScriptRunning__FP8FEObjectUi
-bool FEngIsScriptRunning(FEObject* object, unsigned int hash)
+bool FEngIsScriptRunning(FEObject* object, unsigned int script_hash)
 {
     if (object) {
         FEScript* script = object->pCurrentScript;
-        if (script && script->ID == hash && script->CurTime <= script->Length) return true;
+        if (script && script->ID == script_hash && script->CurTime <= script->Length) return true;
     }
     return false;
 }
 
-// PC 00514DC0 | PS2 FEngIsScriptFinished__FP8FEObjectUi
-bool FEngIsScriptFinished(FEObject* object, unsigned int hash)
+bool FEngIsScriptFinished(FEObject* object, unsigned int script_hash)
 {
     if (object)
     {
-        FEScript* script = object->FindScript(hash);
+        FEScript* script = object->FindScript(script_hash);
         if (script && script->CurTime >= script->Length) return true;
     }
     return false;
 }
 
-// PC 00524A10 | PS2 FEngIsScriptSet__FPCcUiUi
-bool FEngIsScriptSet(const char* name, unsigned int objectHash, unsigned int scriptHash)
-{ return FEngIsScriptSet(FEngFindObject(name, objectHash), scriptHash); }
+bool FEngIsScriptSet(const char* pkg_name, unsigned int obj_hash, unsigned int script_hash)
+{ return FEngIsScriptSet(FEngFindObject(pkg_name, obj_hash), script_hash); }
 
-// PC 00524AA0 | PS2 FEngIsScriptRunning__FPCcUiUi
-bool FEngIsScriptRunning(const char* name, unsigned int objectHash, unsigned int scriptHash)
-{ return FEngIsScriptRunning(FEngFindObject(name, objectHash), scriptHash); }
+bool FEngIsScriptRunning(const char* pkg_name, unsigned int obj_hash, unsigned int script_hash)
+{ return FEngIsScriptRunning(FEngFindObject(pkg_name, obj_hash), script_hash); }
 
-// PC 00524A50 | PS2 FEngIsScriptFinished__FPCcUiUi
-bool FEngIsScriptFinished(const char* name, unsigned int objectHash, unsigned int scriptHash)
-{ return FEngIsScriptFinished(FEngFindObject(name, objectHash), scriptHash); }
+bool FEngIsScriptFinished(const char* pkg_name, unsigned int obj_hash, unsigned int script_hash)
+{ return FEngIsScriptFinished(FEngFindObject(pkg_name, obj_hash), script_hash); }
 
-// PC 00524AF0 | PS2 FEngSynchronizeScripts__FPCcUiUi
-void FEngSynchronizeScripts(const char* name, unsigned int firstHash, unsigned int secondHash)
+void FEngSynchronizeScripts(const char* pkg_name, unsigned int obj1_hash, unsigned int obj2_hash)
 {
-    FEObject* first = FEngFindObject(name, firstHash);
-    FEObject* second = FEngFindObject(name, secondHash);
-    if (first && second && first->pCurrentScript && second->pCurrentScript
-        && first->pCurrentScript->ID == second->pCurrentScript->ID)
+    FEObject* feObject = FEngFindObject(pkg_name, obj1_hash);
+    FEObject* second = FEngFindObject(pkg_name, obj2_hash);
+    if (feObject && second && feObject->pCurrentScript && second->pCurrentScript
+        && feObject->pCurrentScript->ID == second->pCurrentScript->ID)
     {
-        if (first->pCurrentScript->CurTime > second->pCurrentScript->CurTime)
-            second->pCurrentScript->CurTime = first->pCurrentScript->CurTime;
+        if (feObject->pCurrentScript->CurTime > second->pCurrentScript->CurTime)
+            second->pCurrentScript->CurTime = feObject->pCurrentScript->CurTime;
         else
-            first->pCurrentScript->CurTime = second->pCurrentScript->CurTime;
+            feObject->pCurrentScript->CurTime = second->pCurrentScript->CurTime;
     }
 }
 
-// PC 00514FB0 | PS2 FEngSetMultiImageRot__FP12FEMultiImagef
-void FEngSetMultiImageRot(FEMultiImage* image, float angle)
+void FEngSetMultiImageRot(FEMultiImage* image, float angle_degrees)
 {
     if (image)
     {
-        reinterpret_cast<FEMultiImageData*>(image->pData)->PivotRot.z = angle;
-        image->Flags |= 0x00400000u;
+        reinterpret_cast<FEMultiImageData*>(image->pData)->PivotRot.z = angle_degrees;
+        image->Flags |= FF_DIRTY_CODE;
     }
 }
 
 inline FEVector2::FEVector2(float value) { y=value; x=value; }
 
-// PC 00524B80 | PS2 FEngSetMultiImageTopLeftUVs__FP12FEMultiImageR9FEVector2i
-void FEngSetMultiImageTopLeftUVs(FEMultiImage* image, FEVector2& uv, int index)
+void FEngSetMultiImageTopLeftUVs(FEMultiImage* image, FEVector2& topLeftUVs, int textureNumber)
 {
     if (image)
     {
         FEVector2 topLeft(0.0f);
         FEVector2 bottomRight(0.0f);
-        image->GetUVs(static_cast<unsigned int>(index), topLeft, bottomRight);
-        image->SetUVs(static_cast<unsigned int>(index), uv, bottomRight);
-        image->Flags |= 0x00400000u;
+        image->GetUVs(static_cast<unsigned int>(textureNumber), topLeft, bottomRight);
+        image->SetUVs(static_cast<unsigned int>(textureNumber), topLeftUVs, bottomRight);
+        image->Flags |= FF_DIRTY_CODE;
     }
 }
 
-// PC 00524C00 | PS2 FEngSetMultiImageBottomRightUVs__FP12FEMultiImageR9FEVector2i
-void FEngSetMultiImageBottomRightUVs(FEMultiImage* image, FEVector2& uv, int index)
+void FEngSetMultiImageBottomRightUVs(FEMultiImage* image, FEVector2& bottomRightUVs, int textureNumber)
 {
     if (image)
     {
         FEVector2 topLeft(0.0f);
         FEVector2 bottomRight(0.0f);
-        image->GetUVs(static_cast<unsigned int>(index), topLeft, bottomRight);
-        image->SetUVs(static_cast<unsigned int>(index), topLeft, uv);
-        image->Flags |= 0x00400000u;
+        image->GetUVs(static_cast<unsigned int>(textureNumber), topLeft, bottomRight);
+        image->SetUVs(static_cast<unsigned int>(textureNumber), topLeft, bottomRightUVs);
+        image->Flags |= FF_DIRTY_CODE;
     }
 }
 
-// PC 00524C80 | PS2 FEngSetPosition__FPCcUiR9FEVector3
-void FEngSetPosition(const char* name, unsigned int hash, FEVector3& position)
+void FEngSetPosition(const char* pkg_name, unsigned int obj_hash, FEVector3& position)
 {
-    FEObject* object = FEngFindObject(name, hash);
+    FEObject* object = FEngFindObject(pkg_name, obj_hash);
     if (object) object->SetPosition(position, false);
 }
 
 bool GetLocalizedWideString(short* buffer, int bytes, unsigned int hash);
 
-// PC 00514FD0 | PS2 FEngGetTopLeft__FP8FEObjectRfT1
 void FEngGetTopLeft(FEObject *object, float &x, float &y)
 {
     if (object == 0) {
@@ -282,7 +261,6 @@ void FEngGetTopLeft(FEObject *object, float &x, float &y)
     }
 }
 
-// PC 00524CC0 | PS2 FEngSetTopLeft__FP8FEObjectff
 void FEngSetTopLeft(FEObject *object, float x, float y)
 {
     if (object == 0) {
@@ -325,7 +303,6 @@ void FEngSetTopLeft(FEObject *object, float x, float y)
     object->SetPosition(pos, false);
 }
 
-// PC 00515140 | PS2 FEngGetBottomRight__FP8FEObjectRfT1
 void FEngGetBottomRight(FEObject *object, float &x, float &y)
 {
     if (object == 0) {
@@ -377,7 +354,6 @@ void FEngGetBottomRight(FEObject *object, float &x, float &y)
     }
 }
 
-// PC 00524E20 | PS2 FEngSetBottomRight__FP8FEObjectff
 void FEngSetBottomRight(FEObject *object, float x, float y)
 {
     if (object == 0) {
@@ -410,7 +386,6 @@ void FEngSetBottomRight(FEObject *object, float x, float y)
     object->SetPosition(pos, false);
 }
 
-// PC 00524EE0 | PS2 FEngGetCenter__FP8FEObjectRfT1
 void FEngGetCenter(FEObject *object, float &x, float &y)
 {
     if (object == 0) {
@@ -422,6 +397,13 @@ void FEngGetCenter(FEObject *object, float &x, float &y)
     FEVector3 size(data->Size);
 
     switch (object->Type) {
+        case FE_Image:
+        case FE_Movie:
+        case FE_ColoredImage:
+        case FE_MultiImage:
+            x = pos.x;
+            y = pos.y;
+            break;
         case FE_String: {
             FEngFont *pFont = FindFont(object->Handle);
             if (pFont != 0) {
@@ -444,13 +426,6 @@ void FEngGetCenter(FEObject *object, float &x, float &y)
             }
             break;
         }
-        case FE_Image:
-        case FE_Movie:
-        case FE_ColoredImage:
-        case FE_MultiImage:
-            x = pos.x;
-            y = pos.y;
-            break;
         case FE_Model:
         case FE_List:
         case FE_Group:
@@ -462,7 +437,6 @@ void FEngGetCenter(FEObject *object, float &x, float &y)
     }
 }
 
-// PC 00525050 | PS2 FEngSetCenter__FP8FEObjectff
 void FEngSetCenter(FEObject *object, float x, float y)
 {
     if (object == 0) {
@@ -505,7 +479,6 @@ void FEngSetCenter(FEObject *object, float x, float y)
     object->SetPosition(pos, false);
 }
 
-// PC 00515520 | PS2 FEngGetSize__FP8FEObjectRfT1
 void FEngGetSize(FEObject *object, float &x, float &y)
 {
     if (object == 0) {
@@ -543,7 +516,6 @@ void FEngGetSize(FEObject *object, float &x, float &y)
     }
 }
 
-// PC 005155E0 | PS2 FEngSetSize__FP8FEObjectff
 void FEngSetSize(FEObject *object, float x, float y)
 {
     if (object == 0) {
@@ -571,10 +543,9 @@ void FEngSetSize(FEObject *object, float x, float y)
 
     data->Size.x = x;
     data->Size.y = y;
-    object->Flags |= 0x00400000u;
+    object->Flags |= FF_DIRTY_CODE;
 }
 
-// PC 005152A0 | PS2 FEngGetScaleX__FP8FEObject
 float FEngGetScaleX(FEObject *object)
 {
     FEObjData *data = object->GetObjData();
@@ -598,7 +569,6 @@ float FEngGetScaleX(FEObject *object)
     }
 }
 
-// PC 00515310 | PS2 FEngGetScaleY__FP8FEObject
 float FEngGetScaleY(FEObject *object)
 {
     FEObjData *data = object->GetObjData();
@@ -622,7 +592,6 @@ float FEngGetScaleY(FEObject *object)
     }
 }
 
-// PC 00515380 | PS2 FEngSetScaleX__FP8FEObjectf
 void FEngSetScaleX(FEObject *object, float x)
 {
     if (object == 0) {
@@ -641,7 +610,7 @@ void FEngSetScaleX(FEObject *object, float x)
             TextureInfo *pTex = GetTextureInfo(object->Handle, 1, 0);
             scale *= pTex->Width;
         }
-            
+
         case FE_String:
         case FE_Group:
             data->Size.x = scale;
@@ -655,11 +624,10 @@ void FEngSetScaleX(FEObject *object, float x)
 
     const float SizeEpsilon = 0.000001f;
     if (scale + SizeEpsilon < size || scale - SizeEpsilon > size) {
-        object->Flags |= 0x00400000u;
+        object->Flags |= FF_DIRTY_CODE;
     }
 }
 
-// PC 00515450 | PS2 FEngSetScaleY__FP8FEObjectf
 void FEngSetScaleY(FEObject *object, float y)
 {
     if (object == 0) {
@@ -678,7 +646,7 @@ void FEngSetScaleY(FEObject *object, float y)
             TextureInfo *pTex = GetTextureInfo(object->Handle, 1, 0);
             scale *= pTex->Height;
         }
-            
+
         case FE_String:
         case FE_Group:
             data->Size.y = scale;
@@ -692,11 +660,10 @@ void FEngSetScaleY(FEObject *object, float y)
 
     const float SizeEpsilon = 0.000001f;
     if (scale + SizeEpsilon < size || scale - SizeEpsilon > size) {
-        object->Flags |= 0x00400000u;
+        object->Flags |= FF_DIRTY_CODE;
     }
 }
 
-// PC 00515640 | PS2 FEngGetTopLeftUV__FP7FEImageRfT1
 void FEngGetTopLeftUV(FEImage* image, float& u, float& v)
 {
     if (image)
@@ -707,7 +674,6 @@ void FEngGetTopLeftUV(FEImage* image, float& u, float& v)
     }
 }
 
-// PC 005156E0 | PS2 FEngSetTopLeftUV__FP7FEImageff
 void FEngSetTopLeftUV(FEImage* image, float u, float v)
 {
     if (image)
@@ -715,11 +681,10 @@ void FEngSetTopLeftUV(FEImage* image, float u, float v)
         TextureInfo* texture = GetTextureInfo(image->Handle, 1, 0);
         image->GetImageData()->UpperLeft.x = u / static_cast<float>(texture->Width);
         image->GetImageData()->UpperLeft.y = v / static_cast<float>(texture->Height);
-        image->Flags |= 0x00400000u;
+        image->Flags |= FF_DIRTY_CODE;
     }
 }
 
-// PC 00515690 | PS2 FEngGetBottomRightUV__FP7FEImageRfT1
 void FEngGetBottomRightUV(FEImage* image, float& u, float& v)
 {
     if (image)
@@ -730,7 +695,6 @@ void FEngGetBottomRightUV(FEImage* image, float& u, float& v)
     }
 }
 
-// PC 00515730 | PS2 FEngSetBottomRightUV__FP7FEImageff
 void FEngSetBottomRightUV(FEImage* image, float u, float v)
 {
     if (image)
@@ -738,11 +702,10 @@ void FEngSetBottomRightUV(FEImage* image, float u, float v)
         TextureInfo* texture = GetTextureInfo(image->Handle, 1, 0);
         image->GetImageData()->LowerRight.x = u / static_cast<float>(texture->Width);
         image->GetImageData()->LowerRight.y = v / static_cast<float>(texture->Height);
-        image->Flags |= 0x00400000u;
+        image->Flags |= FF_DIRTY_CODE;
     }
 }
 
-// PC 00515780 | PS2 FEngSetColor__FP8FEObjectP8bVector4
 void FEngSetColor(FEObject* object, bVector4* color)
 {
     if (object)
@@ -756,50 +719,44 @@ void FEngSetColor(FEObject* object, bVector4* color)
     }
 }
 
-// PC 005157E0 | PS2 FEngSetColor__FP8FEObjectUi
 void FEngSetColor(FEObject* object, unsigned int color)
 {
     if (object) object->SetColor(FEColor(color), false);
 }
 
-// PC 00515810 | PS2 FEngSetColor__FP8FEObjectR7FEColor
 void FEngSetColor(FEObject* object, FEColor& color)
 {
     if (object) object->SetColor(color, false);
 }
 
-// PC 00515830 | PS2 FEngGetObjectColor__FP8FEObject
 FEColor FEngGetObjectColor(FEObject* object)
 {
     if (object) return object->GetObjData()->Col;
     return FEColor(0u);
 }
 
-// PC 00515870 | PS2 FixInvertedRect__FR6FERect
 void FixInvertedRect(FERect &rect)
 {
     if (rect.left > rect.right) {
-        float tmp = rect.left;
+        float originalLeft = rect.left;
         rect.left = rect.right;
-        rect.right = tmp;
+        rect.right = originalLeft;
     }
     if (rect.top > rect.bottom) {
-        float tmp = rect.top;
+        float originalTop = rect.top;
         rect.top = rect.bottom;
-        rect.bottom = tmp;
+        rect.bottom = originalTop;
     }
 }
 
-// PC 005158B0 | PS2 FEngTestForIntersection__FffRC8bVector2T2
-bool FEngTestForIntersection(float x, float y, const bVector2& topLeft, const bVector2& size)
+bool FEngTestForIntersection(float x, float y, const bVector2& top_left, const bVector2& size)
 {
-    FERect rect(topLeft.x, topLeft.y, topLeft.x + size.x, size.y + topLeft.y);
+    FERect rect(top_left.x, top_left.y, top_left.x + size.x, size.y + top_left.y);
     FixInvertedRect(rect);
     if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true;
     return false;
 }
 
-// PC 0054E760 | PS2 FEngTestForIntersection__FffP8FEObject
 bool FEngTestForIntersection(float xPos, float yPos, FEObject* obj)
 {
     if (!obj) return false;
@@ -810,7 +767,6 @@ bool FEngTestForIntersection(float xPos, float yPos, FEObject* obj)
     return false;
 }
 
-// PC 00542360 | PS2 FEngGet2DExtentsForMouse__FP8FEObjectR6FERectG9FEVector2
 bool FEngGet2DExtentsForMouse(FEObject* object, FERect& rect, FEVector2 offset)
 {
     if (!object) return false;
@@ -850,7 +806,6 @@ bool FEngGet2DExtentsForMouse(FEObject* object, FERect& rect, FEVector2 offset)
     return true;
 }
 
-// PC 00514E20 | PS2 FEngSetRotationZ__FP8FEObjectf
 void FEngSetRotationZ(FEObject *obj, float angle_degrees)
 {
     if (obj != 0) {
@@ -874,19 +829,15 @@ void FEngSetRotationZ(FEObject *obj, float angle_degrees)
     }
 }
 
-// R25 provisional PC names: each function is a real complete native boundary.
-// PC00515960. Convert the integer before subtracting, then store one float.
 void FEngGetMousePositionPC(float& x,float& y)
 {
     x=static_cast<float>(static_cast<float>(pcFrontendMouse.GetXPosition())-320.0f);
     y=static_cast<float>(static_cast<float>(pcFrontendMouse.GetYPosition())-240.0f);
 }
 
-// PC00515990.
 void FEngGetMouseWheelPC(float& delta)
 { delta=static_cast<float>(pcFrontendMouse.GetWheelDelta()); }
 
-// PC005159A0. The Y read precedes X, as in the original x87 body.
 bool FEngIsPrimaryHeldOverRectPC(const bVector2& top_left,const bVector2& size)
 {
     if (pcFrontendMouse.GetPrimaryButton()) {
@@ -897,7 +848,6 @@ bool FEngIsPrimaryHeldOverRectPC(const bVector2& top_left,const bVector2& size)
     return false;
 }
 
-// PC0054E840. The Y read precedes X, as in the original x87 body.
 bool FEngIsPrimaryHeldOverObjectPC(FEObject* object)
 {
     if (pcFrontendMouse.GetPrimaryButton()) {
@@ -908,7 +858,6 @@ bool FEngIsPrimaryHeldOverObjectPC(FEObject* object)
     return false;
 }
 
-// PC005159F0. The Y read precedes X, as in the original x87 body.
 bool FEngIsPrimaryPressedOverRectPC(const bVector2& top_left,const bVector2& size)
 {
     if (pcFrontendMouse.GetPrimaryPressed()) {
@@ -919,7 +868,6 @@ bool FEngIsPrimaryPressedOverRectPC(const bVector2& top_left,const bVector2& siz
     return false;
 }
 
-// PC0054E890. The Y read precedes X, as in the original x87 body.
 bool FEngIsPrimaryPressedOverObjectPC(FEObject* object)
 {
     if (pcFrontendMouse.GetPrimaryPressed()) {
@@ -930,7 +878,6 @@ bool FEngIsPrimaryPressedOverObjectPC(FEObject* object)
     return false;
 }
 
-// PC00515A40. The Y read precedes X, as in the original x87 body.
 bool FEngIsPrimaryReleasedOverRectPC(const bVector2& top_left,const bVector2& size)
 {
     if (pcFrontendMouse.GetPrimaryReleased()) {
@@ -941,7 +888,6 @@ bool FEngIsPrimaryReleasedOverRectPC(const bVector2& top_left,const bVector2& si
     return false;
 }
 
-// PC0054E8E0. The Y read precedes X, as in the original x87 body.
 bool FEngIsPrimaryReleasedOverObjectPC(FEObject* object)
 {
     if (pcFrontendMouse.GetPrimaryReleased()) {
@@ -952,7 +898,6 @@ bool FEngIsPrimaryReleasedOverObjectPC(FEObject* object)
     return false;
 }
 
-// PC00515A90. The Y read precedes X, as in the original x87 body.
 bool FEngIsSecondaryHeldOverRectPC(const bVector2& top_left,const bVector2& size)
 {
     if (pcFrontendMouse.GetSecondaryButton()) {
@@ -963,7 +908,6 @@ bool FEngIsSecondaryHeldOverRectPC(const bVector2& top_left,const bVector2& size
     return false;
 }
 
-// PC0054E930. The Y read precedes X, as in the original x87 body.
 bool FEngIsSecondaryHeldOverObjectPC(FEObject* object)
 {
     if (pcFrontendMouse.GetSecondaryButton()) {
@@ -974,7 +918,6 @@ bool FEngIsSecondaryHeldOverObjectPC(FEObject* object)
     return false;
 }
 
-// PC00515AE0. The Y read precedes X, as in the original x87 body.
 bool FEngIsSecondaryPressedOverRectPC(const bVector2& top_left,const bVector2& size)
 {
     if (pcFrontendMouse.GetSecondaryPressed()) {
@@ -985,7 +928,6 @@ bool FEngIsSecondaryPressedOverRectPC(const bVector2& top_left,const bVector2& s
     return false;
 }
 
-// PC0054E980. The Y read precedes X, as in the original x87 body.
 bool FEngIsSecondaryPressedOverObjectPC(FEObject* object)
 {
     if (pcFrontendMouse.GetSecondaryPressed()) {
@@ -996,7 +938,6 @@ bool FEngIsSecondaryPressedOverObjectPC(FEObject* object)
     return false;
 }
 
-// PC00515B30. The Y read precedes X, as in the original x87 body.
 bool FEngIsSecondaryReleasedOverRectPC(const bVector2& top_left,const bVector2& size)
 {
     if (pcFrontendMouse.GetSecondaryReleased()) {
@@ -1007,7 +948,6 @@ bool FEngIsSecondaryReleasedOverRectPC(const bVector2& top_left,const bVector2& 
     return false;
 }
 
-// PC0054E9D0. The Y read precedes X, as in the original x87 body.
 bool FEngIsSecondaryReleasedOverObjectPC(FEObject* object)
 {
     if (pcFrontendMouse.GetSecondaryReleased()) {

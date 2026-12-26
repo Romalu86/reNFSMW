@@ -6,15 +6,15 @@
 #include "../eagl4anim/eagl4supportdlopen.h"
 #include "../eagl4anim/FnDefaultAnimBank.h"
 namespace EAGL4Anim { class Skeleton; }
-EAGL4::DynamicLoader* AnimBridgeNewDynamicLoader(char*,char*,int);
-void AnimBridgeDeleteDynamicLoader(EAGL4::DynamicLoader*);
+EAGL4::DynamicLoader* AnimBridgeNewDynamicLoader(char* name,char* data,int size);
+void AnimBridgeDeleteDynamicLoader(EAGL4::DynamicLoader* pDynLoader);
 
 class CAnimBank : public bTNode<CAnimBank> {
 public:
     CAnimBank();
     virtual ~CAnimBank();
     EAGL4Anim::AnimMemoryMap* GetAnim(int bankID,int index);
-    int Initialize(char*,int);
+    int Initialize(char* data,int size);
     void Cleanup();
     void PrintfAnimBankContents();
     EAGL4Anim::FnAnimBank* GetFnAnimBank() { return m_pFnAnimBanks; }
@@ -34,10 +34,10 @@ private:
 };
 class CNFSAnimBank : public CAnimBank {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*);
-    static void operator delete(void* memory, const char*) noexcept { operator delete(memory); }
-    explicit CNFSAnimBank(bChunk*);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* memory);
+    static void operator delete(void* memory, const char* allocationName) noexcept { operator delete(memory); }
+    explicit CNFSAnimBank(bChunk* chunk);
     virtual ~CNFSAnimBank();
     bChunk* GetChunk();
 protected:
@@ -47,4 +47,4 @@ extern bTList<CNFSAnimBank> g_loadedAnimBankList;
 void InitAnimBankSlotPool();
 void CloseAnimBankSlotPool();
 void DumpAnimBanks();
-int GetAnimFromBankByNamehash(unsigned int,EAGL4Anim::AnimBank**,int*);
+int GetAnimFromBankByNamehash(unsigned int nameHash,EAGL4Anim::AnimBank** animBank,int* item_index);

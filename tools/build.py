@@ -1,4 +1,3 @@
-"""Build the Win32 release from source with Visual C++ 7.1."""
 from pathlib import Path
 import concurrent.futures as futures
 import argparse, gzip, hashlib, json, os, re, struct, subprocess, sys
@@ -20,8 +19,7 @@ def put(path, raw):
     path.write_bytes(raw)
 
 def stage(raw, recipe, owner):
-    # Section names, alignment and symbol visibility are linker inputs.
-    # Do not change any function bytes, data payloads or relocations.
+
     if not recipe:
         return raw
     n, changes, exports, aliases = recipe
@@ -30,8 +28,7 @@ def stage(raw, recipe, owner):
     if machine != 0x14c or opt or count != n or st + struct.unpack_from('<I', raw, st)[0] != len(raw):
         raise ValueError('Unexpected VC7.1 object layout in ' + owner)
     data = bytearray(raw)
-    # VC7.1 can exchange two groups of destructor thunks between build paths.
-    # Match the external names before assigning the remote vehicle sections.
+
     remote = {}
     if owner == 'indep_src_Physics_behaviors_RBCop_cpp.obj':
         pos = table
@@ -48,7 +45,7 @@ def stage(raw, recipe, owner):
         remote = dict(zip(slots,(remote[key] for key in names)))
     for index, old, new, flags, target in changes:
         index = remote.get(index, index)
-        # VC7.1 orders some named BSS segments by the private namespace tag.
+
         if old.startswith('.bss$'):
             matches = [i for i in range(n) if raw[20+40*i:28+40*i].rstrip(b'\0') == old.encode('ascii')]
             if owner == 'pc_src_Network_NetworkRuntime_cpp.obj' and old in ('.bss$422','.bss$N01','.bss$N02') and index in (174,175,176):
@@ -79,6 +76,12 @@ def stage(raw, recipe, owner):
         if flags != target:
             struct.pack_into('<I',data,at+36,target)
     if exports or aliases:
+        if any(TAG.search(symbol.encode('ascii')) for symbol in exports):
+            local = set(TAG.findall(raw))
+            if len(local) != 1:
+                raise ValueError('Ambiguous private namespace in ' + owner)
+            tag = local.pop()
+            exports = [TAG.sub(lambda m: tag, symbol.encode('ascii')).decode('ascii') for symbol in exports]
         remaining = set(exports) | set(aliases)
         pos = table
         while pos < st and remaining:

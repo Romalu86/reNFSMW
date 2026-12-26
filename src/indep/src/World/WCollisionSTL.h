@@ -2,7 +2,7 @@
 #include "WCollision.h"
 #include "WCollisionTri.h"
 #include "../../libs/support/utility/UStandard.h"
-// Original tagged containers use the restored native16-byte vector base.
+
 struct _type_WCollisionVector;
 struct _type_WCollisionWarnVector;
 struct WCollisionBarrierListEntry;
@@ -14,17 +14,15 @@ struct WCollisionTriBlock : public WCollisionVector<WCollisionTri> {};
 struct WCollisionInstanceCacheList : public WCollisionWarnVector<const WCollisionInstance*,80> {};
 struct WCollisionBarrierList : public WCollisionVector<WCollisionBarrierListEntry>
 {
-    // Native construction/destruction contains only the original vector base.
-    
-    
+
 };
 struct WCollisionObjectList : public WCollisionVector<const WCollisionObject*> {};
 struct WCollisionTriList : public WCollisionVector<WCollisionTriBlock*>
 {
     WCollisionTriList() : mCurrBlock(0) {}
-    // Native00782970..007829DA; own header line58 in raw018D8DE8.
+
     ~WCollisionTriList() { Clear(); }
-    void AddTri(const WCollisionTri&); void Clear();
+    void AddTri(const WCollisionTri& tri); void Clear();
     unsigned int Size(); unsigned int Capacity();
 private:
     WCollisionTriBlock* mCurrBlock;
@@ -33,8 +31,6 @@ private:
 #include "../../libs/support/utility/FastMem.h"
 #include <new>
 
-// PC00781580..007815E7. Original Clear destroys blocks, releases the pointer
-// buffer, then resets mCurrBlock; std::vector::clear alone would retain storage.
 inline void WCollisionTriList::Clear()
 {
     for(WCollisionTriBlock** i=this->data();i!=this->data()+this->size();++i)
@@ -52,7 +48,6 @@ inline void WCollisionTriList::Clear()
     mCurrBlock=0;
 }
 
-// Native00787350..0078741D. Container/library instantiations receive no separate credit.
 inline void WCollisionTriList::AddTri(const WCollisionTri& tri)
 {
     if(!mCurrBlock || mCurrBlock->size()==mCurrBlock->capacity())

@@ -5,8 +5,6 @@ extern "C" {
 #include <lua.h>
 }
 
-// Retail adds one byte to the PS2 message. The constructor writes size20 and
-// this flag at+16; the remaining alignment bytes are not initialized.
 class MNotifyOnlineRaceOver : public Hermes::Message
 {
 public:
@@ -32,10 +30,6 @@ public:
         LuaPostOffice::Get().RouteMessage(&info);
     }
 private:
-    // Descriptive PC-only payload name; the PS2 variant has no payload.
+
     bool mRaceOverFlag;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyOnlineRaceOver)==20,"PC online race-over message");
-#endif

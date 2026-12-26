@@ -3,7 +3,6 @@
 #include "WSurfaceTypes.h"
 #include "WCollisionTri.h"
 
-// Native mutable scale905CF4; original spelling remains provisional.
 extern float pcCollisionVertexScale;
 class WSurface;struct WCollisionTri;class WCollisionArticle;
 namespace Attrib { class Collection; }
@@ -12,21 +11,21 @@ class WCollisionObject : public CARP::CollisionObject
 public:
     WCollisionObject();
     const WCollisionObject* Next() const;
-    void MakeMatrix(UMath::Matrix4&,bool) const;
+    void MakeMatrix(UMath::Matrix4& m,bool addXLate) const;
     WSurface GetWSurface() const { return WSurface(fSurface.fSurface, fSurface.fFlags); }
     bool IsDynamic() const;bool IsRenderable() const;
 };
 class WCollisionInstance : public CARP::CollisionInstance
 {
 public:
-    WCollisionInstance(const WCollisionArticle*);
-    void MakeMatrix(UMath::Matrix4&,bool) const;
-    void CalcPosition(UMath::Vector3&) const;
+    WCollisionInstance(const WCollisionArticle* cArt);
+    void MakeMatrix(UMath::Matrix4& m,bool addXLate) const;
+    void CalcPosition(UMath::Vector3& pos) const;
     const char* GetName() const;
     bool NeedsCrossProduct() const { return (fFlags & 3) != 0; }
-    bool HasArticle(const WCollisionArticle*) const;
+    bool HasArticle(const WCollisionArticle* wCollisionArticle) const;
     float CalcSphericalRadius() const;
-    void SetOrientation(const UMath::Matrix4&);
+    void SetOrientation(const UMath::Matrix4& orientation);
     bool IsYVecNotUp() const { return (fFlags & 1) != 0; }
     bool IsDynamic() const { return (fFlags & 2) != 0; }
     bool IsDisabled() const;
@@ -42,8 +41,8 @@ struct WCollisionStrip
     const WCollisionPackedVert* Verts() const
     { return reinterpret_cast<const WCollisionPackedVert*>(this); }
     WCollisionPackedVert* Verts();
-    void MakeFace(unsigned int,const UMath::Vector3&,WCollisionTri&) const;
-    void MakeNextFace(unsigned int,const UMath::Vector3&,WCollisionTri&) const;
+    void MakeFace(unsigned int index,const UMath::Vector3& offset,WCollisionTri& destination) const;
+    void MakeNextFace(unsigned int index,const UMath::Vector3& offset,WCollisionTri& destination) const;
     unsigned int NumVerts() const
     { return *reinterpret_cast<const unsigned short*>(&Verts()[0].surface); }
     unsigned int Flags() const
@@ -58,23 +57,23 @@ public:
     UMath::Vector3 fPos;
     unsigned short fRadius;
     unsigned int Offset() const { return fOffset; }
-    void SetOffset(int);
+    void SetOffset(int offset);
 private:
     unsigned short fOffset;
     WCollisionStripSphere();
 };
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 struct WCollisionBarrier
 {
     UMath::Vector4 fPts[2];
-    const UMath::Vector4* GetPt(int) const;
+    const UMath::Vector4* GetPt(int index) const;
     const UMath::Vector4* GetPts() const { return fPts; }
     const WCollisionBarrier* Next() const { return this + 1; }
     float YTop() const { return fPts[0].y > fPts[1].y ? fPts[0].y : fPts[1].y; }
     float YBot() const { return fPts[0].y < fPts[1].y ? fPts[0].y : fPts[1].y; }
     float GetInvXZLength() const { return fPts[1].w; }
-    void InitBarrier(const UMath::Vector4*,const WSurface&);
-    void SetSurface(const WSurface&);
+    void InitBarrier(const UMath::Vector4* vector,const WSurface& wSurface);
+    void SetSurface(const WSurface& surface);
     const WSurface& GetWSurface() const
     { return *reinterpret_cast<const WSurface*>(&fPts[0].w); }
     float DistSq(const UMath::Vector3& pt) const
@@ -98,7 +97,7 @@ struct WCollisionBarrier
         const float x = dx*u + x0 - px, z = dz*u + z0 - pz;
         return x*x + z*z;
     }
-    float SimpleDistSq(const UMath::Vector3&) const;
+    float SimpleDistSq(const UMath::Vector3& vector) const;
     void GetNormal(UMath::Vector3& normal) const
     {
         const float inverseLength = fPts[1].w;
@@ -126,19 +125,18 @@ struct WCollisionBarrier
         return height;
     }
 };
-// Full 16-byte native resource declaration. Resolved-state byte is provisional;
-// the remaining scalar members retain original names. Surface values are PC pointers.
+
 class WCollisionArticle
 {
 public:
     unsigned short fNumStrips, fStripsSize, fNumEdges, fEdgesSize;
-    unsigned char fResolvedFlag; // PC-only field spelling, R20 temporary-name record.
+    unsigned char fResolvedFlag;
     unsigned char fNumSurfaces;
     unsigned short fSurfacesSize,fCompartmentId;
     short fFlags;
     void PcResolveSurfaceReferences();
     unsigned int TotalSize() const;
-    const WCollisionStrip* GetStrip(unsigned int) const;
+    const WCollisionStrip* GetStrip(unsigned int index) const;
     const Attrib::Collection* GetSurface(unsigned int ind) const {
         const char* dataStart=reinterpret_cast<const char*>(this)+16+fStripsSize+fEdgesSize;
         return reinterpret_cast<const Attrib::Collection* const*>(dataStart)[ind];
@@ -152,24 +150,21 @@ public:
     { return reinterpret_cast<const WCollisionStripSphere*>(this+1)+index; }
 };
 
-// Original type FDR31 018D78F4. PC+20 is a resolved pointer, not a PS2 hash.
 struct WCollisionBarrierListEntry {
     WCollisionBarrier fB;
-    const Attrib::Collection* fSurfaceRef; // Explicitly provisional R20 spelling.
+    const Attrib::Collection* fSurfaceRef;
     float fDistanceToSq;
     WCollisionBarrierListEntry();
-    WCollisionBarrierListEntry(const WCollisionBarrier&,const Attrib::Collection*,float);
-    bool operator<(const WCollisionBarrierListEntry&) const;
+    WCollisionBarrierListEntry(const WCollisionBarrier& barrier,const Attrib::Collection* surface,float distance);
+    bool operator<(const WCollisionBarrierListEntry& other) const;
 };
 
-// R25: native inline initialization0040490E..00404949; original definition binding remains provisional.
 inline WCollisionBarrierListEntry::WCollisionBarrierListEntry()
     : fSurfaceRef(0), fDistanceToSq(0.0f)
 {
     fB.fPts[0].x=0.0f; fB.fPts[0].y=0.0f; fB.fPts[0].z=0.0f; fB.fPts[0].w=0.0f;
     fB.fPts[1].x=0.0f; fB.fPts[1].y=0.0f; fB.fPts[1].z=0.0f; fB.fPts[1].w=0.0f;
 }
-
 
 inline void WCollisionStrip::MakeFace(unsigned int index,const UMath::Vector3& offset,WCollisionTri& destination) const
 {
@@ -188,7 +183,6 @@ inline void WCollisionStrip::MakeFace(unsigned int index,const UMath::Vector3& o
     destination.fSurface=WSurface(vertices[2].surface);
 }
 
-
 inline void WCollisionStrip::MakeNextFace(unsigned int index,const UMath::Vector3& offset,WCollisionTri& destination) const
 {
     destination.fPt0.x=destination.fPt1.x;
@@ -204,17 +198,14 @@ inline void WCollisionStrip::MakeNextFace(unsigned int index,const UMath::Vector
     destination.fSurface=WSurface(vertex.surface);
 }
 
-// R26 native inline constructor007846F2..00784724; PC surface field stores a pointer.
 inline WCollisionBarrierListEntry::WCollisionBarrierListEntry(const WCollisionBarrier& barrier,const Attrib::Collection* surface,float distance)
     : fB(barrier),fSurfaceRef(surface),fDistanceToSq(distance) {}
 
-// R26 native comparison in upper_bound0077CB70, original declared operator<.
 inline bool WCollisionBarrierListEntry::operator<(const WCollisionBarrierListEntry& other) const
 {
     return fDistanceToSq<other.fDistanceToSq;
 }
 
-// PC00763070: full 64-byte matrix copy precedes the translation branch.
 inline void WCollisionObject::MakeMatrix(UMath::Matrix4& matrix, bool addTranslation) const
 {
     matrix = fMat;

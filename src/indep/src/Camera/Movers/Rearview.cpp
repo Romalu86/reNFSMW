@@ -1,15 +1,14 @@
+#include "../../Identifiers/EngineLimits.hpp"
 #include "../../camera/CameraMover.hpp"
 #include "../../frontend/Database/FEDatabase.hpp"
 #include "../../ecstasy/eMath.hpp"
-void ApplyCameraShake(int,bMatrix4*);
-
+void ApplyCameraShake(int nViewID,bMatrix4* pMatrix);
 
 RearViewMirrorCameraMover::RearViewMirrorCameraMover(int view_id,CameraAnchor* car)
     : CameraMover(view_id,CM_REAR_VIEW_MIRROR),pCar(car)
 {
     pCamera->SetRenderDash(0);
 }
-
 
 RearViewMirrorCameraMover::~RearViewMirrorCameraMover() {}
 
@@ -27,8 +26,8 @@ void RearViewMirrorCameraMover::Update(float elapsed)
     PcCopyMatrix4(&orientation,pCar->GetGeometryOrientation());
     bMatrix4 rotated;
     bTransposeMatrix(&rotated,&orientation);
-    eRotateX(&rotated,&rotated,0x4000);
-    eRotateY(&rotated,&rotated,0x4000);
+    eRotateX(&rotated,&rotated,B_ANGLE_QUARTER_TURN);
+    eRotateY(&rotated,&rotated,B_ANGLE_QUARTER_TURN);
     eRotateZ(&rotated,&rotated,0);
     bMatrix4 matrix;
     eMulMatrix(&matrix,&translation,&rotated);

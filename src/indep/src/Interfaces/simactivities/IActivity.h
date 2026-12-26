@@ -12,24 +12,21 @@ class IActivity : public UTL::COM::IUnknown,
 public:
     static void* _IHandle();
     virtual void Release() = 0;
-    virtual bool Attach(UTL::COM::IUnknown*) = 0;
-    virtual bool Detach(UTL::COM::IUnknown*) = 0;
+    virtual bool Attach(UTL::COM::IUnknown* object) = 0;
+    virtual bool Detach(UTL::COM::IUnknown* object) = 0;
     virtual const IAttachable::List* GetAttachments() const = 0;
 protected:
-    IActivity(UTL::COM::Object*);
+    IActivity(UTL::COM::Object* object);
     virtual ~IActivity();
 private:
-    IActivity(const IActivity&);
-    IActivity& operator=(const IActivity&);
+    IActivity(const IActivity& activity);
+    IActivity& operator=(const IActivity& other);
 };
 }
 
-
 inline void* Sim::IActivity::_IHandle() { return reinterpret_cast<void*>(&Sim::IActivity::_IHandle); }
-
 
 inline Sim::IActivity::IActivity(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline Sim::IActivity::~IActivity() {}

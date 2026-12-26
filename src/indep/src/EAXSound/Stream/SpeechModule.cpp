@@ -1,18 +1,14 @@
 #include "SpeechModule.hpp"
 
-
-
 int Speech::Module::GetDatID()
 {
     return m_datID;
 }
 
-
 int Speech::Module::GetProjID()
 {
     return m_projID;
 }
-
 
 unsigned int Speech::Module::GetBankOffset(int bnum)
 {
@@ -20,7 +16,6 @@ unsigned int Speech::Module::GetBankOffset(int bnum)
         if (m_speechBanks[n].bank == bnum) return static_cast<unsigned int>(m_speechBanks[n].offset);
     return static_cast<unsigned int>(-1);
 }
-
 
 void Speech::Module::AttachSFXOBJ(SFX_Base* psfx, eSFXOBJ_MAIN_TYPES sfxtype)
 {
@@ -40,36 +35,30 @@ void Speech::Module::AttachSFXOBJ(SFX_Base* psfx, eSFXOBJ_MAIN_TYPES sfxtype)
     }
 }
 
-
 bool Speech::Module::DonePlaying()
 {
     return m_strm->AlmostDone();
 }
-
 
 void Speech::Module::PurgeSpeech()
 {
     m_strm->PurgeStream();
 }
 
-
 bool Speech::Module::PlayStream(int stream_id )
 {
     return true;
 }
-
 
 void Speech::Module::Pause()
 {
     m_strm->Pause();
 }
 
-
 void Speech::Module::UnPause()
 {
     m_strm->Resume();
 }
-
 
 void Speech::Module::ReleaseResource()
 {

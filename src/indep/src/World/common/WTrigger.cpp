@@ -1,3 +1,4 @@
+#include "../../Identifiers/WorldFlags.hpp"
 #include "../../world/WTrigger.h"
 #include <cstring>
 #include <new>
@@ -9,7 +10,7 @@ WTrigger::WTrigger()
 
 WTrigger::~WTrigger()
 {
-    if (!(fFlags&0x100u) && fEvents) ::operator delete(fEvents);
+    if (!(fFlags&WORLD_TRIGGER_UNMANAGED) && fEvents) ::operator delete(fEvents);
     if (WTriggerManager::Exists()) WTriggerManager::Get().DeleteRefs(this);
 }
 
@@ -24,21 +25,21 @@ bool WTrigger::TestDirection(const UMath::Vector3& vec) const
 #include "../../interfaces/simables/IRigidBody.h"
 #include "../../../libs/support/utility/UTLFastVector.h"
 
-WTrigger::WTrigger(const UMath::Matrix4& matrix,float radius,float height,CARP::EventList* events,unsigned int flags)
+WTrigger::WTrigger(const UMath::Matrix4& mat,float radius,float height,CARP::EventList* eventList,unsigned int flags)
 {
-    std::memcpy(this,&matrix,sizeof(matrix));
-    if(matrix.v1.y<0.999f)flags|=0x1000U;
+    std::memcpy(this,&mat,sizeof(mat));
+    if(mat.v1.y<0.999f)flags|=WORLD_TRIGGER_NON_UP_Y_VECTOR;
     fType=0;fShape=3;fFlags=flags;
-    fEvents=events;fHeight=height;
-    fPosRadius.x=matrix.v3.x;fPosRadius.y=matrix.v3.y;fPosRadius.z=matrix.v3.z;
+    fEvents=eventList;fHeight=height;
+    fPosRadius.x=mat.v3.x;fPosRadius.y=mat.v3.y;fPosRadius.z=mat.v3.z;
     fPosRadius.w=radius;fMatRow2Length.w=radius;fMatRow0Width.w=radius;
 }
-void WTrigger::FireEvents(HSIMABLE__* simable)
+void WTrigger::FireEvents(HSIMABLE__* hSimable)
 {
     if(fEvents)
     {
         gEventDynamicData.Clear();
-        gEventDynamicData.fhSimable=reinterpret_cast<unsigned int>(simable);
+        gEventDynamicData.fhSimable=reinterpret_cast<unsigned int>(hSimable);
         gEventDynamicData.fPosition=fPosRadius;
         gEventDynamicData.fPosition.w=1.0f;
         gEventDynamicData.fTrigger=this;
@@ -47,9 +48,9 @@ void WTrigger::FireEvents(HSIMABLE__* simable)
     }
     if(fFlags&2)Disable();
 }
-bool WTrigger::HasEvent(unsigned int event,const CARP::EventStaticData** result) const
+bool WTrigger::HasEvent(unsigned int eventID,const CARP::EventStaticData** foundEvent) const
 {
-    if(fEvents)return EventManager::ListHasEvent(fEvents,event,result);
+    if(fEvents)return EventManager::ListHasEvent(fEvents,eventID,foundEvent);
     return false;
 }
 bool WTrigger::TestDirection(const UMath::Vector4* line) const
@@ -57,11 +58,11 @@ bool WTrigger::TestDirection(const UMath::Vector4* line) const
     const float x=line[1].x-line[0].x,y=line[1].y-line[0].y,z=line[1].z-line[0].z;
     return !((y*fMatRow2Length.y+z*fMatRow2Length.z)+x*fMatRow2Length.x<0.0f);
 }
-bool WTrigger::UpdatePos(const UMath::Vector3& position,unsigned int index)
+bool WTrigger::UpdatePos(const UMath::Vector3& newPos,unsigned int triggerInd)
 {
     UMath::Vector4 oldPosition=fPosRadius;
-    fPosRadius.x=position.x;fPosRadius.y=position.y;fPosRadius.z=position.z;
-    WGridManagedDynamicElem::AddElem(&oldPosition,&fPosRadius,WGrid_kTrigger,index);
+    fPosRadius.x=newPos.x;fPosRadius.y=newPos.y;fPosRadius.z=newPos.z;
+    WGridManagedDynamicElem::AddElem(&oldPosition,&fPosRadius,WGrid_kTrigger,triggerInd);
     return true;
 }
 bool WTriggerManager::CheckCollide(const UMath::Vector3& pos,float radius,const WTrigger* trig) const
@@ -88,16 +89,16 @@ bool WTriggerManager::CheckCollide(const UMath::Vector3& pos,float radius,float 
     }
     return false;
 }
-void WTriggerManager::ProcessRB(IRigidBody* body,float dT)
+void WTriggerManager::ProcessRB(IRigidBody* rBody,float dT)
 {
     ++fIterCount;
-    const unsigned int flags=body->GetTriggerFlags();
+    const unsigned int flags=rBody->GetTriggerFlags();
     if(!flags)return;
-    const float radius=body->GetRadius();
+    const float radius=rBody->GetRadius();
     UTL::FastVector<unsigned int,16> nodes;
     nodes.reserve(64);
     WGrid& grid=WGrid::Get();
-    grid.FindNodes(body->GetPosition(),radius,nodes);
+    grid.FindNodes(rBody->GetPosition(),radius,nodes);
     for(const unsigned int* ni=nodes.begin();ni!=nodes.end();++ni)
     {
         WGridNode* node=grid.fNodes[*ni];
@@ -108,22 +109,22 @@ void WTriggerManager::ProcessRB(IRigidBody* body,float dT)
             WTrigger* trigger=reinterpret_cast<WTrigger*>(*index);
             if(trigger->fIterStamp==fIterCount)continue;
             trigger->fIterStamp=fIterCount;
-            if(trigger->IsEnabled(fSilencableEnabled) && (trigger->fFlags&flags) && CheckCollideRB(body,trigger,dT))
-                SubmitForFire(*trigger,body->GetOwner()->GetInstanceHandle());
+            if(trigger->IsEnabled(fSilencableEnabled) && (trigger->fFlags&flags) && CheckCollideRB(rBody,trigger,dT))
+                SubmitForFire(*trigger,rBody->GetOwner()->GetInstanceHandle());
         }
     }
 }
-void WTriggerManager::ProcessSRB(IRigidBody* body,float dT)
+void WTriggerManager::ProcessSRB(IRigidBody* srBody,float dT)
 {
     ++fIterCount;
-    const unsigned int flags=body->GetTriggerFlags();
+    const unsigned int flags=srBody->GetTriggerFlags();
     if(!flags)return;
-    float radius=body->GetRadius();
+    float radius=srBody->GetRadius();
     if(1.5f>radius)radius=1.5f;
     UTL::FastVector<unsigned int,16> nodes;
     nodes.reserve(64);
     WGrid& grid=WGrid::Get();
-    grid.FindNodes(body->GetPosition(),radius,nodes);
+    grid.FindNodes(srBody->GetPosition(),radius,nodes);
     for(const unsigned int* ni=nodes.begin();ni!=nodes.end();++ni)
     {
         WGridNode* node=grid.fNodes[*ni];
@@ -135,23 +136,23 @@ void WTriggerManager::ProcessSRB(IRigidBody* body,float dT)
             if(trigger->fIterStamp==fIterCount)continue;
             trigger->fIterStamp=fIterCount;
             if(!trigger->IsEnabled(fSilencableEnabled) || !(trigger->fFlags&flags))continue;
-            if(!body->GetOwner()->IsOwnedByPlayer() && (trigger->fFlags&0x80))continue;
-            if(CheckCollideSRB(body,trigger,dT))SubmitForFire(*trigger,body->GetOwner()->GetInstanceHandle());
+            if(!srBody->GetOwner()->IsOwnedByPlayer() && (trigger->fFlags&WORLD_TRIGGER_TIME_ACTIVATED))continue;
+            if(CheckCollideSRB(srBody,trigger,dT))SubmitForFire(*trigger,srBody->GetOwner()->GetInstanceHandle());
         }
     }
 }
 
 #include "../../physics/dynamics/collision.h"
 
-bool WTriggerManager::CheckCollideRB(const IRigidBody* rb,const WTrigger* trigger,float dt) const
+bool WTriggerManager::CheckCollideRB(const IRigidBody* rBody,const WTrigger* trigger,float dt) const
 {
-    const float radius=rb->GetRadius();
-    const float range=radius+rb->GetSpeed()*dt+trigger->fPosRadius.w;
+    const float radius=rBody->GetRadius();
+    const float range=radius+rBody->GetSpeed()*dt+trigger->fPosRadius.w;
     const float rangeSquared=range*range;
-    const UMath::Vector3& velocity=rb->GetLinearVelocity();
+    const UMath::Vector3& velocity=rBody->GetLinearVelocity();
     UMath::Vector3 delta;
     delta.x=dt*velocity.x;delta.y=dt*velocity.y;delta.z=dt*velocity.z;
-    const UMath::Vector3& current=rb->GetPosition();
+    const UMath::Vector3& current=rBody->GetPosition();
     UMath::Vector3 position;
     position.x=delta.x+current.x;position.y=delta.y+current.y;position.z=delta.z+current.z;
     float x=trigger->fPosRadius.x-position.x,z=trigger->fPosRadius.z-position.z;
@@ -159,11 +160,11 @@ bool WTriggerManager::CheckCollideRB(const IRigidBody* rb,const WTrigger* trigge
     {
         float y=trigger->fPosRadius.y-position.y;
         if((x*x+z*z)+y*y>rangeSquared)return false;
-        if (!((trigger->fFlags&0x800U)&&!trigger->TestDirection(rb->GetLinearVelocity()))) return true;
+        if (!((trigger->fFlags&WORLD_TRIGGER_USE_ENTRY)&&!trigger->TestDirection(rBody->GetLinearVelocity()))) return true;
         return false;
     }
     if(x*x+z*z>rangeSquared)return false;
-    if((trigger->fFlags&0x800U)&&!trigger->TestDirection(rb->GetLinearVelocity()))return false;
+    if((trigger->fFlags&WORLD_TRIGGER_USE_ENTRY)&&!trigger->TestDirection(rBody->GetLinearVelocity()))return false;
     if(trigger->fShape==3)
     {
         float halfHeight=trigger->fHeight*0.5f;
@@ -173,7 +174,7 @@ bool WTriggerManager::CheckCollideRB(const IRigidBody* rb,const WTrigger* trigge
     if(trigger->fShape!=1)return false;
     UMath::Vector3 dimension;
     UMath::Matrix4 orientation;
-    rb->GetDimension(dimension);rb->GetMatrix4(orientation);
+    rBody->GetDimension(dimension);rBody->GetMatrix4(orientation);
     Dynamics::Collision::Geometry a(orientation,position,dimension,Dynamics::Collision::Geometry::BOX,delta);
     UMath::Matrix4 triggerMatrix;
     trigger->MakeMatrix(triggerMatrix,false,false);
@@ -184,12 +185,12 @@ bool WTriggerManager::CheckCollideRB(const IRigidBody* rb,const WTrigger* trigge
     Dynamics::Collision::Geometry b(triggerMatrix,boxCenter,extent,Dynamics::Collision::Geometry::BOX,UMath::Vector3::kZero);
     return Dynamics::Collision::Geometry::FindIntersection(&a,&b,&a);
 }
-bool WTriggerManager::CheckCollideSRB(const IRigidBody* rb,const WTrigger* trigger,float dt) const
+bool WTriggerManager::CheckCollideSRB(const IRigidBody* srBody,const WTrigger* trigger,float dt) const
 {
-    UMath::Vector3 position=rb->GetPosition();
-    const float radius=rb->GetRadius();
-    float range=radius+rb->GetSpeed()*dt;
-    const UMath::Vector3& velocity=rb->GetLinearVelocity();
+    UMath::Vector3 position=srBody->GetPosition();
+    const float radius=srBody->GetRadius();
+    float range=radius+srBody->GetSpeed()*dt;
+    const UMath::Vector3& velocity=srBody->GetLinearVelocity();
     UMath::Vector3 delta;
     delta.x=dt*velocity.x;delta.y=dt*velocity.y;delta.z=dt*velocity.z;
     position.x+=delta.x;position.y+=delta.y;position.z+=delta.z;
@@ -197,15 +198,15 @@ bool WTriggerManager::CheckCollideSRB(const IRigidBody* rb,const WTrigger* trigg
     float rangeSquared=range*range;
     if(trigger->fShape==1)
     {
-        if(trigger->fFlags&0x800U)
+        if(trigger->fFlags&WORLD_TRIGGER_USE_ENTRY)
         {
-            const UMath::Vector3& direction=rb->GetLinearVelocity();
+            const UMath::Vector3& direction=srBody->GetLinearVelocity();
             if((trigger->fMatRow2Length.z*direction.z+trigger->fMatRow2Length.y*direction.y)+direction.x*trigger->fMatRow2Length.x<0.0f)return false;
         }
         UMath::Vector3 dimension;
         dimension.x=radius;dimension.y=radius;dimension.z=radius;
         UMath::Matrix4 orientation;
-        rb->GetMatrix4(orientation);
+        srBody->GetMatrix4(orientation);
         Dynamics::Collision::Geometry sphere(orientation,position,dimension,Dynamics::Collision::Geometry::SPHERE,delta);
         UMath::Matrix4 triggerMatrix;
         trigger->MakeMatrix(triggerMatrix,false,false);
@@ -220,19 +221,19 @@ bool WTriggerManager::CheckCollideSRB(const IRigidBody* rb,const WTrigger* trigg
     {
         float z=trigger->fPosRadius.z-position.z,x=trigger->fPosRadius.x-position.x,y=trigger->fPosRadius.y-position.y;
         if(!((y*y+x*x)+z*z<rangeSquared))return false;
-        if((trigger->fFlags&0x800U)&&!trigger->TestDirection(rb->GetLinearVelocity()))return false;
+        if((trigger->fFlags&WORLD_TRIGGER_USE_ENTRY)&&!trigger->TestDirection(srBody->GetLinearVelocity()))return false;
         return true;
     }
     if(trigger->fShape!=3)return false;
     float z=trigger->fPosRadius.z-position.z,x=trigger->fPosRadius.x-position.x;
     if(!(x*x+z*z<rangeSquared))return false;
-    if((trigger->fFlags&0x800U)&&!trigger->TestDirection(rb->GetLinearVelocity()))return false;
+    if((trigger->fFlags&WORLD_TRIGGER_USE_ENTRY)&&!trigger->TestDirection(srBody->GetLinearVelocity()))return false;
     float halfHeight=trigger->fHeight*0.5f;
     if(!(trigger->fPosRadius.y-halfHeight<=position.y+radius))return false;
     return trigger->fPosRadius.y+halfHeight>position.y-radius;
 }
 
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 WTrigger::WTrigger(const UMath::Matrix4& mat, const UMath::Vector3& dimensions,
     CARP::EventList* eventList, unsigned int flags)
 {
@@ -259,9 +260,9 @@ void WTrigger::UpdateBox(const UMath::Matrix4& mat, const UMath::Vector3& dimens
     std::memcpy(this, &mat, sizeof(mat));
     fShape = 1;
     if (mat.v1.y < 0.999f)
-        flags |= 0x1000u;
+        flags |= WORLD_TRIGGER_NON_UP_Y_VECTOR;
     else
-        flags &= ~0x1000u;
+        flags &= ~WORLD_TRIGGER_NON_UP_Y_VECTOR;
     fHeight = dimension.y + dimension.y;
     fFlags = flags;
     fType = 0;
@@ -277,12 +278,9 @@ void WTrigger::UpdateBox(const UMath::Matrix4& mat, const UMath::Vector3& dimens
         WGrid_kTrigger, reinterpret_cast<unsigned int>(this));
 }
 
-
 #include "../../world/WCollisionAssets.h"
 #include <set>
 
-// Original CPP-local records and standard-set base. Historical STL node/layout
-// details remain a separate ABI dependency; no substitute allocator is introduced.
 struct FireOnExitRec
 {
     FireOnExitRec(WTrigger& trigger, HSIMABLE__* hSimable)
@@ -296,9 +294,7 @@ struct FireOnExitRec
     WTrigger& mTrigger;
     HSIMABLE__* mhSimable;
 };
-// Original0196691C/01966940: standard allocator set,12-byte tree. Reuse the
-// existing native standard-allocator provider, including its STL allocation
-// label, instead of exposing a modern standard-library container layout.
+
 class FireOnExitList : public UTL::Std::NativeSet<FireOnExitRec>
 {
 public:
@@ -307,7 +303,6 @@ public:
     static void operator delete(void* mem, std::size_t size)
     { if (mem) gFastMem.Free(mem, static_cast<unsigned int>(size), 0); }
 };
-static_assert(sizeof(FireOnExitList)==12,"Native fire-on-exit tree extent");
 
 WTriggerManager* WTriggerManager::fgTriggerManager = 0;
 
@@ -326,12 +321,11 @@ void WTriggerManager::Init()
     Restart();
     for (unsigned int i = 0; i < WCollisionAssets::Get().NumTriggers(); ++i)
     {
-        if (WCollisionAssets::Get().Trigger(i).fFlags & 0x200u)
-            WCollisionAssets::Get().Trigger(i).fFlags &= ~0x400u;
+        if (WCollisionAssets::Get().Trigger(i).fFlags & WORLD_TRIGGER_PATH_ANIM_ACTIVATED)
+            WCollisionAssets::Get().Trigger(i).fFlags &= ~WORLD_TRIGGER_SILENCABLE;
     }
 }
-// Whole native shutdown in0078A07C..0078A0BD. Manager destructor and both
-// original FastMem allocations retain their real typed ownership.
+
 void WTriggerManager::Shutdown()
 {
     delete fgTriggerManager;
@@ -348,14 +342,14 @@ void WTriggerManager::ClearAllFireOnExit()
 }
 void WTriggerManager::SubmitForFire(WTrigger& trig, HSIMABLE__* hSimable)
 {
-    if (trig.fFlags & 0x8000u)
+    if (trig.fFlags & WORLD_TRIGGER_FIRE_ON_EXIT)
     {
         ISimable* iSimable = ISimable::FindInstance(hSimable);
         if (iSimable) fgFireOnExitList->insert(FireOnExitRec(trig, hSimable));
         else trig.FireEvents(hSimable);
     }
-    if (trig.fFlags & 0x40000u) trig.FireEvents(hSimable);
-    if (!(trig.fFlags & 0x48000u)) trig.FireEvents(hSimable);
+    if (trig.fFlags & WORLD_TRIGGER_FIRE_ON_ENTRY) trig.FireEvents(hSimable);
+    if (!(trig.fFlags & WORLD_TRIGGER_ENTRY_EXIT_MASK)) trig.FireEvents(hSimable);
 }
 void WTriggerManager::DeleteRefs(const WTrigger* trig)
 {
@@ -443,6 +437,5 @@ void WTriggerManager::GetIntersectingTriggers(const UMath::Vector3& pt,
 
 class bChunk;
 
-// Original slot23 in LoaderTable/UnloaderTable; complete PC handlers.
 int LoaderTrigger(bChunk* chunk ) { return 0; }
 int UnloaderTrigger(bChunk* chunk ) { return 0; }

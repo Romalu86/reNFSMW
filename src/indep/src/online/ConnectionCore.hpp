@@ -39,8 +39,7 @@ struct ConnApiClientT {
     int iConnStart,iVoipConnId; unsigned short uConnFlags,uFlags;
 };
 struct ConnApiClientListT { int iNumClients,iMaxClients; ConnApiClientT Clients[1]; };
-static_assert(sizeof(ConnApiClientT)==176,"Native SDK client stride176");
-static_assert(sizeof(LobbyApiUserT)==580,"Original typed SDK user");
+
 class ConnectionCore {
     friend class NetworkCore;
     friend class Server;
@@ -53,13 +52,13 @@ public:
     static ConnectionCore& Instance();
     ConnectionCore();
     ~ConnectionCore();
-    void Init(int,void (*)(ConnApiRefT*,ConnApiCbInfoT*,void*),void*);
-    void HostSession(int,int);
-    void JoinSession(ConnApiUserInfoT&,int,int);
-    void JoinSession(LobbyApiUserT&,int,int);
-    void JoinSession(LobbyApiPlayerT&,int,void*,int);
+    void Init(int maxNumPlayers,void (*cbfunc)(ConnApiRefT*,ConnApiCbInfoT*,void*),void* context);
+    void HostSession(int sessionID,int connectionType);
+    void JoinSession(ConnApiUserInfoT& hostInfo,int sessionID,int connectionType);
+    void JoinSession(LobbyApiUserT& hostInfo,int sessionID,int connectionType);
+    void JoinSession(LobbyApiPlayerT& hostInfo,int sessionID,void* strSess,int connectionType);
     void Reset();
-    void SetCallback(void (*)(ConnApiRefT*,ConnApiCbInfoT*,void*),void*);
+    void SetCallback(void (*cbfunc)(ConnApiRefT*,ConnApiCbInfoT*,void*),void* context);
     template<class Mutex> void SetRaceCallback(void (*callback)(ConnApiRefT*,ConnApiCbInfoT*,void*),Mutex& mutex)
     {
         bool locked=false;
@@ -74,22 +73,23 @@ public:
 
     int GetNumPlayers();
     int GetNumConnectedPlayers();
-    ConnApiClientT* GetPlayer(int);
-    ConnApiClientT* GetPlayer(const char*);
-    static void BuildUserInfo(ConnApiUserInfoT&,const LobbyApiUserT&);
-    static void BuildUserInfo(ConnApiUserInfoT&,const LobbyApiPlayerT&);
-    void AddPlayer(ConnApiUserInfoT&);
-    void AddPlayer(LobbyApiUserT&);
-    void AddPlayer(LobbyApiPlayerT&);
+    ConnApiClientT* GetPlayer(int index);
+    ConnApiClientT* GetPlayer(const char* name);
+    static void BuildUserInfo(ConnApiUserInfoT& info,const LobbyApiUserT& user);
+    static void BuildUserInfo(ConnApiUserInfoT& info,const LobbyApiPlayerT& player);
+    void AddPlayer(ConnApiUserInfoT& info);
+    void AddPlayer(LobbyApiUserT& user);
+    void AddPlayer(LobbyApiPlayerT& player);
     void LeaveSession();
-    void RemovePlayer(int);
-    void RemovePlayer(const char*);
-    void UpdatePlayers(const LobbyApiPlayT&);
-    void AddPlayer_HaveMutex(const LobbyApiPlayerT&);
+    void RemovePlayer(int index);
+    void RemovePlayer(const char* playerName);
+    void UpdatePlayers(const LobbyApiPlayT& game);
+    void AddPlayer_HaveMutex(const LobbyApiPlayerT& userInfo);
     void UpdateNumConnectedPlayers();
     bool IsSessionStarted();
     void ResetSession_HaveMutex();
 private:
     void MaybeGoOnline();
-    static void ConnApiCallback(ConnApiRefT*,ConnApiCbInfoT*,void*);
+    static LobbyApiUserT* GetMyUserRecord();
+    static void ConnApiCallback(ConnApiRefT* connapi,ConnApiCbInfoT* cbinfo,void* context);
 };

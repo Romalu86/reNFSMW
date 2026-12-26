@@ -3,8 +3,8 @@
 class BountyDatum : public ArrayDatum
 {
 public:
-    BountyDatum(unsigned int,unsigned int,unsigned int); ~BountyDatum() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    BountyDatum(unsigned int hash,unsigned int desc,unsigned int index); ~BountyDatum() ;
+    void NotificationMessage(unsigned int msg,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     int index;
 };
 extern unsigned int theMarker;
@@ -23,14 +23,14 @@ inline BountyDatum::~BountyDatum()
 class uiRepSheetBounty : public ArrayScrollerMenu
 {
 public:
-    uiRepSheetBounty(ScreenConstructorData*);~uiRepSheetBounty() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    uiRepSheetBounty(ScreenConstructorData* sd);~uiRepSheetBounty() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
 private:
     void RefreshHeader() ;void RefreshTrack();void Setup();
     bool bIsInGame;UITrackMapStreamer* TrackMapStreamer;FEMultiImage* TrackMap;
     char orderedList[128];
-    // Observed PC byte+16C: ctor0, manual preview1, movie-return test/clear.
+
     bool pcMoviePreview;
 };
 

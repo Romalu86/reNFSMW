@@ -1,16 +1,12 @@
 #include "PcSteeringWheel.hpp"
 #include "PcInputForceBackend.hpp"
 
-// PC006278F0..00627968: Object interface storage is constructed before the
-// ISteeringWheel registration; the first polymorphic base is the native primary.
 PcSteeringWheel::PcSteeringWheel(int index)
     : UTL::COM::Object(0), ISteeringWheel(this), pcPort(index),
       initiallyDisabledState(false), initiallyEnabledState(true)
 {}
 
-// The original virtual contract takes float*. The PC override does not read or
-// write it; its only observable effect is the backend availability call.
-void PcSteeringWheel::ReadInput(float*)
+void PcSteeringWheel::ReadInput(float* inputBuffer)
 {
     pcInputForceBackend->HasDevice(pcPort);
 }
@@ -21,8 +17,6 @@ bool PcSteeringWheel::IsConnected()
     return pcInputForceBackend->HasDevice(pcPort) ? true : false;
 }
 
-// PC00628E30..00628E67. IsConnected remains a virtual call; the two backend
-// reads use the receiver captured after that call, as in the original.
 ISteeringWheel::SteeringType PcSteeringWheel::GetSteeringType()
 {
     if (IsConnected())
@@ -75,7 +69,7 @@ float ReadWheelSurfaceMagnitude(int intensity,float speed)
 
 namespace
 {
-// Native920E38/920E40. Only the two-port wheel update owns their accesses.
+
 float wheelImpulseTime[2];
 float wheelPreviousForceFactor[2];
 }

@@ -35,11 +35,11 @@ public:
     SpeechSampleData* MakeSpaceFor(SPCHType_SampleRequestData* data, bool cached);
     void TossSample(SpeechSampleData* data);
     void DebugPrintAllocations();
-    void AddSpeaker(int speaker);
-    void RemoveSpeaker(int speaker);
+    void AddSpeaker(int spkrID);
+    void RemoveSpeaker(int spkrID);
     SlotPool* GetEventPool();
     void* Alloc(int size, unsigned int key);
-    void Free(void* memory);
+    void Free(void* mem);
     void DebugPrints();
     void NativeValidationHook();
 private:
@@ -57,53 +57,45 @@ private:
 }
 extern Speech::Cache gSpeechCache;
 
-
 inline Speech::SpchSampleMap::SpchSampleMap(unsigned int reserve)
     : VecHashMap64<SpeechSampleData, TablePolicy_FixedAudio, false, 100>(reserve)
 {
 
 }
 
-
 inline Speech::SpchSampleMap::~SpchSampleMap()
 {
 
 }
 
-
-inline void Speech::Cache::AddSpeaker(int speaker)
+inline void Speech::Cache::AddSpeaker(int spkrID)
 {
     VoiceIDs* speakers = mSpeakers;
     if (!speakers) return;
     for (VoiceIDs::const_iterator item=speakers->begin(); item!=speakers->end(); ++item) {
-        if (*item == speaker) return;
+        if (*item == spkrID) return;
     }
-    speakers->push_back(speaker);
+    speakers->push_back(spkrID);
 }
-
 
 inline void* Speech::TablePolicy_FixedAudio::Alloc(std::size_t bytes)
 {
     return gAudioMemoryManager.AllocateMemory(static_cast<int>(bytes), "SpeechSampleMap node", false);
 }
 
-
 inline void Speech::TablePolicy_FixedAudio::Free(void* memory, std::size_t bytes )
 {
     gAudioMemoryManager.FreeMemory(memory);
 }
 
-// PC 00708B81..00708B89 and0070B2D9..0070B2E4 retain the previous capacity
-// for both a full table and excessive collisions.
 inline unsigned int Speech::TablePolicy_FixedAudio::GrowRequest(unsigned int entries, bool collisionoverflow )
 {
     return entries;
 }
 
-
-inline void Speech::Cache::RemoveSpeaker(int speaker)
+inline void Speech::Cache::RemoveSpeaker(int spkrID)
 {
     if (!mSpeakers) return;
-    VoiceIDs::iterator finish = std::remove(mSpeakers->begin(), mSpeakers->end(), speaker);
+    VoiceIDs::iterator finish = std::remove(mSpeakers->begin(), mSpeakers->end(), spkrID);
     if (finish != mSpeakers->end()) mSpeakers->erase(finish, mSpeakers->end());
 }

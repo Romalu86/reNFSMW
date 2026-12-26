@@ -7,30 +7,29 @@ class FEString;class SelectCarCameraMover;class ActionQueue;class eView;
 class FEGeometryModels
 {
 public:
-    FEGeometryModels();void Init(char*);void UnInit();void Render(eView*,bMatrix4*,unsigned int);
+    FEGeometryModels();void Init(char* filterPrefix);void UnInit();void Render(eView* view,bMatrix4* local,unsigned int render_flags);
 private:
     unsigned int mModelCastsShadowMapFlags,mModelCurrGenOnly,mModelNextGenOnly;
     int mNumModels;eModel* mModels;
 };
-// Complete own PC140: PS2-only DesiredCamKey is absent, shifting following members by4.
-// CameraMover/FrontEndRenderingCar dependencies retain their separate ABI gates.
+
 class GarageMainScreen : public MenuScreen
 {
     friend class UIQRCarSelect;
     friend class MyCarsManager;
 public:
-    GarageMainScreen(ScreenConstructorData*,int,RideInfo*,int);~GarageMainScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    GarageMainScreen(ScreenConstructorData* sd,int eview_id,RideInfo* start_ride,int player);~GarageMainScreen() ;
+    void NotificationMessage(unsigned int message,FEObject* pObject,unsigned int Param1,unsigned int Param2) ;
     static GarageMainScreen* GetInstance();
-    void SetRideInfo(RideInfo*,eSetRideInfoReasons);void CancelCarLoad();
-    void RequestCameraPush();void CancelCameraPush();void UpdateCurrentCameraView(bool);
+    void SetRideInfo(RideInfo* ride,eSetRideInfoReasons reason);void CancelCarLoad();
+    void RequestCameraPush();void CancelCameraPush();void UpdateCurrentCameraView(bool bForce);
     void EnableCarRendering();void DisableCarRendering();bool IsCarRendering();
-    void SetCustomizationCategory(int);bool IsVisable();void GetLocalMatrix(bMatrix4*);
-    void HandleRender(unsigned int);void RefreshBackground();static void BackgroundLoaded(int);
+    void SetCustomizationCategory(int category);bool IsVisable();void GetLocalMatrix(bMatrix4* matrix);
+    void HandleRender(unsigned int render_flags);void RefreshBackground();static void BackgroundLoaded(int param);
     GarageCarLoader* TheGarageCarLoader;eSetRideInfoReasons LoadingReason;
 private:
-    void HandleTick(unsigned int);void UpdateRenderingCarParameters(FrontEndRenderingCar*);
-    void HandleShowPackage(unsigned int);void HandleHidePackage(unsigned int);void HandleJoyEvents();
+    void HandleTick(unsigned int msg);void UpdateRenderingCarParameters(FrontEndRenderingCar* fe_car);
+    void HandleShowPackage(unsigned int msg);void HandleHidePackage(unsigned int msg);void HandleJoyEvents();
     void HandleMouseEvents();
     float GetCarRotationX();float GetCarRotationY();float GetCarRotationZ();
     float GetGeometryXPos();float GetGeometryYPos();float GetGeometryZPos();float GetGeometryZAngle();

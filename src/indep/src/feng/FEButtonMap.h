@@ -11,11 +11,11 @@ class FEButtonMap
 public:
     FEButtonMap() : pList(0), Count(0) {}
     ~FEButtonMap() { delete[] pList; }
-    void SetCount(unsigned int count);
+    void SetCount(unsigned int NewCount);
     unsigned int GetCount() { return Count; }
     void SetButton(unsigned int index, FEObject* button) { pList[index] = button; }
     FEObject* GetButton(unsigned int index) { return pList[index]; }
-    FEObject* GetButtonFrom(FEObject*, int direction, FEGameInterface*, FEButtonWrapMode);
-    void ComputeButtonLocation(FEObject*, FEGameInterface*, FEVector2&);
+    FEObject* GetButtonFrom(FEObject* pButton, int direction, FEGameInterface* pInterface, FEButtonWrapMode WrapMode);
+    void ComputeButtonLocation(FEObject* pButton, FEGameInterface* pInterface, FEVector2& Dest);
 };
 extern unsigned int FEDirection_Message[8];

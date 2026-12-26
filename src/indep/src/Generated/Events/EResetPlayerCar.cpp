@@ -20,11 +20,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01225640.
 class EResetPlayerCar : public Event
 {
 public:
-    // Original nested type record 0x01225634.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -33,7 +32,6 @@ public:
     virtual const char* GetEventName() const;
 };
 
-// PC 0x006248F0; PS2 procedure 0x01225670.
 #pragma optimize("w", on)
 EResetPlayerCar::EResetPlayerCar()
     : Event(16)
@@ -41,18 +39,15 @@ EResetPlayerCar::EResetPlayerCar()
 }
 #pragma optimize("", on)
 
-// PC 0x00624900; PS2 procedure 0x01225934.
 const char* EResetPlayerCar::GetEventName() const
 {
     return "EResetPlayerCar";
 }
 
-// PC 0x00624910; PS2 procedure 0x01225AC0.
-void EResetPlayerCar_ResolveEvent_Callback(void* data , const UGroup* context )
+void EResetPlayerCar_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00630510; PS2 procedure 0x012259AC.
 void EResetPlayerCar_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -61,7 +56,6 @@ void EResetPlayerCar_MakeEvent_Callback(const void* staticData )
         ::new (memory) EResetPlayerCar();
 }
 
-// PC 0x00630540; PS2 procedure 0x01225A24.
 int EResetPlayerCar_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)
@@ -74,7 +68,6 @@ int EResetPlayerCar_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// R26 complete event executor; native 00641E20..00641E8F.
 EResetPlayerCar::~EResetPlayerCar()
 {
     IVehicle* ivehicle = IVehicle::First(VEHICLE_PLAYERS);

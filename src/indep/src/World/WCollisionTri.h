@@ -4,17 +4,16 @@
 #include "WSurfaceTypes.h"
 namespace Attrib { class Collection; }
 struct WCollisionTri {
-    UMath::Vector3 fPt0; const Attrib::Collection* fSurfaceRef; // PC+0C; provisional name in R20 database.
+    UMath::Vector3 fPt0; const Attrib::Collection* fSurfaceRef;
     UMath::Vector3 fPt1; unsigned int fFlags;
     UMath::Vector3 fPt2; WSurface fSurface; unsigned short PAD;
-    void PcGetNormal(UMath::Vector3*) const; // actual native00402690; exact original member binding pending.
-    void GetNormalVU(UMath::Vector3*) const;
-    void GetNormal(UMath::Vector3*) const;
-    void GetCP(UMath::Vector3&) const;
+    void PcGetNormal(UMath::Vector3* norm) const;
+    void GetNormalVU(UMath::Vector3* vector) const;
+    void GetNormal(UMath::Vector3* vector) const;
+    void GetCP(UMath::Vector3& vector) const;
     float MinY() const;
-    bool PointInShaft(const UMath::Vector3*,float*) const;
+    bool PointInShaft(const UMath::Vector3* vector,float* pShaftElevation) const;
 };
-
 
 inline float WCollisionTri::MinY() const
 {
@@ -22,9 +21,8 @@ inline float WCollisionTri::MinY() const
     return minimum<fPt2.y?minimum:fPt2.y;
 }
 
-extern "C" void v3unit(const UMath::Vector3*,UMath::Vector3*);
+extern "C" void v3unit(const UMath::Vector3* v,UMath::Vector3* result);
 
-// Native00402690..004027B7. First edge differences remain extended during cross product.
 inline void WCollisionTri::PcGetNormal(UMath::Vector3* norm) const
 {
     const float x=fPt1.x-fPt0.x;

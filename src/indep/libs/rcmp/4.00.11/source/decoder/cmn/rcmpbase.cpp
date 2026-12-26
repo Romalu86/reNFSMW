@@ -18,12 +18,12 @@ void RCMP::CODEC::operator delete(void* memory)
 RCMP::CODEC_IDATA::CODEC_IDATA()
     :m_Streamer(0),m_GetDataFunc(0),m_ReleaseDataFunc(0),m_MaxFramesOutstanding(2) {}
 
-RCMP::CODEC_IDATA::CODEC_IDATA(STREAMER* streamer,GETDATACALLBACK getData,
-    RELEASEDATACALLBACK releaseData,unsigned int maxFrames)
-    :m_Streamer(streamer),m_GetDataFunc(getData),m_ReleaseDataFunc(releaseData),m_MaxFramesOutstanding(maxFrames) {}
+RCMP::CODEC_IDATA::CODEC_IDATA(STREAMER* streamer,GETDATACALLBACK GetDataFunc,
+    RELEASEDATACALLBACK ReleaseDataFunc,unsigned int NumberOfFramesToBuffer)
+    :m_Streamer(streamer),m_GetDataFunc(GetDataFunc),m_ReleaseDataFunc(ReleaseDataFunc),m_MaxFramesOutstanding(NumberOfFramesToBuffer) {}
 
-RCMP::DECODER::DECODER(const CODEC_IDATA* data)
-    :m_FirstChunk(0),m_IData(*data),m_codec(0) {}
+RCMP::DECODER::DECODER(const CODEC_IDATA* IData)
+    :m_FirstChunk(0),m_IData(*IData),m_codec(0) {}
 
 RCMP::DECODER::~DECODER()
 {
@@ -66,14 +66,14 @@ float RCMP::DECODER::GetFrameRate()
     return m_codec ? m_codec->GetFrameRate() : 0.0f;
 }
 
-RCMP::FRAME* RCMP::DECODER::GetFrame(unsigned int frame)
+RCMP::FRAME* RCMP::DECODER::GetFrame(unsigned int GoalFrame)
 {
     if(!m_codec)
     {
         if(!m_FirstChunk) m_IData.m_GetDataFunc(this,m_IData.m_Streamer,&m_FirstChunk);
         if(!m_codec) return 0;
     }
-    return m_codec->GetFrame(frame);
+    return m_codec->GetFrame(GoalFrame);
 }
 
 void RCMP::DECODER::ReleaseFrame(FRAME* frame)

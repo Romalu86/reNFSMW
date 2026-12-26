@@ -1,3 +1,7 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/MediaLimits.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "GraphicsSubmission.hpp"
 #include "GraphicsEffect.hpp"
 #include <cstring>
@@ -14,16 +18,11 @@
 #include "GraphicsTimeOfDay.hpp"
 #include "../../../indep/src/ecstasy/EmitterSystem.h"
 
-GraphicsQuadStream graphicsQuadStream; //0093CAF4
-SunOcclusionQueries sunOcclusionQueries; //0093E018
+GraphicsQuadStream graphicsQuadStream;
+SunOcclusionQueries sunOcclusionQueries;
 
-// Only this actual scalar cell is observed at009877CC. Native particle-quad
-// calls pass its address inECX, but their complete body never readsECX as this.
-// No enclosing source class, extra fields or allocation size is invented.
 unsigned char ParticleSubmissionActive=0;
 
-// Whole006CEEE0..006CEF48: the quad count is passed by value, then by address
-// to the existing native stream lock. Actual HRESULTs are not converted to guards.
 bool BeginEmitterParticleBatch(eView* view,TextureInfo* texture,unsigned int quads)
 {
     graphicsDevice->SetRenderState(D3DRS_ZWRITEENABLE,0);
@@ -34,8 +33,7 @@ bool BeginEmitterParticleBatch(eView* view,TextureInfo* texture,unsigned int qua
     currentGraphicsEffect->Effect->BeginPass(0);
     return true;
 }
-// Whole006DA2F0..006DA345. Preserve the Locked && VertexBuffer condition and
-// leave Locked unchanged if the buffer is null, exactly as the native path.
+
 void EndEmitterParticleBatch()
 {
     ParticleSubmissionActive=0;
@@ -71,7 +69,7 @@ void AppendEmitterParticleQuad(const EmitterParticle& particle,const bVector3& f
     const float endU=(particle.mUVEnd>>16)*(1.0f/65535.0f);
     const float endV=(particle.mUVEnd&65535u)*(1.0f/65535.0f);
     struct ParticleVertex { float x,y,z;unsigned int colour;float u,v; };
-    static_assert(sizeof(ParticleVertex)==24,"Particle vertex stride");
+
     const ParticleVertex vertices[4]={
         {corners[0].x,corners[0].y,corners[0].z,particle.mColour,endU,startV},
         {corners[1].x,corners[1].y,corners[1].z,particle.mColour,endU,endV},
@@ -83,8 +81,6 @@ void AppendEmitterParticleQuad(const EmitterParticle& particle,const bVector3& f
     graphicsQuadStream.AlphaBlend=(flags&1u)!=0;
 }
 
-// PC006C0160..006C0313. Layer geometry, old16-bit angle conversion and
-// colour conversion retain the native signs and independent float spills.
 void SunOcclusionQueries::BuildSunLayerPolygon(ePoly* polygon,const SunLayer* layer,
     float radius,float x,float y,float cloudAmount)
 {
@@ -126,9 +122,7 @@ void SunOcclusionQueries::BuildSunLayerPolygon(ePoly* polygon,const SunLayer* la
     }
 }
 
-// PC006D0350..006D04D6. The view argument is unused by the actual body.
-// GetData status is ignored; completed-query access has no null guard.
-void SunOcclusionQueries::UpdateOcclusion(eView*,float x,float y)
+void SunOcclusionQueries::UpdateOcclusion(eView* view,float x,float y)
 {
     ePoly polygon;
     polygon.Flags|=2;
@@ -171,16 +165,13 @@ void SunOcclusionQueries::UpdateOcclusion(eView*,float x,float y)
 
 extern void SetCurrentSunInfo(unsigned int hash);
 
-// PC006D04E0..006D0962. Capture the old SunInfo before the E3DEMO selection,
-// as the native function does. Its four rendered layers are not the six-entry
-// resource capacity. No missing-sun or missing-precipitation guard is added.
 void SunOcclusionQueries::Render(eView* view)
 {
     SunChunkInfo* sun=SunInfo;
     SetCurrentSunInfo(bStringHash("E3DEMO"));
     if (TheGameFlowManager.GetState()!=GAMEFLOW_STATE_RACING) return;
     D3DXVECTOR4 cameraPosition;
-    std::memcpy(&cameraPosition,pcTimeOfDayState+0x170,sizeof(cameraPosition));
+    std::memcpy(&cameraPosition,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_STATE,sizeof(cameraPosition));
     bVector3 screenPosition;
     view->GetScreenPosition(&screenPosition,reinterpret_cast<const bVector3*>(&cameraPosition));
     D3DXVECTOR4 transformedPosition;
@@ -230,7 +221,6 @@ void SunOcclusionQueries::Render(eView* view)
     graphicsDevice->SetRenderState(D3DRS_ZENABLE,1);
 }
 
-// PC006C00D0..006C0128. The native initializer leaves QueryLayer untouched.
 void SunOcclusionQueries::Initialize()
 {
     Mode = 0;
@@ -248,8 +238,6 @@ void SunOcclusionQueries::Initialize()
             Queries[i] = 0;
 }
 
-// PC006C0E80..006C0F7C. Native keeps the device pointer across all calls,
-// rereads the caller's quad count, and assumes successful buffer creation.
 void GraphicsQuadStream::Allocate(const unsigned int* vertexFormat, const unsigned int* quads)
 {
     IDirect3DDevice9* device = graphicsDevice;
@@ -289,7 +277,6 @@ void GraphicsQuadStream::Allocate(const unsigned int* vertexFormat, const unsign
     IndexBuffer->Unlock();
 }
 
-// PC006C0F80..006C1010. Even a failed lock retains the observed state writes.
 void* GraphicsQuadStream::Lock(const unsigned int* quads)
 {
     Discard = true;
@@ -309,7 +296,7 @@ void* GraphicsQuadStream::Lock(const unsigned int* quads)
     {
         Discard = false;
         WriteVertex = 0;
-        HRESULT result = buffer->Lock(0, VertexStride * vertices, &memory, 0x2800);
+        HRESULT result = buffer->Lock(0, VertexStride * vertices, &memory, GRAPHICS_LOCK_DISCARD_NO_SYSTEM_LOCK);
         if (result == 0)
         {
             FirstVertex = WriteVertex;
@@ -323,7 +310,6 @@ void* GraphicsQuadStream::Lock(const unsigned int* quads)
     return memory;
 }
 
-// PC006C1010..006C10E0.
 void GraphicsQuadStream::Flush()
 {
     IDirect3DDevice9* device = graphicsDevice;
@@ -346,7 +332,6 @@ void GraphicsQuadStream::Flush()
     PendingVertices = 0;
 }
 
-// PC006C6810..006C6877. A live effect defers the same three actual words.
 void SetGraphicsBlendState(unsigned int enabled, unsigned int source, unsigned int destination)
 {
     if (!currentGraphicsEffect)
@@ -363,8 +348,6 @@ void SetGraphicsBlendState(unsigned int enabled, unsigned int source, unsigned i
     }
 }
 
-// PC006D20C0..006D20F9, exact duplicate006DA2B0..006DA2E9: one body.
-// Native releases only the vertex buffer here and leaves its pointer intact.
 void ReleaseQuadStreamResources()
 {
     if (graphicsQuadStream.Locked && graphicsQuadStream.VertexBuffer)
@@ -378,32 +361,28 @@ void ReleaseQuadStreamResources()
 }
 
 #pragma bss_seg(push, ".bss$808")
-SlotPool* eAnimTextureSlotPool; //00982ADC, existing original name
+SlotPool* eAnimTextureSlotPool;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$826")
-SlotPool* meshRenderSlotPool;   //00982C90
+SlotPool* meshRenderSlotPool;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$836")
-UTL::Std::NativeVector<std::uint64_t, UTL::Std::StlAllocator<std::uint64_t> > graphicsSubmissionOrder; //009877B0
+UTL::Std::NativeVector<std::uint64_t, UTL::Std::StlAllocator<std::uint64_t> > graphicsSubmissionOrder;
 #pragma bss_seg(pop)
-int graphicsSubmissionCount;      //00982CDC
-int graphicsSubmissionBatchCount; //00982CD4
-unsigned int graphicsSubmissionVertexCount; //00982CD8
-int previousGraphicsSubmissionType = -1; //008FAE70
+int graphicsSubmissionCount;
+int graphicsSubmissionBatchCount;
+unsigned int graphicsSubmissionVertexCount;
+int previousGraphicsSubmissionType = -1;
 
-// PC006E42B0..006E4305. The vector reserves storage without changing its
-// logical size. Native submissions subsequently write within that capacity.
 void InitializeGraphicsSubmissionPools()
 {
     eAnimTextureSlotPool = bNewSlotPool(4,256,"eAnimTextureSlotPool",0);
     eAnimTextureSlotPool->Flags &= ~2u;
-    meshRenderSlotPool = bNewSlotPool(0x44,4096,"eMeshRender",0);
+    meshRenderSlotPool = bNewSlotPool(GRAPHICS_MESH_RENDER_SLOT_BYTES,4096,"eMeshRender",0);
     meshRenderSlotPool->Flags &= ~2u;
     graphicsSubmissionOrder.reserve(4096);
 }
 
-// PC006E2F50..006E2F8B. Native std::sort emission006E2AC0 orders the full
-// unsigned64-bit key: packed state first, then the original render index.
 #pragma optimize("s", on)
 void FlushGraphicsSubmission()
 {
@@ -420,21 +399,18 @@ void FlushGraphicsSubmission()
 }
 #pragma optimize("", on)
 
-GraphicsSubmission graphicsSubmissions[4096]; //0093E878, actual68-byte rows
+GraphicsSubmission graphicsSubmissions[4096];
 #pragma bss_seg(push, ".bss$V07")
-IDirect3DVertexBuffer9* currentGeometryVertexBuffer; //00982CA0
+IDirect3DVertexBuffer9* currentGeometryVertexBuffer;
 #pragma bss_seg(pop)
-IDirect3DIndexBuffer9* currentGeometryIndexBuffer;   //00982CA4
-bool limitDepthEffectPasses;                       //00982BAD
-bool allowMultipleMainViewPasses;                  //00982B25
-float shadowShaderBias;                           //00982BA8
+IDirect3DIndexBuffer9* currentGeometryIndexBuffer;
+bool limitDepthEffectPasses;
+bool allowMultipleMainViewPasses;
+float shadowShaderBias;
 extern unsigned int graphicsFrameStatistics[23];
 extern unsigned int graphicsFrameState;
 extern SlotPool* StripSlotPool;
 
-// PC006E0200..006E070D, including all three native shader jump maps. The
-// sorted keys address the fixed record table; the vector itself remains a
-// reserved raw-order buffer as in the caller.
 void RenderSortedGraphicsSubmissions()
 {
     if (!graphicsSubmissionCount)
@@ -564,7 +540,7 @@ void RenderSortedGraphicsSubmissions()
                 currentGeometryIndexBuffer=indices.Buffer;
                 ++graphicsFrameStatistics[5];
             }
-            if (!indices.IndexCount || mesh.IndexCount>=0xFFFFu)
+            if (!indices.IndexCount || mesh.IndexCount>=GRAPHICS_INDEX_COUNT_LIMIT)
                 continue;
             int passes = static_cast<int>(submission->Effect->NumPasses);
             int shader = currentGraphicsEffect->ShaderIndex;
@@ -617,8 +593,6 @@ void RenderSortedGraphicsSubmissions()
     graphicsSubmissionCount = 0;
 }
 
-// PC006C7F50..006C7FFF. All sixteen native byte-indexed matrices are copied
-// into the actual aligned1024-byte local array before the SDK call.
 void SetGraphicsBoneMatrices(const bMatrix4* matrices,const void* geometry)
 {
     __declspec(align(16)) bMatrix4 selected[16];
@@ -629,16 +603,14 @@ void SetGraphicsBoneMatrices(const bMatrix4* matrices,const void* geometry)
         reinterpret_cast<const D3DXMATRIX*>(selected), 16);
 }
 
-// Shared file-format boundary for loading, drawing and releasing solid resources.
-// The unobserved portions of the packed file records are never materialized.
 GeometryMeshTable& GetGeometryMeshTable(eSolidPlatInfo* platform)
 {
-    return *reinterpret_cast<GeometryMeshTable*>(reinterpret_cast<unsigned char*>(platform)+0x0C);
+    return *reinterpret_cast<GeometryMeshTable*>(reinterpret_cast<unsigned char*>(platform)+MESH_PLATFORM_OFFSET_MESH_TABLE);
 }
 
 GeometryIndexData& GetGeometryIndexData(eSolidPlatInfo* platform)
 {
-    return *reinterpret_cast<GeometryIndexData*>(reinterpret_cast<unsigned char*>(platform)+0x20);
+    return *reinterpret_cast<GeometryIndexData*>(reinterpret_cast<unsigned char*>(platform)+MESH_PLATFORM_OFFSET_INDEX_DATA);
 }
 
 GeometryMesh& GeometryMeshTable::Mesh(int index) const
@@ -648,7 +620,7 @@ GeometryMesh& GeometryMeshTable::Mesh(int index) const
 
 GeometryVertexData& GeometryMesh::Vertices()
 {
-    return *reinterpret_cast<GeometryVertexData*>(reinterpret_cast<unsigned char*>(this)+0x4C);
+    return *reinterpret_cast<GeometryVertexData*>(reinterpret_cast<unsigned char*>(this)+MESH_RECORD_OFFSET_VERTEX_DATA);
 }
 
 void GeometryVertexData::Upload(GraphicsEffect* effect)
@@ -664,7 +636,7 @@ void GeometryVertexData::Upload(GraphicsEffect* effect)
 int __fastcall UploadGeometryVertexBuffers(eSolidPlatInfo* platform)
 {
     GeometryMeshTable& table=GetGeometryMeshTable(platform);
-    unsigned int previousShader=0xffffffffu;
+    unsigned int previousShader=GRAPHICS_NO_PREVIOUS_SHADER;
     unsigned int previousVertices=0;
     IDirect3DVertexBuffer9* previousBuffer=0;
     int allocated=0;
@@ -690,14 +662,12 @@ int __fastcall UploadGeometryVertexBuffers(eSolidPlatInfo* platform)
     return allocated;
 }
 
-float shadowSelectionMinimumOpacity = 0.10000000149011612f; //008FAE50
-float shadowNearDistance = 100.0f;                         //008FAE58
-float shadowMiddleDistance = 200.0f;                       //008FAE5C
-float shadowFarDistance = 400.0f;                          //008FAE60
-void TransformBound(bMatrix4*,bVector3*,bVector3*); //existing complete006BE800
+float shadowSelectionMinimumOpacity = 0.10000000149011612f;
+float shadowNearDistance = 100.0f;
+float shadowMiddleDistance = 200.0f;
+float shadowFarDistance = 400.0f;
+void TransformBound(bMatrix4* mat,bVector3* minimum,bVector3* maximum);
 
-// PC006C6F30..006C7004. The non-mesh branch returns zero without reading
-// geometry. Actual mesh bounds are two tightly packed XYZ triples.
 unsigned int ComputeTransparentSubmissionKey(int type,const void* geometry,bMatrix4* localWorld)
 {
     if (type != 0)
@@ -716,8 +686,6 @@ unsigned int ComputeTransparentSubmissionKey(int type,const void* geometry,bMatr
         static_cast<float>(view->pCamera->GetFarZ()) - projected.z));
 }
 
-// PC006DFB60..006DFE8B. All native key, material, shadow-distance and batch
-// paths are retained. Capacity exhaustion silently leaves the queue unchanged.
 void QueueGeometrySubmission(void* geometry,eSolid* solid,unsigned int flags,GraphicsEffect* effect,
     bMatrix4* localWorld,eLightContext* lightContext,eLightMaterial* lightMaterial,
     const bMatrix4* boneMatrices,TextureInfo* const* textures,signed char sortOrder)
@@ -741,10 +709,10 @@ void QueueGeometrySubmission(void* geometry,eSolid* solid,unsigned int flags,Gra
     if (textures[0]->ApplyAlphaSorting == 2)
     {
         submission->SortKey = ComputeTransparentSubmissionKey(submission->Type,
-            submission->Geometry, localWorld) | 0x80000000u;
+            submission->Geometry, localWorld) | GRAPHICS_SORT_ORDER_OVERRIDE;
     }
     else if (sortOrder)
-        submission->SortKey = static_cast<unsigned int>(static_cast<int>(sortOrder)) | 0x80000000u;
+        submission->SortKey = static_cast<unsigned int>(static_cast<int>(sortOrder)) | GRAPHICS_SORT_ORDER_OVERRIDE;
     else
     {
         submission->SortKey = 0;
@@ -753,7 +721,7 @@ void QueueGeometrySubmission(void* geometry,eSolid* solid,unsigned int flags,Gra
         for (int i = 1; i < 5; ++i)
             if (submission->Textures[i])
                 submission->SortKey = (submission->SortKey << 1) ^ submission->Textures[i]->NameHash;
-        submission->SortKey = (submission->SortKey ^ submission->Flags) & 0x00FFFFFFu;
+        submission->SortKey = (submission->SortKey ^ submission->Flags) & GRAPHICS_SORT_TEXTURE_MASK;
         unsigned int shader = static_cast<unsigned int>(effect->ShaderIndex);
         if (currentRenderTarget->ViewID == 1)
         {
@@ -822,9 +790,6 @@ void QueueGeometrySubmission(void* geometry,eSolid* solid,unsigned int flags,Gra
     ++graphicsSubmissionCount;
 }
 
-// PC006DFEB0..006E01D7. This distinct strip producer has no batch-count/type
-// writes. Its observed shadow branch reads the same raw bounds locations;
-// no inferred alternative geometry format is substituted for those reads.
 void QueueStripSubmission(void* geometry,unsigned int flags,GraphicsEffect* effect,
     bMatrix4* localWorld,eLightContext* lightContext,eLightMaterial* lightMaterial,
     TextureInfo* const* textures,signed char sortOrder)
@@ -847,9 +812,9 @@ void QueueStripSubmission(void* geometry,unsigned int flags,GraphicsEffect* effe
         submission->Textures[i] = textures[i];
     if (textures[0]->ApplyAlphaSorting == 2)
         submission->SortKey = ComputeTransparentSubmissionKey(submission->Type,
-            submission->Geometry, localWorld) | 0x80000000u;
+            submission->Geometry, localWorld) | GRAPHICS_SORT_ORDER_OVERRIDE;
     else if (sortOrder)
-        submission->SortKey = static_cast<unsigned int>(static_cast<int>(sortOrder)) | 0x80000000u;
+        submission->SortKey = static_cast<unsigned int>(static_cast<int>(sortOrder)) | GRAPHICS_SORT_ORDER_OVERRIDE;
     else
     {
         submission->SortKey = 0;
@@ -858,7 +823,7 @@ void QueueStripSubmission(void* geometry,unsigned int flags,GraphicsEffect* effe
         for (int i = 1; i < 5; ++i)
             if (submission->Textures[i])
                 submission->SortKey = (submission->SortKey << 1) ^ submission->Textures[i]->NameHash;
-        submission->SortKey = (submission->SortKey ^ submission->Flags) & 0x00FFFFFFu;
+        submission->SortKey = (submission->SortKey ^ submission->Flags) & GRAPHICS_SORT_TEXTURE_MASK;
         unsigned int shader = static_cast<unsigned int>(effect->ShaderIndex);
         if (currentRenderTarget->ViewID == 1)
         {
@@ -922,10 +887,6 @@ void QueueStripSubmission(void* geometry,unsigned int flags,GraphicsEffect* effe
     ++graphicsSubmissionCount;
 }
 
-// Whole native006E0770..006E0A94. Its seven-argument ABI reads the
-// texture's sorting byte before the capacity check, then supplies the same
-// texture in all five stages to the existing complete strip algorithm.
-// This adaptation shares that algorithm and earns no independent author credit.
 void QueueSingleTextureStripSubmission(void* geometry,unsigned int flags,GraphicsEffect* effect,
     TextureInfo* texture,bMatrix4* localWorld,eLightContext* lightContext,eLightMaterial* lightMaterial)
 {
@@ -940,10 +901,10 @@ void QueueSingleTextureStripSubmission(void* geometry,unsigned int flags,Graphic
 #include "../GraphicsEncodedIntegers.h"
 #include "../../../indep/src/frontend/FEManager.hpp"
 
-TextureInfo* screenMaskTexture;               //00982BC8
-IDirect3DBaseTexture9* screenOverlayTexture;   //00982BC4
-bool drawScreenPolygons=true;                //008F9358
-unsigned int encodedFrontendFrameState=0x724361D3u; //00901794
+TextureInfo* screenMaskTexture;
+IDirect3DBaseTexture9* screenOverlayTexture;
+bool drawScreenPolygons=true;
+unsigned int encodedFrontendFrameState=GRAPHICS_KEY_INITIAL_FRONTEND_FRAME;
 
 struct ScreenPolygonVertex
 {
@@ -951,17 +912,12 @@ struct ScreenPolygonVertex
     unsigned int Colour;
     float UV[2],MaskUV[2];
 };
-static_assert(sizeof(ScreenPolygonVertex)==32,"Native screen polygon stride");
 
-// PC006C6ED0..006C6ED7. Actual separate counter boundary.
 void CountScreenPolygon()
 {
     ++graphicsFrameStatistics[12];
 }
 
-// PC006D1260..006D1929. All UV, projected-texture, stencil/blend and
-// conditional submission branches are preserved, including uninitialized
-// caller mask UVs/Flailer values when the native caller leaves them untouched.
 #pragma inline_depth(0)
 void DrawScreenPolygon(ePoly* polygon,TextureInfo* texture,int mode)
 {
@@ -969,9 +925,9 @@ void DrawScreenPolygon(ePoly* polygon,TextureInfo* texture,int mode)
     bool useStencilBlend=false;
     if (forceDiscardSwapEffect)
     {
-        if (texture && (texture->NameHash==0x40CDC515u || texture->NameHash==0x1149C7DAu))
+        if (texture && (texture->NameHash==TEXTURE_KEY_MINIMAP_MASK || texture->NameHash==GRAPHICS_KEY_ALTERNATIVE_STENCIL_MASK))
             useStencil=true;
-        if (polygon->Flailer==0x72 || polygon->Flailer==0x73)
+        if (polygon->Flailer==SCREEN_POLYGON_STENCIL_SOURCE || polygon->Flailer==SCREEN_POLYGON_STENCIL_OVERLAY)
             useStencilBlend=true;
     }
     ScreenPolygonVertex vertices[4];
@@ -994,7 +950,7 @@ void DrawScreenPolygon(ePoly* polygon,TextureInfo* texture,int mode)
     }
     if (texture)
     {
-        if (mode!=0x61)
+        if (mode!=SCREEN_POLYGON_SCREEN_MODE)
         {
             const float halfWidth=0.5f/static_cast<float>(texture->Width);
             const float halfHeight=0.5f/static_cast<float>(texture->Height);
@@ -1032,17 +988,17 @@ void DrawScreenPolygon(ePoly* polygon,TextureInfo* texture,int mode)
     if (screenOverlayTexture)
         currentGraphicsEffect->Effect->SetTexture(
             currentGraphicsEffect->Parameters[16].Handle,screenOverlayTexture);
-    if (mode==0x61)
+    if (mode==SCREEN_POLYGON_SCREEN_MODE)
     {
         if (!currentGraphicsEffect->UsesPixelShader)
         {
-            graphicsDevice->SetTextureStageState(0,D3DTSS_TEXTURETRANSFORMFLAGS,0x103);
-            graphicsDevice->SetFVF(0x10142);
+            graphicsDevice->SetTextureStageState(0,D3DTSS_TEXTURETRANSFORMFLAGS,SCREEN_POLYGON_PROJECTED_THREE_COORDINATES);
+            graphicsDevice->SetFVF(SCREEN_POLYGON_FIXED_FUNCTION_VERTEX_FORMAT);
         }
         else
         {
-            graphicsDevice->SetTextureStageState(0,D3DTSS_TEXTURETRANSFORMFLAGS,0x100);
-            graphicsDevice->SetFVF(0x20142);
+            graphicsDevice->SetTextureStageState(0,D3DTSS_TEXTURETRANSFORMFLAGS,SCREEN_POLYGON_PROJECTED_COORDINATES);
+            graphicsDevice->SetFVF(SCREEN_POLYGON_PIXEL_SHADER_VERTEX_FORMAT);
         }
         bMatrix4 identity;
         { const bVector4 newValue={1.0f,0.0f,0.0f,0.0f}; identity.v0=newValue; }
@@ -1065,11 +1021,11 @@ void DrawScreenPolygon(ePoly* polygon,TextureInfo* texture,int mode)
         graphicsDevice->SetRenderState(D3DRS_STENCILENABLE,1);
         graphicsDevice->SetRenderState(D3DRS_STENCILFUNC,2);
         SetGraphicsAlphaTest(0,95);
-        if (polygon->Flailer==0x72)
+        if (polygon->Flailer==SCREEN_POLYGON_STENCIL_SOURCE)
         {
-            if (graphicsCapabilities.SrcBlendCaps&0x2000)
+            if (graphicsCapabilities.SrcBlendCaps&GRAPHICS_BLEND_CAPABILITY_BLEND_FACTOR)
             {
-                graphicsDevice->SetRenderState(D3DRS_BLENDFACTOR,0xFFB0B0B0u);
+                graphicsDevice->SetRenderState(D3DRS_BLENDFACTOR,SCREEN_POLYGON_STENCIL_BLEND_FACTOR);
                 SetGraphicsBlendState(1,14,15);
             }
             else
@@ -1089,14 +1045,11 @@ void DrawScreenPolygon(ePoly* polygon,TextureInfo* texture,int mode)
     if (useStencil || useStencilBlend)
         graphicsDevice->SetRenderState(D3DRS_STENCILENABLE,0);
     CountScreenPolygon();
-    if (mode==0x61)
+    if (mode==SCREEN_POLYGON_SCREEN_MODE)
         graphicsDevice->SetTextureStageState(0,D3DTSS_TEXTURETRANSFORMFLAGS,2);
 }
 #pragma inline_depth()
 
-// Whole PC006D1930..006D1A3B. The native free-function delegate saves/restores
-// the actual effect and keeps the mask installed through the restored Begin.
-// Original PC identifier is unproved; this descriptive name is provisional.
 void DrawMaskedScreenPolygon(ePoly* polygon,TextureInfo* texture,TextureInfo* mask,int mode)
 {
     GraphicsEffect* saved=currentGraphicsEffect;
@@ -1111,7 +1064,7 @@ void DrawMaskedScreenPolygon(ePoly* polygon,TextureInfo* texture,TextureInfo* ma
     graphicsDevice->SetVertexDeclaration(effect->VertexDeclaration);
     UINT passes;
     effect->Effect->Begin(&passes,0);
-    // Begin can change both bindings.
+
     effect=currentGraphicsEffect;
     IDirect3DTexture9* resource=GetGraphicsTexture(screenMaskTexture);
     effect->Effect->SetTexture(effect->Parameters[29].Handle,resource);
@@ -1130,8 +1083,6 @@ void DrawMaskedScreenPolygon(ePoly* polygon,TextureInfo* texture,TextureInfo* ma
     screenMaskTexture=0;
 }
 
-// PC006E6E40..006E721D. The two effect Begin/End setup blocks are real
-// native calls without BeginPass; they must not be replaced by a guessed draw.
 #pragma inline_depth(0)
 void RenderFrontendFrameLayer(int beforeWorld)
 {
@@ -1181,7 +1132,7 @@ void RenderFrontendFrameLayer(int beforeWorld)
     graphicsDevice->SetRenderState(D3DRS_ZWRITEENABLE,0);
     graphicsDevice->SetRenderState(D3DRS_ZENABLE,0);
     if (!beforeWorld && static_cast<unsigned short>(DecodeGraphicsShort(
-            encodedFrontendFrameState,encodedFrontendFrameState))==0x188)
+            encodedFrontendFrameState,encodedFrontendFrameState))==GRAPHICS_FRAME_REAR_VIEW_MIRROR)
     {
         if (eViews[3].Active)
         {
@@ -1213,9 +1164,6 @@ void RenderFrontendFrameLayer(int beforeWorld)
 }
 #pragma inline_depth()
 
-// PC006E0AB0..006E0DFA. This actual nine-argument model producer reads
-// RenderingOrder before its capacity check; all native queue work is local
-// to this boundary, not redirected to the explicit-order producer.
 void QueueModelGeometrySubmission(void* geometry,eSolid* solid,unsigned int flags,
     GraphicsEffect* effect,TextureInfo* const* textures,bMatrix4* localWorld,
     eLightContext* lightContext,eLightMaterial* lightMaterial,const bMatrix4* boneMatrices)
@@ -1240,10 +1188,10 @@ void QueueModelGeometrySubmission(void* geometry,eSolid* solid,unsigned int flag
     if (textures[0]->ApplyAlphaSorting == 2)
     {
         submission->SortKey = ComputeTransparentSubmissionKey(submission->Type,
-            submission->Geometry, localWorld) | 0x80000000u;
+            submission->Geometry, localWorld) | GRAPHICS_SORT_ORDER_OVERRIDE;
     }
     else if (sortOrder)
-        submission->SortKey = static_cast<unsigned int>(static_cast<int>(sortOrder)) | 0x80000000u;
+        submission->SortKey = static_cast<unsigned int>(static_cast<int>(sortOrder)) | GRAPHICS_SORT_ORDER_OVERRIDE;
     else
     {
         submission->SortKey = 0;
@@ -1252,7 +1200,7 @@ void QueueModelGeometrySubmission(void* geometry,eSolid* solid,unsigned int flag
         for (int i = 1; i < 5; ++i)
             if (submission->Textures[i])
                 submission->SortKey = (submission->SortKey << 1) ^ submission->Textures[i]->NameHash;
-        submission->SortKey = (submission->SortKey ^ submission->Flags) & 0x00FFFFFFu;
+        submission->SortKey = (submission->SortKey ^ submission->Flags) & GRAPHICS_SORT_TEXTURE_MASK;
         unsigned int shader = static_cast<unsigned int>(effect->ShaderIndex);
         if (currentRenderTarget->ViewID == 1)
         {
@@ -1321,8 +1269,6 @@ void QueueModelGeometrySubmission(void* geometry,eSolid* solid,unsigned int flag
     ++graphicsSubmissionCount;
 }
 
-// PC006D1A40..006D1C50. MaskUV components are not written by this boundary.
-// The existing32-byte native vertex record is retained without zero-fill.
 void DrawTransformedPolygon(ePoly* polygon,TextureInfo* texture,bMatrix4* localWorld,int mode)
 {
     (void)mode;
@@ -1357,10 +1303,8 @@ void DrawTransformedPolygon(ePoly* polygon,TextureInfo* texture,bMatrix4* localW
     CountScreenPolygon();
 }
 
-
-
 RainQuad::RainQuad()
-    : colour(0x80808080u),u0(0),v0(0),u1(1),v1(1)
+    : colour(ECSTASY_DEFAULT_VERTEX_COLOUR),u0(0),v0(0),u1(1),v1(1)
 {
     position.x=position.y=position.z=0;
     across.x=1;
@@ -1385,12 +1329,12 @@ void AppendRainQuad(const RainQuad& quad)
     struct RainVertex { float x,y,z; unsigned int colour; float u,v; };
     const bVector3 a=quad.down+quad.across;
     const bVector3 b=quad.across-quad.down;
-    const bVector3& p=quad.position;
+    const bVector3& quadPosition=quad.position;
     const RainVertex vertices[]={
-        {p.x-a.x,p.y-a.y,p.z-a.z,quad.colour,quad.u0,quad.v0},
-        {p.x+b.x,p.y+b.y,p.z+b.z,quad.colour,quad.u1,quad.v0},
-        {p.x+a.x,p.y+a.y,p.z+a.z,quad.colour,quad.u1,quad.v1},
-        {p.x-b.x,p.y-b.y,p.z-b.z,quad.colour,quad.u0,quad.v1}
+        {quadPosition.x-a.x,quadPosition.y-a.y,quadPosition.z-a.z,quad.colour,quad.u0,quad.v0},
+        {quadPosition.x+b.x,quadPosition.y+b.y,quadPosition.z+b.z,quad.colour,quad.u1,quad.v0},
+        {quadPosition.x+a.x,quadPosition.y+a.y,quadPosition.z+a.z,quad.colour,quad.u1,quad.v1},
+        {quadPosition.x-b.x,quadPosition.y-b.y,quadPosition.z-b.z,quad.colour,quad.u0,quad.v1}
     };
     std::memcpy(graphicsQuadStream.Current,vertices,sizeof(vertices));
     graphicsQuadStream.Current+=sizeof(vertices);

@@ -1,21 +1,18 @@
 #include "../../camera/CameraMover.hpp"
 #include "../../../../pc/src/ecstasy/eViewPlat.hpp"
 
-static bVector3 gPhoto_CarPosBias(2.0f, 0.0f, 0.0f, 0.0f); // Original raw009C5FFC, native008EE2C0.
+static bVector3 gPhoto_CarPosBias(2.0f, 0.0f, 0.0f, 0.0f);
 
-
-ShowcaseCameraMover::ShowcaseCameraMover(int view_id,CameraAnchor* car,bool mirror)
-    : CameraMover(view_id,CM_SHOWCASE),pCar(car)
+ShowcaseCameraMover::ShowcaseCameraMover(int nView,CameraAnchor* p_car,bool flipSide)
+    : CameraMover(nView,CM_SHOWCASE),pCar(p_car)
 {
     pCamera->ClearVelocity();
     SetFromTweakables();
-    if (mirror) mLatAng=-mLatAng;
+    if (flipSide) mLatAng=-mLatAng;
     BuildPhotoCameraMatrix();
 }
 
-
 ShowcaseCameraMover::~ShowcaseCameraMover() {}
-
 
 void ShowcaseCameraMover::SetFromTweakables()
 {
@@ -26,7 +23,6 @@ void ShowcaseCameraMover::SetFromTweakables()
     mFOV=90.0f; mFd=0.0f; mDOF=0.0f;
 }
 
-
 void ShowcaseCameraMover::SetShowcaseCameraParams(float lat_ang,float up_ang,float dist,float carpos_bias_x,float carpos_bias_y,float carpos_bias_z,float fov,float fd,float dof)
 {
     mLatAng=lat_ang; mUpAng=up_ang; mDist=dist;
@@ -34,12 +30,10 @@ void ShowcaseCameraMover::SetShowcaseCameraParams(float lat_ang,float up_ang,flo
     mFOV=fov; mFd=fd; mDOF=dof;
 }
 
-
 void ShowcaseCameraMover::ResetState()
 {
     pCamera->ClearVelocity();
 }
-
 
 void ShowcaseCameraMover::Update(float elapsed_time)
 {

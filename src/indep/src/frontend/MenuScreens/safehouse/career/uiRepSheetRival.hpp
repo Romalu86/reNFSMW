@@ -6,12 +6,12 @@ class GRaceParameters;
 class uiRepSheetRival : public MenuScreen
 {
 public:
-    uiRepSheetRival(ScreenConstructorData*);~uiRepSheetRival() ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiRepSheetRival(ScreenConstructorData* sd);~uiRepSheetRival() ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
     void RefreshHeader();
 private:
-    void Setup();void SetupRace(unsigned int,GRaceParameters*);
+    void Setup();void SetupRace(unsigned int index,GRaceParameters* race);
     static unsigned int PcGetDefeatedTextureHash();
     static void PcDefeatedLoaded(unsigned int parameter);
     bool bIsInGame,bMidRivalFlow,bOneOff;GRaceParameters* launch_race;

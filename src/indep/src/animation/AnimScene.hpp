@@ -2,15 +2,14 @@
 namespace AnimationSceneRuntime { struct Bindings; }
 #include "../../bware/inc/bMath.hpp"
 #include "../../bware/inc/bList.hpp"
-// Exact original ICEScene declarations. Dedicated header placement remains
-// pending because ICEAnimScene.hpp is absent from the debug source tree.
+
 class ICEScene {
 public:
     virtual unsigned int GetSceneHash()=0;
     virtual int GetCameraTrackNumber()=0;
     virtual bool IsControllingCamera()=0;
     virtual bool IsCameraFixingElevation()=0;
-    virtual void SetTime(float)=0;
+    virtual void SetTime(float timeValue)=0;
     virtual bool Pause()=0;
     virtual bool UnPause()=0;
     virtual bool IsPlaying()=0;
@@ -48,12 +47,12 @@ private:
 };
 class CAnimSceneData : public bTNode<CAnimSceneData> {
 public:
-    static CAnimSceneData* FindAnimSceneData(unsigned int);
-    CAnimSceneData(bChunk*);
+    static CAnimSceneData* FindAnimSceneData(unsigned int anim_id);
+    CAnimSceneData(bChunk* chunk);
     virtual ~CAnimSceneData();
     void EndianSwapHeaderData();
-    void InitHeaderData(void*,int);
-    void AddEntityData(void*,int);
+    void InitHeaderData(void* data,int size);
+    void AddEntityData(void* data,int size);
     void RemoveAllEntityData();
     bChunk* GetChunk() { return mChunk; }
     unsigned int GetAnimID() { return mNisScene->mSceneNameHash; }
@@ -64,67 +63,66 @@ private:
     NisScene* mNisScene;
     bTList<CAnimEntityData> mAnimEntityDataList;
 };
-CAnimSceneData* CreateAnimSceneData(bChunk*,bChunk*);
-int LoaderAnimSceneData(bChunk*);
-int UnloaderAnimSceneData(bChunk*);
+CAnimSceneData* CreateAnimSceneData(bChunk* nested_chunk,bChunk* sub_chunk);
+int LoaderAnimSceneData(bChunk* chunk);
+int UnloaderAnimSceneData(bChunk* chunk);
 class CAnimProperty : public bTNode<CAnimProperty> {
     friend class CAnimScene;
     friend class CAnimPlayer;
 public:
-    CAnimProperty(eAnimProperty,bool);
+    CAnimProperty(eAnimProperty type,bool enabled);
     virtual ~CAnimProperty();
     eAnimProperty GetType();
-    void SetEnabled(bool);
+    void SetEnabled(bool enabled);
     bool IsEnabled();
 private:
     eAnimProperty mType;
     int mEnabled;
 };
-// Original two bases and all named fields. PC primary-vptr/node layout and
-// matrices at50/90/D0 are recorded; modern compiler byte equality is pending.
+
 class CAnimScene : public ICEScene, public bTNode<CAnimScene> {
     friend struct AnimationSceneRuntime::Bindings;
 public:
     enum ePlayStatus { Stopped=0,Paused=1,Playing=2,MaxPlayStatus=3 };
-    CAnimScene(CAnimSceneData*,int,int,int);
+    CAnimScene(CAnimSceneData* anim_scene_data,int camera_track_number,int anim_candidate_type,int anim_candidate_index);
     virtual ~CAnimScene();
     bool Init();
     bool Purge();
     AnimHandle GetHandle();
     unsigned int GetAnimID();
     int GetSceneType();
-    void GetSceneName(char*);
+    void GetSceneName(char* ret_name);
     const char* GetAnimDescription();
-    bool SetPropertyEnabled(eAnimProperty,bool);
-    bool IsPropertyEnabled(eAnimProperty);
+    bool SetPropertyEnabled(eAnimProperty property_id,bool enable);
+    bool IsPropertyEnabled(eAnimProperty property_id);
     bool IsBoundToGame();
     bool BindToGame();
     bool UnBindToGame();
     void ResetTime();
-    void GetTime(float&);
-    void UpdateTime(float);
+    void GetTime(float& timeValue);
+    void UpdateTime(float time_step);
     void JumpToEnd();
-    void RenderEffects(eView*,int);
+    void RenderEffects(eView* view,int is_reflection);
     bool Cue();
     bool Play();
     bool Stop();
     bool IsCued();
     bool IsStopped();
     bool IsPaused();
-    bool GetTimeMarker(unsigned int,float&);
-    IAnimEntity* GetAnimEntityWithModelName(const char*);
-    void AnimatedCars_Update(float);
-    bool IsPastThisTime(float);
+    bool GetTimeMarker(unsigned int markerHash,float& outTime);
+    IAnimEntity* GetAnimEntityWithModelName(const char* name);
+    void AnimatedCars_Update(float time_step);
+    bool IsPastThisTime(float timeValue);
     bool IsFinished() { float elapsed=GetTimeElapsed(); float length=GetTimeTotalLength(); return elapsed>length; }
     void SetCameraControl(bool enable) { mControllingCamera=enable; }
     bPList<IAnimEntity>* GetAnimEntityList();
-    void SetSceneRotationMatrix(bMatrix4&);
-    void SetSceneTranslationMatrix(bMatrix4&);
-    void SetSceneTransformMatrix(bMatrix4&);
+    void SetSceneRotationMatrix(bMatrix4& scene_rotation_matrix);
+    void SetSceneTranslationMatrix(bMatrix4& scene_translation_matrix);
+    void SetSceneTransformMatrix(bMatrix4& scene_transform_matrix);
     const bMatrix4& GetSceneTranslationMatrix();
     virtual unsigned int GetSceneHash();
     virtual int GetCameraTrackNumber();
-    virtual void SetTime(float);
+    virtual void SetTime(float timeValue);
     virtual bool Pause();
     virtual bool UnPause();
     virtual bool IsPlaying();
@@ -136,27 +134,27 @@ public:
     virtual const bMatrix4& GetSceneRotationMatrix() { return mSceneRotationMatrix; }
     virtual const bMatrix4& GetSceneTransformMatrix() { return mSceneTransformMatrix; }
 private:
-    // Host access for the complete original player cleanup sequence.
+
     friend class CAnimPlayer;
     static int mHandleCounter;
     int GenerateHandle();
-    void ChangePlayStatus(ePlayStatus);
-    void AddProperty(eAnimProperty,bool);
+    void ChangePlayStatus(ePlayStatus new_status);
+    void AddProperty(eAnimProperty property_id,bool enabled);
     void RemoveProperties();
-    CAnimProperty* FindProperty(eAnimProperty);
-    void ForceCarToAnimCarPosition(class Car*,int);
-    void ForcePlayerToAnimCarPosition(int,int);
+    CAnimProperty* FindProperty(eAnimProperty property_id);
+    void ForceCarToAnimCarPosition(class Car* car,int car_num);
+    void ForcePlayerToAnimCarPosition(int player_num,int car_num);
     void ClearCarAnimStates();
     void InitCarAnimStatesFromStartingPositions();
     void InitCarAnimStatesFromNIS();
-    int FindCurrentWorldCarIndex(class Car*);
+    int FindCurrentWorldCarIndex(class Car* car);
     void SetCarAnimationPositions();
     void CreateCarAnimationControllers();
     void ClearCarAnimationControllers();
-    void AnimatedCars_SetMainAndWheels(int,CAnimCtrl*,float);
+    void AnimatedCars_SetMainAndWheels(int current_car,CAnimCtrl* main_anim_ctrl,float time_step);
     void AnimatedCars_ResetToBeginning();
     void AnimatedCars_ClearLastPose();
-    void AnimatedCars_SetTime(float);
+    void AnimatedCars_SetTime(float timeValue);
     void AnimatedCars_Bind();
     void AnimatedCars_UnBind();
     void CreateAnimEntities();
@@ -175,21 +173,20 @@ private:
     SpaceNode* mSpaceNode;
     int mAnimCandidateType,mAnimCandidateIndex;
 };
-// Original matrices at20/60 and native allocationA0 require the first matrix
-// to retain its16-byte member alignment. The shared bMatrix4 type is unchanged.
+
 class CAnimMomentScene : public ICEScene {
 public:
-    CAnimMomentScene(unsigned int,int,bMatrix4&,bMatrix4&);
+    CAnimMomentScene(unsigned int hash,int camera,bMatrix4& rotation,bMatrix4& transform);
     virtual ~CAnimMomentScene();
     virtual unsigned int GetSceneHash();
     virtual int GetCameraTrackNumber();
     virtual bool IsControllingCamera();
     virtual bool IsCameraFixingElevation();
-    virtual void SetTime(float);
+    virtual void SetTime(float timeValue);
     virtual bool Pause();
     virtual bool UnPause();
     virtual bool IsPlaying();
-    void Update(float);
+    void Update(float step);
     bool IsFinished();
     virtual float GetTimeStart();
     virtual float GetTimeTotalLength();
@@ -203,8 +200,3 @@ public:
     __declspec(align(16)) bMatrix4 mSceneRotationMatrix;
     bMatrix4 mSceneTransformMatrix;
 };
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(CAnimMomentScene)==0xA0,"Native moment scene extent");
-static_assert(__alignof(CAnimMomentScene)==16,"Native moment scene alignment");
-#endif

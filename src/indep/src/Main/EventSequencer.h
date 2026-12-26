@@ -16,21 +16,19 @@ struct HENGINE__;
 typedef HENGINE__* HENGINE;
 enum QueueMode { QUEUE_DISABLE, QUEUE_SHALLOW, QUEUE_ALLOW, QUEUE_FLUSH, QUEUE_ABORT };
 
-// Original declaration 0x011F48A8, FDR19; PC IUnknown interface prefix.
 class IContext : public UTL::COM::IUnknown
 {
 public:
     static void* _IHandle();
-    virtual bool SetDynamicData(const System*, EventDynamicData*) = 0;
+    virtual bool SetDynamicData(const System* system, EventDynamicData* data) = 0;
 protected:
-    explicit IContext(UTL::COM::Object*);
+    explicit IContext(UTL::COM::Object* object);
     virtual ~IContext();
 private:
-    IContext(const IContext&);
-    IContext& operator=(const IContext&);
+    IContext(const IContext& context);
+    IContext& operator=(const IContext& other);
 };
 
-// Original declaration 0x011F4908 + 0x011F4914, FDR19.
 class IEngine : public UTL::COM::IUnknown,
                 public UTL::Collections::Instanceable<HENGINE, IEngine, 434>
 {
@@ -41,88 +39,85 @@ public:
     virtual void Relocate(unsigned int delta) = 0;
     virtual void Unload() = 0;
     virtual IContext* GetContext() const = 0;
-    virtual void SetContext(IContext*) = 0;
+    virtual void SetContext(IContext* context) = 0;
     virtual unsigned int NumSystems() const = 0;
-    virtual unsigned int GetSystemID(unsigned int) const = 0;
-    virtual System* GetSystemByIndex(unsigned int) const = 0;
-    virtual System* FindSystem(unsigned int) const = 0;
+    virtual unsigned int GetSystemID(unsigned int index) const = 0;
+    virtual System* GetSystemByIndex(unsigned int index) const = 0;
+    virtual System* FindSystem(unsigned int systemID) const = 0;
     virtual bool AnySystemInAction() const = 0;
-    virtual void SetAllSystemsState(float, unsigned int) = 0;
-    virtual bool ProcessStimulus(unsigned int, unsigned int, float, IContext*, QueueMode) = 0;
-    virtual bool ProcessStimulus(unsigned int, float, IContext*, QueueMode) = 0;
-    virtual bool Trigger(float, IContext*, QueueMode) = 0;
-    virtual bool FireEventTag(unsigned int, IContext*) = 0;
+    virtual void SetAllSystemsState(float externalTime, unsigned int state) = 0;
+    virtual bool ProcessStimulus(unsigned int systemID, unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode) = 0;
+    virtual bool ProcessStimulus(unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode) = 0;
+    virtual bool Trigger(float externalTime, IContext* ifiringcontext, QueueMode mode) = 0;
+    virtual bool FireEventTag(unsigned int tag, IContext* ifiringcontext) = 0;
     virtual void Flush() = 0;
-    virtual void Stop(float, bool, IContext*) = 0;
-    virtual void Complete(float, bool, IContext*) = 0;
-    virtual void Pause(float, IContext*) = 0;
-    virtual void Resume(float, IContext*) = 0;
-    virtual void Reset(float) = 0;
-    virtual void SetVerbose(bool) = 0;
+    virtual void Stop(float externalTime, bool flush, IContext* ifiringcontext) = 0;
+    virtual void Complete(float externalTime, bool flush, IContext* ifiringcontext) = 0;
+    virtual void Pause(float externalTime, IContext* ifiringcontext) = 0;
+    virtual void Resume(float externalTime, IContext* ifiringcontext) = 0;
+    virtual void Reset(float startTime) = 0;
+    virtual void SetVerbose(bool verbose) = 0;
 protected:
-    explicit IEngine(UTL::COM::Object*);
+    explicit IEngine(UTL::COM::Object* object);
     virtual ~IEngine();
 private:
-    IEngine(const IEngine&);
-    IEngine& operator=(const IEngine&);
+    IEngine(const IEngine& engine);
+    IEngine& operator=(const IEngine& other);
 };
 
-void Init(float);
-void Reset(float);
-void Shutdown(float);
-void Update(float);
-void UpdateDelta(float);
-void RegisterEngines(const UGroup*);
-void UnregisterEngines(const UGroup*);
-const UData* FindEngineData(UCrc32);
-IEngine* Create(UTL::COM::Object*, IContext*, const UData*, float, float);
-IEngine* Create(UTL::COM::Object*, IContext*, UCrc32, float, float);
-const UGroup* PrepareBinary(const void*);
-unsigned int StringToID(const char*);
-const char* IDToString(unsigned int);
+void Init(float externalTime);
+void Reset(float externalTime);
+void Shutdown(float externalTime);
+void Update(float externalTime);
+void UpdateDelta(float deltaTime);
+void RegisterEngines(const UGroup* group);
+void UnregisterEngines(const UGroup* group);
+const UData* FindEngineData(UCrc32 name);
+IEngine* Create(UTL::COM::Object* baseObject, IContext* context, const UData* data, float externalTime, float rate);
+IEngine* Create(UTL::COM::Object* object, IContext* context, UCrc32 name, float startTime, float rate);
+const UGroup* PrepareBinary(const void* binData);
+unsigned int StringToID(const char* str);
+const char* IDToString(unsigned int id);
 
-
-// Original declaration 0x011F4920 + 0x011F492C; PC constructors and
-// Engine indexing establish this 64-byte layout, including four queued IDs.
 class System
 {
     friend class Engine;
-    friend void Update(float);
+    friend void Update(float deltaTime);
 public:
     unsigned int ID() const;
     IEngine* GetEngine() const;
     IContext* GetContext() const;
     unsigned int GetState() const;
-    void SetState(float, unsigned int);
+    void SetState(float externalTime, unsigned int state);
     bool IsInAction() const;
     bool IsPaused() const;
     float GetActionRate() const;
     float GetActionTime() const;
     float GetActionDuration() const;
     float GetQueuedDuration() const;
-    void SetActionRate(float);
+    void SetActionRate(float rate);
     void Flush();
-    void Stop(float, bool, IContext*);
-    void Complete(float, bool, IContext*);
-    void Pause(float, IContext*);
-    void Resume(float, IContext*);
-    void Reset(float, float, IContext*);
-    bool ProcessStimulus(unsigned int, float, IContext*, QueueMode);
-    bool Trigger(float, IContext*, QueueMode);
-    bool FireEventTag(unsigned int, IContext*) const;
+    void Stop(float externalTime, bool flush, IContext* ifiringcontext);
+    void Complete(float externalTime, bool flush, IContext* ifiringcontext);
+    void Pause(float externalTime, IContext* ifiringcontext);
+    void Resume(float externalTime, IContext* ifiringcontext);
+    void Reset(float externalTime, float rate, IContext* ifiringcontext);
+    bool ProcessStimulus(unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode);
+    bool Trigger(float externalTime, IContext* ifiringcontext, QueueMode mode);
+    bool FireEventTag(unsigned int tag, IContext* ifiringcontext) const;
 private:
-    System(Engine*, const CARP::EventSeqSystem*, float, float);
+    System(Engine* engine, const CARP::EventSeqSystem* system, float externalTime, float rate);
     ~System();
-    bool Update(unsigned int, float);
-    bool TerminateAction(unsigned int, unsigned int, float, bool, IContext*);
-    bool InvokeStimulus(unsigned int, float, IContext*);
-    void FireActionEventList(bool, unsigned int, IContext*) const;
-    void FireTimedEvents(float, float) const;
-    void Relocate(unsigned int);
+    bool Update(unsigned int index, float externalTime);
+    bool TerminateAction(unsigned int tag, unsigned int index, float externalTime, bool flushQueue, IContext* ifiringcontext);
+    bool InvokeStimulus(unsigned int stimulus, float externalTime, IContext* ifiringcontext);
+    void FireActionEventList(bool tagIndex, unsigned int index, IContext* ifiringcontext) const;
+    void FireTimedEvents(float startActionTime, float endActionTime) const;
+    void Relocate(unsigned int deltaAddress);
     void Unload();
-    void InternalReset(float, float);
+    void InternalReset(float externalTime, float rate);
     unsigned int GetActiveIndex() const;
-    unsigned int ExecuteFilter(const CARP::EventSeqState*, unsigned int, IContext*) const;
+    unsigned int ExecuteFilter(const CARP::EventSeqState* state, unsigned int stimulus, IContext* ifiringcontext) const;
 
     Engine* mEngine;
     const CARP::EventSeqSystem* mSystem;
@@ -140,30 +135,24 @@ private:
 };
 }
 
-// PC 0x00643BE0 | original __Q214EventSequencer7IEnginePQ33UTL3COM6Object
 inline EventSequencer::IEngine::IEngine(UTL::COM::Object* object) : UTL::COM::IUnknown(object, _IHandle())
 {
 
 }
 
-// PC 0x00620FC0 | PS2 _IHandle__Q214EventSequencer7IEngine
 inline void* EventSequencer::IEngine::_IHandle()
 {
     return reinterpret_cast<void*>(&_IHandle);
 }
 
-// PC 0x00643B60 | PS2 _$_Q214EventSequencer7IEngine
 inline EventSequencer::IEngine::~IEngine()
 {
 
 }
 
-
 inline void* EventSequencer::IContext::_IHandle() { return reinterpret_cast<void*>(&EventSequencer::IContext::_IHandle); }
-
 
 inline EventSequencer::IContext::IContext(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline EventSequencer::IContext::~IContext() {}

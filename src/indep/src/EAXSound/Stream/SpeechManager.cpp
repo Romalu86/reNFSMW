@@ -1,3 +1,5 @@
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <C99Format.h>
 #include "../../Generated/Messages/MNotifyCellCallStarted.h"
 #include "../../frontend/database/FEDatabase.hpp"
@@ -49,7 +51,6 @@ short Speech::Manager::m_frameindex;
 short Speech::Manager::mLastSpeakerID;
 #pragma bss_seg()
 
-// PC 0071DD20: complete runtime initialization, including constructor cleanup.
 void Speech::Manager::Init(SPEECH_MODE mode)
 {
     if (!IsSoundEnabled) return;
@@ -67,8 +68,7 @@ void Speech::Manager::Init(SPEECH_MODE mode)
     if (gSpeechSeed == 0) gSpeechSeed = g_pEAXSound->Random(-1);
     else ++gSpeechSeed;
     SPCH_SetMemCallbacks(CSISAllocatorMemAlloc, CSISAllocatorMemFree);
-    // The original SDK signature returns int, while the game's callback uses
-    // unsigned int. The native x86 boundary passes the same 32-bit result.
+
     SPCH_Init(reinterpret_cast<int (*)(SPCHType_SampleRequestData*)>(SampleRequestCallback),
               static_cast<int>(gSpeechSeed) < 0 ? 0u - gSpeechSeed : gSpeechSeed,
               rate);
@@ -130,13 +130,11 @@ void Speech::Manager::Init(SPEECH_MODE mode)
     mGlobalHistory.Init();
 }
 
-
 Speech::Module* Speech::Manager::GetSpeechModule(int nindex)
 {
     if (nindex < 2) return m_SpeechModule[nindex];
     return 0;
 }
-
 
 bool Speech::Manager::IsPlaying(SpeechModuleIndex idx)
 {
@@ -145,7 +143,6 @@ bool Speech::Manager::IsPlaying(SpeechModuleIndex idx)
     return false;
 }
 
-
 Timer Speech::Manager::GetTimeSinceLastEvent(SpeechModuleIndex idx)
 {
     Timer time = WorldTimer;
@@ -153,18 +150,15 @@ Timer Speech::Manager::GetTimeSinceLastEvent(SpeechModuleIndex idx)
     return time;
 }
 
-
 void Speech::Manager::ToggleSpeech(bool status)
 {
     m_speechDisable = status;
 }
 
-
 void Speech::Manager::AttachSFXOBJ(SpeechModuleIndex idx, SFX_Base* psfx, eSFXOBJ_MAIN_TYPES sfxtype)
 {
     if (m_SpeechModule[idx]) m_SpeechModule[idx]->AttachSFXOBJ(psfx, sfxtype);
 }
-
 
 #pragma optimize("s", on)
 #pragma auto_inline(off)
@@ -179,37 +173,31 @@ void Speech::Manager::SpchLibAbort(const char* format, ...)
 #pragma auto_inline(on)
 #pragma optimize("", on)
 
-
 int Speech::Manager::GetTicker()
 {
     m_clock_in_ms = static_cast<float>(RealTimeFrames) * 16.666667938232421875f;
     return static_cast<int>(static_cast<long long>(m_clock_in_ms));
 }
 
-
 int Speech::Manager::TestSentenceRuleCallback(EventSpec* eventInfo , int ruleID , int parmValue , int userNum )
 {
     return 0;
 }
-
 
 int Speech::Manager::ReparmCallback(int ruleID , unsigned int* parms )
 {
     return 0;
 }
 
-
 void Speech::Manager::SetSentenceRuleCallback(EventSpec* eventInfo , int ruleID , int parmValue , int userNum )
 {
 
 }
 
-
 SPCHType_EventRuleResult Speech::Manager::EventRuleCallback(EventSpec* eventInfo )
 {
     return kSPCH_EventRule_OK;
 }
-
 
 int Speech::Manager::LoadSpeechBank(CLUMP_IDX_FILEtag* index, int& type, int& number, SPEECH_BANK* sb)
 {
@@ -244,7 +232,6 @@ int Speech::Manager::LoadSpeechBank(CLUMP_IDX_FILEtag* index, int& type, int& nu
     return 0;
 }
 
-
 int Speech::Manager::AddHeaders(char** dest, SPEECH_BANK* banks, int numBanks)
 {
     int size = 0;
@@ -263,7 +250,6 @@ int Speech::Manager::AddHeaders(char** dest, SPEECH_BANK* banks, int numBanks)
     return 0;
 }
 
-
 bool Speech::Manager::IsCopSpeechPlaying(SPCHType_1_EventID event_id)
 {
     if (m_SpeechModule[COPSPEECH_MODULE] != 0) {
@@ -277,7 +263,6 @@ bool Speech::Manager::IsCopSpeechPlaying(SPCHType_1_EventID event_id)
     }
     return false;
 }
-
 
 bool Speech::Manager::IsCopSpeechBusy()
 {
@@ -298,10 +283,9 @@ bool Speech::Manager::IsCopSpeechBusy()
 
 float Speech::Manager::mProbPlayback = 1.0f;
 
-
-bool Speech::Manager::IsCacheable(SPCHType_1_EventID id)
+bool Speech::Manager::IsCacheable(SPCHType_1_EventID event_id)
 {
-    const unsigned int key = mHashMap.GetHash(id);
+    const unsigned int key = mHashMap.GetHash(event_id);
     if (key) {
         Attrib::Gen::speech event(key, 0, 0);
         return event.cache_OnCreate();
@@ -309,26 +293,23 @@ bool Speech::Manager::IsCacheable(SPCHType_1_EventID id)
     return false;
 }
 
-
-float Speech::Manager::IsEventDead(ScheduledSpeechEvent* event)
+float Speech::Manager::IsEventDead(ScheduledSpeechEvent* evt)
 {
-    Attrib::Gen::speech data(mHashMap.GetHash(event->ID), 0, 0);
+    Attrib::Gen::speech data(mHashMap.GetHash(evt->ID), 0, 0);
     const float enforce = data.EnforceDeadAir();
     if (enforce <= 0.0f) return -1.0f;
-    const float elapsed = static_cast<float>((WorldTimer - event->finish_time).GetPackedTime()) * 0.00025f;
+    const float elapsed = static_cast<float>((WorldTimer - evt->finish_time).GetPackedTime()) * 0.00025f;
     return elapsed >= enforce ? -1.0f : static_cast<float>(enforce - elapsed);
 }
 
-
-bool Speech::Manager::CanPlayback(Attrib::Gen::speech& event)
+bool Speech::Manager::CanPlayback(Attrib::Gen::speech& event_attribs)
 {
-    if (GetHistory().GetCount(event.SpeechID()) == 0) return true;
+    if (GetHistory().GetCount(event_attribs.SpeechID()) == 0) return true;
     static Attrib::Gen::speechtune tune(static_cast<const Attrib::Collection*>(0), 0, 0);
     if (!tune.IsValid()) tune.ChangeWithDefault(0);
     const float probability = Sim::GetRandom()._SimRandom_FloatRange(1.0f);
     return probability <= mProbPlayback;
 }
-
 
 void Speech::Manager::CalcProbPlayback()
 {
@@ -346,7 +327,6 @@ void Speech::Manager::CalcProbPlayback()
     }
     mProbPlayback = probability;
 }
-
 
 void Speech::Manager::PopulateHashMap()
 {
@@ -421,8 +401,8 @@ Speech::SpeechValRtnType Speech::Manager::PostValidate(ScheduledSpeechEvent* evt
         }
     }
     if (history->count>0 && (mask&8) && EventTime::Elapsed(history->time)<event.Interval()) return kDeferEvt;
-    if (evt->actor && evt->actor->GetDistance()>event.CullingRange() && (mask&0x10)) return kDeferEvt;
-    if (event.Num_DepFollow()>0 && (mask&0x20)) {
+    if (evt->actor && evt->actor->GetDistance()>event.CullingRange() && (mask&SPEECH_VALIDATION_MASK_CULLING_RANGE)) return kDeferEvt;
+    if (event.Num_DepFollow()>0 && (mask&SPEECH_VALIDATION_MASK_DEPENDENCIES)) {
         bool allowed=false;
         if (event.DependencyWindow()>0.0f) {
             for (unsigned int index=0;index<event.Num_DepFollow();++index) {
@@ -451,18 +431,18 @@ Speech::SpeechValRtnType Speech::Manager::PostValidate(ScheduledSpeechEvent* evt
         }
         if (!allowed) return kDeferEvt;
     }
-    if (event.OnScreenOnly() && (mask&0x40) && evt->actor) {
-        ISimable* owner=ISimable::FindInstance(evt->actor->GetHandle());
-        if (owner) {
-            IRenderable* renderable=owner->PcQueryInterface<IRenderable>();
+    if (event.OnScreenOnly() && (mask&SPEECH_VALIDATION_MASK_ON_SCREEN) && evt->actor) {
+        ISimable* simable=ISimable::FindInstance(evt->actor->GetHandle());
+        if (simable) {
+            IRenderable* renderable=simable->PcQueryInterface<IRenderable>();
             if (renderable && !renderable->InView()) return kDeferEvt;
         }
     }
-    if (event.reqLOS() && (mask&0x80) && evt->actor && !evt->actor->HasLOS()) return kDeferEvt;
+    if (event.reqLOS() && (mask&SPEECH_VALIDATION_MASK_LINE_OF_SIGHT) && evt->actor && !evt->actor->HasLOS()) return kDeferEvt;
     const short heat=static_cast<short>(ai->GetHeat());
-    if ((heat>event.MaxHeat() || heat<event.MinHeat()) && (mask&0x100)) return kDeferEvt;
+    if ((heat>event.MaxHeat() || heat<event.MinHeat()) && (mask&SPEECH_VALIDATION_MASK_HEAT_LEVEL)) return kDeferEvt;
     const float speed=std::fabs(ai->GetPlayerSpeed());
-    if ((speed<event.MinPlayerSpeed() || speed>event.MaxPlayerSpeed()) && (mask&0x200)) return kDeferEvt;
+    if ((speed<event.MinPlayerSpeed() || speed>event.MaxPlayerSpeed()) && (mask&SPEECH_VALIDATION_MASK_PLAYER_SPEED)) return kDeferEvt;
     return kKeepEvt;
 }
 
@@ -479,13 +459,12 @@ Speech::SpeechValRtnType Speech::Manager::PreValidate(ScheduledSpeechEvent& evt)
         evt.flags=static_cast<short>(evt.flags&~2);
     }
     if (event.interrupt()) {
-        const SpeechValRtnType result=PostValidate(&evt,0xFFFFFFFFu);
+        const SpeechValRtnType result=PostValidate(&evt,SPEECH_VALIDATION_MASK_ALL_CHECKS);
         if (result==kKeepEvt) return kIntEvt;
         return result;
     }
     return kKeepEvt;
 }
-
 
 void Speech::Manager::Update(float t)
 {
@@ -528,14 +507,12 @@ void Speech::Manager::Update(float t)
     }
 }
 
-
 bool Speech::Manager::HasBeenSaid(SPCHType_1_EventID event_id)
 {
     for (SPCHEventList::iterator i=mEvtHistory.begin(); i!=mEvtHistory.end(); ++i)
         if (*i==event_id) return true;
     return false;
 }
-
 
 Speech::ScheduledSpeechEvent* Speech::Manager::GetCorrelatedEvent(SpeechSampleData* sample)
 {
@@ -550,7 +527,6 @@ Speech::ScheduledSpeechEvent* Speech::Manager::GetCorrelatedEvent(SpeechSampleDa
     return 0;
 }
 
-
 void Speech::Manager::Expire(ScheduledSpeechEvent* event)
 {
     if (!event) return;
@@ -561,7 +537,6 @@ void Speech::Manager::Expire(ScheduledSpeechEvent* event)
         }
     }
 }
-
 
 int Speech::Manager::FlushSpeechForActor(EAXCharacter* actor)
 {
@@ -584,7 +559,6 @@ int Speech::Manager::FlushSpeechForActor(EAXCharacter* actor)
     return count;
 }
 
-
 void Speech::Manager::NotifyEventCompletion(ScheduledSpeechEvent* evt, bool playback_complete)
 {
     if (!evt) return;
@@ -595,12 +569,11 @@ void Speech::Manager::NotifyEventCompletion(ScheduledSpeechEvent* evt, bool play
         mEvtHistory.push_front(evt->ID);
         if (mEvtHistory.size()>10) mEvtHistory.pop_back();
     } else {
-        MNotifySpeechStatus(evt).Send(UCrc32(0x20D60DBFu));
+        MNotifySpeechStatus(evt).Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         if (evt->ID==kSPCH1_EventID_CellCall)
-            MNotifyCellCallComplete().Send(UCrc32(0x20D60DBFu));
+            MNotifyCellCallComplete().Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     }
 }
-
 
 Csis::Result Speech::Manager::IndirectSpeechEvent(ScheduledSpeechEvent* evt, bool test_only)
 {
@@ -621,7 +594,6 @@ Csis::Result Speech::Manager::IndirectSpeechEvent(ScheduledSpeechEvent* evt, boo
     return result;
 }
 
-
 bool Speech::Manager::IsQueued(SPCHType_1_EventID event_id, int indices)
 {
     const int first=indices==4 ? 0 : indices;
@@ -634,7 +606,6 @@ bool Speech::Manager::IsQueued(SPCHType_1_EventID event_id, int indices)
     }
     return false;
 }
-
 
 bool Speech::Manager::RecallSpeechEvent(SPCHType_1_EventID recall_id)
 {
@@ -653,14 +624,11 @@ bool Speech::Manager::RecallSpeechEvent(SPCHType_1_EventID recall_id)
     return recalled;
 }
 
-
-
 template <class DATA> void Speech::Manager::ScheduleSpeech(DATA& data, Csis::InterfaceId& iid, Csis::FunctionHandle& fh, EAXCharacter* actor)
 {
     ScheduleSpeechPartII(sizeof(DATA), &data, iid, fh, actor);
 }
 
-// PC 0070E570; complete queue and request-buffer cleanup.
 void Speech::Manager::ClearPlayback()
 {
     for (int index = 0; index < 4; ++index) {
@@ -674,14 +642,13 @@ void Speech::Manager::ClearPlayback()
     UTL::Std::vector<SPCHSampleRequest, _type_SampleReqList>().swap(mSampleRequests);
 }
 
-// PC 0070F230; the game-mode branch intentionally falls through to NIS teardown.
 void Speech::Manager::Destroy()
 {
     switch (m_speechMode) {
     case SPEECH_GAME_MODE:
         delete m_SpeechModule[COPSPEECH_MODULE];
         m_SpeechModule[COPSPEECH_MODULE] = 0;
-        
+
     case SPEECH_SPLITSCREEN_MODE:
         if (m_SpeechModule[NISSFX_MODULE]) {
             delete m_SpeechModule[NISSFX_MODULE];
@@ -701,13 +668,12 @@ void Speech::Manager::Destroy()
     UTL::Std::vector<SPCHSampleRequest, _type_SampleReqList>().swap(mSampleRequests);
 }
 
-// Original private static field, raw FDR28/01663C94; native 00992710.
 Timer Speech::Manager::mSampleReqTimer;
 
 void Speech::Manager::ServiceFilteredEvents()
 {
     if (mEvents[1].empty()) return;
-    // The PC comparison uses pointer values, with no priority comparator.
+
     std::sort(mEvents[1].begin(), mEvents[1].end());
     for (SchedSpchEvents::iterator i = mEvents[1].begin(); i != mEvents[1].end();) {
         ScheduledSpeechEvent* this_event = *i;
@@ -740,7 +706,7 @@ unsigned int Speech::Manager::SampleRequestCallback(SPCHType_SampleRequestData* 
     if (track_streamer_busy) mCurrentEvent->flags = static_cast<short>(mCurrentEvent->flags | 1);
     if (gSpeechCache.IsCached(data, false)) {
         SpeechSampleData* sample = gSpeechCache.GetSample(m_SpeechModule[COPSPEECH_MODULE], data);
-        if (sample) mCurrentEvent->AddSample(sample, 0xff);
+        if (sample) mCurrentEvent->AddSample(sample, SPEECH_RUNTIME_KEY_UNASSIGNED_SAMPLE);
     } else if (IsCacheable(event_id)) {
         SPCHSampleRequest new_req;
         new_req.data = *data;
@@ -750,7 +716,7 @@ unsigned int Speech::Manager::SampleRequestCallback(SPCHType_SampleRequestData* 
         mSampleRequests.push_back(new_req);
     } else {
         SpeechSampleData* sample = gSpeechCache.GetUncached(m_SpeechModule[COPSPEECH_MODULE], data);
-        mCurrentEvent->AddSample(sample, 0xff);
+        mCurrentEvent->AddSample(sample, SPEECH_RUNTIME_KEY_UNASSIGNED_SAMPLE);
     }
     return 0;
 }
@@ -1054,7 +1020,6 @@ static Csis::Result PcRegisterNisSpeechFunctions()
     return static_cast<Csis::Result>(result);
 }
 
-// SDK declarations only, independently named by original debug call records.
 int SPCH_AddEventDB(char* data, unsigned int channel);
 int SPCH_GetBankPtrMemSize(int banks);
 void SPCH_InitBankMem(int banks, char* memory);
@@ -1105,7 +1070,6 @@ void Speech::Manager::Init2()
     m_SPEECH_initted = true;
 }
 
-// PC 007042D0: real predicate supplied to interrupt-queue removal.
 static bool PcDiscardInterruptiblePendingSpeech(Speech::ScheduledSpeechEvent* event)
 {
     Attrib::Gen::speech data(Speech::Manager::GetHashIDMap().GetHash(event->ID), 0, 0);
@@ -1119,7 +1083,7 @@ static bool PcDiscardInterruptiblePendingSpeech(Speech::ScheduledSpeechEvent* ev
 Speech::ScheduledSpeechEvent* Speech::Manager::GetNextEvent()
 {
     if (mEvents[2].empty()) return 0;
-    // PC keeps the first priority in a register throughout its prefix walk.
+
     if (mEvents[2].size() > 1 && mEvents[2].front()->priority <= 100)
         std::sort(mEvents[2].begin(), mEvents[2].end(), ScheduledSpeechEvent::sort_nested_priority);
     SchedSpchEvents::iterator i = mEvents[2].begin();
@@ -1144,7 +1108,7 @@ Speech::ScheduledSpeechEvent* Speech::Manager::GetNextEvent()
             }
             if (!event->assoc_samples_prep) return 0;
         }
-        SpeechValRtnType result = PostValidate(event, 0xffffffffu);
+        SpeechValRtnType result = PostValidate(event, SPEECH_VALIDATION_MASK_ALL_CHECKS);
         if (result == kDitchEvt) {
             mEvents[2].erase(i);
             delete event;
@@ -1244,8 +1208,8 @@ Speech::ScheduledSpeechEvent* Speech::Manager::ScheduleSpeechPartII(
         g_pEAXSound->m_pCurAudioSettings->SpeechVol == 0.0f) {
         const unsigned int eventkey = Attrib::StringToLowerCaseKey(iid.pString);
         if (mHashMap.GetID(eventkey) == kSPCH1_EventID_CellCall) {
-            MNotifyCellCallStarted().Send(UCrc32(0x20D60DBFu));
-            MNotifyCellCallComplete().Send(UCrc32(0x20D60DBFu));
+            MNotifyCellCallStarted().Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
+            MNotifyCellCallComplete().Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         }
         return 0;
     }

@@ -1,8 +1,8 @@
 extern int IsSoundEnabled;
-// PC 0091208C: observed static storage and original initial bytes 00000000.
+
 int Debug_Common_FE_OFF = 0;
 extern float g_SliderValue;
-// Original parameter records; dedicated header is not attested in ORIGINAL_TREE.
+
 struct PlayFrontEndSampleSt { int nHack, id, volume, pitch, azimuth; };
 struct PlayCommonSampleSt { int nHack, id, volume, pitch, azimuth; };
 #include "../generated/messages/MMiscSound.h"
@@ -11,116 +11,97 @@ struct PlayCommonSampleSt { int nHack, id, volume, pitch, azimuth; };
 #include "SFX_base.hpp"
 #include "SND_GEN/MAIN_AEMS.h"
 
-
 char* GetFESoundName(eMenuSoundTriggers trigger )
 {
     return 0;
 }
 
-
-int GetDriveOnIndexOffsetForCarType(CarType type )
+int GetDriveOnIndexOffsetForCarType(CarType eCarType )
 {
     return 0;
 }
-
 
 void EAXFrontEnd::Initialize()
 {
 
 }
 
-
-void* EAXFrontEnd::GetEventPointer(int event )
+void* EAXFrontEnd::GetEventPointer(int neventindex )
 {
     return 0;
 }
-
 
 void EAXFrontEnd::UpdateDriveOn()
 {
 
 }
 
-
-void EAXFrontEnd::SetFEDrivingCarState(bVector3* position , bVector3* velocity , Camera* camera , int view )
+void EAXFrontEnd::SetFEDrivingCarState(bVector3* car_position , bVector3* car_velocity , Camera* camera , int view_id )
 {
 
 }
 
-
-void EAXFrontEnd::PlayDriveOnSnd(eMenuSoundTriggers trigger , int view , CarType type )
+void EAXFrontEnd::PlayDriveOnSnd(eMenuSoundTriggers etrigger , int view_id , CarType eCarType )
 {
 
 }
 
-
-void EAXFrontEnd::EndDriveOnSnd(eMenuSoundTriggers trigger , int view )
+void EAXFrontEnd::EndDriveOnSnd(eMenuSoundTriggers etrigger , int view_id )
 {
 
 }
 
-
-void EAXFrontEnd::DestroyDriveOn(DRIVE_ON_STATE state , DRIVE_ON_CAR_INDEX car )
+void EAXFrontEnd::DestroyDriveOn(DRIVE_ON_STATE SndIndex , DRIVE_ON_CAR_INDEX CarIndex )
 {
 
 }
-
 
 void EAXFrontEnd::DestroyAllDriveOnSnds()
 {
 
 }
 
-
-void EAXFrontEnd::Update(void* event )
+void EAXFrontEnd::Update(void* peventst )
 {
 
 }
-
 
 void EAXCommon::Initialize()
 {
 
 }
 
-
-void EAXCommon::Stop(eMenuSoundTriggers trigger )
+void EAXCommon::Stop(eMenuSoundTriggers etrigger )
 {
 
 }
 
-
-void* EAXCommon::GetEventPointer(int event )
+void* EAXCommon::GetEventPointer(int neventindex )
 {
     return 0;
 }
-
 
 void EAXCommon::Reset()
 {
 
 }
 
-
-void EAXFrontEnd::AttachSFXOBJ(SFX_Base* sound, eSFXOBJ_MAIN_TYPES type)
+void EAXFrontEnd::AttachSFXOBJ(SFX_Base* psfx, eSFXOBJ_MAIN_TYPES sfxtype)
 {
-    if (type == SFXOBJ_FEHUD) m_pSFXOBJ_FEHUD = sound;
+    if (sfxtype == SFXOBJ_FEHUD) m_pSFXOBJ_FEHUD = psfx;
 }
 
-
-void EAXCommon::AttachSFXOBJ(SFX_Base* sound, eSFXOBJ_MAIN_TYPES type)
+void EAXCommon::AttachSFXOBJ(SFX_Base* psfx, eSFXOBJ_MAIN_TYPES sfxtype)
 {
-    if (type == SFXOBJ_FEHUD) m_pSFXOBJ_FEHUD = sound;
+    if (sfxtype == SFXOBJ_FEHUD) m_pSFXOBJ_FEHUD = psfx;
 }
-
 
 EAXCommon::~EAXCommon()
 {
     if (mMsgMiscSound) Hermes::Handler::Destroy(mMsgMiscSound);
 }
 
-
-void EAXCommon::Update(void* event )
+void EAXCommon::Update(void* peventst )
 {
     if (m_pRadar && m_pRadar->GetRefCount() <= 1)
     {
@@ -129,7 +110,6 @@ void EAXCommon::Update(void* event )
     }
     if (m_pSFXOBJ_FEHUD) m_pSFXOBJ_FEHUD->SetDMIX_Input(4, 0);
 }
-
 
 int EAXFrontEnd::Play(void* pEvent)
 {
@@ -148,7 +128,6 @@ int EAXFrontEnd::Play(void* pEvent)
     return -1;
 }
 
-
 int EAXCommon::Play(void* pEvent)
 {
     if (!IsSoundEnabled || !m_pSFXOBJ_FEHUD) return -1;
@@ -165,7 +144,6 @@ int EAXCommon::Play(void* pEvent)
     }
     return -1;
 }
-
 
 int EAXCommon::Play(eMenuSoundTriggers trigger)
 {
@@ -189,7 +167,6 @@ int EAXCommon::Play(eMenuSoundTriggers trigger)
     return 0;
 }
 
-
 void EAXCommon::MsgPlayMiscSound(const MMiscSound& message)
 {
     if (message.GetSoundID()==0) {
@@ -198,7 +175,6 @@ void EAXCommon::MsgPlayMiscSound(const MMiscSound& message)
         m_pRadar=new Csis::FX_Radar(0,m_pSFXOBJ_FEHUD->GetDMixOutput(3,DMX_VOL),0,0,0);
     }
 }
-
 
 EAXFrontEnd::EAXFrontEnd()
 {
@@ -218,7 +194,6 @@ EAXFrontEnd::EAXFrontEnd()
     mPcAdditionalSampleHandle = 0;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 EAXCommon::EAXCommon()
     : mMsgMiscSound(Hermes::Handler::PcCreateMember<MMiscSound>(this, &EAXCommon::MsgPlayMiscSound, UCrc32("Snd"), 0))
 {
@@ -226,12 +201,10 @@ EAXCommon::EAXCommon()
     m_pRadar = 0;
 }
 
-// R26 complete native restricted-sample lifecycle. The native stop retains the
-// released pointer; preserve that behavior rather than inserting a null store.
-void EAXFrontEnd::Stop(eMenuSoundTriggers trigger)
+void EAXFrontEnd::Stop(eMenuSoundTriggers etrigger)
 {
     if (!IsSoundEnabled) return;
-    if (mPcAdditionalSampleHandle && mPcAdditionalSampleHandle->GetId() == static_cast<int>(trigger))
+    if (mPcAdditionalSampleHandle && mPcAdditionalSampleHandle->GetId() == static_cast<int>(etrigger))
         delete mPcAdditionalSampleHandle;
 }
 
@@ -258,8 +231,7 @@ int EAXFrontEnd::Play(eMenuSoundTriggers trigger)
 EAXFrontEnd::~EAXFrontEnd()
 {
     for (int wheel = 0; wheel < 4; ++wheel) {
-        // Both native loads address the controls array. The intervening store
-        // clears the bounce array. Preserve the observed repeated deletion.
+
         delete m_hydraulicsControls[wheel];
         m_hydraulicsBounce[wheel] = 0;
         delete m_hydraulicsControls[wheel];

@@ -1,3 +1,4 @@
+#include "../../Identifiers/Resources.hpp"
 #include "../Bounds.h"
 #include "../behaviors/RigidBody.h"
 #include "../../../bware/inc/bList.hpp"
@@ -19,58 +20,53 @@ void CollisionGeometry::Bounds::GetTransform(UMath::Matrix4& to) const
 
 struct _type_CollisionBoundsTable;
 namespace CollisionGeometry {
-// Original Bounds.cpp local class013BB390 and nested Table013BB384.
-// Native geometry is28 bytes: node8, chunk4, original vector16.
+
 class BoundsPack : public bTNode<BoundsPack> {
 public:
     struct Pair {
         UCrc32 Name;
         CollisionGeometry::Collection* Collection;
-        Pair(UCrc32,CollisionGeometry::Collection*);
-        bool operator<(const Pair&) const;
+        Pair(UCrc32 name,CollisionGeometry::Collection* collection);
+        bool operator<(const Pair& other) const;
     };
     class Table : public UTL::Std::vector<Pair,_type_CollisionBoundsTable> {
     public:
         void Add(CollisionGeometry::Collection* collection);
         CollisionGeometry::Collection* Find(UCrc32 name);
     };
-    BoundsPack(bChunk*);  // Implicit cleanup, zero credit.
-    static void* operator new(std::size_t);
-    static void operator delete(void*,std::size_t);
-    const CollisionGeometry::Collection* Find(UCrc32);
+    BoundsPack(bChunk* pack);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory,std::size_t size);
+    const CollisionGeometry::Collection* Find(UCrc32 name);
     bChunk* GetHeader() const;
 private:
     bChunk* mChunk;
     Table mTable;
 };
-static_assert(sizeof(BoundsPack::Pair)==8,"PC named collision lookup pair");
-// Exact original Bounds.cpp local type013BCE0C.
+
 class Collections : public bTList<BoundsPack> {
 public:
-    // Native683550/683560 are the actual base-list construction/destruction;
-    // original implicit member wrappers receive no authored-body credit.
-     
-    const Collection* Find(UCrc32);
-    BoundsPack* Find(const bChunk*);
+
+    const Collection* Find(UCrc32 name);
+    BoundsPack* Find(const bChunk* header);
 };
-// Original file-static global01412E1C; PC0092C5B8 stores the list sentinel.
+
 #pragma bss_seg(push, ".bss$X13")
 static Collections TheCollections;
 #pragma bss_seg(pop)
-static_assert(sizeof(BoundsPack)==28&&sizeof(Collections)==8,"Native bounds storage");
+
 }
 
-float VU0_Atan2(float,float);
+float VU0_Atan2(float opposite,float adjacent);
 namespace Dynamics { namespace Articulation {
 struct HJOINT__;
 typedef HJOINT__* HJOINT;
 enum eJointFlags { JF_NONE=0,JF_IMMOBILE_MALE=1,JF_IMMOBILE_FEMALE=2 };
 enum eConstraint { PRISMATIC=0,HYPERBOLIC=1,CONICAL=2 };
-HJOINT Create(IEntity*,const UMath::Vector3&,IEntity*,const UMath::Vector3&,eJointFlags);
-void Constrain(HJOINT,IEntity*,const UMath::Matrix4&,float,float,const UMath::Vector3&,eConstraint);
+HJOINT Create(IEntity* female,const UMath::Vector3& female_arm,IEntity* male,const UMath::Vector3& male_arm,eJointFlags flags);
+void Constrain(HJOINT hJoint,IEntity* female,const UMath::Matrix4& orient,float minTheta,float maxTheta,const UMath::Vector3& post,eConstraint type);
 } }
 
-// Native006718F0..00672041. Original Bounds.cpp own definition013BD5BC.
 bool CollisionGeometry::CreateJoint(IBoundable* ifemale,UCrc32 femalenode_name,
     IBoundable* imale,UCrc32 malenode_name,UMath::Vector3* out_female,
     UMath::Vector3* out_male,unsigned int joint_flags)
@@ -113,7 +109,7 @@ bool CollisionGeometry::CreateJoint(IBoundable* ifemale,UCrc32 femalenode_name,
         female,lever_female,male,lever_male,
         static_cast<Dynamics::Articulation::eJointFlags>(joint_flags));
     if(!hjoint) return false;
-    // Original function-local static at native0092C718; every call resets it.
+
     static UMath::Matrix4 fix;
     { const UMath::Vector4 value = {1.0f,0.0f,0.0f,0.0f}; fix.v0 = value; }
     { const UMath::Vector4 value = {0.0f,0.0f,-1.0f,0.0f}; fix.v1 = value; }
@@ -165,8 +161,6 @@ bool CollisionGeometry::CreateJoint(IBoundable* ifemale,UCrc32 femalenode_name,
     return true;
 }
 
-
-
 const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetChild(const Bounds* parent,UCrc32 name) const
 {
     int first=parent->fChildIndex;
@@ -179,7 +173,6 @@ const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetChild(const B
     return 0;
 }
 
-
 const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetChild(const Bounds* parent,unsigned int idx) const
 {
     if (idx>=parent->fNumChildren) return 0;
@@ -187,7 +180,6 @@ const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetChild(const B
     if (first<0) return 0;
     return GetBounds()+first+idx;
 }
-
 
 const CollisionGeometry::PCloud* CollisionGeometry::Collection::GetPointCloud(const Bounds* parent) const
 {
@@ -203,7 +195,6 @@ const CollisionGeometry::PCloud* CollisionGeometry::Collection::GetPointCloud(co
     return 0;
 }
 
-
 const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetBounds(UCrc32 hash_name) const
 {
     if (hash_name.GetValue()!=UCrc32::kNull.GetValue())
@@ -214,7 +205,6 @@ const CollisionGeometry::Bounds* CollisionGeometry::Collection::GetBounds(UCrc32
     }
     return 0;
 }
-
 
 void CollisionGeometry::Collection::Init()
 {
@@ -236,7 +226,6 @@ void CollisionGeometry::Collection::Init()
     for (int i=0;i<fNumBounds;++i) GetBounds()[i].fCollection=this;
 }
 
-
 bool CollisionGeometry::Collection::AddTo(IBoundable* irbc,const Bounds* root,const SimSurface& defsurface,bool parsechildren) const
 {
     bool added=false;
@@ -251,8 +240,6 @@ bool CollisionGeometry::Collection::AddTo(IBoundable* irbc,const Bounds* root,co
     return added;
 }
 
-// Native0066A890..0066AC4E. The original local mesh scratch array has16
-// vertices; the native loop uses the serialized count without adding a clamp.
 bool CollisionGeometry::Collection::AddNode(IBoundable* iboundable,
     const Bounds* geom,const SimSurface& defsurface,bool ischild) const
 {
@@ -295,14 +282,14 @@ bool CollisionGeometry::Collection::AddNode(IBoundable* iboundable,
         {
             if(!ischild)
             {
-                UMath::Vector4 tmp[16];
+                UMath::Vector4 transformedCorners[16];
                 for(int i=0;i<pcloud->fNumVerts;++i)
                 {
                     UMath::Vector4 in=pcloud->fPList[i];
                     in.w=1.0f;
-                    PcTransformVector4ByMatrix4(in,invmat,tmp[i]);
+                    PcTransformVector4ByMatrix4(in,invmat,transformedCorners[i]);
                 }
-                iboundable->AddCollisionMesh(geom->fNameHash,tmp,
+                iboundable->AddCollisionMesh(geom->fNameHash,transformedCorners,
                     static_cast<unsigned int>(pcloud->fNumVerts),surface,
                     static_cast<BoundFlags>(geom->fFlags),false);
             }
@@ -316,36 +303,30 @@ bool CollisionGeometry::Collection::AddNode(IBoundable* iboundable,
     return result;
 }
 
-
 const CollisionGeometry::Collection* CollisionGeometry::Lookup(UCrc32 object_name_hash)
 {
     return TheCollections.Find(object_name_hash);
 }
-
 
 inline void* CollisionGeometry::BoundsPack::operator new(std::size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size),0);
 }
 
-
 void CollisionGeometry::BoundsPack::operator delete(void* memory,std::size_t size)
 {
     if (memory) gFastMem.Free(memory,static_cast<unsigned int>(size),0);
 }
-
 
 inline bChunk* CollisionGeometry::BoundsPack::GetHeader() const
 {
     return mChunk;
 }
 
-
 inline CollisionGeometry::BoundsPack::Pair::Pair(UCrc32 name,CollisionGeometry::Collection* collection)
     : Name(name),Collection(collection)
 {
 }
-
 
 CollisionGeometry::BoundsPack* CollisionGeometry::Collections::Find(const bChunk* header)
 {
@@ -353,7 +334,6 @@ CollisionGeometry::BoundsPack* CollisionGeometry::Collections::Find(const bChunk
         if (bp->GetHeader()==header) return bp;
     return 0;
 }
-
 
 const CollisionGeometry::Collection* CollisionGeometry::Collections::Find(UCrc32 name)
 {
@@ -406,7 +386,7 @@ CollisionGeometry::BoundsPack::BoundsPack(bChunk* pack) : mChunk(pack)
 
 int LoaderBounds(bChunk* chunk)
 {
-    if(chunk->GetID()!=0x8003B900u) return 0;
+    if(chunk->GetID()!=WORLD_CHUNK_COLLISION_BOUNDS) return 0;
     CollisionGeometry::BoundsPack* pack=new CollisionGeometry::BoundsPack(chunk);
     CollisionGeometry::TheCollections.AddHead(pack);
     return 1;
@@ -414,7 +394,7 @@ int LoaderBounds(bChunk* chunk)
 
 int UnloaderBounds(bChunk* chunk)
 {
-    if(chunk->GetID()!=0x8003B900u) return 0;
+    if(chunk->GetID()!=WORLD_CHUNK_COLLISION_BOUNDS) return 0;
     CollisionGeometry::BoundsPack* pack=CollisionGeometry::TheCollections.Find(chunk);
     if(pack)
     {

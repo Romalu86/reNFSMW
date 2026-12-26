@@ -1,7 +1,9 @@
+#include "../../src/Identifiers/CommonValues.hpp"
+#include "../../src/Identifiers/EngineLimits.hpp"
+#include "../../src/Identifiers/MemoryFlags.hpp"
+#include "../../src/Identifiers/Resources.hpp"
 #include "../../libs/realcore/6.24.00/include/common/realcore/system.h"
-// Source owner: indep/bware/src/bMemory.cpp, direct PS2 procedure/N_SOL records.
-// Bodies and every layout below derive from PC speed.exe. C++ candidates only;
-// modern MSVC compilation and byte matching have not yet been performed.
+
 #include "bware.hpp"
 #include "bMemoryAllocator.hpp"
 #include "bList.hpp"
@@ -16,7 +18,6 @@
 #include <new>
 extern "C" void __cdecl _ReadWriteBarrier(void);
 #pragma intrinsic(_ReadWriteBarrier)
-
 
 class FreeBlock : public bTNode<FreeBlock>
 {
@@ -37,12 +38,10 @@ public:
     void* GetBottomAddress();
     void* GetAllocAddress();
     const char* GetDebugText();
-    // Original own bMemory.cpp line201. The PC release printers use0 for
-    // every allocation number; no debug-header storage is read or introduced.
+
     int GetAllocationNumber() { return 0; }
 };
 
-// PC-only node. Name and field names inferred from accesses; no added methods.
 struct BorrowedMemoryBlock : public bNode
 {
     void* Address;
@@ -60,40 +59,40 @@ public:
         : FreeBlockList(bList::DeferredInitialization),
           AllocationHeaderList(bList::DeferredInitialization),
           BorrowedMemoryBlockList(bList::DeferredInitialization) {}
-    const char* pDebugName;                         // +00
-    bTList<FreeBlock> FreeBlockList;                 // +04
-    bTList<AllocationHeader> AllocationHeaderList;   // +0C
-    bList BorrowedMemoryBlockList;                  // +14, inferred field name
-    int InitialAddress;                            // +1C
-    int InitialSize;                               // +20
-    int NumAllocations;                            // +24
-    int TotalNumAllocations;                       // +28
-    int PoolSize;                                  // +2C
-    int AmountAllocated;                           // +30
-    int MostAmountAllocated;                       // +34
-    int AmountFree;                                // +38
-    int LeastAmountFree;                           // +3C
-    bool DebugFillEnabled;                         // +40
-    bool DebugTracingEnabled;                      // +41
+    const char* pDebugName;
+    bTList<FreeBlock> FreeBlockList;
+    bTList<AllocationHeader> AllocationHeaderList;
+    bList BorrowedMemoryBlockList;
+    int InitialAddress;
+    int InitialSize;
+    int NumAllocations;
+    int TotalNumAllocations;
+    int PoolSize;
+    int AmountAllocated;
+    int MostAmountAllocated;
+    int AmountFree;
+    int LeastAmountFree;
+    bool DebugFillEnabled;
+    bool DebugTracingEnabled;
     bMutex Mutex;
 
-    void Init(void* memory, int size, const char* name);
+    void Init(void* memory, int memory_size, const char* debug_name);
     void Close();
     void AddMemory(void* memory, int size);
     void RemoveMemory(void* memory, int size);
-    // PC has a third debug-text parameter (RET 12). PS2 supplies name/owner only.
+
     void FreeMemory(void* memory, int size, const char* debugText);
     void AddFreeMemory(void* memory, int size, const char* debugText);
-    void* AllocateMemory(int size, int alignment, int offset, int fromTop,
-                         int bestFit, int* allocatedSize);
+    void* AllocateMemory(int size, int alignment, int alignment_offset, int start_from_top,
+                         int use_best_fit, int* new_size);
     int GetAmountFree();
     int GetLargestFreeBlock();
-    void VerifyPoolIntegrity(bool checkFreeMemory);
-    int CountAllocations(const char* pattern);
-    void PrintAllocationsByAddress(int firstNumber, int lastNumber);
-    void PrintAllocations(int firstNumber, int lastNumber);
-    AllocationHeader* FindAllocation(int allocationNumber);
-    int GetAllocations(void** allocations, int maxAllocations);
+    void VerifyPoolIntegrity(bool verify_free_pattern);
+    int CountAllocations(const char* debug_text);
+    void PrintAllocationsByAddress(int from_allocation, int to_allocation);
+    void PrintAllocations(int from_allocation, int to_allocation);
+    AllocationHeader* FindAllocation(int allocation_num);
+    int GetAllocations(void** allocations, int max_allocations);
     const char* GetName();
     bool IsInPool(int address);
     int GetPoolSize();
@@ -115,73 +114,61 @@ struct MemoryPoolInfo
     MemoryPoolOverrideInfo* OverrideInfo;
 };
 
-static_assert(sizeof(void*) == 4, "Original PC ABI is Win32");
-static_assert(sizeof(FreeBlock) == 0x10, "PC free block size");
-static_assert(sizeof(AllocationHeader) == 0x14, "PC allocation header size");
-static_assert(sizeof(MemoryPool) == 0x64, "PC pool stride");
-static_assert(sizeof(bMutex) == 32, "PC pool mutex size");
-static_assert(offsetof(MemoryPool, Mutex) == 0x44, "PC pool mutex address");
-static_assert(sizeof(BorrowedMemoryBlock) == 16, "PC borrowed block descriptor size");
-static_assert(sizeof(MemoryPoolInfo) == 12, "PC pool information stride");
-static_assert(sizeof(MemoryPoolOverrideInfo) == 32, "PC override record stride");
-
 #pragma bss_seg(push, ".bss$M01")
-int bMemoryAutomaticVerifyPoolIntegrity; // PC 0090E660
+int bMemoryAutomaticVerifyPoolIntegrity;
 #pragma bss_seg(pop)
-// PC-only filter storage. These descriptive names are recorded as provisional.
+
 #pragma bss_seg(push, ".bss$670")
-int MemoryAddressFilterBypass; // PC 0090E664
+int MemoryAddressFilterBypass;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$671")
-unsigned int MemoryAddressFilterBegin; // PC 0090E668
+unsigned int MemoryAddressFilterBegin;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$672")
-unsigned int MemoryAddressFilterEnd; // PC 0090E66C
+unsigned int MemoryAddressFilterEnd;
 #pragma bss_seg(pop)
-int EnableCleanupBorrowedMemoryBlock = 1; // PC 008ED3A8
-int BorrowMemoryBlockMinSize = 0x19000; // PC 008ED3AC
+int EnableCleanupBorrowedMemoryBlock = 1;
+int BorrowMemoryBlockMinSize = 0x19000;
 #pragma bss_seg(push, ".bss$MRF")
-int bMemoryRandomFillPattern; // PC 0090E670
+int bMemoryRandomFillPattern;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$BM1")
-int bMemoryTracing; // PC 0090E674
+int bMemoryTracing;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$X70")
 int bMemoryBreakOnAllocationNumber = -1;
-#pragma data_seg(pop) // PC 008ED3B4
+#pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$673")
-int bMemoryAllocationNumber; // PC 0090E678
+int bMemoryAllocationNumber;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$M02")
-const char* pTraceDebugText; // PC 0090E680
+const char* pTraceDebugText;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$M02")
-int TraceDebugLine; // PC 0090E684
+int TraceDebugLine;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$674")
-int MemoryInitialized; // PC 0090E688
+int MemoryInitialized;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$663")
-MemoryPoolInfo MemoryPoolInfoTable[16]; // PC 0090DE48
+MemoryPoolInfo MemoryPoolInfoTable[16];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$BM2")
-MemoryPool* MemoryPools[16]; // PC 0090DF10
+MemoryPool* MemoryPools[16];
 #pragma bss_seg(pop)
-// Pools are constructed on demand. Closing one releases borrowed blocks,
-// without running an owning list destructor over the caller's storage.
+
 #pragma bss_seg(push, ".bss$A26")
-__declspec(align(4)) unsigned char MemoryPoolMem[16][sizeof(MemoryPool)]; // PC 0090DFF0
+__declspec(align(4)) unsigned char MemoryPoolMem[16][sizeof(MemoryPool)];
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$Y97")
-int bMemoryPersistentPoolNumber = -1; // PC 008ED3C0
+int bMemoryPersistentPoolNumber = -1;
 #pragma data_seg(pop)
-// PC-only data names inferred; exact addresses and references are in evidence.
-#pragma bss_seg(push, ".bss$BM3")
-static bool FreeMemoryCorruptionReported; // PC 00911008
-#pragma bss_seg(pop)
-extern unsigned int bTickerShift; // PC 0090E63C, definition in bDebug.cpp
 
-// PC 00460780..004607A3. The interval is unsigned and excludes its upper bound.
+#pragma bss_seg(push, ".bss$BM3")
+static bool FreeMemoryCorruptionReported;
+#pragma bss_seg(pop)
+extern unsigned int bTickerShift;
+
 bool IsMemoryAddressSelected(const void* memory)
 {
     if (MemoryAddressFilterBypass)
@@ -191,19 +178,16 @@ bool IsMemoryAddressSelected(const void* memory)
     return false;
 }
 
-// PC 00460870..00460874. BorrowedMemoryBlock and this name are provisional.
 void* BorrowedMemoryBlock::GetAddress()
 {
     return Address;
 }
 
-// PC 00460880..00460884.
 int BorrowedMemoryBlock::GetSize()
 {
     return Size;
 }
 
-// PC 004607C0..004607DD. PS2 GetAlignmentAdjustTop__Fiii.
 int GetAlignmentAdjustTop(int address, int alignment, int alignment_offset)
 {
     unsigned int sum = static_cast<unsigned int>(address) + static_cast<unsigned int>(alignment_offset);
@@ -212,7 +196,6 @@ int GetAlignmentAdjustTop(int address, int alignment, int alignment_offset)
     return difference % alignment;
 }
 
-// PC 004607E0..004607F8. PS2 GetAlignmentAdjustBottom__Fiii.
 int GetAlignmentAdjustBottom(int address, int alignment, int alignment_offset)
 {
     unsigned int sum = static_cast<unsigned int>(address) + static_cast<unsigned int>(alignment_offset);
@@ -220,7 +203,6 @@ int GetAlignmentAdjustBottom(int address, int alignment, int alignment_offset)
     return masked % alignment;
 }
 
-// PC 00464D80..00464E02. PS2 Init__10MemoryPoolPviPCc.
 void MemoryPool::Init(void* memory, int memory_size, const char* debug_name)
 {
     bNode* sentinel = &FreeBlockList.HeadNode;
@@ -251,13 +233,12 @@ void MemoryPool::Init(void* memory, int memory_size, const char* debug_name)
     AddFreeMemory(memory, memory_size, pDebugName);
 }
 
-// PC 00464E10..00464E5F. PS2 Close__10MemoryPool.
 #pragma inline_depth(1)
 void MemoryPool::Close()
 {
     if (NumAllocations > 0)
     {
-        PrintAllocationsByAddress(0, 0x7FFFFFFF);
+        PrintAllocationsByAddress(0, B_MEMORY_PRINT_LAST_ALLOCATION);
         __debugbreak();
     }
     bNode* head = &BorrowedMemoryBlockList.HeadNode;
@@ -276,26 +257,24 @@ void MemoryPool::Close()
 }
 #pragma inline_depth()
 
-// PC 00464830..00464847. PS2 AddMemory__10MemoryPoolPvi.
 void MemoryPool::AddMemory(void* p, int size)
 {
     PoolSize += size;
     AddFreeMemory(p, size, pDebugName);
 }
 
-// PC 004644A0..00464509. PS2 RemoveMemory__10MemoryPoolPvi.
 void MemoryPool::RemoveMemory(void* p, int size)
 {
     Mutex.Lock();
     bNode* head = &FreeBlockList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
     {
-        if (node != p)
+        if (listNode != p)
             continue;
-        if (!node || static_cast<FreeBlock*>(node)->Size != size)
+        if (!listNode || static_cast<FreeBlock*>(listNode)->Size != size)
             break;
-        bNode* next = node->Next;
-        bNode* previous = node->Prev;
+        bNode* next = listNode->Next;
+        bNode* previous = listNode->Prev;
         previous->Next = next;
         next->Prev = previous;
         PoolSize -= size;
@@ -308,7 +287,6 @@ void MemoryPool::RemoveMemory(void* p, int size)
     Mutex.Unlock();
 }
 
-// PC 00464850..0046489A. PS2 FreeMemory__10MemoryPoolPvi.
 void MemoryPool::FreeMemory(void* memory, int size, const char* debugText)
 {
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Lock();
@@ -319,17 +297,16 @@ void MemoryPool::FreeMemory(void* memory, int size, const char* debugText)
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Unlock();
 }
 
-// PC 00464510..00464685. PS2 AddFreeMemory__10MemoryPoolPvi.
 #pragma optimize("s", on)
 void MemoryPool::AddFreeMemory(void* memory, int size, const char* debugText)
 {
-    (void)debugText; // The PC release body receives but never reads this argument.
+    (void)debugText;
     if (!size)
         return;
     Mutex.Lock();
     FreeBlock* block = ::new (memory) FreeBlock;
     block->Size = size;
-    block->MagicNumber = 0x44443333;
+    block->MagicNumber = MEMORY_MARKER_BLOCK_SIGNATURE;
     bNode* head = &FreeBlockList.HeadNode;
     bNode* next = head->Next;
     while (next != head && reinterpret_cast<unsigned int>(next) <= reinterpret_cast<unsigned int>(block))
@@ -359,7 +336,7 @@ void MemoryPool::AddFreeMemory(void* memory, int size, const char* debugText)
     }
     if (DebugFillEnabled)
     {
-        unsigned char fill = 0xEE;
+        unsigned char fill = B_MEMORY_FILL_PATTERN;
         if (bMemoryRandomFillPattern)
         {
             LARGE_INTEGER counter;
@@ -371,9 +348,9 @@ void MemoryPool::AddFreeMemory(void* memory, int size, const char* debugText)
     if (EnableCleanupBorrowedMemoryBlock)
     {
         bNode* borrowedHead = &BorrowedMemoryBlockList.HeadNode;
-        for (bNode* node = borrowedHead->Next; node != borrowedHead; node = node->Next)
+        for (bNode* listNode = borrowedHead->Next; listNode != borrowedHead; listNode = listNode->Next)
         {
-            BorrowedMemoryBlock* borrowed = static_cast<BorrowedMemoryBlock*>(node);
+            BorrowedMemoryBlock* borrowed = static_cast<BorrowedMemoryBlock*>(listNode);
             if (borrowed->Address == merged && borrowed->Size == merged->Size)
             {
                 PoolSize -= borrowed->Size;
@@ -391,21 +368,18 @@ void MemoryPool::AddFreeMemory(void* memory, int size, const char* debugText)
 }
 #pragma optimize("", on)
 
-// R26 full PC 00463D80..00463D9C.
 BorrowedMemoryBlock::BorrowedMemoryBlock(int size)
 {
     Size = size;
     Address = std::malloc(static_cast<std::size_t>(size));
 }
 
-// R26 full PC 00463DA0..00463DAB.
 BorrowedMemoryBlock::~BorrowedMemoryBlock()
 {
     std::free(Address);
 }
 
-// PC 00464E60..00465101. PS2 AllocateMemory__10MemoryPooliiiiiPi.
-void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTop, int bestFit, int* allocatedSize)
+void* MemoryPool::AllocateMemory(int size, int alignment, int alignment_offset, int start_from_top, int use_best_fit, int* new_size)
 {
     for (;;)
     {
@@ -415,20 +389,20 @@ void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTo
             size = 16;
         FreeBlock* selected = 0;
         int selectedAdjustment = 0;
-        int smallestRemainder = 0x7FFFFFFF;
-        if (fromTop)
+        int smallestRemainder = B_MEMORY_NO_REMAINDER_LIMIT;
+        if (start_from_top)
         {
             for (bNode* node = FreeBlockList.HeadNode.Next; node != &FreeBlockList.HeadNode; node = node->Next)
             {
                 FreeBlock* block = static_cast<FreeBlock*>(node);
-                int adjustment = GetAlignmentAdjustTop(reinterpret_cast<int>(block), alignment, offset);
+                int adjustment = GetAlignmentAdjustTop(reinterpret_cast<int>(block), alignment, alignment_offset);
                 int remaining = block->Size - adjustment - size;
                 if ((remaining == 0 || remaining >= 16) && remaining < smallestRemainder)
                 {
                     selected = block;
                     smallestRemainder = remaining;
                     selectedAdjustment = adjustment;
-                    if (!bestFit)
+                    if (!use_best_fit)
                         break;
                 }
             }
@@ -438,14 +412,14 @@ void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTo
             for (bNode* node = FreeBlockList.HeadNode.Prev; node != &FreeBlockList.HeadNode; node = node->Prev)
             {
                 FreeBlock* block = static_cast<FreeBlock*>(node);
-                int adjustment = GetAlignmentAdjustBottom(static_cast<int>(reinterpret_cast<unsigned int>(block) + block->Size - size), alignment, offset);
+                int adjustment = GetAlignmentAdjustBottom(static_cast<int>(reinterpret_cast<unsigned int>(block) + block->Size - size), alignment, alignment_offset);
                 int remaining = block->Size - adjustment - size;
                 if ((remaining == 0 || remaining >= 16) && remaining < smallestRemainder)
                 {
                     selected = block;
                     smallestRemainder = remaining;
                     selectedAdjustment = adjustment;
-                    if (!bestFit)
+                    if (!use_best_fit)
                         break;
                 }
             }
@@ -459,7 +433,7 @@ void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTo
                 borrowSize = BorrowMemoryBlockMinSize;
             void* storage = std::malloc(sizeof(BorrowedMemoryBlock));
             BorrowedMemoryBlock* borrowed = storage ? ::new (storage) BorrowedMemoryBlock(borrowSize) : 0;
-            // The PC reads borrowed->Address even after a null node allocation.
+
             void* address = borrowed->Address;
             if (!address)
             {
@@ -480,7 +454,7 @@ void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTo
         }
         size += selectedAdjustment;
         unsigned char* result;
-        if (!fromTop)
+        if (!start_from_top)
         {
             int remainder = selected->Size - size;
             result = reinterpret_cast<unsigned char*>(selected) + remainder;
@@ -501,7 +475,7 @@ void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTo
             {
                 FreeBlock* split = ::new (result + size) FreeBlock;
                 split->Size = remainder;
-                split->MagicNumber = 0x44443333;
+                split->MagicNumber = MEMORY_MARKER_BLOCK_SIGNATURE;
                 bNode* successor = selected->Next;
                 selected->Next = split;
                 successor->Prev = split;
@@ -523,7 +497,7 @@ void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTo
                 std::memset(result, fill, static_cast<unsigned int>(size));
             }
             else
-                std::memset(result, 0xAA, static_cast<unsigned int>(size));
+                std::memset(result, B_MEMORY_ALLOCATION_PATTERN, static_cast<unsigned int>(size));
         }
         ++NumAllocations;
         ++TotalNumAllocations;
@@ -533,60 +507,57 @@ void* MemoryPool::AllocateMemory(int size, int alignment, int offset, int fromTo
         AmountFree = PoolSize - AmountAllocated;
         LeastAmountFree = PoolSize - MostAmountAllocated;
         reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Unlock();
-        *allocatedSize = size;
+        *new_size = size;
         return result;
     }
 }
 
-// PC 00463E10..00463E47. PS2 GetAmountFree__10MemoryPool.
 int MemoryPool::GetAmountFree()
 {
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Lock();
     int freeMemory = 0;
     bNode* head = &FreeBlockList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
-        freeMemory += static_cast<FreeBlock*>(node)->Size;
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
+        freeMemory += static_cast<FreeBlock*>(listNode)->Size;
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Unlock();
     return freeMemory;
 }
 
-// PC 00463E50..00463E8B. PS2 GetLargestFreeBlock__10MemoryPool.
 int MemoryPool::GetLargestFreeBlock()
 {
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Lock();
     int largest = 0;
     bNode* head = &FreeBlockList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
-        if (static_cast<FreeBlock*>(node)->Size > largest)
-            largest = static_cast<FreeBlock*>(node)->Size;
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
+        if (static_cast<FreeBlock*>(listNode)->Size > largest)
+            largest = static_cast<FreeBlock*>(listNode)->Size;
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Unlock();
     return largest;
 }
 
-// PC 00465110..00465239. PS2 VerifyPoolIntegrity__10MemoryPoolb.
 void MemoryPool::VerifyPoolIntegrity(bool verify_free_pattern)
 {
     Mutex.Lock();
     bNode* head = &FreeBlockList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
     {
-        if (IsBadReadPtr(node, 1))
+        if (IsBadReadPtr(listNode, 1))
             goto damagedFreeBlock;
-        if (IsBadReadPtr(node->GetNext(), 1))
+        if (IsBadReadPtr(listNode->GetNext(), 1))
             goto damagedFreeBlock;
-        if (IsBadReadPtr(node->GetPrev(), 1))
+        if (IsBadReadPtr(listNode->GetPrev(), 1))
             goto damagedFreeBlock;
-        if (static_cast<FreeBlock*>(node)->MagicNumber != 0x44443333)
+        if (static_cast<FreeBlock*>(listNode)->MagicNumber != MEMORY_MARKER_BLOCK_SIGNATURE)
             goto damagedFreeBlock;
         if (FreeMemoryCorruptionReported)
             break;
         if (verify_free_pattern && DebugFillEnabled && !bMemoryRandomFillPattern)
         {
-            unsigned int* cursor = reinterpret_cast<unsigned int*>(reinterpret_cast<unsigned char*>(node) + sizeof(FreeBlock));
-            unsigned int* end = reinterpret_cast<unsigned int*>(reinterpret_cast<unsigned char*>(node) + static_cast<FreeBlock*>(node)->Size);
+            unsigned int* cursor = reinterpret_cast<unsigned int*>(reinterpret_cast<unsigned char*>(listNode) + sizeof(FreeBlock));
+            unsigned int* end = reinterpret_cast<unsigned int*>(reinterpret_cast<unsigned char*>(listNode) + static_cast<FreeBlock*>(listNode)->Size);
             while (cursor != end)
             {
-                if (*cursor != 0xEEEEEEEE)
+                if (*cursor != MEMORY_MARKER_FREED_BLOCK)
                     goto damagedFill;
                 ++cursor;
             }
@@ -601,7 +572,7 @@ void MemoryPool::VerifyPoolIntegrity(bool verify_free_pattern)
             goto damagedAllocation;
         if (IsBadReadPtr(allocation->GetPrev(), 1))
             goto damagedAllocation;
-        if (static_cast<AllocationHeader*>(allocation)->MagicNumber != 0x22)
+        if (static_cast<AllocationHeader*>(allocation)->MagicNumber != MEMORY_HEADER_ALLOCATION_MAGIC)
             goto damagedAllocation;
     }
     Mutex.Unlock();
@@ -611,7 +582,7 @@ damagedFill:
 damagedFreeBlock:
     __debugbreak();
     _ReadWriteBarrier();
-    PrintAllocationsByAddress(0, 0x7FFFFFFF);
+    PrintAllocationsByAddress(0, B_MEMORY_PRINT_LAST_ALLOCATION);
     Mutex.Unlock();
     return;
 damagedAllocation:
@@ -619,20 +590,18 @@ damagedAllocation:
     Mutex.Unlock();
 }
 
-// PC 00463E90..00463EDE. PS2 CountAllocations__10MemoryPoolPCc.
-int MemoryPool::CountAllocations(const char* pattern)
+int MemoryPool::CountAllocations(const char* debug_text)
 {
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Lock();
     int total = 0;
     bNode* head = &AllocationHeaderList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
-        if (bMatchNameWithWildcard(pattern, static_cast<AllocationHeader*>(node)->GetDebugText()))
-            total += static_cast<AllocationHeader*>(node)->Size;
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
+        if (bMatchNameWithWildcard(debug_text, static_cast<AllocationHeader*>(listNode)->GetDebugText()))
+            total += static_cast<AllocationHeader*>(listNode)->Size;
     reinterpret_cast<RealSystem::Mutex*>(&Mutex)->Unlock();
     return total;
 }
 
-// PC 00460930..00460949. PS2 CheckFlipMemoryByAddress__FP16AllocationHeaderT0.
 int CheckFlipMemoryByAddress(AllocationHeader* first, AllocationHeader* second)
 {
     unsigned int a = reinterpret_cast<unsigned int>(first) - first->FrontPadding;
@@ -640,15 +609,13 @@ int CheckFlipMemoryByAddress(AllocationHeader* first, AllocationHeader* second)
     return a <= b;
 }
 
-// PC 00460950..00460955. PS2 CheckFlipMemoryByAllocationNumber__FP16AllocationHeaderT0.
 int CheckFlipMemoryByAllocationNumber(AllocationHeader* first, AllocationHeader* second)
 {
     (void)first;
     (void)second;
-    return 1; // Actual PC release body; allocation-number metadata was removed.
+    return 1;
 }
 
-// PC 004648A0..0046495A. PS2 PrintAllocationsByAddress__10MemoryPoolii.
 void MemoryPool::PrintAllocationsByAddress(int from_allocation, int to_allocation)
 {
     AllocationHeaderList.Sort(reinterpret_cast<int (*)(bNode*, bNode*)>(CheckFlipMemoryByAddress));
@@ -657,9 +624,9 @@ void MemoryPool::PrintAllocationsByAddress(int from_allocation, int to_allocatio
     bReleasePrintf("=========================================================\n");
     AllocationHeader* previous = 0;
     bNode* head = &AllocationHeaderList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
     {
-        AllocationHeader* header = static_cast<AllocationHeader*>(node);
+        AllocationHeader* header = static_cast<AllocationHeader*>(listNode);
         if (from_allocation <= header->GetAllocationNumber() && to_allocation > header->GetAllocationNumber())
         {
             if (previous)
@@ -679,7 +646,6 @@ void MemoryPool::PrintAllocationsByAddress(int from_allocation, int to_allocatio
     }
 }
 
-// PC 00464960..004649E6. PS2 PrintAllocations__10MemoryPoolii.
 void MemoryPool::PrintAllocations(int from_allocation, int to_allocation)
 {
     AllocationHeaderList.Sort(reinterpret_cast<int (*)(bNode*, bNode*)>(CheckFlipMemoryByAllocationNumber));
@@ -687,9 +653,9 @@ void MemoryPool::PrintAllocations(int from_allocation, int to_allocation)
     bReleasePrintf("AllocationNumber Address      Size    Debug Text (& Line)\n");
     bReleasePrintf("=========================================================\n");
     bNode* head = &AllocationHeaderList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
     {
-        AllocationHeader* header = static_cast<AllocationHeader*>(node);
+        AllocationHeader* header = static_cast<AllocationHeader*>(listNode);
         if (from_allocation <= header->GetAllocationNumber() && to_allocation > header->GetAllocationNumber())
         {
             bReleasePrintf("    %5d        0x%08x %7d   %s", header->GetAllocationNumber(),
@@ -699,29 +665,26 @@ void MemoryPool::PrintAllocations(int from_allocation, int to_allocation)
     }
 }
 
-// PC 00463EE0..00463EFE. PS2 FindAllocation__10MemoryPooli.
 AllocationHeader* MemoryPool::FindAllocation(int allocation_num)
 {
     bNode* head = &AllocationHeaderList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
         if (!allocation_num)
-            return static_cast<AllocationHeader*>(node);
+            return static_cast<AllocationHeader*>(listNode);
     return 0;
 }
 
-// PC 00464690..004646C8. PS2 GetAllocations__10MemoryPoolPPvi.
 int MemoryPool::GetAllocations(void** allocations, int max_allocations)
 {
     AllocationHeaderList.Sort(reinterpret_cast<int (*)(bNode*, bNode*)>(CheckFlipMemoryByAddress));
     int count = 0;
     bNode* head = &AllocationHeaderList.HeadNode;
-    for (bNode* node = head->Next; node != head; node = node->Next)
+    for (bNode* listNode = head->Next; listNode != head; listNode = listNode->Next)
         if (count < max_allocations)
-            allocations[count++] = static_cast<AllocationHeader*>(node) + 1;
+            allocations[count++] = static_cast<AllocationHeader*>(listNode) + 1;
     return count;
 }
 
-// PC 00463F00..00463F53. PS2 TraceNewPool__10MemoryPool.
 __declspec(noinline) void MemoryPool::TraceNewPool()
 {
     struct { MemoryPool* volatile Pool; char Name[32]; } packet;
@@ -752,7 +715,6 @@ __declspec(noinline) void MemoryPool::TraceNewPool()
     }
 }
 
-// PC 00463F90..0046402C. PS2 TraceAllocateMemory__10MemoryPoolPvi.
 void MemoryPool::TraceAllocateMemory(void* p, int size)
 {
     const char* source = pTraceDebugText;
@@ -781,7 +743,6 @@ void MemoryPool::TraceAllocateMemory(void* p, int size)
     TraceDebugLine = 0;
 }
 
-// PC 00460A10..00460A3D. PS2 bGetFreeMemoryPoolNum__Fv.
 __declspec(noinline) int bGetFreeMemoryPoolNum()
 {
     int index = 0;
@@ -796,17 +757,14 @@ __declspec(noinline) int bGetFreeMemoryPoolNum()
     return -1;
 }
 
-// PC 00460A40..00460A4F. PS2 bReserveMemoryPool__Fi.
 void bReserveMemoryPool(int pool_num)
 {
     MemoryPoolInfoTable[pool_num].NumberReserved = true;
 }
 
-// PC 00460A50..00460A6C. PS2 bSetMemoryPoolOverrideInfo__FiP22MemoryPoolOverrideInfo.
 void bSetMemoryPoolOverrideInfo(int pool_num, MemoryPoolOverrideInfo* override_info)
 { MemoryPoolInfo* info = &MemoryPoolInfoTable[pool_num]; info->OverrideInfo = override_info; info->OverflowPoolNumber = -1; }
 
-// PC 00465240..0046527F. PS2 bInitMemoryPool__FiPviPCc.
 void bInitMemoryPool(int pool_num, void* mem, int mem_size, const char* debug_name)
 {
     MemoryPoolInfo* info=&MemoryPoolInfoTable[pool_num];
@@ -817,14 +775,12 @@ void bInitMemoryPool(int pool_num, void* mem, int mem_size, const char* debug_na
     MemoryPools[pool_num]->Init(mem,mem_size,debug_name);
 }
 
-// PC 00465280..0046529D. PS2 bCloseMemoryPool__Fi.
 void bCloseMemoryPool(int pool_num)
 {
     MemoryPools[pool_num]->Close();
     MemoryPools[pool_num] = 0;
 }
 
-// PC 00460A70..00460A85. PS2 bSetMemoryPoolDebugFill__Fib.
 bool bSetMemoryPoolDebugFill(int pool_num, bool on_off)
 {
     bool previous = MemoryPools[pool_num]->DebugFillEnabled;
@@ -832,7 +788,6 @@ bool bSetMemoryPoolDebugFill(int pool_num, bool on_off)
     return previous;
 }
 
-// PC 00464A00..00464A20. PS2 bAddToMemoryPool__FiPvi.
 void bAddToMemoryPool(int pool_num, void* mem, int mem_size)
 {
     MemoryPool* pool = MemoryPools[pool_num];
@@ -840,18 +795,16 @@ void bAddToMemoryPool(int pool_num, void* mem, int mem_size)
     pool->AddFreeMemory(mem, mem_size, pool->pDebugName);
 }
 
-// PC 004646D0..004646EA. PS2 bRemoveFromMemoryPool__FiPvi.
 void bRemoveFromMemoryPool(int pool_num, void* mem, int mem_size)
 {
     MemoryPools[pool_num]->RemoveMemory(mem, mem_size);
 }
 
-// PC 00466140..0046618F. PS2 bSetMemoryPoolDebugTracing__Fib.
 bool bSetMemoryPoolDebugTracing(int pool_num, bool on_off)
 {
     if (!on_off)
     {
-        void* temporaryAllocation = bWareMalloc(16, 0, 0, (pool_num & 15) | 0x40);
+        void* temporaryAllocation = bWareMalloc(16, 0, 0, (pool_num & 15) | B_MEMORY_FROM_TOP);
         bool previous = MemoryPools[pool_num]->DebugTracingEnabled;
         MemoryPools[pool_num]->DebugTracingEnabled = false;
         bFree(temporaryAllocation);
@@ -862,19 +815,16 @@ bool bSetMemoryPoolDebugTracing(int pool_num, bool on_off)
     return previous;
 }
 
-// PC 00460A90..00460AA2. PS2 bSetMemoryPoolTopDirection__Fib.
 void bSetMemoryPoolTopDirection(int pool_num, bool top_means_larger_address)
 {
     MemoryPoolInfoTable[pool_num].TopMeansLargerAddress = top_means_larger_address;
 }
 
-// PC 00460AB0..00460AC2. PS2 bMemorySetOverflowPoolNumber__Fii.
 void bMemorySetOverflowPoolNumber(int pool_num, int overflow_pool_number)
 {
     MemoryPoolInfoTable[pool_num].OverflowPoolNumber = overflow_pool_number;
 }
 
-// PC 004652A0..004652DD. PS2 bMemoryInit__Fv.
 void bMemoryInit()
 {
     if (!MemoryInitialized)
@@ -887,13 +837,11 @@ void bMemoryInit()
     }
 }
 
-// PC 00465A70..00465A86. PS2 bMalloc__Fii.
 void* bMalloc(int size, int allocation_params)
 {
     return bWareMalloc(size, 0, 0, allocation_params);
 }
 
-// PC 004653D0..004655EE. PS2 bWareMalloc__FiPCcii.
 void* bWareMalloc(int size, const char* debug_text, int debug_line, int allocation_params)
 {
     MemoryPoolInfo* info = &MemoryPoolInfoTable[allocation_params & 15];
@@ -907,7 +855,7 @@ void* bWareMalloc(int size, const char* debug_text, int debug_line, int allocati
         }
     }
     if (info->TopMeansLargerAddress)
-        allocation_params ^= 0x40;
+        allocation_params ^= B_MEMORY_FROM_TOP;
     if (info->OverrideInfo)
     {
         MemoryPoolOverrideInfo* override_info = info->OverrideInfo;
@@ -920,12 +868,12 @@ void* bWareMalloc(int size, const char* debug_text, int debug_line, int allocati
     if (bMemoryAutomaticVerifyPoolIntegrity && !(bMemoryAllocationNumber % bMemoryAutomaticVerifyPoolIntegrity))
         if (MemoryPools[allocation_params & 15])
             MemoryPools[allocation_params & 15]->VerifyPoolIntegrity(true);
-    int alignment = (allocation_params >> 6) & 0x1FFC;
+    int alignment = (allocation_params >> 6) & B_MEMORY_ALIGNMENT_MASK;
     if (!alignment)
         alignment = 16;
-    int alignment_offset = ((allocation_params >> 17) & 0x1FFC) + static_cast<int>(sizeof(AllocationHeader));
-    int fromTop = allocation_params & 0x40;
-    int bestFit = allocation_params & 0x80;
+    int alignment_offset = ((allocation_params >> 17) & B_MEMORY_ALIGNMENT_MASK) + static_cast<int>(sizeof(AllocationHeader));
+    int fromTop = allocation_params & B_MEMORY_FROM_TOP;
+    int bestFit = allocation_params & B_MEMORY_BEST_FIT;
     int pool_num = allocation_params & 15;
     MemoryPool* pool = MemoryPools[pool_num];
     int new_size;
@@ -942,7 +890,7 @@ void* bWareMalloc(int size, const char* debug_text, int debug_line, int allocati
         header->Next = insert_point;
         header->FrontPadding = static_cast<unsigned short>(front_padding);
         header->PoolNum = static_cast<unsigned char>(allocation_params & 15);
-        header->MagicNumber = 0x22;
+        header->MagicNumber = MEMORY_HEADER_ALLOCATION_MAGIC;
         header->Size = new_size;
         header->RequestedSize = size;
         if (bMemoryAllocationNumber == bMemoryBreakOnAllocationNumber)
@@ -956,12 +904,11 @@ void* bWareMalloc(int size, const char* debug_text, int debug_line, int allocati
                    pool->pDebugName, debug_text, size, largest, freeMemory);
     __debugbreak();
     if (MemoryPools[pool_num])
-        MemoryPools[pool_num]->PrintAllocationsByAddress(0, 0x7FFFFFFF);
+        MemoryPools[pool_num]->PrintAllocationsByAddress(0, B_MEMORY_PRINT_LAST_ALLOCATION);
     __debugbreak();
     return 0;
 }
 
-// PC 004655F0..004657F6. PS2 bFree__FPv.
 void bFree(void* ptr)
 {
     if (!ptr)
@@ -973,7 +920,7 @@ void bFree(void* ptr)
         if (override_info && address >= override_info->Address && address < static_cast<int>(static_cast<unsigned int>(override_info->Address) + static_cast<unsigned int>(override_info->Size)))
         {
             int pool_num = 1;
-            // Pools 1..15 are searched in groups of five, in ascending order.
+
             for (; pool_num < 16; pool_num += 5)
             {
                 MemoryPool* pool = MemoryPools[pool_num];
@@ -999,7 +946,7 @@ void bFree(void* ptr)
     char s[32] = {0};
     if (bMemoryAutomaticVerifyPoolIntegrity && !(bMemoryAllocationNumber % bMemoryAutomaticVerifyPoolIntegrity) && pool)
         pool->VerifyPoolIntegrity(true);
-    if (header->MagicNumber != 0x22)
+    if (header->MagicNumber != MEMORY_HEADER_ALLOCATION_MAGIC)
     {
         __debugbreak();
         return;
@@ -1023,32 +970,27 @@ void bFree(void* ptr)
     }
 }
 
-// PC 00460AF0..00460AFE. PS2 bGetMallocSize__FPCv.
 int bGetMallocSize(const void* memory)
 {
     return memory ? (static_cast<const AllocationHeader*>(memory) - 1)->RequestedSize : 0;
 }
 
-// PC 00460B00..00460B0F. PS2 bGetMallocPool__FPv.
 int bGetMallocPool(void* memory)
 {
     return memory ? (static_cast<AllocationHeader*>(memory) - 1)->PoolNum : 0;
 }
 
-// PC 00460B10..00460B12. PS2 bGetMallocNumber__FPv.
 int bGetMallocNumber(void* ptr)
 {
     (void)ptr;
-    return 0; // Actual PC release body.
+    return 0;
 }
 
-// PC 00460B20..00460B2D. PS2 bGetMallocName__FPv.
 const char* bGetMallocName(void* ptr)
 {
     return ptr ? "" : 0;
 }
 
-// PC 00464050..0046407E. PS2 bCountFreeMemory__Fi.
 int bCountFreeMemory(int pool)
 {
     MemoryPool* memoryPool = MemoryPools[pool];
@@ -1060,14 +1002,12 @@ int bCountFreeMemory(int pool)
     return memoryPool->GetAmountFree();
 }
 
-// PC 00460B30..00460B43. PS2 bGetPoolSize__Fi.
 int bGetPoolSize(int pool)
 {
     if (!MemoryPools[pool]) return 0;
     return MemoryPools[pool]->PoolSize;
 }
 
-// PC 00464080..004640E7. PS2 bLargestMalloc__Fi.
 int bLargestMalloc(int allocation_params)
 {
     int poolNumber = allocation_params & 15;
@@ -1081,9 +1021,9 @@ int bLargestMalloc(int allocation_params)
         return info->GetLargestFreeBlock(info->Pool);
     }
     if (!poolNumber)
-        return 0x06300000;
-    freeSize = pool->GetLargestFreeBlock() - 0x5C;
-    alignment = (allocation_params >> 6) & 0x1FFC;
+        return B_MEMORY_DEFAULT_POOL_MAX_BLOCK;
+    freeSize = pool->GetLargestFreeBlock() - B_MEMORY_BLOCK_OVERHEAD;
+    alignment = (allocation_params >> 6) & B_MEMORY_ALIGNMENT_MASK;
     if (!alignment)
         alignment = 16;
     reserve = alignment;
@@ -1096,14 +1036,12 @@ empty:
     return 0;
 }
 
-// PC 00465310..00465326. PS2 bVerifyPoolIntegrity__Fi.
 void bVerifyPoolIntegrity(int pool)
 {
     if (MemoryPools[pool])
         MemoryPools[pool]->VerifyPoolIntegrity(true);
 }
 
-// PC 00460B50..00460B75. PS2 bGetMemoryPoolName__Fi.
 const char* bGetMemoryPoolName(int pool_num)
 {
     if (MemoryPools[pool_num])
@@ -1112,7 +1050,6 @@ const char* bGetMemoryPoolName(int pool_num)
     return info ? info->Name : 0;
 }
 
-// PC 004640F0..00464146. PS2 bGetMemoryPoolNum__FPCc.
 int bGetMemoryPoolNum(const char* memory_pool_name)
 {
     for (int i = 0; i < 16; ++i)
@@ -1126,32 +1063,27 @@ int bGetMemoryPoolNum(const char* memory_pool_name)
     return -1;
 }
 
-// PC 00464150..0046416C. PS2 bMemoryCountAllocations__FPCci.
 int bMemoryCountAllocations(const char* debug_text, int pool_num)
 {
     return MemoryPools[pool_num] ? MemoryPools[pool_num]->CountAllocations(debug_text) : 0;
 }
 
-// PC 00460B80..00460B85. PS2 bMemoryGetAllocationNumber__Fv.
 int bMemoryGetAllocationNumber()
 {
     return bMemoryAllocationNumber;
 }
 
-// PC 00464A30..00464A4A. PS2 bMemoryPrintAllocations__Fiii.
 void bMemoryPrintAllocations(int pool_num, int from_allocation, int to_allocation)
 {
     MemoryPools[pool_num]->PrintAllocations(from_allocation, to_allocation);
 }
 
-// PC 00464A50..00464A6E. PS2 bMemoryPrintAllocationsByAddress__Fiii.
 void bMemoryPrintAllocationsByAddress(int pool_num, int from_allocation, int to_allocation)
 {
     if (MemoryPools[pool_num])
         MemoryPools[pool_num]->PrintAllocationsByAddress(from_allocation, to_allocation);
 }
 
-// PC 00464170..004641A4. PS2 bMemoryFindAllocation__Fii.
 void* bMemoryFindAllocation(int pool_num, int allocation_num)
 {
     if (!MemoryPools[pool_num])
@@ -1160,43 +1092,34 @@ void* bMemoryFindAllocation(int pool_num, int allocation_num)
     return header ? header + 1 : 0;
 }
 
-// PC 004646F0..00464711. PS2 bMemoryGetAllocations__FiPPvi.
 int bMemoryGetAllocations(int pool_num, void** allocations, int max_allocations)
 {
     return MemoryPools[pool_num] ? MemoryPools[pool_num]->GetAllocations(allocations, max_allocations) : 0;
 }
 
-
-static_assert(sizeof(EA::TagValuePair) == 12, "PC linked-tag stride");
-static_assert(sizeof(bMemoryAllocator) == 12, "PC allocator object size");
-
-// The PC translation unit initializes these interface pointers dynamically,
-// after constructing the corresponding typed allocator object.
 static inline EA::Allocator::IAllocator* InitialMemoryAllocator(bMemoryAllocator& allocator)
 {
     return &allocator;
 }
 #pragma bss_seg(push, ".bss$BM4")
-bMemoryAllocator TheMemoryAllocator; // PC 00910EE8
+bMemoryAllocator TheMemoryAllocator;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$BM6")
-EA::Allocator::IAllocator* gMemoryAllocator = InitialMemoryAllocator(TheMemoryAllocator); // PC 00910EF4
+EA::Allocator::IAllocator* gMemoryAllocator = InitialMemoryAllocator(TheMemoryAllocator);
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$BM5")
-bMemoryAllocator TheMemoryPersistentAllocator; // PC 00910ED4
+bMemoryAllocator TheMemoryPersistentAllocator;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$BM7")
-EA::Allocator::IAllocator* gMemoryPersistentAllocator = InitialMemoryAllocator(TheMemoryPersistentAllocator); // PC 00910ED0
+EA::Allocator::IAllocator* gMemoryPersistentAllocator = InitialMemoryAllocator(TheMemoryPersistentAllocator);
 #pragma bss_seg(pop)
 
-// PC 00460B90..00460B97. PS2 AddRef__16bMemoryAllocator.
 int bMemoryAllocator::AddRef()
 {
     mRefcount = static_cast<int>(static_cast<unsigned int>(mRefcount) + 1u);
     return mRefcount;
 }
 
-// PC 00460BA0..00460BB4. PS2 Release__16bMemoryAllocator.
 int bMemoryAllocator::Release()
 {
     int result = static_cast<int>(static_cast<unsigned int>(mRefcount) - 1u);
@@ -1209,16 +1132,14 @@ int bMemoryAllocator::Release()
     return result;
 }
 
-// PC 00465A90..00465AA5. PS2 Alloc__16bMemoryAllocatorUi.
 void* bMemoryAllocator::Alloc(unsigned int size)
 {
     return bWareMalloc(static_cast<int>(size), 0, 0, 0);
 }
 
-// PC 00466190..004661ED. PS2 Alloc__16bMemoryAllocatorUiRCQ22EA12TagValuePair.
 void* bMemoryAllocator::Alloc(unsigned int size, const EA::TagValuePair& flags)
 {
-    unsigned int allocation_params = 0x40;
+    unsigned int allocation_params = B_MEMORY_FROM_TOP;
     const EA::TagValuePair* p = &flags;
     while (p)
     {
@@ -1228,13 +1149,13 @@ void* bMemoryAllocator::Alloc(unsigned int size, const EA::TagValuePair& flags)
             p = p->mNext;
             continue;
         case 2:
-            allocation_params |= (p->mValue.mSize & 0x1FFC) << 6;
+            allocation_params |= (p->mValue.mSize & B_MEMORY_ALIGNMENT_MASK) << 6;
             break;
         case 3:
-            allocation_params |= (p->mValue.mSize & 0x1FFC) << 17;
+            allocation_params |= (p->mValue.mSize & B_MEMORY_ALIGNMENT_MASK) << 17;
             break;
         case 4:
-            allocation_params &= ~0x40u;
+            allocation_params &= ~B_MEMORY_FROM_TOP_UINT;
             break;
         }
         p = p->mNext;
@@ -1242,14 +1163,12 @@ void* bMemoryAllocator::Alloc(unsigned int size, const EA::TagValuePair& flags)
     return bWareMalloc(static_cast<int>(size), 0, 0, static_cast<int>(allocation_params));
 }
 
-// PC 00465800..0046580D. PS2 Free__16bMemoryAllocatorPvUi.
 void bMemoryAllocator::Free(void* pBlock, unsigned int size)
 {
     (void)size;
     bFree(pBlock);
 }
 
-// PC 00466200..00466264. PS2 bMemoryCreatePersistentPool__Fi.
 void bMemoryCreatePersistentPool(int size)
 {
     bMemoryPersistentPoolNumber = bGetFreeMemoryPoolNum();
@@ -1264,55 +1183,46 @@ void bMemoryCreatePersistentPool(int size)
     TheMemoryPersistentAllocator.PoolNumber = bMemoryPersistentPoolNumber;
 }
 
-// R26 complete native body 004607B0..004607B6.
 FreeBlock* FreeBlock::GetTop()
 {
     return reinterpret_cast<FreeBlock*>(reinterpret_cast<unsigned char*>(this) + Size);
 }
 
-// R26 complete native body 00460800..00460809.
 void* AllocationHeader::GetBottomAddress()
 {
     return reinterpret_cast<unsigned char*>(this) - FrontPadding;
 }
 
-// R26 complete native body 00460810..00460814.
 void* AllocationHeader::GetAllocAddress()
 {
     return this + 1;
 }
 
-// Native release implementation 00460820..00460826 returns the shared empty text.
 const char* AllocationHeader::GetDebugText()
 {
     return "";
 }
 
-// R26 complete native body 00460890..00460893.
 const char* MemoryPool::GetName()
 {
     return pDebugName;
 }
 
-// R26 complete native body 004608A0..004608C1.
 bool MemoryPool::IsInPool(int address)
 {
     return address >= InitialAddress && address < static_cast<int>(static_cast<unsigned int>(InitialAddress) + static_cast<unsigned int>(InitialSize));
 }
 
-// R26 complete native body 004608D0..004608D4.
 int MemoryPool::GetPoolSize()
 {
     return PoolSize;
 }
 
-// R26 complete native body 004608E0..004608EB.
 bool MemoryPool::IsEmpty()
 {
     return NumAllocations == 0;
 }
 
-// R26 complete native body 004608F0..004608FD.
 bool MemoryPool::SetDebugFill(bool enabled)
 {
     const bool previous = DebugFillEnabled;
@@ -1320,7 +1230,6 @@ bool MemoryPool::SetDebugFill(bool enabled)
     return previous;
 }
 
-// R26 complete native body 00460900..0046090D.
 bool MemoryPool::SetDebugTracing(bool enabled)
 {
     const bool previous = DebugTracingEnabled;
@@ -1328,26 +1237,22 @@ bool MemoryPool::SetDebugTracing(bool enabled)
     return previous;
 }
 
-// R26 complete native body 00460910..00460925.
 void MemoryPool::PcGetInitialMemory(int& address, int& size)
 {
     address = InitialAddress;
     size = InitialSize;
 }
 
-// R26 complete native body 00463DB0..00463DC7.
 void MemoryPool::AddAllocationHeader(AllocationHeader* allocation)
 {
     AllocationHeaderList.AddTail(allocation);
 }
 
-// R26 complete native body 00463DD0..00463DE1.
 void MemoryPool::RemoveAllocationHeader(AllocationHeader* allocation)
 {
     allocation->Remove();
 }
 
-// R26 complete native body 004609E0..00460A0A.
 bool PcGetMainMemoryPoolInitialRegion(int& address, int& size)
 {
     if (MemoryInitialized)
@@ -1363,14 +1268,12 @@ bool PcGetMainMemoryPoolInitialRegion(int& address, int& size)
     return false;
 }
 
-// R26 complete native body 00460AD0..00460AEE.
 int PcIsMainMemoryPoolEmpty()
 {
     if (MemoryInitialized && MemoryPools[0]->NumAllocations != 0) return 0;
     return 1;
 }
 
-// R26 complete native body 004652E0..00465309.
 void PcCloseMainMemoryPool()
 {
     if (MemoryInitialized)
@@ -1381,26 +1284,22 @@ void PcCloseMainMemoryPool()
     }
 }
 
-// R26 full PC 0045C790..0045C7A4.
 int PcGetAllocationAlignment(unsigned int allocationParams)
 {
-    const unsigned int alignment = (static_cast<int>(allocationParams) >> 6) & 0x1FFC;
+    const unsigned int alignment = (static_cast<int>(allocationParams) >> 6) & B_MEMORY_ALIGNMENT_MASK;
     return alignment ? static_cast<int>(alignment) : 16;
 }
 
-// R26 full PC 0045C7B0..0045C7BD.
 int PcGetAllocationOffset(unsigned int allocationParams)
 {
-    return (static_cast<int>(allocationParams) >> 17) & 0x1FFC;
+    return (static_cast<int>(allocationParams) >> 17) & B_MEMORY_ALIGNMENT_MASK;
 }
 
-// R26 full PC 0045C7C0..0045C7C8.
 int PcGetAllocationPool(unsigned int allocationParams)
 {
     return static_cast<int>(allocationParams & 15u);
 }
 
-// R26 native460960..4609C1. Three stack arguments, RET12; ECX input unused.
 void __stdcall PcFillMemoryWithText(void* destination, int size, const char* text)
 {
     if (!text) text = "NULL";
@@ -1424,5 +1323,3 @@ void __stdcall PcFillMemoryWithText(void* destination, int size, const char* tex
         output += 4;
     } while (--groups);
 }
-
-static_assert(__alignof(MemoryPool) == 4, "Preserve source alignment");

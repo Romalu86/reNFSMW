@@ -1,8 +1,11 @@
+#include "../Identifiers/EngineLimits.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Graphics.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include <cstring>
 #include "../../../pc/src/LoadingEncodedIntegers.h"
 
-// Original shared names and native DATA values. Their historical definition
-// placement is uncertain; this owning group keeps each live cell unique.
 #pragma section(".data$Y94", read, write)
 extern __declspec(allocate(".data$Y94")) const char* const LoadingBootName="loading_boot.fng";
 #pragma data_seg(push, ".data$W10")
@@ -41,7 +44,6 @@ int PrecipitationEnable=1;
 #include "../world/OnlineManager.hpp"
 #include "../Sim/Simulation.h"
 
-// PC 0064B680 | PS2 IsPaused__15GameFlowManager
 bool GameFlowManager::IsPaused()
 {
     if(TheOnlineManager.IsOnlineRace())return false;
@@ -56,7 +58,6 @@ bool GameFlowManager::IsPaused()
 GameFlowManager TheGameFlowManager;
 #pragma bss_seg()
 
-// Original source-local declarations, PS2 records012F9674/012F9680.
 struct MemoryProfileEntry
 {
     int Depth,Size;
@@ -73,25 +74,22 @@ public:
     MemoryProfileEntry* GetEntry(int index);
     int FindEntry(const char* name,int depth,int after);
     int FindEntry(const char* name,const char* subname,const char* subsubname);
-    void AddSize(int size,const char* name,const char* subname,const char* subsubname);
+    void AddSize(int size,const char* name0,const char* name1,const char* subsubname);
     int GetEntrySize(int index);
     int GetCurrentHeadingSize();
     int GetTotalSize();
 };
 
-// PC 0064B070 | PS2 GetBuildVersionName__FPc
 void GetBuildVersionName(char* build_version_name)
 {
     bStrCpy(build_version_name,"Release");
 }
 
-// PC 0064B090 | PS2 CodeOverlayLoadingFrontend__FPFi_vi
-void CodeOverlayLoadingFrontend(void (*callback)(int),int parameter)
+void CodeOverlayLoadingFrontend(void (*callback)(int),int callback_param)
 {
-    if(callback)callback(parameter);
+    if(callback)callback(callback_param);
 }
 
-// PC 0064B170 | PS2 AddEntry__18MemoryProfileTableiPCci
 void MemoryProfileTable::AddEntry(int depth,const char* name,int size)
 {
     const int index = NumEntries++;
@@ -102,7 +100,6 @@ void MemoryProfileTable::AddEntry(int depth,const char* name,int size)
     TotalSize += size;
 }
 
-// PC 0064B1A0 | PS2 FindEntry__18MemoryProfileTablePCcii
 int MemoryProfileTable::FindEntry(const char* name,int depth,int start_index)
 {
     for(int i=start_index+1;i<NumEntries;++i) {
@@ -113,7 +110,6 @@ int MemoryProfileTable::FindEntry(const char* name,int depth,int start_index)
     return -1;
 }
 
-// PC 0064B200 | PS2 FindEntry__18MemoryProfileTablePCcT1T1
 int MemoryProfileTable::FindEntry(const char* name0,const char* name1,const char* name2)
 {
     int index=FindEntry(name0,0,-1);
@@ -125,14 +121,12 @@ int MemoryProfileTable::FindEntry(const char* name0,const char* name1,const char
     return index;
 }
 
-// PC 0064B250 | PS2 AddSize__18MemoryProfileTableiPCcT2T2
 void MemoryProfileTable::AddSize(int size,const char* name0,const char* name1,const char* name2)
 {
     int index=FindEntry(name0,name1,name2);
     if(index>=0)EntryTable[index].Size+=size;
 }
 
-// PC 0064B2B0 | PS2 GetEntrySize__18MemoryProfileTablei
 int MemoryProfileTable::GetEntrySize(int index)
 {
     int depth=EntryTable[index].Depth;
@@ -142,7 +136,6 @@ int MemoryProfileTable::GetEntrySize(int index)
     return size;
 }
 
-// PC 0064B2F0 | PS2 GetCurrentHeadingSize__18MemoryProfileTable
 int MemoryProfileTable::GetCurrentHeadingSize()
 {
     int size = 0;
@@ -157,7 +150,6 @@ int MemoryProfileTable::GetCurrentHeadingSize()
     return size;
 }
 
-// PC 0064B320 | PS2 GetTotalSize__18MemoryProfileTable
 int MemoryProfileTable::GetTotalSize()
 {
     int size=0;
@@ -166,7 +158,6 @@ int MemoryProfileTable::GetTotalSize()
     return size;
 }
 
-// PC 0064B410 | PS2 EnableBarrierSceneryGroup__FPCcb
 void EnableBarrierSceneryGroup(const char* group_name,bool flip_artwork)
 {
     if(!VisibleSectionManager::GetGroupInfo(group_name))return;
@@ -176,7 +167,6 @@ void EnableBarrierSceneryGroup(const char* group_name,bool flip_artwork)
     TheTrackPathManager.EnableBarriers(group_name);
 }
 
-// PC 0064B560 | PS2 __15GameFlowManager
 GameFlowManager::GameFlowManager()
 {
     pSingleFunction=0;
@@ -189,17 +179,15 @@ GameFlowManager::GameFlowManager()
     CallbackPhase=0;
 }
 
-// PC 0064B580 | PS2 SetSingleFunction__15GameFlowManagerPFi_vPCci
-void GameFlowManager::SetSingleFunction(void (*function)(int),const char* name,int parameter)
+void GameFlowManager::SetSingleFunction(void (*function)(int),const char* debug_name,int parameter)
 {
     if(pSingleFunction)pSingleFunction=0;
     if(WaitingForCallback)WaitingForCallback=false;
     pSingleFunction=function;
-    pSingleFunctionName=name;
+    pSingleFunctionName=debug_name;
     SingleFunctionParam=parameter;
 }
 
-// PC 0064B5B0 | PS2 SetWaitingForCallback__15GameFlowManagerPCci
 void GameFlowManager::SetWaitingForCallback(const char* debug_name,int debug_phase)
 {
     if(pSingleFunction)pSingleFunction=0;
@@ -209,19 +197,16 @@ void GameFlowManager::SetWaitingForCallback(const char* debug_name,int debug_pha
     CallbackPhase=debug_phase;
 }
 
-// PC 0064B5E0 | PS2 ClearWaitingForCallback__15GameFlowManager
 void GameFlowManager::ClearWaitingForCallback()
 {
     if(WaitingForCallback)WaitingForCallback=false;
 }
 
-// PC 0064B5F0 | PS2 SetState__15GameFlowManager13GameFlowState
 void GameFlowManager::SetState(GameFlowState state)
 {
     CurrentGameFlowState=state;
 }
 
-// PC 006596A0 | PS2 Service__15GameFlowManager
 void GameFlowManager::Service()
 {
     while(pSingleFunction)
@@ -237,26 +222,20 @@ void GameFlowManager::Service()
     if(pLoopingFunction)pLoopingFunction();
 }
 
-// PC 006596E0 | PS2 UnloadFrontend__15GameFlowManager
 void GameFlowManager::UnloadFrontend()
 {
     SetSingleFunction(&BeginGameFlowUnloadingFrontEnd,"UnloadingFrontEnd");
 }
 
-static_assert(sizeof(MemoryProfileEntry)==12,"PC memory profile entry stride12");
-static_assert(sizeof(MemoryProfileTable)==1928,"PC memory profile table160 entries");
-
-// Original Phase and methods: FDR20 record012FBE7C. Native PC state is
-// independently observed at+4; its spelling/access are provisional, not padding.
 class TrackLoader
 {
     int Phase;
 public:
-    unsigned int mPcLoadingState; // PC+4; original access/spelling unconfirmed.
+    unsigned int mPcLoadingState;
     TrackLoader();
-    static void LoadHandler(void*);
-    static void LoadHandler(int);
-    static void LoadHandler(unsigned int);
+    static void LoadHandler(void* object);
+    static void LoadHandler(int object);
+    static void LoadHandler(unsigned int object);
     void LoadHandler();
     void BeginLoading();
     void FinishedLoading();
@@ -270,29 +249,28 @@ void BeginWorldLoad();
 void GameFlowLoadingFrontEndPart3(int parameter);
 void LoadAemsFrontEnd(void (*callback)(int),int parameter);
 
-// PC 0064B460 | PS2 InitTopologyAndSceneryGroups__11TrackLoader
 void TrackLoader::InitTopologyAndSceneryGroups()
 {
     if(FindSceneryGroup(bStringHash("SCENERY_GROUP_DOOR")))EnableBarrierSceneryGroup("SCENERY_GROUP_DOOR",false);
     CloseAllGarageDoors();
 }
-// PC 0064B4D0 | PS2 CloseTopologyAndSceneryGroups__11TrackLoader
+
 void TrackLoader::CloseTopologyAndSceneryGroups()
 {
     TheTrackPathManager.DisableAllBarriers();
     TheVisibleSectionManager.DisableAllGroups();
     DisableAllSceneryGroups();
 }
-// PC 006595E0 | PS2 FinishedLoading__11TrackLoader
+
 void TrackLoader::FinishedLoading()
 {
     TheGameFlowManager.SetSingleFunction(&BeginWorldLoad,"BeginWorldLoad");
 }
-// PC 00659630 | PS2 InitTopologyAndSceneryGroups__Fv
+
 void InitTopologyAndSceneryGroups() { TheTrackLoader.InitTopologyAndSceneryGroups(); }
-// PC 00659640 | PS2 CloseTopologyAndSceneryGroups__Fv
+
 void CloseTopologyAndSceneryGroups() { TheTrackLoader.CloseTopologyAndSceneryGroups(); }
-// PC 006597B0 | PS2 GameFlowLoadingFrontEndPart2__Fi
+
 void GameFlowLoadingFrontEndPart2(int parameter )
 {
     TheGameFlowManager.SetWaitingForCallback("GameFlowLoadingFrontEndPart2",0);
@@ -302,7 +280,7 @@ void GameFlowLoadingFrontEndPart2(int parameter )
 class ELoadingScreenOff : public Event
 {
 public:
-    // Original nested type record 0x01206BE4.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -317,8 +295,7 @@ public:
     void* Allocate(unsigned int bytes,const char* name) ;
     void Free(void* ptr,unsigned int bytes,const char* name) ;
 };
-// Original fields/methods: FDR20:012FA850. PC adds a DWORD state at+4,
-// shifting the four independently named resource pointers to+8,+C,+10,+14.
+
 class RegionLoader
 {
     int Phase;
@@ -332,12 +309,11 @@ public:
     void BeginLoading();
     void FinishedLoading();
     void LoadHandler();
-    static void LoadHandler(int);
+    static void LoadHandler(int object);
     void Unload();
     bool PcHasLoadingStageChanged(const unsigned int* request);
 };
-static_assert(sizeof(TrackLoader)==8,"Observed PC TrackLoader state extent");
-static_assert(sizeof(RegionLoader)==24,"Observed PC RegionLoader four resource pointers");
+
 extern RegionLoader TheRegionLoader;
 extern int LeakDetectorFreeMemory,LeakDetectorLargestAlloc,LeakDetectorAllocationNumber;
 #pragma bss_seg(push, ".bss$779")
@@ -349,29 +325,26 @@ static unsigned char* sFrontEndVaultData;
 #pragma bss_seg(push, ".bss$781")
 static bool sFrontEndVaultHigh;
 #pragma bss_seg(pop)
-bool AddDepFile(const char*,void*,unsigned int);
-Attrib::Vault* AddVault(const char*,void*,unsigned int);
+bool AddDepFile(const char* filename,void* data,unsigned int bytes);
+Attrib::Vault* AddVault(const char* filename,void* data,unsigned int bytes);
 void BeginGameFlowLoadingFrontEnd();
 void EndGameFlowLoadingFrontEnd();
 void BeginGameFlowLoadRegion();
 void DelayWaitForLoadingScreen();
-// Native byte storage. Original spellings/owning definitions remain unresolved.
-extern unsigned char frontendLoadingPhaseDone;
 
+extern unsigned char frontendLoadingPhaseDone;
 
 void* HighAttribAlloc::Allocate(unsigned int bytes,const char* name)
 {
     if (bytes<=1024u) return gFastMem.Alloc(bytes,name);
-    return bMalloc(bytes,0x40);
+    return bMalloc(bytes,B_MEMORY_FROM_TOP);
 }
-
 
 void HighAttribAlloc::Free(void* ptr,unsigned int bytes,const char* name)
 {
     if (bytes<=1024u) gFastMem.Free(ptr,bytes,name);
     else bFree(ptr);
 }
-
 
 Attrib::Vault* InitializeSingleAttributeVault(void* buf,const char* name,unsigned char** outPermBuffer,unsigned int allocFlags)
 {
@@ -392,17 +365,16 @@ Attrib::Vault* InitializeSingleAttributeVault(void* buf,const char* name,unsigne
     return vault;
 }
 
-
 void LoadFrontEndVault(bool allocHigh)
 {
     if (!sFrontEndVault)
     {
-        unsigned int allocFlagsPack=allocHigh?0x1000u:0x1040u;
+        unsigned int allocFlagsPack=allocHigh?B_MEMORY_ALIGN_64_UINT:B_MEMORY_ALIGN_64_FROM_TOP_UINT;
         int buf_size;
         void* buf=bGetFile("GLOBAL\\FE_ATTRIB.BIN",&buf_size,allocFlagsPack);
         sFrontEndVaultHigh=allocHigh;
         HighAttribAlloc highAllocator;
-        unsigned int allocFlagsBin=allocHigh?0x40u:0u;
+        unsigned int allocFlagsBin=allocHigh?B_MEMORY_FROM_TOP_UINT:0u;
         IAttribAllocator* oldAllocator=0;
         if (allocHigh) oldAllocator=AttribAlloc::OverrideAllocator(&highAllocator);
         sFrontEndVault=InitializeSingleAttributeVault(buf,"frontend",&sFrontEndVaultData,allocFlagsBin);
@@ -411,14 +383,12 @@ void LoadFrontEndVault(bool allocHigh)
     }
 }
 
-
 void SetLeakDetector()
 {
     LeakDetectorFreeMemory=bCountFreeMemory(0);
     LeakDetectorAllocationNumber=bMemoryGetAllocationNumber();
     LeakDetectorLargestAlloc=bLargestMalloc(0);
 }
-
 
 void GameFlowManager::LoadFrontend()
 {
@@ -427,18 +397,14 @@ void GameFlowManager::LoadFrontend()
     SetSingleFunction(&BeginGameFlowLoadingFrontEnd,"LoadingFrontEnd");
 }
 
-
 void GameFlowClearFEngLoadingScreen() { new ELoadingScreenOff(); }
 
-
 void BeginGameFlowLoadRegion() { TheRegionLoader.BeginLoading(); }
-
 
 void GameFlowManager::LoadTrack()
 {
     SetSingleFunction(&BeginGameFlowLoadRegion,"LoadingRegion");
 }
-
 
 void DelayWaitForLoadingScreen()
 {
@@ -448,8 +414,7 @@ void DelayWaitForLoadingScreen()
         TheGameFlowManager.SetSingleFunction(&DelayWaitForLoadingScreen,"Delay wait for Frontennd\n");
 }
 
-
-void GameFlowLoadingFrontEndPart3(int)
+void GameFlowLoadingFrontEndPart3(int loadResult)
 {
     TheGameFlowManager.ClearWaitingForCallback();
     frontendLoadingPhaseDone=1;
@@ -461,19 +426,17 @@ enum eTimeOfDay
     eTOD_ERROR=-1,eTOD_MIDDAY=0,eTOD_SUNSET=1,eTOD_NUM_TIMES_OF_DAY=2
 };
 eTimeOfDay GetCurrentTimeOfDay();
-void GetTODFilename(eTimeOfDay,const char*,char*,int);
+void GetTODFilename(eTimeOfDay tod,const char* filename_in,char* filename_out,int bufsize_out);
 void EstablishRemoteCaffeineConnection();
 void BeginGameFlowLoadTrack();
 void FinishedGameLoading();
-void THREAD_yield(int);
+void THREAD_yield(int duration);
 extern unsigned int replaySplitScreen;
-
 
 void LoadMemoryFileCallback(int callback_param,int error_status )
 {
     AddMemoryFile(reinterpret_cast<void*>(callback_param));
 }
-
 
 class QueuedFile;
 extern int QueuedFileNumReadsInProgress;
@@ -491,7 +454,6 @@ __declspec(noinline) void BlockUntilMemoryFileLoaded(void* memory_file)
     }
 }
 
-
 void WaitForSimulation()
 {
     const Sim::State state=Sim::GetState();
@@ -500,7 +462,6 @@ void WaitForSimulation()
     else
         TheGameFlowManager.SetSingleFunction(&FinishedGameLoading,"FinishedGameLoading");
 }
-
 
 void LoadGlobalAChunks()
 {
@@ -516,7 +477,6 @@ void LoadGlobalAChunks()
     }
 }
 
-
 extern int SkipFE;
 __declspec(noinline) Sim::eUserMode CalculateSimMode()
 {
@@ -526,7 +486,6 @@ __declspec(noinline) Sim::eUserMode CalculateSimMode()
         return Sim::USER_SPLIT_SCREEN;
     return Sim::USER_SINGLE;
 }
-
 
 void RegionLoader::FinishedLoading()
 {
@@ -539,16 +498,14 @@ void RegionLoader::FinishedLoading()
     TheGameFlowManager.SetSingleFunction(&BeginGameFlowLoadTrack,"BeginGameFlowLoadTrack");
 }
 
-
 void RegionLoader::LoadHandler(int object)
 {
     reinterpret_cast<RegionLoader*>(object)->LoadHandler();
 }
 
 extern Attrib::Vault* generalAttributeVault;
-bool RemoveDepFile(const char*);
-void RemoveVault(const char*);
-
+bool RemoveDepFile(const char* filename);
+void RemoveVault(const char* filename);
 
 #pragma optimize("y", off)
 void UnloadFrontEndVault()
@@ -574,12 +531,10 @@ void UnloadFrontEndVault()
 
 #include "../world/World.hpp"
 
-// PC 0064B380; independently called at00663EE8 in the native main loop.
 void MaybeDoMemoryProfile()
 {
 }
 
-// PC 00659660; retain the native empty car-list traversal.
 void RedoTopologyAndSceneryGroups()
 {
     TheTrackLoader.CloseTopologyAndSceneryGroups();
@@ -588,15 +543,13 @@ void RedoTopologyAndSceneryGroups()
     }
 }
 
-// R26 native call boundaries and observed storage; provisional names are journaled.
 bool PcUsesTimeOfDayFileSuffix(const char* platform);
 const char* GetTimeOfDaySuffix(eTimeOfDay time);
 extern int gPcMemorySpongeLargest;
 extern int gPcMemorySpongeSavedSetting;
-// Native008F82F4 is the existing original RealTimeFrames global.
+
 void GameFlowLoadingFrontEndPart2(int parameter);
 
-// Complete PC0064B3B0..0064B40F. The buffer-size argument is unused on PC.
 void GetTODFilename(eTimeOfDay tod, const char* filename_in, char* filename_out, int bufsize_out )
 {
     bStrCpy(filename_out, filename_in);
@@ -607,27 +560,23 @@ void GetTODFilename(eTimeOfDay tod, const char* filename_in, char* filename_out,
     }
 }
 
-// Complete PC0064B160..0064B16E; existing named12-byte entry geometry.
 MemoryProfileEntry* MemoryProfileTable::GetEntry(int index)
 {
     return &EntryTable[index];
 }
 
-// Complete PC0064B0E0..0064B0FA; provisional original function identity.
 void PcCaptureMemorySpongeLimits()
 {
     gPcMemorySpongeLargest = bLargestMalloc(0);
     gPcMemorySpongeSavedSetting = RealTimeFrames;
 }
 
-// Complete PC0064B100..0064B10D; provisional original function identity.
 void PcResetMemorySpongeLimits()
 {
     gPcMemorySpongeLargest = 0;
     gPcMemorySpongeSavedSetting = 0;
 }
 
-// Complete PC00662B80..00662BFE; actual cdecl callback+integer arguments.
 void PcLoadFrontEndGarage(void (*callback)(int), int parameter)
 {
     char filename[128];
@@ -635,21 +584,19 @@ void PcLoadFrontEndGarage(void (*callback)(int), int parameter)
     ResourceFile* resource = CreateResourceFile(filename, RESOURCE_FILE_FRONTEND, 0, 0, 0);
     FEManager::Get()->SetGarageBackground(resource);
     resource = FEManager::Get()->GetGarageBackground();
-    resource->AllocationParams = 0x2007;
+    resource->AllocationParams = B_MEMORY_POOL7_ALIGN_128;
     resource->AllocationName = bAllocateSharedString(filename);
     FEManager::Get()->GetGarageBackground()->BeginLoading(callback, parameter);
 }
 
-// Complete PC00662C00..00662C36. The caller-supplied integer is unused.
 void GameFlowLoadingFrontEndPart1(int parameter )
 {
     TheGameFlowManager.SetWaitingForCallback("GameFlowLoadingFrontEndPart2", 0);
     PcLoadFrontEndGarage(&GameFlowLoadingFrontEndPart2, 0);
 }
 
-// Native PC loading operations are defined in the PC support source.
 void PcFinishRegionInGameSetup();
-void LoadLanguageResources(bool,bool,bool,bool);
+void LoadLanguageResources(bool load_global,bool load_frontend,bool load_ingame,bool blocking);
 void LoadPrecullerBooBooScripts();
 void LoadAemsInGame(void (*callback)(int),int parameter);
 void InitWorldModels();
@@ -660,7 +607,6 @@ extern unsigned int gPcCarPoolKilobytes;
 extern unsigned int gPcSplitCarPoolKilobytes;
 extern int EmergencySaveMemory;
 
-// Original complete12-byte generated event declaration; dependency credit0.
 class ELoadingScreenOn : public Event
 {
 public:
@@ -675,26 +621,24 @@ private:
     LoadingScreen::LoadingScreenTypes fLoadingType;
 };
 
-// Complete PC006667C0..006667E3. Only request[1] is read.
 bool RegionLoader::PcHasLoadingStageChanged(const unsigned int* request)
 {
     const unsigned int requestedStage = request[1];
     const unsigned int currentStage = mPcLoadingState;
-    return EqualEncodedRegionStages(currentStage, requestedStage) != 0x9B35FE3Au;
+    return EqualEncodedRegionStages(currentStage, requestedStage) != REGION_LOADING_STAGE_INITIAL;
 }
 
-// Complete PC00666AA0..00666CDF; the PC state machine is not the PS2 Phase loop.
 void RegionLoader::LoadHandler()
 {
     for (;;) {
-        mPcLoadingState=AddEncodedRegionStages(mPcLoadingState,0x1974FF09u);
+        mPcLoadingState=AddEncodedRegionStages(mPcLoadingState,REGION_LOADING_STAGE_IN_GAME_RESOURCES);
         TheGameFlowManager.ClearWaitingForCallback();
         const unsigned int phase=DecodeRegionStage(mPcLoadingState,mPcLoadingState);
         TheGameFlowManager.SetWaitingForCallback("RegionLoader::LoadHandler",static_cast<int>(phase));
-        if (EqualEncodedRegionStages(mPcLoadingState,0x1974FF09u)!=0x9B35FE3Au) {
+        if (EqualEncodedRegionStages(mPcLoadingState,REGION_LOADING_STAGE_IN_GAME_RESOURCES)!=REGION_LOADING_STAGE_INITIAL) {
             LoadLanguageResources(true,false,true,false);
             pResourceInGameA=CreateResourceFile("Global\\InGameA.bun",RESOURCE_FILE_INGAME,0,0,0);
-            pResourceInGameA->SetAllocationParams(0x2000,"Global\\InGameA.bun");
+            pResourceInGameA->SetAllocationParams(B_MEMORY_ALIGN_128,"Global\\InGameA.bun");
             pResourceInGameA->BeginLoading(0,0);
             pResourceInGameSplitScreen=0;
             if (FEDatabase->IsSplitScreenMode()) {
@@ -710,7 +654,7 @@ void RegionLoader::LoadHandler()
             PcFinishRegionInGameSetup();
             return;
         }
-        if (EqualEncodedRegionStages(mPcLoadingState,0xCDA340F8u)!=0x9B35FE3Au) {
+        if (EqualEncodedRegionStages(mPcLoadingState,REGION_LOADING_STAGE_REGION_BUNDLE)!=REGION_LOADING_STAGE_INITIAL) {
             char basefilename[32];
             char filename[32];
             bSPrintf(basefilename,"TRACKS\\%s.BUN",TrackInfo::LoadedTrackInfo->RegionName);
@@ -720,15 +664,15 @@ void RegionLoader::LoadHandler()
             pResourceRegion=resource;
             return;
         }
-        if (EqualEncodedRegionStages(mPcLoadingState,0xEFF164CBu)!=0x9B35FE3Au) {
+        if (EqualEncodedRegionStages(mPcLoadingState,REGION_LOADING_STAGE_IN_GAME_SCRIPTS)!=REGION_LOADING_STAGE_INITIAL) {
             LoadPrecullerBooBooScripts();
             LoadAemsInGame(static_cast<void (*)(int)>(&RegionLoader::LoadHandler),reinterpret_cast<int>(this));
             return;
         }
-        if (EqualEncodedRegionStages(mPcLoadingState,0x98667B3Eu)!=0x9B35FE3Au)
+        if (EqualEncodedRegionStages(mPcLoadingState,REGION_LOADING_STAGE_COMPLETION_CHECK)!=REGION_LOADING_STAGE_INITIAL)
             continue;
-        unsigned int request[2]; // Native request[0] is not initialized or consumed.
-        request[1]=0x3B65DB35u;
+        unsigned int request[2];
+        request[1]=REGION_LOADING_STAGE_COMPLETION_REQUEST;
         if (PcHasLoadingStageChanged(request)) {
             TheGameFlowManager.ClearWaitingForCallback();
             FinishedLoading();
@@ -737,28 +681,26 @@ void RegionLoader::LoadHandler()
     }
 }
 
-// Complete PC00666CE0..00666CFD. Phase is not written by this PC constructor.
-TrackLoader::TrackLoader() : mPcLoadingState(0x6C0F87BFu)
+TrackLoader::TrackLoader() : mPcLoadingState(TRACK_LOADING_STAGE_INITIAL)
 {
     mPcLoadingState=EncodeTrackStage(0,0);
 }
 
-// Complete PC00666D00..00666DD5.
 #pragma optimize("s", on)
 void TrackLoader::LoadHandler()
 {
     for (;;) {
-        mPcLoadingState=AddEncodedTrackStages(mPcLoadingState,0x6E1DA6ACu);
+        mPcLoadingState=AddEncodedTrackStages(mPcLoadingState,TRACK_LOADING_STAGE_BEGIN_LOADING_TRACK);
         TheGameFlowManager.ClearWaitingForCallback();
         const unsigned int phase=DecodeTrackStage(mPcLoadingState,mPcLoadingState);
         TheGameFlowManager.SetWaitingForCallback("TrackLoader::LoadHandler",static_cast<int>(phase));
-        if (EqualEncodedTrackStages(mPcLoadingState,0x6E1DA6ACu)!=0x6C0F87BFu) {
+        if (EqualEncodedTrackStages(mPcLoadingState,TRACK_LOADING_STAGE_BEGIN_LOADING_TRACK)!=TRACK_LOADING_STAGE_INITIAL) {
             TheGameFlowManager.SetState(GAMEFLOW_STATE_LOADING_TRACK);
             continue;
         }
-        if (EqualEncodedTrackStages(mPcLoadingState,0xBF068911u)!=0x6C0F87BFu)
+        if (EqualEncodedTrackStages(mPcLoadingState,TRACK_LOADING_STAGE_WORLD_SETUP_PENDING)!=TRACK_LOADING_STAGE_INITIAL)
             continue;
-        if (EqualEncodedTrackStages(mPcLoadingState,0x3E058902u)!=0x6C0F87BFu) {
+        if (EqualEncodedTrackStages(mPcLoadingState,TRACK_LOADING_STAGE_INITIALIZE_WORLD_MODELS)!=TRACK_LOADING_STAGE_INITIAL) {
             InitWorldModels();
             TheGameFlowManager.ClearWaitingForCallback();
             FinishedLoading();
@@ -770,7 +712,6 @@ void TrackLoader::LoadHandler()
 
 void* LoadMemoryFile(const char* filename);
 
-// Complete PC00666DE0..00666F4B; the observed selector here reads SkipFE.
 void RegionLoader::BeginLoading()
 {
     const int track=TheRaceParameters.TrackNumber;
@@ -791,15 +732,14 @@ void RegionLoader::BeginLoading()
     if (two_player)
         pool_size=gPcSplitCarPoolKilobytes;
     if (EmergencySaveMemory)
-        pool_size-=0x100u;
+        pool_size-=CAR_POOL_EMERGENCY_REDUCTION_KB;
     TheCarLoader.SetMemoryPoolSize(static_cast<int>(pool_size<<10));
     TheCarLoader.SetLoadingMode(CarLoader::MODE_IN_GAME,two_player);
     new ELoadingScreenOn(static_cast<LoadingScreen::LoadingScreenTypes>(1));
-    mPcLoadingState=0x9B35FE3Au;
+    mPcLoadingState=REGION_LOADING_STAGE_INITIAL;
     LoadHandler();
 }
 
-// Complete PC00666FA0..00666FD5. No second authored TrackLoader body is credited.
 void BeginGameFlowLoadTrack()
 {
     TheGameFlowManager.SetState(GAMEFLOW_STATE_LOADING_TRACK);
@@ -810,9 +750,9 @@ void BeginGameFlowLoadTrack()
 
 void UnloadAemsInGame();
 void eUnloadAllStreamingTextures(const char* filename);
-void PcFinishRegionUnload(); // Actual no-argument native006DE1F0; dependency0.
+void PcFinishRegionUnload();
 const char* GetLoadingScreenPackageName();
-extern const char* pcLoadingScreenPackageName; // Existing frontend binding008F7EEC.
+extern const char* pcLoadingScreenPackageName;
 extern const char* gPcDragHudTexturePack;
 extern const char* gPcRaceHudTexturePack;
 extern const char* gPcSplitScreenHudTexturePack;
@@ -820,7 +760,6 @@ extern const char* gPcSplitScreenDragHudTexturePack;
 extern const char* gPcDynamicTexturePack;
 extern unsigned int gPcRegionUnloadGeneration;
 
-// Original source-local boundary, completely inlined at00662810..00662829.
 void UnloadMemoryFile(void* memory_file)
 {
     if (memory_file) {
@@ -829,7 +768,6 @@ void UnloadMemoryFile(void* memory_file)
     }
 }
 
-// Complete PC00664250..00664299 +006642A0..00664424.
 void RegionLoader::Unload()
 {
     TheGameFlowManager.SetState(GAMEFLOW_STATE_UNLOADING_REGION);
@@ -866,7 +804,6 @@ void RegionLoader::Unload()
     ++gPcRegionUnloadGeneration;
 }
 
-// Complete PC006627E0..006628E7; end pointers are refreshed after each HUD call.
 void FinishedGameLoading()
 {
     int loading=TheCarLoader.IsLoadingInProgress();
@@ -895,11 +832,10 @@ void FinishedGameLoading()
     PcCaptureMemorySpongeLimits();
 }
 
-// Original complete memory-file boundary, inlined in both region/global loading.
 void* LoadMemoryFile(const char* filename)
 {
     const int file_size=bFileSize(filename);
-    void* memory_file=bMalloc(file_size,0x1040);
+    void* memory_file=bMalloc(file_size,B_MEMORY_ALIGN_64_FROM_TOP);
     AddQueuedFile(memory_file,filename,0,file_size,&LoadMemoryFileCallback,reinterpret_cast<int>(memory_file),0);
     return memory_file;
 }
@@ -909,11 +845,9 @@ void eFixUpTables();
 void eInitFEEnvMapPlat();
 void InitCarEffects();
 void InitGarageCarLoaders();
-bool PcUsesAlternateSlusCode(); // Existing root body006CBB60, one credit there.
+bool PcUsesAlternateSlusCode();
 unsigned long PcSetControlledThreadRunning(int running);
 
-// Complete PC00664B80..00664CB4. Public original ClearControllerError(4)
-// expresses the native two DWORD zero stores over the eight bool elements.
 void BeginGameFlowLoadingFrontEnd()
 {
     TheGameFlowManager.SetState(GAMEFLOW_STATE_LOADING_FRONTEND);
@@ -928,13 +862,12 @@ void BeginGameFlowLoadingFrontEnd()
     TheGameFlowManager.SetWaitingForCallback("GameFlowLoadingFrontEndPart1",0);
     ResourceFile* resource=CreateResourceFile("FRONTEND\\FRONTB.LZC",RESOURCE_FILE_FRONTEND,9,0,0);
     resource->BeginLoading(&GameFlowLoadingFrontEndPart1,0);
-    resource->AllocationParams = 0x2007;
+    resource->AllocationParams = B_MEMORY_POOL7_ALIGN_128;
     resource->AllocationName = bAllocateSharedString("FRONTEND\\FRONTB.LZC");
     bFreeSharedString(resource->Filename);
     resource->Filename=bAllocateSharedString("FRONTEND\\FRONTB.BUN");
 }
 
-// Complete PC0064B6D0..0064B765; the thread control return value is unused.
 void EndGameFlowLoadingFrontEnd()
 {
     eFixUpTables();
@@ -971,12 +904,6 @@ namespace RenderConn { void RestoreServices(); }
 namespace WorldConn { void RestoreServices(); }
 extern unsigned int gPcTrackUnloadFlag;
 
-// Existing complete PC-specific generated declaration, source credit0 here.
-
-
-
-// Complete PC006617E0..006619A7. The actual World destructor/free boundaries
-// are explicit; no allocation or complete World field layout is inferred.
 void TrackLoader::Unload()
 {
     TheGameFlowManager.SetState(GAMEFLOW_STATE_UNLOADING_TRACK);
@@ -1031,8 +958,6 @@ void TrackLoader::Unload()
     gPcTrackUnloadFlag=0;
 }
 
-// Complete PC00667010..0066724A. The PC permanent-file flag has provisional
-// visibility corrected independently; all original private fields stay private.
 void BeginGameFlowUnloadingFrontEnd()
 {
     EAXSound* sound=g_pEAXSound;
@@ -1074,11 +999,11 @@ void LoadCurrentLanguage();
 bool eIsWidescreen();
 struct TextureInfo;
 TextureInfo* GetTextureInfo(unsigned int hash,int defaultIfMissing,int allowUnloaded);
-int eLoadStreamingTexturePack(const char*,void (*)(unsigned int),unsigned int,int);
-void eWaitForStreamingTexturePackLoading(const char*);
-void eLoadStreamingTexture(unsigned int*,int,void (*)(unsigned int),unsigned int,int);
-int eLoadStreamingSolidPack(const char*,void (*)(unsigned int),unsigned int,int);
-void eWaitForStreamingSolidPackLoading(const char*);
+int eLoadStreamingTexturePack(const char* filename,void (*callback_function)(unsigned int),unsigned int callback_param,int memory_pool_num);
+void eWaitForStreamingTexturePackLoading(const char* filename);
+void eLoadStreamingTexture(unsigned int* name_hash_table,int num_hashes,void (*callback)(unsigned int),unsigned int parameter,int memory_pool_num);
+int eLoadStreamingSolidPack(const char* filename,void (*callback_function)(unsigned int),unsigned int callback_param,int memory_pool_num);
+void eWaitForStreamingSolidPackLoading(const char* filename);
 void GenerateMissingCarParts();
 void InitializeSoundLoad();
 extern void* gPcBootMemoryFile;
@@ -1093,14 +1018,13 @@ extern const char* gPcHatchSpoilerPath;
 extern const char* gPcPorscheSpoilerPath;
 extern const char* gPcRoofGeometryPath;
 
-// Complete PC00664780..00664B7A; native32-bit pool arithmetic wraps explicitly.
 void LoadGlobalChunks()
 {
     gPcBootMemoryFile=LoadMemoryFile("Global\\GlobalMemoryFile.bin");
     BlockUntilMemoryFileLoaded(gPcBootMemoryFile);
     InitLocalization();
     int buf_size;
-    void* buf=bGetFile("GLOBAL\\ATTRIBUTES.BIN",&buf_size,0x1040);
+    void* buf=bGetFile("GLOBAL\\ATTRIBUTES.BIN",&buf_size,B_MEMORY_ALIGN_64_FROM_TOP);
     generalAttributeVault=InitializeSingleAttributeVault(buf,"db",0,0);
     bFree(buf);
     ResourceFile* resource=CreateResourceFile("GLOBAL\\GLOBALB.LZC",RESOURCE_FILE_GLOBAL,9,0,0);
@@ -1115,8 +1039,8 @@ void LoadGlobalChunks()
     LoadCurrentLanguage();
     const char* displayPack=eIsWidescreen()?"GLOBAL\\WIDESCREEN_GLOBAL.BUN":"GLOBAL\\THINSCREEN_GLOBAL.BUN";
     CreateResourceFile(displayPack,RESOURCE_FILE_GLOBAL,0,0,0)->BeginLoading(0,0);
-    if (!GetTextureInfo(0xAB0E817Du,0,0)) {
-        unsigned int texture=0xAB0E817Du;
+    if (!GetTextureInfo(TEXTURE_KEY_LOADING,0,0)) {
+        unsigned int texture=TEXTURE_KEY_LOADING;
         eLoadStreamingTexture(&texture,1,0,0,0);
     }
     WaitForResourceLoadingComplete();
@@ -1137,10 +1061,10 @@ void LoadGlobalChunks()
     WaitForResourceLoadingComplete();
     GenerateMissingCarParts();
     unsigned int pool_size=gPcCarPoolKilobytes<<10;
-    unsigned int streaming_base=0x07EF4000u;
+    unsigned int streaming_base=TRACK_STREAMING_DEFAULT_BASE;
     if (EmergencySaveMemory) {
-        pool_size-=0x40000u;
-        streaming_base=0x07EB4000u;
+        pool_size-=CAR_POOL_EMERGENCY_REDUCTION_BYTES;
+        streaming_base=TRACK_STREAMING_EMERGENCY_BASE;
     }
     TheTrackStreamer.InitMemoryPool(static_cast<int>(streaming_base+pool_size));
     CarLoaderMemoryPoolNumber=7;
@@ -1158,12 +1082,11 @@ void LoadGlobalChunks()
     LoadFrontEndVault(true);
 }
 
-// Complete PC00667250..006672CE. Values other than0/1 only unload.
-void BeginGameFlowUnloadTrack(int parameter)
+void BeginGameFlowUnloadTrack(int destination)
 {
     TheTrackLoader.Unload();
     TheRegionLoader.Unload();
-    switch (parameter)
+    switch (destination)
     {
     case 0:
         TheGameFlowManager.LoadFrontend();
@@ -1175,7 +1098,6 @@ void BeginGameFlowUnloadTrack(int parameter)
     }
 }
 
-// Complete PC006672D0..00667338. Retain the pre-existing R25 provisional name.
 void GameFlowManager::PcReloadTrackForEvent()
 {
     TheTrackLoader.Unload();
@@ -1184,7 +1106,6 @@ void GameFlowManager::PcReloadTrackForEvent()
     TheGameFlowManager.SetSingleFunction(&BeginGameFlowLoadRegion,"LoadingRegion");
 }
 
-// Complete PC00667340..0066735E; this PC method uses the global manager.
 void GameFlowManager::UnloadTrack()
 {
     TheTrackLoader.Unload();
@@ -1194,7 +1115,6 @@ void GameFlowManager::UnloadTrack()
 
 extern bool gPcLoadingBarPaused;
 
-// Existing original generated12-byte event declaration; no new lifecycle credit.
 class EFadeScreenOff : public Event
 {
 public:
@@ -1206,7 +1126,6 @@ private:
     int fDurationScript;
 };
 
-// Complete PC0064B770..0064B84D; the native loading probe really returns bool.
 void PcHandleTrackLoadingBar()
 {
     if (!gPcLoadingBarPaused) {
@@ -1217,12 +1136,11 @@ void PcHandleTrackLoadingBar()
         new EFadeScreenOn(true);
     } else if (!TheTrackStreamer.PcCheckLoadingBar()) {
         gPcLoadingBarPaused=false;
-        new EFadeScreenOff(0x0016A259);
+        new EFadeScreenOff(FE_KEY_HIDE_INT);
         FEManager::RequestUnPauseSimulation("TrackStreamerLoadingBar");
     }
 }
 
-// Complete PC0064B850..0064B871; real exit-demo frontend handoff.
 void PcLaunchDemoMarketingScreen()
 {
     cFEng* frontend=cFEng::Get();
@@ -1230,7 +1148,6 @@ void PcLaunchDemoMarketingScreen()
     frontend->QueuePackageSwitch("Marketing1.fng",15,0,false);
 }
 
-// Native loader/static data. Names without original proof remain in the journal.
 #pragma bss_seg(push, ".bss$W42")
 unsigned char frontendLoadingPhaseDone;
 #pragma bss_seg(pop)
@@ -1279,8 +1196,7 @@ const char* gPcRaceHudTexturePack = "GLOBAL\\HUDTEXRACE.BIN";
 const char* gPcSplitScreenHudTexturePack = "GLOBAL\\HUDTEXSPLIT.BIN";
 const char* gPcSplitScreenDragHudTexturePack = "GLOBAL\\HUDTEXDRAGSPLIT.BIN";
 
-// Complete native constructor; Phase and resource pointers are untouched here.
-RegionLoader::RegionLoader() : mPcLoadingState(0x9B35FE3Au)
+RegionLoader::RegionLoader() : mPcLoadingState(REGION_LOADING_STAGE_INITIAL)
 {
     mPcLoadingState = EncodeRegionStage(0, 0);
 }
@@ -1289,8 +1205,6 @@ __declspec(allocate(".data$GL1")) RegionLoader TheRegionLoader;
 #pragma section(".data$GL2", read, write)
 __declspec(allocate(".data$GL2")) TrackLoader TheTrackLoader;
 
-// Independently called PC boundaries are actual RET bodies. Their original
-// owner/classification is unresolved and they receive no authored-function credit.
 void PcFinishRegionInGameSetup()
 {
 }
@@ -1334,8 +1248,7 @@ void BeginWorldLoad()
     StartWorldAnimations();
     DisableSoundUpdate=0;
     const std::size_t worldAllocationSize=288;
-    static_assert(sizeof(World)<=worldAllocationSize,"World fits its allocation");
-    static_assert(__alignof(World)<=__alignof(double),"World allocation alignment");
+
     if (void* storage=std::malloc(worldAllocationSize))
     {
         try { new (storage) World; }

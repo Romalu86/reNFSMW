@@ -1,10 +1,10 @@
+#include "../Identifiers/WorldFlags.hpp"
 #include "HeliRenderConn.h"
 #include "CarRenderInfo.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 #include "../camera/CameraMover.hpp"
 #include "../ecstasy/eMath.hpp"
 
-// PC00739420..007394D9; own PS2 Update01849538.
 void HeliRenderConn::Update(const RenderConn::Pkt_Heli_Service& data,float dT)
 {
     if(!CanUpdate()||!GetRenderInfo()) return;
@@ -19,7 +19,6 @@ void HeliRenderConn::Update(const RenderConn::Pkt_Heli_Service& data,float dT)
     VehicleRenderConn::Update(dT);
 }
 
-// PC007511E0..00751395; own PS2 OnRender01849EBC.
 #pragma inline_depth(0)
 void HeliRenderConn::OnRender(eView* view,int reflection)
 {
@@ -37,15 +36,15 @@ void HeliRenderConn::OnRender(eView* view,int reflection)
             mDistanceToView=static_cast<float>(mDistanceToView<distance ? mDistanceToView : distance);
         }
     }
-    CarRenderInfo* info=GetRenderInfo();
-    if(!info) return;
+    CarRenderInfo* carRenderInfo=GetRenderInfo();
+    if(!carRenderInfo) return;
     const EVIEWMODE mode=eGetCurrentViewMode();
     if(reflection && (view->ID!=4 || mode>=3)) return;
     __declspec(align(16)) bMatrix4 matrix;
     PcCopyMatrix4(&matrix,&mGeomMatrix);
     unsigned int flags=0;
     if(reflection) {
-        flags=0x401;
+        flags=HELICOPTER_REFLECTION_FLAGS;
         matrix.v2.x=-matrix.v2.x;
         matrix.v2.y=-matrix.v2.y;
         matrix.v2.z=-matrix.v2.z;
@@ -53,8 +52,8 @@ void HeliRenderConn::OnRender(eView* view,int reflection)
     bVector3 position;
     position.x=matrix.v3.x;position.y=matrix.v3.y;position.z=matrix.v3.z;
     matrix.v3.x=matrix.v3.y=matrix.v3.z=0.0f;
-    const CARPART_LOD lod=info->GetMinLodLevel();
-    if(info->Render(view,&position,&matrix,mMatrices,mMatrices,mMatrices,
+    const CARPART_LOD lod=carRenderInfo->GetMinLodLevel();
+    if(carRenderInfo->Render(view,&position,&matrix,mMatrices,mMatrices,mMatrices,
         flags,0,reflection,mShadowScale,lod,lod) && view->ID<=3)
         mLastVisibleFrame=eFrameCounter;
 }
@@ -74,7 +73,7 @@ HeliRenderConn::HeliRenderConn(const Sim::ConnectionData& data,CarType type,Rend
     : VehicleRenderConn(data,type),mLastRenderFrame(0),mLastVisibleFrame(0),
       mDistanceToView(0.0f),mShadowScale(1.0f)
 {
-    // PC has all64 scalar identity stores inline here; no unnamed call is expanded.
+
     for(int i=0;i<4;++i)
     {
         mMatrices[i].v0.x=1.0f;

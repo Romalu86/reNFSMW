@@ -24,11 +24,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F1410.
 class EBecomeAiCar : public Event
 {
 public:
-    // Original nested type record 0x011F1404.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -37,7 +36,6 @@ public:
     virtual const char* GetEventName() const;
 };
 
-// PC 0x00620A20; PS2 procedure 0x011F1440.
 #pragma optimize("w", on)
 EBecomeAiCar::EBecomeAiCar()
     : Event(16)
@@ -45,18 +43,15 @@ EBecomeAiCar::EBecomeAiCar()
 }
 #pragma optimize("", on)
 
-// PC 0x00620A30; PS2 procedure 0x011F1944.
 const char* EBecomeAiCar::GetEventName() const
 {
     return "EBecomeAiCar";
 }
 
-// PC 0x00620A40; PS2 procedure 0x011F1AD0.
-void EBecomeAiCar_ResolveEvent_Callback(void* data , const UGroup* context )
+void EBecomeAiCar_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062AD90; PS2 procedure 0x011F19BC.
 void EBecomeAiCar_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -65,7 +60,6 @@ void EBecomeAiCar_MakeEvent_Callback(const void* staticData )
         ::new (memory) EBecomeAiCar();
 }
 
-// PC 0x0062ADC0; PS2 procedure 0x011F1A34.
 int EBecomeAiCar_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)
@@ -78,7 +72,6 @@ int EBecomeAiCar_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// R26 complete event executor; native 00640120..0064024E.
 EBecomeAiCar::~EBecomeAiCar()
 {
     if (Sim::GetUserMode() == Sim::USER_SINGLE) {

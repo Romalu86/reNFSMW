@@ -1,7 +1,9 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 extern int IsSoundEnabled;
 extern int g_nArrayCosTable[513];
-// PC008EFA64, float32 41A00000; compared by004ECF56/CF/ED01B.
+
 float MIN_TORQUE_FOR_BLOWOFF = 20.0f;
 #include "../EAXSound.hpp"
 #include "../SND_GEN/TURBO.h"
@@ -12,21 +14,17 @@ float MIN_TORQUE_FOR_BLOWOFF = 20.0f;
 #include "../SFXCTL/SFXCTL_Shifting.hpp"
 #include "../carsfx/CARSFX_Turbo.hpp"
 
-// PC TypeInfo 0x8efa68; all four original fields traced.
-SndBase::TypeInfo CARSFX_Turbo::s_TypeInfo = {static_cast<int>(0x20040u), const_cast<char*>("CARSFX_Turbo"), &SndBase::s_TypeInfo, &CARSFX_Turbo::CreateObject};
-
+SndBase::TypeInfo CARSFX_Turbo::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_TURBO), const_cast<char*>("CARSFX_Turbo"), &SndBase::s_TypeInfo, &CARSFX_Turbo::CreateObject};
 
 SndBase::TypeInfo* CARSFX_Turbo::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_Turbo::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_Turbo::GetController(int index)
 {
@@ -39,17 +37,15 @@ int CARSFX_Turbo::GetController(int index)
     }
 }
 
-
-void CARSFX_Turbo::AttachController(SFXCTL* control)
+void CARSFX_Turbo::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftingCtl = static_cast<SFXCTL_Shifting*>(control); break;
-    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(control); break;
-    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 2: m_pShiftingCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(psfxctl); break;
+    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
-
 
 void CARSFX_Turbo::SetupSFX(CSTATE_Base* state)
 {
@@ -58,13 +54,12 @@ void CARSFX_Turbo::SetupSFX(CSTATE_Base* state)
     eTurboState = static_cast<eSFX_TURBO>(0);
 }
 
-
 void CARSFX_Turbo::InitSFX()
 {
     SndBase::InitSFX();
     m_MaxTurbo = 1.0f;
     m_fTurbo = 0.0f;
-    if (m_pTurboData->GetCollection() == 0xeec2271au) {
+    if (m_pTurboData->GetCollection() == ATTR_COLLECTION_DEFAULT_COLLECTION) {
         Disable();
         return;
     }
@@ -82,7 +77,6 @@ int gnMemLeakTurboBLOWOFFCountTest = 0;
 
 int gnMemLeakTurboSPOOLCountTest = 0;
 
-
 void CARSFX_Turbo::Destroy()
 {
     if (m_pTurboBlowoffControl) {
@@ -97,12 +91,10 @@ void CARSFX_Turbo::Destroy()
     }
 }
 
-
 CARSFX_Turbo::~CARSFX_Turbo()
 {
     Destroy();
 }
-
 
 CARSFX_Turbo::CARSFX_Turbo()
     : m_fDeltaTurbo(3)
@@ -118,8 +110,7 @@ CARSFX_Turbo::CARSFX_Turbo()
     m_pTurboData=0;
 }
 
-
-int CARSFX_Turbo::PlayBlowoff(int id , int volume , int psi , int azimuth , int rotation)
+int CARSFX_Turbo::PlayBlowoff(int id , int Vol , int psi , int azimuth , int rotation)
 {
     if (IsEnabled() && IsSoundEnabled==1 && !m_pTurboBlowoffControl) {
         BlowoffID=1;
@@ -136,13 +127,11 @@ int CARSFX_Turbo::PlayBlowoff(int id , int volume , int psi , int azimuth , int 
     return 0;
 }
 
-
 bool CARSFX_Turbo::IsBlowOffDone()
 {
     if (!m_pTurboBlowoffControl) return true;
     return m_pTurboBlowoffControl->GetRefCount()==1 || m_BlowoffRampDown.GetValue()==0.0f;
 }
-
 
 void CARSFX_Turbo::StopBlowOff()
 {
@@ -153,12 +142,10 @@ void CARSFX_Turbo::StopBlowOff()
     }
 }
 
-
 void CARSFX_Turbo::ResetSpool()
 {
     SpoolCharge=0.0f;
 }
-
 
 void CARSFX_Turbo::UpdateBlowOff(float t)
 {
@@ -170,18 +157,16 @@ void CARSFX_Turbo::UpdateBlowOff(float t)
     }
 }
 
-
-int CARSFX_Turbo::PlaySpl(int id, int volume, int psi, int azimuth , int rotation)
+int CARSFX_Turbo::PlaySpl(int id, int Vol, int psi, int azimuth , int rotation)
 {
     if (IsSoundEnabled==1) {
-        int nDMixOut=(volume*GetDMixLevelOutput(1))>>15;
+        int nDMixOut=(Vol*GetDMixLevelOutput(1))>>15;
         g_pEAXSound->SetCsisName("SND:Turbo Spool");
         m_pTurboSplControl=new Csis::FX_TURBO_01(id,nDMixOut,psi,GetDMixAzimuthOutput(0),rotation,static_cast<int>(m_pEAXCar->GetPhysRPM()));
         ++gnMemLeakTurboSPOOLCountTest;
     }
     return 0;
 }
-
 
 int CARSFX_Turbo::UpdateSpool(float t)
 {
@@ -220,7 +205,6 @@ int CARSFX_Turbo::UpdateSpool(float t)
     return 0;
 }
 
-
 void CARSFX_Turbo::UpdateParams(float t)
 {
     if (!IsEnabled()) return;
@@ -247,7 +231,6 @@ void CARSFX_Turbo::UpdateParams(float t)
 
 }
 
-
 void CARSFX_Turbo::ProcessUpdate()
 {
     if (m_pTurboBlowoffControl) {
@@ -272,7 +255,6 @@ void CARSFX_Turbo::ProcessUpdate()
     }
 }
 
-
 SndBase* CARSFX_Turbo::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -280,7 +262,6 @@ SndBase* CARSFX_Turbo::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_Turbo;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void CARSFX_Turbo::Detach()
 {
     Destroy();

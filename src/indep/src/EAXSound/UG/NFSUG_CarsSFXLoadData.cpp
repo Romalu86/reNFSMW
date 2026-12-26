@@ -11,13 +11,11 @@
 #include "../EAXSound.hpp"
 #include "../ug/SndDataParams.hpp"
 
-
 void CARSFX_Nitrous::SetupLoadData()
 {
     int index=(m_UGL==static_cast<eAemsUpgradeLevel>(2) || m_UGL==static_cast<eAemsUpgradeLevel>(3)) ? 1 : 0;
     LoadAsset(g_pEAXSound->GetAttributes().AEMS_NOSBanks(index),SNDPATH_NOS,SDT_AEMS_ASYNCSPUMEM,eBANK_SLOT_NONE,true);
 }
-
 
 void CARSFX_Shift::SetupLoadData()
 {
@@ -29,19 +27,16 @@ void CARSFX_Shift::SetupLoadData()
     }
 }
 
-
 void CARSFX_SparkChatter::SetupLoadData()
 {
     LoadAsset(m_pEAXCar->GetEngineAttributes().SweetBank(0),SNDPATH_ENGINE,SDT_AEMS_ASYNCSPUMEM,eBANK_SLOT_NONE,true);
 }
-
 
 void CARSFX_Turbo::SetupLoadData()
 {
     Attrib::Gen::turbosfx& turbo=EAXCar::g_TurboInfo ? *EAXCar::g_TurboInfo : m_pEAXCar->GetTurboInfo();
     LoadAsset(turbo.BankName(),SNDPATH_TURBO,SDT_AEMS_ASYNCSPUMEM,eBANK_SLOT_NONE,true);
 }
-
 
 void CARSFX_Skids::SetupLoadData()
 {
@@ -50,7 +45,6 @@ void CARSFX_Skids::SetupLoadData()
     else if (index>1) index=1;
     LoadAsset(g_pEAXSound->GetAttributes().AEMS_SkidBanks(index),SNDPATH_SKIDS,SDT_AEMS_ASYNCSPUMEM,eBANK_SLOT_NONE,true);
 }
-
 
 void CARSFX_AEMSEngine::SetupLoadData()
 {
@@ -63,7 +57,6 @@ void CARSFX_AEMSEngine::SetupLoadData()
     SPU_or_EE=1;
     LoadAsset(m_pEAXCar->GetEngineAttributes().BankName_mainRAM(),SNDPATH_ENGINE,SDT_AEMS_ASYNCSPUMEM,slot,true);
 }
-
 
 #pragma inline_depth(0)
 void CARSFX_SingleGinsuEng::SetupLoadData()
@@ -81,7 +74,6 @@ void CARSFX_SingleGinsuEng::SetupLoadData()
 }
 #pragma inline_depth()
 
-
 void CARSFX_DualGinsuEng::SetupLoadData()
 {
     SPU_or_EE=1;
@@ -89,7 +81,6 @@ void CARSFX_DualGinsuEng::SetupLoadData()
     LoadAsset(m_pEAXCar->GetEngineAttributes().Filename_GinsuAccel(),SNDPATH_ENGINE,SDT_GENERIC_DATA,eBANK_SLOT_NONE,true);
     LoadAsset(m_pEAXCar->GetEngineAttributes().Filename_GinsuDecel(),SNDPATH_ENGINE,SDT_GENERIC_DATA,eBANK_SLOT_NONE,true);
 }
-
 
 void SFX_Common::SetupLoadData()
 {

@@ -14,10 +14,10 @@ public:
     unsigned short GetType() const;
     unsigned short GetSize() const;
     AttributeId GetId() const { return mId; }
-    void SetName(const char*);
-    void SetType(unsigned short);
-    void SetSize(unsigned short);
-    void SetId(AttributeId);
+    void SetName(const char* name);
+    void SetType(unsigned short type);
+    void SetSize(unsigned short size);
+    void SetId(AttributeId attributeId);
 private:
     const char* mName;
     unsigned short mPad;
@@ -28,12 +28,12 @@ private:
 struct AttributeDictionary {
     AttributeDictionary();
     int GetNumUserAttributeMetaData() const;
-    const AttributeMetaData* GetUserAttributeMetaData(int) const;
-    const AttributeMetaData* GetAttributeMetaData(const char*) const;
-    const AttributeMetaData* GetAttributeMetaData(AttributeId) const;
-    bool GetAttributeId(const char*,AttributeId&) const;
-    static const AttributeMetaData* GetReservedAttributeMetaData(AttributeId);
-    static const AttributeMetaData* GetReservedAttributeMetaData(const char*);
+    const AttributeMetaData* GetUserAttributeMetaData(int attributeIndex) const;
+    const AttributeMetaData* GetAttributeMetaData(const char* name) const;
+    const AttributeMetaData* GetAttributeMetaData(AttributeId id) const;
+    bool GetAttributeId(const char* name,AttributeId& id) const;
+    static const AttributeMetaData* GetReservedAttributeMetaData(AttributeId id);
+    static const AttributeMetaData* GetReservedAttributeMetaData(const char* name);
     static AttributeMetaData mReservedAttributeMetaData[2];
     int mNumUserAttributes;
     AttributeMetaData mUserAttributes[1];

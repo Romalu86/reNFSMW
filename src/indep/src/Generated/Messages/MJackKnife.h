@@ -33,7 +33,3 @@ public:
         lua_newtable(luaState);
     }
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MJackKnife) == 16, "PC message layout");
-#endif

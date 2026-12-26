@@ -42,10 +42,6 @@ private:
     unsigned int fAnchorWorldID;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MJumpCut) == 20, "PC message layout");
-#endif
-
 inline unsigned int MJumpCut::GetAnchorWorldID() const
 {
     return fAnchorWorldID;

@@ -4,9 +4,4 @@
 
 char* GetLocalizedString(unsigned int hash);
 
-
-
-
 OnlineHUDSupport::~OnlineHUDSupport() {}
-
-

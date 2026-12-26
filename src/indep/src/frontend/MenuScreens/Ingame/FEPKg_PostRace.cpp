@@ -1,7 +1,8 @@
+#include "../../../Identifiers/Events.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "FEPkg_PostRace.hpp"
 #include "../../database/OnlineDB.hpp"
 #include <cstdarg>
-// Original DialogInterface declarations, identical to the existing feDialogBox/EAM contract.
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
 struct feDialogConfig; class feDialogScreen;
@@ -37,7 +38,6 @@ public:
 };
 #include "../../../interfaces/simables/IAI.h"
 #include "../../../../bware/inc/bware.hpp"
-
 #pragma optimize("y", off)
 #pragma inline_depth(0)
 RaceStat::RaceStat(FEString* title, FEString* data) : FEStatWidget(true)
@@ -61,24 +61,24 @@ void StatsPanel::Draw(unsigned int numPlayers)
 {
     if (numPlayers>1 && RacerName && bStrCmp(RacerName,"")!=0)
     {
-        if (!FEngIsScriptSet(ParentPkg,0x8A41F5B9u,0x5079C8F8u)) FEngSetScript(ParentPkg,0x8A41F5B9u,0x5079C8F8u,true);
-        FEngSetButtonTexture(FEngFindImage(ParentPkg,0x5BC),0x5BC);
-        FEngSetButtonTexture(FEngFindImage(ParentPkg,0x682),0x682);
-        FEPrintf(ParentPkg,0xEB43CCB0u,"%s",RacerName);
+        if (!FEngIsScriptSet(ParentPkg,FE_KEY_RESULTS_PARENT,FE_KEY_APPEAR)) FEngSetScript(ParentPkg,FE_KEY_RESULTS_PARENT,FE_KEY_APPEAR,true);
+        FEngSetButtonTexture(FEngFindImage(ParentPkg,FE_KEY_LEFT_SHOULDER_BUTTON_INT),FE_KEY_LEFT_SHOULDER_BUTTON_INT);
+        FEngSetButtonTexture(FEngFindImage(ParentPkg,FE_KEY_RIGHT_SHOULDER_BUTTON_INT),FE_KEY_RIGHT_SHOULDER_BUTTON_INT);
+        FEPrintf(ParentPkg,FE_KEY_PLAYER_TEXT,"%s",RacerName);
     }
-    else if (!FEngIsScriptSet(ParentPkg,0x8A41F5B9u,0x0016A259u)) FEngSetScript(ParentPkg,0x8A41F5B9u,0x0016A259u,true);
+    else if (!FEngIsScriptSet(ParentPkg,FE_KEY_RESULTS_PARENT,FE_KEY_HIDE)) FEngSetScript(ParentPkg,FE_KEY_RESULTS_PARENT,FE_KEY_HIDE,true);
     for (FEWidget* widgey=TheStats.GetHead();widgey!=TheStats.EndOfList();widgey=widgey->GetNext()) widgey->Draw();
 }
 
 void StatsPanel::AddStat(RaceStat* stat)
 {
-    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),0x001744B3u,true);
+    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),FE_KEY_INIT,true);
     TheStats.AddTail(stat); ++iWidgetToAdd;
 }
 
 void StatsPanel::AddInfoStat(unsigned int title, unsigned int info)
 {
-    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),0x001744B3u,true);
+    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),FE_KEY_INIT,true);
     InfoStat* stat=new ("InfoStat",0) InfoStat(GetCurrentString("COLUMN1_DATA"),GetCurrentString("COLUMN3_DATA"),title,info);
     TheStats.AddTail(stat);
     ++iWidgetToAdd;
@@ -86,7 +86,7 @@ void StatsPanel::AddInfoStat(unsigned int title, unsigned int info)
 
 void StatsPanel::AddGenericStat(float stat_data, unsigned int title_hash, unsigned int units_hash, const char* format)
 {
-    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),0x001744B3u,true);
+    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),FE_KEY_INIT,true);
     GenericStat* stat=new ("GenericStat",0) GenericStat(GetCurrentString("COLUMN1_DATA"),GetCurrentString("COLUMN3_DATA"),stat_data,title_hash,units_hash,format);
     TheStats.AddTail(stat);
     ++iWidgetToAdd;
@@ -94,7 +94,7 @@ void StatsPanel::AddGenericStat(float stat_data, unsigned int title_hash, unsign
 
 void StatsPanel::AddTimerStat(float seconds, unsigned int title_hash)
 {
-    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),0x001744B3u,true);
+    FEngSetScript(ParentPkg,FEngHashString("LINE%d_GROUP",iWidgetToAdd),FE_KEY_INIT,true);
     TimerStat* stat=new ("TimerStat",0) TimerStat(GetCurrentString("COLUMN1_DATA"),GetCurrentString("COLUMN3_DATA"),seconds,title_hash);
     TheStats.AddTail(stat);
     ++iWidgetToAdd;
@@ -130,17 +130,17 @@ eMenuSoundTriggers PostRaceResultsScreen::NotifySoundMessage(unsigned int msg,eM
 {
     switch (msg)
     {
-    case 0x4A805994u:
-    case 0x9AFA53A7u:
+    case FE_SOUND_COMMON_LEFT:
+    case FE_SOUND_COMMON_RIGHT:
         if (mNumberOfRacers <= 1 || mPostRaceScreenMode == POSTRACESCREENMODE_RESULTS)
             return static_cast<eMenuSoundTriggers>(-1);
         break;
-    case 0x7B6B89D7u:
+    case FE_SOUND_ACCEPT:
         break;
     default:
         return maybe;
     }
-    if (FEngIsScriptSet(GetPackageName(), 0x57EFB2FB, 0x0016A259))
+    if (FEngIsScriptSet(GetPackageName(), FE_KEY_RESULTS_PANEL, FE_KEY_HIDE_INT))
         return static_cast<eMenuSoundTriggers>(-1);
     return maybe;
 }
@@ -152,9 +152,9 @@ void PostRaceResultsScreen::SetupStat_TimeBehind()
     {
         GRacerInfo& winner=GRaceStatus::Get().GetRacerInfo(mIndexOfWinner);
         float currentTime=racer.GetRaceTime();
-        RacerStats[mIndexOfCurrentRacer].AddTimerStat(std::fabs(winner.GetRaceTime()-currentTime),0xAB44ED8B);
+        RacerStats[mIndexOfCurrentRacer].AddTimerStat(std::fabs(winner.GetRaceTime()-currentTime),FE_TEXT_TIME_BEHIND);
     }
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0xAB44ED8B,0x0FC1BF40);
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_TEXT_TIME_BEHIND,FE_TEXT_STAT_UNAVAILABLE_INT);
 }
 
 void PostRaceResultsScreen::SetupStat_LapVariance()
@@ -164,25 +164,25 @@ void PostRaceResultsScreen::SetupStat_LapVariance()
     {
         float best=GRaceStatus::Get().GetBestLapTime(mIndexOfCurrentRacer);
         float worst=GRaceStatus::Get().GetWorstLapTime(mIndexOfCurrentRacer);
-        RacerStats[mIndexOfCurrentRacer].AddTimerStat(worst-best,0x4121E8C4);
+        RacerStats[mIndexOfCurrentRacer].AddTimerStat(worst-best,FE_KEY_LAP_VARIANCE);
     }
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x4121E8C4,0x0FC1BF40);
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_KEY_LAP_VARIANCE,FE_TEXT_STAT_UNAVAILABLE_INT);
 }
 
 void PostRaceResultsScreen::SetupStat_TrafficCollisions()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
-    if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f) RacerStats[mIndexOfCurrentRacer].AddGenericStat(static_cast<float>(racer.GetTrafficCarsHit()),0x094BFDFC,0,"%$0.0f");
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x094BFDFC,0x0FC1BF40);
+    if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f) RacerStats[mIndexOfCurrentRacer].AddGenericStat(static_cast<float>(racer.GetTrafficCarsHit()),FE_KEY_TRAFFIC_COLLISIONS,0,"%$0.0f");
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_KEY_TRAFFIC_COLLISIONS,FE_TEXT_STAT_UNAVAILABLE_INT);
 }
 
 void PostRaceResultsScreen::SetupStat_AccumulatedSpeed()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
-    float speed=racer.GetPointTotal();unsigned int units=0x8569A25F;
-    if(FEDatabase->GetGameplaySettings()->SpeedoUnits==0) { speed*=0.2777799963951111f; speed*=2.236989974975586f;units=0x8569AB44; }
-    if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f) RacerStats[mIndexOfCurrentRacer].AddGenericStat(speed,0xD57E02AB,units,"%$0.0f");
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0xD57E02AB,0x0FC1BF40);
+    float speed=racer.GetPointTotal();unsigned int units=FE_KEY_HUD_KMH_NATIVE;
+    if(FEDatabase->GetGameplaySettings()->SpeedoUnits==0) { speed*=0.2777799963951111f; speed*=2.236989974975586f;units=FE_KEY_HUD_MPH_NATIVE; }
+    if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f) RacerStats[mIndexOfCurrentRacer].AddGenericStat(speed,FE_TEXT_ACCUMULATED_SPEED,units,"%$0.0f");
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_TEXT_ACCUMULATED_SPEED,FE_TEXT_STAT_UNAVAILABLE_INT);
 }
 
 void PostRaceResultsScreen::SetupStat_SpeedVariance()
@@ -192,11 +192,11 @@ void PostRaceResultsScreen::SetupStat_SpeedVariance()
     float worst=GRaceStatus::Get().GetWorstSpeedTrapSpeed(mIndexOfCurrentRacer);
     if(best>0.0f && worst>0.0f)
     {
-        float variance=worst-best;unsigned int units=0x8569A25F;
-        if(FEDatabase->GetGameplaySettings()->SpeedoUnits==0) { variance*=0.2777799963951111f; variance*=2.236989974975586f;units=0x8569AB44; }
-        RacerStats[mIndexOfCurrentRacer].AddGenericStat(variance,0x6EEABE8C,units,"%$0.0f");
+        float variance=worst-best;unsigned int units=FE_KEY_HUD_KMH_NATIVE;
+        if(FEDatabase->GetGameplaySettings()->SpeedoUnits==0) { variance*=0.2777799963951111f; variance*=2.236989974975586f;units=FE_KEY_HUD_MPH_NATIVE; }
+        RacerStats[mIndexOfCurrentRacer].AddGenericStat(variance,FE_TEXT_SPEED_VARIANCE,units,"%$0.0f");
     }
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x6EEABE8C,0x0FC1BF40);
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_TEXT_SPEED_VARIANCE,FE_TEXT_STAT_UNAVAILABLE_INT);
 }
 
 void PostRaceResultsScreen::SetupStat_SpeedBehind()
@@ -206,24 +206,24 @@ void PostRaceResultsScreen::SetupStat_SpeedBehind()
     if(mIndexOfWinner>=0)
     {
         GRacerInfo& winner=GRaceStatus::Get().GetRacerInfo(mIndexOfWinner);
-        float difference=std::fabs(winner.GetPointTotal()-racer.GetPointTotal());unsigned int units=0x8569A25F;
-        if(FEDatabase->GetGameplaySettings()->SpeedoUnits==0) { difference=difference*0.2777799963951111f*static_cast<const volatile float&>(static_cast<const volatile float&>(milesPerHourPerMeterPerSecond));units=0x8569AB44; }
-        RacerStats[mIndexOfCurrentRacer].AddGenericStat(difference,0x2E54B7ED,units,"%$0.0f");
+        float difference=std::fabs(winner.GetPointTotal()-racer.GetPointTotal());unsigned int units=FE_KEY_HUD_KMH_NATIVE;
+        if(FEDatabase->GetGameplaySettings()->SpeedoUnits==0) { difference=difference*0.2777799963951111f*static_cast<const volatile float&>(static_cast<const volatile float&>(milesPerHourPerMeterPerSecond));units=FE_KEY_HUD_MPH_NATIVE; }
+        RacerStats[mIndexOfCurrentRacer].AddGenericStat(difference,FE_TEXT_SPEED_BEHIND,units,"%$0.0f");
     }
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x2E54B7ED,0x0FC1BF40);
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_TEXT_SPEED_BEHIND,FE_TEXT_STAT_UNAVAILABLE_INT);
 }
 
-void PostRaceResultsScreen::SetupRacerStats(int index,GRacerInfo* racer)
+void PostRaceResultsScreen::SetupRacerStats(int index,GRacerInfo* racer_info)
 {
-    FEngSetLanguageHash(GetPackageName(),0x2D691760,0x4E706980);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE_INT,FE_TEXT_STATISTICS_UPPER);
     switch(static_cast<int>(mRaceType))
     {
-    case 0:case 2:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,0x1135F776);break;
-    case 1:case 3:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,0x7B8F45DF);break;
-    case 4:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,0xAC23368C);break;
-    case 5:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,0xAEF51E9D);break;
+    case 0:case 2:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,FE_TEXT_STAGES);break;
+    case 1:case 3:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,FE_TEXT_LAPS);break;
+    case 4:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,FE_TEXT_TOLLBOOTHS);break;
+    case 5:FEngSetLanguageHash(GetPackageName(),raceButtonHash_,FE_TEXT_SPEEDTRAPS);break;
     }
-    RacerStats[index].SetRacerName(racer->GetName());
+    RacerStats[index].SetRacerName(racer_info->GetName());
     switch(static_cast<int>(mRaceType))
     {
     case 0:
@@ -252,21 +252,21 @@ PostRaceResultsScreen::PostRaceResultsScreen(ScreenConstructorData* sd) : MenuSc
     mNumberOfRacers=GRaceStatus::Get().GetRacerCount();mIndexOfWinner=-1;mIndexOfCurrentRacer=-1;
     mNumberOfLaps=GRaceStatus::Get().GetRaceParameters()->GetNumLaps();mNumberOfStats=0;
     mRaceType=GRaceStatus::Get().GetRaceType();mPostRaceScreenMode=POSTRACESCREENMODE_RESULTS;
-    mPlayerRacerInfo=0;mMaxSlotsLeftSide=11;m_raceResultsUploaded=false;raceButtonHash_=0x6F2315C4;
+    mPlayerRacerInfo=0;mMaxSlotsLeftSide=11;m_raceResultsUploaded=false;raceButtonHash_=FE_KEY_RESULTS_RACE_BUTTON;
     bEnableEAMessenger=false;
     if(static_cast<int>(mRaceType)==4) mPostRaceScreenMode=POSTRACESCREENMODE_LAPSTATS;
     for(int i=0;i<mNumberOfRacers;++i)
     {
-        GRacerInfo* info=&GRaceStatus::Get().GetRacerInfo(i);
-        if(info->GetSimable() && mIndexOfCurrentRacer==-1 && info->GetSimable()->IsPlayer()) { mPlayerRacerInfo=info;mIndexOfCurrentRacer=i;break; }
+        GRacerInfo* racerInfo=&GRaceStatus::Get().GetRacerInfo(i);
+        if(racerInfo->GetSimable() && mIndexOfCurrentRacer==-1 && racerInfo->GetSimable()->IsPlayer()) { mPlayerRacerInfo=racerInfo;mIndexOfCurrentRacer=i;break; }
     }
     for(int i=0;i<16;++i) RacerStats[i].SetParentPkg(GetPackageName());
     RaceResults.SetParentPkg(GetPackageName());Setup();
     if(FEDatabase->GetGameMode()&(8|64))
     {
-        cFEng::Get()->QueuePackageMessage(0x5E5B26A1,GetPackageName(),0);
-        FEngSetScript(GetPackageName(),0x7D913050,0x001CA7C0,false);
-        FEngSetScript(GetPackageName(),0x77CE0364,0x03826A28,false);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_ONLINE_LAYOUT,GetPackageName(),0);
+        FEngSetScript(GetPackageName(),FE_KEY_RESULTS_CONTROLS_INT,FE_KEY_SHOW_INT,false);
+        FEngSetScript(GetPackageName(),FE_KEY_ONLINE_TIMER,FE_KEY_PULSE_INT,false);
     }
 }
 
@@ -279,13 +279,13 @@ void PostRaceResultsScreen::Setup()
     }
     for(int i=1;i<=mMaxSlotsLeftSide;++i)
     {
-        FEngSetScript(GetPackageName(),FEngHashString("LINE%d_GROUP",i),0x0016A259,true);
+        FEngSetScript(GetPackageName(),FEngHashString("LINE%d_GROUP",i),FE_KEY_HIDE_INT,true);
         if(mPostRaceScreenMode==POSTRACESCREENMODE_STATS || (mPostRaceScreenMode==POSTRACESCREENMODE_LAPSTATS && static_cast<int>(mRaceType)==4)) FEngSetInvisible(FEngFindObject(GetPackageName(),FEngHashString("COLUMN2_DATA%d",i)));
         else FEngSetVisible(FEngFindObject(GetPackageName(),FEngHashString("COLUMN2_DATA%d",i)));
     }
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x586AB4A6));
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x44AC8987));
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x30EE5E68));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS_INT));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS_INT));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS_INT));
     switch(mPostRaceScreenMode)
     {
     case POSTRACESCREENMODE_RESULTS:RaceResults.Reset();SetupResults();RaceResults.Draw(mNumberOfRacers);break;
@@ -293,10 +293,10 @@ void PostRaceResultsScreen::Setup()
     case POSTRACESCREENMODE_LAPSTATS:RacerStats[mIndexOfCurrentRacer].Reset();SetupLapStats(mIndexOfCurrentRacer,&GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer));RacerStats[mIndexOfCurrentRacer].Draw(mNumberOfRacers);break;
     default:break;
     }
-    if(!(FEDatabase->GetGameMode()&(8|64)) && !FEngIsScriptSet(GetPackageName(),0x445A862B,0x5079C8F8)) FEngSetScript(GetPackageName(),0x445A862B,0x5079C8F8,true);
+    if(!(FEDatabase->GetGameMode()&(8|64)) && !FEngIsScriptSet(GetPackageName(),FE_KEY_RESULTS_ONLINE,FE_KEY_APPEAR_INT)) FEngSetScript(GetPackageName(),FE_KEY_RESULTS_ONLINE,FE_KEY_APPEAR_INT,true);
 }
 
-void PostRaceResultsScreen::ResultUpdateCB(const LobbyGamesN::_GameResultUpdateT* result ,void* context)
+void PostRaceResultsScreen::ResultUpdateCB(const LobbyGamesN::_GameResultUpdateT* results ,void* context)
 {
     static_cast<PostRaceResultsScreen*>(context)->Setup();
 }
@@ -304,7 +304,7 @@ void PostRaceResultsScreen::ResultUpdateCB(const LobbyGamesN::_GameResultUpdateT
 #include "../../../Gameplay/GManager.h"
 #include "../../../Main/Event.h"
 #include "../../../Generated/Messages/MEnterSafeHouse.h"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 #include "../../../Generated/Events/EShowResults.hpp"
 
 PursuitData PostRacePursuitScreen::mPursuitData;
@@ -312,7 +312,7 @@ PursuitData PostRacePursuitScreen::mPursuitData;
 PostRaceMilestonesScreen::PostRaceMilestonesScreen(ScreenConstructorData* sd) : MenuScreen(sd)
 {
     mBountyEarned=0.0f;mCopDestructionBountyShown=false;mCurrMilestoneScriptHash=0;mCurrMilestoneIndex=-1;
-    mpDataBigIcon=FEngFindImage(GetPackageName(),0x14564FB9);
+    mpDataBigIcon=FEngFindImage(GetPackageName(),FE_KEY_BIG_RESULTS_ICON);
 }
 
 PostRaceMilestonesScreen::~PostRaceMilestonesScreen()
@@ -322,59 +322,59 @@ PostRaceMilestonesScreen::~PostRaceMilestonesScreen()
 
 void PostRaceMilestonesScreen::StartMilestoneDoneAnimations()
 {
-    FEngSetScript(mpDataBigIcon,0x0016A259,true);
-    FEngSetScript(GetPackageName(),0xE526D0D2,0x033113AC,true);
-    FEngSetScript(GetPackageName(),0xE1045A4F,0x033113AC,true);
-    FEngSetScript(GetPackageName(),0x962B9C62,FEHashUpper("POS2"),true);
-    FEngSetScript(GetPackageName(),0xEC85C7E4,FEHashUpper("POS2"),true);
+    FEngSetScript(mpDataBigIcon,FE_KEY_HIDE_INT,true);
+    FEngSetScript(GetPackageName(),FE_KEY_RESULTS_TRANSITION,FE_KEY_LEAVE_INT,true);
+    FEngSetScript(GetPackageName(),FE_KEY_RESULTS_ALTERNATE_TRANSITION,FE_KEY_LEAVE_INT,true);
+    FEngSetScript(GetPackageName(),FE_KEY_RESULTS_POSITION,FEHashUpper("POS2"),true);
+    FEngSetScript(GetPackageName(),FE_KEY_RESULTS_SECONDARY_POSITION,FEHashUpper("POS2"),true);
 }
 
 bool PostRaceMilestonesScreen::SetMilestoneAnimationScriptHash(bool isMilestone,int type)
 {
     switch(type)
     {
-    case static_cast<int>(0xA61CAC24u):mCurrMilestoneScriptHash=FEHashUpper("POS2");break;
-    case static_cast<int>(0x850A64BCu):mCurrMilestoneScriptHash=FEHashUpper("POS6");break;
-    case static_cast<int>(0xCDF36FC2u):mCurrMilestoneScriptHash=FEHashUpper("POS5");break;
-    case static_cast<int>(0xEB45F99Du):mCurrMilestoneScriptHash=FEHashUpper("POS4");break;
-    case static_cast<int>(0xFD989A3Au):mCurrMilestoneScriptHash=FEHashUpper("POS3");break;
-    case 0x2377E50D:mCurrMilestoneScriptHash=FEHashUpper("POS1");break;
-    case 0x033FA23A:mCurrMilestoneScriptHash=FEHashUpper(isMilestone?"POS7":"POS0");break;
-    case 0x4FC942CA:mCurrMilestoneScriptHash=FEHashUpper("POS00");break;
-    case 0x5392E4FD:mCurrMilestoneScriptHash=FEHashUpper("POS8");break;
+    case static_cast<int>(FE_MILESTONE_POSITION_TWO):mCurrMilestoneScriptHash=FEHashUpper("POS2");break;
+    case static_cast<int>(FE_MILESTONE_POSITION_SIX):mCurrMilestoneScriptHash=FEHashUpper("POS6");break;
+    case static_cast<int>(FE_MILESTONE_POSITION_FIVE):mCurrMilestoneScriptHash=FEHashUpper("POS5");break;
+    case static_cast<int>(FE_MILESTONE_POSITION_FOUR):mCurrMilestoneScriptHash=FEHashUpper("POS4");break;
+    case static_cast<int>(FE_MILESTONE_POSITION_THREE):mCurrMilestoneScriptHash=FEHashUpper("POS3");break;
+    case FE_MILESTONE_POSITION_ONE_INT:mCurrMilestoneScriptHash=FEHashUpper("POS1");break;
+    case FE_MILESTONE_PURSUIT_TIME_INT:mCurrMilestoneScriptHash=FEHashUpper(isMilestone?"POS7":"POS0");break;
+    case FE_MILESTONE_COP_TAKEDOWN:mCurrMilestoneScriptHash=FEHashUpper("POS00");break;
+    case FE_MILESTONE_EVADE_TIME_INT:mCurrMilestoneScriptHash=FEHashUpper("POS8");break;
     default:mCurrMilestoneScriptHash=0;break;
     }
     return mCurrMilestoneScriptHash!=0;
 }
 
-void PostRaceMilestonesScreen::StartAnimations(bool isMilestone,int type,float bounty,const char* description)
+void PostRaceMilestonesScreen::StartAnimations(bool isMilestone,int typeKey,float bountyEarned,const char* descriptionStr)
 {
-    mBountyEarned+=bounty;
-    SetMilestoneAnimationScriptHash(isMilestone,type);
-    FEngSetTextureHash(mpDataBigIcon,FEDatabase->GetMilestoneIconHash(type,isMilestone));
-    FEPrintf(GetPackageName(),0xE526D0D2,"%s",description);
-    if(bounty>0.0f) FEngSetVisible(FEngFindObject(GetPackageName(),0xE1045A4F));
-    else FEngSetInvisible(FEngFindObject(GetPackageName(),0xE1045A4F));
-    FEPrintf(GetPackageName(),0xE1045A4F,"%s: %$0.0f",GetLocalizedString(0x29B1B96A),bounty);
-    FEPrintf(GetPackageName(),0x324F7792,"%s: %$0.0f",GetLocalizedString(0x5CCF949A),mBountyEarned);
-    FEngSetScript(mpDataBigIcon,0x5079C8F8,true);
+    mBountyEarned+=bountyEarned;
+    SetMilestoneAnimationScriptHash(isMilestone,typeKey);
+    FEngSetTextureHash(mpDataBigIcon,FEDatabase->GetMilestoneIconHash(typeKey,isMilestone));
+    FEPrintf(GetPackageName(),FE_KEY_RESULTS_TRANSITION,"%s",descriptionStr);
+    if(bountyEarned>0.0f) FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_ALTERNATE_TRANSITION));
+    else FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_ALTERNATE_TRANSITION));
+    FEPrintf(GetPackageName(),FE_KEY_RESULTS_ALTERNATE_TRANSITION,"%s: %$0.0f",GetLocalizedString(FE_TEXT_BOUNTY),bountyEarned);
+    FEPrintf(GetPackageName(),FE_KEY_RESULTS_EARNINGS,"%s: %$0.0f",GetLocalizedString(FE_TEXT_TOTAL_BOUNTY),mBountyEarned);
+    FEngSetScript(mpDataBigIcon,FE_KEY_APPEAR_INT,true);
 }
 
 bool PostRaceMilestonesScreen::StartBountyAnimations(bool copDestruction)
 {
-    char description[64];float bounty;int type;
+    char description[64];float bountyEarned;int type;
     if(!copDestruction)
     {
-        bounty=static_cast<float>(PostRacePursuitScreen::GetPursuitData().mRepAchievedNormal);type=0x033FA23A;
-        bSNPrintf(description,64,"%s",GetLocalizedString(0x4D64888D));
+        bountyEarned=static_cast<float>(PostRacePursuitScreen::GetPursuitData().mRepAchievedNormal);type=FE_MILESTONE_PURSUIT_TIME_INT;
+        bSNPrintf(description,64,"%s",GetLocalizedString(FE_TEXT_PURSUIT_DURATION));
     }
     else
     {
-        bounty=static_cast<float>(PostRacePursuitScreen::GetPursuitData().mRepAchievedCopDestruction);type=0x4FC942CA;
-        const char* text=GetLocalizedString(0x23F6E732);
+        bountyEarned=static_cast<float>(PostRacePursuitScreen::GetPursuitData().mRepAchievedCopDestruction);type=FE_MILESTONE_COP_TAKEDOWN;
+        const char* text=GetLocalizedString(FE_TEXT_IMMOBILIZED_POLICE_VEHICLES);
         bSNPrintf(description,64,"%s: %$d",text,PostRacePursuitScreen::GetPursuitData().mNumCopsDestroyed);
     }
-    StartAnimations(false,type,bounty,description);return true;
+    StartAnimations(false,type,bountyEarned,description);return true;
 }
 
 bool PostRaceMilestonesScreen::StartMilestoneAnimations()
@@ -383,12 +383,12 @@ bool PostRaceMilestonesScreen::StartMilestoneAnimations()
     const GMilestone* milestone=PostRacePursuitScreen::GetPursuitData().GetMilestone(mCurrMilestoneIndex);
     if(milestone)
     {
-        char value[32],description[64];
+        char milestoneValueText[32],description[64];
         float goal=milestone->GetRequiredValue();unsigned int type=milestone->GetTypeKey();
-        FEDatabase->SetMilestoneDescriptionString(value,type,milestone->GetCurrentValue(),goal,false);
+        FEDatabase->SetMilestoneDescriptionString(milestoneValueText,type,milestone->GetCurrentValue(),goal,false);
         unsigned int textHash=FEngHashString("BLACKLIST_PURSUIT_MILESTONES_%02d_SHORT",milestone->GetLocalizationTag());
         const char* text=GetLocalizedString(textHash);
-        bSNPrintf(description,64,"%s: %s",text,value);
+        bSNPrintf(description,64,"%s: %s",text,milestoneValueText);
         type=milestone->GetTypeKey();float bounty=milestone->GetBounty();
         StartAnimations(true,type,bounty,description);return true;
     }
@@ -403,12 +403,12 @@ bool PostRaceMilestonesScreen::StartChallengeAnimations()
         GRaceParameters* race=GRaceStatus::Get().GetRaceParameters();
         if(race && race->GetIsPursuitRace() && !FEDatabase->IsFinalEpicChase())
         {
-            char value[32],description[64];GManager* manager=&GManager::Get();
-            float best=manager->GetBestValue(race->GetChallengeType());
-            float goal=race->GetChallengeGoal();
-            FEDatabase->SetMilestoneDescriptionString(value,race->GetChallengeType(),best,goal,false);
+            char milestoneValueText[32],description[64];GManager* manager=&GManager::Get();
+            float currVal=manager->GetBestValue(race->GetChallengeType());
+            float goalVal=race->GetChallengeGoal();
+            FEDatabase->SetMilestoneDescriptionString(milestoneValueText,race->GetChallengeType(),currVal,goalVal,false);
             unsigned int textHash=FEDatabase->GetChallengeHeaderHash(race->GetLocalizationTag());
-            bSNPrintf(description,64,"%s: %s",GetTranslatedString(textHash),value);
+            bSNPrintf(description,64,"%s: %s",GetTranslatedString(textHash),milestoneValueText);
             float bounty=static_cast<float>(race->GetReputation());unsigned int type=race->GetChallengeType();
             StartAnimations(true,type,bounty,description);return true;
         }
@@ -420,8 +420,8 @@ void PostRaceMilestonesScreen::NotificationMessage(unsigned int msg,FEObject* ob
 {
     switch(msg)
     {
-    case 0x35F8620B:StartBountyAnimations(false);return;
-    case 0x0D3C3DE7:
+    case FE_KEY_INIT_COMPLETE_INT:StartBountyAnimations(false);return;
+    case FE_MSG_START_COP_BOUNTY_ANIMATION:
         if(!mCopDestructionBountyShown)
         {
             mCopDestructionBountyShown=true;
@@ -433,17 +433,17 @@ void PostRaceMilestonesScreen::NotificationMessage(unsigned int msg,FEObject* ob
             if(race && race->GetIsPursuitRace() && !FEDatabase->IsFinalEpicChase()) { StartChallengeAnimations();return; }
         }
         StartMilestoneAnimations();return;
-    case 0x406415E3:cFEng::Get()->QueuePackagePop(1);new EShowResults(FERESULTTYPE_PURSUIT,false);return;
-    case 0xC98356BA:
-        if(FEngIsScriptSet(mpDataBigIcon,0x5079C8F8) && !FEngIsScriptRunning(mpDataBigIcon,0x5079C8F8)) FEngSetScript(mpDataBigIcon,mCurrMilestoneScriptHash,true);
+    case FE_MSG_PAD_ACCEPT_INT:cFEng::Get()->QueuePackagePop(1);new EShowResults(FERESULTTYPE_PURSUIT,false);return;
+    case FE_KEY_INPUT_NOTIFICATION_NATIVE:
+        if(FEngIsScriptSet(mpDataBigIcon,FE_KEY_APPEAR_INT) && !FEngIsScriptRunning(mpDataBigIcon,FE_KEY_APPEAR_INT)) FEngSetScript(mpDataBigIcon,mCurrMilestoneScriptHash,true);
         return;
     default:return;
     }
 }
 
-PursuitResultsDatum::PursuitResultsDatum(PursuitResultsDatumType type,unsigned int name,float number,float goal,int checked) : ArrayDatum(0,0)
+PursuitResultsDatum::PursuitResultsDatum(PursuitResultsDatumType type,unsigned int itemName,float itemNumber,float itemGoal,int itemChecked) : ArrayDatum(0,0)
 {
-    mType=type;mName=name;mNumber=number>=0.0f?number:0.0f;mGoal=goal;mChecked=checked;
+    mType=type;mName=itemName;mNumber=itemNumber>=0.0f?itemNumber:0.0f;mGoal=itemGoal;mChecked=itemChecked;
 }
 
 void PursuitResultsDatum::NotificationMessage(unsigned int msg ,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
@@ -456,11 +456,11 @@ PostRacePursuitScreen::~PostRacePursuitScreen()
     if(mPursuitData.mExitToSafehouse)
     {
         mPursuitData.mExitToSafehouse=0;
-        MEnterSafeHouse(0).Post(UCrc32(0x20D60DBFu));
+        MEnterSafeHouse(0).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     }
 }
 
-// PC 0056A440; preserve repeated virtual calls and unchanged values on absent input.
+
 void PursuitData::PopulateData(IPursuit* ipursuit, IPerpetrator* iperpetrator, int exitToSafehouse)
 {
     mPursuitIsActive = ipursuit != 0 && !ipursuit->IsPursuitBailed();
@@ -488,74 +488,74 @@ void PostRaceResultsScreen::SetupStat_NosUsed()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
     float nos=racer.GetPoundsNOSUsed();
-    unsigned int mass_units=0xC173E1BBu;
+    unsigned int mass_units=FE_TEXT_LBS;
     if(FEDatabase->GetGameplaySettings()->SpeedoUnits==1)
     {
-        mass_units=0xC173DE1Fu;
+        mass_units=FE_TEXT_KGS;
         nos=nos*0.45359000563621520996f;
     }
     if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f && racer.HasPostRaceStatsPC())
-        RacerStats[mIndexOfCurrentRacer].AddGenericStat(nos,0x114E759Fu,mass_units,"%$0.0f");
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x114E759Fu,0x0FC1BF40u);
+        RacerStats[mIndexOfCurrentRacer].AddGenericStat(nos,FE_TEXT_N2_O_USED,mass_units,"%$0.0f");
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_TEXT_N2_O_USED,FE_TEXT_STAT_UNAVAILABLE);
 }
 
 void PostRaceResultsScreen::SetupStat_TopSpeed()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
-    unsigned int speedUnits=0x8569AB44u;
+    unsigned int speedUnits=FE_KEY_HUD_MPH;
     float speed=racer.GetTopSpeed()*2.2369899749755859375f;
     if(FEDatabase->GetGameplaySettings()->SpeedoUnits==1)
     {
-        speedUnits=0x8569A25Fu;
+        speedUnits=FE_KEY_HUD_KMH;
         speed=speed*1.6093100309371948242f;
     }
     if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f && racer.HasPostRaceStatsPC())
-        RacerStats[mIndexOfCurrentRacer].AddGenericStat(speed,0x0EF34382u,speedUnits,"%$0.0f");
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x0EF34382u,0x0FC1BF40u);
+        RacerStats[mIndexOfCurrentRacer].AddGenericStat(speed,FE_KEY_TOP_SPEED,speedUnits,"%$0.0f");
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_KEY_TOP_SPEED,FE_TEXT_STAT_UNAVAILABLE);
 }
 
 void PostRaceResultsScreen::SetupStat_AverageSpeed()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
-    unsigned int speedUnits=0x8569AB44u;
+    unsigned int speedUnits=FE_KEY_HUD_MPH;
     float speed=racer.CalcAverageSpeed();
     speed *= 2.2369899749755859375f;
     if(FEDatabase->GetGameplaySettings()->SpeedoUnits==1)
     {
-        speedUnits=0x8569A25Fu;
+        speedUnits=FE_KEY_HUD_KMH;
         speed=speed*1.6093100309371948242f;
     }
     if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f && racer.HasPostRaceStatsPC())
-        RacerStats[mIndexOfCurrentRacer].AddGenericStat(speed,0x57F4140Au,speedUnits,"%$0.0f");
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x57F4140Au,0x0FC1BF40u);
+        RacerStats[mIndexOfCurrentRacer].AddGenericStat(speed,FE_KEY_AVERAGE_SPEED,speedUnits,"%$0.0f");
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_KEY_AVERAGE_SPEED,FE_TEXT_STAT_UNAVAILABLE);
 }
 
 void PostRaceResultsScreen::SetupStat_ZeroToSixty()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
-    unsigned int speedUnits=0xCCBC22B3u;
-    if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) speedUnits=0xB8CF16FCu;
+    unsigned int speedUnits=FE_TEXT_LABEL060_MPH;
+    if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) speedUnits=FE_TEXT_LABEL0100_KM_H;
     if(racer.GetZeroToSixtyTime()>0.0f && racer.HasPostRaceStatsPC())
         RacerStats[mIndexOfCurrentRacer].AddTimerStat(racer.GetZeroToSixtyTime(),speedUnits);
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(speedUnits,0x0FC1BF40u);
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(speedUnits,FE_TEXT_STAT_UNAVAILABLE);
 }
 
 void PostRaceResultsScreen::SetupStat_QuarterMile()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
-    unsigned int timeUnits=0x49FD5DCBu;
-    if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) timeUnits=0x1C6F2A82u;
+    unsigned int timeUnits=FE_TEXT_QUARTER_MILE_TIME;
+    if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) timeUnits=FE_TEXT_LABEL400_TIME;
     if(racer.GetQuarterMileTime()>0.0f && racer.HasPostRaceStatsPC())
         RacerStats[mIndexOfCurrentRacer].AddTimerStat(racer.GetQuarterMileTime(),timeUnits);
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(timeUnits,0x0FC1BF40u);
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(timeUnits,FE_TEXT_STAT_UNAVAILABLE);
 }
 
 void PostRaceResultsScreen::SetupStat_PerfectShifts()
 {
     GRacerInfo& racer=GRaceStatus::Get().GetRacerInfo(mIndexOfCurrentRacer);
     if(GRaceStatus::Get().GetRaceTimeElapsed()>0.0f && racer.HasPostRaceStatsPC())
-        RacerStats[mIndexOfCurrentRacer].AddGenericStat(static_cast<float>(racer.GetPerfectShifts()),0x680AC597u,0,"%$0.0f");
-    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(0x680AC597u,0x0FC1BF40u);
+        RacerStats[mIndexOfCurrentRacer].AddGenericStat(static_cast<float>(racer.GetPerfectShifts()),FE_TEXT_PERFECT_SHIFTS,0,"%$0.0f");
+    else RacerStats[mIndexOfCurrentRacer].AddInfoStat(FE_TEXT_PERFECT_SHIFTS,FE_TEXT_STAT_UNAVAILABLE);
 }
 
 #include "../../../Gameplay/GInfractionManager.h"
@@ -565,7 +565,7 @@ void PostRaceResultsScreen::SetupStat_PerfectShifts()
 #include "../../FEManager.hpp"
 #include <new>
 
-// Original event declarations, repeated from their owning generated CPPs.
+
 
 
 
@@ -579,24 +579,24 @@ void PursuitResultsArraySlot::Update(ArrayDatum* datum,bool isSelected)
     ArraySlot::Update(datum,isSelected);
     if(!datum) return;
     PursuitResultsDatum* pursuitDatum=static_cast<PursuitResultsDatum*>(datum);
-    FEngSetScript(mItemChecked,0x0016A259u,true);
-    FEngSetScript(pcEmptyMark,0x0016A259u,true);
-    FEngSetScript(pcWrapperGroup,0x001744B3u,true);
+    FEngSetScript(mItemChecked,FE_KEY_HIDE,true);
+    FEngSetScript(pcEmptyMark,FE_KEY_HIDE,true);
+    FEngSetScript(pcWrapperGroup,FE_KEY_INIT,true);
     if(mItemName)
     {
-        FEngSetScript(mItemName,0x001744B3u,true);
+        FEngSetScript(mItemName,FE_KEY_INIT,true);
         FEngSetLanguageHash(mItemName,pursuitDatum->GetName());
     }
     switch(static_cast<int>(pursuitDatum->GetType()))
     {
     case PursuitResultsDatum::PursuitResultsDatumType_Number:
         FEPrintf(mItemNumber,"%$d",static_cast<int>(static_cast<long long>(pursuitDatum->GetNumber())));
-        FEngSetScript(mItemNumber,0x001744B3u,true);
+        FEngSetScript(mItemNumber,FE_KEY_INIT,true);
         switch(pursuitDatum->GetChecked())
         {
-        case 1:FEngSetScript(mItemChecked,0x001CA7C0u,true);break;
-        case 2:FEngSetScript(mItemChecked,0x00163C76u,true);break;
-        default:FEngSetScript(mItemChecked,0x0016A259u,true);break;
+        case 1:FEngSetScript(mItemChecked,FE_KEY_SHOW,true);break;
+        case 2:FEngSetScript(mItemChecked,FE_KEY_GREY,true);break;
+        default:FEngSetScript(mItemChecked,FE_KEY_HIDE,true);break;
         }
         return;
     case PursuitResultsDatum::PursuitResultsDatumType_Time:
@@ -605,35 +605,35 @@ void PursuitResultsArraySlot::Update(ArrayDatum* datum,bool isSelected)
             Timer timeTimer(pursuitDatum->GetNumber());
             timeTimer.PrintToString(timeString,0);
             FEPrintf(mItemNumber,"%s",timeString);
-            FEngSetScript(mItemNumber,0x001744B3u,true);
+            FEngSetScript(mItemNumber,FE_KEY_INIT,true);
             switch(pursuitDatum->GetChecked())
             {
-            case 1:FEngSetScript(mItemChecked,0x001CA7C0u,true);break;
-            case 2:FEngSetScript(mItemChecked,0x00163C76u,true);break;
-            default:FEngSetScript(mItemChecked,0x0016A259u,true);break;
+            case 1:FEngSetScript(mItemChecked,FE_KEY_SHOW,true);break;
+            case 2:FEngSetScript(mItemChecked,FE_KEY_GREY,true);break;
+            default:FEngSetScript(mItemChecked,FE_KEY_HIDE,true);break;
             }
         }
         return;
     case PursuitResultsDatum::PursuitResultsDatumType_Milestone_Number:
         {
             bool unchecked=pursuitDatum->GetChecked()!=1 && pursuitDatum->GetChecked()!=2;
-            float temp=pursuitDatum->GetNumber();
+            float pursuitProgress=pursuitDatum->GetNumber();
             float goal=pursuitDatum->GetGoal();
             char outputStr[32];
             if(unchecked)
             {
-                if(temp>goal) temp=goal;
-                bSPrintf(outputStr,"%$0.0f/%$0.0f",temp,goal);
+                if(pursuitProgress>goal) pursuitProgress=goal;
+                bSPrintf(outputStr,"%$0.0f/%$0.0f",pursuitProgress,goal);
             }
             else bSPrintf(outputStr,"%$0.0f",goal);
             FEPrintf(mItemNumber,"%s",outputStr);
-            FEngSetScript(mItemNumber,0x001744B3u,true);
-            if(pursuitDatum->GetChecked()==2) FEngSetScript(pcWrapperGroup,0x00163C76u,true);
+            FEngSetScript(mItemNumber,FE_KEY_INIT,true);
+            if(pursuitDatum->GetChecked()==2) FEngSetScript(pcWrapperGroup,FE_KEY_GREY,true);
             switch(pursuitDatum->GetChecked())
             {
-            case 1:FEngSetScript(mItemChecked,0x001CA7C0u,true);break;
-            case 2:FEngSetScript(mItemChecked,0x00163C76u,true);break;
-            default:FEngSetScript(pcEmptyMark,0x001CA7C0u,true);break;
+            case 1:FEngSetScript(mItemChecked,FE_KEY_SHOW,true);break;
+            case 2:FEngSetScript(mItemChecked,FE_KEY_GREY,true);break;
+            default:FEngSetScript(pcEmptyMark,FE_KEY_SHOW,true);break;
             }
         }
         return;
@@ -641,27 +641,27 @@ void PursuitResultsArraySlot::Update(ArrayDatum* datum,bool isSelected)
     case 4:
         {
             bool unchecked=pursuitDatum->GetChecked()!=1 && pursuitDatum->GetChecked()!=2;
-            unsigned int type=pursuitDatum->GetType()==static_cast<PursuitResultsDatum::PursuitResultsDatumType>(4)?0x5392E4FDu:0x033FA23Au;
+            unsigned int type=pursuitDatum->GetType()==static_cast<PursuitResultsDatum::PursuitResultsDatumType>(4)?FE_MILESTONE_EVADE_TIME:FE_MILESTONE_PURSUIT_TIME;
             char outputStr[32];
             FEDatabase->SetMilestoneDescriptionString(outputStr,type,pursuitDatum->GetNumber(),pursuitDatum->GetGoal(),unchecked);
             FEPrintf(mItemNumber,"%s",outputStr);
-            FEngSetScript(mItemNumber,0x001744B3u,true);
-            if(pursuitDatum->GetChecked()==2) FEngSetScript(pcWrapperGroup,0x00163C76u,true);
+            FEngSetScript(mItemNumber,FE_KEY_INIT,true);
+            if(pursuitDatum->GetChecked()==2) FEngSetScript(pcWrapperGroup,FE_KEY_GREY,true);
             switch(pursuitDatum->GetChecked())
             {
-            case 1:FEngSetScript(mItemChecked,0x001CA7C0u,true);break;
-            case 2:FEngSetScript(mItemChecked,0x00163C76u,true);break;
-            default:FEngSetScript(pcEmptyMark,0x001CA7C0u,true);break;
+            case 1:FEngSetScript(mItemChecked,FE_KEY_SHOW,true);break;
+            case 2:FEngSetScript(mItemChecked,FE_KEY_GREY,true);break;
+            default:FEngSetScript(pcEmptyMark,FE_KEY_SHOW,true);break;
             }
         }
         return;
     case PursuitResultsDatum::PursuitResultsDatumType_Check:
-        FEngSetScript(mItemNumber,0x0016A259u,true);
+        FEngSetScript(mItemNumber,FE_KEY_HIDE,true);
         switch(pursuitDatum->GetChecked())
         {
-        case 1:FEngSetScript(mItemChecked,0x001CA7C0u,true);break;
-        case 2:FEngSetScript(mItemChecked,0x00163C76u,true);break;
-        default:FEngSetScript(pcEmptyMark,0x001CA7C0u,true);break;
+        case 1:FEngSetScript(mItemChecked,FE_KEY_SHOW,true);break;
+        case 2:FEngSetScript(mItemChecked,FE_KEY_GREY,true);break;
+        default:FEngSetScript(pcEmptyMark,FE_KEY_SHOW,true);break;
         }
         return;
     default:return;
@@ -669,7 +669,7 @@ void PursuitResultsArraySlot::Update(ArrayDatum* datum,bool isSelected)
 }
 
 PostRacePursuitScreen::PostRacePursuitScreen(ScreenConstructorData* sd)
-    : ArrayScrollerMenu(sd,1,9,false),mPostPursuitScreenMode(POSTPURSUITSCREENMODE_PURSUIT),pcCycleButtonHash(0xC6BE1C1Fu)
+    : ArrayScrollerMenu(sd,1,9,false),mPostPursuitScreenMode(POSTPURSUITSCREENMODE_PURSUIT),pcCycleButtonHash(FE_KEY_INFRACTIONS)
 {
     for(int i=1;i<=GetHeight();++i)
     {
@@ -695,29 +695,29 @@ void PostRacePursuitScreen::Initialize()
     switch(mPostPursuitScreenMode)
     {
     case POSTPURSUITSCREENMODE_INFRACTIONS:
-        FEngSetLanguageHash(GetPackageName(),0x2D691760u,0xFB415E78u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_INFRACTIONS_UPPER);
         if(TheGameFlowManager.GetState()==GAMEFLOW_STATE_IN_FRONTEND)
-            FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,0x7448870Bu);
+            FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,FE_TEXT_PURSUIT);
         else
         {
-            FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,0x74413352u);
+            FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,FE_TEXT_MILESTONES);
             if(GRaceStatus::Exists() && GRaceStatus::Get().GetRaceParameters() && GRaceStatus::Get().GetRaceParameters()->GetIsPursuitRace()
                 && !FEDatabase->IsFinalEpicChase())
-                FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,0x9145A5F2u);
+                FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,FE_TEXT_P_KG_POST_RACE_CHALLENGE);
         }
         SetupInfractions();
         break;
     case POSTPURSUITSCREENMODE_MILESTONES:
-        FEngSetLanguageHash(GetPackageName(),0x2D691760u,0x578B767Bu);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_MILESTONES_UPPER);
         if(GRaceStatus::Exists() && GRaceStatus::Get().GetRaceParameters() && GRaceStatus::Get().GetRaceParameters()->GetIsPursuitRace()
             && !FEDatabase->IsFinalEpicChase())
-            FEngSetLanguageHash(GetPackageName(),0x2D691760u,0x334FA7FBu);
-        FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,0x7448870Bu);
+            FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_CHALLENGE_UPPER);
+        FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,FE_TEXT_PURSUIT);
         SetupMilestones();
         break;
     default:
-        FEngSetLanguageHash(GetPackageName(),0x2D691760u,0xFEA872D4u);
-        FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,0xAEAEB62Fu);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_PURSUIT_UPPER);
+        FEngSetLanguageHash(GetPackageName(),pcCycleButtonHash,FE_TEXT_INFRACTIONS);
         SetupPursuit();
         break;
     }
@@ -729,13 +729,13 @@ void PostRacePursuitScreen::Initialize()
 #pragma inline_depth(0)
 void PostRacePursuitScreen::SetupPursuit()
 {
-    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Time,0x4D64888Du,mPursuitData.mPursuitLength,0.0f,0));
-    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,0xA999F6E2u,static_cast<float>(mPursuitData.mNumCopsDamaged),0.0f,0));
-    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,0x23F6E732u,static_cast<float>(mPursuitData.mNumCopsDestroyed),0.0f,0));
-    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,0x0291C816u,static_cast<float>(mPursuitData.mNumSpikeStripsDodged),0.0f,0));
-    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,0x29DABA15u,static_cast<float>(mPursuitData.mNumRoadblocksDodged),0.0f,0));
-    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,0xD9BB7D2Du,static_cast<float>(mPursuitData.mCostToStateAchieved),0.0f,0));
-    AddDatum(::new ("PursuitResultsDatum", 0) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,0xB7DFFF96u,static_cast<float>(GInfractionManager::Get().GetNumInfractions()),0.0f,0));
+    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Time,FE_TEXT_PURSUIT_DURATION_UINT,mPursuitData.mPursuitLength,0.0f,0));
+    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,FE_TEXT_DAMAGED_POLICE_VEHICLES,static_cast<float>(mPursuitData.mNumCopsDamaged),0.0f,0));
+    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,FE_TEXT_IMMOBILIZED_POLICE_VEHICLES_UINT,static_cast<float>(mPursuitData.mNumCopsDestroyed),0.0f,0));
+    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,FE_TEXT_SPIKE_STRIPS_DODGED,static_cast<float>(mPursuitData.mNumSpikeStripsDodged),0.0f,0));
+    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,FE_TEXT_ROADBLOCKS_DODGED,static_cast<float>(mPursuitData.mNumRoadblocksDodged),0.0f,0));
+    AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,FE_TEXT_COST_TO_STATE,static_cast<float>(mPursuitData.mCostToStateAchieved),0.0f,0));
+    AddDatum(::new ("PursuitResultsDatum", 0) PursuitResultsDatum(PursuitResultsDatum::PursuitResultsDatumType_Number,FE_TEXT_UNSERVED_INFRACTIONS,static_cast<float>(GInfractionManager::Get().GetNumInfractions()),0.0f,0));
 }
 #pragma inline_depth()
 #pragma auto_inline(on)
@@ -743,7 +743,7 @@ void PostRacePursuitScreen::SetupPursuit()
 void PostRacePursuitScreen::SetupInfractions()
 {
     const GInfractionManager::InfractionType infractions[]={GInfractionManager::kInfraction_Racing,GInfractionManager::kInfraction_Speeding,GInfractionManager::kInfraction_Reckless,GInfractionManager::kInfraction_Assault,GInfractionManager::kInfraction_HitAndRun,GInfractionManager::kInfraction_Damage,GInfractionManager::kInfraction_Resist,GInfractionManager::kInfraction_OffRoad};
-    const unsigned int names[]={0x4B0FF103u,0x8EC1A6ECu,0x370F331Du,0x8462A784u,0xDFF254BAu,0x7DBD5B34u,0x2B1DE2A9u,0xB0EF5C12u};
+    const unsigned int names[]={FE_TEXT_SPEEDING,FE_TEXT_EXCESSIVE_SPEEDING,FE_TEXT_RECKLESS_DRIVING,FE_TEXT_RAMMING_A_POLICE_VEHICLE,FE_TEXT_HIT_RUN,FE_TEXT_DAMAGE_TO_PROPERTY,FE_TEXT_RESISTING_ARREST,FE_TEXT_DRIVING_OFF_ROADWAY};
     for(int i=0;i<8;++i)
     {
         int checked=GInfractionManager::Get().DidInfractionOccur(infractions[i])?1:0;
@@ -758,10 +758,10 @@ void PostRacePursuitScreen::SetupMilestones()
     if(raceParams && raceParams->GetIsPursuitRace() && !FEDatabase->IsFinalEpicChase())
     {
         unsigned int type=raceParams->GetChallengeType();
-        PursuitResultsDatum::PursuitResultsDatumType resultType=(type==0x033FA23Au || type==0x5392E4FDu)?PursuitResultsDatum::PursuitResultsDatumType_Milestone_Time:PursuitResultsDatum::PursuitResultsDatumType_Milestone_Number;
+        PursuitResultsDatum::PursuitResultsDatumType resultType=(type==FE_MILESTONE_PURSUIT_TIME || type==FE_MILESTONE_EVADE_TIME)?PursuitResultsDatum::PursuitResultsDatumType_Milestone_Time:PursuitResultsDatum::PursuitResultsDatumType_Milestone_Number;
         float currVal=GManager::Get().GetBestValue(raceParams->GetChallengeType());
         float goalVal=raceParams->GetChallengeGoal();
-        if(raceParams->GetChallengeType()==0x5392E4FDu) resultType=static_cast<PursuitResultsDatum::PursuitResultsDatumType>(4);
+        if(raceParams->GetChallengeType()==FE_MILESTONE_EVADE_TIME) resultType=static_cast<PursuitResultsDatum::PursuitResultsDatumType>(4);
         int checked=currVal>=goalVal?1:0;
         AddDatum(::new (__FILE__,__LINE__) PursuitResultsDatum(resultType,FEDatabase->GetChallengeHeaderHash(raceParams->GetLocalizationTag()),currVal,goalVal,checked));
         return;
@@ -770,8 +770,8 @@ void PostRacePursuitScreen::SetupMilestones()
     for(GMilestone* currMilestone=GManager::Get().GetFirstMilestone(false,currBin);currMilestone;currMilestone=GManager::Get().GetNextMilestone(currMilestone,false,currBin))
     {
         unsigned int type=currMilestone->GetTypeKey();
-        PursuitResultsDatum::PursuitResultsDatumType resultType=(type==0x033FA23Au || type==0x5392E4FDu)?PursuitResultsDatum::PursuitResultsDatumType_Milestone_Time:PursuitResultsDatum::PursuitResultsDatumType_Milestone_Number;
-        if(type==0x5392E4FDu) resultType=static_cast<PursuitResultsDatum::PursuitResultsDatumType>(4);
+        PursuitResultsDatum::PursuitResultsDatumType resultType=(type==FE_MILESTONE_PURSUIT_TIME || type==FE_MILESTONE_EVADE_TIME)?PursuitResultsDatum::PursuitResultsDatumType_Milestone_Time:PursuitResultsDatum::PursuitResultsDatumType_Milestone_Number;
+        if(type==FE_MILESTONE_EVADE_TIME) resultType=static_cast<PursuitResultsDatum::PursuitResultsDatumType>(4);
         int checked=currMilestone->GetIsDonePendingEscape()?1:(currMilestone->GetIsAwarded()?2:0);
         void* allocation=::operator new(sizeof(PursuitResultsDatum),__FILE__,__LINE__);
         PursuitResultsDatum* result=0;
@@ -791,7 +791,7 @@ void PostRacePursuitScreen::NotificationMessage(unsigned int msg,FEObject* pObje
     ArrayScroller::NotificationMessage(msg,pObject,Param1,Param2);
     switch (msg)
     {
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
         if(TheGameFlowManager.GetState()==GAMEFLOW_STATE_IN_FRONTEND)
             mPostPursuitScreenMode=mPostPursuitScreenMode==POSTPURSUITSCREENMODE_INFRACTIONS?POSTPURSUITSCREENMODE_PURSUIT:POSTPURSUITSCREENMODE_INFRACTIONS;
         else if(mPostPursuitScreenMode==POSTPURSUITSCREENMODE_INFRACTIONS)
@@ -799,7 +799,7 @@ void PostRacePursuitScreen::NotificationMessage(unsigned int msg,FEObject* pObje
         else mPostPursuitScreenMode=mPostPursuitScreenMode==POSTPURSUITSCREENMODE_MILESTONES?POSTPURSUITSCREENMODE_PURSUIT:POSTPURSUITSCREENMODE_INFRACTIONS;
         Initialize();
         break;
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         if(TheGameFlowManager.GetState()==GAMEFLOW_STATE_IN_FRONTEND)
         {
             if (static_cast<unsigned char>(FEDatabase->GetGameMode() >> 2) & 1)
@@ -813,7 +813,7 @@ void PostRacePursuitScreen::NotificationMessage(unsigned int msg,FEObject* pObje
             && GRaceStatus::Get().GetRaceParameters()->GetIsPursuitRace())
         {
             if((static_cast<unsigned char>(FEDatabase->GetGameMode() >> 1) & 1) && MemoryCard::GetInstance()->ShouldDoAutoSave(false))
-                MemcardEnter(0,0,0x100B1u,0,0,0,0);
+                MemcardEnter(0,0,FE_CARD_OPERATION_AUTO_SAVE_CHALLENGE,0,0,0,0);
             else new EQuitToFE(GARAGETYPE_MAIN_FE,0);
         }
         else new EUnPause;
@@ -821,7 +821,7 @@ void PostRacePursuitScreen::NotificationMessage(unsigned int msg,FEObject* pObje
     }
 }
 
-// PC-only authored statistic types, provisionally named in R25.
+
 PCProgressStat::PCProgressStat(FEString* title,FEString* data,FEString* position,int index,float seconds,int rank)
     : ResultStat(title,data,position,0),Index(index),Elapsed(seconds),Rank(rank)
 {
@@ -842,8 +842,8 @@ void PCProgressStat::Draw()
     FEPrintf(GetTitleObject(),"%d%s",(Index+1)*20,percent);
     if(Elapsed.GetSeconds()==0.0f)
     {
-        FEngSetLanguageHash(Position,0x0FC1BF40u);
-        FEngSetLanguageHash(GetDataObject(),0x0FC1BF40u);
+        FEngSetLanguageHash(Position,FE_TEXT_STAT_UNAVAILABLE);
+        FEngSetLanguageHash(GetDataObject(),FE_TEXT_STAT_UNAVAILABLE);
     }
     else
     {
@@ -859,13 +859,13 @@ void PCTollboothStat::Draw()
     FEPrintf(GetTitleObject(),"%d",Index);
     if(Rank==-1)
     {
-        FEngSetLanguageHash(Position,0x5D82DBA2u);
-        FEngSetLanguageHash(GetDataObject(),0x5D82DBA2u);
+        FEngSetLanguageHash(Position,FE_TEXT_KO);
+        FEngSetLanguageHash(GetDataObject(),FE_TEXT_KO);
     }
     else if(Elapsed.GetSeconds()==0.0f)
     {
-        FEngSetLanguageHash(Position,0x0FC1BF40u);
-        FEngSetLanguageHash(GetDataObject(),0x0FC1BF40u);
+        FEngSetLanguageHash(Position,FE_TEXT_STAT_UNAVAILABLE);
+        FEngSetLanguageHash(GetDataObject(),FE_TEXT_STAT_UNAVAILABLE);
     }
     else
     {
@@ -879,31 +879,31 @@ void PCTollboothStat::Draw()
 void PostRaceResultsScreen::SetupResults()
 {
     static const float milesPerHourPerMeterPerSecond=2.2369899749755859375f;
-    FEngSetVisible(FEngFindObject(GetPackageName(),0x586AB4A6u));
-    FEngSetVisible(FEngFindObject(GetPackageName(),0x44AC8987u));
-    FEngSetVisible(FEngFindObject(GetPackageName(),0x30EE5E68u));
+    FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS));
+    FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS));
+    FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS));
     if((static_cast<int>(mRaceType)>=0 && static_cast<int>(mRaceType)<=3) || static_cast<int>(mRaceType)==5)
     {
-        FEngSetLanguageHash(GetPackageName(),0x586AB4A6u,0x96B05F47u);
-        FEngSetLanguageHash(GetPackageName(),0x44AC8987u,0xCE678AD3u);
-        FEngSetLanguageHash(GetPackageName(),0x30EE5E68u,static_cast<int>(mRaceType)==5?0x7540FB04u:0xB67DA102u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS,FE_TEXT_POSITION);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS,FE_TEXT_NAME);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS,static_cast<int>(mRaceType)==5?FE_TEXT_SPEED:FE_TEXT_TIME);
     }
-    FEngSetLanguageHash(GetPackageName(),0x2D691760u,0xFF115FFFu);
-    FEngSetLanguageHash(GetPackageName(),raceButtonHash_,0xD0B8AA33u);
-    unsigned int speed_units=FEDatabase->GetGameplaySettings()->SpeedoUnits==1?0x8569A25Fu:0x8569AB44u;
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_STANDINGS_UPPER);
+    FEngSetLanguageHash(GetPackageName(),raceButtonHash_,FE_TEXT_STATISTICS);
+    unsigned int speed_units=FEDatabase->GetGameplaySettings()->SpeedoUnits==1?FE_KEY_HUD_KMH:FE_KEY_HUD_MPH;
     if(static_cast<int>(mRaceType)<0 || static_cast<int>(mRaceType)>5) return;
     for(int rank=1;rank<=mNumberOfRacers;++rank)
     {
         int i=0;
-        GRacerInfo* info=&GRaceStatus::Get().GetRacerInfo(0);
-        while(info->GetRanking()!=rank)
+        GRacerInfo* racerInfo=&GRaceStatus::Get().GetRacerInfo(0);
+        while(racerInfo->GetRanking()!=rank)
         {
-            info=&GRaceStatus::Get().GetRacerInfo(i);
+            racerInfo=&GRaceStatus::Get().GetRacerInfo(i);
             ++i;
         }
         if(static_cast<int>(mRaceType)==5)
         {
-            float speed=info->GetPointTotal();
+            float speed=racerInfo->GetPointTotal();
             if(FEDatabase->GetGameplaySettings()->SpeedoUnits==0) speed=speed*0.27777999639511108398f*static_cast<const volatile float&>(static_cast<const volatile float&>(milesPerHourPerMeterPerSecond));
             void* allocation=::operator new(sizeof(GenericResult),__FILE__,__LINE__);
             GenericResult* stat=0;
@@ -912,7 +912,7 @@ void PostRaceResultsScreen::SetupResults()
                 FEString* data=RaceResults.GetCurrentString("COLUMN3_DATA");
                 FEString* position=RaceResults.GetCurrentString("COLUMN2_DATA");
                 FEString* name=RaceResults.GetCurrentString("COLUMN1_DATA");
-                stat=::new (allocation) GenericResult(name,data,position,speed_units,speed,"%$0.0f",info);
+                stat=::new (allocation) GenericResult(name,data,position,speed_units,speed,"%$0.0f",racerInfo);
             }
             RaceResults.AddStat(stat);
         }
@@ -925,7 +925,7 @@ void PostRaceResultsScreen::SetupResults()
                 FEString* data=RaceResults.GetCurrentString("COLUMN3_DATA");
                 FEString* position=RaceResults.GetCurrentString("COLUMN2_DATA");
                 FEString* name=RaceResults.GetCurrentString("COLUMN1_DATA");
-                stat=::new (allocation) RaceResultStat(name,data,position,info);
+                stat=::new (allocation) RaceResultStat(name,data,position,racerInfo);
             }
             RaceResults.AddStat(stat);
         }
@@ -935,44 +935,44 @@ void PostRaceResultsScreen::SetupResults()
 #pragma inline_depth(1)
 void PostRaceResultsScreen::SetupLapStats(int racerIndex,GRacerInfo* racer_info)
 {
-    FEngSetLanguageHash(GetPackageName(),raceButtonHash_,0x8159A0B2u);
+    FEngSetLanguageHash(GetPackageName(),raceButtonHash_,FE_TEXT_STANDINGS);
     switch(static_cast<int>(mRaceType))
     {
     case 0:case 2:
-        FEngSetLanguageHash(GetPackageName(),0x2D691760u,0x34BA50FFu);
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x586AB4A6u));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x44AC8987u));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x30EE5E68u));
-        FEngSetLanguageHash(GetPackageName(),0x586AB4A6u,0xE8B7D527u);
-        FEngSetLanguageHash(GetPackageName(),0x44AC8987u,0x96B05F47u);
-        FEngSetLanguageHash(GetPackageName(),0x30EE5E68u,0xB67DA102u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_STAGES_UPPER);
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS));
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS,FE_TEXT_STAGE);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS,FE_TEXT_POSITION);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS,FE_TEXT_TIME);
         break;
     case 1:case 3:
-        FEngSetLanguageHash(GetPackageName(),0x2D691760u,0x9C8D7FE8u);
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x586AB4A6u));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x44AC8987u));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x30EE5E68u));
-        FEngSetLanguageHash(GetPackageName(),0x586AB4A6u,0x0000BF9Cu);
-        FEngSetLanguageHash(GetPackageName(),0x44AC8987u,0x96B05F47u);
-        FEngSetLanguageHash(GetPackageName(),0x30EE5E68u,0xB67DA102u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_LAPS_UPPER);
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS));
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS,FE_TEXT_LAP);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS,FE_TEXT_POSITION);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS,FE_TEXT_TIME);
         break;
     case 5:
         if(GRaceStatus::Exists()) GRaceStatus::Get().SortCheckPointRankings();
-        FEngSetLanguageHash(GetPackageName(),0x2D691760u,0xECD0E6A6u);
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x586AB4A6u));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x44AC8987u));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x30EE5E68u));
-        FEngSetLanguageHash(GetPackageName(),0x586AB4A6u,0xEE1EDC76u);
-        FEngSetLanguageHash(GetPackageName(),0x44AC8987u,0x96B05F47u);
-        FEngSetLanguageHash(GetPackageName(),0x30EE5E68u,0x7540FB04u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_SPEEDTRAPS_UPPER);
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS));
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS,FE_TEXT_SPEEDTRAP);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_SECONDARY_STATS,FE_TEXT_POSITION);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS,FE_TEXT_SPEED);
         break;
     case 4:
-        FEngSetLanguageHash(GetPackageName(),0x2D691760u,0xD10A8EA2u);
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x586AB4A6u));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x30EE5E68u));
-        FEngSetLanguageHash(GetPackageName(),0x586AB4A6u,0xA15E4505u);
-        FEngSetLanguageHash(GetPackageName(),0x30EE5E68u,0xB67DA102u);
-        FEngSetLanguageHash(GetPackageName(),raceButtonHash_,0xD0B8AA33u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TITLE,FE_TEXT_TOLLBOOTHS_UPPER);
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS));
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_PRIMARY_STATS,FE_TEXT_TOLLBOOTH);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_RESULTS_TERTIARY_STATS,FE_TEXT_TIME);
+        FEngSetLanguageHash(GetPackageName(),raceButtonHash_,FE_TEXT_STATISTICS);
         break;
     default:break;
     }
@@ -1104,74 +1104,78 @@ PostRaceResultsScreen::~PostRaceResultsScreen()
     }
 }
 
-// Single native BSS byte0091CA58, shared by pause permission and HUD visibility.
-unsigned char pcRaceResultsBlockFlag=0;
-extern unsigned int pcRaceResultsBlockState;
+
+unsigned char pcOnlineErrorPending=0;
+extern unsigned int pcOnlineErrorDialogHandle;
 #include "../../../world/OnlineManager.hpp"
 #include "../../../Generated/Messages/MNotifyRaceAbandoned.h"
 
-// Original event declaration, retained independently of its pending constructor body.
 
-void ExitOnlineMode(const char*);
+
+void ExitOnlineMode(const char* currentPackageName);
 extern bool photoFinishRestartSelected_;
 
 void PostRaceResultsScreen::NotificationMessage(unsigned int msg,FEObject* pObject,unsigned int Param1,unsigned int Param2)
 {
     (void)pObject;(void)Param1;(void)Param2;
     switch(msg) {
-    case 0x35F8620Bu:
-        if(FEDatabase->GetGameMode()&(8|64)) {
-            FEngSetScript(GetPackageName(),0x812A09D4u,0x0016A259u,true);
-            FEngSetScript(GetPackageName(),0x05D85A9Fu,0x5079C8F8u,true);
-            FEngSetInvisible(GetPackageName(),0xB9A5851Fu);
+    case FE_KEY_INIT_COMPLETE:
+        if((static_cast<unsigned char>(FEDatabase->GetGameMode() >> 6) & 1) ||
+           (static_cast<unsigned char>(FEDatabase->GetGameMode() >> 3) & 1)) {
+            FEngSetScript(GetPackageName(),FE_KEY_RESULTS_OFFLINE_CONTROLS,FE_KEY_HIDE,true);
+            FEngSetScript(GetPackageName(),FE_KEY_RESULTS_ONLINE_CONTROLS,FE_KEY_APPEAR,true);
+            FEngSetInvisible(GetPackageName(),FE_KEY_RESULTS_HIDDEN_OPTIONS);
         }
         return;
-    case 0x2C0E485Au:
+    case FE_MSG_FEMSG_DISCONNECT:
         ExitOnlineMode(GetPackageName());
         return;
-    case 0x406415E3u:
-        if(FEngIsScriptSet(GetPackageName(),0x57EFB2FBu,0x7DE71E0Fu))return;
+    case FE_MSG_PAD_ACCEPT:
+        if(FEngIsScriptSet(GetPackageName(),FE_KEY_RESULTS_PANEL_UINT,FE_KEY_ONLINE_POSITION))return;
         if(static_cast<int>(GRaceStatus::Get().GetRaceContext())==2 &&
            GRaceStatus::Get().GetRaceParameters()->GetIsBossRace() && mPlayerRacerInfo &&
            (mPlayerRacerInfo->IsFinishedRacing() || mPlayerRacerInfo->GetIsTotalled() ||
             mPlayerRacerInfo->GetIsEngineBlown() || mPlayerRacerInfo->GetIsKnockedOut() ||
             mPlayerRacerInfo->GetIsBusted()) && mPlayerRacerInfo->GetRanking()!=1) {
             DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",static_cast<eDialogTitle>(1),
-                0x417B2601u,0x1A294DADu,0x30ED2368u,0xB4623F67u,0xB4623F67u,
-                static_cast<eDialogFirstButtons>(1),0x9887EB98u);
+                text_hash_ok,text_hash_cancel,FE_MSG_ACCEPT_POST_RACE_LOSS,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,
+                static_cast<eDialogFirstButtons>(1),FE_TEXT_CONFIRM_QUIT_TO_FREE_ROAM);
             return;
         }
-        
-    case 0x30ED2368u:
-        if(!FEngIsScriptSet(GetPackageName(),0x47FF4E7Cu,0x001335F0u))
-            FEngSetScript(GetPackageName(),0x47FF4E7Cu,0x001335F0u,true);
+
+    case FE_MSG_ACCEPT_POST_RACE_LOSS:
+        if(!FEngIsScriptSet(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_BACK))
+            FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_BACK,true);
         return;
-    case 0xB4623F67u:
-        cFEng::Get()->QueuePackageMessage(0xC6341FF6u,GetPackageName(),0);
+    case FE_KEY_DISMISS_CONFIRMATION:
+        cFEng::Get()->QueuePackageMessage(FE_MSG_POST_RACE_ACTION,GetPackageName(),0);
         return;
-    case 0x5073EF13u:
+    case FE_KEY_PAD_LTRIGGER:
         if(mPostRaceScreenMode!=POSTRACESCREENMODE_RESULTS) {
             if(--mIndexOfCurrentRacer<0)mIndexOfCurrentRacer=mNumberOfRacers-1;
             Setup();
         }
         return;
-    case 0xD9FEEC59u:
+    case FE_KEY_PAD_RTRIGGER:
         if(mPostRaceScreenMode!=POSTRACESCREENMODE_RESULTS) {
             if(++mIndexOfCurrentRacer>=mNumberOfRacers)mIndexOfCurrentRacer=0;
             Setup();
         }
         return;
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4: {
+        int mode=static_cast<int>(mPostRaceScreenMode);
         if(static_cast<int>(mRaceType)==4)
-            mPostRaceScreenMode=static_cast<PostRaceScreenMode>(mPostRaceScreenMode==2?1:2);
+            mPostRaceScreenMode=static_cast<PostRaceScreenMode>(mode==2?1:2);
         else {
-            mPostRaceScreenMode=static_cast<PostRaceScreenMode>(static_cast<int>(mPostRaceScreenMode)+1);
-            if(mPostRaceScreenMode==3)mPostRaceScreenMode=POSTRACESCREENMODE_RESULTS;
+            mPostRaceScreenMode=static_cast<PostRaceScreenMode>(++mode);
+            if(mode==3)mPostRaceScreenMode=POSTRACESCREENMODE_RESULTS;
         }
         Setup();
         return;
-    case 0xC98356BAu:
-        if(!(FEDatabase->GetGameMode()&(8|64)))return;
+    }
+    case FE_KEY_INPUT_NOTIFICATION:
+        if(!((static_cast<unsigned char>(FEDatabase->GetGameMode() >> 3) & 1) ||
+             (static_cast<unsigned char>(FEDatabase->GetGameMode() >> 6) & 1)))return;
         {
             OnlineRacer* racer=TheOnlineManager.GetLocalRacer();
             const float countdown=racer?racer->GetEndRaceCountdown():-1.0f;
@@ -1179,10 +1183,10 @@ void PostRaceResultsScreen::NotificationMessage(unsigned int msg,FEObject* pObje
                 char countdownStr[32];
                 Timer time(countdown);
                 time.PrintToString(countdownStr,0);
-                FEPrintf(GetPackageName(),0x77CE0364u,countdownStr);
-            } else if(!FEngIsScriptSet(GetPackageName(),0x7D913050u,0x033113ACu))
-                FEngSetScript(GetPackageName(),0x7D913050u,0x033113ACu,true);
-            if(!pcRaceResultsBlockFlag && pcRaceResultsBlockState==0 &&
+                FEPrintf(GetPackageName(),FE_KEY_ONLINE_TIMER_UINT,countdownStr);
+            } else if(!FEngIsScriptSet(GetPackageName(),FE_KEY_RESULTS_CONTROLS,FE_KEY_LEAVE))
+                FEngSetScript(GetPackageName(),FE_KEY_RESULTS_CONTROLS,FE_KEY_LEAVE,true);
+            if(!pcOnlineErrorPending && pcOnlineErrorDialogHandle==0 &&
                TheOnlineManager.GetState()==OLS_RACE_END &&
                FEDatabase->GetOnlineSettings()->GetState()>=cOnlineSettings::OLS_LOBBY_LOGGED_IN &&
                LobbyCore::Instance().IsSuspended()) {
@@ -1190,7 +1194,7 @@ void PostRaceResultsScreen::NotificationMessage(unsigned int msg,FEObject* pObje
                 LobbyGames::Instance().SetResultUpdateCB(&PostRaceResultsScreen::ResultUpdateCB,this);
                 if(!msgHandle)
                     msgHandle=DialogInterface::ShowMessage(GetPackageName(),"",static_cast<eDialogTitle>(2),
-                                                          GetLocalizedString(0x144849C1u));
+                                                          GetLocalizedString(FE_TEXT_CONNECTING_EA_SERVERS));
             } else if(msgHandle>0) {
                 DialogInterface::DismissDialog(msgHandle);msgHandle=0;
             }
@@ -1198,20 +1202,23 @@ void PostRaceResultsScreen::NotificationMessage(unsigned int msg,FEObject* pObje
             Setup();
         }
         return;
-    case 0xC519BFC4u:
-        if(!(FEDatabase->GetGameMode()&(8|64)))
+    case FE_MSG_PAD_BUTTON5:
+        if(!((static_cast<unsigned char>(FEDatabase->GetGameMode() >> 6) & 1) ||
+           (static_cast<unsigned char>(FEDatabase->GetGameMode() >> 3) & 1)))
             DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",static_cast<eDialogTitle>(1),
-                0x417B2601u,0x1A294DADu,0xE1A57D51u,0xB4623F67u,0xB4623F67u,
-                static_cast<eDialogFirstButtons>(1),0x4D3399A8u);
+                text_hash_ok,text_hash_cancel,FE_MSG_ACCEPT_POST_RACE_QUIT,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,
+                static_cast<eDialogFirstButtons>(1),FE_TEXT_CONFIRM_RESTART_RACE);
         return;
-    case 0xE1FDE1D1u:
-        if(FEDatabase->GetGameMode()&(8|64)) {
+    case FE_KEY_EXIT_COMPLETE:
+        if((static_cast<unsigned char>(FEDatabase->GetGameMode() >> 6) & 1) ||
+           (static_cast<unsigned char>(FEDatabase->GetGameMode() >> 3) & 1)) {
             if(TheOnlineManager.GetState()!=OLS_RACE_END)return;
             FEManager::RequestUnPauseSimulation(0);
             new EQuitToFE(GARAGETYPE_MAIN_FE,0);
         }
-        // The native reload after the event constructor is significant.
-        if(FEDatabase->GetGameMode()&(8|64))return;
+
+        if((static_cast<unsigned char>(FEDatabase->GetGameMode() >> 6) & 1) ||
+           (static_cast<unsigned char>(FEDatabase->GetGameMode() >> 3) & 1))return;
         if(cFEng::Get()->IsPackagePushed("InGamePhotoMaster.fng")) {
             cFEng::Get()->QueuePackagePop(1);
             if(cFEng::Get()->IsPackagePushed("InGameBackground.fng"))cFEng::Get()->QueuePackagePop(1);
@@ -1227,15 +1234,14 @@ void PostRaceResultsScreen::NotificationMessage(unsigned int msg,FEObject* pObje
             if(GRaceStatus::Exists() && static_cast<int>(GRaceStatus::Get().GetRaceContext())==2 && !ddayRace) {
                 if(playerDone) {
                     GRaceStatus::Get().RaceAbandoned();
-                    MNotifyRaceAbandoned message;
-                    message.Post(UCrc32(0x20D60DBFu));
+                    MNotifyRaceAbandoned().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
                 }
                 new EUnPause();
             } else if(playerDone)new EQuitToFE(GARAGETYPE_MAIN_FE,0);
             else new EUnPause();
         }
         return;
-    case 0xE1A57D51u:
+    case FE_MSG_ACCEPT_POST_RACE_QUIT:
         new EUnPause();
         if(cFEng::Get()->IsPackagePushed("InGamePhotoMaster.fng"))photoFinishRestartSelected_=true;
         else new ERestartRace();

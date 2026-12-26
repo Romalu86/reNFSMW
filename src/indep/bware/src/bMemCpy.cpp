@@ -2,7 +2,6 @@
 #include <stdint.h>
 #include <cstring>
 
-// PC 0045ED50..0045EDCC. PS2 bMemCpy.
 #pragma intrinsic(memcpy)
 #pragma optimize("s", on)
 #pragma optimize("t", on)
@@ -29,9 +28,6 @@ extern "C" void bMemCpy(void* destination, const void* source, unsigned int size
 #pragma optimize("", on)
 #pragma optimize("", on)
 
-// PC inline in MemoryPool::AddFreeMemory, 004645E4..004645F2 and
-// 00464601..0046460F: an arbitrary byte pattern and a dynamic byte count.
-// Original bMemCpy.cpp owner, name and parameter/local spellings: PS2 FDR3.
 extern "C" void bMemSet(void* dest, unsigned char pattern, unsigned int size)
 {
     unsigned char* pdest = static_cast<unsigned char*>(dest);

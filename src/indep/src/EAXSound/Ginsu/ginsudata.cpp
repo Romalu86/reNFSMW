@@ -29,13 +29,11 @@ static float xatablef[16][16] = {
     {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
 };
 
-
 GinsuSynthData::GinsuSynthData()
     : mMinFrequency(0.0f), mMaxFrequency(0.0f), mSegCount(0), mCycleCount(0), mSampleCount(0), mSampleRate(0)
 {
 
 }
-
 
 bool GinsuSynthData::BindToData(void* ptr)
 {
@@ -59,7 +57,6 @@ bool GinsuSynthData::BindToData(void* ptr)
     return true;
 }
 
-
 int GinsuSynthData::FrequencyToSample(float freq) const
 {
     if (mSegCount<1) return 0;
@@ -72,7 +69,6 @@ int GinsuSynthData::FrequencyToSample(float freq) const
     return samp;
 }
 
-
 int GinsuSynthData::CycleToSample(float cycle) const
 {
     if (mCycleCount<1) return 0;
@@ -83,7 +79,6 @@ int GinsuSynthData::CycleToSample(float cycle) const
     int samp = RoundGinsuSamplePosition(interpolated);
     return samp;
 }
-
 
 float GinsuSynthData::CyclePeriod(float cycle) const
 {
@@ -104,7 +99,6 @@ float GinsuSynthData::CyclePeriod(float cycle) const
     }
     return static_cast<float>(((cycle)-i)*(endPeriod-startPeriod)+startPeriod);
 }
-
 
 float GinsuSynthData::SampleToCycle(int sample) const
 {
@@ -133,7 +127,6 @@ float GinsuSynthData::SampleToCycle(int sample) const
     float s2=mCyclePos[guess+1];
     return static_cast<float>((static_cast<float>(sample)-s1)/(s2-s1)+guess);
 }
-
 
 void GinsuSynthData::DecodeBlock(int block)
 {
@@ -172,7 +165,6 @@ void GinsuSynthData::DecodeBlock(int block)
         out+=10;
     }
 }
-
 
 bool GinsuSynthData::GetSamples(int startSample, int numSamples, short* dest)
 {

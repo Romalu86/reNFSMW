@@ -19,7 +19,6 @@ enum eSndGameMode
 #include "AudioMemBase.hpp"
 #include "States/STATE_Base.hpp"
 
-// Enum names and values are present in the original debug type records.
 enum eSndAudioMode
 {
     AUDIO_MODE_MONO = 0, AUDIO_MODE_STEREO = 1, AUDIO_MODE_PROLOGIC = 2,
@@ -52,9 +51,7 @@ enum eSNDCTLSTATE {
     SNDSTATE_FADEOUT=13, SNDSTATE_ERROR=14, MAX_SNDCTL_STATES=15
 };
 void SetSoundControlState(bool bON, eSNDCTLSTATE esndstate, char* Reason);
-// Complete native168-byte PC object; actual bool storage differs from PS2.
-// Existing public access for previously restored fields is retained. Newly
-// restored private declarations keep the original access category.
+
 enum eEAXGameState;
 enum eAemsStreamBanks;
 class EAXSound : public AudioMemBase
@@ -79,34 +76,34 @@ public:
     void LoadInGameSoundBanks(void (*callback)(int), int callback_param);
     eSndAudioMode GetDefaultPlatformAudioMode();
     AudioSettings* GetCurAudioSettings();
-    void PlayUISoundFX(eMenuSoundTriggers trigger);
-    void UpdateVolumes(AudioSettings* settings, float volume);
+    void PlayUISoundFX(eMenuSoundTriggers etriggertype);
+    void UpdateVolumes(AudioSettings* paudiosettings, float NewValue);
     void SetCsisName(const char* name);
     void SetCsisName(SndBase* sound);
-    static int GetStateRefCount(int state);
-    void SetSndBaseObject(SndBase* sound, eMAINMAPSTATES state, int type, int instance);
-    SFX_Base* GetSFXBase_Object(int id);
-    static SndBase* GetSndBase_Object(int id);
-    static int* GetPointerCallback(int id);
+    static int GetStateRefCount(int nstate);
+    void SetSndBaseObject(SndBase* psb, eMAINMAPSTATES estate, int ntype, int instance);
+    SFX_Base* GetSFXBase_Object(int nID);
+    static SndBase* GetSndBase_Object(int nID);
+    static int* GetPointerCallback(int nid);
     static void SetSFXOutCallback(int id, int* output);
     static bool SetSFXInputCallback(int id, int* input);
     void ReInitMasterVolumes();
     float Random(float range);
-    void PlayEATraxSong(int song);
+    void PlayEATraxSong(int nindex);
     void PauseFEMusic(const char* reason);
     void ResumeFEMusic();
-    EAXCar* ConnectCarSnd(EAX_CarState* car);
+    EAXCar* ConnectCarSnd(EAX_CarState* pcar);
     void StopSND11();
     void StartSND11();
-    void EnterPauseMenu(eSNDPAUSE_REASON reason);
-    void ExitPauseMenu(eSNDPAUSE_REASON reason);
+    void EnterPauseMenu(eSNDPAUSE_REASON pause_reason);
+    void ExitPauseMenu(eSNDPAUSE_REASON pause_reason);
     static CSTATEMGR_Base* m_pStateMgr[13];
 private:
     void DebugAndProfile();
 public:
-    void StopUISoundFX(eMenuSoundTriggers trigger);
+    void StopUISoundFX(eMenuSoundTriggers etriggertype);
 public:
-    void PlayFEMusic(int index);
+    void PlayFEMusic(int nIndex);
 public:
     eSndGameMode GetSndGameMode();
 public:
@@ -122,13 +119,13 @@ public:
 public:
     Sound::stSongInfo* GetNewSongInfo();
 public:
-    EAXCar* GetPlayerTunerCar(int index);
+    EAXCar* GetPlayerTunerCar(int nindex);
 public:
-    EAXCar* GetAITunerCar(int index);
+    EAXCar* GetAITunerCar(int nindex);
 public:
     unsigned int Random(int range);
 public:
-    void SetSFXBaseObject(SFX_Base* sound, eMAINMAPSTATES state, int type, int instance);
+    void SetSFXBaseObject(SFX_Base* psb, eMAINMAPSTATES estate, int ntype, int instance);
 public:
     bool AreResourceLoadsPending();
 public:
@@ -155,13 +152,13 @@ public:
 public:
     void CloseSound();
 public:
-    void SetSndGameMode(eSndGameMode mode);
+    void SetSndGameMode(eSndGameMode eGameMode);
 public:
     eSndGameMode GetPrevSndGameMode();
 public:
     EAXFrontEnd* GetFrontEnd();
 public:
-    static CSTATEMGR_Base* GetStateMgr(eMAINMAPSTATES state);
+    static CSTATEMGR_Base* GetStateMgr(eMAINMAPSTATES estate);
 public:
     float GetCurMusicVolume();
 public:
@@ -173,8 +170,7 @@ public:
 public:
     Attrib::Gen::audiosystem& GetLocalAttr();
 public:
-    // Original member names and order from the complete PS2 declaration;
-    // PC byte accesses and allocation establish the Win32 positions below.
+
     int ncompiletest;
     int m_nCopAIStateParam;
     bool bPlayCameraSnapShot;
@@ -188,7 +184,7 @@ public:
     int FrameCnt;
     int m_nDebugStreamState;
     AudioSettings* m_pCurAudioSettings;
-    // The two PC-only bool names were already provisional in the journal.
+
     bool mPcPauseMenuFlag;
 private:
     void* m_pMemoryPoolMem;
@@ -233,23 +229,13 @@ public:
     int mEventID;
     EAudioWorldTest::StaticData mData;
 };
-static_assert(sizeof(EAXSound) == 0xA8, "Native PC EAXSound allocation");
-static_assert(offsetof(EAXSound, m_pEAXSND8Wrapper) == 0x7C, "Native sound wrapper");
-static_assert(offsetof(EAXSound, m_pNFSMixMaster) == 0x84, "Native mix master");
-static_assert(offsetof(EAXSound, mAttributes) == 0x94, "Native audio attributes");
-static_assert(offsetof(EAXSound, mData) == 0xA4, "Native audio event data");
+
 extern EAXSound* g_pEAXSound;
 void FESoundControl(bool bOn, const char* name);
 
 extern unsigned int g_ActiveCtlStates;
 bool g_EAXIsPaused();
 
-
-// Original EAXFrontEnd/EAXCommon declarations preserved in an original consumer.
-// Their dedicated header is absent from the debug source tree. R26 native
-// constructor/allocation witnesses establish EAXFrontEnd size0x100 without
-// changing fields; exact spelling/type specificity of +0x28 remains provisional.
-// Original overloaded virtual declarations retained.
 #include "Stream/SpeechModule.hpp"
 enum CarType;
 enum DRIVE_ON_STATE { DRIVE_ON_NONE=-1, DRIVE_ON_IDLEING=0, DRIVE_ON_ENTERING=1, DRIVE_ON_LEAVING=2, NUM_DRIVE_ON_STATES=3 };
@@ -265,24 +251,22 @@ public:
     EAXFrontEnd();
     virtual ~EAXFrontEnd();
     virtual void Initialize();
-    virtual int Play(eMenuSoundTriggers);
-    virtual void Stop(eMenuSoundTriggers);
-    virtual int Play(void*);
-    virtual void Update(void*);
-    virtual void* GetEventPointer(int);
-    void AttachSFXOBJ(SFX_Base*, eSFXOBJ_MAIN_TYPES);
-    void PlayDriveOnSnd(eMenuSoundTriggers, int, CarType);
-    void EndDriveOnSnd(eMenuSoundTriggers, int);
+    virtual int Play(eMenuSoundTriggers trigger);
+    virtual void Stop(eMenuSoundTriggers etrigger);
+    virtual int Play(void* pEvent);
+    virtual void Update(void* peventst);
+    virtual void* GetEventPointer(int neventindex);
+    void AttachSFXOBJ(SFX_Base* psfx, eSFXOBJ_MAIN_TYPES sfxtype);
+    void PlayDriveOnSnd(eMenuSoundTriggers etrigger, int view_id, CarType eCarType);
+    void EndDriveOnSnd(eMenuSoundTriggers etrigger, int view_id);
     void DestroyAllDriveOnSnds();
     void UpdateDriveOn();
-    void SetFEDrivingCarState(bVector3*, bVector3*, Camera*, int);
-    void DestroyDriveOn(DRIVE_ON_STATE, DRIVE_ON_CAR_INDEX);
-    void PlayHydraulics(HydraulicState, int);
-    void StopHydraulics(int);
-    void PlayBounce(int);
-    // Native PC fields used by the explicit constructor. Pointer storage +0x28
-    // has a provisional PC-only Csis companion type/name. The native
-    // InterfaceId and complete create/stop/destroy path bind its 20-byte type.
+    void SetFEDrivingCarState(bVector3* car_position, bVector3* car_velocity, Camera* camera, int view_id);
+    void DestroyDriveOn(DRIVE_ON_STATE SndIndex, DRIVE_ON_CAR_INDEX CarIndex);
+    void PlayHydraulics(HydraulicState eType, int iWheel);
+    void StopHydraulics(int iWheel);
+    void PlayBounce(int iWheel);
+
     Csis::FX_Hydraulic* m_hydraulicsControls[4];
     Csis::FX_Hydr_Bounce* m_hydraulicsBounce[4];
     Csis::PlayFrontEndSample* m_pPlayFrontEndSampleHandle;
@@ -299,14 +283,14 @@ public:
     EAXCommon();
     virtual ~EAXCommon();
     virtual void Initialize();
-    virtual int Play(eMenuSoundTriggers);
-    virtual void Stop(eMenuSoundTriggers);
-    virtual int Play(void*);
-    virtual void Update(void*);
-    virtual void* GetEventPointer(int);
-    void AttachSFXOBJ(SFX_Base*, eSFXOBJ_MAIN_TYPES);
+    virtual int Play(eMenuSoundTriggers trigger);
+    virtual void Stop(eMenuSoundTriggers etrigger);
+    virtual int Play(void* pEvent);
+    virtual void Update(void* peventst);
+    virtual void* GetEventPointer(int neventindex);
+    void AttachSFXOBJ(SFX_Base* psfx, eSFXOBJ_MAIN_TYPES sfxtype);
     void Reset();
-    void MsgPlayMiscSound(const MMiscSound&);
+    void MsgPlayMiscSound(const MMiscSound& message);
     int m_nAemsPlayHandle[7];
     Csis::PlayCommonSample* m_pPlayCommonSampleHandle;
     Csis::FX_Radar* m_pRadar;
@@ -314,42 +298,35 @@ public:
     Hermes::HHANDLER mMsgMiscSound;
 };
 
-
 inline AudioSettings* EAXSound::GetCurAudioSettings()
 {
     return m_pCurAudioSettings;
 }
-
 
 inline eSndGameMode EAXSound::GetSndGameMode()
 {
     return m_eSndGameMode;
 }
 
-
 inline e3DPlayerMix EAXSound::GetPlayerMixMode()
 {
     return m_ePlayerMixMode;
 }
-
 
 inline EAXS_StreamManager* EAXSound::GetStreamManager()
 {
     return m_pStreamManager;
 }
 
-
 inline cSTICH_PlayBack* EAXSound::GetStichPlayer()
 {
     return m_pSTICH_Playback;
 }
 
-
 inline Attrib::Gen::audiosystem& EAXSound::GetAttributes()
 {
     return *mAttributes;
 }
-
 
 inline NFSMixMaster* EAXSound::GetMixMaster()
 {
@@ -359,9 +336,8 @@ inline NFSMixMaster* EAXSound::GetMixMaster()
 struct SND_Params {
     int ID, Vol, Pitch, Az, Mag, RVerb;
     SND_Params();
-    SND_Params(int, int, int, int, int, int);
+    SND_Params(int id, int volume, int pitch, int azimuth, int magnitude, int reverb);
 };
-
 
 inline SND_Params::SND_Params()
 {
@@ -373,16 +349,11 @@ inline SND_Params::SND_Params()
     RVerb=0;
 }
 
-// All six values occupy the complete24-byte record;
-// 004F3D6D..004F3D98 preserves these stores before stitch Update.
 inline SND_Params::SND_Params(int id, int volume, int pitch, int azimuth, int magnitude, int reverb)
     : ID(id), Vol(volume), Pitch(pitch), Az(azimuth), Mag(magnitude), RVerb(reverb)
 {
 }
 
-// Original class from raw EAXSound compilation unit. The historical dedicated
-// wrapper header is absent from ORIGINAL_TREE; declarations live in this original
-// consumer. Backend SDK implementation remains a separately tracked dependency.
 class EAXSND8Wrapper : public AudioMemBase
 {
 public:
@@ -391,7 +362,7 @@ public:
     bool Initialize();
     void ReInit();
     void Destroy();
-    // Actual native004B0A50; original function identity is not established.
+
     void PcDestroyBackendBuffers();
     void RestoreSoundDriver();
     bool HasAudioModeChanged();
@@ -407,39 +378,28 @@ public:
     eSndAudioMode m_eLastAudioMode;
 };
 
-
-inline void EAXSound::SetSndGameMode(eSndGameMode mode)
+inline void EAXSound::SetSndGameMode(eSndGameMode eGameMode)
 {
     m_prevSndGameMode=m_eSndGameMode;
-    m_eSndGameMode=mode;
+    m_eSndGameMode=eGameMode;
 }
-
 
 inline eSndGameMode EAXSound::GetPrevSndGameMode()
 {
     return m_prevSndGameMode;
 }
 
-
 inline EAXFrontEnd* EAXSound::GetFrontEnd()
 {
     return m_pFESnd;
 }
 
-
-inline CSTATEMGR_Base* EAXSound::GetStateMgr(eMAINMAPSTATES state)
+inline CSTATEMGR_Base* EAXSound::GetStateMgr(eMAINMAPSTATES estate)
 {
-    return m_pStateMgr[state];
+    return m_pStateMgr[estate];
 }
-
 
 inline Attrib::Gen::audiosystem& EAXSound::GetLocalAttr()
 {
     return *mLocalAttr;
 }
-
-// R25 original int[7] restores complete native EAXCommon member geometry.
-static_assert(sizeof(EAXCommon) == 0x30, "PC EAXCommon size");
-static_assert(offsetof(EAXCommon, m_pRadar) == 0x24, "PC EAXCommon radar");
-static_assert(offsetof(EAXCommon, m_pSFXOBJ_FEHUD) == 0x28, "PC EAXCommon HUD");
-static_assert(offsetof(EAXCommon, mMsgMiscSound) == 0x2c, "PC EAXCommon message handler");

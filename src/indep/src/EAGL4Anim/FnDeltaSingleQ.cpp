@@ -14,12 +14,10 @@ bool FnDeltaSingleQ::GetLength(float& timeLength) const
 void FnDeltaSingleQ::Eval(float prevTime ,float currTime,float* evalBuffer) { EvalSQTMasked(currTime,0,evalBuffer); }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
-
 
 #include "BoneMask.h"
 #include "../../bware/inc/bMath.hpp"
@@ -47,15 +45,15 @@ void FnDeltaSingleQ::InitBuffersAsRequired()
         { const UMath::Vector4 decoded = {pre.x,pre.y,pre.z,pre.w}; mPreMultQs[bone] = decoded; }{ const UMath::Vector4 decoded = {post.x,post.y,post.z,post.w}; mPostMultQs[bone] = decoded; }
     }
 }
-bool FnDeltaSingleQ::EvalSQT(float current,float* output,const BoneMask* mask)
+bool FnDeltaSingleQ::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
 {
-    return EvalSQTMasked(current,mask,output);
+    return EvalSQTMasked(currTime,boneMask,sqt);
 }
-bool FnDeltaSingleQ::EvalSQTMasked(float current,const BoneMask* mask,float* output)
+bool FnDeltaSingleQ::EvalSQTMasked(float currTime,const BoneMask* boneMask,float* sqt)
 {
     InitBuffersAsRequired();
     DeltaSingleQ* animation=static_cast<DeltaSingleQ*>(mpAnim);
-    const AnimationKeyInterval interval=FindStatelessKeyInterval(current,animation->mNumKeys,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
+    const AnimationKeyInterval interval=FindStatelessKeyInterval(currTime,animation->mNumKeys,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
     const int key=interval.key,power=animation->GetBinLengthPower(),length=static_cast<int>(animation->GetBinLength());
     const int binIndex=key>>power,offset=key&(length-1);
     unsigned char* bin=mBins+binIndex*mBinSize;
@@ -75,7 +73,7 @@ bool FnDeltaSingleQ::EvalSQTMasked(float current,const BoneMask* mask,float* out
     }
     mPrevKey=key;
     for(int bone=0;bone<animation->mNumBones;++bone) {
-        const int index=animation->mBoneIdxs[bone];if(mask && !mask->GetBone(index)) continue;
+        const int index=animation->mBoneIdxs[bone];if(boneMask && !boneMask->GetBone(index)) continue;
         const UMath::Vector4& value=mPrevQs[bone];bQuaternion rotation={value.x,value.y,value.z,value.w};
         if(interval.interpolate) {
             UMath::Vector4 next;
@@ -96,7 +94,7 @@ bool FnDeltaSingleQ::EvalSQTMasked(float current,const BoneMask* mask,float* out
         if(mMinRanges[bone].mIndex==0) PcMultiplyQuaternionXRotation(&rotation,&postRotation,&result);
         else if(mMinRanges[bone].mIndex==1) PcComposeQuaternionAxisRotations(&preRotation,&rotation,&postRotation,&result);
         else PcMultiplyQuaternionZRotation(&preRotation,&rotation,&result);
-        float* target=output+index*12+4;target[0]=result.x;target[1]=result.y;target[2]=result.z;target[3]=result.w;
+        float* target=sqt+index*12+4;target[0]=result.x;target[1]=result.y;target[2]=result.z;target[3]=result.w;
     }
     return true;
 }

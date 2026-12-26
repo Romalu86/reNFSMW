@@ -1,12 +1,12 @@
 #include "FEGroup.h"
 
-FEGroup::FEGroup(const FEGroup& object, bool cloneChildren, bool reference)
-    : FEObject(object, reference)
+FEGroup::FEGroup(const FEGroup& object, bool bCloneChildren, bool bReference)
+    : FEObject(object, bReference)
 {
-    if (cloneChildren) {
+    if (bCloneChildren) {
         FEObject* child = static_cast<FEObject*>(object.Children.GetHead());
         while (child != 0) {
-            AddObject(child->Clone(reference));
+            AddObject(child->Clone(bReference));
             child = child->GetNext();
         }
     }

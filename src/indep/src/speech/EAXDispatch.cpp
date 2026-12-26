@@ -5,25 +5,21 @@
 #include "../interfaces/simables/IAI.h"
 #include "../../bware/inc/bMath.hpp"
 
-
 EAXDispatch::EAXDispatch(int speaker) : EAXCharacter(speaker, 0, 0, 0)
 {
 
 }
-
 
 EAXDispatch::~EAXDispatch()
 {
 
 }
 
-
 void EAXDispatch::Update()
 {
     this->EAXCharacter::Update();
     this->mSuspectLOS = true;
 }
-
 
 void EAXDispatch::BackupReply(EAXCop *cop, int yes, int type)
 {
@@ -45,14 +41,12 @@ void EAXDispatch::BackupReply(EAXCop *cop, int yes, int type)
     }
 }
 
-
 void EAXDispatch::ArrestReply()
 {
     Csis::Arrest_DispArrestReplyStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Arrest_DispArrestReplyId, Csis::gArrest_DispArrestReplyHandle, this);
 }
-
 
 void EAXDispatch::PursuitUpdate(EAXCop *cop)
 {
@@ -63,7 +57,6 @@ void EAXDispatch::PursuitUpdate(EAXCop *cop)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_DispPursuitUpdateId, Csis::gAnytimeEvents_DispPursuitUpdateHandle, this);
 }
 
-
 void EAXDispatch::PursuitEscalationGeneric()
 {
     SoundAI *ai = SoundAI::Get();
@@ -73,7 +66,6 @@ void EAXDispatch::PursuitEscalationGeneric()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_DispPursEscGenId, Csis::gAnytimeEvents_DispPursEscGenHandle, this);
     }
 }
-
 
 #pragma optimize("y", off)
 void EAXDispatch::PursuitEscalation()
@@ -168,7 +160,6 @@ void EAXDispatch::PursuitEscalation()
 }
 #pragma optimize("", on)
 
-
 void EAXDispatch::BackupUpdate(EAXCop *cop , int yes)
 {
     Csis::Backup_DispBackupUpdateStruct data;
@@ -176,7 +167,6 @@ void EAXDispatch::BackupUpdate(EAXCop *cop , int yes)
     data.yes_no = yes != 0 ? Csis::Type_yes_no_Yes_True : Csis::Type_yes_no_No_False;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Backup_DispBackupUpdateId, Csis::gBackup_DispBackupUpdateHandle, this);
 }
-
 
 #pragma optimize("s", on)
 void EAXDispatch::BreakAway()
@@ -218,7 +208,6 @@ void EAXDispatch::BreakAway()
 }
 #pragma optimize("", on)
 
-
 void EAXDispatch::GoAhead()
 {
     Csis::Setup_DispGoAheadStruct data;
@@ -226,14 +215,12 @@ void EAXDispatch::GoAhead()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_DispGoAheadId, Csis::gSetup_DispGoAheadHandle, this);
 }
 
-
 void EAXDispatch::TimeExpired()
 {
     Csis::AnytimeEvents_DispTimeExpiredStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_DispTimeExpiredId, Csis::gAnytimeEvents_DispTimeExpiredHandle, this);
 }
-
 
 void EAXDispatch::Report911(Csis::Type_pursuit_type infraction)
 {
@@ -294,7 +281,6 @@ void EAXDispatch::Report911(Csis::Type_pursuit_type infraction)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_Disp911ReportId, Csis::gAnytimeEvents_Disp911ReportHandle, this);
 }
 
-
 void EAXDispatch::RBUpdate(EAXCop *cop , signed char true_false)
 {
     SoundAI *ai = SoundAI::Get();
@@ -309,7 +295,6 @@ void EAXDispatch::RBUpdate(EAXCop *cop , signed char true_false)
     data.yes_no = true_false > 0 ? Csis::Type_yes_no_Yes_True : Csis::Type_yes_no_No_False;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_DispRBUpdateId, Csis::gStaticRoadblock_DispRBUpdateHandle, this);
 }
-
 
 void EAXDispatch::RBReply(EAXCop *cop, signed char true_false, unsigned int type)
 {
@@ -335,7 +320,6 @@ void EAXDispatch::RBReply(EAXCop *cop, signed char true_false, unsigned int type
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_DispRBReplyId, Csis::gStaticRoadblock_DispRBReplyHandle, this);
 }
 
-
 void EAXDispatch::JurisShift(Csis::Type_jurisdiction jurisdiction)
 {
     SoundAI *ai = SoundAI::Get();
@@ -348,7 +332,6 @@ void EAXDispatch::JurisShift(Csis::Type_jurisdiction jurisdiction)
     data.jurisdiction = jurisdiction;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_DispJurisShiftId, Csis::gAnytimeEvents_DispJurisShiftHandle, this);
 }
-
 
 void EAXDispatch::BackupETA()
 {
@@ -382,7 +365,6 @@ void EAXDispatch::BackupETA()
     return;
 }
 
-
 void EAXDispatch::VehicleDescription()
 {
     SoundAI *ai = SoundAI::Get();
@@ -402,14 +384,12 @@ void EAXDispatch::VehicleDescription()
     return;
 }
 
-
 void EAXDispatch::NoVehicleDescription()
 {
     Csis::Setup_DispNoVehDescripStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_DispNoVehDescripId, Csis::gSetup_DispNoVehDescripHandle, this);
 }
-
 
 void EAXDispatch::SubRBReply()
 {
@@ -418,14 +398,12 @@ void EAXDispatch::SubRBReply()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_DispSubRBId, Csis::gStaticRoadblock_DispSubRBHandle, this);
 }
 
-
 void EAXDispatch::EVReply()
 {
     Csis::AnytimeEvents_DispEVReplyStruct data;
     data.speaker_id = mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_DispEVReplyId, Csis::gAnytimeEvents_DispEVReplyHandle, this);
 }
-
 
 void EAXDispatch::VehicleVinyls()
 {
@@ -441,7 +419,6 @@ void EAXDispatch::VehicleVinyls()
     }
     return;
 }
-
 
 void EAXDispatch::VehicleCustomPaint()
 {

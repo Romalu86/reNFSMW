@@ -1,3 +1,7 @@
+#include "../Identifiers/InterfaceValues.hpp"
+#include "../Identifiers/FrontEndFlags.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include "FEngRender.hpp"
 #include "../ecstasy/Texture.hpp"
 #include "ferenderobject.hpp"
@@ -13,9 +17,9 @@
 #include "movieplayer/MoviePlayer.hpp"
 enum eLanguages;
 extern eLanguages CurrentLanguage;
-bool GetLocalizedWideString(short*, int, unsigned int);
+bool GetLocalizedWideString(short* wide_string, int wide_string_buffer_size, unsigned int string_label);
 #pragma bss_seg(".bss$240")
-cFEngRender* cFEngRender::mInstance; // Native zero-filled pointer0091CFA8.
+cFEngRender* cFEngRender::mInstance;
 #pragma bss_seg()
 extern void FinishedRenderingFEngLayer();
 float ObjectSortLastZ=-999999.0f;
@@ -23,12 +27,10 @@ float ObjectSortLastZ=-999999.0f;
 FEPackage* ObjectSortRenderingPackage;
 #pragma bss_seg()
 
-
 unsigned int FEngColorToEpolyColor(FEColor c)
 {
     return (((static_cast<unsigned int>(c.a)<<8)|static_cast<unsigned int>(c.b/2))<<8|static_cast<unsigned int>(c.g/2))<<8|static_cast<unsigned int>(c.r/2);
 }
-
 
 unsigned int next_power_of_2(unsigned int number)
 {
@@ -43,29 +45,22 @@ unsigned int next_power_of_2(unsigned int number)
     return 0;
 }
 
-
 FERenderObject* cFEngRender::FindCachedRender(FEObject* object)
 { return object->Cached; }
-
 
 FERenderObject* cFEngRender::CreateCachedRender(FEObject* object,TextureInfo* texture_info)
 { object->Cached=new FERenderObject(object,texture_info);return object->Cached; }
 
-
 cFEngRender::cFEngRender() : Highwater(0)
 { FERenderObject::Initialize();std::memset(RContexts,0,sizeof(RContexts)); }
-
 
 RenderContext* cFEngRender::GetRenderContext(unsigned short RenderContext)
 { return &RContexts[RenderContext]; }
 
-
 void cFEngRender::PrepForPackage(FEPackage* pPackage)
 { ObjectSortLastZ=-999999.0f;ObjectSortRenderingPackage=pPackage; }
 
-
-void cFEngRender::PackageFinished(FEPackage*) {}
-
+void cFEngRender::PackageFinished(FEPackage* pPackage) {}
 
 void cFEngRender::RemoveCachedRender(FEObject* object,FEPackageRenderInfo* sp)
 {
@@ -77,7 +72,6 @@ void cFEngRender::RemoveCachedRender(FEObject* object,FEPackageRenderInfo* sp)
         delete render;
     }
 }
-
 
 void cFEngRender::AddToRenderList(FEObject* pObject)
 {
@@ -94,14 +88,13 @@ void cFEngRender::AddToRenderList(FEObject* pObject)
     }
 }
 
-
 void cFEngRender::RenderObject(FEObject* object,FEPackageRenderInfo* pkg_render_info)
 {
-    if(object->Flags&0x40)return;
+    if(object->Flags&FE_EXCLUDE_ON_PC_INT)return;
     FEObjType type=object->Type;
-    if(type==FE_Movie)object->Flags|=0x2000000;
+    if(type==FE_Movie)object->Flags|=FF_DIRTY;
     FERenderObject* cached=object->Cached;
-    if(cached&&cached->IsReadyToRender()&&!(object->Flags&0x2000000))
+    if(cached&&cached->IsReadyToRender()&&!(object->Flags&FF_DIRTY))
     { cached->Render();return; }
     switch(type)
     {
@@ -113,7 +106,6 @@ void cFEngRender::RenderObject(FEObject* object,FEPackageRenderInfo* pkg_render_
     default:break;
     }
 }
-
 
 FEClipInfo* cFEngRender::MakeRenderMatrix(FEObjData* pData,bMatrix4* trans,FEColor& color,int GroupIndex,float extra_scale)
 {
@@ -156,7 +148,6 @@ FEClipInfo* cFEngRender::MakeRenderMatrix(FEObjData* pData,bMatrix4* trans,FECol
     return 0;
 }
 
-
 void cFEngRender::GenerateRenderContext(unsigned short GroupContext,FEObject* pObject)
 {
     if(Highwater<GroupContext)Highwater=GroupContext;
@@ -175,7 +166,6 @@ void cFEngRender::GenerateRenderContext(unsigned short GroupContext,FEObject* pO
         while(child)child=child->GetNext();
     }
 }
-
 
 static void rotate_uvs(bVector2* uvs,float angle_radians,float px,float py)
 {
@@ -202,7 +192,6 @@ static void rotate_uvs(bVector2* uvs,float angle_radians,float px,float py)
     uvs[3].x=static_cast<float>(cosine*uvs[3].x+static_cast<float>(sine)*uvs[3].y+half_width+px);
     uvs[3].y=static_cast<float>(static_cast<float>(y3)+half_height+py);
 }
-
 
 void cFEngRender::RenderImage(FEImage* image,FERenderObject* cached,FEPackageRenderInfo* pkg_render_info)
 {
@@ -235,15 +224,15 @@ void cFEngRender::RenderImage(FEImage* image,FERenderObject* cached,FEPackageRen
     cached->Render();
 }
 
-void cFEngRender::RenderString(FEString* string, FERenderObject* cached, FEPackageRenderInfo* packageInfo)
+void cFEngRender::RenderString(FEString* string, FERenderObject* cached, FEPackageRenderInfo* pkg_render_info)
 {
     FEngFont* font = FindFont(string->Handle);
     if (font == 0 || font->GetTextureInfo() == 0) return;
     if (cached == 0) cached = CreateCachedRender(string, font->GetTextureInfo());
-    else cached->Clear(packageInfo);
+    else cached->Clear(pkg_render_info);
     float extraScale = 1.0f;
     if ((static_cast<int>(CurrentLanguage) == 8 || static_cast<int>(CurrentLanguage) == 9) &&
-        string->Handle == 0x9583AA1A)
+        string->Handle == FE_KEY_PRIMARY_REPLACEMENT_FONT_NATIVE)
         extraScale = 2.0f;
     short localized[1024];
     const short* text;
@@ -259,15 +248,14 @@ void cFEngRender::RenderString(FEString* string, FERenderObject* cached, FEPacka
     float maxWidth = static_cast<float>(string->MaxWidth);
     if (maxWidth == 0.0f) maxWidth = 3.4028234663852885981170418348451692544e38f;
     float width = font->GetLineWidth(text, 0, 0, false);
-    if (string->MaxWidth != 0 && width > maxWidth && (string->Format & 0x10) == 0)
+    if (string->MaxWidth != 0 && width > maxWidth && (string->Format & FESTRING_FORMAT_WORDWRAP) == 0)
     {
         bMatrix4 scale = {{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}};
         scale.v0.x = maxWidth / width;
         bMulMatrix(&transform, &transform, &scale);
     }
-    font->RenderString(color, text, string, &transform, cached, packageInfo);
+    font->RenderString(color, text, string, &transform, cached, pkg_render_info);
 }
-
 
 void cFEngRender::RenderCBVImage(FEColoredImage* image,FERenderObject* cached,FEPackageRenderInfo* pkg_render_info)
 {
@@ -303,7 +291,6 @@ void cFEngRender::RenderCBVImage(FEColoredImage* image,FERenderObject* cached,FE
     cached->Render();
 }
 
-
 void cFEngRender::RenderMovie(FEMovie* movie,FERenderObject* cached,FEPackageRenderInfo* pkg_render_info)
 {
     if(!gMoviePlayer||gMoviePlayer->GetStatus()!=5)return;
@@ -331,7 +318,6 @@ void cFEngRender::RenderMovie(FEMovie* movie,FERenderObject* cached,FEPackageRen
     cached->SetTexture(texture);
     cached->Render();
 }
-
 
 void cFEngRender::RenderMultiImage(FEMultiImage* image,FERenderObject* cached,FEPackageRenderInfo* pkg_render_info)
 {
@@ -391,7 +377,7 @@ void cFEngRender::RenderMultiImage(FEMultiImage* image,FERenderObject* cached,FE
 #include "../misc/Timer.hpp"
 
 extern bool gWorldMapCursorDisabled;
-void DrawScreenPolygon(ePoly*, TextureInfo*, int);
+void DrawScreenPolygon(ePoly* polygon, TextureInfo* texture, int mode);
 
 static int cursorLastX, cursorLastY;
 static bool cursorMoved;
@@ -414,11 +400,10 @@ void PcRenderFrontendCursor(int x, int y)
 
     cursorLastX = x;
     cursorLastY = y;
-    TextureInfo* texture = GetTextureInfo(0x6B6A294Fu, 1, 0);
+    TextureInfo* texture = GetTextureInfo(FE_KEY_PC_CURSOR, 1, 0);
     const float left = static_cast<float>(x);
     const float top = static_cast<float>(y);
 
-    // The transform path still runs for the cursor, although this draw uses screen coordinates.
     __declspec(align(16)) bMatrix4 transform, position, pivot, rotation, inversePivot, scale, origin;
     PcIdentityMatrix4(&origin);
     origin.v3.x = 320.0f;
@@ -463,6 +448,6 @@ void PcRenderFrontendCursor(int x, int y)
     cursor.UVs[3][0] = 0.0f;
     cursor.UVs[3][1] = 1.0f;
     cursor.UVsMask[0][0] = 1.0f;
-    std::memset(cursor.Colours, 0x80, sizeof(cursor.Colours));
+    std::memset(cursor.Colours, FE_CURSOR_COLOR_CHANNEL, sizeof(cursor.Colours));
     DrawScreenPolygon(&cursor, texture, 0);
 }

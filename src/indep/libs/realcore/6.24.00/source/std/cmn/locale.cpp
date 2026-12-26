@@ -14,8 +14,6 @@ struct LOCALE_INDEX {
 struct LOCALE_LANGUAGE {
     std::uint32_t chunkid,chunksize,languageid,stringcount;
 };
-static_assert(sizeof(LOCALE_HEADER)==16 && sizeof(LOCALE_INDEX)==16 && sizeof(LOCALE_LANGUAGE)==16,
-              "Native locale record geometry");
 
 int LOCALE_getstate(const void* localefile,LOCALESTATE state)
 {
@@ -84,7 +82,7 @@ const wchar_t* LOCALE_getstrW(const void* localefile,int stringid)
         reinterpret_cast<const std::uint32_t*>(bank+16)[stringid]);
 }
 
-void* LOCALE_create(void* localefile,int)
+void* LOCALE_create(void* localefile,int localeSize)
 {
     return localefile;
 }

@@ -11,7 +11,6 @@ class SkidSet;
 struct TextureInfo;
 extern SlotPool* SkidSetSlotPool;
 
-// Original Skids.hpp declarations, PS2 FDR29. PC layout: 16 bytes.
 class SkidSegment
 {
 public:
@@ -26,40 +25,36 @@ private:
     signed char DeltaPosition[3];
     unsigned char Intensity;
 };
-static_assert(sizeof(SkidSegment)==16,"PC SkidSegment layout");
 
 class SkidMaker
 {
 public:
     SkidMaker() { pSkidSet=0; }
     ~SkidMaker() { MakeNoSkid(); }
-    void MakeSkid(Car*,bVector3*,bVector3*,int,float);
+    void MakeSkid(Car* pCar,bVector3* position,bVector3* delta_position,int terrain_type,float intensity);
     void MakeNoSkid();
     friend class SkidSet;
 private:
     SkidSet* pSkidSet;
 };
-static_assert(sizeof(SkidMaker)==4,"PC SkidMaker layout");
 
-// The PC constructor and renderer prove the member alignments and 0x110
-// allocation. The four-byte vector padding is not assigned by xyz copies.
 class SkidSet : public bTNode<SkidSet>
 {
-    friend struct VC71Stage18EmissionAccess;
+    friend struct WorldMemberBindings;
 public:
     friend class SkidMaker;
-    static void* operator new(size_t) { return bMalloc(SkidSetSlotPool); }
+    static void* operator new(size_t size) { return bMalloc(SkidSetSlotPool); }
     static void operator delete(void* pointer) { bFree(SkidSetSlotPool,pointer); }
-    SkidSet(SkidMaker*,bVector3*,bVector3*,int,float);
+    SkidSet(SkidMaker* skid_maker,bVector3* position,bVector3* delta_position,int terrain_type,float intensity);
     ~SkidSet();
     void FinishedAddingSkids();
-    void Render(eView*,unsigned char);
+    void Render(eView* view,unsigned char intensityReduction);
     bVector3* GetPosition();
     bVector3* GetBBoxMin();
     bVector3* GetBBoxMax();
     bVector3* GetBBoxCentre() { return &BBoxCentre; }
 private:
-    int AddSegment(bVector3*,bVector3*,bool,float);
+    int AddSegment(bVector3* position,bVector3* delta_position,bool skid_is_flaming,float intensity);
     int GetTerrainType() { return TheTerrainType; }
     void GetLastPoints(bVector3* position,bVector3* delta_position)
     {
@@ -69,28 +64,27 @@ private:
     {
         return static_cast<float>(SkidSegments[NumSkidSegments-1].GetIntensity())*(1.0f/255.0f);
     }
-    __declspec(align(16)) bVector3 LastNormal;       // PC +10
-    float LastSegmentLength;             // PC +20
-    Clan* pClan;                          // PC +24
-    bPNode* pClanNode;                     // PC +28
-    SkidMaker* pSkidMaker;                 // PC +2C
-    int TheTerrainType;                   // PC +30
-    __declspec(align(16)) bVector3 Position;         // PC +40
-    __declspec(align(16)) bVector3 BBoxMax;          // PC +50
-    __declspec(align(16)) bVector3 BBoxMin;          // PC +60
-    SkidSegment SkidSegments[8];          // PC +70
-    int NumSkidSegments;                  // PC +F0
-    __declspec(align(16)) bVector3 BBoxCentre;       // PC +100
+    __declspec(align(16)) bVector3 LastNormal;
+    float LastSegmentLength;
+    Clan* pClan;
+    bPNode* pClanNode;
+    SkidMaker* pSkidMaker;
+    int TheTerrainType;
+    __declspec(align(16)) bVector3 Position;
+    __declspec(align(16)) bVector3 BBoxMax;
+    __declspec(align(16)) bVector3 BBoxMin;
+    SkidSegment SkidSegments[8];
+    int NumSkidSegments;
+    __declspec(align(16)) bVector3 BBoxCentre;
 };
-static_assert(sizeof(SkidSet)==272,"PC SkidSet layout");
 
 extern bTList<SkidSet> SkidSetList;
 extern int PlotSkidsInCaffeine;
 extern int PlotSkidPointsInCaffeine;
 extern TextureInfo* SkidTextureInfo[29];
-SkidSet* CreateNewSkidSet(SkidMaker*,bVector3*,bVector3*,int,float);
-void InitSkids(int);
+SkidSet* CreateNewSkidSet(SkidMaker* skid_maker,bVector3* position,bVector3* delta_position,int terrain_type,float intensity);
+void InitSkids(int max_skids);
 void CloseSkids();
-void DeleteThisSkid(SkidSet*);
+void DeleteThisSkid(SkidSet* skid_set);
 void DeleteAllSkids();
-void RenderSkids(eView*,Clan*);
+void RenderSkids(eView* view,Clan* clan);

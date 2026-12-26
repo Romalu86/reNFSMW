@@ -55,14 +55,14 @@ void Ascii2Unicode(wchar_t* destination,const char* source)
 {
     Realmc::Locale::ConvertAsciiToUnicode(source,reinterpret_cast<unsigned short*>(destination));
 }
-unsigned int Crc32(const void* memory,int length)
+unsigned int Crc32(const void* memory,int bufsize)
 {
-    if(length<4)return 0;
-    const unsigned char* p=static_cast<const unsigned char*>(memory);
-    unsigned int crc=(static_cast<unsigned int>(p[0])<<24)|
-        (static_cast<unsigned int>(p[1])<<16)|(static_cast<unsigned int>(p[2])<<8)|p[3];
-    crc=~crc;p+=4;length-=4;
-    while(length--) { const unsigned int n=crc>>24;crc=(crc<<8)|*p++;crc^=crctab[n]; }
+    if(bufsize<4)return 0;
+    const unsigned char* byteCursor=static_cast<const unsigned char*>(memory);
+    unsigned int crc=(static_cast<unsigned int>(byteCursor[0])<<24)|
+        (static_cast<unsigned int>(byteCursor[1])<<16)|(static_cast<unsigned int>(byteCursor[2])<<8)|byteCursor[3];
+    crc=~crc;byteCursor+=4;bufsize-=4;
+    while(bufsize--) { const unsigned int n=crc>>24;crc=(crc<<8)|*byteCursor++;crc^=crctab[n]; }
     return ~crc;
 }
 static char* SelectPatternOperator(char* pattern)
@@ -75,16 +75,16 @@ static char* SelectPatternOperator(char* pattern)
     }
     return result;
 }
-int Wildcard(char* text,char* pattern)
+int Wildcard(char* nam,char* pattern)
 {
     if(char* split=SelectPatternOperator(pattern))
     {
         const char op=*split;*split=0;
         int result;
-        if(op=='&') { result=Wildcard(text,pattern) && Wildcard(text,split+1);*split='&'; }
-        else if(op=='|') { result=Wildcard(text,pattern) || Wildcard(text,split+1);*split='|'; }
-        else if(op=='^') { const int right=Wildcard(text,split+1);result=right^Wildcard(text,pattern);*split='^'; }
-        else { result=Wildcard(text,pattern) || Wildcard(text,split+1);*split='!'; }
+        if(op=='&') { result=Wildcard(nam,pattern) && Wildcard(nam,split+1);*split='&'; }
+        else if(op=='|') { result=Wildcard(nam,pattern) || Wildcard(nam,split+1);*split='|'; }
+        else if(op=='^') { const int right=Wildcard(nam,split+1);result=right^Wildcard(nam,pattern);*split='^'; }
+        else { result=Wildcard(nam,pattern) || Wildcard(nam,split+1);*split='!'; }
         return result;
     }
     for(;;)
@@ -93,20 +93,19 @@ int Wildcard(char* text,char* pattern)
         {
         case '*':
             ++pattern;
-            do { if(Wildcard(text,pattern))return 1; } while(*text++);
+            do { if(Wildcard(nam,pattern))return 1; } while(*nam++);
             return 0;
         case '?':
-            ++pattern;if(!*text)return 0;++text;break;
+            ++pattern;if(!*nam)return 0;++nam;break;
         case '#':
-            ++pattern;if(!std::isdigit(static_cast<signed char>(*text)))return 0;++text;break;
+            ++pattern;if(!std::isdigit(static_cast<signed char>(*nam)))return 0;++nam;break;
         case '~':
-            return !Wildcard(text,pattern+1);
+            return !Wildcard(nam,pattern+1);
         default:
-            if(std::toupper(static_cast<signed char>(*text))!=std::toupper(static_cast<signed char>(*pattern)))return 0;
+            if(std::toupper(static_cast<signed char>(*nam))!=std::toupper(static_cast<signed char>(*pattern)))return 0;
             if(!*pattern)return 1;
-            ++text;++pattern;break;
+            ++nam;++pattern;break;
         }
     }
 }
 }
-

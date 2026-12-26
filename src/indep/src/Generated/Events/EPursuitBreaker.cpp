@@ -51,12 +51,9 @@ void EPursuitBreaker_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EPursuitBreaker))) EPursuitBreaker(data->fBegin);
 }
 
-
 unsigned char PursuitBreakerSoundModeOverrideActive;
 int PursuitBreakerPreviousSoundMode=5;
 float PursuitBreakerCollisionMassScale=2.0f;
-
-
 
 #pragma optimize("s", on)
 EPursuitBreaker::EPursuitBreaker(int pBegin)

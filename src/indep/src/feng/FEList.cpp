@@ -1,3 +1,4 @@
+#include "../Identifiers/MenuFlags.hpp"
 #include <new>
 #include "FEList.h"
 #include <cstring>
@@ -28,14 +29,14 @@ int FEStricmp(const char* first, const char* second)
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
-bool FEStrInStr(const char* string, const char* substring)
+bool FEStrInStr(const char* pString, const char* pSubString)
 {
-    for (; *string; ++string)
+    for (; *pString; ++pString)
     {
-        if (*string != *substring)
+        if (*pString != *pSubString)
             continue;
-        const char* first = string + 1;
-        const char* second = substring + 1;
+        const char* first = pString + 1;
+        const char* second = pSubString + 1;
         while (*first && *second && *first == *second)
         {
             ++first;
@@ -51,7 +52,7 @@ bool FEStrInStr(const char* string, const char* substring)
 
 unsigned int FEHash(const char* string)
 {
-    unsigned int hash = 0xffffffff;
+    unsigned int hash = FE_HASH_SEED;
     if (string)
         while (*string)
             hash = hash * 33 + static_cast<unsigned char>(*string++);
@@ -60,7 +61,7 @@ unsigned int FEHash(const char* string)
 
 unsigned int FEHashUpper(const char* string)
 {
-    unsigned int hash = 0xffffffff;
+    unsigned int hash = FE_HASH_SEED;
     if (string)
     {
         while (*string)
@@ -74,7 +75,7 @@ unsigned int FEHashUpper(const char* string)
 
 FENode::~FENode() { if (name) delete[] name; }
 
-bool FENode::SetName(const char* string)
+bool FENode::SetName(const char* theName)
 {
     bool result = false;
     if (name)
@@ -82,12 +83,12 @@ bool FENode::SetName(const char* string)
         delete[] name;
         name = 0;
     }
-    if (string)
+    if (theName)
     {
-        name = new char[std::strlen(string) + 1];
+        name = new char[std::strlen(theName) + 1];
         if (name)
         {
-            std::strcpy(name, string);
+            std::strcpy(name, theName);
             result = true;
         }
     }
@@ -95,9 +96,9 @@ bool FENode::SetName(const char* string)
     return result;
 }
 
-void FEMinList::AddNode(FEMinNode* previous, FEMinNode* node)
+void FEMinList::AddNode(FEMinNode* insertpoint, FEMinNode* node)
 {
-    InsertAfter(previous, node);
+    InsertAfter(insertpoint, node);
 }
 
 bool FEMinList::IsInList(FEMinNode* node) const
@@ -122,7 +123,6 @@ FEMinNode* FEMinList::RemNode(FEMinNode* node)
     return Unlink(node);
 }
 
-
 FEMinNode* FEMinList::RemTail()
 {
     FEMinNode* node = tail;
@@ -131,13 +131,13 @@ FEMinNode* FEMinList::RemTail()
     return node;
 }
 
-FEMinNode* FEMinList::FindNode(unsigned int index) const
+FEMinNode* FEMinList::FindNode(unsigned int ordinalnumber) const
 {
     unsigned int current = 0;
     FEMinNode* node = head;
     while (node)
     {
-        if (current == index)
+        if (current == ordinalnumber)
             break;
         node = node->next;
         ++current;
@@ -178,26 +178,26 @@ void FEMinList::Swap(FEMinNode* first, FEMinNode* second)
     }
 }
 
-FENode* FEList::FindNode(const char* string, FENode* start) const
+FENode* FEList::FindNode(const char* name, FENode* start) const
 {
     FENode* result = 0;
-    unsigned int hash = FEHashUpper(string);
+    unsigned int hash = FEHashUpper(name);
     for (FENode* node = start; node; node = node->GetNext())
     {
         if (node->GetName())
         {
-            if (hash == node->GetNameHash() && !FEStricmp(node->GetName(), string))
+            if (hash == node->GetNameHash() && !FEStricmp(node->GetName(), name))
                 { result = node; break; }
         }
-        else if (!string)
+        else if (!name)
             { result = node; break; }
     }
     return result;
 }
 
-FENode* FEList::FindNode(const char* string) const
+FENode* FEList::FindNode(const char* name) const
 {
-    return FindNode(string, static_cast<FENode*>(head));
+    return FindNode(name, static_cast<FENode*>(head));
 }
 
 void FEMinList::Sort(bool (*CheckFlip)(FEMinNode*, FEMinNode*))
@@ -262,10 +262,10 @@ void FEList::SortAlpha()
 }
 
 FEHashNode::FEHashNode() { Name=0; myPtr=0; Hash=0; }
-FEHashNode::FEHashNode(FEHashNode& other) : FEMinNode()
+FEHashNode::FEHashNode(FEHashNode& hashnode) : FEMinNode()
 {
     Name=0; myPtr=0; Hash=0;
-    SetName(other.Name);
+    SetName(hashnode.Name);
 }
 #pragma inline_depth(0)
 FEHashNode::~FEHashNode()
@@ -275,7 +275,7 @@ FEHashNode::~FEHashNode()
 }
 #pragma inline_depth()
 
-bool FEHashNode::SetName(const char* string)
+bool FEHashNode::SetName(const char* newName)
 {
     bool success = false;
     if (Name)
@@ -284,14 +284,14 @@ bool FEHashNode::SetName(const char* string)
         Name = 0;
         Hash = 0;
     }
-    if (string)
+    if (newName)
     {
-        unsigned int length = static_cast<unsigned int>(std::strlen(string));
+        unsigned int length = static_cast<unsigned int>(std::strlen(newName));
         if (length)
             Name = new char[length + 1];
         if (Name)
         {
-            std::strcpy(Name, string);
+            std::strcpy(Name, newName);
             Hash = FEHashUpper(Name);
             success = true;
         }
@@ -300,8 +300,8 @@ bool FEHashNode::SetName(const char* string)
 }
 
 FEHashList::FEHashList() { TableSize=0; HashTable=0; }
-FEHashList::FEHashList(unsigned int size)
-    : TableSize(static_cast<int>(size)), HashTable(new FEMinList[size]) {}
+FEHashList::FEHashList(unsigned int NewTableSize)
+    : TableSize(static_cast<int>(NewTableSize)), HashTable(new FEMinList[NewTableSize]) {}
 
 #pragma inline_depth(0)
 FEHashList::~FEHashList()
@@ -331,11 +331,11 @@ void FEHashList::Purge()
 }
 #pragma inline_depth()
 
-void FEHashList::SetTableSize(int size)
+void FEHashList::SetTableSize(int NewTableSize)
 {
     delete[] HashTable;
-    TableSize = size;
-    HashTable = size ? new FEMinList[size] : 0;
+    TableSize = NewTableSize;
+    HashTable = NewTableSize ? new FEMinList[NewTableSize] : 0;
 }
 
 void FEHashList::AddHashEntry(FEHashNode* node)
@@ -356,9 +356,9 @@ void FEHashList::AddTail(FEHashNode* node)
     AddHashEntry(node);
 }
 
-void FEHashList::AddNode(FEHashNode* previous, FEHashNode* node)
+void FEHashList::AddNode(FEHashNode* insertPoint, FEHashNode* node)
 {
-    NodeList.AddNode(previous, node);
+    NodeList.AddNode(insertPoint, node);
     AddHashEntry(node);
 }
 
@@ -381,29 +381,29 @@ void FEHashList::RemNode(FEHashNode* node)
     }
 }
 
-FEHashNode* FEHashList::Find(const char* string)
+FEHashNode* FEHashList::Find(const char* FindName)
 {
     if (!HashTable)
         return 0;
-    unsigned int bucket = FEHashUpper(string) % TableSize;
+    unsigned int bucket = FEHashUpper(FindName) % TableSize;
     for (FEHashNodePtr* item = static_cast<FEHashNodePtr*>(HashTable[bucket].GetHead());
          item; item = static_cast<FEHashNodePtr*>(item->GetNext()))
     {
         FEHashNode* node = item->GetNodePtr();
-        if (!std::strcmp(node->Name, string))
+        if (!std::strcmp(node->Name, FindName))
             return node;
     }
     return 0;
 }
 
-void FEHashList::Rename(FEHashNode* node, const char* string)
+void FEHashList::Rename(FEHashNode* node, const char* NewName)
 {
     if (node->myPtr)
     {
         RemHashEntry(node);
-        node->SetName(string);
+        node->SetName(NewName);
         AddHashEntry(node);
     }
     else
-        node->SetName(string);
+        node->SetName(NewName);
 }

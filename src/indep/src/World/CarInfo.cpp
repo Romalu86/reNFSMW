@@ -1,3 +1,8 @@
+#include "../Identifiers/CarRenderingFlags.hpp"
+#include "../Identifiers/MediaLimits.hpp"
+#include "../Identifiers/MenuObjects.hpp"
+#include "../Identifiers/Resources.hpp"
+#include "../Identifiers/Vehicles.hpp"
 #include "CarInfo.hpp"
 #include "CarLoader.hpp"
 #include "../../bware/inc/bware.hpp"
@@ -16,8 +21,6 @@ bTList<PresetCar> PresetCarList;
 #pragma data_seg(pop)
 unsigned int FEHashUpper(const char* text);
 
-// PC00739A70. All constants, the usage6 override and the two exact array clears
-// come from the PC body; the PS2-specific LOD selection is not used.
 void RideInfo::Init(CarType type,CarRenderUsage usage,int has_dash,int can_be_vertex_damaged)
 {
     Type=type;
@@ -54,40 +57,39 @@ void RideInfo::Init(CarType type,CarRenderUsage usage,int has_dash,int can_be_ve
     PreviewPart=0;
 }
 
-// PC 00748090 | PS2 LoaderFEPresetCars__FP6bChunk
 int LoaderFEPresetCars(bChunk* chunk)
 {
-    if(chunk->ID!=0x30220u)return 0;
+    if(chunk->ID!=WORLD_CHUNK_FRONTEND_PRESET_CARS)return 0;
     PresetCar* car=reinterpret_cast<PresetCar*>(chunk+1);
     const unsigned int count=static_cast<unsigned int>(chunk->Size)/sizeof(PresetCar);
     for(unsigned int i=0;i<count;++i)PresetCarList.AddTail(car+i);
     return 1;
 }
-// PC 007480E0 | PS2 UnloaderFEPresetCars__FP6bChunk
+
 int UnloaderFEPresetCars(bChunk* chunk)
 {
-    if (chunk->ID == 0x30220u) {
+    if (chunk->ID == WORLD_CHUNK_FRONTEND_PRESET_CARS) {
         while(PresetCarList.HeadNode.Next!=&PresetCarList.HeadNode)
             PresetCarList.HeadNode.Next->Remove();
         return 1;
     }
     return 0;
 }
-// PC 00739E10 | PS2 GetNumPresetCars__Fv
+
 int GetNumPresetCars() { return PresetCarList.TraversebList(0); }
-// PC 00748120 | PS2 GetPresetCarAt__Fi
+
 PresetCar* GetPresetCarAt(int index) { return static_cast<PresetCar*>(PresetCarList.GetNode(index)); }
-// PC 00748130 | PS2 FindFEPresetCar__FUi
+
 PresetCar* FindFEPresetCar(unsigned int hash)
 {
-    for(bNode* node=PresetCarList.HeadNode.Next;node!=&PresetCarList.HeadNode;node=node->Next)
+    for(bNode* listNode=PresetCarList.HeadNode.Next;listNode!=&PresetCarList.HeadNode;listNode=listNode->Next)
     {
-        PresetCar* car=static_cast<PresetCar*>(node);
+        PresetCar* car=static_cast<PresetCar*>(listNode);
         if(hash==FEHashUpper(car->PresetName))return car;
     }
     return 0;
 }
-// PC 00739E20 | PS2 GetDriverTypeName__F14DriverTypeEnum
+
 char* GetDriverTypeName(DriverTypeEnum driver_type)
 {
     if(driver_type==DRIVER_TYPE_NONE) return const_cast<char*>("DRIVER_TYPE_NONE");
@@ -100,14 +102,12 @@ char* GetDriverTypeName(DriverTypeEnum driver_type)
     return const_cast<char*>("DRIVER_TYPE_DUNNO(?)");
 }
 
-// PC 00759470 | PS2 SetUpgradePart__8RideInfo11CAR_SLOT_IDi
 void RideInfo::SetUpgradePart(CAR_SLOT_ID car_slot_id,int upg_level)
 {
     CarPart* part=FindPartWithLevel(Type,car_slot_id,upg_level);
     if(part)SetPart(static_cast<int>(car_slot_id),part,true);
 }
 
-// PC 00759800 | PS2 SetRandomPaint__8RideInfo
 #pragma inline_depth(0)
 void RideInfo::SetRandomPaint()
 {
@@ -139,12 +139,11 @@ struct CarSlotTypeOverride
 extern CarSlotTypeOverride* SlotTypeOverrideTable;
 extern int NumSlotTypeOverrides;
 
-// PC 00739680 | PS2 GetCarPartFromSlot__F11CAR_SLOT_ID
 CARPART_ID GetCarPartFromSlot(CAR_SLOT_ID slot)
 {
     return CarPartSlotMap[static_cast<int>(slot)];
 }
-// PC 00739690 | PS2 ConvertVinylGroupNumberToVinylType__Fi
+
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 int ConvertVinylGroupNumberToVinylType(int vinyl_group_number)
@@ -160,7 +159,7 @@ int ConvertVinylGroupNumberToVinylType(int vinyl_group_number)
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-// PC 007396F0 | PS2 GetCarPartLODChar__Fi
+
 char GetCarPartLODChar(int car_part_lod)
 {
     switch(car_part_lod)
@@ -169,12 +168,12 @@ char GetCarPartLODChar(int car_part_lod)
     case 3:return 'D';case 4:return 'E';default:return '?';
     }
 }
-// PC 00739730 | PS2 GetAttribute__7CarPartUiP16CarPartAttribute
+
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 CarPartAttribute* CarPart::GetAttribute(unsigned int namehash,CarPartAttribute* prev_attribute)
 {
-    if(AttributeTableOffset==0xffff)return 0;
+    if(AttributeTableOffset==CAR_PART_NO_TABLE_OFFSET)return 0;
     CarPartAttributeTable* table=reinterpret_cast<CarPartAttributeTable*>(
         reinterpret_cast<short*>(MasterCarPartPack->AttributeTableTable)+AttributeTableOffset);
     int index=0;
@@ -196,40 +195,40 @@ CarPartAttribute* CarPart::GetAttribute(unsigned int namehash,CarPartAttribute* 
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-// PC 007397C0 | PS2 GetNextAppliedAttribute__7CarPartUiP16CarPartAttribute
+
 CarPartAttribute* CarPart::GetNextAppliedAttribute(unsigned int namehash,CarPartAttribute* prev_attribute)
 {
     return GetAttribute(namehash,prev_attribute);
 }
-// PC 007397D0 | PS2 GetModelNameHash__17CarPartModelTableUiii
+
 unsigned int CarPartModelTable::GetModelNameHash(unsigned int base_namehash,int model_num,int lod)
 {
     const char* modelName=ModelNames[model_num][lod];
     if(modelName==reinterpret_cast<const char*>(-1))return 0;
     if(!TemplatedNameHashes)return reinterpret_cast<unsigned int>(modelName);
     char lodSuffix[3]={'_',static_cast<char>('A'+lod),0};
-    if(MiddleStringOffset!=0xffff)
+    if(MiddleStringOffset!=CAR_PART_NO_MIDDLE_STRING)
         base_namehash=bStringHash(MasterCarPartPack->StringTable+4*MiddleStringOffset,static_cast<int>(base_namehash));
     return bStringHash(lodSuffix,static_cast<int>(bStringHash(modelName,static_cast<int>(base_namehash))));
 }
-// PC 00739850 | PS2 GetName__7CarPart
+
 const char* CarPart::GetName()
 {
     return CarPartStringTable+4*NameOffset;
 }
-// PC 00739860 | PS2 GetCarTypeNameHash__7CarPart
+
 unsigned int CarPart::GetCarTypeNameHash()
 {
     return CarPartTypeNameHashTable[CarTypeNameHashIndex];
 }
-// PC 00739870 | PS2 MapCarTypeNameHashToIndex__FUi
+
 unsigned char MapCarTypeNameHashToIndex(unsigned int namehash)
 {
     for(unsigned int i=0;i<CarPartTypeNameHashTableSize;++i)
         if(CarPartTypeNameHashTable[i]==namehash)return static_cast<unsigned char>(i);
-    return 0xff;
+    return CAR_PART_INVALID_TYPE_INDEX;
 }
-// PC 007398A0 | PS2 GetCarTypeNameHash__15CarPartDatabase7CarType
+
 unsigned int CarPartDatabase::GetCarTypeNameHash(CarType car_type)
 {
     unsigned int hash=0;
@@ -240,7 +239,7 @@ unsigned int CarPartDatabase::GetCarTypeNameHash(CarType car_type)
     }
     return hash;
 }
-// PC 007398D0 | PS2 GetCarType__15CarPartDatabaseUi
+
 CarType CarPartDatabase::GetCarType(unsigned int car_type_name_hash)
 {
     for (int i=0; i<84; ++i)
@@ -251,119 +250,118 @@ CarType CarPartDatabase::GetCarType(unsigned int car_type_name_hash)
     }
     return static_cast<CarType>(84);
 }
-// PC 00739940 | PS2 GetCarTypeInfoFromHash__FUi
+
 CarTypeInfo* GetCarTypeInfoFromHash(unsigned int car_type_hash)
 {
     for(int i=0;i<84;++i)if(CarTypeInfoArray[i].CarTypeNameHash==car_type_hash)return CarTypeInfoArray+i;
     return 0;
 }
-// PC 00739970 | PS2 GetNumAvailableSkins__11CarTypeInfo
+
 int CarTypeInfo::GetNumAvailableSkins()
 {
     return static_cast<int>(UsageType)==1?1:static_cast<signed char>(NumAvailableSkinNumbers);
 }
-// PC 007399D0 | PS2 GetCarSlotAnim__F11CAR_SLOT_IDi
+
 int GetCarSlotAnim(CAR_SLOT_ID slot,int model_num)
 {
     return static_cast<signed char>(CarSlotAnimHookupTable[static_cast<int>(slot)+model_num]);
 }
-// PC 00739B40 | PS2 GetSpecialLODRangeForCarSlot__8RideInfoiP11CARPART_LODT2b
-int RideInfo::GetSpecialLODRangeForCarSlot(int slot,CARPART_LOD* first,CARPART_LOD* last,bool frontEnd)
+
+int RideInfo::GetSpecialLODRangeForCarSlot(int slot_id,CARPART_LOD* special_minimum,CARPART_LOD* special_maximum,bool in_front_end)
 {
-    if(slot>=70&&slot<=75)
+    if(slot_id>=70&&slot_id<=75)
     {
-        *first=static_cast<CARPART_LOD>(0);*last=static_cast<CARPART_LOD>(0);return 1;
+        *special_minimum=static_cast<CARPART_LOD>(0);*special_maximum=static_cast<CARPART_LOD>(0);return 1;
     }
-    if(slot!=28&&slot!=43)return 0;
+    if(slot_id!=28&&slot_id!=43)return 0;
     if(static_cast<int>(mMinLodLevel)!=0)
     {
         if(mSpecialLODBehavior==2)
         {
-            *first=static_cast<CARPART_LOD>(0);*last=static_cast<CARPART_LOD>(0);return 1;
+            *special_minimum=static_cast<CARPART_LOD>(0);*special_maximum=static_cast<CARPART_LOD>(0);return 1;
         }
-        *first=static_cast<CARPART_LOD>(mSpecialLODBehavior==1?0:(frontEnd?1:2));
-        *last=static_cast<CARPART_LOD>(slot==43?2:4);return 1;
+        *special_minimum=static_cast<CARPART_LOD>(mSpecialLODBehavior==1?0:(in_front_end?1:2));
+        *special_maximum=static_cast<CARPART_LOD>(slot_id==43?2:4);return 1;
     }
-    if(slot!=43)return 0;
-    *first=frontEnd?mMinFELodLevel:static_cast<CARPART_LOD>(0);
-    *last=static_cast<CARPART_LOD>(2);return 1;
+    if(slot_id!=43)return 0;
+    *special_minimum=in_front_end?mMinFELodLevel:static_cast<CARPART_LOD>(0);
+    *special_maximum=static_cast<CARPART_LOD>(2);return 1;
 }
-// PC 00739C70 | PS2 GetPart__C8RideInfoi
-CarPart* RideInfo::GetPart(int slot) const
+
+CarPart* RideInfo::GetPart(int car_slot_id) const
 {
-    return GetInstalledPart(slot);
+    return GetInstalledPart(car_slot_id);
 }
-// PC 00739C90 | PS2 NumbersInstalled__8RideInfo
+
 unsigned char RideInfo::NumbersInstalled()
 {
     return mPartsTable[105]||mPartsTable[113]||mPartsTable[106]||mPartsTable[114];
 }
-// PC 00739CC0 | PS2 VinylsInstalled__8RideInfo
+
 unsigned char RideInfo::VinylsInstalled()
 {
     return mPartsTable[77]!=0;
 }
-// PC 00739D50 | PS2 SetCompositeSkinNameHash__8RideInfoUi
+
 void RideInfo::SetCompositeSkinNameHash(unsigned int namehash)
 {
     mCompositeSkinHash=CarTypeInfoArray[static_cast<int>(Type)].Skinnable?namehash:0;
 }
-// PC 00739D90 | PS2 SetCompositeWheelNameHash__8RideInfoUi
+
 void RideInfo::SetCompositeWheelNameHash(unsigned int namehash)
 {
     mCompositeWheelHash=namehash;
 }
-// PC 00739DA0 | PS2 GetCompositeSpinnerNameHash__8RideInfo
+
 unsigned int RideInfo::GetCompositeSpinnerNameHash()
 {
     return mCompositeSpinnerHash;
 }
-// PC 00739DB0 | PS2 SetCompositeSpinnerNameHash__8RideInfoUi
+
 void RideInfo::SetCompositeSpinnerNameHash(unsigned int namehash)
 {
     mCompositeSpinnerHash=namehash;
 }
-// PC 00739DD0 | PS2 GetDefaultCollisionVolumeNameHash__8RideInfo
+
 unsigned int RideInfo::GetDefaultCollisionVolumeNameHash()
 {
     CarTypeInfo* info=CarTypeInfoArray+static_cast<int>(Type);
     if (!info) return 0;
     return bStringHash("_CV",static_cast<int>(bStringHash(info->BaseModelName)));
 }
-// PC 00739E90 | PS2 UsedCarTextureAddToTable__FPUiiiUi
-int UsedCarTextureAddToTable(unsigned int* table,int count,int maximum,unsigned int hash)
+
+int UsedCarTextureAddToTable(unsigned int* used_textures,int num_used_textures,int max_textures,unsigned int texture_name_hash)
 {
-    if(!hash)return 0;
-    for(int i=0;i<count;++i)if(table[i]==hash)return 0;
-    if(count<maximum){table[count]=hash;return 1;}
-    return count;
+    if(!texture_name_hash)return 0;
+    for(int i=0;i<num_used_textures;++i)if(used_textures[i]==texture_name_hash)return 0;
+    if(num_used_textures<max_textures){used_textures[num_used_textures]=texture_name_hash;return 1;}
+    return num_used_textures;
 }
 
-// PC00751860..007528C1, excluding alignment gaps; own PS2 procedure0185FA98.
-void GetUsedCarTextureInfo(UsedCarTextureInfo* info,RideInfo* ride,int frontEnd)
+void GetUsedCarTextureInfo(UsedCarTextureInfo* info,RideInfo* ride_info,int front_end_only)
 {
-    const char* baseName=CarTypeInfoArray[ride->Type].BaseModelName;
+    const char* baseName=CarTypeInfoArray[ride_info->Type].BaseModelName;
     std::memset(info,0,sizeof(*info));
     char name[64];
     bSPrintf(name,"%s_SKIN1",baseName);info->MappedSkinHash=bStringHash(name);
     bSPrintf(name,"%s_SKIN1B",baseName);info->MappedSkinBHash=bStringHash(name);
     info->MappedGlobalHash=bStringHash("GLOBAL_SKIN1");
-    CarPart* wheel=ride->GetPart(66);
+    CarPart* wheel=ride_info->GetPart(66);
     if(wheel) {
         info->MappedWheelHash=bStringHash("_WHEEL",wheel->GetTextureNameHash());
         info->MappedSpinnerHash=wheel->GetAppliedAttributeUParam(bStringHash("SPINNER_TEXTURE"),0);
     }
     info->MappedSpoilerHash=bStringHash("SPOILER_SKIN1");
     info->MappedRoofScoopHash=bStringHash("ROOF_SKIN");
-    if(ride->GetCompositeSkinNameHash()) {
-        info->ReplaceSkinHash=ride->GetCompositeSkinNameHash();
-        info->ReplaceWheelHash=ride->GetCompositeWheelNameHash();
-        info->ReplaceSpinnerHash=ride->GetCompositeSpinnerNameHash();
-        unsigned int skin=ride->GetCompositeSkinNameHash();
-        if(!skin) { CarPart* paint=ride->GetPart(76);skin=paint ? paint->GetTextureNameHash() : 0; }
+    if(ride_info->GetCompositeSkinNameHash()) {
+        info->ReplaceSkinHash=ride_info->GetCompositeSkinNameHash();
+        info->ReplaceWheelHash=ride_info->GetCompositeWheelNameHash();
+        info->ReplaceSpinnerHash=ride_info->GetCompositeSpinnerNameHash();
+        unsigned int skin=ride_info->GetCompositeSkinNameHash();
+        if(!skin) { CarPart* paint=ride_info->GetPart(76);skin=paint ? paint->GetTextureNameHash() : 0; }
         info->ReplaceSpoilerHash=skin;
-        skin=ride->GetCompositeSkinNameHash();
-        if(!skin) { CarPart* paint=ride->GetPart(76);skin=paint ? paint->GetTextureNameHash() : 0; }
+        skin=ride_info->GetCompositeSkinNameHash();
+        if(!skin) { CarPart* paint=ride_info->GetPart(76);skin=paint ? paint->GetTextureNameHash() : 0; }
         info->ReplaceRoofScoopHash=skin;
     } else {
         info->ReplaceSkinHash=info->MappedSkinHash;
@@ -374,24 +372,24 @@ void GetUsedCarTextureInfo(UsedCarTextureInfo* info,RideInfo* ride,int frontEnd)
     info->ReplaceSkinBHash=0;
     info->ReplaceGlobalHash=info->ReplaceSkinHash;
     int count=0;
-    if(ride->GetCompositeSkinNameHash()) count=UsedCarTextureAddToTable(info->TexturesToLoadPerm,0,87,ride->GetCompositeSkinNameHash());
+    if(ride_info->GetCompositeSkinNameHash()) count=UsedCarTextureAddToTable(info->TexturesToLoadPerm,0,87,ride_info->GetCompositeSkinNameHash());
     else {
         if(info->ReplaceSkinHash) count=UsedCarTextureAddToTable(info->TexturesToLoadPerm,0,87,info->ReplaceSkinHash);
         if(info->ReplaceSkinBHash) count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,info->ReplaceSkinBHash);
     }
-    unsigned int texture=ride->GetCompositeWheelNameHash();
+    unsigned int texture=ride_info->GetCompositeWheelNameHash();
     if(texture || (texture=info->ReplaceWheelHash)!=0) count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,texture);
-    texture=ride->GetCompositeSpinnerNameHash();
+    texture=ride_info->GetCompositeSpinnerNameHash();
     if(texture || (texture=info->ReplaceSpinnerHash)!=0) count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,texture);
-    const int temporary=GetTempCarSkinTextures(info->TexturesToLoadTemp,0,87,ride);
+    const int temporary=GetTempCarSkinTextures(info->TexturesToLoadTemp,0,87,ride_info);
     bSPrintf(name,"%s_SKIN2",baseName);const unsigned int skin2=bStringHash(name);
     bSPrintf(name,"%s_SKIN3",baseName);const unsigned int skin3=bStringHash(name);
     bSPrintf(name,"%s_SKIN4",baseName);const unsigned int skin4=bStringHash(name);
     count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,skin2);
     count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,skin3);
     count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,skin4);
-    CarPart* headlight=ride->GetPart(64);
-    CarPart* brakelight=ride->GetPart(65);
+    CarPart* headlight=ride_info->GetPart(64);
+    CarPart* brakelight=ride_info->GetPart(65);
     bSPrintf(name,"%s_KIT00_HEADLIGHT",baseName);unsigned int headlightName=bStringHash(name);
     bSPrintf(name,"%s_KIT00_BRAKELIGHT",baseName);unsigned int brakelightName=bStringHash(name);
     if(headlight && headlight->GetTextureNameHash()) headlightName=headlight->GetTextureNameHash();
@@ -435,7 +433,7 @@ void GetUsedCarTextureInfo(UsedCarTextureInfo* info,RideInfo* ride,int frontEnd)
     }
     if(TheGameFlowManager.GetState()!=GAMEFLOW_STATE_RACING)
         count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,bStringHash("AUDIO_SKIN"));
-    bSPrintf(name,"%s_SHADOW%s",baseName,frontEnd ? "FE" : "IG");
+    bSPrintf(name,"%s_SHADOW%s",baseName,front_end_only ? "FE" : "IG");
     info->ShadowHash=bStringHash(name);
     count+=UsedCarTextureAddToTable(info->TexturesToLoadPerm,count,87,info->ShadowHash);
     bSPrintf(name,"%s_NEON",baseName);texture=bStringHash(name);
@@ -452,11 +450,11 @@ void GetUsedCarTextureInfo(UsedCarTextureInfo* info,RideInfo* ride,int frontEnd)
     bStringHash("SMALL");bStringHash("MEDIUM");bStringHash("LARGE");
     const unsigned int squareHash=bStringHash("SQUARE"),rectHash=bStringHash("RECT"),wideHash=bStringHash("WIDE");
     for(int location=0;location<6;++location) {
-        CarPart* panel=ride->GetPart(70+location);
+        CarPart* panel=ride_info->GetPart(70+location);
         if(!panel || !panel->HasAppliedAttribute(sizeHash) || !panel->HasAppliedAttribute(shapeHash)) continue;
         const unsigned int shape=panel->GetAppliedAttributeIParam(shapeHash,0);
         for(int decal=0;decal<8;++decal) {
-            CarPart* part=ride->GetPart(83+location*8+decal);
+            CarPart* part=ride_info->GetPart(83+location*8+decal);
             if(!part) continue;
             texture=part->GetAppliedAttributeUParam(bStringHash("NAME"),0);
             if(shape==squareHash) texture=bStringHash("_SQUARE",texture);
@@ -468,32 +466,30 @@ void GetUsedCarTextureInfo(UsedCarTextureInfo* info,RideInfo* ride,int frontEnd)
     info->NumTexturesToLoadPerm=count;
     info->NumTexturesToLoadTemp=temporary;
 }
-// Whole native00739F40..00739F46. Its original identity is unproved; this
-// constant return is distinct from CarInfo_GetResourcePool at00739F60.
-unsigned int GetCarResourceMemoryPoolNumber(bool)
+
+unsigned int GetCarResourceMemoryPoolNumber(bool allocationOption)
 {
     return 3;
 }
-// PC 00739F50 | PS2 CarInfo_GetMaxCompositingBufferSize__Fv
+
 int CarInfo_GetMaxCompositingBufferSize()
 {
-    return 0x80000;
+    return CAR_COMPOSITING_BUFFER_BYTES;
 }
-// Whole native00739F60..00739F73. Own PS2 procedure018610A0 reads
-// TheCarLoader.MemoryPoolSize and conditionally subtracts the compositor cap.
+
 unsigned int CarInfo_GetResourcePool(bool needs_compositing)
 {
-    if (needs_compositing) return static_cast<unsigned int>(TheCarLoader.GetMemoryPoolSize())-0x80000u;
+    if (needs_compositing) return static_cast<unsigned int>(TheCarLoader.GetMemoryPoolSize())-CAR_COMPOSITING_BUFFER_BYTES_UINT;
     return static_cast<unsigned int>(TheCarLoader.GetMemoryPoolSize());
 }
-// PC 00747A00 | PS2 GetFirstAppliedAttribute__7CarPartUi
+
 #pragma inline_depth(0)
 CarPartAttribute* CarPart::GetFirstAppliedAttribute(unsigned int namehash)
 {
     return GetAttribute(namehash,0);
 }
 #pragma inline_depth()
-// PC 00747A10 | PS2 GetPrevAppliedAttribute__7CarPartUiP16CarPartAttribute
+
 #pragma inline_depth(0)
 CarPartAttribute* CarPart::GetPrevAppliedAttribute(unsigned int namehash,CarPartAttribute* next_attribute)
 {
@@ -503,14 +499,14 @@ CarPartAttribute* CarPart::GetPrevAppliedAttribute(unsigned int namehash,CarPart
     return previous;
 }
 #pragma inline_depth()
-// PC 00747A50 | PS2 HasAppliedAttribute__7CarPartUi
+
 #pragma inline_depth(0)
 int CarPart::HasAppliedAttribute(unsigned int namehash)
 {
     return GetAttribute(namehash,0)!=0;
 }
 #pragma inline_depth()
-// PC 00747AA0 | PS2 GetAppliedAttributeFParam__7CarPartUif
+
 #pragma inline_depth(0)
 float CarPart::GetAppliedAttributeFParam(unsigned int namehash,float default_value)
 {
@@ -518,7 +514,7 @@ float CarPart::GetAppliedAttributeFParam(unsigned int namehash,float default_val
     return attribute?attribute->Params.fParam:default_value;
 }
 #pragma inline_depth()
-// PC 00747AC0 | PS2 GetAppliedAttributeIParam__7CarPartUii
+
 #pragma inline_depth(0)
 int CarPart::GetAppliedAttributeIParam(unsigned int namehash,int default_value)
 {
@@ -526,7 +522,7 @@ int CarPart::GetAppliedAttributeIParam(unsigned int namehash,int default_value)
     return attribute?attribute->Params.iParam:default_value;
 }
 #pragma inline_depth()
-// PC 00747AE0 | PS2 GetAppliedAttributeUParam__7CarPartUiUi
+
 #pragma inline_depth(0)
 unsigned int CarPart::GetAppliedAttributeUParam(unsigned int namehash,unsigned int default_value)
 {
@@ -535,18 +531,17 @@ unsigned int CarPart::GetAppliedAttributeUParam(unsigned int namehash,unsigned i
 }
 #pragma inline_depth()
 
-// PC 00747B00 | PS2 GetCarPartIDName__15CarPartDatabasei
 const char* CarPartDatabase::GetCarPartIDName(int car_part_id)
 {
     return GetCarPartNameFromID(car_part_id);
 }
-// PC 00747B10 | PS2 GetPartIndex__15CarPartDatabaseUiiUi
+
 int CarPartDatabase::GetPartIndex(unsigned int cartype_namehash,int car_part_id,unsigned int car_part_namehash)
 {
     unsigned int index=~0u;
-    for(bNode* node=CarPartPackList.HeadNode.Next;node!=&CarPartPackList.HeadNode;node=node->Next)
+    for(bNode* listNode=CarPartPackList.HeadNode.Next;listNode!=&CarPartPackList.HeadNode;listNode=listNode->Next)
     {
-        CarPartPack* car_part_pack=static_cast<CarPartPack*>(node);
+        CarPartPack* car_part_pack=static_cast<CarPartPack*>(listNode);
         CarPart* const last_part=car_part_pack->PartsTable+car_part_pack->NumParts;
         for(CarPart* car_part=car_part_pack->PartsTable;car_part<last_part;++car_part)
         {
@@ -558,32 +553,32 @@ int CarPartDatabase::GetPartIndex(unsigned int cartype_namehash,int car_part_id,
     }
     return ~0u;
 }
-// PC 00747BB0 | PS2 GetPartIndex__15CarPartDatabaseP7CarPart
-int CarPartDatabase::GetPartIndex(CarPart* part)
+
+int CarPartDatabase::GetPartIndex(CarPart* car_part)
 {
     unsigned int index=0;
-    for(bNode* node=CarPartPackList.HeadNode.Next;node!=&CarPartPackList.HeadNode;node=node->Next)
+    for(bNode* listNode=CarPartPackList.HeadNode.Next;listNode!=&CarPartPackList.HeadNode;listNode=listNode->Next)
     {
-        CarPartPack* pack=static_cast<CarPartPack*>(node);
-        int relative=(reinterpret_cast<int>(part)-reinterpret_cast<int>(pack->PartsTable))/14;
+        CarPartPack* pack=static_cast<CarPartPack*>(listNode);
+        int relative=(reinterpret_cast<int>(car_part)-reinterpret_cast<int>(pack->PartsTable))/14;
         if(relative>=0&&relative<static_cast<int>(pack->NumParts))return index+relative;
         index+=pack->NumParts;
     }
     return ~0u;
 }
-// PC 00747C00 | PS2 GetCarPartByIndex__15CarPartDatabasei
+
 CarPart* CarPartDatabase::GetCarPartByIndex(int index)
 {
     if(index>=0)
-    for(bNode* node=CarPartPackList.HeadNode.Next;node!=&CarPartPackList.HeadNode;node=node->Next)
+    for(bNode* listNode=CarPartPackList.HeadNode.Next;listNode!=&CarPartPackList.HeadNode;listNode=listNode->Next)
     {
-        CarPartPack* pack=static_cast<CarPartPack*>(node);
+        CarPartPack* pack=static_cast<CarPartPack*>(listNode);
         if(index<static_cast<int>(pack->NumParts))return pack->PartsTable+index;
         index-=pack->NumParts;
     }
     return 0;
 }
-// PC 00747C40 | PS2 NewGetCarPart__15CarPartDatabase7CarTypeiUiP7CarParti
+
 CarPart* CarPartDatabase::NewGetCarPart(CarType car_type,int car_slot_id,unsigned int car_part_namehash,CarPart* prev_part,int upg_level)
 {
     unsigned int* types=GetTypesFromSlot(static_cast<CAR_SLOT_ID>(car_slot_id),car_type);
@@ -597,9 +592,9 @@ CarPart* CarPartDatabase::NewGetCarPart(CarType car_type,int car_slot_id,unsigne
     for(int typeIndex=firstType;typeIndex<2;++typeIndex)
     {
         if(!types[typeIndex])continue;
-        for(bNode* node=CarPartPackList.HeadNode.Next;node!=&CarPartPackList.HeadNode;node=node->Next)
+        for(bNode* listNode=CarPartPackList.HeadNode.Next;listNode!=&CarPartPackList.HeadNode;listNode=listNode->Next)
         {
-            CarPartPack* pack=static_cast<CarPartPack*>(node);
+            CarPartPack* pack=static_cast<CarPartPack*>(listNode);
             CarPart* end=pack->PartsTable+pack->NumParts;
             CarPart* current;
             if(prev_part&&typeIndex==firstType)
@@ -624,17 +619,17 @@ CarPart* CarPartDatabase::NewGetCarPart(CarType car_type,int car_slot_id,unsigne
     }
     return 0;
 }
-// PC 00747E10 | PS2 NewGetFirstCarPart__15CarPartDatabase7CarTypeiUii
+
 CarPart* CarPartDatabase::NewGetFirstCarPart(CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level)
 {
     return NewGetCarPart(car_type,car_slot_id,car_part_namehash,0,upg_level);
 }
-// PC 00747E30 | PS2 NewGetNextCarPart__15CarPartDatabaseP7CarPart7CarTypeiUii
+
 CarPart* CarPartDatabase::NewGetNextCarPart(CarPart* car_part,CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level)
 {
     return NewGetCarPart(car_type,car_slot_id,car_part_namehash,car_part,upg_level);
 }
-// PC 00747EC0 | PS2 FindPartWithLevel__F7CarType11CAR_SLOT_IDi
+
 CarPart* FindPartWithLevel(CarType car_type,CAR_SLOT_ID slot_id,int level)
 {
     for(CarPart* part=CarPartDB.NewGetCarPart(car_type,slot_id,0,0,-1);part;
@@ -642,7 +637,7 @@ CarPart* FindPartWithLevel(CarType car_type,CAR_SLOT_ID slot_id,int level)
         if(static_cast<signed char>(part->GroupNumber_UpgradeLevel>>5)==level)return part;
     return 0;
 }
-// PC 00747F10 | PS2 SetCompositeNameHash__8RideInfoi
+
 void RideInfo::SetCompositeNameHash(int skin_number)
 {
     if(skin_number>=1 && skin_number<=4) SkinType=1;
@@ -654,7 +649,7 @@ void RideInfo::SetCompositeNameHash(int skin_number)
     bSPrintf(name,"DUMMY_WHEEL%d",skin_number);mCompositeWheelHash=bStringHash(name);
     bSPrintf(name,"DUMMY_SPINNER%d",skin_number);mCompositeSpinnerHash=bStringHash(name);
 }
-// PC 00747FC0 | PS2 GetCollisionVolumeNameHash__8RideInfo
+
 unsigned int RideInfo::GetCollisionVolumeNameHash()
 {
     CarTypeInfo* info=CarTypeInfoArray+static_cast<int>(Type);
@@ -664,22 +659,22 @@ unsigned int RideInfo::GetCollisionVolumeNameHash()
     if(part&&mPartsEnabled[23])return part->GetAppliedAttributeUParam(bStringHash("CV"),hash);
     return hash;
 }
-// PC 00751530 | PS2 GetLastAppliedAttribute__7CarPartUi
+
 CarPartAttribute* CarPart::GetLastAppliedAttribute(unsigned int namehash)
 {
     return GetPrevAppliedAttribute(namehash,0);
 }
-// PC 00751540 | PS2 GetModelNameHash__7CarPartii
+
 unsigned int CarPart::GetModelNameHash(int model_num,int lod)
 {
-    if(ModelNameHashTableOffset==0xffff)return 0;
+    if(ModelNameHashTableOffset==RESOURCE_INDEX_NO_MODEL_NAME_TABLE)return 0;
     CarPartModelTable* table=MasterCarPartPack->ModelTable+ModelNameHashTableOffset;
     unsigned int hash=~0u;
     if(BaseModelNameHashSelector==1)hash=GetCarTypeNameHash();
     else if(BaseModelNameHashSelector!=0)hash=GetBrandNameHash();
     return table->GetModelNameHash(hash,model_num,lod);
 }
-// PC 007515D0 | PS2 Print__7CarPart
+
 #pragma optimize("y", off)
 void CarPart::Print()
 {
@@ -688,7 +683,7 @@ void CarPart::Print()
         attribute=GetNextAppliedAttribute(0,attribute)){}
 }
 #pragma optimize("", on)
-// PC 00751670 | PS2 NewGetNumCarParts__15CarPartDatabase7CarTypeiUii
+
 int CarPartDatabase::NewGetNumCarParts(CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upgrade_level)
 {
     int count=0;
@@ -696,7 +691,7 @@ int CarPartDatabase::NewGetNumCarParts(CarType car_type,int car_slot_id,unsigned
         part=NewGetCarPart(car_type,car_slot_id,car_part_namehash,part,upgrade_level))++count;
     return count;
 }
-// PC 007516C0 | PS2 NewGetLastCarPart__15CarPartDatabase7CarTypeiUii
+
 CarPart* CarPartDatabase::NewGetLastCarPart(CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level)
 {
     CarPart* part=NewGetCarPart(car_type,car_slot_id,car_part_namehash,0,upg_level);
@@ -704,18 +699,18 @@ CarPart* CarPartDatabase::NewGetLastCarPart(CarType car_type,int car_slot_id,uns
         part=NewGetCarPart(car_type,car_slot_id,car_part_namehash,part,upg_level)){}
     return part;
 }
-// PC 00751740 | PS2 NewGetPrevCarPart__15CarPartDatabaseP7CarPart7CarTypeiUii
+
 CarPart* CarPartDatabase::NewGetPrevCarPart(CarPart* car_part,CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level)
 {
-    CarPart* first=NewGetCarPart(car_type,car_slot_id,car_part_namehash,0,upg_level);
-    if(first==car_part)return 0;
-    CarPart* next=NewGetCarPart(car_type,car_slot_id,car_part_namehash,first,-1);
-    // The original PC loop at 00751780 does not advance this pointer.
+    CarPart* carPart=NewGetCarPart(car_type,car_slot_id,car_part_namehash,0,upg_level);
+    if(carPart==car_part)return 0;
+    CarPart* next=NewGetCarPart(car_type,car_slot_id,car_part_namehash,carPart,-1);
+
     while(next&&next!=car_part){}
     NewGetCarPart(car_type,car_slot_id,car_part_namehash,next,-1);
     return next;
 }
-// PC 007517D0 | PS2 UpdatePartsEnabled__8RideInfo
+
 void RideInfo::UpdatePartsEnabled()
 {
     std::memset(mPartsEnabled,1,sizeof(mPartsEnabled));
@@ -723,14 +718,13 @@ void RideInfo::UpdatePartsEnabled()
     bool isCaliper=PreviewPart&&PreviewPart->PartID==76&&PreviewPart->GetBrandNameHash()==caliper;
     if(PreviewPart&&(PreviewPart->PartID==66||isCaliper))mPartsEnabled[66]=0;
 }
-// PC 00751840 | PS2 GetSkinNameHash__8RideInfo
+
 unsigned int RideInfo::GetSkinNameHash()
 {
     if(mCompositeSkinHash)return mCompositeSkinHash;
     return mPartsTable[76]?mPartsTable[76]->GetTextureNameHash():0;
 }
 
-// PC 007399F0 | PS2 GetTypesFromSlot__F11CAR_SLOT_ID7CarType
 unsigned int* GetTypesFromSlot(CAR_SLOT_ID slot,CarType car_type)
 {
     const unsigned int car_type_name_hash=bStringHash(GetCarTypeName(car_type));
@@ -740,8 +734,7 @@ unsigned int* GetTypesFromSlot(CAR_SLOT_ID slot,CarType car_type)
         if (override->CarType==car_type_name_hash)
             if (override->SlotId==static_cast<unsigned int>(slot)) return override->LookupType;
     }
-    // PC has one shared two-word result buffer at 0x009AF270. Its local name
-    // is reconstructed; no additional function or dynamic allocation is used.
+
     static unsigned int type_name_hashes[2];
     type_name_hashes[0]=DefaultSlotTypeNameTable[2*static_cast<int>(slot)];
     type_name_hashes[1]=DefaultSlotTypeNameTable[2*static_cast<int>(slot)+1];
@@ -749,10 +742,10 @@ unsigned int* GetTypesFromSlot(CAR_SLOT_ID slot,CarType car_type)
     if(type_name_hashes[1]==~0u)type_name_hashes[1]=car_type_name_hash;
     return type_name_hashes;
 }
-// PC 00739CD0 | PS2 DecalsInstalledPercent__8RideInfo
+
 float RideInfo::DecalsInstalledPercent()
 {
-    // Local static name: PS2 raw record 0x0185D3F8; contents: PC 0x00905CA0.
+
     static CAR_SLOT_ID DecalsWeCareAbout[16]={
         static_cast<CAR_SLOT_ID>(83),static_cast<CAR_SLOT_ID>(91),static_cast<CAR_SLOT_ID>(99),static_cast<CAR_SLOT_ID>(100),
         static_cast<CAR_SLOT_ID>(101),static_cast<CAR_SLOT_ID>(102),static_cast<CAR_SLOT_ID>(103),static_cast<CAR_SLOT_ID>(104),
@@ -764,8 +757,6 @@ float RideInfo::DecalsInstalledPercent()
     return static_cast<float>(foundCount)*0.0625f;
 }
 
-// Original CarMemoryInfo declaration 0x01861004 and data name 0x01861010.
-// All initializer values below come from the PC table at 0x00904448.
 struct CarMemoryInfo
 {
     char* CarMemType;
@@ -780,10 +771,10 @@ CarMemoryInfo CarMemoryInfoTable[6]={
     {const_cast<char*>("BigTraffic"),{220,105,251,472,570}},
     {const_cast<char*>("HugeTraffic"),{370,205,251,472,570}},
 };
-// PC 00739F80 | PS2 CarInfo_GetResourceCost__F7CarTypebb
+
 #pragma optimize("s", on)
 #pragma inline_depth(1)
-unsigned int CarInfo_GetResourceCost(CarType type,bool is_player,bool)
+unsigned int CarInfo_GetResourceCost(CarType type,bool is_player,bool split_screen)
 {
     unsigned int mem_type_hash=CarTypeInfoArray[static_cast<int>(type)].CarMemTypeHash;
     if(is_player)mem_type_hash=bStringHash("Player");
@@ -795,8 +786,6 @@ unsigned int CarInfo_GetResourceCost(CarType type,bool is_player,bool)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// Original global declarations: raw PS2 0x01854710..0x018549EC. Pointer and
-// counter initial values are PC BSS; the slot map comes from PC 0x009036A0.
 #pragma bss_seg(push, ".bss$7B0")
 CarPartDatabase CarPartDB;
 #pragma bss_seg(pop)
@@ -866,11 +855,10 @@ CARPART_ID CarPartSlotMap[139]={
 };
 #pragma data_seg(pop)
 
-// PC 00747990 | PS2 UnloaderCarInfo__FP6bChunk
 int UnloaderCarInfo(bChunk* chunk)
 {
-    if(chunk->ID==0x34600u){CarTypeInfoArray=0;return 1;}
-    if(chunk->ID==0x80034602u)
+    if(chunk->ID==WORLD_CHUNK_CAR_TYPES){CarTypeInfoArray=0;return 1;}
+    if(chunk->ID==WORLD_CHUNK_CAR_PART_PACK)
     {
         CarPartPack* pack=reinterpret_cast<CarPartPack*>(chunk+2);
         pack->Remove();
@@ -881,29 +869,29 @@ int UnloaderCarInfo(bChunk* chunk)
     }
     return 0;
 }
-// PC 00756A90 | PS2 LoaderCarInfo__FP6bChunk
+
 int LoaderCarInfo(bChunk* chunk)
 {
-    if(chunk->ID==0x34600u)
+    if(chunk->ID==WORLD_CHUNK_CAR_TYPES)
     {
         CarTypeInfoArray=reinterpret_cast<CarTypeInfo*>((reinterpret_cast<unsigned int>(chunk)+23u)&~15u);
         return 1;
     }
-    if(chunk->ID==0x34608u){CarSlotAnimHookupTable=reinterpret_cast<signed char*>(chunk+1);return 1;}
-    if(chunk->ID==0x34609u)
+    if(chunk->ID==WORLD_CHUNK_SLOT_ANIMATION_HOOKUPS){CarSlotAnimHookupTable=reinterpret_cast<signed char*>(chunk+1);return 1;}
+    if(chunk->ID==WORLD_CHUNK_SLOT_ANIMATION_VISIBILITY)
     {
         CarSlotAnimHideOpenTable=reinterpret_cast<unsigned int*>(chunk+1);
         CarSlotAnimHideClosedTable=CarSlotAnimHideOpenTable+32;
         return 1;
     }
-    if(chunk->ID==0x34607u)
+    if(chunk->ID==WORLD_CHUNK_CAR_SLOT_TYPES)
     {
         DefaultSlotTypeNameTable=reinterpret_cast<unsigned int*>(chunk+1);
         SlotTypeOverrideTable=reinterpret_cast<CarSlotTypeOverride*>(DefaultSlotTypeNameTable+278);
         NumSlotTypeOverrides=(static_cast<unsigned int>(chunk->Size)-1112u)>>4;
         return 1;
     }
-    if(chunk->ID!=0x80034602u)return 0;
+    if(chunk->ID!=WORLD_CHUNK_CAR_PART_PACK)return 0;
     bChunk* packChunk=chunk+1;
     CarPartPack* pack=reinterpret_cast<CarPartPack*>(packChunk+1);
     bChunk* strings=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(packChunk+1)+packChunk->Size);
@@ -952,12 +940,12 @@ int LoaderCarInfo(bChunk* chunk)
         {
             switch(brand)
             {
-            case 0x02daab07u:index=&CarPartDB.PaintPart_Gloss[level];break;
-            case 0x03437a52u:index=&CarPartDB.PaintPart_Metallic[level];break;
-            case 0x03797533u:index=&CarPartDB.PaintPart_Pearl[level];break;
-            case 0x03e871f1u:index=&CarPartDB.PaintPart_Vinyl[level];break;
-            case 0x0000da27u:index=&CarPartDB.PaintPart_Rims[level];break;
-            case 0xd6640dffu:index=&CarPartDB.PaintPart_Caliper[level];break;
+            case CAR_PART_KEY_GLOSS:index=&CarPartDB.PaintPart_Gloss[level];break;
+            case CAR_PART_KEY_METAL:index=&CarPartDB.PaintPart_Metallic[level];break;
+            case CAR_PART_KEY_PEARL:index=&CarPartDB.PaintPart_Pearl[level];break;
+            case FE_KEY_VINYL:index=&CarPartDB.PaintPart_Vinyl[level];break;
+            case CAR_PART_KEY_RIM:index=&CarPartDB.PaintPart_Rims[level];break;
+            case CAR_PART_KEY_CALIPER:index=&CarPartDB.PaintPart_Caliper[level];break;
             }
         }
         else if(id==79)
@@ -982,34 +970,31 @@ int LoaderCarInfo(bChunk* chunk)
     return 1;
 }
 
-
-// Original external declarations; no callee definition credit in this file.
 enum eLanguages;
 eLanguages GetCurrentLanguage();
 bool GetIsCollectorsEdition();
-const char* GetCarSlotNameFromID(int);
+const char* GetCarSlotNameFromID(int car_slot_id);
 
-// PC00739990..007399C3.
 int CarTypeInfo::GetAvailableSkin(int index)
 {
     if (static_cast<int>(UsageType)==1)
         return static_cast<int>(GetCurrentLanguage())!=0?2:1;
     return static_cast<signed char>(AvailableSkinNumbers[index%static_cast<signed char>(NumAvailableSkinNumbers)]);
 }
-// PC00747E60..00747EB2.
-int CarTypeInfo::GetRandomSkin(unsigned int* state)
+
+int CarTypeInfo::GetRandomSkin(unsigned int* pseed)
 {
-    if (!state) state=&bDefaultSeed;
+    if (!pseed) pseed=&bDefaultSeed;
     if (static_cast<int>(UsageType)==1)
         return static_cast<int>(GetCurrentLanguage())!=0?2:1;
     if (!NumAvailableSkinNumbers) return 0;
-    return static_cast<signed char>(AvailableSkinNumbers[bRandom(static_cast<signed char>(NumAvailableSkinNumbers),state)]);
+    return static_cast<signed char>(AvailableSkinNumbers[bRandom(static_cast<signed char>(NumAvailableSkinNumbers),pseed)]);
 }
-// PC007517C0..007517C1. Original PC body is an actual empty source procedure.
+
 void GenerateMissingCarParts()
 {
 }
-// PC00739ED0..00739F31. Original release build retains both resource lookups.
+
 void PrintUsedCarTextureInfo(UsedCarTextureInfo* info)
 {
     for (int i=0;i<info->NumTexturesToLoadPerm;++i)
@@ -1017,7 +1002,7 @@ void PrintUsedCarTextureInfo(UsedCarTextureInfo* info)
     for (int i=0;i<info->NumTexturesToLoadTemp;++i)
         GetTextureInfo(info->TexturesToLoadTemp[i],0,0);
 }
-// PC00748230..007482D0.
+
 bool CarInfo_IsSkinned(CarType type)
 {
     CarTypeInfo* info=CarTypeInfoArray+static_cast<int>(type);
@@ -1028,13 +1013,12 @@ bool CarInfo_IsSkinned(CarType type)
     }
     return false;
 }
-// PC00748040..0074808B. Release PC retains the original slot-name traversal.
+
 void RideInfo::DumpForPreset(FECarRecord* car )
 {
     for (int i=0;i<139;++i) GetCarSlotNameFromID(i);
 }
 
-// PC00756E90..007571FD, including the two out-of-line attribute success tails.
 #pragma optimize("y", off)
 CarPart* RideInfo::SetPart(int car_slot_id,CarPart* car_part,bool update_enabled)
 {
@@ -1058,7 +1042,7 @@ CarPart* RideInfo::SetPart(int car_slot_id,CarPart* car_part,bool update_enabled
         else
         {
             char buffer[64];
-            int kit_number=car_part->GetAppliedAttributeIParam(0x796C0CB0u,0);
+            int kit_number=car_part->GetAppliedAttributeIParam(CAR_PART_KEY_KIT_NUMBER,0);
             bSPrintf(buffer,"%s_KIT%02d_",CarTypeInfoArray[static_cast<int>(Type)].CarTypeName,kit_number);
             unsigned int base_hash=bStringHash(buffer);
             mPartsTable[46]=CarPartDB.NewGetCarPart(Type,46,bStringHash("DAMAGE0_FRONT",static_cast<int>(base_hash)),0,-1);
@@ -1067,7 +1051,7 @@ CarPart* RideInfo::SetPart(int car_slot_id,CarPart* car_part,bool update_enabled
             mPartsTable[48]=CarPartDB.NewGetCarPart(Type,48,bStringHash("DAMAGE0_FRONTRIGHT",static_cast<int>(base_hash)),0,-1);
             mPartsTable[50]=CarPartDB.NewGetCarPart(Type,50,bStringHash("DAMAGE0_REARLEFT",static_cast<int>(base_hash)),0,-1);
             mPartsTable[51]=CarPartDB.NewGetCarPart(Type,51,bStringHash("DAMAGE0_REARRIGHT",static_cast<int>(base_hash)),0,-1);
-            kit_number=car_part->GetAppliedAttributeIParam(0x796C0CB0u,0);
+            kit_number=car_part->GetAppliedAttributeIParam(CAR_PART_KEY_KIT_NUMBER,0);
             bSPrintf(buffer,"%s_KIT%02d_",CarTypeInfoArray[static_cast<int>(Type)].CarTypeName,kit_number);
             base_hash=bStringHash(buffer);
             CarPart* leftDoor=CarPartDB.NewGetCarPart(Type,72,bStringHash("DECAL_LEFT_DOOR_RECT_MEDIUM",static_cast<int>(base_hash)),0,-1);
@@ -1085,7 +1069,6 @@ CarPart* RideInfo::SetPart(int car_slot_id,CarPart* car_part,bool update_enabled
 }
 #pragma optimize("", on)
 
-// PC007594A0..0075968F. Exact PC skipped slots and fallback order.
 void RideInfo::SetStockParts()
 {
     for (int slot=0;slot<139;++slot)
@@ -1125,346 +1108,342 @@ void RideInfo::SetStockParts()
         SetPart(79+i,CarPartDB.NewGetCarPart(Type,79+i,colours[i],0,-1),true);
 }
 
-// Original MissingCarPart and table names: FDR30 0185BC94/0185BCA0.
-// This PC table uses signed16-bit Type/Slot and an eight-byte stride.
 struct MissingCarPart { short Type,Slot; unsigned int PartNameHash; };
 #pragma data_seg(push, ".data$905")
 MissingCarPart MissingCarPartTable[330]={
-    {0,23,0xE8D2E5FFu},
-    {1,23,0xE956A4F1u},
-    {1,23,0xE956A4F2u},
-    {1,23,0xE956A4F3u},
-    {2,23,0x8F168B7Eu},
-    {2,44,0xD9ABD542u},
-    {5,44,0xC784955Eu},
-    {9,23,0x2BD81027u},
-    {9,23,0x2BD81028u},
-    {9,23,0x2BD81029u},
-    {9,23,0x2BD8102Au},
-    {9,23,0x2BD8102Bu},
-    {9,44,0x3B1AD10Fu},
-    {9,63,0x991CEE62u},
-    {9,63,0x7F1053D1u},
-    {9,63,0x81657C72u},
-    {9,63,0xC50B16AFu},
-    {9,63,0xCC0A9092u},
-    {9,63,0xCE5FB933u},
-    {9,63,0x0B05D98Du},
-    {9,63,0x75BBB14Du},
-    {9,63,0x7810D9EEu},
-    {9,63,0x7A66028Fu},
-    {9,63,0x12055370u},
-    {9,63,0x1904CD53u},
-    {9,63,0x5CAA6790u},
-    {9,63,0x1307AB39u},
-    {9,63,0x87841C3Au},
-    {9,63,0xB99CE957u},
-    {9,63,0x17123C5Au},
-    {9,63,0x8B8EAD5Bu},
-    {9,63,0x60322775u},
-    {9,63,0x7CBB2B30u},
-    {9,63,0x860FCDB4u},
-    {9,63,0xBE0B9CCCu},
-    {9,63,0x0D5B022Eu},
-    {9,63,0x5A553EEFu},
-    {9,63,0x4115E735u},
-    {9,63,0xB5925836u},
-    {9,63,0x2A0EC937u},
-    {9,63,0xBDA77A78u},
-    {9,63,0x1B1CCD7Bu},
-    {9,63,0x4D359A98u},
-    {9,63,0x9E8B3A38u},
-    {9,63,0x707CFE3Cu},
-    {9,63,0xD4AE9876u},
-    {9,63,0x5C279654u},
-    {9,63,0xD8B92997u},
-    {12,23,0xB2C9E987u},
-    {12,23,0xB2C9E988u},
-    {12,23,0xB2C9E989u},
-    {12,44,0xF105F72Du},
-    {15,23,0xABA9EEC4u},
-    {15,44,0xB58A8E48u},
-    {21,44,0x1807EFB0u},
-    {22,23,0x8E197287u},
-    {22,23,0x8E197288u},
-    {22,23,0x8E197289u},
-    {22,23,0x8E19728Au},
-    {22,23,0x8E19728Bu},
-    {22,44,0x74304F6Fu},
-    {22,63,0xFB5E50C2u},
-    {22,63,0x7733CE31u},
-    {22,63,0x7988F6D2u},
-    {22,63,0xBD2E910Fu},
-    {22,63,0xC42E0AF2u},
-    {22,63,0xC6833393u},
-    {22,63,0x032953EDu},
-    {22,63,0x6DDF2BADu},
-    {22,63,0x7034544Eu},
-    {22,63,0x72897CEFu},
-    {22,63,0x0A28CDD0u},
-    {22,63,0x112847B3u},
-    {22,63,0x54CDE1F0u},
-    {22,63,0x7F658999u},
-    {22,63,0xF3E1FA9Au},
-    {22,63,0x25FAC7B7u},
-    {22,63,0x83701ABAu},
-    {22,63,0xF7EC8BBBu},
-    {22,63,0xCC9005D5u},
-    {22,63,0x74DEA590u},
-    {22,63,0x7E334814u},
-    {22,63,0xB62F172Cu},
-    {22,63,0x057E7C8Eu},
-    {22,63,0x5278B94Fu},
-    {22,63,0xAD73C595u},
-    {22,63,0x21F03696u},
-    {22,63,0x966CA797u},
-    {22,63,0x2A0558D8u},
-    {22,63,0x877AABDBu},
-    {22,63,0xB99378F8u},
-    {22,63,0x0AE91898u},
-    {22,63,0xDCDADC9Cu},
-    {22,63,0x410C76D6u},
-    {22,63,0xC88574B4u},
-    {22,63,0x451707F7u},
-    {23,44,0xA03CC930u},
-    {40,23,0x46E0B5BCu},
-    {40,23,0x46E0B5BDu},
-    {40,23,0x46E0B5BEu},
-    {40,23,0x46E0B5BFu},
-    {40,23,0x46E0B5C0u},
-    {40,44,0x903256C4u},
-    {40,63,0xB42593F7u},
-    {40,63,0x7ED8B2A6u},
-    {40,63,0x812DDB47u},
-    {40,63,0xC4D37584u},
-    {40,63,0xCBD2EF67u},
-    {40,63,0xCE281808u},
-    {40,63,0x0ACE3862u},
-    {40,63,0x75841022u},
-    {40,63,0x77D938C3u},
-    {40,63,0x7A2E6164u},
-    {40,63,0x11CDB245u},
-    {40,63,0x18CD2C28u},
-    {40,63,0x5C72C665u},
-    {40,63,0x91D015EEu},
-    {40,63,0x064C86EFu},
-    {40,63,0x3865540Cu},
-    {40,63,0x95DAA70Fu},
-    {40,63,0x0A571810u},
-    {40,63,0xDEFA922Au},
-    {40,63,0x7C838A05u},
-    {40,63,0x85D82C89u},
-    {40,63,0xBDD3FBA1u},
-    {40,63,0x0D236103u},
-    {40,63,0x5A1D9DC4u},
-    {40,63,0xBFDE51EAu},
-    {40,63,0x345AC2EBu},
-    {40,63,0xA8D733ECu},
-    {40,63,0x3C6FE52Du},
-    {40,63,0x99E53830u},
-    {40,63,0xCBFE054Du},
-    {40,63,0x1D53A4EDu},
-    {40,63,0xEF4568F1u},
-    {40,63,0x5377032Bu},
-    {40,63,0xDAF00109u},
-    {40,63,0x5781944Cu},
-    {41,23,0x804DA256u},
-    {41,23,0x804DA257u},
-    {41,23,0x804DA258u},
-    {41,23,0x804DA259u},
-    {41,23,0x804DA25Au},
-    {41,44,0x6452F99Eu},
-    {41,63,0xED928091u},
-    {41,63,0xC7332DC0u},
-    {41,63,0xC9885661u},
-    {41,63,0x0D2DF09Eu},
-    {41,63,0x142D6A81u},
-    {41,63,0x16829322u},
-    {41,63,0x5328B37Cu},
-    {41,63,0xBDDE8B3Cu},
-    {41,63,0xC033B3DDu},
-    {41,63,0xC288DC7Eu},
-    {41,63,0x5A282D5Fu},
-    {41,63,0x6127A742u},
-    {41,63,0xA4CD417Fu},
-    {41,63,0x776AF2C8u},
-    {41,63,0xEBE763C9u},
-    {41,63,0x1E0030E6u},
-    {41,63,0x7B7583E9u},
-    {41,63,0xEFF1F4EAu},
-    {41,63,0xC4956F04u},
-    {41,63,0xC4DE051Fu},
-    {41,63,0xCE32A7A3u},
-    {41,63,0x062E76BBu},
-    {41,63,0x557DDC1Du},
-    {41,63,0xA27818DEu},
-    {41,63,0xA5792EC4u},
-    {41,63,0x19F59FC5u},
-    {41,63,0x8E7210C6u},
-    {41,63,0x220AC207u},
-    {41,63,0x7F80150Au},
-    {41,63,0xB198E227u},
-    {41,63,0x02EE81C7u},
-    {41,63,0xD4E045CBu},
-    {41,63,0x3911E005u},
-    {41,63,0xC08ADDE3u},
-    {41,63,0x3D1C7126u},
-    {47,23,0x97C932E7u},
-    {47,44,0xD2748D4Bu},
-    {49,23,0x3D86CE7Eu},
-    {49,23,0x3D86CE7Fu},
-    {49,23,0x3D86CE80u},
-    {49,23,0x3D86CE81u},
-    {49,23,0x3D86CE82u},
-    {49,44,0x80F756C6u},
-    {49,63,0xAACBACB9u},
-    {49,63,0xB76803E8u},
-    {49,63,0xB9BD2C89u},
-    {49,63,0xFD62C6C6u},
-    {49,63,0x046240A9u},
-    {49,63,0x06B7694Au},
-    {49,63,0x435D89A4u},
-    {49,63,0xAE136164u},
-    {49,63,0xB0688A05u},
-    {49,63,0xB2BDB2A6u},
-    {49,63,0x4A5D0387u},
-    {49,63,0x515C7D6Au},
-    {49,63,0x950217A7u},
-    {49,63,0x608DF7F0u},
-    {49,63,0xD50A68F1u},
-    {49,63,0x0723360Eu},
-    {49,63,0x64988911u},
-    {49,63,0xD914FA12u},
-    {49,63,0xADB8742Cu},
-    {49,63,0xB512DB47u},
-    {49,63,0xBE677DCBu},
-    {49,63,0xF6634CE3u},
-    {49,63,0x45B2B245u},
-    {49,63,0x92ACEF06u},
-    {49,63,0x8E9C33ECu},
-    {49,63,0x0318A4EDu},
-    {49,63,0x779515EEu},
-    {49,63,0x0B2DC72Fu},
-    {49,63,0x68A31A32u},
-    {49,63,0x9ABBE74Fu},
-    {49,63,0xEC1186EFu},
-    {49,63,0xBE034AF3u},
-    {49,63,0x2234E52Du},
-    {49,63,0xA9ADE30Bu},
-    {49,63,0x263F764Eu},
-    {50,44,0xCFEF89CEu},
-    {52,23,0xFD1F047Cu},
-    {52,23,0xFD1F047Du},
-    {52,23,0xFD1F047Eu},
-    {55,23,0x3AD7B64Bu},
-    {55,23,0x3AD7B64Cu},
-    {55,23,0x3AD7B64Du},
-    {55,23,0x3AD7B64Eu},
-    {55,23,0x3AD7B64Fu},
-    {55,44,0x3CDB89B3u},
-    {55,63,0xA81C9486u},
-    {55,63,0x4C9212F5u},
-    {55,63,0x4EE73B96u},
-    {55,63,0x928CD5D3u},
-    {55,63,0x998C4FB6u},
-    {55,63,0x9BE17857u},
-    {55,63,0xD88798B1u},
-    {55,63,0x433D7071u},
-    {55,63,0x45929912u},
-    {55,63,0x47E7C1B3u},
-    {55,63,0xDF871294u},
-    {55,63,0xE6868C77u},
-    {55,63,0x2A2C26B4u},
-    {55,63,0xE5B8C7DDu},
-    {55,63,0x5A3538DEu},
-    {55,63,0x8C4E05FBu},
-    {55,63,0xE9C358FEu},
-    {55,63,0x5E3FC9FFu},
-    {55,63,0x32E34419u},
-    {55,63,0x4A3CEA54u},
-    {55,63,0x53918CD8u},
-    {55,63,0x8B8D5BF0u},
-    {55,63,0xDADCC152u},
-    {55,63,0x27D6FE13u},
-    {55,63,0x13C703D9u},
-    {55,63,0x884374DAu},
-    {55,63,0xFCBFE5DBu},
-    {55,63,0x9058971Cu},
-    {55,63,0xEDCDEA1Fu},
-    {55,63,0x1FE6B73Cu},
-    {55,63,0x713C56DCu},
-    {55,63,0x432E1AE0u},
-    {55,63,0xA75FB51Au},
-    {55,63,0x2ED8B2F8u},
-    {55,63,0xAB6A463Bu},
-    {58,23,0x6267CEFBu},
-    {58,23,0x6267CEFCu},
-    {58,23,0x6267CEFDu},
-    {58,23,0x6267CEFEu},
-    {58,23,0x6267CEFFu},
-    {58,44,0xDA42E063u},
-    {58,63,0x988B17A5u},
-    {58,63,0x9AE04046u},
-    {58,63,0xDE85DA83u},
-    {58,63,0xE5855466u},
-    {58,63,0xE7DA7D07u},
-    {58,63,0x24809D61u},
-    {58,63,0x8F367521u},
-    {58,63,0x918B9DC2u},
-    {58,63,0x93E0C663u},
-    {58,63,0x2B801744u},
-    {58,63,0x327F9127u},
-    {58,63,0x76252B64u},
-    {58,63,0xDDA3CE8Du},
-    {58,63,0x52203F8Eu},
-    {58,63,0x84390CABu},
-    {58,63,0xE1AE5FAEu},
-    {58,63,0x562AD0AFu},
-    {58,63,0x2ACE4AC9u},
-    {58,63,0x9635EF04u},
-    {58,63,0x9F8A9188u},
-    {58,63,0xD78660A0u},
-    {58,63,0x26D5C602u},
-    {58,63,0x73D002C3u},
-    {58,63,0x0BB20A89u},
-    {58,63,0x802E7B8Au},
-    {58,63,0xF4AAEC8Bu},
-    {58,63,0x88439DCCu},
-    {58,63,0xE5B8F0CFu},
-    {58,63,0x17D1BDECu},
-    {58,63,0x69275D8Cu},
-    {58,63,0x3B192190u},
-    {58,63,0x9F4ABBCAu},
-    {58,63,0x26C3B9A8u},
-    {58,63,0xA3554CEBu},
-    {59,23,0x5C7E635Eu},
-    {59,23,0x5C7E635Fu},
-    {59,23,0x5C7E6360u},
-    {59,44,0x74D5E864u},
-    {60,44,0x8C8460B1u},
-    {62,23,0xAE31399Cu},
-    {65,23,0xAAB1F8E2u},
-    {65,44,0x300B9D26u},
-    {66,44,0x9806A3FBu},
-    {67,23,0x6EA1C69Eu},
-    {69,23,0x544EDD9Au},
-    {69,23,0x544EDD9Bu},
-    {69,23,0x544EDD9Cu},
-    {69,23,0x544EDD9Du},
-    {69,23,0x544EDD9Eu},
-    {69,44,0x14D85B62u},
-    {69,63,0x7E0A5DC3u},
-    {69,63,0x7BB53522u},
-    {69,63,0x6D35C7EBu},
-    {69,63,0xF8B956EAu},
-    {70,44,0x932DC043u},
-    {74,23,0x8A67D06Eu},
-    {74,44,0x1D49C032u},
+    {0,23,MISSING_PART_CAR911_TURBO_BODY_KIT05},
+    {1,23,MISSING_PART_CARRERAGT_BODY_KIT03},
+    {1,23,MISSING_PART_CARRERAGT_BODY_KIT04},
+    {1,23,MISSING_PART_CARRERAGT_BODY_KIT05},
+    {2,23,MISSING_PART_VIPER_BODY_KIT05},
+    {2,44,MISSING_PART_VIPER_SPOILER},
+    {5,44,MISSING_PART_RX8_SPOILER},
+    {9,23,MISSING_PART_CAMARO_BODY_KIT01},
+    {9,23,MISSING_PART_CAMARO_BODY_KIT02},
+    {9,23,MISSING_PART_CAMARO_BODY_KIT03},
+    {9,23,MISSING_PART_CAMARO_BODY_KIT04},
+    {9,23,MISSING_PART_CAMARO_BODY_KIT05},
+    {9,44,MISSING_PART_CAMARO_SPOILER},
+    {9,63,MISSING_PART_CAMARO_KIT00_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE06_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE07_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE13_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE16_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE17_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE20_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE02_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE03_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE04_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE23_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE26_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE32_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE06_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE07_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE13_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE16_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE17_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE20_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE05_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE09_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE10_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE21_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE31_HOOD},
+    {9,63,MISSING_PART_CAMARO_STYLE02_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE03_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE04_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE23_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE26_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE32_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE05_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE09_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE21_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE10_HOOD_CF},
+    {9,63,MISSING_PART_CAMARO_STYLE31_HOOD_CF},
+    {12,23,MISSING_PART_SLR_BODY_KIT03},
+    {12,23,MISSING_PART_SLR_BODY_KIT04},
+    {12,23,MISSING_PART_SLR_BODY_KIT05},
+    {12,44,MISSING_PART_SLR_SPOILER},
+    {15,23,MISSING_PART_CORVETTE_BODY_KIT05},
+    {15,44,MISSING_PART_CORVETTE_SPOILER},
+    {21,44,MISSING_PART_A3_SPOILER},
+    {22,23,MISSING_PART_BMWM3_GTR_BODY_KIT01},
+    {22,23,MISSING_PART_BMWM3_GTR_BODY_KIT02},
+    {22,23,MISSING_PART_BMWM3_GTR_BODY_KIT03},
+    {22,23,MISSING_PART_BMWM3_GTR_BODY_KIT04},
+    {22,23,MISSING_PART_BMWM3_GTR_BODY_KIT05},
+    {22,44,MISSING_PART_BMWM3_GTR_SPOILER},
+    {22,63,MISSING_PART_BMWM3_GTR_KIT00_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE06_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE07_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE13_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE16_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE17_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE20_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE02_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE03_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE04_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE23_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE26_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE32_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE06_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE07_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE13_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE16_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE17_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE20_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE05_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE09_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE10_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE21_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE31_HOOD},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE02_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE03_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE04_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE23_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE26_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE32_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE05_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE09_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE21_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE10_HOOD_CF},
+    {22,63,MISSING_PART_BMWM3_GTR_STYLE31_HOOD_CF},
+    {23,44,MISSING_PART_SL500_SPOILER},
+    {40,23,MISSING_PART_CAR911_GT2_BODY_KIT01},
+    {40,23,MISSING_PART_CAR911_GT2_BODY_KIT02},
+    {40,23,MISSING_PART_CAR911_GT2_BODY_KIT03},
+    {40,23,MISSING_PART_CAR911_GT2_BODY_KIT04},
+    {40,23,MISSING_PART_CAR911_GT2_BODY_KIT05},
+    {40,44,MISSING_PART_CAR911_GT2_SPOILER},
+    {40,63,MISSING_PART_CAR911_GT2_KIT00_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE06_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE07_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE13_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE16_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE17_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE20_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE02_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE03_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE04_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE23_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE26_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE32_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE06_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE07_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE13_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE16_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE17_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE20_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE05_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE09_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE10_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE21_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE31_HOOD},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE02_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE03_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE04_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE23_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE26_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE32_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE05_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE09_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE21_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE10_HOOD_CF},
+    {40,63,MISSING_PART_CAR911_GT2_STYLE31_HOOD_CF},
+    {41,23,MISSING_PART_BMWM3_GTRE46_BODY_KIT01},
+    {41,23,MISSING_PART_BMWM3_GTRE46_BODY_KIT02},
+    {41,23,MISSING_PART_BMWM3_GTRE46_BODY_KIT03},
+    {41,23,MISSING_PART_BMWM3_GTRE46_BODY_KIT04},
+    {41,23,MISSING_PART_BMWM3_GTRE46_BODY_KIT05},
+    {41,44,MISSING_PART_BMWM3_GTRE46_SPOILER},
+    {41,63,MISSING_PART_BMWM3_GTRE46_KIT00_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE06_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE07_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE13_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE16_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE17_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE20_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE02_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE03_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE04_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE23_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE26_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE32_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE06_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE07_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE13_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE16_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE17_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE20_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE05_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE09_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE10_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE21_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE31_HOOD},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE02_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE03_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE04_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE23_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE26_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE32_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE05_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE09_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE21_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE10_HOOD_CF},
+    {41,63,MISSING_PART_BMWM3_GTRE46_STYLE31_HOOD_CF},
+    {47,23,MISSING_PART_IS300_BODY_KIT05},
+    {47,44,MISSING_PART_IS300_SPOILER},
+    {49,23,MISSING_PART_SL65_BODY_KIT01},
+    {49,23,MISSING_PART_SL65_BODY_KIT02},
+    {49,23,MISSING_PART_SL65_BODY_KIT03},
+    {49,23,MISSING_PART_SL65_BODY_KIT04},
+    {49,23,MISSING_PART_SL65_BODY_KIT05},
+    {49,44,MISSING_PART_SL65_SPOILER},
+    {49,63,MISSING_PART_SL65_KIT00_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE06_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE07_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE13_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE16_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE17_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE20_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE02_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE03_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE04_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE23_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE26_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE32_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE06_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE07_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE13_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE16_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE17_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE20_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE05_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE09_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE10_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE21_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE31_HOOD},
+    {49,63,MISSING_PART_SL65_STYLE02_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE03_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE04_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE23_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE26_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE32_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE05_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE09_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE21_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE10_HOOD_CF},
+    {49,63,MISSING_PART_SL65_STYLE31_HOOD_CF},
+    {50,44,MISSING_PART_ELISE_SPOILER},
+    {52,23,MISSING_PART_FORDGT_BODY_KIT03},
+    {52,23,MISSING_PART_FORDGT_BODY_KIT04},
+    {52,23,MISSING_PART_FORDGT_BODY_KIT05},
+    {55,23,MISSING_PART_CORVETTEC6_R_BODY_KIT01},
+    {55,23,MISSING_PART_CORVETTEC6_R_BODY_KIT02},
+    {55,23,MISSING_PART_CORVETTEC6_R_BODY_KIT03},
+    {55,23,MISSING_PART_CORVETTEC6_R_BODY_KIT04},
+    {55,23,MISSING_PART_CORVETTEC6_R_BODY_KIT05},
+    {55,44,MISSING_PART_CORVETTEC6_R_SPOILER},
+    {55,63,MISSING_PART_CORVETTEC6_R_KIT00_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE06_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE07_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE13_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE16_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE17_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE20_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE02_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE03_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE04_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE23_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE26_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE32_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE06_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE07_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE13_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE16_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE17_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE20_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE05_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE09_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE10_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE21_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE31_HOOD},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE02_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE03_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE04_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE23_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE26_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE32_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE05_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE09_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE21_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE10_HOOD_CF},
+    {55,63,MISSING_PART_CORVETTEC6_R_STYLE31_HOOD_CF},
+    {58,23,MISSING_PART_RX8_SPEEDT_BODY_KIT01},
+    {58,23,MISSING_PART_RX8_SPEEDT_BODY_KIT02},
+    {58,23,MISSING_PART_RX8_SPEEDT_BODY_KIT03},
+    {58,23,MISSING_PART_RX8_SPEEDT_BODY_KIT04},
+    {58,23,MISSING_PART_RX8_SPEEDT_BODY_KIT05},
+    {58,44,MISSING_PART_RX8_SPEEDT_SPOILER},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE06_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE07_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE13_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE16_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE17_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE20_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE02_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE03_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE04_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE23_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE26_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE32_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE06_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE07_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE13_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE16_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE17_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE20_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE05_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE09_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE10_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE21_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE31_HOOD},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE02_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE03_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE04_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE23_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE26_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE32_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE05_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE09_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE21_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE10_HOOD_CF},
+    {58,63,MISSING_PART_RX8_SPEEDT_STYLE31_HOOD_CF},
+    {59,23,MISSING_PART_MURCIELAGO_BODY_KIT03},
+    {59,23,MISSING_PART_MURCIELAGO_BODY_KIT04},
+    {59,23,MISSING_PART_MURCIELAGO_BODY_KIT05},
+    {59,44,MISSING_PART_MURCIELAGO_SPOILER},
+    {60,44,MISSING_PART_A4_SPOILER},
+    {62,23,MISSING_PART_GTI_BODY_KIT05},
+    {65,23,MISSING_PART_CTS_BODY_KIT05},
+    {65,44,MISSING_PART_CTS_SPOILER},
+    {66,44,MISSING_PART_DB9_SPOILER},
+    {67,23,MISSING_PART_GALLARDO_BODY_KIT05},
+    {69,23,MISSING_PART_BMWM3_BODY_KIT01},
+    {69,23,MISSING_PART_BMWM3_BODY_KIT02},
+    {69,23,MISSING_PART_BMWM3_BODY_KIT03},
+    {69,23,MISSING_PART_BMWM3_BODY_KIT04},
+    {69,23,MISSING_PART_BMWM3_BODY_KIT05},
+    {69,44,MISSING_PART_BMWM3_SPOILER},
+    {69,63,MISSING_PART_BMWM3_STYLE32_HOOD},
+    {69,63,MISSING_PART_BMWM3_STYLE31_HOOD},
+    {69,63,MISSING_PART_BMWM3_STYLE32_HOOD_CF},
+    {69,63,MISSING_PART_BMWM3_STYLE31_HOOD_CF},
+    {70,44,MISSING_PART_CLIO_SPOILER},
+    {74,23,MISSING_PART_PUNTO_BODY_KIT05},
+    {74,44,MISSING_PART_PUNTO_SPOILER},
 };
 #pragma data_seg(pop)
 
-// PC007596E0..007597F1. At most15 attempts; the selected part pointer
-// persists between attempts exactly as in the original PC loop.
 void RideInfo::SetRandomPart(CAR_SLOT_ID slot,int upgrade_level)
 {
     int num_parts=CarPartDB.NewGetNumCarParts(Type,static_cast<int>(slot),0,upgrade_level);
@@ -1484,7 +1463,7 @@ void RideInfo::SetRandomPart(CAR_SLOT_ID slot,int upgrade_level)
         }
         else if (static_cast<int>(slot)==76 && static_cast<int>(mMyCarRenderUsage)==2)
         {
-            if (part->GetBrandNameHash()==0x03797533u) continue;
+            if (part->GetBrandNameHash()==CAR_PART_KEY_PEARL) continue;
         }
         bool part_missing=false;
         for (int n=0;n<330;++n)
@@ -1503,7 +1482,6 @@ void RideInfo::SetRandomPart(CAR_SLOT_ID slot,int upgrade_level)
     }
 }
 
-// PC0075B220..0075B312. Case2 deliberately falls through into case1.
 void RideInfo::SetRandomParts()
 {
     SetStockParts();
@@ -1517,7 +1495,7 @@ void RideInfo::SetRandomParts()
         SetRandomPart(static_cast<CAR_SLOT_ID>(131),-1);
         SetRandomPart(static_cast<CAR_SLOT_ID>(62),-1);
         SetRandomPart(static_cast<CAR_SLOT_ID>(63),-1);
-        
+
     case 1:
         SetRandomPart(static_cast<CAR_SLOT_ID>(76),-1);
         SetRandomPart(static_cast<CAR_SLOT_ID>(77),-1);
@@ -1536,11 +1514,9 @@ void RideInfo::SetRandomParts()
     }
 }
 
-// PC007598D0..0075998B. No new null guard for an invalid preset car type:
-// the original PC dereferences the failed CarTypeInfo lookup as well.
-void RideInfo::FillWithPreset(unsigned int hash)
+void RideInfo::FillWithPreset(unsigned int preset_name_hash)
 {
-    PresetCar* car=FindFEPresetCar(hash);
+    PresetCar* car=FindFEPresetCar(preset_name_hash);
     if (!car) return;
     SkinType=1;
     CarType type=GetCarTypeInfoFromHash(FEHashUpper(car->CarTypeName))->Type;
@@ -1558,7 +1534,6 @@ void RideInfo::FillWithPreset(unsigned int hash)
     }
 }
 
-// PC00748170..0074821C. CurrentRideInfo invokes its original default constructor.
 DriverInfo::DriverInfo(int unique_driver_number,DriverTypeEnum driver_type,RideInfo* ride_info,
                        const char* character_name,int skill_level,int personality_type,int starting_position)
 {

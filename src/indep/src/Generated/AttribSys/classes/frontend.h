@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 #include "../../../misc/mwattribusertypes.h"
 
@@ -12,8 +13,8 @@ public:
     eUnlockableEntity& feCarPartName() const;
     FECarPartInfo& feCarPartInfo(unsigned int nativeIndex) const;
     unsigned int Num_feCarPartInfo() const;
-    // PC 005112E0.
-    static unsigned int ClassKey() { return 0x85885722u; }
+
+    static unsigned int ClassKey() { return ATTR_CLASS_FRONTEND; }
     struct _LayoutStruct
     {
         RefSpec cam_angle, default_car;
@@ -138,288 +139,278 @@ inline bool& Attrib::Gen::frontend::IsCustomizable() const { return static_cast<
 
 inline signed char& Attrib::Gen::frontend::NameId(unsigned int index) const
 {
-    signed char* value = static_cast<signed char*>(GetAttributePointer(0x2C3C7FEBu, index));
+    signed char* value = static_cast<signed char*>(GetAttributePointer(ATTR_KEY_NAME_ID, index));
     if (!value) value = static_cast<signed char*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::frontend::RapSheetRanks(unsigned int index) const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0xF9A7D5F7u, index));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_RAP_SHEET_RANKS, index));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline unsigned int& Attrib::Gen::frontend::WarningLevel(unsigned int index) const
 {
-    unsigned int* value = static_cast<unsigned int*>(GetAttributePointer(0xB54D4A41u, index));
+    unsigned int* value = static_cast<unsigned int*>(GetAttributePointer(ATTR_KEY_WARNING_LEVEL, index));
     if (!value) value = static_cast<unsigned int*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
-inline unsigned int Attrib::Gen::frontend::Num_RapSheetRanks() const { return Get(0xF9A7D5F7u).GetLength(); }
+inline unsigned int Attrib::Gen::frontend::Num_RapSheetRanks() const { return Get(ATTR_KEY_RAP_SHEET_RANKS).GetLength(); }
 
-inline unsigned int Attrib::Gen::frontend::Num_WarningLevel() const { return Get(0xB54D4A41u).GetLength(); }
+inline unsigned int Attrib::Gen::frontend::Num_WarningLevel() const { return Get(ATTR_KEY_WARNING_LEVEL).GetLength(); }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_brakes_1(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xE4AF1260u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_BRAKES1, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_brakes_2(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x70B14851u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_BRAKES2, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_brakes_3(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x8E8B78E1u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_BRAKES3, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_brakes_4(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xB4DF5439u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_BRAKES4, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_engine_1(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x512303AFu, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_ENGINE1, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_engine_2(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xDB8A8A1Du, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_ENGINE2, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_engine_3(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x4F56A655u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_ENGINE3, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_engine_4(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x85AB21DAu, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_ENGINE4, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_induction_1(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x0E141CDEu, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_INDUCTION1, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_induction_2(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x4D3B62F3u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_INDUCTION2, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_induction_3(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xEA7F3FE4u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_INDUCTION3, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_induction_4(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xB6BE1D52u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_INDUCTION4, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_nitrous_1(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x7F6E85A3u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_NITROUS1, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_nitrous_2(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xD810D2DCu, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_NITROUS2, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_nitrous_3(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xA459ECEFu, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_NITROUS3, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_nitrous_4(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x8DA087A4u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_NITROUS4, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_suspension_1(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x37EA2169u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_SUSPENSION1, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_suspension_2(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xE5650914u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_SUSPENSION2, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_suspension_3(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xE321687Du, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_SUSPENSION3, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_suspension_4(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xFB1EF23Fu, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_SUSPENSION4, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_tires_1(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xF0C7C400u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TIRES1, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_tires_2(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x01E6DDF1u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TIRES2, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_tires_3(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x92378A0Au, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TIRES3, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_tires_4(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x16B700D6u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TIRES4, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_transmission_1(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x1E823F0Bu, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TRANSMISSION1, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_transmission_2(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0x79C8D7E9u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TRANSMISSION2, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_transmission_3(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xA1B53A33u, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TRANSMISSION3, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline type_bStringHash& Attrib::Gen::frontend::p_transmission_4(unsigned int index) const
 {
-    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(0xF424C06Du, index));
+    type_bStringHash* value = static_cast<type_bStringHash*>(GetAttributePointer(ATTR_KEY_P_TRANSMISSION4, index));
     if (!value) value = static_cast<type_bStringHash*>(DefaultDataArea(4));
     return *value;
 }
 
 inline Attrib::RefSpec& Attrib::Gen::frontend::default_car() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->default_car; }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::frontend::frontend(const RefSpec& nativeReference, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(nativeReference, nativeMsgPort, nativeOwner)
 {
     if (!mLayoutPtr) mLayoutPtr = DefaultDataArea(92);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::RefSpec& Attrib::Gen::frontend::cam_angle() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->cam_angle;
 }
 
-// R24 native effect and original own header definition scope.
 inline float& Attrib::Gen::frontend::cam_anim_speed() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->cam_anim_speed;
 }
 
-// R24 native effect and original own header definition scope.
 inline float& Attrib::Gen::frontend::cam_orbit_vertical() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->cam_orbit_vertical;
 }
 
-// R24 native effect and original own header definition scope.
 inline float& Attrib::Gen::frontend::cam_orbit_horizontal() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->cam_orbit_horizontal;
 }
 
-// R24 native effect and original own header definition scope.
 inline float& Attrib::Gen::frontend::cam_orbit_radius() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->cam_orbit_radius;
 }
 
-// R24 native effect and original own header definition scope.
 inline unsigned char& Attrib::Gen::frontend::UnlockedAt() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->UnlockedAt;
 }
 
-// R24 native effect and original own header definition scope.
 inline eUnlockableEntity& Attrib::Gen::frontend::feCarPartName() const
 {
-    eUnlockableEntity* nativeValue = static_cast<eUnlockableEntity*>(GetAttributePointer(0x3B874697u, 0));
+    eUnlockableEntity* nativeValue = static_cast<eUnlockableEntity*>(GetAttributePointer(ATTR_KEY_FE_CAR_PART_NAME, 0));
     if (!nativeValue) nativeValue = static_cast<eUnlockableEntity*>(DefaultDataArea(4));
     return *nativeValue;
 }
 
-// R24 native effect and original own header definition scope.
 inline FECarPartInfo& Attrib::Gen::frontend::feCarPartInfo(unsigned int nativeIndex) const
 {
-    FECarPartInfo* nativeValue = static_cast<FECarPartInfo*>(GetAttributePointer(0x1002EA65u, nativeIndex));
+    FECarPartInfo* nativeValue = static_cast<FECarPartInfo*>(GetAttributePointer(ATTR_KEY_FE_CAR_PART_INFO, nativeIndex));
     if (!nativeValue) nativeValue = static_cast<FECarPartInfo*>(DefaultDataArea(12));
     return *nativeValue;
 }
 
-// R24 native effect and original own header definition scope.
 inline unsigned int Attrib::Gen::frontend::Num_feCarPartInfo() const
 {
-    return Get(0x1002EA65u).GetLength();
+    return Get(ATTR_KEY_FE_CAR_PART_INFO).GetLength();
 }

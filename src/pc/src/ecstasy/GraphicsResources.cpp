@@ -1,3 +1,6 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include <C99Format.h>
 #include "GraphicsResources.hpp"
 #include "GraphicsSubmission.hpp"
@@ -5,140 +8,137 @@
 #include <cstring>
 
 #pragma bss_seg(push, ".bss$822")
-HWND gameWindow;                                    //00982BF4
+HWND gameWindow;
 #pragma bss_seg(pop)
-IDirect3D9* direct3D;                               //00982BD8
+IDirect3D9* direct3D;
 #pragma bss_seg(".bss$458")
-IDirect3DDevice9* graphicsDevice;                    //00982BDC
+IDirect3DDevice9* graphicsDevice;
 #pragma bss_seg()
-// Original PS2 name; native DWORD00982B78. The PC definition owner is provisional.
+
 #pragma bss_seg(".bss$455")
 unsigned int eFrameCounter;
 #pragma bss_seg()
-unsigned int selectedGraphicsAdapter;              //00982C14
-// Original ScreenWidth/ScreenHeight storage is defined in EcstasyE.cpp.
+unsigned int selectedGraphicsAdapter;
+
 #pragma bss_seg(".bss$439")
-IUnknown* additionalBackBufferResource;             //00982A24: only reset/release observed
+IUnknown* additionalBackBufferResource;
 #pragma bss_seg()
 #pragma bss_seg(".bss$440")
-IDirect3DSurface9* backBufferSurface;                //00982A28
+IDirect3DSurface9* backBufferSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$441")
-IDirect3DSurface9* backBufferDepthSurface;           //00982A2C
+IDirect3DSurface9* backBufferDepthSurface;
 #pragma bss_seg()
 #pragma bss_seg(push, ".bss$V05")
-IDirect3DCubeTexture9* environmentCubeTexture;       //00982A30
+IDirect3DCubeTexture9* environmentCubeTexture;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$V05")
-IDirect3DSurface9* environmentCubeSurfaces[6];        //00982A34
+IDirect3DSurface9* environmentCubeSurfaces[6];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$V05")
-IDirect3DSurface9* environmentCubeDepthSurfaces[6];   //00982A4C
+IDirect3DSurface9* environmentCubeDepthSurfaces[6];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$V05")
-IDirect3DCubeTexture9* environmentCubeStagingTexture;//00982A64
+IDirect3DCubeTexture9* environmentCubeStagingTexture;
 #pragma bss_seg(pop)
 #pragma bss_seg(".bss$444")
-IDirect3DSurface9* roadReflectionSurface;            //00982A68
+IDirect3DSurface9* roadReflectionSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$445")
-IDirect3DTexture9* roadReflectionTexture;            //00982A6C
+IDirect3DTexture9* roadReflectionTexture;
 #pragma bss_seg()
 #pragma bss_seg(".bss$105")
-IDirect3DSurface9* alternateRoadReflectionSurface;   //00982A70
+IDirect3DSurface9* alternateRoadReflectionSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$106")
-IDirect3DTexture9* alternateRoadReflectionTexture;   //00982A74
+IDirect3DTexture9* alternateRoadReflectionTexture;
 #pragma bss_seg()
 #pragma bss_seg(".bss$447")
-IDirect3DSurface9* roadReflectionDepthSurface;       //00982A78
+IDirect3DSurface9* roadReflectionDepthSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$448")
-IDirect3DTexture9* rearViewTexture;                  //00982A7C
+IDirect3DTexture9* rearViewTexture;
 #pragma bss_seg()
 #pragma bss_seg(".bss$449")
-IDirect3DSurface9* rearViewSurface;                  //00982A80
+IDirect3DSurface9* rearViewSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$450")
-IDirect3DSurface9* rearViewDepthSurface;             //00982A84
+IDirect3DSurface9* rearViewDepthSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$109")
-IDirect3DTexture9* auxiliaryRearViewTexture;         //00982A14
+IDirect3DTexture9* auxiliaryRearViewTexture;
 #pragma bss_seg()
 #pragma bss_seg(".bss$108")
-IDirect3DSurface9* auxiliaryRearViewSurface;         //00982A18
+IDirect3DSurface9* auxiliaryRearViewSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$469")
-IDirect3DSurface9* shadowColourSurface;              //00982CEC
+IDirect3DSurface9* shadowColourSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$470")
-IDirect3DTexture9* shadowColourTexture;              //00982CF0
+IDirect3DTexture9* shadowColourTexture;
 #pragma bss_seg()
 #pragma bss_seg(".bss$471")
-IDirect3DSurface9* shadowDepthSurface;               //00982CF4
+IDirect3DSurface9* shadowDepthSurface;
 #pragma bss_seg()
 #pragma bss_seg(".bss$472")
-IDirect3DTexture9* shadowDepthTexture;               //00982CF8
+IDirect3DTexture9* shadowDepthTexture;
 #pragma bss_seg()
 #pragma bss_seg(".bss$088")
-IDirect3DSurface9* postProcessSurfaces[2];            //0093DE60
+IDirect3DSurface9* postProcessSurfaces[2];
 #pragma bss_seg()
 #pragma bss_seg(".bss$089")
-IDirect3DTexture9* postProcessTextures[2];            //0093DEF8
+IDirect3DTexture9* postProcessTextures[2];
 #pragma bss_seg()
 #pragma bss_seg(".bss$436")
-IDirect3DSurface9* downsampleSurfaces[4];             //00982990
+IDirect3DSurface9* downsampleSurfaces[4];
 #pragma bss_seg()
 #pragma bss_seg(".bss$434")
-IDirect3DTexture9* downsampleTextures[4];             //00982964
+IDirect3DTexture9* downsampleTextures[4];
 #pragma bss_seg()
-IDirect3DSurface9* sceneCaptureSurface;              //00982960
-IDirect3DTexture9* sceneCaptureTexture;              //0093E7BC
-IDirect3DSurface9* multisampleSceneCaptureSurface;   //0093E7B8
+IDirect3DSurface9* sceneCaptureSurface;
+IDirect3DTexture9* sceneCaptureTexture;
+IDirect3DSurface9* multisampleSceneCaptureSurface;
 #pragma bss_seg(push, ".bss$V04")
-IDirect3DVertexBuffer9* postProcessGridVertices;      //00982C64
+IDirect3DVertexBuffer9* postProcessGridVertices;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$V04")
-IDirect3DIndexBuffer9* postProcessGridIndices;        //00982C68
+IDirect3DIndexBuffer9* postProcessGridIndices;
 #pragma bss_seg(pop)
-// The actual two132-byte native settings blocks, also copied in full by the UI.
+
 #pragma data_seg(push, ".data$D10")
-unsigned int pcVideoSettingsWords[33] = { 1, 132, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0 }; //009017B0
-unsigned int pcMaximumVideoSettingsWords[33] = { 1, 132, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0 }; //00901838
+unsigned int pcVideoSettingsWords[33] = { 1, 132, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0 };
+unsigned int pcMaximumVideoSettingsWords[33] = { 1, 132, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0 };
 #pragma data_seg(pop)
 #pragma bss_seg(".bss$463")
-int shadowDepthFormatMode;                         //00982C08
+int shadowDepthFormatMode;
 #pragma bss_seg()
 #pragma bss_seg(".bss$107")
-int auxiliaryRearViewMode;                         //00982B18
+int auxiliaryRearViewMode;
 #pragma bss_seg()
-bool cubeMapsSupported = true;                     //008F945B
-bool renderTargetsInitialized;                     //00982BAC
-unsigned int environmentMapSize = 256;             //008F8FF4
+bool cubeMapsSupported = true;
+bool renderTargetsInitialized;
+unsigned int environmentMapSize = 256;
 #pragma data_seg(push, ".data$557")
-unsigned int rearViewWidth = 256, rearViewHeight = 256; //008F9008/008F900C
+unsigned int rearViewWidth = 256, rearViewHeight = 256;
 #pragma data_seg(pop)
-D3DFORMAT environmentColourFormat = D3DFMT_A8R8G8B8; //008F8FF8=21
-D3DFORMAT environmentDepthFormat = D3DFMT_D16;       //008F8FFC=80
+D3DFORMAT environmentColourFormat = D3DFMT_A8R8G8B8;
+D3DFORMAT environmentDepthFormat = D3DFMT_D16;
 #pragma data_seg(push, ".data$555")
-D3DFORMAT reflectionColourFormat = D3DFMT_A8R8G8B8;  //008F9000=21
+D3DFORMAT reflectionColourFormat = D3DFMT_A8R8G8B8;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$556")
-D3DFORMAT reflectionDepthFormat = D3DFMT_D16;        //008F9004=80
+D3DFORMAT reflectionDepthFormat = D3DFMT_D16;
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$V02")
-eRenderTarget* currentRenderTarget;                 //00982A20
+eRenderTarget* currentRenderTarget;
 #pragma bss_seg(pop)
 #pragma bss_seg(".bss$467")
-GraphicsEffect* currentGraphicsEffect;                //00982C80
+GraphicsEffect* currentGraphicsEffect;
 #pragma bss_seg()
 
-// PC006C3A30 and006C3A40 are complete one-byte RET boundaries. These actual
-// lifecycle hooks add no implementation beyond the observed return.
 void FinishRenderTargetCreation() {}
 void BeginRenderTargetCleanup() {}
 
-// PC006BCF60..006BCF94. Native propagates the last HRESULT.
 HRESULT AcquireBackBufferSurfaces()
 {
     additionalBackBufferResource = 0;
@@ -146,8 +146,6 @@ HRESULT AcquireBackBufferSurfaces()
     return graphicsDevice->GetDepthStencilSurface(&backBufferDepthSurface);
 }
 
-// PC006BCDC0..006BCF58. Preserve the one-pixel managed fallback, white pixel,
-// all exact HRESULT!=0 tests and the native failure cleanup order.
 void CreateRoadReflectionResources()
 {
     unsigned int width, height;
@@ -169,7 +167,7 @@ void CreateRoadReflectionResources()
         D3DLOCKED_RECT locked;
         if (roadReflectionTexture->LockRect(0, &locked, 0, 0) == 0)
         {
-            *static_cast<unsigned int*>(locked.pBits) = 0xFFFFFFFFu;
+            *static_cast<unsigned int*>(locked.pBits) = ROAD_REFLECTION_FALLBACK_COLOUR;
             roadReflectionTexture->UnlockRect(0);
         }
     }
@@ -200,7 +198,6 @@ failed:
     if (alternateRoadReflectionSurface) { alternateRoadReflectionSurface->Release(); alternateRoadReflectionSurface = 0; }
 }
 
-// PC006BCFA0..006BD051. Native does not check these allocation results.
 void CreateRearViewResources()
 {
     graphicsDevice->CreateTexture(rearViewWidth, rearViewHeight, 1, D3DUSAGE_RENDERTARGET,
@@ -216,9 +213,6 @@ void CreateRearViewResources()
     }
 }
 
-// PC006BD4B0..006BD60B. A failed face query advances to the next face; a
-// failed depth creation takes cleanup immediately. The staging texture is
-// deliberately absent from the native failure/release path.
 void CreateEnvironmentMapResources()
 {
     environmentCubeTexture = 0;
@@ -274,7 +268,6 @@ failed:
     }
 }
 
-// PC006C8770..006C8841. Native checks HRESULT<0, then both depth pointers.
 HRESULT CreateShadowMapResources()
 {
     if (graphicsDevice->CreateTexture(1024, 1024, 1, D3DUSAGE_RENDERTARGET,
@@ -289,7 +282,7 @@ HRESULT CreateShadowMapResources()
     else if (shadowDepthFormatMode == 2)
     {
         if (graphicsDevice->CreateTexture(1024, 1024, 1, D3DUSAGE_DEPTHSTENCIL,
-                static_cast<D3DFORMAT>(0x36314644u), D3DPOOL_DEFAULT,
+                static_cast<D3DFORMAT>(GRAPHICS_KEY_DEPTH_FORMAT_DF16), D3DPOOL_DEFAULT,
                 &shadowDepthTexture, 0) < 0)
             return E_FAIL;
     }
@@ -302,7 +295,6 @@ HRESULT CreateShadowMapResources()
     return 0;
 }
 
-// PC006C8850..006C888D. The native routine leaves the stored pointers intact.
 void ReleaseShadowMapResources()
 {
     if (shadowColourTexture) shadowColourTexture->Release();
@@ -311,7 +303,6 @@ void ReleaseShadowMapResources()
     if (shadowDepthSurface) shadowDepthSurface->Release();
 }
 
-// PC006BD060..006BD0CA. Separate native reset boundary, also without null stores.
 void ReleaseInitialRenderTargetResources()
 {
     if (backBufferDepthSurface) backBufferDepthSurface->Release();
@@ -323,12 +314,9 @@ void ReleaseInitialRenderTargetResources()
     if (rearViewTexture) rearViewTexture->Release();
 }
 
-// PC006C86B0..006C86B6 and006C86C0..006C86C6.
 unsigned int GetShadowMapWidth() { return 1024; }
 unsigned int GetShadowMapHeight() { return 1024; }
 
-// PC006BD0D0..006BD36B, including all eleven jump-table cases that are
-// absent from the catalog's shortened top-level range.
 void InitializeRenderTargets()
 {
     int environmentDetail = pcVideoSettingsWords[2];
@@ -409,8 +397,6 @@ void InitializeRenderTargets()
     }
 }
 
-// PC006BD7C0..006BD827. First two interface calls are the exact inline
-// copy of the separately emitted AcquireBackBufferSurfaces boundary.
 void CreateRenderTargetResources()
 {
     AcquireBackBufferSurfaces();
@@ -425,8 +411,6 @@ void CreateRenderTargetResources()
     renderTargetsInitialized = true;
 }
 
-// PC006BD620..006BD7C0. Target0's depth reference is released before the
-// independent resource stores; this first call has no null guard or null store.
 void ReleaseRenderTargetResources()
 {
     BeginRenderTargetCleanup();
@@ -460,8 +444,6 @@ void ReleaseRenderTargetResources()
     if (shadowDepthSurface) { shadowDepthSurface->Release(); shadowDepthSurface = 0; }
 }
 
-// PC006C3360..006C3440. Two pairs have unconditional null stores; the
-// grid-index Release is guarded solely by the vertex-buffer pointer.
 void ReleasePostProcessingResources()
 {
     for (int i = 0; i < 2; ++i)
@@ -489,8 +471,6 @@ void ReleasePostProcessingResources()
     BeginRenderTargetCleanup();
 }
 
-// PC006BD3B0..006BD4A2. Actual flush, colour/depth binding, per-target
-// clear mask, complete D3DVIEWPORT9 and current-target state stores.
 void SelectRenderTarget(eRenderTarget* target, int clear)
 {
     FlushGraphicsSubmission();
@@ -499,11 +479,11 @@ void SelectRenderTarget(eRenderTarget* target, int clear)
     if (clear)
     {
         if ((target->ID >= 5 && target->ID <= 10) || target->ID == 1 || target->ID == 3)
-            graphicsDevice->Clear(0, 0, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xFF000000u, 1.0f, 0);
+            graphicsDevice->Clear(0, 0, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, GRAPHICS_TARGET_CLEAR_COLOUR, 1.0f, 0);
         else if (target->ID == 2)
-            graphicsDevice->Clear(0, 0, D3DCLEAR_TARGET, 0xFF000000u, 1.0f, 0);
+            graphicsDevice->Clear(0, 0, D3DCLEAR_TARGET, GRAPHICS_TARGET_CLEAR_COLOUR, 1.0f, 0);
         else
-            graphicsDevice->Clear(0, 0, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, 0xFF000000u, 1.0f, 0);
+            graphicsDevice->Clear(0, 0, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, GRAPHICS_TARGET_CLEAR_COLOUR, 1.0f, 0);
     }
     D3DVIEWPORT9 viewport;
     viewport.Y = viewport.X = 0;
@@ -516,15 +496,13 @@ void SelectRenderTarget(eRenderTarget* target, int clear)
     currentGraphicsEffect = 0;
 }
 
-// PC006DFA80..006DFAE9. Full native main shutdown; separate real effects,
-// texture and geometry families remain explicit dependencies, never stubs.
 void ShutdownGraphicsAndFileQueues()
 {
     DestroyWindow(gameWindow);
     ReleaseGraphicsEffects();
     ReleaseAllTextureResources();
     ReleaseAllGeometryResources();
-    // A pending window-mode rollback already released both sets of targets.
+
     if (RenderTargets[0].DepthSurface)
         ReleaseRenderTargetResources();
     ReleasePostProcessingResources();
@@ -539,45 +517,42 @@ void ShutdownGraphicsAndFileQueues()
     bCloseFileSystem();
 }
 
-int postProcessWidth = -1, postProcessHeight = -1;   //008F9ADC/008F9AE0
-D3DFORMAT postProcessFormat = D3DFMT_A8R8G8B8;       //008F9AD8
+int postProcessWidth = -1, postProcessHeight = -1;
+D3DFORMAT postProcessFormat = D3DFMT_A8R8G8B8;
 #pragma data_seg(push, ".data$D02")
-D3DFORMAT sceneCaptureFormat = D3DFMT_A8R8G8B8;      //008F9AE8
+D3DFORMAT sceneCaptureFormat = D3DFMT_A8R8G8B8;
 #pragma data_seg(pop)
-int downsampleWidths[4];                            //0093CAE0
-int downsampleHeights[4];                           //0093E81C
-bool postProcessLookupsInitialized;                //00988540
-IDirect3DTexture9* postProcessLookupTexture;         //0098298C
-IDirect3DTexture9* verticalLookupTexture;            //0093E870
-IDirect3DTexture9* pairedLookupTexture;              //0093D06C
+int downsampleWidths[4];
+int downsampleHeights[4];
+bool postProcessLookupsInitialized;
+IDirect3DTexture9* postProcessLookupTexture;
+IDirect3DTexture9* verticalLookupTexture;
+IDirect3DTexture9* pairedLookupTexture;
 #pragma bss_seg(push, ".bss$V01")
-IDirect3DTexture9* horizontalLookupTexture;          //00982900
+IDirect3DTexture9* horizontalLookupTexture;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$D02")
-D3DFORMAT postProcessLookupFormat = D3DFMT_A8R8G8B8; //008F9AEC
+D3DFORMAT postProcessLookupFormat = D3DFMT_A8R8G8B8;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D02")
-D3DFORMAT pairedLookupFormat = D3DFMT_A8R8G8B8;      //008F9AFC
+D3DFORMAT pairedLookupFormat = D3DFMT_A8R8G8B8;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D02")
-D3DFORMAT horizontalLookupFormat = D3DFMT_A8R8G8B8;  //008F9B04
+D3DFORMAT horizontalLookupFormat = D3DFMT_A8R8G8B8;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D02")
-unsigned int postProcessLookupSize = 32;            //008F9AF0
+unsigned int postProcessLookupSize = 32;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D02")
-unsigned int verticalLookupHeight = 256;            //008F9AF8
+unsigned int verticalLookupHeight = 256;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D02")
-unsigned int pairedLookupWidth = 256;               //008F9B00
+unsigned int pairedLookupWidth = 256;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D01")
-unsigned int horizontalLookupWidth = 256;           //008F9B08
+unsigned int horizontalLookupWidth = 256;
 #pragma data_seg(pop)
 
-// PC006C2AA0..006C2E51. The native unrolled inner loop creates the same
-// nine-by-nine cells, each with the two triangles in this precise order.
-// Vertex contents are populated by the later draw family, not by this body.
 void CreatePostProcessGrid()
 {
     graphicsDevice->CreateVertexBuffer(2400, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
@@ -601,9 +576,6 @@ void CreatePostProcessGrid()
     postProcessGridIndices->Unlock();
 }
 
-// PC006C2E60..006C3351. All native creation, disable-on-failure and
-// one-time managed lookup texture paths are present. The option indices
-// address the same actual132-byte blocks as UIOptionsScreen.
 void CreatePostProcessingResources()
 {
     postProcessWidth = ScreenWidth;
@@ -737,12 +709,9 @@ downsample_done:
     }
 }
 
-// Native serialized platform headers are not allocated here. Only their
-// established pointer/count slots and104-byte record stride are accessed.
-bList geometryPlatformResources; //00987AF0
+bList geometryPlatformResources;
 extern bPList<IUnknown> deferredGraphicsReleases;
 
-// PC006DDCA0..006DDD4D. The actual global queue is shared with frame cleanup.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void ReleaseAllGeometryResources()
@@ -793,70 +762,68 @@ void ReleaseAllGeometryResources()
 #endif
 
 #pragma bss_seg(push, ".bss$817")
-int captureMode;                         //00982BB8
+int captureMode;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$819")
-int captureSequenceRequested;            //00982BC0
+int captureSequenceRequested;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$818")
-int captureSingleRequested;              //00982BBC
+int captureSingleRequested;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$815")
-int captureCountdown;                    //00982BB0
+int captureCountdown;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$816")
-int captureSingleIndex;                  //00982BB4
+int captureSingleIndex;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$558")
-int captureSequenceLength = 20;          //008F934C
+int captureSequenceLength = 20;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$559")
-int captureSequenceInterval = 4;         //008F9350
+int captureSequenceInterval = 4;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$560")
-int captureSequenceIndex = -1;           //008F9354
+int captureSequenceIndex = -1;
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$V03")
-bool forcePostProcessAmount;             //00982C70
+bool forcePostProcessAmount;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$D15")
-float forcedPostProcessAmount = 0.2f;    //008F9B58
+float forcedPostProcessAmount = 0.2f;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D08")
 #pragma data_seg(push, ".data$X25")
-float postProcessAmountMinimum = 0.2f;   //008F9460
+float postProcessAmountMinimum = 0.2f;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$X24")
-float postProcessAmountMaximum = 1.0f;   //008F9464
+float postProcessAmountMaximum = 1.0f;
 #pragma data_seg(pop)
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D09")
-float postProcessSmoothingWeight = 0.2f; //009018C0
+float postProcessSmoothingWeight = 0.2f;
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$843")
-float smoothedPostProcessAmount;         //00988544
+float smoothedPostProcessAmount;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$562")
-int postProcessDarkLevel = 170;          //008F9478
+int postProcessDarkLevel = 170;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$561")
-int postProcessBrightLevel = 205;        //008F9470
+int postProcessBrightLevel = 205;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$563")
-int postProcessDarkMinimum = 10;         //008F947C
+int postProcessDarkMinimum = 10;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$564")
-int postProcessDarkMaximum = 72;         //008F9480
+int postProcessDarkMaximum = 72;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$565")
-int postProcessBrightMinimum = 216;      //008F9484
+int postProcessBrightMinimum = 216;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$566")
-int postProcessBrightMaximum = 62;       //008F9488
+int postProcessBrightMaximum = 62;
 #pragma data_seg(pop)
 
-// PC006C0330..006C03AB. The signed native width/height shifts supply the
-// low sixteen bits; the file stores an eighteen-byte, top-origin BGRA header.
 void WriteCaptureTgaHeader(std::FILE* file, int width, int height)
 {
     unsigned char header[18];
@@ -875,7 +842,6 @@ void WriteCaptureTgaHeader(std::FILE* file, int width, int height)
         std::fwrite(header, 1, 18, file);
 }
 
-// PC006C03B0..006C041A. Exactly26 bytes; the last two are '.' and NUL.
 void WriteCaptureTgaFooter(std::FILE* file)
 {
     unsigned char footer[28] = {};
@@ -885,8 +851,6 @@ void WriteCaptureTgaFooter(std::FILE* file)
         std::fwrite(footer, 1, 26, file);
 }
 
-// PC006C0450..006C05E0. The original does not release the copied pixel
-// allocation, including its failed fopen path. That lifetime is preserved.
 #pragma optimize("y", off)
 void WriteCapturedSurface(const D3DSURFACE_DESC* description,
                           const D3DLOCKED_RECT* locked, const char* filename)
@@ -911,7 +875,7 @@ void WriteCapturedSurface(const D3DSURFACE_DESC* description,
     char generatedName[256];
     if (!filename)
     {
-        SHGetFolderPathA(0, 0x8027, 0, 0, folder);
+        SHGetFolderPathA(0, GRAPHICS_CAPTURE_MY_PICTURES_CREATE, 0, 0, folder);
         bStrCat(folder, folder, "\\nfsmw%03d.tga");
         int index = 0;
         for (;;)
@@ -939,8 +903,6 @@ void WriteCapturedSurface(const D3DSURFACE_DESC* description,
 }
 #pragma optimize("", on)
 
-// PC006C05E0..006C0691. Failure after creation exits without releasing the
-// surface in the native executable; HRESULT is tested against zero exactly.
 void CaptureBackBuffer(const char* filename)
 {
     IDirect3DSurface9* surface;
@@ -961,8 +923,6 @@ void CaptureBackBuffer(const char* filename)
     surface->Release();
 }
 
-// PC006C0910..006C0A12. Both sequence and one-shot modes use the native
-// filename search and signed frame-counter decisions.
 void UpdateFrameCapture()
 {
     char filename[128];
@@ -1000,8 +960,6 @@ void UpdateFrameCapture()
     }
 }
 
-// PC006C37F0..006C386A. Keep the stored float between the smoothing and
-// both signed-integer conversions; the endpoints are independent stores.
 void UpdatePostProcessTone(float value)
 {
     smoothedPostProcessAmount =
@@ -1015,7 +973,6 @@ void UpdatePostProcessTone(float value)
         + postProcessBrightMinimum);
 }
 
-// PC006C3870..006C38D2. The native branch uses the original glare channel.
 void SelectPostProcessTone()
 {
     float amount = 0.0f;

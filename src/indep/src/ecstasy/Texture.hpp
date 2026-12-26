@@ -5,41 +5,39 @@ class TexturePack;
 struct TextureInfo;
 extern SlotPool* TexturePackSlotPool;
 enum TextureLockType { TEXLOCK_READ, TEXLOCK_WRITE, TEXLOCK_READWRITE };
-// The PC serialized record stride is32. Its complete field declaration is
-// unresolved; consumers use only separately proved native slots. An opaque
-// declaration does not turn the unknown platform fields into padding.
+
 struct TextureInfoPlatInfo;
 class TextureInfoPlatInterface
 {
 public:
     TextureInfoPlatInfo* PlatInfo;
-    void SetPlatInfo(TextureInfoPlatInfo*);
+    void SetPlatInfo(TextureInfoPlatInfo* info);
     void Init();
     void Close();
     void* CreateAnimData();
-    void ReleaseAnimData(void*);
-    void SetAnimData(void*);
-    void* LockImage(TextureLockType);
-    void UnlockImage(void*);
-    void* LockPalette(TextureLockType);
-    void UnlockPalette(void*);
+    void ReleaseAnimData(void* anim_data);
+    void SetAnimData(void* anim_data);
+    void* LockImage(TextureLockType lock_type);
+    void UnlockImage(void* image_lock);
+    void* LockPalette(TextureLockType lock_type);
+    void UnlockPalette(void* palette_lock);
 };
 struct TextureInfo : public TextureInfoPlatInterface, public bTNode<TextureInfo>
 {
     char DebugName[24];
     unsigned int NameHash;
-    unsigned int ClassNameHash; // Original FDR25 0158FA8C, native +28.
+    unsigned int ClassNameHash;
     unsigned int ImageParentHash;
     int ImagePlacement;
     int PalettePlacement;
     int ImageSize;
     int PaletteSize;
     int BaseImageSize;
-    short Width,Height; // PC platform accesses use MOVSX word at +44/+46.
+    short Width,Height;
     unsigned char ShiftWidth,ShiftHeight;
     unsigned char ImageCompressionType,PaletteCompressionType;
     unsigned short NumPaletteEntries;
-    signed char NumMipMapLevels; // PC platform loop uses MOVSX byte at +4E.
+    signed char NumMipMapLevels;
     unsigned char TilableUV,BiasLevel,RenderingOrder;
     unsigned char ScrollType,UsedFlag,ApplyAlphaSorting,AlphaUsageType;
     unsigned char AlphaBlendType,Flags;
@@ -54,13 +52,13 @@ public:
     int ReferenceCount;
     char* GetName() { return DebugName; }
     int IsLoaded() { if (!ImageData) return 0; if (PaletteSize && !PaletteData) return 0; return 1; }
-    // Native x87 multiplication followed by compiler __ftol2 and low-word store.
+
     void SetOffsetS(float value) { OffsetS=static_cast<short>(static_cast<long long>(value*1024.0f)); }
     void SetOffsetT(float value) { OffsetT=static_cast<short>(static_cast<long long>(value*1024.0f)); }
     void SetScaleS(float value) { ScaleS=static_cast<short>(static_cast<long long>(value*256.0f)); }
     void SetScaleT(float value) { ScaleT=static_cast<short>(static_cast<long long>(value*256.0f)); }
-    void Setup(const char*,void*,int,int,int,void*,int,int,int,int);
-    float GetScroll(float,float,int,float);
+    void Setup(const char* name,void* image_data,int image_width,int image_height,int comp_type,void* palette_data,int num_palette_entries,int alpha_usage,int alpha_blend,int alpha_sort);
+    float GetScroll(float timeValue,float speed,int scroll_type,float time_step);
     float GetScrollTimeStep();
     float GetScrollSpeedS();
     float GetScrollSpeedT();
@@ -78,9 +76,12 @@ struct TextureIndexEntry
 };
 struct TexturePackHeader
 {
-    unsigned char padding_0000[0x60];
+    int Version;
+    char Name[28];
+    char Filename[64];
     unsigned int FilenameHash;
-    unsigned char padding_0064[8];
+    unsigned int PermChunkByteOffset;
+    unsigned int PermChunkByteSize;
     int EndianSwapped;
     TexturePack* pTexturePack;
     TextureIndexEntry* TextureIndexEntryTable;
@@ -88,7 +89,7 @@ struct TexturePackHeader
 };
 struct TextureVRAMDataHeader : public bTNode<TextureVRAMDataHeader>
 {
-    unsigned char padding_0008[4];
+    int Version;
     unsigned int FilenameHash;
     int EndianSwapped;
     bChunk* VRAMDataChunk;
@@ -98,11 +99,11 @@ struct TextureAnimEntry
     unsigned int NameHash;
     TextureInfo* pTextureInfo;
     void* pPlatAnimData;
-    unsigned char padding_000C[4];
+    unsigned int pad;
 };
 struct TextureAnim
 {
-    unsigned char padding_0000[24];
+    char Name[24];
     unsigned int NameHash;
     int NumFrames;
     int FramesPerSecond;
@@ -119,9 +120,9 @@ public:
     TextureAnimEntry* TextureAnimEntryTable;
     int NumTextureAnims;
     int NumTextureAnimEntries;
-    static void* operator new(unsigned int) { return bMalloc(TexturePackSlotPool); }
+    static void* operator new(unsigned int size) { return bMalloc(TexturePackSlotPool); }
     static void operator delete(void* memory) { bFree(TexturePackSlotPool,memory); }
-    TextureAnimPack(TexturePack*,TextureAnim*,TextureAnimEntry*,int,int);
+    TextureAnimPack(TexturePack* parent_texture_pack,TextureAnim* texture_anim_table,TextureAnimEntry* texture_anim_entry_table,int num_anims,int num_anim_entries);
     ~TextureAnimPack();
     void InitAnims();
 };
@@ -130,7 +131,7 @@ struct TextureAnimPackHeader
     int Version;
     TextureAnimPack* pTextureAnimPack;
     int EndianSwapped;
-    unsigned char padding_000C[4];
+    int pad;
 };
 class TexturePack : public bTNode<TexturePack>
 {
@@ -141,25 +142,25 @@ public:
     TexturePackHeader* pPackHeader;
     int NumTextures;
     int TextureDataSize;
-    static void* operator new(unsigned int) { return bMalloc(TexturePackSlotPool); }
+    static void* operator new(unsigned int size) { return bMalloc(TexturePackSlotPool); }
     static void operator delete(void* memory) { bFree(TexturePackSlotPool,memory); }
     int GetNumTextures() { return NumTextures; }
     void SetTextureDataSize(int size) { TextureDataSize=size; }
     int GetTextureDataSize() { return TextureDataSize; }
     TexturePackHeader* GetTexturePackHeader() { return pPackHeader; }
-    TexturePack(TexturePackHeader*,int,const char*,const char*);
+    TexturePack(TexturePackHeader* pack_header,int num_textures,const char* pack_name,const char* filename);
     ~TexturePack();
-    void AttachTextureTable(TextureInfo*,TextureInfoPlatInfo*,int);
-    void UnattachTextureTable(TextureInfo*,TextureInfoPlatInfo*,int);
-    void AttachTextureInfo(TextureInfo*,TextureInfoPlatInfo*,TextureIndexEntry*);
-    void UnattachTextureInfo(TextureInfo*,TextureInfoPlatInfo*,TextureIndexEntry*);
-    void AssignTextureData(char*,int,int);
-    void UnAssignTextureData(int,int);
-    TextureIndexEntry* GetTextureIndexEntry(unsigned int);
-    TextureInfo* GetLoadedTexture(unsigned int);
-    TextureInfo* GetTexture(unsigned int);
-    TextureInfo* GetNthTexture(int);
-    void PrintNameHashes(unsigned int*,int,const char*);
+    void AttachTextureTable(TextureInfo* texture_info_table,TextureInfoPlatInfo* plat_info_table,int num_texture_info);
+    void UnattachTextureTable(TextureInfo* texture_info_table,TextureInfoPlatInfo* plat_info_table,int num_texture_info);
+    void AttachTextureInfo(TextureInfo* texture_info,TextureInfoPlatInfo* plat_info,TextureIndexEntry* index_entry);
+    void UnattachTextureInfo(TextureInfo* texture_info,TextureInfoPlatInfo* plat_info,TextureIndexEntry* index_entry);
+    void AssignTextureData(char* texture_data,int begin_pos,int num_bytes);
+    void UnAssignTextureData(int begin_pos,int num_bytes);
+    TextureIndexEntry* GetTextureIndexEntry(unsigned int name_hash);
+    TextureInfo* GetLoadedTexture(unsigned int name_hash);
+    TextureInfo* GetTexture(unsigned int name_hash);
+    TextureInfo* GetNthTexture(int count);
+    void PrintNameHashes(unsigned int* name_hash_table,int num_hashes,const char* caption);
 };
 extern eStreamPackLoader StreamingTexturePackLoader;
 extern bTList<TexturePack> TexturePackList;
@@ -177,41 +178,41 @@ extern TextureInfo* OtherEcstacyTextures[];
 extern unsigned int numOtherTex;
 extern int eDirtyTextures;
 void MaybePrintUnusedTextures();
-void eSolidNotifyTextureLoading(TexturePack*,TextureInfo*,bool);
-void FEngFontNotifyTextureLoading(TexturePack*,bool);
-void FlushFromSkinCompositeCache(unsigned int);
-void eFixupReplacementTexturesAfterUnloading(TextureInfo*);
-TextureInfo* eGetRenderTargetTextureInfo(int);
-TextureInfo* GetTextureInfo(unsigned int,int,int);
-TextureInfo* FixupTextureInfo(TextureInfo*,unsigned int,TexturePack*,bool);
-TextureInfo* FixupTextureInfoNull(TextureInfo*,unsigned int,TexturePack*,bool);
+void eSolidNotifyTextureLoading(TexturePack* texture_pack,TextureInfo* texture_info,bool loading);
+void FEngFontNotifyTextureLoading(TexturePack* texture_pack,bool loading);
+void FlushFromSkinCompositeCache(unsigned int texture_name_hash);
+void eFixupReplacementTexturesAfterUnloading(TextureInfo* texture_info);
+TextureInfo* eGetRenderTargetTextureInfo(int name_hash);
+TextureInfo* GetTextureInfo(unsigned int name_hash,int return_default_texture_if_not_found,int include_unloaded_textures);
+TextureInfo* FixupTextureInfo(TextureInfo* texture_info,unsigned int name_hash,TexturePack* texture_pack,bool loading);
+TextureInfo* FixupTextureInfoNull(TextureInfo* texture_info,unsigned int name_hash,TexturePack* texture_pack,bool loading);
 void eInitTextures();
 void eCloseTextures();
-void SetDuplicateTextureWarning(int);
-TexturePack* FindTexturePack(unsigned int);
-TextureVRAMDataHeader* FindVRAMData(unsigned int);
-void InternalLoadVRAMDataChunks(bChunk*);
-int LoaderTexturePack(bChunk*);
-int UnloaderTexturePack(bChunk*);
-TextureAnim* GetTextureAnim(unsigned int);
-void TextureLoadedStreamingEntryCallback(bChunk*,eStreamingEntry*,eStreamingPack*);
-void TextureUnloadedStreamingEntryCallback(bChunk*,eStreamingEntry*,eStreamingPack*);
-TexturePackHeader* InternalLoadTexturePackHeaderChunks(bChunk*);
-void InternalUnloadTexturePackHeaderChunks(bChunk*);
-void TextureLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1*);
-void TextureLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2*);
-void TextureUnloadingStreamingPack(eStreamingPack*);
-void eLoadStreamingTexture(unsigned int*,int,void (*)(unsigned int),unsigned int,int);
-void eUnloadStreamingTexture(unsigned int*,int);
-void eWaitForStreamingTexturePackLoading(const char*);
-void eUnloadAllStreamingTextures(const char*);
-int eIsStreamingTexturePackLoading(const char*);
-int eIsStreamingTexturePackLoaded(const char*);
-int eLoadStreamingTexturePack(const char*,void (*)(unsigned int),unsigned int,int);
-int eUnloadStreamingTexturePack(const char*);
+void SetDuplicateTextureWarning(int enabled);
+TexturePack* FindTexturePack(unsigned int filename_hash);
+TextureVRAMDataHeader* FindVRAMData(unsigned int filename_hash);
+void InternalLoadVRAMDataChunks(bChunk* chunk);
+int LoaderTexturePack(bChunk* chunks);
+int UnloaderTexturePack(bChunk* chunks);
+TextureAnim* GetTextureAnim(unsigned int name_hash);
+void TextureLoadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack);
+void TextureUnloadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack);
+TexturePackHeader* InternalLoadTexturePackHeaderChunks(bChunk* chunks);
+void InternalUnloadTexturePackHeaderChunks(bChunk* chunks);
+void TextureLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1* loading_info);
+void TextureLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2* loading_info);
+void TextureUnloadingStreamingPack(eStreamingPack* streaming_pack);
+void eLoadStreamingTexture(unsigned int* name_hash_table,int num_hashes,void (*callback)(unsigned int),unsigned int parameter,int memory_pool_num);
+void eUnloadStreamingTexture(unsigned int* name_hash_table,int num_hashes);
+void eWaitForStreamingTexturePackLoading(const char* filename);
+void eUnloadAllStreamingTextures(const char* filename);
+int eIsStreamingTexturePackLoading(const char* filename);
+int eIsStreamingTexturePackLoaded(const char* filename);
+int eLoadStreamingTexturePack(const char* filename,void (*callback_function)(unsigned int),unsigned int callback_param,int memory_pool_num);
+int eUnloadStreamingTexturePack(const char* filename);
 
-void eLoadStreamingTexture(unsigned int,void (*)(unsigned int),unsigned int,int);
-void eUnloadStreamingTexture(unsigned int);
+void eLoadStreamingTexture(unsigned int name_hash,void (*callback)(unsigned int),unsigned int param0,int memory_pool_num);
+void eUnloadStreamingTexture(unsigned int name_hash);
 
 void PcCacheTextureInfo(TextureInfo* info);
 void PcClearTextureInfoCacheEntry(unsigned int hash);

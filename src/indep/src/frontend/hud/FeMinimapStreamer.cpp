@@ -1,12 +1,12 @@
+#include "../../Identifiers/MemoryFlags.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "FeMinimapStreamer.hpp"
 ChoppedMiniMapManager* gChoppedMiniMapManager;
 #include "../../../bware/inc/bware.hpp"
 #include "../../misc/ResourceLoader.hpp"
-// Exact original LZHeader data declaration, also retained in LZCompress.cpp.
 struct LZHeader { unsigned int ID; unsigned char Version,HeaderSize; unsigned short Flags; unsigned int UncompressedSize,CompressedSize; };
-unsigned int LZDecompress(unsigned char*,unsigned char*);
+unsigned int LZDecompress(unsigned char* pSrc,unsigned char* pDst);
 
-// PC 00579780; complete original storage is 0x1B4 bytes.
 void ChoppedMiniMapManager::Init()
 {
     if (!gChoppedMiniMapManager)
@@ -26,7 +26,7 @@ ChoppedMiniMapManager::~ChoppedMiniMapManager()
 
 int ChoppedMiniMapManager::Loader(bChunk* chunk)
 {
-    if (chunk->ID == 0x3A100u)
+    if (chunk->ID == FE_KEY_MINIMAP_CHUNK)
     {
         CompressedMiniMaps[LoadingChopNum] = reinterpret_cast<LZHeader*>(chunk->GetData());
         ++LoadingChopNum;
@@ -37,7 +37,7 @@ int ChoppedMiniMapManager::Loader(bChunk* chunk)
 
 int ChoppedMiniMapManager::Unloader(bChunk* chunk)
 {
-    if (chunk->ID != 0x3A100u) return 0;
+    if (chunk->ID != FE_KEY_MINIMAP_CHUNK) return 0;
     --LoadingChopNum; CompressedMiniMaps[LoadingChopNum] = 0;
     if (LoadingChopNum == 0) UncompressMaps(0,0);
     return 1;
@@ -55,9 +55,9 @@ void ChoppedMiniMapManager::GetTextureName(char* buffer, int buffer_size, int ch
 
 int ChoppedMiniMapManager::CountAllocated()
 {
-    int result=0;
-    for (int i=0;i<NumSections;++i) if (UncompressedMiniMaps[i].Chunks) ++result;
-    return result;
+    int allocated=0;
+    for (int i=0;i<NumSections;++i) if (UncompressedMiniMaps[i].Chunks) ++allocated;
+    return allocated;
 }
 
 void ChoppedMiniMapManager::UncompressMaps(short* chop_nums, int num_chops)
@@ -92,7 +92,7 @@ void ChoppedMiniMapManager::UncompressMaps(short* chop_nums, int num_chops)
             if (compressed)
             {
                 free_section->ChopNum=chop; free_section->SizeofChunks=compressed->UncompressedSize;
-                free_section->Chunks=static_cast<bChunk*>(bMalloc(free_section->SizeofChunks,0x2000));
+                free_section->Chunks=static_cast<bChunk*>(bMalloc(free_section->SizeofChunks,B_MEMORY_ALIGN_128));
                 LZDecompress(reinterpret_cast<unsigned char*>(compressed),reinterpret_cast<unsigned char*>(free_section->Chunks));
                 LoadChunks(free_section->Chunks, free_section->SizeofChunks, "MiniMap Chop embedded");
             }

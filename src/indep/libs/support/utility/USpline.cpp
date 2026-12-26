@@ -3,8 +3,6 @@
 #include <cmath>
 #include "USpline.h"
 
-// Original variable identities: FDR15 010AB010..010AB04C. Initial values
-// are the native image data used by the complete evaluation call family.
 __declspec(selectany) __declspec(allocate(".rdata")) UMath::Matrix4 fBezierBasisMat = {
     {-1.0f, 3.0f, -3.0f, 1.0f},
     {3.0f, -6.0f, 3.0f, 0.0f},
@@ -42,7 +40,6 @@ __declspec(selectany) __declspec(allocate(".rdata")) UMath::Matrix4 fCatRom2ndBa
     {6.0f, -10.0f, 0.0f, 4.0f}
 };
 
-// PC 005D5ED0..005D5F1F | PS2 __7USpline
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 USpline::USpline()
@@ -61,11 +58,8 @@ USpline::USpline()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// Native lifetime tail call destroys fSplinePtList. No second authored body
-// is claimed for the compiler-generated member destruction.
 USpline::~USpline() {}
 
-// PC 005CB980..005CB992
 UMath::Matrix4& USpline::GetBasisMatrix(SplineType splineType)
 {
     switch (splineType)
@@ -77,7 +71,6 @@ UMath::Matrix4& USpline::GetBasisMatrix(SplineType splineType)
     }
 }
 
-// PC 005CB9A0..005CB9B2
 UMath::Matrix4& USpline::Get2ndBasisMatrix(SplineType splineType)
 {
     switch (splineType)
@@ -89,7 +82,6 @@ UMath::Matrix4& USpline::Get2ndBasisMatrix(SplineType splineType)
     }
 }
 
-// PC 005CB9C0..005CB9D2
 UMath::Matrix4& USpline::GetTangentBasisMatrix(SplineType splineType)
 {
     switch (splineType)
@@ -101,7 +93,6 @@ UMath::Matrix4& USpline::GetTangentBasisMatrix(SplineType splineType)
     }
 }
 
-// PC 005CB9E0..005CBA11
 float USpline::Smooth(float u) const
 {
     float result = (3.0f - (u + u)) * (u * u);
@@ -113,13 +104,11 @@ float USpline::Smooth(float u) const
     return result;
 }
 
-// PC 005D0BE0..005D0BE4
 int USpline::GetPointListSize() const
 {
     return static_cast<int>(fSplinePtList.size());
 }
 
-// PC 005D0BF0..005D0C69
 void USpline::BuildSplineEx(const UMath::Vector3& pos0, const UMath::Vector3& direction0,
                            const UMath::Vector3& pos1, const UMath::Vector3& direction1)
 {
@@ -139,13 +128,11 @@ void USpline::BuildSplineEx(const UMath::Vector3& pos0, const UMath::Vector3& di
     static_cast<volatile float&>(fSplineMat.v3.w) = 0.0f;
 }
 
-// PC 005D76C0..005D76F3
 void USpline::AddToSplinePtList(const UMath::Vector4& controlPt)
 {
     fSplinePtList.push_back(controlPt);
 }
 
-// PC005D0C70..005D0D07; native binding/definition ownership provisional.
 void USpline::EvaluateSpline(float t, UMath::Vector4& position)
 {
     UMath::Vector4 tvec;
@@ -166,7 +153,6 @@ void USpline::EvaluateSpline(float t, UMath::Vector4& position)
     }
 }
 
-// PC005D0D10..005D0D78; native binding/definition ownership provisional.
 void USpline::EvaluateDerivative(float t, UMath::Vector4& tangent)
 {
     UMath::Vector4 tvec;
@@ -181,7 +167,6 @@ void USpline::EvaluateDerivative(float t, UMath::Vector4& tangent)
     tangent.w = 1.0f;
 }
 
-// PC005D0D80..005D0DE8; native binding/definition ownership provisional.
 void USpline::Evaluate2ndDerivative(float t, UMath::Vector4& tangent)
 {
     UMath::Vector4 tvec;
@@ -196,14 +181,12 @@ void USpline::Evaluate2ndDerivative(float t, UMath::Vector4& tangent)
     tangent.w = 1.0f;
 }
 
-// PC005D2D30..005D2D4E; native binding/definition ownership provisional.
 void USpline::EvaluateTangent(float t, UMath::Vector4& tangent)
 {
     EvaluateDerivative(t, tangent);
     PcNormalizeUMathVector3(reinterpret_cast<const UMath::Vector3&>(tangent), reinterpret_cast<UMath::Vector3&>(tangent));
 }
 
-// PC005D2E60..005D2F05; native binding/definition ownership provisional.
 float USpline::EvaluateCurvatureXZ(float t)
 {
     UMath::Vector4 tangent, secondDerivative;
@@ -220,7 +203,6 @@ float USpline::EvaluateCurvatureXZ(float t)
     return static_cast<float>((numerator) / denominator);
 }
 
-// PC005D2D50..005D2E38; native binding/definition ownership provisional.
 float USpline::EvaluateCurvature(float t)
 {
     UMath::Vector4 tangent, secondDerivative, cross;

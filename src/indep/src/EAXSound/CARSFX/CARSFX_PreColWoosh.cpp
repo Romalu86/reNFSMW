@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../EAXSound.hpp"
 #include "../../Generated/Messages/MAudioReflection.h"
@@ -6,10 +7,8 @@
 #include "../STICH_Playback.h"
 #include "../carsfx/CARSFX_PreColWoosh.hpp"
 
-// PC TypeInfo 0x8efb5c; all four original fields traced.
-SndBase::TypeInfo CARSFX_PreColWoosh::s_TypeInfo = {static_cast<int>(0x20120u), const_cast<char*>("CARSFX_PreColWoosh"), &SndBase::s_TypeInfo, &CARSFX_PreColWoosh::CreateObject};
+SndBase::TypeInfo CARSFX_PreColWoosh::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_PRE_COL_WOOSH), const_cast<char*>("CARSFX_PreColWoosh"), &SndBase::s_TypeInfo, &CARSFX_PreColWoosh::CreateObject};
 
-// PC 004F5E90; original own CARSFX_PreColWoosh.cpp constructor scope.
 CARSFX_PreColWoosh::CARSFX_PreColWoosh()
     : mMsgBarrier(Hermes::Handler::PcCreateMember<MAudioReflection>(this,
           &CARSFX_PreColWoosh::MsgBarrier, UCrc32("FRONT_BARRIER"), 0)),
@@ -21,7 +20,6 @@ CARSFX_PreColWoosh::CARSFX_PreColWoosh()
     mDurationActive = 0.0f;
 }
 
-// PC 004F7FA0; both allocation directions retain their matching unwind delete.
 SndBase* CARSFX_PreColWoosh::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -29,30 +27,25 @@ SndBase* CARSFX_PreColWoosh::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_PreColWoosh;
 }
 
-
 SndBase::TypeInfo* CARSFX_PreColWoosh::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
-
 
 const char* CARSFX_PreColWoosh::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
 
-
 void CARSFX_PreColWoosh::Destroy()
 {
 
 }
 
-
 void CARSFX_PreColWoosh::Detach()
 {
 
 }
-
 
 void CARSFX_PreColWoosh::InitSFX()
 {
@@ -63,7 +56,6 @@ void CARSFX_PreColWoosh::InitSFX()
     WooshFadeOut.Initialize(1.0f, 1.0f, 1, LINEAR);
 }
 
-
 CARSFX_PreColWoosh::~CARSFX_PreColWoosh()
 {
     if (mMsgBarrier) Hermes::Handler::Destroy(mMsgBarrier);
@@ -71,7 +63,6 @@ CARSFX_PreColWoosh::~CARSFX_PreColWoosh()
     delete m_pWoosh;
     m_pWoosh = 0;
 }
-
 
 void CARSFX_PreColWoosh::ProcessUpdate()
 {
@@ -90,7 +81,6 @@ void CARSFX_PreColWoosh::ProcessUpdate()
     bBarrierDetected=false;
 }
 
-// PC 004DC8A0; R24 independent native audit in evidence.
 void CARSFX_PreColWoosh::BailOnWoosh()
 {
     bBailOnAll=true;
@@ -99,7 +89,6 @@ void CARSFX_PreColWoosh::BailOnWoosh()
     mResetTime=0.4f;
 }
 
-// PC 004DC840; R24 independent native audit in evidence.
 void CARSFX_PreColWoosh::MsgBarrier(const MAudioReflection& message)
 {
     if (message.GetPlayerNum()!=GetStateBase()->m_InstNum) return;
@@ -112,7 +101,6 @@ void CARSFX_PreColWoosh::MsgBarrier(const MAudioReflection& message)
     }
 }
 
-// PC 004E69B0; R24 independent native audit in evidence.
 void CARSFX_PreColWoosh::MsgBarrierHit(const MAudioReflection& message)
 {
     if (GetPhysCar() && message.GetPlayerNum()==static_cast<int>(GetPhysCar()->mWorldID))
@@ -120,12 +108,10 @@ void CARSFX_PreColWoosh::MsgBarrierHit(const MAudioReflection& message)
 }
 
 enum STICH_WHOOSH_TYPE;
-void GetWooshBlockSizeParams(eDRIVE_BY_TYPE, STICH_WHOOSH_TYPE&, int&, int&);
-// Original global00BC64C8, native914900.
-// Native CRT initializer00885C60 supplies these exact float32 bits.
+void GetWooshBlockSizeParams(eDRIVE_BY_TYPE type, STICH_WHOOSH_TYPE& base, int& numblocks, int& sizeperblock);
+
 Slope g_WooshVol_vs_Vel(0.0f,1.0f,18.0f,45.0f);
 
-// PC 004DC8E0; R24 independent native audit in evidence.
 void CARSFX_PreColWoosh::UpdateParams(float t)
 {
     WooshFadeOut.Update(t);

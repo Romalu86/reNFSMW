@@ -1,38 +1,31 @@
+#include "../Identifiers/AudioValues.hpp"
+#include "../Identifiers/Sound.hpp"
 #include <new>
 #include "EAXCarState.hpp"
 #include "eaxcar.hpp"
 
-// PC StateInfo 0x8ef988; all four original fields traced.
-CSTATE_Base::StateInfo EAXCar::s_StateInfo = {static_cast<int>(0x20000u), "EAXCar", 0, &EAXCar::CreateState};
-
+CSTATE_Base::StateInfo EAXCar::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_EAX_CAR), "EAXCar", 0, &EAXCar::CreateState};
 
 CSTATE_Base::StateInfo* EAXCar::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* EAXCar::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
-
 
 float EAXCar::GetVelocityMagnitudeMPH()
 {
     return GetPhysCar()->GetVelocityMagnitudeMPH();
 }
 
-
-
 int EAXCar::UpdateRotation()
 {
-    m_Rotation = 0x200;
+    m_Rotation = EAX_CAR_DEFAULT_ROTATION;
     return 0;
 }
-
-
-
 
 bool EAXCar::IsRearCameraOn()
 {
@@ -40,21 +33,18 @@ bool EAXCar::IsRearCameraOn()
     return false;
 }
 
-
 void EAXCar::UpdatePov()
 {
     m_IsDriveCamera = 0;
 }
 
-
-int EAXCar::SFXMessage(eSFXMessageType message , unsigned int first , unsigned int second )
+int EAXCar::SFXMessage(eSFXMessageType SFXMessageType , unsigned int first , unsigned int second )
 {
-    switch (static_cast<int>(message)) {
+    switch (static_cast<int>(SFXMessageType)) {
     case 1: return 0;
     }
     return 0;
 }
-
 
 void EAXCar::ProcessUpdate()
 {
@@ -62,7 +52,6 @@ void EAXCar::ProcessUpdate()
     for (SndBase* object = m_pHeadSFXObj; object; object = object->m_pNextSFX)
         object->ProcessUpdate();
 }
-
 
 void EAXCar::UpdateParams(float time)
 {
@@ -75,7 +64,6 @@ void EAXCar::UpdateParams(float time)
 Attrib::Gen::shiftpattern* EAXCar::g_ShiftInfo = 0;
 
 Attrib::Gen::turbosfx* EAXCar::g_TurboInfo = 0;
-
 
 EAXCar::EAXCar()
     : m_FEEngineAttribs((m_nHornState=0, static_cast<const Attrib::Collection*>(0)),0,0),
@@ -99,12 +87,10 @@ EAXCar::EAXCar()
     m_TransmissionUGL=static_cast<eAemsUpgradeLevel>(0);
 }
 
-
 EAXCar::~EAXCar()
 {
     CSTATE_Base::Destroy();
 }
-
 
 bool EAXCar::Detach()
 {
@@ -112,7 +98,6 @@ bool EAXCar::Detach()
     return CSTATE_Base::Detach();
 }
 
-// PC 004D5A10; R24 independent native audit in evidence.
 int UpgradeIntervals(int phys_cur_upgrade, int phys_num_upgrades, int aud_num_upgrades)
 {
     phys_num_upgrades=4-phys_num_upgrades;
@@ -133,7 +118,6 @@ int UpgradeIntervals(int phys_cur_upgrade, int phys_num_upgrades, int aud_num_up
     return aud_num_upgrades-1<aud_engine_upgrade ? aud_num_upgrades-1 : aud_engine_upgrade;
 }
 
-// PC 004F26D0; native allocation, null result and constructor unwind path.
 CSTATE_Base* EAXCar::CreateState(unsigned int allocator )
 {
     const char* debug_name = s_StateInfo.stateName;
@@ -142,11 +126,9 @@ CSTATE_Base* EAXCar::CreateState(unsigned int allocator )
 
 #include "SndBase.hpp"
 
-// PC 004E4FD0..004E5280. The data lookups retain their reference snapshots
-// across the actual attribute queries and use the original typed accessors.
-void EAXCar::Attach(void* attachment)
+void EAXCar::Attach(void* pAttachment)
 {
-    m_pCar=static_cast<EAX_CarState*>(attachment);
+    m_pCar=static_cast<EAX_CarState*>(pAttachment);
     if (GetSFXObject(2)) m_EngineType=eGINSU_ENG_DUAL;
     else if (GetSFXObject(1)) m_EngineType=eGINSU_ENG_SINGLE;
     else m_EngineType=eGINSU_ENG_AEMS;
@@ -183,11 +165,9 @@ void EAXCar::Attach(void* attachment)
         mTurboInfo.ChangeWithDefault(m_pCar->mAttributes.TurboSND(turboIndex).Item);
         if (!g_TurboInfo) g_TurboInfo=&mTurboInfo;
     }
-    CSTATE_Base::Attach(attachment);
+    CSTATE_Base::Attach(pAttachment);
 }
 
-// PC 004D5A90..004D5BB7. The PC caller supplies the player engine upgrade
-// level as a second argument; the PS2 own procedure has the one-argument form.
 unsigned int GenerateUpgradedEngine(EAX_CarState* car, int engineUpgradeLevel)
 {
     Attrib::Gen::pvehicle attributes(car->mAttributes);
@@ -207,5 +187,3 @@ unsigned int GenerateUpgradedEngine(EAX_CarState* car, int engineUpgradeLevel)
     Attrib::Gen::engineaudio engine(attributes.engineaudio(audioUpgrade), 0, 0);
     return engine.GetCollection();
 }
-
-// Native retail no-op virtuals remain defined once in eaxcar.hpp.

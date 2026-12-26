@@ -1,26 +1,25 @@
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../database/FEDatabase.hpp"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeWrongWIndi.hpp"
 
-// PC 0059EC70 | PS2 __10WrongWIndiPQ33UTL3COM6ObjectPCci
-WrongWIndi::WrongWIndi(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,0x20ULL), IWrongWay(owner), mIsWrongWay(false) {
+WrongWIndi::WrongWIndi(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+: HudElement(pkg_name,HUD_FEATURE_WRONG_WAY), IWrongWay(owner), mIsWrongWay(false) {
     mpWrongWayImage=RegisterImage("WRONGWAYIMAGE");
 }
 
-// PC 00568920 | PS2 SetWrongWay__10WrongWIndib
-void WrongWIndi::SetWrongWay(bool wrongWay)
+void WrongWIndi::SetWrongWay(bool isWrongWay)
 {
-    if (mIsWrongWay!=wrongWay) {
-        if (wrongWay) { mTimeBeforeDisplaying=WorldTimer; mTimeBeforeClosing.ResetLow(); }
+    if (mIsWrongWay!=isWrongWay) {
+        if (isWrongWay) { mTimeBeforeDisplaying=WorldTimer; mTimeBeforeClosing.ResetLow(); }
         else { mTimeBeforeClosing=WorldTimer; mTimeBeforeDisplaying.ResetLow(); }
-        mIsWrongWay=wrongWay;
+        mIsWrongWay=isWrongWay;
     }
 }
 
-// PC 00568800; complete PC timing and script sequence.
 void WrongWIndi::Update(IPlayer* player )
 {
     if (mIsWrongWay)
@@ -30,17 +29,17 @@ void WrongWIndi::Update(IPlayer* player )
             mTimeBeforeDisplaying.ResetLow();
             if (FEDatabase->GetVideoSettings()->WideScreen)
             {
-                if (!FEngIsScriptSet(mpWrongWayImage, 0x908E787E))
-                    FEngSetScript(mpWrongWayImage, 0x908E787E, true);
+                if (!FEngIsScriptSet(mpWrongWayImage, FE_KEY_WRONG_WAY_VISIBLE))
+                    FEngSetScript(mpWrongWayImage, FE_KEY_WRONG_WAY_VISIBLE, true);
             }
-            else if (!FEngIsScriptSet(mpWrongWayImage, 0x47510B1E))
-                FEngSetScript(mpWrongWayImage, 0x47510B1E, true);
+            else if (!FEngIsScriptSet(mpWrongWayImage, FE_KEY_WRONG_WAY_HIDDEN))
+                FEngSetScript(mpWrongWayImage, FE_KEY_WRONG_WAY_HIDDEN, true);
         }
     }
     else if (mTimeBeforeClosing.IsSet() && (WorldTimer - mTimeBeforeClosing).GetSeconds() >= 2.0f)
     {
         mTimeBeforeClosing.ResetLow();
-        if (!FEngIsScriptSet(mpWrongWayImage, 0x0016A259))
-            FEngSetScript(mpWrongWayImage, 0x0016A259, true);
+        if (!FEngIsScriptSet(mpWrongWayImage, FE_KEY_HIDE_INT))
+            FEngSetScript(mpWrongWayImage, FE_KEY_HIDE_INT, true);
     }
 }

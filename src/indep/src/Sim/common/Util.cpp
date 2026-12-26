@@ -1,9 +1,6 @@
 #include "../../../libs/support/utility/UMath.h"
 #include "../../../libs/support/utility/UVector.h"
 
-// PC 006E8F50 | PS2 Util_GenerateCarTensor__FffffRCQ25UMath7Vector3
-// Explicit float stores retain the native x87 staging. MSVC matching remains
-// unverified; y2/z2 and the Z-axis factor stay extended until their observed stores.
 UMath::Vector3 Util_GenerateCarTensor(float mass,float width,float height,float length,
                                     const UMath::Vector3& tensorScale)
 {
@@ -80,7 +77,6 @@ UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector
 #include <cstdint>
 float VU0_Atan2(float opposite,float adjacent);
 
-// Original method candidates are retained; their PC identity is provisional.
 UMath::Matrix4 Util_GenerateMatrixUnit(const UMath::Vector3& unitVector)
 {
     UMath::Vector4 up;
@@ -109,8 +105,8 @@ float Util_GaussRandom()
         u2=static_cast<float>(second);
         s=second*u2+static_cast<float>(u1)*u1;
     } while(s>=1.0f);
-    const float temp=static_cast<float>((std::log(s)/s)*-2.0f);
-    const float result=rsqrt(temp);
+    const float gaussianScaleSquared=static_cast<float>((std::log(s)/s)*-2.0f);
+    const float result=rsqrt(gaussianScaleSquared);
     valueIsSaved=true;
     value=static_cast<float>(static_cast<float>(u2)*result);
     return static_cast<float>(result*u1);

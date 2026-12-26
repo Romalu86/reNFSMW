@@ -1,6 +1,5 @@
 #pragma once
-// R25 provisional native receiver names. Only observed fields are represented;
-// no original class identity, complete sizeof, tail or allocating factory is claimed.
+
 class PcCountdownState
 {
     float mRemaining;

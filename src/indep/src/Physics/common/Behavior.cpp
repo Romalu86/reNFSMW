@@ -2,7 +2,6 @@
 #include "../PhysicsObject.h"
 #include "../../generated/attribsys/genericaccessor.h"
 
-// Original globals013BAC10..013BAC7C; native initializers00887950..00887BC1.
 Attrib::StringKey BEHAVIOR_MECHANIC_AI("BEHAVIOR_MECHANIC_AI");
 Attrib::StringKey BEHAVIOR_MECHANIC_RIGIDBODY("BEHAVIOR_MECHANIC_RIGIDBODY");
 #pragma bss_seg(push, ".bss$790")
@@ -28,7 +27,6 @@ Attrib::StringKey BEHAVIOR_MECHANIC_EFFECTS("BEHAVIOR_MECHANIC_EFFECTS");
 Attrib::StringKey BEHAVIOR_MECHANIC_RESET("BEHAVIOR_MECHANIC_RESET");
 #pragma bss_seg(pop)
 
-
 void Behavior::Pause(bool pause)
 {
     if (mPaused != pause)
@@ -39,7 +37,6 @@ void Behavior::Pause(bool pause)
     }
 }
 
-// PC 006717F0. Full own constructor; inherited allocation ABI is still pending.
 Behavior::Behavior(const BehaviorParams& params,unsigned int num_interfaces)
     : Sim::Object(num_interfaces+1),mPaused(false),mOwner(params.fowner),
       mIOwner(params.fowner),mMechanic(params.fMechanic),mSignature(params.fSig),

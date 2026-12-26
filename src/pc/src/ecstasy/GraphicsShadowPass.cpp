@@ -1,3 +1,6 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Gameplay.hpp"
 #include "GraphicsShadowPass.hpp"
 #include "GraphicsEffect.hpp"
 #include "GraphicsSubmission.hpp"
@@ -10,61 +13,56 @@
 #include <cstring>
 #include <functional>
 
-// Every word is initialized data from the three native20-byte records.
-// Only the first byte and final float of a record are read by this family;
-// no names or object members are invented for the other stored words.
-unsigned int shadowCascadeSettings[15]={ //008FAED0..008FAF0B
-    1,9,1,0x3F59999Au,0x41200000u,
-    1,2,2,0x3F59999Au,0x40400000u,
-    1,4,4,0x3F59999Au,0x41880000u
+unsigned int shadowCascadeSettings[15]={
+    1,9,1,0x3F59999Au,SHADOW_CASCADE_FIRST_FOV_DEGREES_BITS,
+    1,2,2,0x3F59999Au,SHADOW_CASCADE_SECOND_FOV_DEGREES_BITS,
+    1,4,4,0x3F59999Au,SHADOW_CASCADE_THIRD_FOV_DEGREES_BITS
 };
-float shadowLightDistance=2000.0f;        //008FAEB8
-float shadowCameraNear=1650.0f;           //008FAEC0
-float shadowCameraFar=2250.0f;            //008FAEC4
-int useMergedShadowMeshes=1;             //008FAECC
-int currentShadowCascade;               //00982CFC
-bool shadowCascadeActive;               //00982D01
-D3DXVECTOR3 shadowMainCameraPosition;    //00982D30..00982D3B
+float shadowLightDistance=2000.0f;
+float shadowCameraNear=1650.0f;
+float shadowCameraFar=2250.0f;
+int useMergedShadowMeshes=1;
+int currentShadowCascade;
+bool shadowCascadeActive;
+D3DXVECTOR3 shadowMainCameraPosition;
 #pragma bss_seg(push, ".bss$950")
-D3DXVECTOR3 shadowCameraPosition;        //00982D50..00982D5B
+D3DXVECTOR3 shadowCameraPosition;
 #pragma bss_seg(pop)
-ShadowCullingFrustum shadowReceiverFrustum; //00986DF0, CRT00888E50
-bMatrix4 shadowFrustumProjection;        //00983E00
-ShadowBoxVector shadowCasterBounds;     //00988050
+ShadowCullingFrustum shadowReceiverFrustum;
+bMatrix4 shadowFrustumProjection;
+ShadowBoxVector shadowCasterBounds;
 #pragma bss_seg(push, ".bss$951")
-ShadowBoxVector shadowReceiverBounds;   //00987B54
+ShadowBoxVector shadowReceiverBounds;
 #pragma bss_seg(pop)
-float shadowOrthographicWidth=2.0f;      //00901A84
-float shadowOrthographicHeight=1.0f;     //00901A88
-float shadowOrthographicNear=0.5f;       //00901A8C
-float shadowOrthographicFar=2.5f;        //00901A90
-float shadowPerspectiveWidthScale=1.5f;  //00901A94
-float shadowPerspectiveHeightScale=10.0f;//00901A98
-float shadowPerspectiveFarScale=10.0f;  //00901A9C
-float shadowNearOffset=20.0f;            //00901AA0
-float shadowSecondaryFovScale=0.5f;      //00901AA4
-float shadowSecondaryAspectScale=1.0f;   //00901AA8
-float shadowFrustumNear=0.01f;           //00901AAC
-float shadowFrustumFar=50.0f;            //00901AB0
-float shadowPrimaryFovScale=0.75f;       //00901AB4
-float shadowPrimaryAspectScale=1.0f;     //00901AB8
-float shadowSlopeScaleDepthBias=4.0f;    //00901ABC
-int shadowDepthBiasUnits=4;              //00901AC0
+float shadowOrthographicWidth=2.0f;
+float shadowOrthographicHeight=1.0f;
+float shadowOrthographicNear=0.5f;
+float shadowOrthographicFar=2.5f;
+float shadowPerspectiveWidthScale=1.5f;
+float shadowPerspectiveHeightScale=10.0f;
+float shadowPerspectiveFarScale=10.0f;
+float shadowNearOffset=20.0f;
+float shadowSecondaryFovScale=0.5f;
+float shadowSecondaryAspectScale=1.0f;
+float shadowFrustumNear=0.01f;
+float shadowFrustumFar=50.0f;
+float shadowPrimaryFovScale=0.75f;
+float shadowPrimaryAspectScale=1.0f;
+float shadowSlopeScaleDepthBias=4.0f;
+int shadowDepthBiasUnits=4;
 #pragma bss_seg(push, ".bss$952")
-float shadowCentreOffsetX;              //009885C0
+float shadowCentreOffsetX;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$953")
-float shadowCentreOffsetY;              //009885BC
+float shadowCentreOffsetY;
 #pragma bss_seg(pop)
-// Original CarRender.cpp owns the single shared PC903320/903328 storage.
+
 extern int DrawCars,DrawCarShadow;
-unsigned int lastShadowCameraWorldID=0xFFFFFFFFu; //00901940
-int pcSceneryRenderVariant;              //00982B9C, shared existing scenery alias
+unsigned int lastShadowCameraWorldID=WORLD_ID_INVALID_CAMERA_WORLD;
+int pcSceneryRenderVariant;
 extern unsigned char* pcTimeOfDayState;
 void RenderWorldModels(eView* view,int reflection);
 
-// PC006D7950..006D79C9. The native StopUpdating condition guards the
-// calculation as well as the FOV store; near/far updates remain unconditional.
 void ConfigureShadowViewCamera(int cascadeIndex)
 {
     eView* shadowView=&eViews[15+cascadeIndex];
@@ -82,11 +80,8 @@ void ConfigureShadowViewCamera(int cascadeIndex)
     shadowView->PlatInfo->CalculateViewMatricies(shadowView,0.0f,0.0f,0.0f,true);
 }
 
-// PC006E44C0..006E54DC. The fourth stack argument has no native reads.
-// The local point vector uses the observed old STL allocation/copy/unwind
-// family; its destruction precedes the final shared render-state writes.
 #pragma inline_depth(0)
-void RenderShadowCascade(eView* mainView,GrandSceneryCullInfo* scenery,int cascadeIndex,int)
+void RenderShadowCascade(eView* mainView,GrandSceneryCullInfo* scenery,int cascadeIndex,int passIndex)
 {
     eView* shadowView=&eViews[15+cascadeIndex];
     currentShadowCascade=cascadeIndex;
@@ -97,7 +92,7 @@ void RenderShadowCascade(eView* mainView,GrandSceneryCullInfo* scenery,int casca
     shadowMainCameraPosition.y=mainView->pCamera->GetPosition()->y;
     shadowMainCameraPosition.z=mainView->pCamera->GetPosition()->z;
     bVector3 sunDirection;
-    PcNormalizeVector3(&sunDirection,reinterpret_cast<const bVector3*>(pcTimeOfDayState+0x180));
+    PcNormalizeVector3(&sunDirection,reinterpret_cast<const bVector3*>(pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_DIRECTION));
     const long double lightOffsetX=static_cast<long double>(sunDirection.x)*shadowLightDistance;
     const float lightOffsetY=sunDirection.y*shadowLightDistance;
     const float lightOffsetZ=sunDirection.z*shadowLightDistance;
@@ -107,8 +102,7 @@ void RenderShadowCascade(eView* mainView,GrandSceneryCullInfo* scenery,int casca
     bVector3 up;
     up.x=0.0f;up.y=0.0f;up.z=1.0f;
     bMatrix4 cameraMatrix;
-    // Both compact globals supply only the XYZ values read by the actual
-    // look-at boundary; no fourth component is read or claimed as storage.
+
     BuildGraphicsLookAtMatrix(&cameraMatrix,
         reinterpret_cast<const bVector3*>(&shadowCameraPosition),
         reinterpret_cast<const bVector3*>(&shadowMainCameraPosition),&up);
@@ -287,8 +281,8 @@ void RenderShadowCascade(eView* mainView,GrandSceneryCullInfo* scenery,int casca
         }
         if (static_cast<int>(pcVideoSettingsWords[32])>0)
         {
-            const int flags=useMergedShadowMeshes ? (pcVideoSettingsWords[32]==1 ? 0x2000 : 0x200) :
-                (pcSceneryRenderVariant|0x100);
+            const int flags=useMergedShadowMeshes ? (pcVideoSettingsWords[32]==1 ? RENDER_MERGED_SHADOWS_LOW : RENDER_MERGED_SHADOWS) :
+                (pcSceneryRenderVariant|RENDER_INDIVIDUAL_SHADOWS);
             scenery->StuffScenery(shadowView,flags);
             if (!graphicsSubmissionCount)
                 graphicsSubmissionBatchCount=0;
@@ -367,8 +361,6 @@ void RenderShadowCascade(eView* mainView,GrandSceneryCullInfo* scenery,int casca
 }
 #pragma inline_depth()
 
-// PC006E54E0..006E558A. The bias unit is the exact float008B004C;
-// no other cascades are dispatched by this native wrapper.
 void RenderShadowMaps(eView* mainView,GrandSceneryCullInfo* scenery)
 {
     float depthBias=static_cast<float>(static_cast<float>(shadowDepthBiasUnits)*

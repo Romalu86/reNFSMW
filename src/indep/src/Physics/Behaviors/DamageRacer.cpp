@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../Behavior.h"
 #include "../Behaviors/DamageVehicle.h"
 #include "../../interfaces/simables/ISpikeable.h"
@@ -10,7 +11,7 @@
 class ETirePunctured : public Event
 {
 public:
-    // Original nested type record 0x01235CCC.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -26,7 +27,7 @@ private:
 class ETireBlown : public Event
 {
 public:
-    // Original nested type record 0x01235348.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -40,14 +41,11 @@ private:
     unsigned int fIndex;
 };
 
-
-
 eTireDamage DamageRacer::GetTireDamage(unsigned int wheelId) const
 {
     if(wheelId>=4) return TIRE_DAMAGE_NONE;
     return static_cast<eTireDamage>(mDamage[wheelId]);
 }
-
 
 unsigned int DamageRacer::GetNumBlowouts() const
 {
@@ -56,13 +54,11 @@ unsigned int DamageRacer::GetNumBlowouts() const
     return count;
 }
 
-
-bool DamageRacer::IsLightDamaged(VehicleFX::ID id) const
+bool DamageRacer::IsLightDamaged(VehicleFX::ID idx) const
 {
     if(!CanDamageVisuals()) return false;
-    return DamageVehicle::IsLightDamaged(id);
+    return DamageVehicle::IsLightDamaged(idx);
 }
-
 
 DamageZone::Info DamageRacer::GetZoneDamage() const
 {
@@ -70,13 +66,11 @@ DamageZone::Info DamageRacer::GetZoneDamage() const
     return DamageVehicle::GetZoneDamage();
 }
 
-
 bool DamageRacer::CanDamageVisuals() const
 {
     if(FEDatabase && !FEDatabase->GetGameplaySettings()->Damage) return false;
     return DamageVehicle::CanDamageVisuals();
 }
-
 
 void DamageRacer::ResetDamage()
 {
@@ -84,7 +78,6 @@ void DamageRacer::ResetDamage()
     memset(mBlowOutTimes,0,sizeof(mBlowOutTimes));
     memset(mDamage,0,sizeof(mDamage));
 }
-
 
 void DamageRacer::Puncture(unsigned int wheelId)
 {
@@ -97,7 +90,6 @@ void DamageRacer::Puncture(unsigned int wheelId)
         new ETirePunctured(GetOwner()->GetInstanceHandle(),wheelId);
     }
 }
-
 
 void DamageRacer::OnTaskSimulate(float dT)
 {
@@ -117,7 +109,6 @@ void DamageRacer::OnTaskSimulate(float dT)
     mShockTimer=0.0f;
 }
 
-// Complete original authored destructor; compiler deleting wrapper adds no source body.
 DamageRacer::~DamageRacer()
 {}
 
@@ -135,24 +126,20 @@ void DamageRacer::OnBehaviorChange(const UCrc32& mechanic)
 
 #include "../PhysicsObject.h"
 
-
 void bBreak();
 
-// Native006BAD60..006BADF6; typed parameter copy is eliminated by the PC
-// compiler because neither this constructor nor its base reads dp.
 Behavior* DamageRacer::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = DamageParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const DamageParams dp=*static_cast<const DamageParams*>(p->GetData());
+    const DamageParams dp=*static_cast<const DamageParams*>(simulationParams->GetData());
     return new DamageRacer(params,dp);
 }
 
-// Original global01490480; native CRT008882A0..008882D1.
 Behavior::Prototype __DamageRacer(UCrc32("DamageRacer"),&DamageRacer::Construct);

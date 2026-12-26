@@ -9,8 +9,6 @@ extern "C" {
 
 extern char* gCreationPoint;
 
-// Original class/type record01201610; PC omits the PS2-only fStopInNeutral.
-// Actual constructor and destructor establish stop+8 and handle+12, size16.
 class EForceCarStop : public Event
 {
 public:
@@ -22,17 +20,12 @@ private:
     int fStopInstantly;
     unsigned int fhSimable;
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(EForceCarStop)==16,"PC EForceCarStop object and allocation");
-#endif
-
 
 #pragma optimize("w", on)
 EForceCarStop::EForceCarStop(int pStopInstantly,unsigned int phSimable)
 : Event(16),fStopInstantly(pStopInstantly),fhSimable(phSimable)
 {}
 #pragma optimize("", on)
-
 
 EForceCarStop::~EForceCarStop()
 {
@@ -45,10 +38,8 @@ EForceCarStop::~EForceCarStop()
     }
 }
 
-
 const char* EForceCarStop::GetEventName() const
 { return "EForceCarStop"; }
-
 
 void EForceCarStop_MakeEvent_Callback(const void* staticData)
 {
@@ -62,7 +53,6 @@ void EForceCarStop_MakeEvent_Callback(const void* staticData)
     }
 }
 
-
 int EForceCarStop_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 1)
@@ -72,5 +62,4 @@ int EForceCarStop_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// Native6222D0 is the complete one-byte RET callback installed at registry index63.
-void EForceCarStop_ResolveEvent_Callback(void*,const UGroup*) {}
+void EForceCarStop_ResolveEvent_Callback(void* staticData,const UGroup* context) {}

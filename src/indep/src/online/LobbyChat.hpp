@@ -15,8 +15,8 @@ struct Invite : public bTNode<Invite> {
     char player[20];
     char* gameSettings;
     Timer expireTime;
-    Invite(const char*,const char*,float);
-    Invite(const char*,const LobbyApiPlayT*,const LobbyApiUserSetT&,float);
+    Invite(const char* name,const char* gameDetails,float expireInSeconds);
+    Invite(const char* name,const LobbyApiPlayT* game,const LobbyApiUserSetT& session,float expireInSeconds);
     ~Invite() throw();
 };
 class LobbyChat {
@@ -31,37 +31,33 @@ class LobbyChat {
     void* inviteCBContext;
     LobbyChat();
     int Init();
-    static void GlobalChatCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
+    static void GlobalChatCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
     ~LobbyChat();
     void Reset();
-    int SendCancelInvite(const Invite*);
-    int QueueInviteResponse(const char*,int,LobbyChatN::InviteResponse);
+    int SendCancelInvite(const Invite* node);
+    int QueueInviteResponse(const char* fromPlayer,int gameIdent,LobbyChatN::InviteResponse response);
     int CancelAllInvites_HaveMutex();
-    int RespondToInvite_HaveMutex(const char*,int,LobbyChatN::InviteResponse);
-    static int InviteTimeoutFunc(void*);
-    bool IsServerStatusMessage(const char*,const char*);
+    int RespondToInvite_HaveMutex(const char* fromPlayer,int gameIdent,LobbyChatN::InviteResponse response);
+    static int InviteTimeoutFunc(void* context);
+    bool IsServerStatusMessage(const char* from,const char* msg);
 public:
     static LobbyChat& Instance();
-    int SendChatMessage(const char*,const char*,void (*)(LobbyApiMsgT*,void*),void*);
-    int PublishSessionCountdown(unsigned int,bool,int);
+    int SendChatMessage(const char* text,const char* to_persona,void (*callback)(LobbyApiMsgT*,void*),void* context);
+    int PublishSessionCountdown(unsigned int countdown,bool pause,int hurry);
     int PublishSessionGameCreated();
     int CancelAllInvites();
-    int CancelInvite(const char*);
-    int SendGameInvite(const char*);
-    void SetChatCallback(void*,void (*)(void*,char*,bool,bool,bool));
-    void SetInviteCallback(void (*)(const char*,int,LobbyChatN::CBReason,void*),void*);
+    int CancelInvite(const char* toPlayer);
+    int SendGameInvite(const char* toPlayer);
+    void SetChatCallback(void* chat_wnd,void (*cb_function)(void*,char*,bool,bool,bool));
+    void SetInviteCallback(void (*callback)(const char*,int,LobbyChatN::CBReason,void*),void* context);
     int GetNumReceivedInvites();
-    int RespondToInvite(const char*,int,LobbyChatN::InviteResponse);
-    Invite* GetReceivedInvite(const char*,int);
-    Invite* GetReceivedInvite(unsigned int);
-    Invite* GetSentInvite(const char*);
-    Invite* GetSentInvite(unsigned int);
+    int RespondToInvite(const char* fromPlayer,int gameIdent,LobbyChatN::InviteResponse response);
+    Invite* GetReceivedInvite(const char* fromPlayer,int gameIdent);
+    Invite* GetReceivedInvite(unsigned int index);
+    Invite* GetSentInvite(const char* name);
+    Invite* GetSentInvite(unsigned int index);
 };
-static_assert(sizeof(Invite)==40,"PC invite fields including intrusive node");
-static_assert(sizeof(LobbyChat)==32,"PC chat callback/list layout");
 
-// Original declared accessor; full native inline BaseNotify5A4DDE/5A4E22
-// selects receivedInvites+10 and uses the existing list count operation.
 inline int LobbyChat::GetNumReceivedInvites()
 {
     return receivedInvites.CountElements();

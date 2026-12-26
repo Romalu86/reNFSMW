@@ -1,27 +1,22 @@
+#include "../../Identifiers/Sound.hpp"
 #include "STATE_Main.hpp"
 
-// PC StateInfo 0x8ef9d4; all four original fields traced.
-CSTATE_Base::StateInfo CSTATE_Main::s_StateInfo = {static_cast<int>(0x0u), "CSTATE_Main", &CSTATE_Base::s_StateInfo, &CSTATE_Main::CreateState};
-
+CSTATE_Base::StateInfo CSTATE_Main::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_MAIN), "CSTATE_Main", &CSTATE_Base::s_StateInfo, &CSTATE_Main::CreateState};
 
 CSTATE_Base::StateInfo* CSTATE_Main::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* CSTATE_Main::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
 
-
 CSTATE_Main::~CSTATE_Main()
 {
 
 }
-
-
 
 CSTATE_Base* CSTATE_Main::CreateState(unsigned int allocator)
 {

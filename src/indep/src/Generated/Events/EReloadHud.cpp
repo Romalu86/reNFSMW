@@ -47,7 +47,7 @@ const char* EReloadHud::GetEventName() const
     return "EReloadHud";
 }
 
-void EReloadHud_ResolveEvent_Callback(void* data , const UGroup* context )
+void EReloadHud_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -70,8 +70,6 @@ int EReloadHud_MakeEvent_LuaBinding(lua_State* luaState)
     }
     return 0;
 }
-
-
 
 EReloadHud::~EReloadHud()
 {

@@ -27,8 +27,7 @@ public:
         struct _Finder
         {
             const IUnknown* ref;
-            // R26 native inline constructor in _IList::Remove; one-pointer
-            // predicate capture. Original own definition binding is provisional.
+
             _Finder(const IUnknown* object) : ref(object) {}
             bool operator()(const _IPair& pair) const { return ref == pair.ref; }
         };
@@ -37,11 +36,11 @@ public:
     class _IList : public UTL::Std::vector<_IPair, _type_UComObject>
     {
     public:
-        explicit _IList(unsigned int reserve);
+        explicit _IList(unsigned int icount);
         void Add(void* handle, IUnknown* object);
         IUnknown* Find(void* handle);
         void* Find(const IUnknown* object) const;
-        void Remove(IUnknown* object);
+        void Remove(IUnknown* pUnk);
     };
 
 protected:
@@ -68,8 +67,7 @@ class IUnknown
 {
     friend class Comparator;
 public:
-    // R25 provisional name for the real inline UCOM.h283/284 operation.
-    // Object already grants IUnknown access; original private fields stay private.
+
     template<class Interface>
     Interface* PcQueryInterface() const
     {
@@ -77,7 +75,7 @@ public:
         void* handle = Interface::_IHandle();
         return static_cast<Interface*>(object->_mInterfaces.Find(handle));
     }
-    // R25: native695810 and695830 are two instantiations of one output-pointer operation.
+
     template<class Interface>
     bool PcQueryInterface(Interface** output) const
     {
@@ -97,8 +95,8 @@ protected:
 
 private:
     Object* _mCOMObject;
-    IUnknown(const IUnknown&);
-    IUnknown& operator=(const IUnknown&);
+    IUnknown(const IUnknown& object);
+    IUnknown& operator=(const IUnknown& other);
 };
 
 class Comparator
@@ -154,7 +152,6 @@ typename Factory<PARAMS, INSTANCE, SIGNATURE>::Prototype*
 
 } }
 
-// R25 provisional name for native cdecl00401F50; no private layout access is introduced.
 inline bool PcCompareCOMIdentity(const UTL::COM::IUnknown* first,const UTL::COM::IUnknown* second)
 {
     return UTL::COM::Comparator(first)(second);
@@ -163,15 +160,14 @@ inline bool PcCompareCOMIdentity(const UTL::COM::IUnknown* first,const UTL::COM:
 template<class Interface>
 inline Interface* QueryInterfaceOrNull(UTL::COM::IUnknown* pUnk)
 {
-    Interface* ptr = 0;
+    Interface* interfacePtr = 0;
     if (pUnk)
-        ptr = pUnk->PcQueryInterface<Interface>();
-    return ptr;
+        interfacePtr = pUnk->PcQueryInterface<Interface>();
+    return interfacePtr;
 }
 
-// R25: one generic native predicate; the three emitted interface instances add no extra credit.
 template<class Interface>
-inline bool PcHasInterface(const UTL::COM::IUnknown* unknown)
+inline bool PcHasInterface(const UTL::COM::IUnknown* sourceInterface)
 {
-    return unknown && unknown->PcQueryInterface<Interface>()!=0;
+    return sourceInterface && sourceInterface->PcQueryInterface<Interface>()!=0;
 }

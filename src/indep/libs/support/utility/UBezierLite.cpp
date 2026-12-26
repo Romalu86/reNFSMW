@@ -1,10 +1,8 @@
 #include "USpline.h"
 
-// Original global identity is independently preserved in USpline.cpp.
 extern UMath::Matrix4 fBezierTanBasisMat;
 extern UMath::Matrix4 fBezierBasisMat;
 
-// Existing accepted definition, moved to its independently proved owner.
 void UBezierLite::Evaluate(const UMath::Matrix4& fSplineMat, float t,
                           UMath::Vector4& position)
 {
@@ -20,7 +18,6 @@ void UBezierLite::Evaluate(const UMath::Matrix4& fSplineMat, float t,
     position.w = 1.0f;
 }
 
-// Existing accepted definition; the native call now has its original identity.
 float UBezierLite::EvaluateForY(const UMath::Matrix4& fSplineMat, float t)
 {
     UMath::Vector4 position;

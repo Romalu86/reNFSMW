@@ -17,9 +17,6 @@ enum EasterEggsSpecial
 
 class ActionQueue;
 
-// Original declaration/member identities: FDR20 012F7430/012F743C.
-// PC uses one queue and 32 character bytes, established by ctor,
-// KeyboardInput and HandleJoy; no PS2 platform array sizes are imposed.
 class EasterEggs
 {
     struct EasterEggsData

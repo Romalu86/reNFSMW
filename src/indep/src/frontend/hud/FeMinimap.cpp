@@ -1,3 +1,7 @@
+#include "../../Identifiers/InterfaceValues.hpp"
+#include "../../Identifiers/FrontEndFlags.hpp"
+#include "../../Identifiers/InterfaceLimits.hpp"
+#include "../../Identifiers/Menus.hpp"
 #include "FeMinimap.hpp"
 #include "FeMinimapStreamer.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -28,27 +32,27 @@ bool GPS_IsEngaged();
 
 #pragma data_seg(push, ".data$W50")
 Minimap::GameplayIconInfo Minimap::kGameplayIconInfo[17] = {
-    { static_cast<GIcon::Type>(0),static_cast<eWorldMapItemType>(0x0u),"",0x00000000u,0x00000000u },
-    { static_cast<GIcon::Type>(1),static_cast<eWorldMapItemType>(0x100u),"MMICON_SPRINT_%d",0xB94FD70Eu,0x2521E5EBu },
-    { static_cast<GIcon::Type>(2),static_cast<eWorldMapItemType>(0x80u),"MMICON_CIRCUIT_%d",0x034FA2C1u,0xE9638D3Eu },
-    { static_cast<GIcon::Type>(3),static_cast<eWorldMapItemType>(0x400u),"MMICON_DRAG_%d",0x6F547E4Cu,0xAAAB31E9u },
-    { static_cast<GIcon::Type>(4),static_cast<eWorldMapItemType>(0x200u),"MMICON_KNOCKOUT_%d",0x4930F5FCu,0x3A015595u },
-    { static_cast<GIcon::Type>(5),static_cast<eWorldMapItemType>(0x1000u),"MMICON_TOLLBOOTH_%d",0xA15E4505u,0x1A091045u },
-    { static_cast<GIcon::Type>(6),static_cast<eWorldMapItemType>(0x800u),"MMICON_SPEEDTRAP_%d",0xEE7386EAu,0x66C9A7B6u },
-    { static_cast<GIcon::Type>(7),static_cast<eWorldMapItemType>(0x8000u),"MINIMAP_ICON_EVENT_RIVAL",0x213CC8D1u,0x9F562D57u },
-    { static_cast<GIcon::Type>(8),static_cast<eWorldMapItemType>(0x200000u),"SAFEHOUSEINDICATOR_%d",0xDED7B298u,0x0ED39F69u },
-    { static_cast<GIcon::Type>(9),static_cast<eWorldMapItemType>(0x800000u),"CAR_LOT_%d",0xB9D71959u,0x4EAEE18Bu },
-    { static_cast<GIcon::Type>(10),static_cast<eWorldMapItemType>(0x400000u),"SHOP_%d",0xE0C8090Fu,0x0CF07089u },
-    { static_cast<GIcon::Type>(11),static_cast<eWorldMapItemType>(0x2000000u),"HIDING_SPOT_%d",0xA31E817Au,0xF172B456u },
-    { static_cast<GIcon::Type>(12),static_cast<eWorldMapItemType>(0x4000000u),"PURSUIT_BREAKER_%d",0xDAC9D619u,0xD01A771Eu },
-    { static_cast<GIcon::Type>(13),static_cast<eWorldMapItemType>(0x100000u),"SPEED_TRAP_CAM_%d",0x5BDCF050u,0x66C9A7B6u },
-    { static_cast<GIcon::Type>(14),static_cast<eWorldMapItemType>(0x100000u),"SPEED_TRAP_RACE_CAM_%d",0xEE7386EAu,0x66C9A7B6u },
-    { static_cast<GIcon::Type>(15),static_cast<eWorldMapItemType>(0x1000000u),"MMICON_CHECKPOINT",0x00000000u,0x00000000u },
-    { static_cast<GIcon::Type>(16),static_cast<eWorldMapItemType>(0x0u),"",0x00000000u,0x00000000u },
+    { static_cast<GIcon::Type>(0),static_cast<eWorldMapItemType>(MW_WMIT_NONE),"",MW_WMIT_NONE,FE_KEY_NO_ICON_RESOURCE },
+    { static_cast<GIcon::Type>(1),static_cast<eWorldMapItemType>(MW_WMIT_SPRINT_RACE),"MMICON_SPRINT_%d",FE_TEXT_SPRINT,FE_ICON_SPRINT },
+    { static_cast<GIcon::Type>(2),static_cast<eWorldMapItemType>(MW_WMIT_CIRCUIT_RACE),"MMICON_CIRCUIT_%d",FE_TEXT_CIRCUIT,FE_ICON_CIRCUIT },
+    { static_cast<GIcon::Type>(3),static_cast<eWorldMapItemType>(MW_WMIT_DRAG_RACE),"MMICON_DRAG_%d",FE_TEXT_DRAG,FE_ICON_DRAG },
+    { static_cast<GIcon::Type>(4),static_cast<eWorldMapItemType>(MW_WMIT_LAP_KO_RACE),"MMICON_KNOCKOUT_%d",FE_TEXT_LAP_KNOCKOUT,FE_ICON_KNOCKOUT },
+    { static_cast<GIcon::Type>(5),static_cast<eWorldMapItemType>(MW_WMIT_TOLLBOOTH_RACE),"MMICON_TOLLBOOTH_%d",FE_TEXT_TOLLBOOTH,FE_KEY_MILESTONE_TOLLBOOTH },
+    { static_cast<GIcon::Type>(6),static_cast<eWorldMapItemType>(MW_WMIT_SPEED_TRAP_RACE),"MMICON_SPEEDTRAP_%d",FE_TEXT_SPEEDTRAP_RACE,FE_ICON_SPEED_TRAP },
+    { static_cast<GIcon::Type>(7),static_cast<eWorldMapItemType>(MW_WMIT_RIVAL_RACE),"MINIMAP_ICON_EVENT_RIVAL",FE_TEXT_CHALLENGE,FE_KEY_RIVAL_MAP_MARKER },
+    { static_cast<GIcon::Type>(8),static_cast<eWorldMapItemType>(MW_WMIT_SAFEHOUSE),"SAFEHOUSEINDICATOR_%d",FE_TEXT_SAFE_HOUSE,FE_ICON_SAFE_HOUSE },
+    { static_cast<GIcon::Type>(9),static_cast<eWorldMapItemType>(MW_WMIT_CAR_LOT),"CAR_LOT_%d",FE_TEXT_CAR_LOT,FE_ICON_CAR_LOT },
+    { static_cast<GIcon::Type>(10),static_cast<eWorldMapItemType>(MW_WMIT_SHOP),"SHOP_%d",FE_TEXT_SHOP,FE_ICON_CUSTOM_SHOP },
+    { static_cast<GIcon::Type>(11),static_cast<eWorldMapItemType>(MW_WMIT_HIDING_SPOT),"HIDING_SPOT_%d",FE_TEXT_HIDING_SPOT,FE_KEY_HIDING_SPOT_MARKER },
+    { static_cast<GIcon::Type>(12),static_cast<eWorldMapItemType>(MW_WMIT_PURSUIT_BREAKER),"PURSUIT_BREAKER_%d",FE_TEXT_PURSUIT_BREAKER,FE_KEY_PURSUIT_BREAKER_MARKER },
+    { static_cast<GIcon::Type>(13),static_cast<eWorldMapItemType>(MW_WMIT_SPEED_TRAP),"SPEED_TRAP_CAM_%d",FE_TEXT_PHOTO_TICKET,FE_ICON_SPEED_TRAP },
+    { static_cast<GIcon::Type>(14),static_cast<eWorldMapItemType>(MW_WMIT_SPEED_TRAP),"SPEED_TRAP_RACE_CAM_%d",FE_TEXT_SPEEDTRAP_RACE,FE_ICON_SPEED_TRAP },
+    { static_cast<GIcon::Type>(15),static_cast<eWorldMapItemType>(MW_WMIT_TOKEN),"MMICON_CHECKPOINT",FE_KEY_NO_ICON_RESOURCE,FE_KEY_NO_ICON_RESOURCE },
+    { static_cast<GIcon::Type>(16),static_cast<eWorldMapItemType>(MW_WMIT_NONE),"",MW_WMIT_NONE,FE_KEY_NO_ICON_RESOURCE },
 };
 #pragma data_seg(pop)
 
-Minimap::Minimap(const char* pkg_name, int player_number ) : HudElement(pkg_name,0x40010000u)
+Minimap::Minimap(const char* pkg_name, int player_number ) : HudElement(pkg_name,HUD_FEATURE_MINIMAP_GROUP)
 {
     mCopFlashCounter=-1; mMapDefaultPos.x=0.0f; mMapDefaultPos.y=0.0f; mMapDefaultPos.z=0.0f;
     mSpeedZoomScale=0.0f; mPolyRotation=0.0f; MinimapPivotX=0.0f;
@@ -85,7 +89,7 @@ Minimap::Minimap(const char* pkg_name, int player_number ) : HudElement(pkg_name
         }
     }
     mCheckpointElementArt=RegisterImage(FEngHashString("MMICON_CHECKPOINT"));
-    mGPSSelectionElementArt=RegisterImage(0xE8741681u);
+    mGPSSelectionElementArt=RegisterImage(FE_KEY_GPS_SELECTION_ART);
     if (TrackmapLayout)
     {
         mMapDefaultPos=TrackmapLayout->GetObjData()->Pos;
@@ -140,7 +144,7 @@ void Minimap::UpdateElementArt(bVector2* elementPos, bVector2* elementDir, FEObj
         float screen_y=rot_epoly_y*1024.0f+mTrackMapCentre.y;
         FEngSetCenter(elementArt,screen_x,screen_y); FEngSetVisible(elementArt);
         FEngSetRotationZ(elementArt,static_cast<unsigned short>(bATan(elementDir->y,elementDir->x))*0.0054931640625f-mPolyRotation);
-        unsigned int color=static_cast<unsigned int>(FEngGetObjectColor(elementArt))&0x00FFFFFFu;
+        unsigned int color=static_cast<unsigned int>(FEngGetObjectColor(elementArt))&FE_COLOR_RGB_MASK;
         color|=static_cast<unsigned int>(static_cast<unsigned char>(static_cast<int>(alpha*255.0f)))<<24;
         FEngSetColor(elementArt,color);
         if (pulse) { FEngSetVisible(mGPSSelectionElementArt); FEngSetCenter(mGPSSelectionElementArt,screen_x,screen_y); }
@@ -268,26 +272,26 @@ void GetVehicleVectors(bVector2* pos,bVector2* dir,const ISimable* isimable)
     }
 }
 
-
 void Minimap::Update(IPlayer* player)
 {
     if (!IsElementVisible() || !player || !player->GetSimable()) return;
     MinimapRotateWithPlayer = 1;
     if (Sim::GetUserMode() == Sim::USER_SPLIT_SCREEN)
         MinimapRotateWithPlayer = 0;
-    else
+    else if (!GRaceStatus::Get().GetRaceParameters())
     {
-        GameplaySettings* settings = FEDatabase->GetGameplaySettings();
-        unsigned char rotate = GRaceStatus::Get().GetRaceParameters() ?
-            settings->RacingMiniMapMode : settings->ExploringMiniMapMode;
-        if (!rotate) MinimapRotateWithPlayer = 0;
+        if (!FEDatabase->GetGameplaySettings()->ExploringMiniMapMode)
+            MinimapRotateWithPlayer = 0;
     }
+    else if (!FEDatabase->GetGameplaySettings()->RacingMiniMapMode)
+        MinimapRotateWithPlayer = 0;
     SetupMinimap(player);
+    float speed = 0.0f;
     ISimable* simable = player->GetSimable();
     bVector2 position, direction;
     GetVehicleVectors(&position, &direction, simable);
     IVehicle* vehicle = simable->PcQueryInterface<IVehicle>();
-    float speed = vehicle ? std::fabs(vehicle->GetSpeed()) : 0.0f;
+    if (vehicle) speed = std::fabs(vehicle->GetSpeed());
     mPolyRotation = static_cast<unsigned short>(bATan(direction.y, direction.x)) * 0.0054931640625f;
     mTrackTargetNormalized.x = (position.x - CurrentTrack->TrackMapCalibrationUpperLeft.x) /
         CurrentTrack->TrackMapCalibrationMapWidthMetres;
@@ -312,16 +316,21 @@ void Minimap::SetupMinimap(IPlayer* player)
     bVector2 position, direction;
     GetVehicleVectors(&position, &direction, player->GetSimable());
     float reciprocal = 1.0f / CurrentTrack->TrackMapCalibrationMapWidthMetres;
-    float gridX = (position.x - CurrentTrack->TrackMapCalibrationUpperLeft.x) * reciprocal * 8.0f;
-    float gridY = ((CurrentTrack->TrackMapCalibrationUpperLeft.y - position.y) * reciprocal + 1.0f) * 8.0f;
-    int column = static_cast<int>(gridX);
-    int row = static_cast<int>(gridY);
-    float fractionX = gridX - column;
-    float fractionY = gridY - row;
+
+    const volatile float gridY = ((CurrentTrack->TrackMapCalibrationUpperLeft.y - position.y) * reciprocal + 1.0f) * 8.0f;
+    const float gridX = (position.x - CurrentTrack->TrackMapCalibrationUpperLeft.x) * reciprocal * 8.0f;
+    const int column = static_cast<int>(gridX);
     int left = column;
+    float fractionX;
+    if (gridX - column < 0.5f) {
+        --left;
+        fractionX = gridX - column;
+    } else {
+        fractionX = gridX - column - 1.0f;
+    }
+    const int row = static_cast<int>(gridY);
     int top = row;
-    if (fractionX < 0.5f) --left;
-    else fractionX -= 1.0f;
+    float fractionY = gridY - row;
     if (fractionY < 0.5f) --top;
     else fractionY -= 1.0f;
     short chops[4] = { static_cast<short>(left + top * 8), static_cast<short>(left + 1 + top * 8),
@@ -344,9 +353,9 @@ void Minimap::SetupMinimap(IPlayer* player)
     for (unsigned int piece = 0; piece < 4; ++piece)
     {
         TrackmapArt[piece]->SetTrackValue(FETrack_UpperLeft, topLeft[piece], false);
-        TrackmapArt[piece]->Flags |= 0x00400000u;
+        TrackmapArt[piece]->Flags |= FF_DIRTY_CODE;
         TrackmapArt[piece]->SetTrackValue(FETrack_LowerRight, bottomRight[piece], false);
-        TrackmapArt[piece]->Flags |= 0x00400000u;
+        TrackmapArt[piece]->Flags |= FF_DIRTY_CODE;
     }
     for (unsigned int piece = 0; piece < 4; ++piece)
     {
@@ -387,7 +396,7 @@ void Minimap::UpdateCopElements(IVehicle* ivehicle)
                 if (MinimapShowNonPursuitCops || (ai && ai->WasWithinEngagementRadius()))
                 {
                     unsigned int script = ai->GetPursuitTarget() && ai->GetTimeSinceTargetSeen() <= 0.25f ?
-                        FEHashUpper("TRACKING") : 0x001744B3u;
+                        FEHashUpper("TRACKING") : FE_KEY_INIT;
                     if (!FEngIsScriptSet(mHeliLineOfSiteArt, script))
                         FEngSetScript(mHeliLineOfSiteArt, script, true);
                 }
@@ -404,11 +413,11 @@ void Minimap::UpdateCopElements(IVehicle* ivehicle)
             }
             if (cop->GetVehicleClass() != VehicleClass::CHOPPER)
             {
-                unsigned int color = 0xFFCCCCCCu;
+                unsigned int color = FE_MAP_POLICE_IDLE_COLOR;
                 if (ai && ai->GetInPursuit())
                 {
-                    if (mCopFlashCounter <= 2) color = 0xFF0000FFu;
-                    else if (mCopFlashCounter >= 4 && mCopFlashCounter <= 6) color = 0xFFA00000u;
+                    if (mCopFlashCounter <= 2) color = FE_MAP_POLICE_FLASH_BLUE;
+                    else if (mCopFlashCounter >= 4 && mCopFlashCounter <= 6) color = FE_MAP_POLICE_FLASH_RED;
                 }
                 FEngSetColor(mCopElementArt[copsDrawn], color);
             }
@@ -424,4 +433,4 @@ void Minimap::UpdateCopElements(IVehicle* ivehicle)
 }
 #pragma inline_depth()
 
-bChunkLoader bChunkLoaderMiniMap(0x0003A100u, LoaderMiniMap, UnloaderMiniMap);
+bChunkLoader bChunkLoaderMiniMap(FE_KEY_MINIMAP_CHUNK, LoaderMiniMap, UnloaderMiniMap);

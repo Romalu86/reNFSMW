@@ -1,17 +1,9 @@
-/*
-** $Id: lvm.h,v 1.47 2002/11/14 16:16:21 roberto Exp $
-** Lua virtual machine
-** See Copyright Notice in lua.h
-*/
-
 #ifndef lvm_h
 #define lvm_h
-
 
 #include "ldo.h"
 #include "lobject.h"
 #include "ltm.h"
-
 
 #define tostring(L,o) ((ttype(o) == LUA_TSTRING) || (luaV_tostring(L, o)))
 
@@ -20,7 +12,6 @@
 
 #define equalobj(L,o1,o2) \
 	(ttype(o1) == ttype(o2) && luaV_equalval(L, o1, o2))
-
 
 int luaV_lessthan (lua_State *L, const TObject *l, const TObject *r);
 int luaV_equalval (lua_State *L, const TObject *t1, const TObject *t2);

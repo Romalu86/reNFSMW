@@ -10,34 +10,30 @@
 #include "../../feng/FEGroup.h"
 class IPlayer; class Player; class Car;
 typedef unsigned long long HudFeaturesType;
-// Original named data. PC witness offsets: Objects+8, pPackageName+10,
-// Mask+18, CurrentHudFeatures+20, visibility+28. Production MSVC layout
-// remains a separate verification obligation; no padding fields are added.
+
 class HudElement {
     bPList<FEObject> Objects;
     const char* pPackageName;
     HudFeaturesType Mask, CurrentHudFeatures;
     bool mCurrentlySetVisible;
 protected:
-    void SetVerticalBarValue(FEImage*,float,float,float,float,bool);
-    void SetHorizontalBarValue(FEImage*,float,float,float,float,bool);
+    void SetVerticalBarValue(FEImage* vertical_bar,float current_value,float max_value,float texture_offset_bottom,float texture_offset_top,bool top_down);
+    void SetHorizontalBarValue(FEImage* bar,float current_value,float max_value,float offset_left,float offset_right,bool left_to_right);
 public:
-    HudElement(const char*,HudFeaturesType);
+    HudElement(const char* name,HudFeaturesType mask);
     virtual ~HudElement();
-    virtual void Update(IPlayer*);
-    FEString* RegisterString(const char*); FEString* RegisterString(unsigned int);
-    FEImage* RegisterImage(const char*); FEImage* RegisterImage(unsigned int);
-    FEObject* RegisterObject(const char*); FEObject* RegisterObject(unsigned int);
-    FEMultiImage* RegisterMultiImage(unsigned int); FEGroup* RegisterGroup(unsigned int);
-    const char* GetPackageName(); Car* GetHudCar(Player*);
-    void Toggle(HudFeaturesType); bool IsElementVisible();
+    virtual void Update(IPlayer* player);
+    FEString* RegisterString(const char* name); FEString* RegisterString(unsigned int hash);
+    FEImage* RegisterImage(const char* name); FEImage* RegisterImage(unsigned int hash);
+    FEObject* RegisterObject(const char* name); FEObject* RegisterObject(unsigned int hash);
+    FEMultiImage* RegisterMultiImage(unsigned int hash); FEGroup* RegisterGroup(unsigned int hash);
+    const char* GetPackageName(); Car* GetHudCar(Player* player);
+    void Toggle(HudFeaturesType hud_features); bool IsElementVisible();
 };
 
-// PC 0059C930 | PS2 _$_10HudElement
 inline HudElement::~HudElement()
 {}
 
-// PC 0059C960 | PS2 Update__10HudElementP7IPlayer
 inline void HudElement::Update(IPlayer* player )
 {}
 
@@ -53,23 +49,23 @@ inline bool HudElement::IsElementVisible() { if (CurrentHudFeatures & Mask) retu
 
 inline FEString* HudElement::RegisterString(unsigned int hash)
 {
-    FEString* object=FEngFindString(pPackageName,hash);
-    if (object) Objects.bList::AddTail(new bPNode(object));
-    return object;
+    FEString* feString=FEngFindString(pPackageName,hash);
+    if (feString) Objects.bList::AddTail(new bPNode(feString));
+    return feString;
 }
 
 inline FEImage* HudElement::RegisterImage(unsigned int hash)
 {
-    FEImage* object=FEngFindImage(pPackageName,hash);
-    if (object) Objects.bList::AddTail(new bPNode(object));
-    return object;
+    FEImage* feImage=FEngFindImage(pPackageName,hash);
+    if (feImage) Objects.bList::AddTail(new bPNode(feImage));
+    return feImage;
 }
 
 inline FEObject* HudElement::RegisterObject(unsigned int hash)
 {
-    FEObject* object=FEngFindObject(pPackageName,hash);
-    if (object) Objects.bList::AddTail(new bPNode(object));
-    return object;
+    FEObject* feObject=FEngFindObject(pPackageName,hash);
+    if (feObject) Objects.bList::AddTail(new bPNode(feObject));
+    return feObject;
 }
 
 inline FEMultiImage* HudElement::RegisterMultiImage(unsigned int hash)
@@ -79,6 +75,5 @@ inline FEMultiImage* HudElement::RegisterMultiImage(unsigned int hash)
     return image;
 }
 
-// PC 0059C990 | PS2 __10HudElementPCcUl
 inline HudElement::HudElement(const char* name, HudFeaturesType mask)
 : pPackageName(name), Mask(mask), CurrentHudFeatures(0), mCurrentlySetVisible(false) {}

@@ -10,17 +10,17 @@ struct FEClipInfo;
 extern SlotPool* mpobFERenderObjectSlotPool;
 extern SlotPool* FERenderEPolySlotPool;
 extern SlotPool* FERenderEPolySlotPoolOverflow;
-// Original fields, native ePoly aligned at10, textureB0/maskB4; sizeC0.
+
 class FERenderEPoly : public bTNode<FERenderEPoly>
 {
 public:
     ePoly EPoly;
     TextureInfo* pTexture;
     TextureInfo* pTextureMask;
-    static void* operator new(std::size_t);
-    static void operator delete(void*);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* ptr);
 };
-// Native matrix starts30 and object ends70. Alignment is a C++ layout property.
+
 class FERenderObject : public bTNode<FERenderObject>
 {
 public:
@@ -30,47 +30,41 @@ public:
     bTList<FERenderEPoly> mobPolyList;
     unsigned int mPolyCount;
     __declspec(align(16)) bMatrix4 mstTransform;
-    FERenderObject(FEObject*,TextureInfo*);
+    FERenderObject(FEObject* pOwner,TextureInfo* pTexture);
     ~FERenderObject();
-    static void* operator new(std::size_t);
-    static void operator delete(void*);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* ptr);
     static void Initialize();
     static void Terminate();
-    void SetTransform(bMatrix4*);
-    FERenderEPoly* AddPoly(float,float,float,float,float,float,float,float,float,unsigned int*,FEPackageRenderInfo*);
-    void AddPoly(float,float,float,float,float,float,float,float,float,unsigned int*,TextureInfo*,FEPackageRenderInfo*);
-    void AddPoly(float,float,float,float,float,float,float,float,float,unsigned int*,FEClipInfo*,FEPackageRenderInfo*);
-    void AddPolyWithMask(float,float,float,float,float,float,float,float,float,float,float,float,float,unsigned int*,TextureInfo*,TextureInfo*);
-    void AddPolyWithRotatedMask(float,float,float,float,float,float,float,float,float,float,float,float,float,float,float,float,float,unsigned int*,TextureInfo*,TextureInfo*);
+    void SetTransform(bMatrix4* pMatrix);
+    FERenderEPoly* AddPoly(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,unsigned int* colors,FEPackageRenderInfo* pkg_render_info);
+    void AddPoly(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,unsigned int* colors,TextureInfo* texture,FEPackageRenderInfo* pkg_render_info);
+    void AddPoly(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,unsigned int* in_colors,FEClipInfo* pClipInfo,FEPackageRenderInfo* pkg_render_info);
+    void AddPolyWithMask(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,float s2,float t2,float s3,float t3,unsigned int* colors,TextureInfo* texture,TextureInfo* textureMask);
+    void AddPolyWithRotatedMask(float x0,float y0,float x1,float y1,float z,float s0,float t0,float s1,float t1,float s2,float t2,float s3,float t3,float s4,float t4,float s5,float t5,unsigned int* colors,TextureInfo* texture,TextureInfo* textureMask);
     unsigned int CountPolys();
     FEObject* GetObject() const;
-    void SetTexture(TextureInfo*);
+    void SetTexture(TextureInfo* texture);
     void ReadyToRender();
     bool IsReadyToRender();
     void DeleteMeAfterRendering();
     bool ShouldIBeDeletedAfterRendering();
     void Render();
-    void Clear(FEPackageRenderInfo*);
+    void Clear(FEPackageRenderInfo* pkg_render_info);
 private:
-    unsigned int ClipGeneral(FEClipInfo*,bVector3*,bVector2*,bVector4*,bVector3*,bVector2*,bVector4*);
-    unsigned int ClipAligned(FEClipInfo*,bVector3*,bVector2*,bVector4*,bVector3*,bVector2*,bVector4*);
+    unsigned int ClipGeneral(FEClipInfo* pClipInfo,bVector3* v,bVector2* uv,bVector4* colors,bVector3* nv,bVector2* nuv,bVector4* ncolors);
+    unsigned int ClipAligned(FEClipInfo* pClipInfo,bVector3* v,bVector2* uv,bVector4* colors,bVector3* nv,bVector2* nuv,bVector4* ncolors);
 };
 
-
-inline void* FERenderObject::operator new(std::size_t) { return bOMalloc(mpobFERenderObjectSlotPool); }
-
+inline void* FERenderObject::operator new(std::size_t size) { return bOMalloc(mpobFERenderObjectSlotPool); }
 
 inline void FERenderObject::operator delete(void* ptr) { bFree(mpobFERenderObjectSlotPool,ptr); }
 
-
 inline void FERenderObject::ReadyToRender() { mulFlags|=2; }
-
 
 inline bool FERenderObject::IsReadyToRender() { return (mulFlags&2)!=0; }
 
-
 inline void FERenderObject::SetTexture(TextureInfo* texture) { mpobTexture=texture; }
-
 
 inline void FERenderObject::SetTransform(bMatrix4* pMatrix)
 { std::memcpy(&mstTransform,pMatrix,sizeof(mstTransform)); }

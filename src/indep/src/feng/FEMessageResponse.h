@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/FrontEnd.hpp"
 #include <new>
 #include "FEList.h"
 #include <cstddef>
@@ -16,8 +17,8 @@ public:
     ~FEResponse();
     void ReleaseParam();
     FEResponse& operator=(FEResponse& response);
-    static bool HasString(unsigned int id) { return id >= 0x200 && id <= 0x204 && id != 0x203; }
-    static bool SpawnsPackage(unsigned int id) { return id == 0x2c1 || (id >= 0x200 && id <= 0x204 && id != 0x203); }
+    static bool HasString(unsigned int id) { return id >= FE_RESPONSE_FIRST_STRING && id <= FE_RESPONSE_END_STRING && id != FE_RESPONSE_STRING_EXCEPTION; }
+    static bool SpawnsPackage(unsigned int id) { return id == FE_RESPONSE_SPAWN_PACKAGE || (id >= FE_RESPONSE_FIRST_STRING && id <= FE_RESPONSE_END_STRING && id != FE_RESPONSE_STRING_EXCEPTION); }
     static bool PostsMessage(unsigned int id);
     static bool IsConditional(unsigned int id);
     bool HasString() const { return HasString(ResponseID); }
@@ -45,16 +46,16 @@ public:
     FEMessageResponse& operator=(FEMessageResponse& response);
     void PurgeResponses();
     unsigned int GetMsgID() const { return MsgID; }
-    void SetMsgID(unsigned int id) { MsgID = id; }
+    void SetMsgID(unsigned int NewID) { MsgID = NewID; }
     unsigned int GetCount() const { return Count; }
     FEResponse* GetResponse(int index) const { return pResponseList + index; }
     bool ResponseHasString(int index) const;
-    void SetCount(unsigned int count);
+    void SetCount(unsigned int NewCount);
     unsigned int AddResponse(unsigned int id, unsigned int value);
     unsigned int AddResponse(unsigned int id, const char* text);
     void DeleteResponse(unsigned int index);
-    unsigned int FindResponse(unsigned int id) const;
-    unsigned int FindConditionBranchTarget(unsigned int id) const;
+    unsigned int FindResponse(unsigned int CommandID) const;
+    unsigned int FindConditionBranchTarget(unsigned int Index) const;
     FEMessageResponse* GetNext() { return static_cast<FEMessageResponse*>(FEMinNode::GetNext()); }
     FEMessageResponse* GetPrev();
 };

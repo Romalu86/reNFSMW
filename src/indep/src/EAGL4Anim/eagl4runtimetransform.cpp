@@ -210,11 +210,11 @@ void Transform::TransformVector(const UMath::Vector3& src,UMath::Vector3& dest) 
         dest.y=(m.v0.y*src.x+m.v2.y*src.z)+m.v1.y*src.y;
         dest.z=(m.v0.z*src.x+m.v2.z*src.z)+m.v1.z*src.y;
     } else {
-        UMath::Vector3 tmp;
-        tmp.x = (m.v2.x*src.z+m.v1.x*src.y)+src.x*m.v0.x;
-        tmp.y = (m.v0.y*src.x+m.v2.y*src.z)+m.v1.y*src.y;
-        tmp.z = (m.v0.z*src.x+m.v2.z*src.z)+m.v1.z*src.y;
-        dest = tmp;
+        UMath::Vector3 transformedVector;
+        transformedVector.x = (m.v2.x*src.z+m.v1.x*src.y)+src.x*m.v0.x;
+        transformedVector.y = (m.v0.y*src.x+m.v2.y*src.z)+m.v1.y*src.y;
+        transformedVector.z = (m.v0.z*src.x+m.v2.z*src.z)+m.v1.z*src.y;
+        dest = transformedVector;
     }
 }
 
@@ -225,11 +225,11 @@ void Transform::TransformPoint(const UMath::Vector3& src,UMath::Vector3& dest) c
         dest.y=((m.v0.y*src.x+m.v2.y*src.z)+m.v1.y*src.y)+m.v3.y;
         dest.z=((m.v0.z*src.x+m.v2.z*src.z)+m.v1.z*src.y)+m.v3.z;
     } else {
-        UMath::Vector3 tmp;
-        tmp.x = ((m.v2.x*src.z+m.v1.x*src.y)+src.x*m.v0.x)+m.v3.x;
-        tmp.y = ((m.v0.y*src.x+m.v2.y*src.z)+m.v1.y*src.y)+m.v3.y;
-        tmp.z = ((m.v0.z*src.x+m.v2.z*src.z)+m.v1.z*src.y)+m.v3.z;
-        dest = tmp;
+        UMath::Vector3 transformedPoint;
+        transformedPoint.x = ((m.v2.x*src.z+m.v1.x*src.y)+src.x*m.v0.x)+m.v3.x;
+        transformedPoint.y = ((m.v0.y*src.x+m.v2.y*src.z)+m.v1.y*src.y)+m.v3.y;
+        transformedPoint.z = ((m.v0.z*src.x+m.v2.z*src.z)+m.v1.z*src.y)+m.v3.z;
+        dest = transformedPoint;
     }
 }
 
@@ -359,8 +359,6 @@ void Transform::Inverse()
     __declspec(align(16)) Transform t(*this);
     Invert(t,*this);
 }
-
-
 
 void Transform::ReplaceRotate(float angle360,float vectorx,float vectory,float vectorz)
 {
@@ -518,11 +516,11 @@ void Transform::TransformPoints(unsigned int num,const UMath::Vector3* source,un
     if (!destStride) destStride = sizeof(*dest);
     if (source==dest) {
         do {
-            UMath::Vector3 tmp;
-            tmp.x = ((((m.v2.x*source->z)+(source->y*m.v1.x))+(m.v0.x*source->x))+m.v3.x);
-            tmp.y = ((((source->y*m.v1.y)+(m.v0.y*source->x))+(m.v2.y*source->z))+m.v3.y);
-            tmp.z = ((((m.v2.z*source->z)+(m.v1.z*source->y))+(m.v0.z*source->x))+m.v3.z);
-            *dest = tmp;
+            UMath::Vector3 transformedPoint;
+            transformedPoint.x = ((((m.v2.x*source->z)+(source->y*m.v1.x))+(m.v0.x*source->x))+m.v3.x);
+            transformedPoint.y = ((((source->y*m.v1.y)+(m.v0.y*source->x))+(m.v2.y*source->z))+m.v3.y);
+            transformedPoint.z = ((((m.v2.z*source->z)+(m.v1.z*source->y))+(m.v0.z*source->x))+m.v3.z);
+            *dest = transformedPoint;
             source=reinterpret_cast<const UMath::Vector3*>(reinterpret_cast<const unsigned char*>(source)+sourceStride);
             dest=reinterpret_cast<UMath::Vector3*>(reinterpret_cast<unsigned char*>(dest)+destStride);
         } while (--num);
@@ -542,11 +540,11 @@ void Transform::TransformPoints(unsigned int num,const UMath::Vector3* source,UM
     if (!num) return;
     if (source==dest) {
         do {
-            UMath::Vector3 tmp;
-            tmp.x = ((((source->y*m.v1.x)+(m.v2.x*source->z))+(m.v0.x*source->x))+m.v3.x);
-            tmp.y = ((((m.v2.y*source->z)+(source->y*m.v1.y))+(m.v0.y*source->x))+m.v3.y);
-            tmp.z = ((((m.v0.z*source->x)+(m.v2.z*source->z))+(source->y*m.v1.z))+m.v3.z);
-            *dest = tmp;
+            UMath::Vector3 transformedPoint;
+            transformedPoint.x = ((((source->y*m.v1.x)+(m.v2.x*source->z))+(m.v0.x*source->x))+m.v3.x);
+            transformedPoint.y = ((((m.v2.y*source->z)+(source->y*m.v1.y))+(m.v0.y*source->x))+m.v3.y);
+            transformedPoint.z = ((((m.v0.z*source->x)+(m.v2.z*source->z))+(source->y*m.v1.z))+m.v3.z);
+            *dest = transformedPoint;
             ++source;
             ++dest;
         } while (--num);
@@ -568,12 +566,12 @@ void Transform::TransformPoints(unsigned int num,const UMath::Vector4* source,un
     if (!destStride) destStride = sizeof(*dest);
     if (source==dest) {
         do {
-            UMath::Vector4 tmp;
-            tmp.x = ((((source->z*m.v2.x)+(m.v3.x*source->w))+(m.v0.x*source->x))+(source->y*m.v1.x));
-            tmp.y = ((((m.v0.y*source->x)+(m.v1.y*source->y))+(m.v3.y*source->w))+(source->z*m.v2.y));
-            tmp.z = ((((source->z*m.v2.z)+(m.v0.z*source->x))+(m.v1.z*source->y))+(source->w*m.v3.z));
-            tmp.w = ((((m.v3.w*source->w)+(source->z*m.v2.w))+(m.v0.w*source->x))+(source->y*m.v1.w));
-            *dest = tmp;
+            UMath::Vector4 transformedPoint;
+            transformedPoint.x = ((((source->z*m.v2.x)+(m.v3.x*source->w))+(m.v0.x*source->x))+(source->y*m.v1.x));
+            transformedPoint.y = ((((m.v0.y*source->x)+(m.v1.y*source->y))+(m.v3.y*source->w))+(source->z*m.v2.y));
+            transformedPoint.z = ((((source->z*m.v2.z)+(m.v0.z*source->x))+(m.v1.z*source->y))+(source->w*m.v3.z));
+            transformedPoint.w = ((((m.v3.w*source->w)+(source->z*m.v2.w))+(m.v0.w*source->x))+(source->y*m.v1.w));
+            *dest = transformedPoint;
             source=reinterpret_cast<const UMath::Vector4*>(reinterpret_cast<const unsigned char*>(source)+sourceStride);
             dest=reinterpret_cast<UMath::Vector4*>(reinterpret_cast<unsigned char*>(dest)+destStride);
         } while (--num);
@@ -594,12 +592,12 @@ void Transform::TransformPoints(unsigned int num,const UMath::Vector4* source,UM
     if (!num) return;
     if (source==dest) {
         do {
-            UMath::Vector4 tmp;
-            tmp.x = ((((m.v3.x*source->w)+(m.v1.x*source->y))+(m.v0.x*source->x))+(m.v2.x*source->z));
-            tmp.y = ((((m.v3.y*source->w)+(m.v2.y*source->z))+(m.v0.y*source->x))+(source->y*m.v1.y));
-            tmp.z = ((((m.v1.z*source->y)+(m.v3.z*source->w))+(m.v2.z*source->z))+(m.v0.z*source->x));
-            tmp.w = ((((source->z*m.v2.w)+(m.v0.w*source->x))+(m.v1.w*source->y))+(m.v3.w*source->w));
-            *dest = tmp;
+            UMath::Vector4 transformedPoint;
+            transformedPoint.x = ((((m.v3.x*source->w)+(m.v1.x*source->y))+(m.v0.x*source->x))+(m.v2.x*source->z));
+            transformedPoint.y = ((((m.v3.y*source->w)+(m.v2.y*source->z))+(m.v0.y*source->x))+(source->y*m.v1.y));
+            transformedPoint.z = ((((m.v1.z*source->y)+(m.v3.z*source->w))+(m.v2.z*source->z))+(m.v0.z*source->x));
+            transformedPoint.w = ((((source->z*m.v2.w)+(m.v0.w*source->x))+(m.v1.w*source->y))+(m.v3.w*source->w));
+            *dest = transformedPoint;
             ++source;
             ++dest;
         } while (--num);
@@ -669,10 +667,6 @@ void Transform::TransformPoints(unsigned int num,const UMath::Vector4* source,UM
     } while (--num);
 }
 
-
-// Native shared float at008EE528; provisional source spelling recorded in the naming database.
-// Original initialized bytes DB0FC940; six actual BuildSRT FLD operands use
-// this one mutable cell. Existing temporary name R22_RENDER_T0169 is retained.
 float TransformRadiansPerTurn=6.2831854820251465f;
 
 void Transform::BuildSRT(float sx,float sy,float sz,float rx,float ry,float rz,float tx,float ty,float tz)
@@ -706,29 +700,27 @@ void Transform::BuildSRT(float sx,float sy,float sz,float rx,float ry,float rz,f
 }
 
 namespace EAGL4 {
-// Automatic SDK value operations. One named64-byte matrix, no extra state.
-// The native default constructor leaves every matrix word untouched.
+
 Transform::Transform() {}
 Transform::Transform(const Transform& other) : m(other.m) {}
 Transform& Transform::operator=(const Transform& other)
 { m=other.m;return *this; }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
 
 namespace EAGL4 {
-void Transform::BuildRotate(float angle,float axisx,float axisy,float axisz)
+void Transform::BuildRotate(float angle360,float vectorx,float vectory,float vectorz)
 {
-    const float radians=static_cast<float>(static_cast<float>(angle)*0.01745329238474369f);
+    const float radians=static_cast<float>(static_cast<float>(angle360)*0.01745329238474369f);
     if (radians==0.0f) { BuildIdentity();return; }
     const float sine=std::sin(static_cast<double>(radians)),cosine=std::cos(static_cast<double>(radians));
-    const float length=std::sqrt(static_cast<double>(axisx)*axisx+static_cast<float>(axisy)*axisy+static_cast<float>(axisz)*axisz);
-    const float x=axisx/length;
-    const float y=static_cast<float>(axisy/length),z=static_cast<float>(axisz/length);
+    const float length=std::sqrt(static_cast<double>(vectorx)*vectorx+static_cast<float>(vectory)*vectory+static_cast<float>(vectorz)*vectorz);
+    const float x=vectorx/length;
+    const float y=static_cast<float>(vectory/length),z=static_cast<float>(vectorz/length);
     const float inverse=1.0f-cosine;
     const float iy=static_cast<float>(inverse*y),iz=static_cast<float>(inverse*z);
     const float sx=static_cast<float>(sine*x),sy=static_cast<float>(sine*y),sz=static_cast<float>(sine*z);

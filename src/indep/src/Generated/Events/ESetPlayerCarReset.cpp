@@ -61,11 +61,11 @@ void ESetPlayerCarReset_MakeEvent_Callback(const void* staticData)
         ::new (memory) ESetPlayerCarReset(data->fUseTrigger, data->fTrigger);
 }
 
-int ESetPlayerCarReset_MakeEvent_LuaBinding(lua_State* L)
+int ESetPlayerCarReset_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 2)
+    if (lua_gettop(luaState) == 2)
     {
-        new (gCreationPoint) ESetPlayerCarReset(static_cast<int>(lua_tonumber(L, 1)), reinterpret_cast<CARP::Trigger*>(const_cast<char*>(lua_tostring(L, 2))));
+        new (gCreationPoint) ESetPlayerCarReset(static_cast<int>(lua_tonumber(luaState, 1)), reinterpret_cast<CARP::Trigger*>(const_cast<char*>(lua_tostring(luaState, 2))));
     }
     return 0;
 }
@@ -75,8 +75,6 @@ void ESetPlayerCarReset_ResolveEvent_Callback(void* staticData, const UGroup* co
     ESetPlayerCarReset::StaticData* data = static_cast<ESetPlayerCarReset::StaticData*>(staticData);
     new (&data->fTrigger) CARP::TagReference(context);
 }
-
-
 
 ESetPlayerCarReset::~ESetPlayerCarReset()
 {

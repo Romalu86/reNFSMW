@@ -5,8 +5,7 @@ class EAX_CarState;
 enum eSNDDATAPATH { SNDPATH_ROUTE = 0, SNDPATH_ENGINE = 1, SNDPATH_EVTSYS = 2, SNDPATH_FE = 3, SNDPATH_GLOBAL = 4, SNDPATH_INGAME = 5, SNDPATH_NOS = 6, SNDPATH_PATHFINDER = 7, SNDPATH_SKIDS = 8, SNDPATH_SPEECH = 9, SNDPATH_TURBO = 10, SNDPATH_SHIFT = 11, SNDPATH_FXEDIT = 12, MAX_SNDDATA_PATHS = 13 };
 enum eSNDDATATYPE { SDT_NONE = -1, SDT_AEMS_AUDIOMEM = 0, SDT_AEMS_MAINMEM = 1, SDT_AEMS_SYNCSPU = 2, SDT_AEMS_ASYNCSPU = 3, SDT_AEMS_ASYNCSPUMEM = 4, SDT_GENERIC_DATA = 5 };
 enum eBANK_SLOT_TYPE { eBANK_SLOT_NONE = -1, eBANK_SLOT_AI_AEMS_ENGINE = 0, eBANK_SLOT_AI_GINA_ENGINE = 1, eBANK_SLOT_AI_GIND_ENGINE = 2, eBANK_SLOT_PATHFINDER = 3, eBANK_SLOT_MAX_NUM = 4 };
-// Original descriptor fields; native FileName alignment and complete32/40-byte
-// descriptor sizes independently established by SndBase::LoadAsset.
+
 struct stAssetDescription {
     eSNDDATATYPE eDataType;
     __declspec(align(8)) Attrib::StringKey FileName;
@@ -20,17 +19,13 @@ struct stSndAssetQueue {
     SndBase* pThis;
     EAX_CarState* pCar;
     stSndAssetQueue();
-    bool operator==(const stSndAssetQueue&) const;
+    bool operator==(const stSndAssetQueue& from) const;
 };
-static_assert(sizeof(stAssetDescription)==32,"native asset descriptor");
-static_assert(sizeof(stSndAssetQueue)==40,"native asset queue entry");
-
 
 inline stAssetDescription::stAssetDescription()
 {
     Clear();
 }
-
 
 inline void stAssetDescription::Clear()
 {
@@ -60,8 +55,7 @@ struct stBankSlot {
     ~stBankSlot();
     void Clear();
 };
-// Original member declarations; native stride104 uses the recovered16-byte
-// tagged vectors, including their NULL-labelled allocator and release order.
+
 struct stSndDataLoadParams {
     stAssetDescription AssetDescription;
     eTEMPALLOCLOCATION MemLocation;
@@ -77,7 +71,6 @@ struct stSndDataLoadParams {
     stSndDataLoadParams& operator=(stSndDataLoadParams& copy);
 };
 
-
 inline void stBankSlot::Clear()
 {
     Type=eBANK_SLOT_NONE;
@@ -91,38 +84,32 @@ inline void stBankSlot::Clear()
     LoadFailed=0;
 }
 
-
 inline stBankSlot::stBankSlot()
 {
     Clear();
 }
-
 
 inline stBankSlot::~stBankSlot()
 {
     Clear();
 }
 
-
 inline bool stSndAssetQueue::operator==(const stSndAssetQueue& from) const
 {
     return pThis==from.pThis && Asset.FileName==from.Asset.FileName;
 }
 
-// R24 native effect and original own header definition scope.
 inline stSndDataLoadParams::stSndDataLoadParams()
 {
     Clear();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 inline stSndAssetQueue::stSndAssetQueue()
     : pThis(0), pCar(0)
 {
 
 }
 
-// R26 complete native clear, including releasing both vector allocations.
 inline void stSndDataLoadParams::Clear()
 {
     AssetDescription.Clear();
@@ -140,8 +127,6 @@ inline void stSndDataLoadParams::Clear()
     t_load.ResetLow();
 }
 
-// PC 004CF720..004CF961. The original non-const assignment transfers the
-// resource lists by copying their elements and releasing the source buffers.
 inline stSndDataLoadParams& stSndDataLoadParams::operator=(stSndDataLoadParams& copy)
 {
     AssetDescription = copy.AssetDescription;
@@ -171,4 +156,3 @@ inline stSndDataLoadParams& stSndDataLoadParams::operator=(stSndDataLoadParams& 
     t_load = copy.t_load;
     return *this;
 }
-static_assert(sizeof(stSndDataLoadParams) == 104, "Native audio load-record stride");

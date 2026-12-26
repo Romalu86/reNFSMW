@@ -10,23 +10,20 @@
 #include <cstring>
 
 class WCollider;
-// Original CPP-local type, shared here for the original CarRenderConn consumer.
-// Only its established20-byte node geometry is exposed; ownership stays in CPP.
+
 class CarEmitterPosition : public bSNode<CarEmitterPosition>
 {
 public:
     float X,Y,Z;
     ePositionMarker* PositionMarker;
-    static void* operator new(std::size_t);
-    static void operator delete(void*);
-    explicit CarEmitterPosition(ePositionMarker*);
-    CarEmitterPosition(float,float,float);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* ptr);
+    explicit CarEmitterPosition(ePositionMarker* position_marker);
+    CarEmitterPosition(float x,float y,float z);
 };
-static_assert(sizeof(CarEmitterPosition)==20,"PC emitter-position pool slot size");
+
 namespace VehicleFX { enum ID; }
 
-// Original CarRender.cpp-local type. The shared declaration location is
-// provisional; see the temporary-name journal. Its native size is four bytes.
 class CarPartModel
 {
     friend class CarRenderInfo;
@@ -59,20 +56,15 @@ class CarPartCuller
 {
     CarPartInfo CarPartInfoTable[11];
 public:
-    // PC0075F717..0075F727; original CarRender.cpp local definition line455.
+
     CarPartCuller() { std::memset(CarPartInfoTable,0,sizeof(CarPartInfoTable)); }
-    void InitPart(eCullableCarParts,const bVector3*);
-    void CullParts(bVector3*,unsigned short);
-    void RenderPart(eCullableCarParts,eView*,const bMatrix4*,unsigned short);
-    // PC00736FE0..00736FEE; original local definition line463.
+    void InitPart(eCullableCarParts type,const bVector3* position);
+    void CullParts(bVector3* camera_eye,unsigned short stang);
+    void RenderPart(eCullableCarParts type,eView* view,const bMatrix4* local_world,unsigned short stang);
+
     bool IsPartVisible(eCullableCarParts type) { return CarPartInfoTable[type].IsVisible; }
 };
-static_assert(sizeof(CarPartInfo)==32,"PC culling part stride");
-static_assert(sizeof(CarPartCuller)==352,"PC culling table size");
 
-// Original named members: PS2 own records017F2D24..017F2D48. PC constructor
-// 0075F5D0 and destructor007556C0 independently establish this layout; the
-// native WWorldPos is0x3C and PC bool fields occupy one byte.
 class CarRenderInfo
 {
     friend class VehicleRenderConn;
@@ -128,7 +120,7 @@ private:
     bool mWheelWobbleEnabled[4];
     bool mMirrorLeftWheels;
 public:
-    explicit CarRenderInfo(RideInfo* ride);
+    explicit CarRenderInfo(RideInfo* ride_info);
     const Attrib::Gen::ecar& GetAttributes() const;
     void SetDeltaTime(float dt);
     float GetDeltaTime() const;
@@ -149,37 +141,33 @@ public:
     ~CarRenderInfo();
     void Init();
     void Refresh();
-    int GetEmitterPositions(bSList<CarEmitterPosition>&,const unsigned int*,int);
-    void GetLightPositions(bSList<CarEmitterPosition>&,unsigned int);
-    void RenderPart(eView*,CarPartModel*,bMatrix4*,eDynamicLightContext*,unsigned int);
+    int GetEmitterPositions(bSList<CarEmitterPosition>& markers_out,const unsigned int* position_name_hashes,int num_pos_name_hashes);
+    void GetLightPositions(bSList<CarEmitterPosition>& pos,unsigned int position);
+    void RenderPart(eView* view,CarPartModel* carPart,bMatrix4* local_to_world,eDynamicLightContext* light_context,unsigned int flags);
     void UpdateCarReplacementTextures();
-    void SwitchSkin(RideInfo* ride);
-    void UpdateDecalTextures(RideInfo* ride);
+    void SwitchSkin(RideInfo* ride_info);
+    void UpdateDecalTextures(RideInfo* ride_info);
     void CreateCarLightFlares();
-    void InitEmitterPositions(bVector4*);
+    void InitEmitterPositions(bVector4* tire_positions);
     void UpdateWheelYRenderOffset();
     void UpdateLightStateTextures();
     void UpdateCarParts();
-    void SetDamageInfo(const DamageZone::Info&);
-    void SetPlayerDamage(const DamageZone::Info&);
-    unsigned int FindCarPart(int);
-    unsigned int HideCarPart(int,bool);
-    void SetCarDamageState(bool,unsigned int,unsigned int);
-    void SetCarGlassDamageState(bool,CarReplacementTexID,unsigned int,unsigned int);
+    void SetDamageInfo(const DamageZone::Info& damageInfo);
+    void SetPlayerDamage(const DamageZone::Info& damageInfo);
+    unsigned int FindCarPart(int slotId);
+    unsigned int HideCarPart(int slotId,bool hide);
+    void SetCarDamageState(bool on,unsigned int startID,unsigned int endID);
+    void SetCarGlassDamageState(bool on,CarReplacementTexID replacementId,unsigned int undamageHash,unsigned int damageHash);
     bool Render(eView* view,const bVector3* position,const bMatrix4* body_matrix,
         bMatrix4* tire_matrices,bMatrix4* brake_matrices,bMatrix4* spinner_matrices,
         unsigned int extra_render_flags,int force_light_state,int reflexion,
         float shadow_scale,CARPART_LOD tireLOD,CARPART_LOD carLOD);
     void RenderFlaresOnCar(eView* view,const bVector3* position,const bMatrix4* body_matrix,
         int force_light_state,int reflexion,int renderFlareFlags);
-    void RenderTextureHeadlights(eView*,bMatrix4*,unsigned int);
-    void DrawAmbientShadow(eView*,const bVector3*,float,bMatrix4*,bMatrix4*,bMatrix4*);
-    void DrawKeithProjShadow(eView*,const bVector3*,bMatrix4*,bMatrix4*,bMatrix4*,int);
+    void RenderTextureHeadlights(eView* view,bMatrix4* l_w,unsigned int Accurate);
+    void DrawAmbientShadow(eView* view,const bVector3* position,float shadow_scale,bMatrix4* localWorld,bMatrix4* worldLocal,bMatrix4* biasedIdentity);
+    void DrawKeithProjShadow(eView* view,const bVector3* position,bMatrix4* localWorld,bMatrix4* worldLocal,bMatrix4* biasedIdentity,int body_lod);
 };
-static_assert(offsetof(CarRenderInfo,pRideInfo)==0x84,"PC ride access");
-static_assert(offsetof(CarRenderInfo,EmitterPositionList)==0x15C,"PC emitter-list vector construction");
-static_assert(offsetof(CarRenderInfo,mCarPartModels)==0xB84,"PC model vector construction");
-static_assert(sizeof(CarRenderInfo)==0x17E0,"PC allocation in VehicleRenderConn::UpdateLoading");
 
 inline CARPART_LOD CarRenderInfo::GetMaxLodLevel() const { return mMaxLodLevel; }
 

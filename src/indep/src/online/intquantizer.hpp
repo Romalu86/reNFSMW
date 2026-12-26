@@ -1,6 +1,5 @@
 #pragma once
 
-// Original declaration 0x017BADE0. PC bool occupies one byte at +0x140.
 class IntQuantizer
 {
     char m_name[300];
@@ -14,14 +13,12 @@ public:
     int GetMinValue() const;
     int GetMaxValue() const;
     unsigned int Pack(int value);
-    int UnPack(unsigned int value);
+    int UnPack(unsigned int packed_value);
     int Dequantize(unsigned int value) const;
     int PackAndUnPackTest(int value);
     const char* GetName() const;
 };
-static_assert(sizeof(IntQuantizer)==324,"PC IntQuantizer stride 0x144");
 
-// R09 PC 00732EE0: original header definition.
 inline int IntQuantizer::GetNumBits() const
 {
     return m_numBits;

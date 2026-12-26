@@ -102,7 +102,7 @@ void VP6_BuildQuantIndex(QUANTIZER* qi)
         qi->quant_index[qi->transIndex[quantizationOrder[i]]] = static_cast<unsigned char>(i);
 }
 
-void VP6_init_dequantizer(QUANTIZER* qi,unsigned int)
+void VP6_init_dequantizer(QUANTIZER* qi,unsigned int Vp3VersionNo)
 {
     const unsigned int index = qi->FrameQIndex;
     for (int i=1; i<64; ++i)
@@ -164,7 +164,7 @@ void VP6_DMachineSpecificConfig()
     TransformOrder = HasSse2Transform() ? transIndexSse2 : transIndexMmx;
 }
 
-void VP6_InitQTables(QUANTIZER* qi,unsigned char)
+void VP6_InitQTables(QUANTIZER* qi,unsigned char Vp3VersionNo)
 {
     std::memcpy(qi->QThreshTable,VP6_QThreshTable,sizeof(VP6_QThreshTable));
 }
@@ -207,7 +207,7 @@ void VP6_StartDecode(BOOL_CODER* bc,unsigned char* buffer)
     bc->pos = 4;
 }
 
-void VP6_StopDecode(BOOL_CODER*) {}
+void VP6_StopDecode(BOOL_CODER* bc) {}
 
 int VP6_DecodeBool(BOOL_CODER* br,int probability)
 {

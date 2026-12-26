@@ -2,7 +2,6 @@
 #include "../interfaces/ITaskable.h"
 #include "../../libs/support/utility/UCrc.h"
 
-// Original namespace enum FDR20 0x012D41B0; value2 is not declared.
 namespace Sim
 {
     enum eUserMode { USER_SINGLE=0, USER_SPLIT_SCREEN=1, USER_ONLINE=2 };
@@ -25,69 +24,61 @@ namespace Sim {
 class IEntity;
 bool Exists();
 float GetFrequency();
-void SetWorkspace(void*,void*);
+void SetWorkspace(void* data_buffer,void* stack);
 float GetFrameTimeElapsed();
 float GetTimeStep();
 float GetSpeed();
 eUserMode GetUserMode();
 float GetProfile();
 int GetCallCount();
-void ProfileTask(HSIMTASK,const char*);
+void ProfileTask(HSIMTASK htask,const char* name);
 unsigned int GetTick();
 void StartProfile();
-IEntity* FindEntity(HSIMABLE);
+IEntity* FindEntity(HSIMABLE hsimable);
 }
 
 class SimRandom;
 namespace Sim { SimRandom& GetRandom(); }
 
-// Original Simulation.h:217/234; independently traced native registration
-// and vtables 008B03EC/008B03F4 in QuickGame and OnlineGame constructors.
 namespace Sim {
 class ITimeManager : public UTL::COM::IUnknown
 {
 public:
     static void* _IHandle();
-    virtual float OnManageTime(float, float) = 0;
+    virtual float OnManageTime(float real_time_delta, float sim_speed) = 0;
 protected:
-    ITimeManager(UTL::COM::Object*);
+    ITimeManager(UTL::COM::Object* object);
     virtual ~ITimeManager();
 private:
-    ITimeManager(const ITimeManager&);
-    ITimeManager& operator=(const ITimeManager&);
+    ITimeManager(const ITimeManager& timeManager);
+    ITimeManager& operator=(const ITimeManager& other);
 };
 class IStateManager : public UTL::COM::IUnknown
 {
 public:
     static void* _IHandle();
-    virtual State OnManageState(State) = 0;
+    virtual State OnManageState(State state) = 0;
     virtual bool ShouldPauseInput() = 0;
 protected:
-    IStateManager(UTL::COM::Object*);
+    IStateManager(UTL::COM::Object* object);
     virtual ~IStateManager();
 private:
-    IStateManager(const IStateManager&);
-    IStateManager& operator=(const IStateManager&);
+    IStateManager(const IStateManager& stateManager);
+    IStateManager& operator=(const IStateManager& other);
 };
 }
 
-
 inline void* Sim::ITimeManager::_IHandle() { return reinterpret_cast<void*>(&Sim::ITimeManager::_IHandle); }
-
 
 inline Sim::ITimeManager::ITimeManager(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
 
-
 inline Sim::ITimeManager::~ITimeManager() {}
-
 
 inline void* Sim::IStateManager::_IHandle() { return reinterpret_cast<void*>(&Sim::IStateManager::_IHandle); }
 
-
 inline Sim::IStateManager::IStateManager(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline Sim::IStateManager::~IStateManager() {}
 
@@ -95,20 +86,19 @@ namespace UMath { struct Vector3; }
 namespace Sim { void SetStream(const UMath::Vector3& location,bool blocking); }
 
 namespace UMath { struct Vector3; }
-namespace Sim { float DistanceToCamera(const UMath::Vector3&); }
+namespace Sim { float DistanceToCamera(const UMath::Vector3& v); }
 
-// PC collision registration preserves the explicit debug-name argument.
 namespace Sim { namespace Collision {
 class IListener;
 struct Info;
 void Respond(const Info& info);
-void AddParticipant(HSIMABLE);
-void RemoveParticipant(HSIMABLE);
-void AddListener(IListener*,HSIMABLE,const char*);
-void AddListener(IListener*,const UTL::COM::IUnknown*,const char*);
-void RemoveListener(IListener*,HSIMABLE);
-void RemoveListener(IListener*,const UTL::COM::IUnknown*);
-void RemoveListener(IListener*);
+void AddParticipant(HSIMABLE participant);
+void RemoveParticipant(HSIMABLE participant);
+void AddListener(IListener* listener,HSIMABLE object,const char* debugName);
+void AddListener(IListener* listener,const UTL::COM::IUnknown* object,const char* debugName);
+void RemoveListener(IListener* listener,HSIMABLE object);
+void RemoveListener(IListener* listener,const UTL::COM::IUnknown* object);
+void RemoveListener(IListener* listener);
 } }
 
 namespace Sim { bool CanSpawnRigidBody(const UMath::Vector3& position,bool highPriority); }
@@ -118,5 +108,4 @@ bool CanSpawnSimpleRigidBody(const UMath::Vector3& position,bool highPriority);
 bool IsCameraTarget(const UTL::COM::IUnknown* pUnk);
 }
 
-// Native006F1150 direct main-loop dependency; full body in Simulation.cpp.
 namespace Sim { void PcPauseInputForLoading(); }

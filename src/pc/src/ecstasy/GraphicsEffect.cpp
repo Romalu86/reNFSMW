@@ -1,3 +1,6 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "GraphicsEffect.hpp"
 #include "../../../indep/bware/inc/bware.hpp"
 #include "../../../indep/src/ecstasy/Texture.hpp"
@@ -11,73 +14,70 @@
 #include "../../../indep/src/ecstasy/eMath.hpp"
 
 #pragma bss_seg(push, ".bss$802")
-GraphicsEffect* graphicsEffects[31];               //0093DE78
+GraphicsEffect* graphicsEffects[31];
 #pragma bss_seg(pop)
-ID3DXEffectPool* effectPool;                        //00982C84
+ID3DXEffectPool* effectPool;
 #pragma bss_seg(push, ".bss$799")
-D3DADAPTER_IDENTIFIER9 graphicsAdapterIdentifier; //0093D470
+D3DADAPTER_IDENTIFIER9 graphicsAdapterIdentifier;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$V06")
-D3DCAPS9 graphicsCapabilities;                     //0093D918
+D3DCAPS9 graphicsCapabilities;
 #pragma bss_seg(pop)
-int effectBlendState[5];                           //0093DE20
-int shaderLevelLimit = -1;                         //008FAD24
+int effectBlendState[5];
+int shaderLevelLimit = -1;
 #pragma data_seg(push, ".data$567")
-bool limitLegacyNvidiaShaders = true;              //008FAD9C
+bool limitLegacyNvidiaShaders = true;
 #pragma data_seg(pop)
-int selectedShadowLevel;                          //00982C3C
+int selectedShadowLevel;
 #pragma bss_seg(push, ".bss$805")
-TextureInfo* skyLayerTextures[3];                  //009829F0..009829F8
+TextureInfo* skyLayerTextures[3];
 #pragma bss_seg(pop)
-TextureInfoPlatInfo* windowReflectionPlatform;     //00988568
-unsigned int windowReflectionTextureHash;         //00982C88
-bool graphicsEffectsInitialized;                  //00982C7C
-int skyCloudFrame;                                //0098854C
-float skyCloudScroll;                             //00988548
+TextureInfoPlatInfo* windowReflectionPlatform;
+unsigned int windowReflectionTextureHash;
+bool graphicsEffectsInitialized;
+int skyCloudFrame;
+float skyCloudScroll;
 #pragma data_seg(push, ".data$568")
-float skyCloudIntensityOverride = -1.0f;           //008FAE40
+float skyCloudIntensityOverride = -1.0f;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D13")
-float diffuseColourScale = 1.0f;                  //009018C4
-float shadowTargetOpacity = 2.0f;                 //009018C8
-float shadowMainTargetOpacity = 1.0f;             //009018CC
-float shadowColourBlue = 0.5f;                    //009018D0
-float shadowColourGreen = 0.5f;                   //009018D4
-float shadowColourRed = 0.5f;                     //009018D8
-float materialEnvironmentPowerScale = 1.0f;       //009018DC
-float materialSpecularPowerScale = 1.0f;          //009018E0
+float diffuseColourScale = 1.0f;
+float shadowTargetOpacity = 2.0f;
+float shadowMainTargetOpacity = 1.0f;
+float shadowColourBlue = 0.5f;
+float shadowColourGreen = 0.5f;
+float shadowColourRed = 0.5f;
+float materialEnvironmentPowerScale = 1.0f;
+float materialSpecularPowerScale = 1.0f;
 #pragma data_seg(pop)
-float worldSpecularPower = 11.0f;                 //008FADC0
+float worldSpecularPower = 11.0f;
 #pragma data_seg(push, ".data$D06")
-float shadowColourScale = 1.0f;                   //008FAE68
+float shadowColourScale = 1.0f;
 #pragma data_seg(pop)
 
-// Existing PC runtime-state identity shared with Sun/TimeOfDay. Its full
-// class is unresolved; only individually proved typed values are read.
-extern unsigned char* pcTimeOfDayState;            //009B392C
+extern unsigned char* pcTimeOfDayState;
 
 #pragma bss_seg(push, ".bss$827")
-TextureInfo* boundGraphicsTextures[5];           //00982CB4..00982CC4
+TextureInfo* boundGraphicsTextures[5];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$828")
-GraphicsEffect* boundTexturesEffect;              //00982CC8
+GraphicsEffect* boundTexturesEffect;
 #pragma bss_seg(pop)
-unsigned int boundTextureFlags;                  //00982CD0
-bool enableTextureCulling = true;                //008FAE44
-int textureScrollOverrideType = 1;               //008FAE48
-float textureScrollOverrideStep = 1.0f;           //008FAE4C
-int textureCullMode = 1;                         //008FAE6C
-float textureScrollOverrideS, textureScrollOverrideT; //00982C98/9C
-int textureTransformWasSet;                      //00982CCC
-GraphicsEffect* worldTransformEffect;            //00988550
-const bMatrix4* worldTransformMatrix;             //00988554
-int worldTransformViewID = -1;                   //008FAE9C
-float fixedLightDiffuseScale = 0.5f;              //008FAE78
-float fixedLightSpecularScale = 0.40000000596046448f; //008FAE7C
-float fixedMaterialSpecularPowerScale = 4.0f;     //008FAE84
+unsigned int boundTextureFlags;
+bool enableTextureCulling = true;
+int textureScrollOverrideType = 1;
+float textureScrollOverrideStep = 1.0f;
+int textureCullMode = 1;
+float textureScrollOverrideS, textureScrollOverrideT;
+int textureTransformWasSet;
+GraphicsEffect* worldTransformEffect;
+const bMatrix4* worldTransformMatrix;
+int worldTransformViewID = -1;
+float fixedLightDiffuseScale = 0.5f;
+float fixedLightSpecularScale = 0.40000000596046448f;
+float fixedMaterialSpecularPowerScale = 4.0f;
 extern unsigned int graphicsFrameStatistics[23];
 
-// PC006C67C0..006C6808. Exact immediate/deferred alpha-test boundary.
 void SetGraphicsAlphaTest(unsigned int enabled,unsigned int reference)
 {
     if (!currentGraphicsEffect)
@@ -95,13 +95,10 @@ void SetGraphicsAlphaTest(unsigned int enabled,unsigned int reference)
 IDirect3DTexture9* GetGraphicsTexture(TextureInfo* texture)
 {
     IDirect3DTexture9* resource;
-    std::memcpy(&resource, reinterpret_cast<unsigned char*>(texture->PlatInfo) + 0x18, 4);
+    std::memcpy(&resource, reinterpret_cast<unsigned char*>(texture->PlatInfo) + TEXTURE_PLATFORM_OFFSET_RESOURCE, 4);
     return resource;
 }
 
-// PC006C68B0..006C6C9E. Includes the complete blend-type jump table and
-// native scroll override paths. A missing effect is not guarded after the
-// initial device texture binding, matching the original call contract.
 void BindGraphicsBaseTexture(TextureInfo* texture,unsigned int flags)
 {
     IDirect3DTexture9* resource = GetGraphicsTexture(texture);
@@ -112,7 +109,7 @@ void BindGraphicsBaseTexture(TextureInfo* texture,unsigned int flags)
     else
         graphicsDevice->SetTexture(0, resource);
     if (texture->AlphaUsageType == 1)
-        SetGraphicsAlphaTest(1, 0x5F);
+        SetGraphicsAlphaTest(1, GRAPHICS_BASE_TEXTURE_ALPHA_REFERENCE);
     else
         SetGraphicsAlphaTest(0, 0);
     graphicsDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, ((~texture->TilableUV & 1u) << 1) | 1u);
@@ -207,8 +204,6 @@ void BindGraphicsBaseTexture(TextureInfo* texture,unsigned int flags)
         textureTransformWasSet = 0;
 }
 
-// PC006C6D10..006C6E8E. Only the first four texture identities participate
-// in the early cache check. Missing secondary resources are left bound.
 void BindGraphicsTextures(TextureInfo* const* textures,unsigned int flags)
 {
     if (boundGraphicsTextures[0] == textures[0] &&
@@ -245,8 +240,6 @@ void BindGraphicsTextures(TextureInfo* const* textures,unsigned int flags)
         currentGraphicsEffect->Effect->SetTexture(currentGraphicsEffect->Parameters[80].Handle, resources[3]);
 }
 
-// PC006C8000..006C8339 and its complete shader map. Existing real matrix
-// and camera operations are reused; their original bodies receive no new credit.
 #pragma inline_depth(0)
 void SetGraphicsWorldTransform(const bMatrix4* localWorld,int viewID)
 {
@@ -325,7 +318,7 @@ void SetGraphicsWorldTransform(const bMatrix4* localWorld,int viewID)
         {
             __declspec(align(16)) bVector4 localSun;
             D3DXVec4Transform(reinterpret_cast<D3DXVECTOR4*>(&localSun),
-                reinterpret_cast<const D3DXVECTOR4*>(pcTimeOfDayState + 0x180),
+                reinterpret_cast<const D3DXVECTOR4*>(pcTimeOfDayState + TIME_OF_DAY_OFFSET_SUN_DIRECTION),
                 reinterpret_cast<const D3DXMATRIX*>(&transform));
             PcNormalizeVector3(reinterpret_cast<bVector3*>(&localSun), reinterpret_cast<const bVector3*>(&localSun));
             currentGraphicsEffect->Effect->SetVector(currentGraphicsEffect->Parameters[57].Handle,
@@ -348,9 +341,6 @@ void SetGraphicsWorldTransform(const bMatrix4* localWorld,int viewID)
 }
 #pragma inline_depth()
 
-// PC006C7420..006C76DE. The fixed-function branch configures two directional
-// lights and then enables slot2. Native initializes only XYZ of the black
-// ambient local; its alpha is deliberately not replaced with a guessed value.
 void SetGraphicsLightContext(eLightContext* context,const bMatrix4* localWorld)
 {
     if (!context || context->Type != 0)
@@ -415,8 +405,6 @@ void SetGraphicsLightContext(eLightContext* context,const bMatrix4* localWorld)
             reinterpret_cast<const D3DXMATRIX*>(&dynamic->LocalDirectionMatrix));
 }
 
-// PC006C76E0..006C7CEF. All original material components, fixed-function
-// intermediate stores, alpha/reflection suppression and effect parameters.
 void SetGraphicsLightMaterial(eLightMaterial* material,unsigned int flags)
 {
     const eLightMaterialData& data = material->feData;
@@ -430,7 +418,7 @@ void SetGraphicsLightMaterial(eLightMaterial* material,unsigned int flags)
     diffuseDelta.z = static_cast<float>(static_cast<long double>(data.DiffuseMaxB) * data.DiffuseMaxScale - diffuseMinimum.z);
     diffuseDelta.w = static_cast<float>((static_cast<float>(data.DiffuseMaxA) - diffuseMinimum.w) * 0.25f);
     float intensity;
-    std::memcpy(&intensity, pcTimeOfDayState + 0x60, 4);
+    std::memcpy(&intensity, pcTimeOfDayState + TIME_OF_DAY_OFFSET_LIGHT_INTENSITY, 4);
     const long double specularMinimumScale = static_cast<long double>(intensity) * data.SpecularMinScale;
     const float specularMaximumScale = static_cast<float>(static_cast<long double>(intensity) * data.SpecularMaxScale);
     __declspec(align(16)) bVector4 specularMinimum, specularDelta;
@@ -452,7 +440,7 @@ void SetGraphicsLightMaterial(eLightMaterial* material,unsigned int flags)
     environmentDelta.y = static_cast<float>((static_cast<long double>(data.EnvmapMaxG) * data.EnvmapMaxScale) * environmentScale - environmentMinimum.y);
     environmentDelta.z = static_cast<float>((static_cast<long double>(data.EnvmapMaxB) * data.EnvmapMaxScale) * environmentScale - environmentMinimum.z);
     environmentDelta.w = 0;
-    if ((flags & 0x100u) && pcVideoSettingsWords[2] && !(flags & 0x80u))
+    if ((flags & GRAPHICS_MATERIAL_SUPPRESS_LIGHTING) && pcVideoSettingsWords[2] && !(flags & GRAPHICS_MATERIAL_KEEP_LIGHTING))
     {
         { const bVector4 newValue={ 0, 0, 0, 0 }; diffuseMinimum=newValue; }
         { const bVector4 newValue={ 0, 0, 0, 0 }; diffuseDelta=newValue; }
@@ -514,8 +502,6 @@ void SetGraphicsLightMaterial(eLightMaterial* material,unsigned int flags)
         materialEnvironmentPowerScale * data.EnvmapPower);
 }
 
-// Literal31-entry PC table008F9B60, including the stored names, original
-// resource strings and all sixteen element records per entry.
 #pragma data_seg(push, ".data$D14")
 GraphicsEffectDefinition graphicsEffectDefinitions[31] =
 {
@@ -553,8 +539,6 @@ GraphicsEffectDefinition graphicsEffectDefinitions[31] =
 #pragma data_seg(pop)
 };
 
-// The exact102 semantic strings passed to bStrCpy and bStringHash by
-// the native base constructor. Their case and spelling are significant.
 static inline void InitializeEffectParameter(GraphicsEffectParameter*& parameters, int index, const char* semantic)
 {
     ::new (static_cast<void*>(parameters + index)) GraphicsEffectParameter;
@@ -568,7 +552,6 @@ static const unsigned int graphicsVertexUsages[10] = { 0, 3, 10, 5, 5, 5, 5, 1, 
 static const unsigned char graphicsVertexUsageIndices[10] = { 0, 0, 0, 0, 1, 2, 3, 0, 0, 0 };
 static const unsigned int graphicsVertexTypeSizes[8] = { 4, 8, 12, 16, 4, 0, 0, 0 };
 
-// PC006C3D20..006C5038. Fields not assigned by native remain uninitialized.
 GraphicsEffect::GraphicsEffect()
 {
     UsesPixelShader = false;
@@ -688,7 +671,6 @@ GraphicsEffect::GraphicsEffect()
     Effect = 0;
 }
 
-// PC006C5040..006C508B.
 GraphicsEffect::~GraphicsEffect()
 {
     ::operator delete(Parameters);
@@ -705,8 +687,6 @@ GraphicsEffect::~GraphicsEffect()
     }
 }
 
-// PC006C5450..006C5489. The native stack argument is unused; HRESULT
-// from the final SDK call remains in EAX.
 HRESULT GraphicsEffect::Begin(unsigned int unused )
 {
     currentGraphicsEffect = this;
@@ -716,7 +696,6 @@ HRESULT GraphicsEffect::Begin(unsigned int unused )
     return Effect->Begin(&passes, 0);
 }
 
-// PC006C5490..006C54B0.
 HRESULT GraphicsEffect::End()
 {
     Cleanup();
@@ -725,32 +704,26 @@ HRESULT GraphicsEffect::End()
     return result;
 }
 
-// PC006C54B0..006C54C4.
 HRESULT GraphicsEffect::BeginPass(unsigned int pass)
 {
     return Effect->BeginPass(pass);
 }
 
-// PC006C54D0..006C54DD.
 HRESULT GraphicsEffect::CommitChanges()
 {
     return Effect->CommitChanges();
 }
 
-// PC006C54E0..006C54ED.
 HRESULT GraphicsEffect::EndPass()
 {
     return Effect->EndPass();
 }
 
-// PC006C54F0..006C54FC.
 GraphicsEffect* GetGraphicsEffect(int index)
 {
     return graphicsEffects[index];
 }
 
-// PC006C5500..006C557E. Matching is by semantic hash, with the first
-// matching native entry retained. Unmatched old handles are not cleared.
 void GraphicsEffect::BindParameters()
 {
     D3DXEFFECT_DESC description;
@@ -773,8 +746,6 @@ void GraphicsEffect::BindParameters()
     }
 }
 
-// PC006C5E60..006C6010. Native parameter indices correspond to the
-// semantic table above; each independent null check and absent check stays.
 void GraphicsEffect::ConfigureDefaultEffectParameters()
 {
     if (Parameters[11].Handle)
@@ -792,8 +763,8 @@ void GraphicsEffect::ConfigureDefaultEffectParameters()
     {
         int filter = 2;
         if (pcVideoSettingsWords[26] == 2 &&
-                (graphicsCapabilities.TextureFilterCaps & 0x400) &&
-                graphicsAdapterIdentifier.VendorId != 0x102B)
+                (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MINIFICATION_ANISOTROPIC_INT) &&
+                graphicsAdapterIdentifier.VendorId != GPU_VENDOR_MATROX_INT)
             filter = 3;
         Effect->SetInt(Parameters[5].Handle, filter);
     }
@@ -801,8 +772,8 @@ void GraphicsEffect::ConfigureDefaultEffectParameters()
     {
         int filter = 2;
         if (pcVideoSettingsWords[26] == 2 &&
-                (graphicsCapabilities.TextureFilterCaps & 0x4000000) &&
-                graphicsAdapterIdentifier.VendorId != 0x102B)
+                (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MAGNIFICATION_ANISOTROPIC_INT) &&
+                graphicsAdapterIdentifier.VendorId != GPU_VENDOR_MATROX_INT)
             filter = 3;
         Effect->SetInt(Parameters[4].Handle, filter);
     }
@@ -819,8 +790,6 @@ void GraphicsEffect::ConfigureDefaultEffectParameters()
         Effect->SetInt(Parameters[9].Handle, 15);
 }
 
-// PC006C6080..006C60E9. Original PE imports D3DXCreateEffectFromResourceA
-// from d3dx9_26.dll. The returned error buffer has no native cleanup here.
 void GraphicsEffect::ReloadCompiledEffect()
 {
     if (Effect)
@@ -837,8 +806,6 @@ void GraphicsEffect::ReloadCompiledEffect()
     ConfigureDefaultEffectParameters();
 }
 
-// PC006D5C10..006D5FD9, including all native special-technique cases.
-// The general path returns immediately after accepting a technique.
 void GraphicsEffect::Load(int shaderIndex)
 {
     if (Effect)
@@ -866,7 +833,7 @@ void GraphicsEffect::Load(int shaderIndex)
         declaration[count].Stream = 0;
         ++count;
     }
-    declaration[count].Stream = 0xFF;
+    declaration[count].Stream = GRAPHICS_VERTEX_DECLARATION_END;
     declaration[count].Offset = 0;
     declaration[count].Type = D3DDECLTYPE_UNUSED;
     declaration[count].Method = 0;
@@ -895,34 +862,34 @@ void GraphicsEffect::Load(int shaderIndex)
         if (shaderLevelLimit != -1 && shaderLevelLimit < shaderLevel)
             continue;
 
-        if (graphicsAdapterIdentifier.VendorId == 0x10DE)
+        if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_NVIDIA_INT)
         {
-            if (graphicsCapabilities.PixelShaderVersion < 0xFFFF0300u &&
-                    graphicsAdapterIdentifier.DeviceId != 0x330 &&
-                    graphicsAdapterIdentifier.DeviceId != 0x331 &&
-                    graphicsAdapterIdentifier.DeviceId != 0x332 &&
-                    graphicsAdapterIdentifier.DeviceId != 0x333 &&
-                    graphicsAdapterIdentifier.DeviceId != 0x334 &&
+            if (graphicsCapabilities.PixelShaderVersion < GRAPHICS_KEY_PIXEL_SHADER_VERSION_THREE &&
+                    graphicsAdapterIdentifier.DeviceId != GPU_GEFORCE_FX_5900_ULTRA &&
+                    graphicsAdapterIdentifier.DeviceId != GPU_GEFORCE_FX_5900 &&
+                    graphicsAdapterIdentifier.DeviceId != GPU_GEFORCE_FX_5900_XT &&
+                    graphicsAdapterIdentifier.DeviceId != GPU_GEFORCE_FX_5950_ULTRA &&
+                    graphicsAdapterIdentifier.DeviceId != GPU_GEFORCE_FX_5900_VARIANT &&
                     limitLegacyNvidiaShaders && shaderLevel > 1)
                 continue;
         }
-        else if (graphicsAdapterIdentifier.VendorId == 0x8086 &&
-                (graphicsAdapterIdentifier.DeviceId == 0x2772 ||
-                 graphicsAdapterIdentifier.DeviceId == 0x2582) && shaderLevel > 0)
+        else if (graphicsAdapterIdentifier.VendorId == GPU_VENDOR_INTEL_INT &&
+                (graphicsAdapterIdentifier.DeviceId == GPU_INTEL_945_G ||
+                 graphicsAdapterIdentifier.DeviceId == GPU_INTEL_915_G) && shaderLevel > 0)
             continue;
 
         if (shaderIndex == 1)
         {
-            if (vendor == 0x1039)
+            if (vendor == GPU_VENDOR_SI_S_INT)
             {
                 if (static_cast<int>(i) < 3)
                     continue;
             }
-            else if (vendor == 0x8086 && device == 0x2572 && static_cast<int>(i) < 3)
+            else if (vendor == GPU_VENDOR_INTEL_INT && device == GPU_INTEL_865_G_INT && static_cast<int>(i) < 3)
                 continue;
         }
-        else if (((shaderIndex == 4 && vendor == 0x102B) ||
-                  (shaderIndex == 11 && vendor == 0x1039)) && i == 0)
+        else if (((shaderIndex == 4 && vendor == GPU_VENDOR_MATROX_INT) ||
+                  (shaderIndex == 11 && vendor == GPU_VENDOR_SI_S_INT)) && i == 0)
             continue;
 
         if (Effect->ValidateTechnique(technique) != 0)
@@ -985,8 +952,6 @@ void GraphicsEffect::Load(int shaderIndex)
     }
 }
 
-// PC006D7500..006D7623. All three native jump tables have exactly the
-// same six special shader IDs. Native null/SDK failure behavior is retained.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void UpdateGraphicsEffectTechniques()
@@ -1044,8 +1009,6 @@ void UpdateGraphicsEffectTechniques()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC006C5D20..006C5D65. The native code dereferences each table entry
-// before testing Effect, and leaves entries with no Effect allocated.
 void ReleaseGraphicsEffects()
 {
     for (int i = 0; i < 31; ++i)
@@ -1064,14 +1027,12 @@ void ReleaseGraphicsEffects()
     }
 }
 
-// PC006C6300..006C644B. The native upper clamps choose1 for unordered
-// values. Its standalone vector-normalization call is preserved.
 #pragma inline_depth(0)
 void SetEffectDiffuseLighting(GraphicsEffect* effect)
 {
     unsigned char* state = pcTimeOfDayState;
     __declspec(align(16)) D3DXVECTOR4 colour;
-    std::memcpy(&colour, state + 0x20, sizeof(colour));
+    std::memcpy(&colour, state + TIME_OF_DAY_OFFSET_LIGHTING, sizeof(colour));
     float product = static_cast<float>(diffuseColourScale) * colour.x;
     colour.x = product < 1.0f ? static_cast<float>(product) : 1.0f;
     product = static_cast<float>(diffuseColourScale) * colour.y;
@@ -1086,7 +1047,7 @@ void SetEffectDiffuseLighting(GraphicsEffect* effect)
     if (!effect->UsesPixelShader && effect->Parameters[99].Handle)
     {
         __declspec(align(16)) bVector3 direction;
-        std::memcpy(&direction, state + 0x180, sizeof(direction));
+        std::memcpy(&direction, state + TIME_OF_DAY_OFFSET_SUN_DIRECTION, sizeof(direction));
         PcNormalizeVector3(&direction, &direction);
         __declspec(align(16)) D3DXVECTOR4 lightDirection;
         lightDirection.x = -direction.x;
@@ -1098,17 +1059,15 @@ void SetEffectDiffuseLighting(GraphicsEffect* effect)
 }
 #pragma inline_depth()
 
-// PC006C6450..006C661A. Fixed-function colour conversion compares the
-// low32-bit conversion result unsigned, so negative values also clamp255.
 void SetEffectAmbientLighting(GraphicsEffect* effect)
 {
     unsigned char* state = pcTimeOfDayState;
     __declspec(align(16)) D3DXVECTOR4 colour;
-    std::memcpy(&colour, state + 0x30, sizeof(colour));
+    std::memcpy(&colour, state + TIME_OF_DAY_OFFSET_AMBIENT, sizeof(colour));
     colour.x = colour.x < 1.0f ? colour.x : 1.0f;
     colour.y = colour.y < 1.0f ? colour.y : 1.0f;
     colour.z = colour.z < 1.0f ? colour.z : 1.0f;
-    const float* intensity = reinterpret_cast<const float*>(state + 0x3C);
+    const float* intensity = reinterpret_cast<const float*>(state + TIME_OF_DAY_OFFSET_AMBIENT_INTENSITY);
     if (effect->Parameters[2].Handle && effect->UsesPixelShader)
     {
         effect->Effect->SetVector(effect->Parameters[2].Handle, &colour);
@@ -1117,7 +1076,7 @@ void SetEffectAmbientLighting(GraphicsEffect* effect)
     if (effect->Parameters[25].Handle)
     {
         __declspec(align(16)) bVector3 direction;
-        std::memcpy(&direction, state + 0x180, sizeof(direction));
+        std::memcpy(&direction, state + TIME_OF_DAY_OFFSET_SUN_DIRECTION, sizeof(direction));
         PcNormalizeVector3(&direction, &direction);
         __declspec(align(16)) D3DXVECTOR4 lightDirection;
         lightDirection.x = -direction.x;
@@ -1134,12 +1093,11 @@ void SetEffectAmbientLighting(GraphicsEffect* effect)
         unsigned int blue = static_cast<unsigned int>(static_cast<long long>(
             static_cast<float>(colour.z) * *intensity * 255.0f));
         if (blue >= 255) blue = 255;
-        const unsigned int packed = 0xFF000000u | (red << 16) | (green << 8) | blue;
+        const unsigned int packed = AMBIENT_LIGHT_PACKED_ALPHA | (red << 16) | (green << 8) | blue;
         effect->Effect->SetInt(effect->Parameters[25].Handle, static_cast<int>(packed));
     }
 }
 
-// PC006D6AA0..006D6CD4 and the complete jump map at006D6CDC.
 #pragma inline_depth(0)
 void WorldGraphicsEffect::Setup()
 {
@@ -1147,7 +1105,7 @@ void WorldGraphicsEffect::Setup()
     if (Parameters[79].Handle)
     {
         D3DXVECTOR4 specular;
-        std::memcpy(&specular, pcTimeOfDayState + 0x40, 12);
+        std::memcpy(&specular, pcTimeOfDayState + TIME_OF_DAY_OFFSET_SPECULAR, 12);
         specular.w = eViews[currentRenderTarget->ViewID].Precipitation->GetRoadDampness();
         Effect->SetVector(Parameters[79].Handle, &specular);
     }
@@ -1186,7 +1144,6 @@ void WorldGraphicsEffect::Setup()
 }
 #pragma inline_depth()
 
-// PC006D71F0..006D73F9.
 void WorldReflectionGraphicsEffect::Setup()
 {
     if (currentRenderTarget)
@@ -1195,7 +1152,7 @@ void WorldReflectionGraphicsEffect::Setup()
         Rain* precipitation = eViews[currentRenderTarget->ViewID].Precipitation;
         const float amount = 1.0f - (precipitation ? precipitation->GetCloudIntensity() : 0.0f);
         D3DXVECTOR4 specular;
-        std::memcpy(&specular, state + 0x40, 12);
+        std::memcpy(&specular, state + TIME_OF_DAY_OFFSET_SPECULAR, 12);
         specular.x = static_cast<float>(amount * specular.x);
         specular.y = static_cast<float>(amount * specular.y);
         specular.z = static_cast<float>(amount * specular.z);
@@ -1230,7 +1187,6 @@ void WorldReflectionGraphicsEffect::Setup()
     }
 }
 
-// PC006C5B80..006C5C66.
 void CarGraphicsEffect::Setup()
 {
     if (cubeMapsSupported)
@@ -1251,7 +1207,6 @@ void CarGraphicsEffect::Setup()
     }
 }
 
-// PC006D7400..006D74E1 and the complete jump map at006D74EC.
 void GlossyWindowGraphicsEffect::Setup()
 {
     TextureInfo* texture = GetTextureInfo(windowReflectionTextureHash, 1, 0);
@@ -1259,7 +1214,7 @@ void GlossyWindowGraphicsEffect::Setup()
         windowReflectionPlatform = texture->PlatInfo;
     IDirect3DTexture9* resource;
     std::memcpy(&resource,
-        reinterpret_cast<unsigned char*>(windowReflectionPlatform) + 0x18, sizeof(resource));
+        reinterpret_cast<unsigned char*>(windowReflectionPlatform) + TEXTURE_PLATFORM_OFFSET_RESOURCE, sizeof(resource));
     currentGraphicsEffect->Effect->SetTexture(currentGraphicsEffect->Parameters[98].Handle, resource);
     SetEffectDiffuseLighting(this);
     SetEffectAmbientLighting(this);
@@ -1278,7 +1233,6 @@ void GlossyWindowGraphicsEffect::Setup()
     }
 }
 
-// PC006C5C90..006C5CE1.
 void FilterGraphicsEffect::Setup()
 {
     graphicsDevice->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
@@ -1287,8 +1241,6 @@ void FilterGraphicsEffect::Setup()
     graphicsDevice->SetTextureStageState(3, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 }
 
-// PC006C60F0..006C62F2. Cloud vector.w is not written in native. Exact
-// zero and ordered comparison branches retain its unusual NaN behavior.
 void SkyGraphicsEffect::Setup()
 {
     for (int i = 0; i < 3; ++i)
@@ -1344,7 +1296,6 @@ void SkyGraphicsEffect::Setup()
     }
 }
 
-// PC006C6630..006C670C.
 void ShadowPolygonGraphicsEffect::Setup()
 {
     D3DXVECTOR4 colour;
@@ -1371,44 +1322,40 @@ void ShadowPolygonGraphicsEffect::Setup()
     }
 }
 
-// Exact one-byte native methods, each retained as lifecycle support with
-// zero authored credit. The full factory vtables prove every binding.
-void WorldGraphicsEffect::Cleanup() {}              //006C57D0
-void WorldReflectionGraphicsEffect::Cleanup() {}    //006C58B0
-void WorldBoneGraphicsEffect::Setup() {}             //006C5B60
-void WorldBoneGraphicsEffect::Cleanup() {}           //006C5B70
-void CarGraphicsEffect::Cleanup() {}                 //006C5C80
-void GlossyWindowGraphicsEffect::Cleanup() {}        //006C5C70
-void FrontendGraphicsEffect::Setup() {}              //006C5150
-void FrontendGraphicsEffect::Cleanup() {}            //006C5160
-void FilterGraphicsEffect::Cleanup() {}              //006C5CF0
-void ScreenFilterGraphicsEffect::Setup() {}          //006C5D00
-void ScreenFilterGraphicsEffect::Cleanup() {}        //006C5D10
-void SkyGraphicsEffect::Cleanup() {}                 //006C5190
-void ShadowMeshGraphicsEffect::Setup() {}            //006C52B0
-void ShadowMeshGraphicsEffect::Cleanup() {}          //006C52C0
-void SkyboxGraphicsEffect::Setup() {}                //006C6620
-void SkyboxGraphicsEffect::Cleanup() {}              //006C52F0
-void ShadowPolygonGraphicsEffect::Cleanup() {}       //006C5320
-void CarShadowMapGraphicsEffect::Setup() {}          //006C6710
-void CarShadowMapGraphicsEffect::Cleanup() {}        //006C5240
-void DepthGraphicsEffect::Setup() {}                 //006C5350
-void DepthGraphicsEffect::Cleanup() {}               //006C5360
+void WorldGraphicsEffect::Cleanup() {}
+void WorldReflectionGraphicsEffect::Cleanup() {}
+void WorldBoneGraphicsEffect::Setup() {}
+void WorldBoneGraphicsEffect::Cleanup() {}
+void CarGraphicsEffect::Cleanup() {}
+void GlossyWindowGraphicsEffect::Cleanup() {}
+void FrontendGraphicsEffect::Setup() {}
+void FrontendGraphicsEffect::Cleanup() {}
+void FilterGraphicsEffect::Cleanup() {}
+void ScreenFilterGraphicsEffect::Setup() {}
+void ScreenFilterGraphicsEffect::Cleanup() {}
+void SkyGraphicsEffect::Cleanup() {}
+void ShadowMeshGraphicsEffect::Setup() {}
+void ShadowMeshGraphicsEffect::Cleanup() {}
+void SkyboxGraphicsEffect::Setup() {}
+void SkyboxGraphicsEffect::Cleanup() {}
+void ShadowPolygonGraphicsEffect::Cleanup() {}
+void CarShadowMapGraphicsEffect::Setup() {}
+void CarShadowMapGraphicsEffect::Cleanup() {}
+void DepthGraphicsEffect::Setup() {}
+void DepthGraphicsEffect::Cleanup() {}
 
-// PC006D6000..006D6421. All31 native cases map to fourteen actual
-// eighty-byte types. Default initialization preserves the partial base ctor.
 void InitializeGraphicsEffects()
 {
     windowReflectionTextureHash = bStringHash("WINDOWREFLECTION");
     graphicsDevice->GetDeviceCaps(&graphicsCapabilities);
     int maximumFiltering = 0;
     pcMaximumVideoSettingsWords[26] = 0;
-    if (graphicsCapabilities.TextureFilterCaps & 0x20000)
+    if (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MIP_LINEAR)
     {
         maximumFiltering = 1;
         pcMaximumVideoSettingsWords[26] = 1;
     }
-    if (graphicsCapabilities.TextureFilterCaps & 0x400)
+    if (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MINIFICATION_ANISOTROPIC_INT)
     {
         ++maximumFiltering;
         pcMaximumVideoSettingsWords[26] = maximumFiltering;
@@ -1461,8 +1408,6 @@ void InitializeGraphicsEffects()
     }
 }
 
-// PC006C5DA0..006C5DF0. Retain the effect wrappers and their parameter arrays;
-// this boundary releases only the currently compiled COM instances and pool.
 void ReleaseEffectInstancesForReload()
 {
     for (int i = 0; i <= 30; ++i)
@@ -1482,8 +1427,6 @@ void ReleaseEffectInstancesForReload()
     }
 }
 
-// PC006C6CC0..006C6D0F. This single-texture cache deliberately does not
-// compare or update boundTextureFlags; it clears the other four identities.
 void BindGraphicsSingleTexture(TextureInfo* texture,unsigned int flags)
 {
     if (boundGraphicsTextures[0]==texture && boundTexturesEffect==currentGraphicsEffect)
@@ -1498,7 +1441,6 @@ void BindGraphicsSingleTexture(TextureInfo* texture,unsigned int flags)
     BindGraphicsBaseTexture(texture,flags);
 }
 
-// PC006C83A0..006C83C1. Exact shared five-integer effect state upload.
 void ApplyGraphicsBlendParameters()
 {
     currentGraphicsEffect->Effect->SetIntArray(

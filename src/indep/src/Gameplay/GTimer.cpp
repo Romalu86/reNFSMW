@@ -1,12 +1,13 @@
+#include "../Identifiers/Events.hpp"
 #include "GTimer.h"
 #include "../Generated/Messages/MNotifyTimer.h"
 #include "bware.hpp"
 
 namespace Sim { float GetTime(); }
 
-void GTimer::Reset(float time)
+void GTimer::Reset(float value)
 {
-    mTotalTime = time;
+    mTotalTime = value;
     mStartTime = Sim::GetTime();
 }
 
@@ -56,7 +57,7 @@ void GEventTimer::Update(float deltaTime)
         mElapsed += deltaTime;
         if (mElapsed >= mInterval)
         {
-            MNotifyTimer(mName).Post(UCrc32(0x20D60DBFu));
+            MNotifyTimer(mName).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
             mElapsed -= mInterval;
         }
     }
@@ -69,20 +70,20 @@ void GEventTimer::SetName(const char* name)
     mNameHash = bStringHash(mName);
 }
 
-void GEventTimer::Serialize(SavedTimerInfo* info)
+void GEventTimer::Serialize(SavedTimerInfo* saveInfo)
 {
-    info->mElapsed = mElapsed;
-    info->mInterval = mInterval;
-    info->mRunning = mRunning;
-    bSafeStrCpy(info->mName, mName, 19);
+    saveInfo->mElapsed = mElapsed;
+    saveInfo->mInterval = mInterval;
+    saveInfo->mRunning = mRunning;
+    bSafeStrCpy(saveInfo->mName, mName, 19);
 }
 
-void GEventTimer::Deserialize(SavedTimerInfo* info)
+void GEventTimer::Deserialize(SavedTimerInfo* saveInfo)
 {
-    mElapsed = info->mElapsed;
-    mInterval = info->mInterval;
-    mRunning = info->mRunning;
-    bSafeStrCpy(mName, info->mName, 19);
+    mElapsed = saveInfo->mElapsed;
+    mInterval = saveInfo->mInterval;
+    mRunning = saveInfo->mRunning;
+    bSafeStrCpy(mName, saveInfo->mName, 19);
     mNameHash = bStringHash(mName);
 }
 

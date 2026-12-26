@@ -48,7 +48,6 @@
 #include "../sfxctl/SFXCTL_3DCarPos.hpp"
 #include "../sfxctl/SFXCTL_Tunnel.hpp"
 
-
 #pragma inline_depth(0)
 void RegisterSFX()
 {
@@ -115,7 +114,6 @@ void RegisterSFX()
     CSTATEMGR_Base::RegisterSFXCTL(SFXCTL_3DVoiceActorPos::GetStaticTypeInfo());
 }
 #pragma inline_depth()
-
 
 void RegisterStates()
 {

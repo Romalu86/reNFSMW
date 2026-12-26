@@ -19,11 +19,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01225B74.
 class EResetProps : public Event
 {
 public:
-    // Original nested type record 0x01225B68.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -32,7 +31,6 @@ public:
     virtual const char* GetEventName() const;
 };
 
-// PC 00624930; independently original named external dependency.
 #pragma optimize("w", on)
 EResetProps::~EResetProps()
 {
@@ -40,24 +38,20 @@ EResetProps::~EResetProps()
 }
 #pragma optimize("", on)
 
-// PC 0x00624920; PS2 procedure 0x01225BA4.
 EResetProps::EResetProps()
     : Event(16)
 {
 }
 
-// PC 0x00624980; PS2 procedure 0x01225D30.
 const char* EResetProps::GetEventName() const
 {
     return "EResetProps";
 }
 
-// PC 0x00624990; PS2 procedure 0x01225EBC.
-void EResetProps_ResolveEvent_Callback(void* data , const UGroup* context )
+void EResetProps_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x006305B0; PS2 procedure 0x01225DA8.
 void EResetProps_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -66,7 +60,6 @@ void EResetProps_MakeEvent_Callback(const void* staticData )
         ::new (memory) EResetProps();
 }
 
-// PC 0x006305E0; PS2 procedure 0x01225E20.
 int EResetProps_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)

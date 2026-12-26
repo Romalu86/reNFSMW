@@ -4,8 +4,8 @@
 class uiRepSheetRivalBio : public MenuScreen
 {
 public:
-    uiRepSheetRivalBio(ScreenConstructorData*);~uiRepSheetRivalBio() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiRepSheetRivalBio(ScreenConstructorData* sd);~uiRepSheetRivalBio() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
     void RefreshHeader();
 private:
     void Setup();bool bIsInGame;FEImage *pRivalImg,*pTagImg,*pBGImg;

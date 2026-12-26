@@ -1,3 +1,5 @@
+#include "../Identifiers/CommonValues.hpp"
+#include "../Identifiers/EngineLimits.hpp"
 #include "ResourceLoader.hpp"
 #pragma bss_seg(".bss$111")
 int g_discErrorOccured;
@@ -49,16 +51,13 @@ int g_discErrorOccured;
 #include "../interfaces/simables/IVehicle.h"
 #include "../../libs/support/utility/UMath.h"
 
-// Original global name/type: PS2 FDR20 record 012D9B5C. PC zero-filled storage
-// 00925B30 is default-constructed by 00886BF0 and destroyed by 0088E620.
-// Definition placement beside FastMemEmergencyInitialization is provisional.
 #pragma bss_seg(push, ".bss$A14")
 FastMem gFastMem;
 #pragma bss_seg(pop)
 
 void eDisplayFrame();
 void EnableInterrupts();
-// Original PS2 names/types; PC zero-filled timing storage at 00925828..00925837.
+
 #pragma bss_seg(push, ".bss$A15")
 int RenderTimingStart, RenderTimingEnd;
 #pragma bss_seg(pop)
@@ -69,30 +68,27 @@ int FrameTimingStartTime;
 int FrameTimingEndTime;
 #pragma bss_seg(pop)
 extern float HackTime;
-// R24_CONT_RENDER_T0033: PC-only signed frame counter; original name/owner unknown.
+
 #pragma bss_seg(push, ".bss$777")
 int pc_skipped_display_frames;
 #pragma bss_seg(pop)
 
-// Original global at012DDB10; native zero-filled storage0092584C.
 #pragma bss_seg(push, ".bss$776")
 int TweakerPauseCamera;
 #pragma bss_seg(pop)
 
-// PC00661430. Joylog preserves the native 32-bit seed on channel10.
 void SeedRandomNumber()
 {
     int seed;
     if (Joylog::ReplayActive())
         seed=static_cast<int>(Joylog::GetData(32,JOYLOG_CHANNEL_RANDOM));
     else {
-        seed=static_cast<int>(bGetTicker()+0x12345678u);
+        seed=static_cast<int>(bGetTicker()+STARTUP_RANDOM_SEED_BIAS);
         Joylog::Capture(seed,32,JOYLOG_CHANNEL_RANDOM);
     }
     bSetRandomSeed(static_cast<unsigned int>(seed),&bDefaultSeed);
 }
 
-// PC0064A680; original file-static source scope and named static locals.
 static float Main_AnimateFrame(float real_dT)
 {
     static float camera_dt=0.0f;
@@ -125,7 +121,6 @@ static float Main_AnimateFrame(float real_dT)
     return game_dT;
 }
 
-// PC0064A7C0. Original own static timeStep maps to008F8508.
 void Main_DisplayFrame()
 {
     static float timeStep=0.01666f;
@@ -142,7 +137,6 @@ void Main_DisplayFrame()
     EnableInterrupts();
 }
 
-
 void PcRequestDisplayFrameSkip(int frames)
 {
     const int request = static_cast<const volatile int&>(frames);
@@ -152,16 +146,14 @@ void PcRequestDisplayFrameSkip(int frames)
 }
 
 void THREAD_yield(int ticks);
-// Complete PC0064CFE0..0064CFE1 returns without effects; original identity is unconfirmed.
+
 void PcServiceMiniMainPlatform()
 {
 }
-// Existing descriptive names; native zero-filled DWORDs at 0092601C and 00926018.
+
 unsigned int gPcMiniMainLastTicker;
 unsigned int gPcMiniMainCounter;
 
-// Complete PC00663C90..00663D2C. Native intermediate milliseconds round tofloat
-// before the ticker refresh; seconds round again before PrepareRealTimestep.
 void MiniMainLoop()
 {
     THREAD_yield(8);
@@ -185,12 +177,10 @@ void MiniMainLoop()
     --gPcMiniMainCounter;
 }
 
-// Native defaults used directly by FastMem::Init. The PC allocation sizes
-// differ from the PS2 build; the parameter names and owner are debug-proven.
 void FastMemEmergencyInitialization(unsigned int& bytes, const char*& name,
                                     unsigned int& expansionsize, unsigned int& trackingsize)
 {
-    bytes = 0x21F400u;
+    bytes = FAST_MEMORY_EMERGENCY_BYTES;
     name = "gFastMem";
     expansionsize = 8192u;
     trackingsize = 512u;
@@ -219,38 +209,30 @@ void InitAnimCtrls();
 void InitSpaceNodes();
 int PcFileOpenFailureResult(int status);
 
-// Native PC storage009257FC/00925C38 is written only by this startup boundary.
-// The original identifiers and definition positions have not been recovered.
 unsigned int gPcGameInitializationTicker;
 unsigned int gPcGameInitializationCount;
 
-// PC0064A650 is the exact RET callback installed by InitializeEverything.
-// The original Main_MyAssert declaration is variadic; the PC callback uses
-// only the first parameter. The binding, not the empty native body, is provisional.
 void Main_MyAssert(const char* format , ...)
 {
 }
 
-// PC00665FC0..00666195. Original name and owner are independently confirmed
-// by the PS2 startup call sequence. PcInstallDefaultDisculator is the existing
-// complete operation also emitted inline at00666020..00666061 here.
 #pragma inline_depth(0)
 void InitializeEverything(int argc, char** argv)
 {
     UFoundation_AssertMessage = reinterpret_cast<void (*)(const char*)>(&Main_MyAssert);
     bReserveMemoryPool(7);
     bReserveMemoryPool(8);
-    bMemoryCreatePersistentPool(0x1000);
+    bMemoryCreatePersistentPool(B_MEMORY_PERSISTENT_POOL_SIZE);
     bInitTicker(60000.0f);
     gPcGameInitializationTicker = bGetTicker();
-    bInitSharedStringPool(0x8000);
+    bInitSharedStringPool(B_SHARED_STRING_POOL_SIZE);
     InitPlatform(argc, argv);
     FirstBreakpoint();
     bMathTimingTest();
     GetBuildRegion();
     PcInstallDefaultDisculator();
     TheDemoDiscManager.Init(argc, argv);
-    bPListInit(0x1800);
+    bPListInit(B_PLIST_INITIAL_SIZE);
     InitConfig();
     InitJoylog();
     SeedRandomNumber();
@@ -298,16 +280,14 @@ void InitializeEverything(int argc, char** argv)
 }
 #pragma inline_depth()
 
-// Original names independently bound through the PS2 main stores and symbol
-
-int ExitTheGameFlag = 0;       // PC009257EC; original012D9C7C.
-int frames_elapsed = 0;        // PC009257B4; original01360388.
-int loop_ticker = 0;           // PC00925680; original01360394.
+int ExitTheGameFlag = 0;
+int frames_elapsed = 0;
+int loop_ticker = 0;
 #pragma bss_seg(push, ".bss$W93")
-bool Tweak_FullSpeedMode; // PC00925854; original012DE380.
+bool Tweak_FullSpeedMode;
 #pragma bss_seg(pop)
-bool twkDumpProfileMarks = false; // PC00925855; original012DE38C.
-static int last_frame_count = 0;  // PC009257F0; original012D9C88.
+bool twkDumpProfileMarks = false;
+static int last_frame_count = 0;
 
 extern int SkipFE;
 bool PcIsProcessCountOverLimit(const char* processName, int limit);
@@ -321,18 +301,13 @@ void TickOverTimeOfday();
 void VerifyJoylogChecksum();
 void MaybePrintUnusedTextures();
 void MaybeDoMemoryProfile();
-// Real PC-only boundaries. GraphicsFrame.cpp restores the four per-frame
-// operations; shutdown remains an explicit native dependency. Their original
-// names and source owner are provisional.
-void ResetGraphicsFrameCounters();       //006C6E90
-void ReleaseDeferredGraphicsResources(); //006DDC50
-void ResetGraphicsFrameState();          //006C7330
-int FinishGraphicsFrame();              //006DF8E0
-void ShutdownGraphicsAndFileQueues();    //006DFA80
 
-// PC00663D30..00663EF7. Complete native frame order, including both online
-// brackets and all platform/render calls. FEDatabase is the actual0091CF90
-// pointer; the historically separate gFEDatabase reference is not involved.
+void ResetGraphicsFrameCounters();
+void ReleaseDeferredGraphicsResources();
+void ResetGraphicsFrameState();
+int FinishGraphicsFrame();
+void ShutdownGraphicsAndFileQueues();
+
 void MainLoop(int hardware_ms_fix)
 {
     bGetTicker();
@@ -385,9 +360,6 @@ void MainLoop(int hardware_ms_fix)
     FinishGraphicsFrame();
 }
 
-// PC00666590..00666697 and its cold cleanup00666550..00666583. The strict
-// native0.25-ms gate, timer-wrap path, 32000-ms cap, low32-bit fixed conversion
-// and _exit() termination are retained. No game-loop sleep is introduced.
 int main(int argc, char** argv)
 {
     if (PcIsProcessCountOverLimit("speed.exe", 1)) {
@@ -426,9 +398,6 @@ int main(int argc, char** argv)
     ::_exit(0);
 }
 
-// PC00661490..006616E7. The three position contributions are the low words
-// of the native float representations, not numeric float-to-integer casts.
-// Each existing Joylog GetData/AddData keeps its own exhaustion/enable checks.
 void VerifyJoylogChecksum()
 {
     if (Joylog::IsCapturing())

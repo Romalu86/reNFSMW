@@ -4,16 +4,16 @@
 #include "MemoryPoolManager.h"
 namespace EAGL4Anim {
 struct CompoundChannel : public AnimMemoryMap {
-    void SetNumFrames(unsigned short);
+    void SetNumFrames(unsigned short numFrames);
     unsigned short GetNumFrames() const;
-    void SetNumChannels(unsigned short);
+    void SetNumChannels(unsigned short numChannels);
     unsigned short GetNumChannels() const { return mNumChannels; }
     AnimMemoryMap** GetChannels() { return mChannels; }
     const AnimMemoryMap* const* GetChannels() const;
     int GetSize() const;
-    static int ComputeSize(int);
+    static int ComputeSize(int elementCount);
     const AttributeBlock* GetAttributeBlock() const { return mAttributeBlock; }
-    static void InitAnimMemoryMap(AnimMemoryMap*);
+    static void InitAnimMemoryMap(AnimMemoryMap* anim);
     AttributeBlock* mAttributeBlock;
     unsigned short mNumChannels;
     unsigned short mNumFrames;
@@ -22,23 +22,23 @@ struct CompoundChannel : public AnimMemoryMap {
 class FnCompoundChannel : public FnAnimMemoryMap {
 public:
     FnCompoundChannel() : mChannels(0),mUseFPS(false),mFPS(0) { mType=AnimTypeId::ANIM_COMPOUND; }
-    static void* operator new(std::size_t);
-    static void* operator new(std::size_t,const char*);
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
+    static void* operator new(std::size_t size);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
     virtual ~FnCompoundChannel();
-    virtual void SetAnimMemoryMap(AnimMemoryMap*);
+    virtual void SetAnimMemoryMap(AnimMemoryMap* anim);
     virtual unsigned short GetTargetCheckSum() const { return mpAnim->GetTargetCheckSum(); }
-    virtual void UseFPS(bool);
-    virtual void Eval(float,float,float*);
-    virtual bool EvalSQT(float,float*,const BoneMask*);
-    virtual bool EvalPose(float,const PosePaletteBank*,float*);
-    virtual bool EvalPhase(float,PhaseValue&);
-    virtual bool EvalEvent(float,float,EventHandler**,void*);
-    virtual bool EvalWeights(float,float*);
-    virtual bool EvalVel2D(float,float*);
-    virtual bool EvalState(float,State*);
-    virtual bool FindTime(const StateTest&,float,float&);
+    virtual void UseFPS(bool u);
+    virtual void Eval(float previousTime,float currentTime,float* dofs);
+    virtual bool EvalSQT(float currentTime,float* sqt,const BoneMask* boneMask);
+    virtual bool EvalPose(float currentTime,const PosePaletteBank* paletteBank,float* sqt);
+    virtual bool EvalPhase(float currentTime,PhaseValue& phase);
+    virtual bool EvalEvent(float previousTime,float currentTime,EventHandler** eventHandlers,void* extraData);
+    virtual bool EvalWeights(float currentTime,float* weights);
+    virtual bool EvalVel2D(float currentTime,float* vel);
+    virtual bool EvalState(float currentTime,State* state);
+    virtual bool FindTime(const StateTest& test,float startTime,float& resultTime);
     virtual const PhaseChan* GetPhaseChan();
     CompoundChannel* GetCompoundChannel() { return static_cast<CompoundChannel*>(mpAnim); }
     const CompoundChannel* GetCompoundChannel() const { return static_cast<const CompoundChannel*>(mpAnim); }

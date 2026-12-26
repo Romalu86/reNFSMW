@@ -22,10 +22,6 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F5544.
-
-
-// PC 00640550; independent named ICE header boundary retained.
 #pragma optimize("w", on)
 ECinematicMoment::~ECinematicMoment()
 {
@@ -37,7 +33,6 @@ ECinematicMoment::~ECinematicMoment()
 }
 #pragma optimize("", on)
 
-// PC 0x00621120; PS2 procedure 0x011F5574.
 ECinematicMoment::ECinematicMoment(const char* pGenericGroupName, const char* pGenericTrackName, float pEventRadius)
     : Event(32),
       fGenericGroupName(pGenericGroupName),
@@ -46,14 +41,11 @@ ECinematicMoment::ECinematicMoment(const char* pGenericGroupName, const char* pG
 {
 }
 
-// PC 0x00621150; PS2 procedure 0x011F57F0.
 const char* ECinematicMoment::GetEventName() const
 {
     return "ECinematicMoment";
 }
 
-
-// PC 0x0062B430; PS2 procedure 0x011F5868.
 void ECinematicMoment_MakeEvent_Callback(const void* staticData)
 {
     const ECinematicMoment::StaticData* data = static_cast<const ECinematicMoment::StaticData*>(staticData);
@@ -63,10 +55,9 @@ void ECinematicMoment_MakeEvent_Callback(const void* staticData)
         ::new (memory) ECinematicMoment(data->fGenericGroupName, data->fGenericTrackName, data->fEventRadius);
 }
 
-// PC 0x0062B470; PS2 procedure 0x011F58E0.
-int ECinematicMoment_MakeEvent_LuaBinding(lua_State* L)
+int ECinematicMoment_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 3)
+    if (lua_gettop(luaState) == 3)
     {
         struct Number
         {
@@ -74,12 +65,11 @@ int ECinematicMoment_MakeEvent_LuaBinding(lua_State* L)
             explicit Number(lua_Number number) : value(number) {}
             operator float() const { return static_cast<float>(value); }
         };
-        new (gCreationPoint) ECinematicMoment(lua_tostring(L, 1), lua_tostring(L, 2), Number(lua_tonumber(L, 3)));
+        new (gCreationPoint) ECinematicMoment(lua_tostring(luaState, 1), lua_tostring(luaState, 2), Number(lua_tonumber(luaState, 3)));
     }
     return 0;
 }
 
-// PC 0x00621160; PS2 procedure 0x011F5988.
 void ECinematicMoment_ResolveEvent_Callback(void* staticData, const UGroup* context)
 {
     ECinematicMoment::StaticData* data = static_cast<ECinematicMoment::StaticData*>(staticData);

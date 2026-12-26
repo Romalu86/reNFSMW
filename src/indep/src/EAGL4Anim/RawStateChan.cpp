@@ -37,7 +37,7 @@ bool FnRawStateChan::EvalState(float time,State* s)
     if(!(time>=keyTime)) {
         for(--i;i>=0;--i) {
             k=c->GetKeyData(i);
-            // Native49E11B..128 compares the pointer's bit pattern as float here.
+
             const std::uint32_t keyAddress=static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(k));
             float keyAddressValue;
             std::memcpy(&keyAddressValue,&keyAddress,4);

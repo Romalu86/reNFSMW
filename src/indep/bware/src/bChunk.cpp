@@ -1,22 +1,20 @@
+#include "../../src/Identifiers/Resources.hpp"
 #include "../inc/bChunk.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
 #include <cstdint>
 
-// Names from PS2 symbols; PC tables at 0090DD48 and 0090DD00 respectively.
 #pragma bss_seg(".bss$004")
 bChunkLoader* bChunkLoader::sLoaderTable[64];
 #pragma bss_seg()
 unsigned char bChunkLoader::sNumLoaders[64];
 
-// PC 0045D5F0..0045D5FD.
 int bChunkLoaderFunctionNull(bChunk* chunk)
 {
     return chunk->ID == 0;
 }
 
-// PC 0045D600..0045D64A. These offsets are read directly from the x86 body.
 bChunkLoader::bChunkLoader(unsigned int id, int (*loader)(bChunk*), int (*unloader)(bChunk*))
 {
     typedef int (*Callback)(bChunk*);
@@ -33,7 +31,6 @@ bChunkLoader::bChunkLoader(unsigned int id, int (*loader)(bChunk*), int (*unload
     ++sNumLoaders[bucket];
 }
 
-// PC 0045D650..0045D67D.
 bChunkLoader* bChunkLoader::FindLoader(unsigned int id)
 {
     unsigned int bucket = GetHash(id);
@@ -45,7 +42,6 @@ bChunkLoader* bChunkLoader::FindLoader(unsigned int id)
     return 0;
 }
 
-// PC 0045D680..0045D6E8.
 unsigned int bChunkLoader::CallLoaders(bChunk* chunks, int sizeof_chunks, bool abort_on_error)
 {
     unsigned char* current = reinterpret_cast<unsigned char*>(chunks);
@@ -64,7 +60,6 @@ unsigned int bChunkLoader::CallLoaders(bChunk* chunks, int sizeof_chunks, bool a
     return 0;
 }
 
-// PC 0045D6F0..0045D758.
 unsigned int bChunkLoader::CallUnloaders(bChunk* chunks, int sizeof_chunks, bool abort_on_error)
 {
     unsigned char* current = reinterpret_cast<unsigned char*>(chunks);
@@ -83,13 +78,10 @@ unsigned int bChunkLoader::CallUnloaders(bChunk* chunks, int sizeof_chunks, bool
     return 0;
 }
 
-// R07 PC 0045D760 | PS2 PlatformEndianSwap__16bChunkCarpHeader.
-// The original PC body is RET; its platform-specific no-op is preserved.
 void bChunkCarpHeader::PlatformEndianSwap()
 {
 }
 
-// R26 complete native body 0045D770..0045D822.
 bool bValidateChunksRecursive(bChunk* the_chunk, int expected_level_size, int* current_offset, long max_size, bChunk* min_pointer, bChunk* max_pointer)
 {
     int current_level_size = 0;
@@ -118,7 +110,6 @@ bool bValidateChunksRecursive(bChunk* the_chunk, int expected_level_size, int* c
     return current_level_size == expected_level_size;
 }
 
-// R26 complete native body 0045D830..0045D857.
 bool bValidateChunks(bChunk* first_chunk, int sizeof_chunks)
 {
     int current_offset = 0;
@@ -127,4 +118,4 @@ bool bValidateChunks(bChunk* first_chunk, int sizeof_chunks)
                                                                          static_cast<unsigned int>(sizeof_chunks)));
 }
 
-bChunkLoader bChunkLoaderNull(0x00000000u, bChunkLoaderFunctionNull, bChunkLoaderFunctionNull);
+bChunkLoader bChunkLoaderNull(CHUNK_NULL, bChunkLoaderFunctionNull, bChunkLoaderFunctionNull);

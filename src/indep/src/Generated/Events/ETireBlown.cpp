@@ -22,11 +22,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01235354.
 class ETireBlown : public Event
 {
 public:
-    // Original nested type record 0x01235348.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -40,7 +39,6 @@ private:
     unsigned int fIndex;
 };
 
-// PC 0x00625760; PS2 procedure 0x01235384.
 #pragma optimize("w", on)
 ETireBlown::ETireBlown(HSIMABLE__* phSimable, unsigned int pIndex)
     : Event(16),
@@ -50,14 +48,11 @@ ETireBlown::ETireBlown(HSIMABLE__* phSimable, unsigned int pIndex)
 }
 #pragma optimize("", on)
 
-// PC 0x00625780; PS2 procedure 0x01235BF4.
 const char* ETireBlown::GetEventName() const
 {
     return "ETireBlown";
 }
 
-
-// PC 0x00632000; PS2 procedure 0x01235C6C.
 void ETireBlown_MakeEvent_Callback(const void* staticData)
 {
     const ETireBlown::StaticData* data = static_cast<const ETireBlown::StaticData*>(staticData);
@@ -67,7 +62,6 @@ void ETireBlown_MakeEvent_Callback(const void* staticData)
         ::new (memory) ETireBlown(data->fhSimable, data->fIndex);
 }
 
-// Native0063BAF0..0063BCB5; original own destructor012354A4.
 ETireBlown::~ETireBlown()
 {
     ISimable* isimable=ISimable::FindInstance(fhSimable);

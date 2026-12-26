@@ -1,13 +1,12 @@
+#include "../../src/Identifiers/MathValues.hpp"
+#include "../../src/Identifiers/EngineLimits.hpp"
 #include "../../libs/support/utility/UMath.h"
 #include <cmath>
 #include "bMath.hpp"
 #include <math.h>
 
-// Candidate C++ bodies transcribed from the supplied PC EXE.
-// No compiled byte match is claimed; see the external evidence manifest.
 unsigned int bDefaultSeed = 0x12345678u;
 
-// PC 0x0045D860; bEndianSwap64__FPv
 void bEndianSwap64(void* value)
 {
     const long long bits = *static_cast<const long long*>(value);
@@ -22,7 +21,6 @@ void bEndianSwap64(void* value)
     bytes[0] = static_cast<unsigned char>(bits >> 56);
 }
 
-// PC 0x0045D8D0; bEndianSwap32__FPv
 void bEndianSwap32(void* value)
 {
     const unsigned int bits = *static_cast<const unsigned int*>(value);
@@ -33,7 +31,6 @@ void bEndianSwap32(void* value)
     bytes[0] = static_cast<unsigned char>(bits >> 24);
 }
 
-// PC 0x0045D8F0; bEndianSwap16__FPv
 void bEndianSwap16(void* value)
 {
     const unsigned short bits = *static_cast<const unsigned short*>(value);
@@ -42,25 +39,22 @@ void bEndianSwap16(void* value)
     bytes[0] = static_cast<unsigned char>(bits >> 8);
 }
 
-// PC 0x0045D900; bInverse__Fi
 int bInverse(int a)
 {
-    if (a == 0) return 0x7fffffff;
-    return static_cast<int>(static_cast<unsigned int>(0x7fffffff / a) << 1);
+    if (a == 0) return B_FIXED_MAX_POSITIVE;
+    return static_cast<int>(static_cast<unsigned int>(B_FIXED_MAX_POSITIVE / a) << 1);
 }
 
-// PC 0x0045D920; bDiv__Fii
 int bDiv(int a, int b)
 {
     if (b == 0) {
         if (a == 0) return 0;
-        return a > 0 ? 0x7fffffff : static_cast<int>(0x80000000u);
+        return a > 0 ? B_FIXED_MAX_POSITIVE : static_cast<int>(B_FIXED_SIGN_BIT);
     }
-    const long long product = static_cast<long long>(0x7fffffff / b) * a;
+    const long long product = static_cast<long long>(B_FIXED_MAX_POSITIVE / b) * a;
     return static_cast<int>(static_cast<unsigned int>(product >> 16) << 1);
 }
 
-// PC 0x0045D960; bSqrt32__FUi
 unsigned int bSqrt32(unsigned int a)
 {
     unsigned int root = 0;
@@ -78,37 +72,33 @@ unsigned int bSqrt32(unsigned int a)
     return root >> 1;
 }
 
-// PC 0x00462890; bSetRandomSeed__FUiPUi
 void bSetRandomSeed(unsigned int seed, unsigned int* state)
 {
-    const unsigned int mixed = seed ^ 0x1d872b41u;
+    const unsigned int mixed = seed ^ B_RANDOM_SEED_XOR_MASK;
     const unsigned int shifted = (mixed >> 5) ^ mixed;
     *state = (shifted << 27) ^ shifted ^ mixed;
 }
 
-// PC 0x0045D9A0; bRandom__FiPUi
 unsigned int bRandom(int range, unsigned int* state)
 {
     if (range == 0) return 0;
     const unsigned int result = *state % static_cast<unsigned int>(range);
-    const unsigned int mixed = *state ^ 0x1d872b41u;
+    const unsigned int mixed = *state ^ B_RANDOM_SEED_XOR_MASK;
     const unsigned int shifted = (mixed >> 5) ^ mixed;
     *state = (shifted << 27) ^ shifted ^ mixed;
     return result;
 }
 
-// PC 0x0045DA30; bRandom__Fi
 unsigned int bRandom(int range)
 {
     if (range == 0) return 0;
     const unsigned int result = bDefaultSeed % static_cast<unsigned int>(range);
-    const unsigned int mixed = bDefaultSeed ^ 0x1d872b41u;
+    const unsigned int mixed = bDefaultSeed ^ B_RANDOM_SEED_XOR_MASK;
     const unsigned int shifted = (mixed >> 5) ^ mixed;
     bDefaultSeed = (shifted << 27) ^ shifted ^ mixed;
     return result;
 }
 
-// PC 0x0045DB00; bSignedMod__Fii
 int bSignedMod(int a, int b)
 {
     const int width = b < 0 ? static_cast<int>(0u - static_cast<unsigned int>(b)) : b;
@@ -118,19 +108,16 @@ int bSignedMod(int a, int b)
     return static_cast<int>(static_cast<unsigned int>(a) - product);
 }
 
-// PC 0x0045DBD0; bSin__Ff. Original dependency: bSin(unsigned short).
 float bSin(float angle)
 {
     return bSin(static_cast<unsigned short>(static_cast<long long>(angle * 10430.3779296875f)));
 }
 
-// PC 0x0045DBF0; bCos__FUs. Original dependency: bSin(unsigned short).
 float bCos(unsigned short angle)
 {
-    return bSin(static_cast<unsigned short>(angle + 0x4000));
+    return bSin(static_cast<unsigned short>(angle + B_ANGLE_QUARTER_TURN));
 }
 
-// Original PC data. Entry names come from debug; offsets come from x86 accesses.
 struct ASinTableEntry { unsigned short Angle; float Slope; };
 ASinTableEntry bASinTable[209] = {
     { 0, 0.15919999778270721435546875f },
@@ -439,28 +426,25 @@ unsigned short bFixATanTableHigh[129] = {
     16036, 16039, 16042, 16044, 16047, 16050, 16052, 16055, 16058,
 };
 
-// PC 0x0045D9E0; bRandom__FfPUi
 float bRandom(float range, unsigned int* seed)
 {
     unsigned int* const& state = seed;
-    const unsigned int next = *state % 0x7fffffffu;
-    const unsigned int temp = *state ^ 0x1d872b41u;
-    const unsigned int shifted = temp ^ (temp >> 5);
-    *state = (shifted << 27) ^ shifted ^ temp;
+    const unsigned int next = *state % B_RANDOM_MODULUS;
+    const unsigned int maskedSeed = *state ^ B_RANDOM_SEED_XOR_MASK;
+    const unsigned int shifted = maskedSeed ^ (maskedSeed >> 5);
+    *state = (shifted << 27) ^ shifted ^ maskedSeed;
     return static_cast<float>(next) * range * 0.0000000004656612873077392578125f;
 }
 
-// PC 0x0045DA70; bRandom__Ff
 float bRandom(float range)
 {
-    const unsigned int next = bDefaultSeed % 0x7fffffffu;
-    const unsigned int temp = bDefaultSeed ^ 0x1d872b41u;
-    const unsigned int shifted = temp ^ (temp >> 5);
-    bDefaultSeed = (shifted << 27) ^ shifted ^ temp;
+    const unsigned int next = bDefaultSeed % B_RANDOM_MODULUS;
+    const unsigned int maskedSeed = bDefaultSeed ^ B_RANDOM_SEED_XOR_MASK;
+    const unsigned int shifted = maskedSeed ^ (maskedSeed >> 5);
+    bDefaultSeed = (shifted << 27) ^ shifted ^ maskedSeed;
     return static_cast<float>(next) * range * 0.0000000004656612873077392578125f;
 }
 
-// PC 0x0045DAC0; bFMod__Fff
 float bFMod(float a, float b)
 {
     b = static_cast<float>(fabs(b));
@@ -471,9 +455,9 @@ float bFMod(float a, float b)
     return (c - d) * b;
 }
 
-extern "C" const float _mwpc_real_40c90fdb_at_00894218;
-extern "C" const float _mwpc_real_40490fdb_at_00894214;
-// PC 0x0045DB30; bSin__FUs
+extern "C" const float bMathFullTurnRadians;
+extern "C" const float bMathHalfTurnRadians;
+
 #if defined(_MSC_VER) && defined(_M_IX86)
 #if _MSC_VER >= 1400
 #pragma float_control(precise, off, push)
@@ -484,9 +468,9 @@ float bSin(unsigned short angle)
     float a = static_cast<float>(angle) * 0.0000958738019107840955257415771484375f;
     float flip_sign = 1.0f;
     if (a >= 4.7123889923095703125f) {
-        a -= _mwpc_real_40c90fdb_at_00894218;
+        a -= bMathFullTurnRadians;
     } else if (a >= 1.57079637050628662109375f) {
-        a -= _mwpc_real_40490fdb_at_00894214;
+        a -= bMathHalfTurnRadians;
         flip_sign = -1.0f;
     }
     const float a2 = a * a;
@@ -506,15 +490,14 @@ float bSin(unsigned short angle)
 #endif
 #endif
 
-// PC 0x0045DC10; bSinCos__FPfT0Us
 void bSinCos(float* presult_sin, float* presult_cos, unsigned short angle)
 {
     float a = static_cast<float>(angle) * 0.0000958738019107840955257415771484375f;
     float flip_sign = 1.0f;
     if (a >= 4.7123889923095703125f) {
-        a -= _mwpc_real_40c90fdb_at_00894218;
+        a -= bMathFullTurnRadians;
     } else if (a >= 1.57079637050628662109375f) {
-        a -= _mwpc_real_40490fdb_at_00894214;
+        a -= bMathHalfTurnRadians;
         flip_sign = -1.0f;
     }
     const float a2 = a * a;
@@ -532,15 +515,14 @@ void bSinCos(float* presult_sin, float* presult_cos, unsigned short angle)
                   - a8 * a2 * 0.00000027557319981497130356729030609130859375f) * flip_sign);
 }
 
-// PC 0x0045DD10; bASin__Ff
 unsigned short bASin(float x)
 {
     int negative = 0;
     if (x < 0.0f) { negative = 1; x = -x; }
-    if (x >= 1.0f) return static_cast<unsigned short>(negative ? 0xc000 : 0x4000);
+    if (x >= 1.0f) return static_cast<unsigned short>(negative ? B_ANGLE_THREE_QUARTER_TURN : B_ANGLE_QUARTER_TURN);
     const int fix_x = static_cast<int>(static_cast<long long>(static_cast<float>(x) * 65536.0f));
     int table_number = 0;
-    int table_size = 0x8000;
+    int table_size = B_ASIN_FIRST_INTERVAL_SIZE;
     int table_top = table_size;
     while (fix_x >= table_top && table_number < 11) {
         table_size >>= 1;
@@ -555,11 +537,10 @@ unsigned short bASin(float x)
     const float slope = bASinTable[16 * table_number + table_index].Slope;
     const long long correction = static_cast<long long>(remainder_x * slope * -65536.0f);
     const unsigned short a = static_cast<unsigned short>(bASinTable[16 * table_number + table_index].Angle - static_cast<unsigned short>(correction));
-    if (negative) return static_cast<unsigned short>(0x10000u - a);
+    if (negative) return static_cast<unsigned short>(B_ANGLE_FULL_TURN - a);
     return a;
 }
 
-// PC 0x0045DDF0; bFastATan__Fff
 unsigned short bFastATan(float x, float y)
 {
     int quad = 0;
@@ -573,17 +554,16 @@ unsigned short bFastATan(float x, float y)
     } else if (y > x) {
         const float r = x / y;
         const int index = static_cast<int>(static_cast<long long>(r * -256.0f));
-        angle = static_cast<unsigned short>(0x4000 - bFastATanTable[-index]);
+        angle = static_cast<unsigned short>(B_ANGLE_QUARTER_TURN - bFastATanTable[-index]);
     } else {
-        angle = y == 0.0f ? 0 : 0x2000;
+        angle = y == 0.0f ? 0 : B_ANGLE_EIGHTH_TURN;
     }
     if (quad == 0) return angle;
     if (quad == 3) return static_cast<unsigned short>(0u - angle);
-    if (quad == 1) return static_cast<unsigned short>(0x8000u - angle);
-    return static_cast<unsigned short>(angle + 0x8000u);
+    if (quad == 1) return static_cast<unsigned short>(B_ANGLE_HALF_TURN - angle);
+    return static_cast<unsigned short>(angle + B_ANGLE_HALF_TURN);
 }
 
-// PC 0x0045DED0; bATan__Fff
 unsigned short bATan(float x, float y)
 {
     int quad = 0;
@@ -601,14 +581,14 @@ unsigned short bATan(float x, float y)
         const int fixed_ratio = static_cast<int>(static_cast<long long>(r * 65536.0f));
         const unsigned short* table = bFastATanTable + (fixed_ratio >> 8);
         const int interpolation = (static_cast<int>(table[1]) - table[0]) * (fixed_ratio & 255) >> 8;
-        angle = static_cast<unsigned short>(0x4000 - interpolation - table[0]);
+        angle = static_cast<unsigned short>(B_ANGLE_QUARTER_TURN - interpolation - table[0]);
     } else {
-        angle = y == 0.0f ? 0 : 0x2000;
+        angle = y == 0.0f ? 0 : B_ANGLE_EIGHTH_TURN;
     }
     if (quad == 0) return angle;
     if (quad == 3) return static_cast<unsigned short>(0u - angle);
-    if (quad == 1) return static_cast<unsigned short>(0x8000u - angle);
-    return static_cast<unsigned short>(angle + 0x8000u);
+    if (quad == 1) return static_cast<unsigned short>(B_ANGLE_HALF_TURN - angle);
+    return static_cast<unsigned short>(angle + B_ANGLE_HALF_TURN);
 }
 
 unsigned short bOldATan(float x, float y)
@@ -634,15 +614,15 @@ unsigned short bOldATan(float x, float y)
     {
         if (squared > 0.0001f && x != 0.0f)
             ratio = absoluteX / std::sqrt(storedSquared);
-        accurate_angle = static_cast<unsigned short>(0x4000u - bASin(ratio));
+        accurate_angle = static_cast<unsigned short>(B_ANGLE_QUARTER_TURN_UINT - bASin(ratio));
     }
     if (quad == 0)
         return accurate_angle;
     if (quad == 3)
-        return static_cast<unsigned short>(0x10000u - accurate_angle);
+        return static_cast<unsigned short>(B_ANGLE_FULL_TURN - accurate_angle);
     if (quad == 1)
-        return static_cast<unsigned short>(0x8000u - accurate_angle);
-    return static_cast<unsigned short>(accurate_angle + 0x8000u);
+        return static_cast<unsigned short>(B_ANGLE_HALF_TURN - accurate_angle);
+    return static_cast<unsigned short>(accurate_angle + B_ANGLE_HALF_TURN);
 }
 
 void bFixSinCos(int* result_sin, int* result_cos, unsigned short angle)
@@ -655,7 +635,7 @@ void bFixSinCos(int* result_sin, int* result_cos, unsigned short angle)
         static_cast<unsigned int>(sineNext - sineBase) * sineRatio);
     *result_sin = (sineProduct >> 16) + sineBase;
 
-    const unsigned short cosineAngle = static_cast<unsigned short>(angle + 0x4000u);
+    const unsigned short cosineAngle = static_cast<unsigned short>(angle + B_ANGLE_QUARTER_TURN_UINT);
     const short* cosineEntry = bSinTable + (cosineAngle >> 7);
     const int cosineBase = static_cast<int>(cosineEntry[0]) * 2;
     const int cosineNext = static_cast<int>(cosineEntry[1]) * 2;
@@ -680,7 +660,6 @@ float TangentFromBinaryAngle(unsigned short angle)
 #pragma optimize("", on)
 #pragma inline_depth()
 
-// PC 0x0045DFF0; bFixSin__FUs
 int bFixSin(unsigned short angle)
 {
     const short* table_entry = bSinTable + (angle >> 7);
@@ -691,7 +670,6 @@ int bFixSin(unsigned short angle)
     return (product >> 16) + a;
 }
 
-// PC 0x0045E030; bFixATan__Fi
 unsigned short bFixATan(int x)
 {
     int negative = 0;
@@ -701,43 +679,41 @@ unsigned short bFixATan(int x)
     }
     unsigned short a, b;
     int interpolation_ratio;
-    if (x < 0x200000) {
-        if (x < 0x40000) {
+    if (x < B_ATAN_HIGH_TABLE_LIMIT) {
+        if (x < B_ATAN_LOW_TABLE_LIMIT) {
             const unsigned short* table_entry = bFixATanTableLow + (x >> 11);
             a = table_entry[0]; b = table_entry[1];
-            interpolation_ratio = (x & 0x7ff) << 5;
+            interpolation_ratio = (x & B_ATAN_LOW_FRACTION_MASK) << 5;
         } else {
             const unsigned short* table_entry = bFixATanTableHigh + (x >> 14);
             a = table_entry[0]; b = table_entry[1];
-            interpolation_ratio = (x & 0x3fff) << 2;
+            interpolation_ratio = (x & B_ATAN_HIGH_FRACTION_MASK) << 2;
         }
-    } else if (x < 0x1000000) {
-        a = 0x3eba; b = 0x3fd7; interpolation_ratio = x >> 8;
+    } else if (x < B_ATAN_TAIL_LIMIT) {
+        a = B_ATAN_TAIL_START_ANGLE; b = B_ATAN_TAIL_END_ANGLE; interpolation_ratio = x >> 8;
     } else {
-        a = 0x3fff; b = a; interpolation_ratio = 0;
+        a = B_ATAN_SATURATION_ANGLE; b = a; interpolation_ratio = 0;
     }
     const int product = static_cast<int>(static_cast<unsigned int>(static_cast<int>(b) - a) * static_cast<unsigned int>(interpolation_ratio));
     const int answer = (product >> 16) + a;
     return static_cast<unsigned short>(negative ? -answer : answer);
 }
 
-// PC 0x0045E0D0; bFixATan__Fii
 unsigned short bFixATan(int x, int y)
 {
     int quad = 0;
     if (x < 0) { quad = 1; x = static_cast<int>(0u - static_cast<unsigned int>(x)); }
     if (y < 0) { quad ^= 3; y = static_cast<int>(0u - static_cast<unsigned int>(y)); }
-    const int angle = x <= (y >> 14) ? 0x4000 : bFixATan(bDiv(y, x));
+    const int angle = x <= (y >> 14) ? B_ANGLE_QUARTER_TURN : bFixATan(bDiv(y, x));
     switch (quad)
     {
     case 0: return static_cast<unsigned short>(angle);
-    case 1: return static_cast<unsigned short>(0x8000 - angle);
-    case 2: return static_cast<unsigned short>(angle - 0x8000);
+    case 1: return static_cast<unsigned short>(B_ANGLE_HALF_TURN_INT - angle);
+    case 2: return static_cast<unsigned short>(angle - B_ANGLE_HALF_TURN_INT);
     default: return static_cast<unsigned short>(-angle);
     }
 }
 
-// PC 0x0045E160; bToPolar__FP6bPolarPC8bVector2
 bPolar* bToPolar(bPolar* dest, const bVector2* cartesian)
 {
     const float x = cartesian->x;
@@ -747,7 +723,6 @@ bPolar* bToPolar(bPolar* dest, const bVector2* cartesian)
     return dest;
 }
 
-// PC 0x0045E1A0; bConvertToBond__FR8bMatrix4RC8bMatrix4
 #pragma optimize("y", off)
 void bConvertToBond(bMatrix4& dest, const bMatrix4& m)
 {
@@ -765,7 +740,6 @@ void bConvertToBond(bMatrix4& dest, const bMatrix4& m)
 }
 #pragma optimize("", on)
 
-// PC 0x0045E240; bConvertFromBond__FR8bMatrix4RC8bMatrix4
 void bConvertFromBond(bMatrix4& dest, const bMatrix4& m)
 {
     const float v0x = m.v0.x;
@@ -781,34 +755,27 @@ void bConvertFromBond(bMatrix4& dest, const bMatrix4& m)
     dest.v3.x = v3z; dest.v3.y = -v3x; dest.v3.z = v3y; dest.v3.w = v3w;
 }
 
-// PC 0x0045E2F0; bMathTimingTest__Fv
 void bMathTimingTest()
 {
-    // The supplied retail PC body is exactly RET; the original function is empty in this build.
+
 }
 
-// PC 00401DA0..00401DB9. Temporary name/placement: R24_CONT_CORE_T0058.
-// Equality (including signed zero) and unordered comparisons select b.
 float PcScalarMinimum(float a, float b)
 {
     return a < b ? a : b;
 }
 
-// PC 00401DC0..00401DD9. Temporary name/placement: R24_CONT_CORE_T0059.
-// Equality (including signed zero) and unordered comparisons select b.
 float PcScalarMaximum(float a, float b)
 {
     return a > b ? a : b;
 }
 
-// PC 00402060..0040208D; provisional identity R25_RENDER_T0001.
 float PcClampScalar(float value, float minimum, float maximum)
 {
     const float lowerBounded = value > minimum ? value : minimum;
     return maximum < lowerBounded ? maximum : lowerBounded;
 }
 
-// PC 00444FE0..0044506B; provisional identity R25_RENDER_T0003.
 bMatrix4* PcCopyMatrix4(bMatrix4* destination, const bMatrix4* source)
 {
     {
@@ -854,7 +821,6 @@ bMatrix4* PcCopyMatrix4(bMatrix4* destination, const bMatrix4* source)
     return destination;
 }
 
-// PC 004450C0..004450FB; provisional identity R25_RENDER_T0005.
 bMatrix4* PcIdentityMatrix4(bMatrix4* destination)
 {
     destination->v0.x = 1.0f;
@@ -876,7 +842,6 @@ bMatrix4* PcIdentityMatrix4(bMatrix4* destination)
     return destination;
 }
 
-// PC 0045F340..0045F371; provisional identity R25_RENDER_T0007.
 float PcDistanceVector3(const bVector3* first, const bVector3* second)
 {
     const long double x = static_cast<long double>(first->x) - second->x;
@@ -885,7 +850,6 @@ float PcDistanceVector3(const bVector3* first, const bVector3* second)
     return static_cast<float>(std::sqrt((z * z + y * y) + x * x));
 }
 
-// PC 0045F380..0045F3BF; provisional identity R25_RENDER_T0009.
 float PcDistanceVector4(const bVector4* first, const bVector4* second)
 {
     const float x = static_cast<float>(first->x) - second->x;
@@ -895,7 +859,6 @@ float PcDistanceVector4(const bVector4* first, const bVector4* second)
     return static_cast<float>(std::sqrt(((w * w + z * z) + y * y) + x * x));
 }
 
-// PC 0045F490..0045F505; provisional identity R25_RENDER_T0011.
 bVector3* PcNormalizeVector3(bVector3* destination, const bVector3* source)
 {
     const float z = source->z;
@@ -921,7 +884,6 @@ bVector3* PcNormalizeVector3(bVector3* destination, const bVector3* source)
     return destination;
 }
 
-// PC 0045F510..0045F589; provisional identity R25_RENDER_T0013.
 bVector3* PcNormalizeVector3Scaled(bVector3* destination, const bVector3* source, float scale)
 {
     const float z = source->z;
@@ -947,7 +909,6 @@ bVector3* PcNormalizeVector3Scaled(bVector3* destination, const bVector3* source
     return destination;
 }
 
-// PC 0045F590..0045F610; provisional identity R25_RENDER_T0015.
 bVector4* PcNormalizeVector4XYZ(bVector4* destination, const bVector4* source)
 {
     const float w = source->w;
@@ -974,7 +935,6 @@ bVector4* PcNormalizeVector4XYZ(bVector4* destination, const bVector4* source)
     return destination;
 }
 
-// PC 0045F640..0045F673; provisional identity R25_RENDER_T0017.
 bVector3* PcScaleAddVector3(bVector3* destination, const bVector3* first, const bVector3* second, float scale)
 {
     const float y = scale * second->y + first->y;
@@ -986,7 +946,6 @@ bVector3* PcScaleAddVector3(bVector3* destination, const bVector3* first, const 
     return destination;
 }
 
-// PC 0045F680..0045F6C8; provisional identity R25_RENDER_T0019.
 bVector4* PcScaleAddVector4(bVector4* destination, const bVector4* first, const bVector4* second, float scale)
 {
     const float ry = scale * second->y + first->y;
@@ -1000,7 +959,6 @@ bVector4* PcScaleAddVector4(bVector4* destination, const bVector4* first, const 
     return destination;
 }
 
-// PC 00401AE0..00401B44; provisional identity R25_RENDER_T0023.
 float PcClampedRangeFraction(float value, float minimum, float maximum)
 {
     const float width = (maximum) - minimum;
@@ -1018,7 +976,6 @@ float PcClampedRangeFraction(float value, float minimum, float maximum)
     return 0.0f;
 }
 
-// PC0045F7C0..0045F7FD; provisional original identity.
 bVector3* PcCrossVector3(bVector3* destination, const bVector3* first, const bVector3* second)
 {
     const float y = second->x * first->z - second->z * first->x;
@@ -1030,11 +987,9 @@ bVector3* PcCrossVector3(bVector3* destination, const bVector3* first, const bVe
     return destination;
 }
 
-// PC00401D10..00401D28; provisional identity.
 float PcScalarAbsoluteOrdered(float value)
 { return value < 0.0f ? -value : value; }
 
-// PC00401D30..00401D63; provisional identity.
 float PcClampScalarSymmetric(float value, float limit)
 {
     const float upperBounded = value < limit ? value : limit;
@@ -1042,14 +997,12 @@ float PcClampScalarSymmetric(float value, float limit)
     return lower > upperBounded ? lower : upperBounded;
 }
 
-// PC00401D70..00401D9D; provisional identity.
 float PcClampScalarUpperFirst(float value, float minimum, float maximum)
 {
     const float upperBounded = value < maximum ? value : maximum;
     return minimum > upperBounded ? minimum : upperBounded;
 }
 
-// R25 native 0x00402120; typed by original bVector2 audio callers.
 float PcDistanceVector2(const bVector2& first, const bVector2& second)
 {
     const long double x=static_cast<long double>(first.x)-second.x;
@@ -1057,10 +1010,8 @@ float PcDistanceVector2(const bVector2& first, const bVector2& second)
     return static_cast<float>(std::sqrt(y*y+x*x));
 }
 
-
 bVector3* PcSetVector3(bVector3* destination, float x, float y, float z)
 { destination->x=x; destination->y=y; destination->z=z; return destination; }
-
 
 bVector3* PcCopyVector3(bVector3* destination, const bVector3* source)
 {
@@ -1068,7 +1019,6 @@ bVector3* PcCopyVector3(bVector3* destination, const bVector3* source)
     destination->x=x; destination->y=y; destination->z=z;
     return destination;
 }
-
 
 bVector3* PcSubtractVector3Snapshot(bVector3* destination, const bVector3* first, const bVector3* second)
 {
@@ -1080,13 +1030,11 @@ bVector3* PcSubtractVector3Snapshot(bVector3* destination, const bVector3* first
     return destination;
 }
 
-
 float PcMagnitudeVector3(const bVector3* vector)
 {
     const long double z=vector->z,y=vector->y,x=vector->x;
     return static_cast<float>(std::sqrt((x*x+y*y)+z*z));
 }
-
 
 bVector3* PcScaleVector3Snapshot(bVector3* destination, const bVector3* source, float scale)
 {
@@ -1097,14 +1045,12 @@ bVector3* PcScaleVector3Snapshot(bVector3* destination, const bVector3* source, 
     return destination;
 }
 
-
 bVector4* PcSetVector4FromVector3(bVector4* destination, const bVector3* source, float w)
 {
     const float x=source->x,y=source->y,z=source->z;
     destination->x=x; destination->y=y; destination->w=w; destination->z=z;
     return destination;
 }
-
 
 bVector3* PcPermuteVector3NegYZX(bVector3* destination, const bVector3* source)
 {
@@ -1113,14 +1059,12 @@ bVector3* PcPermuteVector3NegYZX(bVector3* destination, const bVector3* source)
     return destination;
 }
 
-
 bVector3* PcPermuteVector3ZNegXY(bVector3* destination, const bVector3* source)
 {
     const float x=-source->x,z=source->z,y=source->y;
     destination->x=z; destination->y=x; destination->z=y;
     return destination;
 }
-
 
 #pragma optimize("s", on)
 bVector2 bVector2::operator-(const bVector2& other) const
@@ -1129,49 +1073,38 @@ bVector2 bVector2::operator-(const bVector2& other) const
 }
 #pragma optimize("", on)
 
-
 bVector3& bVector3::operator*=(float scale)
 {
     x=scale*x; y=scale*y; z=scale*z;
     return *this;
 }
 
-
 float PcMilesPerHourToMetresPerSecond(float value)
 { return static_cast<float>(static_cast<float>(value)*0.4470300078392029f); }
-
 
 float PcDegreesToTurns(float value)
 { return static_cast<float>(static_cast<float>(value)*0.0027777778450399637f); }
 
-
 float PcTurnsToDegrees(float value)
 { return static_cast<float>(static_cast<float>(value)*360.0f); }
-
 
 float PcRadiansToTurns(float value)
 { return static_cast<float>(static_cast<float>(value)*0.15915493667125702f); }
 
-
 float PcTurnsToRadians(float value)
 { return static_cast<float>(static_cast<float>(value)*6.2831854820251465f); }
-
 
 float PcArcSinTurns(float value)
 { return static_cast<float>(static_cast<float>(std::asin(static_cast<double>(value)))*0.15915493667125702f); }
 
-
 float PcArcCosTurns(float value)
 { return static_cast<float>(static_cast<float>(std::acos(static_cast<double>(value)))*0.15915493667125702f); }
-
 
 float PcSinTurns(float value)
 { return static_cast<float>(std::sin(static_cast<float>(value)*6.2831854820251465f)); }
 
-
 float PcCosTurns(float value)
 { return static_cast<float>(std::cos(static_cast<float>(value)*6.2831854820251465f)); }
-
 
 bVector3* PcAddVector3Staged(bVector3* destination,const bVector3* first,const bVector3* second)
 {
@@ -1182,7 +1115,6 @@ bVector3* PcAddVector3Staged(bVector3* destination,const bVector3* first,const b
     return destination;
 }
 
-
 bVector3* PcSubtractVector3Staged(bVector3* destination,const bVector3* first,const bVector3* second)
 {
     bVector3 value(first->x - second->x, first->y - second->y, first->z - second->z);
@@ -1191,7 +1123,6 @@ bVector3* PcSubtractVector3Staged(bVector3* destination,const bVector3* first,co
     destination->z = value.z;
     return destination;
 }
-
 
 bVector3* PcScaleVector3Staged(bVector3* destination,float scale,const bVector3* source)
 {
@@ -1202,7 +1133,6 @@ bVector3* PcScaleVector3Staged(bVector3* destination,float scale,const bVector3*
     return destination;
 }
 
-
 bVector3* PcScaleVector3Staged(bVector3* destination,const bVector3* source,float scale)
 {
     const long double x=static_cast<long double>(scale)*source->x;
@@ -1212,10 +1142,8 @@ bVector3* PcScaleVector3Staged(bVector3* destination,const bVector3* source,floa
     return destination;
 }
 
-
 bVector2* PcScaleVector2Snapshot(bVector2* destination,const bVector2* source,float scale)
 { const float y=source->y;destination->x=scale*source->x;destination->y=y*scale;return destination; }
-
 
 bVector4* PcCopyVector4Snapshot(bVector4* destination,const bVector4* source)
 {
@@ -1227,10 +1155,8 @@ bVector4* PcCopyVector4Snapshot(bVector4* destination,const bVector4* source)
     return destination;
 }
 
-
 float PcMagnitudeVector2(const bVector2* vector)
 { const long double x=vector->x,y=vector->y;return static_cast<float>(std::sqrt(y*y+x*x)); }
-
 
 float PcDotVector4(const bVector4* first,const bVector4* second)
 {
@@ -1238,7 +1164,6 @@ float PcDotVector4(const bVector4* first,const bVector4* second)
         static_cast<float>(first->z)*second->z)+
         static_cast<float>(first->y)*second->y)+static_cast<float>(first->x)*second->x);
 }
-
 
 bVector4* PcScaleVector4Snapshot(bVector4* destination,const bVector4* source,float scale)
 {
@@ -1253,7 +1178,6 @@ bVector4* PcScaleVector4Snapshot(bVector4* destination,const bVector4* source,fl
     return destination;
 }
 
-
 bVector4* PcPermuteVector4NegYZXW(bVector4* destination,const bVector4* source)
 {
     const float ry = source->y;
@@ -1266,7 +1190,6 @@ bVector4* PcPermuteVector4NegYZXW(bVector4* destination,const bVector4* source)
     destination->z = static_cast<float>(rx);
     return destination;
 }
-
 
 bVector4* PcPermuteVector4ZNegXYW(bVector4* destination,const bVector4* source)
 {
@@ -1281,7 +1204,6 @@ bVector4* PcPermuteVector4ZNegXYW(bVector4* destination,const bVector4* source)
     return destination;
 }
 
-
 int PcEqualVector3(const bVector3* first,const bVector3* second,float tolerance)
 {
     if (std::fabs(first->x-second->x)>tolerance) return 0;
@@ -1290,17 +1212,14 @@ int PcEqualVector3(const bVector3* first,const bVector3* second,float tolerance)
     return 1;
 }
 
-
 float PcExponential(float value)
 { return static_cast<float>(std::exp(static_cast<long double>(value))); }
-
 
 void PcSubtractVector4Sequential(const bVector4* first,const bVector4* second,bVector4* destination)
 {
     destination->x=first->x-second->x;destination->y=first->y-second->y;
     destination->z=first->z-second->z;destination->w=first->w-second->w;
 }
-
 
 void PcRotateVector4XYZ(const bVector4* source,const bMatrix4* matrix,bVector4* destination)
 {
@@ -1311,10 +1230,8 @@ void PcRotateVector4XYZ(const bVector4* source,const bMatrix4* matrix,bVector4* 
     destination->w=source->w;
 }
 
-
 void bVector3::PcAccumulate(const bVector3& source)
 { x=source.x+x;y=source.y+y;z=source.z+z; }
-
 
 bVector3* PcAddVector3Snapshot(bVector3* destination,const bVector3* first,const bVector3* second)
 {
@@ -1325,10 +1242,8 @@ bVector3* PcAddVector3Snapshot(bVector3* destination,const bVector3* first,const
     return destination;
 }
 
-
 bVector3* PcNegateVector3Snapshot(bVector3* destination,const bVector3* source)
 { const float y=source->y,z=source->z,x=source->x;destination->x=-x;destination->y=-y;destination->z=-z;return destination; }
-
 
 bVector3* PcMultiplyVector3Components(bVector3* destination,const bVector3* first,const bVector3* second)
 {
@@ -1337,7 +1252,6 @@ bVector3* PcMultiplyVector3Components(bVector3* destination,const bVector3* firs
     return destination;
 }
 
-
 bVector3& bVector3::operator/=(float divisor)
 {
     const float reciprocal=1.0f/divisor;
@@ -1345,14 +1259,11 @@ bVector3& bVector3::operator/=(float divisor)
     return *this;
 }
 
-
 bVector3& bVector3::operator-=(const bVector3& source)
 { const float sourceY=source.y,sourceZ=source.z;x=x-source.x;y=y-sourceY;z=z-sourceZ;return *this; }
 
-
 bVector3& bVector3::operator+=(const bVector3& source)
 { const float sourceY=source.y,sourceZ=source.z;x=source.x+x;y=sourceY+y;z=sourceZ+z;return *this; }
-
 
 bVector4* PcMultiplyVector4Components(bVector4* destination,const bVector4* first,const bVector4* second)
 {
@@ -1367,10 +1278,8 @@ bVector4* PcMultiplyVector4Components(bVector4* destination,const bVector4* firs
     return destination;
 }
 
-
 bVector4& bVector4::operator*=(float scale)
 { x=scale*x;y=scale*y;z=scale*z;w=scale*w;return *this; }
-
 
 bVector4 bVector4::operator+(const bVector4& other) const
 {
@@ -1380,7 +1289,6 @@ bVector4 bVector4::operator+(const bVector4& other) const
     return result;
 }
 
-
 bVector4 bVector4::operator-(const bVector4& other) const
 {
     const float ry=static_cast<float>(y)-other.y,rz=static_cast<float>(z)-other.z;
@@ -1388,7 +1296,6 @@ bVector4 bVector4::operator-(const bVector4& other) const
     bVector4 result;result.w=rw;result.x=x-other.x;result.y=static_cast<float>(ry);result.z=static_cast<float>(rz);
     return result;
 }
-
 
 bMatrix4* PcCopyBasisAndPositionMatrix4(bMatrix4* destination,const bMatrix4* basis,const bVector3* position)
 {
@@ -1434,10 +1341,8 @@ bMatrix4* PcCopyBasisAndPositionMatrix4(bMatrix4* destination,const bMatrix4* ba
     return destination;
 }
 
-
 void bMatrix4::PcSetTranslation(const bVector3& position)
 { const float y=position.y,z=position.z,x=position.x;v3.x=x;v3.y=y;v3.z=z; }
-
 
 void PcClampVector3(bVector3* value,const bVector3* minimum,const bVector3* maximum)
 {
@@ -1446,7 +1351,6 @@ void PcClampVector3(bVector3* value,const bVector3* minimum,const bVector3* maxi
     const float z = bMath::Clamp(value->z, minimum->z, maximum->z);
     value->x=x;value->y=y;value->z=z;
 }
-
 
 bVector3* PcInterpolateVector3WithSpills(bVector3* destination,const bVector3* first,const bVector3* second,float fraction)
 {
@@ -1465,17 +1369,14 @@ bVector3* PcInterpolateVector3WithSpills(bVector3* destination,const bVector3* f
     return destination;
 }
 
-
 bVector3 bVector3::operator+(const bVector3& other) const
 {
     const float rx=static_cast<float>(other.x)+x,ry=static_cast<float>(other.y)+y,rz=static_cast<float>(other.z)+z;
     __declspec(align(16)) bVector3 result;result.x=static_cast<float>(rx);result.y=static_cast<float>(ry);result.z=static_cast<float>(rz);return result;
 }
 
-
 bVector3 bVector3::operator-() const
 { const float rx=-x,ry=-y,rz=-z;__declspec(align(16)) bVector3 result;result.x=rx;result.y=ry;result.z=rz;return result; }
-
 
 bVector3 bVector3::operator*(float scale) const
 {
@@ -1483,21 +1384,17 @@ bVector3 bVector3::operator*(float scale) const
     __declspec(align(16)) bVector3 result;result.x=static_cast<float>(rx);result.y=static_cast<float>(ry);result.z=static_cast<float>(rz);return result;
 }
 
-
 bVector3 bVector3::operator-(const bVector3& other) const
 {
     const float rx=static_cast<float>(x)-other.x,ry=static_cast<float>(y)-other.y,rz=static_cast<float>(z)-other.z;
     __declspec(align(16)) bVector3 result;result.x=static_cast<float>(rx);result.y=static_cast<float>(ry);result.z=static_cast<float>(rz);return result;
 }
 
-
 void PcMultiplyVector3Sequential(const bVector3* first,const bVector3* second,bVector3* destination)
 { destination->x=first->x*second->x;destination->y=first->y*second->y;destination->z=first->z*second->z; }
 
-
 void PcConjugateQuaternionSequential(const bQuaternion* source,bQuaternion* destination)
 { destination->x=-source->x;destination->y=-source->y;destination->z=-source->z;destination->w=source->w; }
-
 
 void PcMultiplyQuaternionsReversed(const bQuaternion* first,const bQuaternion* second,bQuaternion* destination)
 {
@@ -1510,7 +1407,6 @@ void PcMultiplyQuaternionsReversed(const bQuaternion* first,const bQuaternion* s
     *destination = result;
 }
 
-
 void bQuaternion::PcSetAxisAngleTurns(const bVector3& axis,float turns)
 {
     const float halfAngle=(static_cast<float>(turns)*0.5f)*6.2831854820251465f;
@@ -1519,14 +1415,12 @@ void bQuaternion::PcSetAxisAngleTurns(const bVector3& axis,float turns)
     x=static_cast<float>(sine*axis.x);y=static_cast<float>(sine*axis.y);z=static_cast<float>(sine*axis.z);
 }
 
-
 void PcInterpolateVector3FractionFirst(float fraction,const bVector3* first,const bVector3* second,bVector3* destination)
 {
     destination->x=static_cast<float>((static_cast<float>(second->x)-first->x)*fraction+first->x);
     destination->y=static_cast<float>((static_cast<float>(second->y)-first->y)*fraction+first->y);
     destination->z=static_cast<float>((static_cast<float>(second->z)-first->z)*fraction+first->z);
 }
-
 
 void PcQuaternionFromEulerRadians(const bVector3* angles,bQuaternion* destination)
 {
@@ -1544,14 +1438,12 @@ void PcQuaternionFromEulerRadians(const bVector3* angles,bQuaternion* destinatio
     destination->w=static_cast<float>(static_cast<float>(sineXZ)*sineY+static_cast<float>(cosineXZ)*cosineY);
 }
 
-
 void PcCrossVector3Sequential(const bVector3* first,const bVector3* second,bVector3* destination)
 {
     destination->x=second->z*first->y-first->z*second->y;
     destination->y=first->z*second->x-first->x*second->z;
     destination->z=first->x*second->y-second->x*first->y;
 }
-
 
 float PcAngleBetweenVector3(const bVector3* first,const bVector3* second)
 {
@@ -1563,7 +1455,6 @@ float PcAngleBetweenVector3(const bVector3* first,const bVector3* second)
     return static_cast<float>(std::atan2(crossLength,dot));
 }
 
-
 void PcNormalizeVector3Unchecked(const bVector3* source,bVector3* destination)
 {
     const float z=source->z,y=source->y,x=source->x;
@@ -1572,7 +1463,6 @@ void PcNormalizeVector3Unchecked(const bVector3* source,bVector3* destination)
     destination->y=static_cast<float>(reciprocal*source->y);
     destination->z=static_cast<float>(reciprocal*source->z);
 }
-
 
 void PcRotateVector3ByQuaternion(const bQuaternion* quaternion,const bVector3* source,bVector3* destination)
 {
@@ -1587,7 +1477,6 @@ void PcRotateVector3ByQuaternion(const bQuaternion* quaternion,const bVector3* s
     destination->z=static_cast<float>(z);
 }
 
-
 void PcRotatePoint4ByQuaternion(const bQuaternion* quaternion,const bVector4* source,bVector4* destination)
 {
     const float twiceX=(quaternion->x)+quaternion->x,twiceY=(quaternion->y)+quaternion->y;
@@ -1600,7 +1489,6 @@ void PcRotatePoint4ByQuaternion(const bQuaternion* quaternion,const bVector4* so
     const float z=((1.0f-(yy+xx))*source->z+((xz)-yw)*source->x)+(yz+xw)*source->y;
     destination->w=1.0f;destination->z=static_cast<float>(z);
 }
-
 
 void PcQuaternionToMatrix3(const bQuaternion* quaternion,UMath::Matrix3* destination)
 {
@@ -1620,7 +1508,6 @@ void PcQuaternionToMatrix3(const bQuaternion* quaternion,UMath::Matrix3* destina
     destination->v2.z=static_cast<float>(1.0f-(yy+xx));
 }
 
-
 float PcDeterminant3(float m00,float m01,float m02,float m10,float m11,float m12,float m20,float m21,float m22)
 {
     const float z=(static_cast<float>(m10)*m21-static_cast<float>(m11)*m20)*m02;
@@ -1628,7 +1515,6 @@ float PcDeterminant3(float m00,float m01,float m02,float m10,float m11,float m12
     const float x=(static_cast<float>(m11)*m22-static_cast<float>(m12)*m21)*m00;
     return static_cast<float>((z+y)+x);
 }
-
 
 void PcRestoreQuaternionW(int negativeHemisphere,bQuaternion* quaternion)
 {
@@ -1650,7 +1536,6 @@ void PcRestoreQuaternionW(int negativeHemisphere,bQuaternion* quaternion)
     }
 }
 
-
 void PcQuaternionBetweenDirections2(const bVector2* first,const bVector2* second,bQuaternion* destination)
 {
     const float secondY=second->y,secondX=second->x,firstY=first->y,firstX=first->x;
@@ -1665,7 +1550,6 @@ void PcQuaternionBetweenDirections2(const bVector2* first,const bVector2* second
         destination->y=sine*-1.0f;
 }
 
-
 int PcWrapPositivePeriod(int value,int period)
 {
     if (period > 0)
@@ -1676,7 +1560,6 @@ int PcWrapPositivePeriod(int value,int period)
     }
     return 0;
 }
-
 
 int PcSignedMenuRemainder(int value,int period)
 {
@@ -1690,7 +1573,6 @@ int PcSignedMenuRemainder(int value,int period)
     }
     return 0;
 }
-
 
 void PcQuaternionFromMatrix3(const UMath::Matrix3* source,bQuaternion* destination)
 {
@@ -1738,7 +1620,6 @@ void PcQuaternionFromMatrix3(const UMath::Matrix3* source,bQuaternion* destinati
     }
 }
 
-
 void PcMultiplyQuaternionXRotation(const bQuaternion* first,const bQuaternion* second,bQuaternion* destination)
 {
     destination->x=static_cast<float>((first->x)*second->w+(first->w)*second->x);
@@ -1747,7 +1628,6 @@ void PcMultiplyQuaternionXRotation(const bQuaternion* first,const bQuaternion* s
     destination->w=static_cast<float>((first->w)*second->w-(first->x)*second->x);
 }
 
-
 void PcMultiplyQuaternionZRotation(const bQuaternion* first,const bQuaternion* second,bQuaternion* destination)
 {
     destination->x=static_cast<float>((first->x)*second->w-(second->z)*first->y);
@@ -1755,7 +1635,6 @@ void PcMultiplyQuaternionZRotation(const bQuaternion* first,const bQuaternion* s
     destination->z=static_cast<float>((second->z)*first->w+(first->z)*second->w);
     destination->w=static_cast<float>((first->w)*second->w-(second->z)*first->z);
 }
-
 
 #pragma optimize("y", off)
 void PcComposeQuaternionAxisRotations(const bQuaternion* xRotation,const bQuaternion* yRotation,const bQuaternion* zRotation,bQuaternion* destination)
@@ -1770,7 +1649,6 @@ void PcComposeQuaternionAxisRotations(const bQuaternion* xRotation,const bQuater
     destination->w=static_cast<float>((ww)*zRotation->w-(negativeXY)*zRotation->z);
 }
 #pragma optimize("", on)
-
 
 void BWARE_PC_STDCALL PcTriangleNormalAtMiddle(const bVector3* first,const bVector3* middle,const bVector3* third,bVector4* destination)
 {
@@ -1791,10 +1669,8 @@ void BWARE_PC_STDCALL PcTriangleNormalAtMiddle(const bVector3* first,const bVect
     destination->w = 0.0f;
 }
 
-
 float PcCrossVector2Determinant(const bVector2* first,const bVector2* second)
 { return static_cast<float>(static_cast<float>(second->y)*first->x-static_cast<float>(first->y)*second->x); }
-
 
 void PcBlendVector2FirstWeight(const bVector2* first,const bVector2* second,float weight,bVector2* destination)
 {
@@ -1803,14 +1679,11 @@ void PcBlendVector2FirstWeight(const bVector2* first,const bVector2* second,floa
     destination->y=static_cast<float>(remainder*second->y+static_cast<float>(weight)*first->y);
 }
 
-
 void PcScaleVector2InPlace(bVector2* vector,float scale)
 { vector->x=scale*vector->x;vector->y=scale*vector->y; }
 
-
 void PcScaleVector2Sequential(const bVector2* source,float scale,bVector2* destination)
 { destination->x=scale*source->x;destination->y=scale*source->y; }
-
 
 void PcMultiplyAddVector2(const bVector2* first,float scale,const bVector2* second,bVector2* destination)
 {
@@ -1818,18 +1691,14 @@ void PcMultiplyAddVector2(const bVector2* first,float scale,const bVector2* seco
     destination->y=scale*first->y+second->y;
 }
 
-
 float PcEvaluateCubic(float parameter,float constant,float linear,float quadratic,float cubic)
 { return static_cast<float>(((static_cast<float>(parameter)*cubic+quadratic)*parameter+linear)*parameter+constant); }
-
 
 float PcMinimumFloatReferences(const float& first,const float& second)
 { return first<second?first:second; }
 
-
 float PcMaximumFloatReferences(const float& first,const float& second)
 { return first>second?first:second; }
-
 
 int PcInsideRadiusXY(float firstX,float firstY,float secondX,float secondY,float radius)
 {
@@ -1839,7 +1708,6 @@ int PcInsideRadiusXY(float firstX,float firstY,float secondX,float secondY,float
     return distanceSquared < radius*radius;
 }
 
-
 bool PcEqualVector3Strict(const bVector3* first,const bVector3* second,float tolerance)
 {
     if(!(std::fabs(static_cast<float>(first->x)-second->x)<tolerance))return false;
@@ -1848,17 +1716,14 @@ bool PcEqualVector3Strict(const bVector3* first,const bVector3* second,float tol
     return result;
 }
 
-
 float PcTriangleCrossAtMiddleXZ(const bVector3* first,const bVector3* middle,const bVector3* third)
 { return static_cast<float>((static_cast<long double>(third->z)-middle->z)*(static_cast<long double>(first->x)-middle->x)-(static_cast<long double>(first->z)-middle->z)*(static_cast<long double>(third->x)-middle->x)); }
-
 
 bVector2 bVector2::operator+(const bVector2& other) const
 {
     const long double pc_y=static_cast<long double>(other.y)+y;
     bVector2 result;result.x=other.x+x;result.y=static_cast<float>(pc_y);return result;
 }
-
 
 bVector2 bVector2::operator*(float scale) const
 {
@@ -1867,14 +1732,11 @@ bVector2 bVector2::operator*(float scale) const
     bVector2 result;result.x=pc_x;result.y=static_cast<float>(pc_y);return result;
 }
 
-
 bVector2& bVector2::operator-=(const bVector2& other)
 { const float pc_other_y=other.y;x-=other.x;y-=pc_other_y;return *this; }
 
-
 bVector2& bVector2::operator/=(float divisor)
 { const float reciprocal=1.0f/divisor;x=static_cast<float>(reciprocal*x);y=static_cast<float>(reciprocal*y);return *this; }
-
 
 bVector4* PcAddVector4Snapshot(bVector4* destination,const bVector4* first,const bVector4* second)
 {
@@ -1884,7 +1746,6 @@ bVector4* PcAddVector4Snapshot(bVector4* destination,const bVector4* first,const
     destination->z=secondZ+firstZ;destination->w=secondW+firstW;return destination;
 }
 
-
 bVector4* PcSubtractVector4Snapshot(bVector4* destination,const bVector4* first,const bVector4* second)
 {
     const float firstX=first->x,firstY=first->y,firstZ=first->z,firstW=first->w;
@@ -1893,13 +1754,11 @@ bVector4* PcSubtractVector4Snapshot(bVector4* destination,const bVector4* first,
     destination->z=firstZ-secondZ;destination->w=firstW-secondW;return destination;
 }
 
-
 bVector4& bVector4::operator+=(const bVector4& other)
 {
     const float pc_y=other.y,pc_z=other.z,pc_w=other.w;
     x=other.x+x;y=pc_y+y;z=pc_z+z;w=pc_w+w;return *this;
 }
-
 
 float bVector3::PcDistanceSquared(const bVector3& other) const
 {
@@ -1909,13 +1768,11 @@ float bVector3::PcDistanceSquared(const bVector3& other) const
     return static_cast<float>((pc_x*pc_x+pc_y*pc_y)+pc_z*pc_z);
 }
 
-
 float PcTriangleCrossXY(const bVector2* anchor,const bVector2* first,const bVector2* second)
 {
     return static_cast<float>((static_cast<float>(first->y)-anchor->y)*(static_cast<float>(second->x)-anchor->x)
         -(static_cast<float>(second->y)-anchor->y)*(static_cast<float>(first->x)-anchor->x));
 }
-
 
 bool BWARE_PC_STDCALL PcFloatsWithinTolerance(float first,float second,float tolerance)
 {
@@ -1930,7 +1787,6 @@ bool BWARE_PC_STDCALL PcFloatsWithinTolerance(float first,float second,float tol
     return true;
 }
 
-
 void PcInterpolateNormalizedQuaternion(const bQuaternion* first,const bQuaternion* second,bQuaternion* destination,float fraction)
 {
     const double x=(static_cast<double>(second->x)-first->x)*fraction+first->x;
@@ -1944,7 +1800,6 @@ void PcInterpolateNormalizedQuaternion(const bQuaternion* first,const bQuaternio
     destination->y=static_cast<float>((pc_inverse)*y);
     destination->z=pc_inverse*z;destination->w=pc_inverse*w;
 }
-
 
 #pragma optimize("y", off)
 bool PcIntersectPlaneSegment(const bVector3* planePoint,const bVector3* end,const bVector3* normal,bVector3* intersection,const bVector3* start)
@@ -1972,7 +1827,6 @@ bool PcIntersectPlaneSegment(const bVector3* planePoint,const bVector3* end,cons
 }
 #pragma optimize("", on)
 
-
 int PcTriangleTurnNonpositive(const bVector2* const* points,int first,int middle,int third)
 {
     const bVector2* c = points[third];
@@ -1981,9 +1835,7 @@ int PcTriangleTurnNonpositive(const bVector2* const* points,int first,int middle
     return (c->y-b->y)*(a->x-b->x) - (a->y-b->y)*(c->x-b->x) <= 0.0f;
 }
 
-// Mutable PC data at 0x00903658; initial bytes CD CC 8C 3F.
 float pcXYInterpolationScale = 1.100000023841858f;
-
 
 #pragma optimize("y", off)
 bVector3* PcBlendXYKeepFirstZ(bVector3* destination,const bVector3* first,const bVector3* second)
@@ -1994,7 +1846,6 @@ bVector3* PcBlendXYKeepFirstZ(bVector3* destination,const bVector3* first,const 
     destination->x=static_cast<float>(x);destination->y=static_cast<float>(y);destination->z=z;return destination;
 }
 #pragma optimize("", on)
-
 
 void PcAccumulateMatrixXY(bMatrix4* destination,const bMatrix4* source,float scale)
 {
@@ -2008,7 +1859,6 @@ void PcAccumulateMatrixXY(bMatrix4* destination,const bMatrix4* source,float sca
     destination->v3.y=scale*source->v3.y+destination->v3.y;
 }
 
-
 void PcAccumulateScaledVector4(bVector4* destination,const bVector4* source,float scale)
 {
     destination->x=scale*source->x+destination->x;
@@ -2016,7 +1866,6 @@ void PcAccumulateScaledVector4(bVector4* destination,const bVector4* source,floa
     destination->z=scale*source->z+destination->z;
     destination->w=scale*source->w+destination->w;
 }
-
 
 float PcEvaluateUnitCubic(float parameter,const bVector4* coefficients)
 {
@@ -2026,7 +1875,6 @@ float PcEvaluateUnitCubic(float parameter,const bVector4* coefficients)
     return PcScalarMaximum(0.0f, upper);
 }
 
-
 void PcInterpolateVector3DestinationFirst(bVector3* destination,float fraction,const bVector3* first,const bVector3* second)
 {
     destination->x=static_cast<float>((static_cast<long double>(second->x)-first->x)*fraction+first->x);
@@ -2034,10 +1882,8 @@ void PcInterpolateVector3DestinationFirst(bVector3* destination,float fraction,c
     destination->z=static_cast<float>((static_cast<long double>(second->z)-first->z)*fraction+first->z);
 }
 
-
 void PcInterpolateFloatReferences(float* destination,float fraction,const float* first,const float* second)
 { *destination=static_cast<float>((static_cast<float>(*second)-*first)*fraction+*first); }
-
 
 bQuaternion* PcPackedQuaternion::Expand(bQuaternion* destination) const
 {
@@ -2048,41 +1894,35 @@ bQuaternion* PcPackedQuaternion::Expand(bQuaternion* destination) const
     return destination;
 }
 
-// R26 native 0045C800..0045C80F.
 int PcRadiansToFixedAngle(float radians)
 {
     return static_cast<int>(static_cast<long long>(static_cast<float>(radians) * 10430.3779296875f));
 }
 
-// R26 native 0045C810..0045C824.
 float PcFixedAngleToRadians(unsigned short angle)
 {
     return static_cast<float>(static_cast<float>(angle) * 0.0000958738019107840955257415771484375f);
 }
 
-// R26 native 0045C830..0045C83F.
 int PcMultiplyFixed16(int first, int second)
 {
     return static_cast<int>((static_cast<long long>(first) * second) >> 16);
 }
 
-// R26 native 004623C0..004623D8.
 unsigned short PcArcCosFixedAngle(float value)
 {
-    return static_cast<unsigned short>(0x4000 - bASin(value));
+    return static_cast<unsigned short>(B_ANGLE_QUARTER_TURN - bASin(value));
 }
 
-// R26 native 004623E0..00462419.
 int PcCosFixed16(unsigned short angle)
 {
-    const unsigned short shifted = static_cast<unsigned short>(angle + 0x4000u);
+    const unsigned short shifted = static_cast<unsigned short>(angle + B_ANGLE_QUARTER_TURN_UINT);
     const short* entry = bSinTable + (shifted >> 7);
     const int first = static_cast<int>(entry[0]) * 2;
     const int second = static_cast<int>(entry[1]) * 2;
-    const int fraction = static_cast<int>(shifted & 0x7Fu) << 9;
+    const int fraction = static_cast<int>(shifted & B_TRIG_TABLE_FRACTION_MASK) << 9;
     return first + (((second - first) * fraction) >> 16);
 }
-
 
 bBitTable::bBitTable(void* memory,int bits)
 {

@@ -24,7 +24,7 @@ namespace UTL { namespace COM { class IUnknown; } }
 class ENISHideCharacter : public Event
 {
 public:
-    // Original nested type record 0x0120EDC8.
+
     struct StaticData : public Event::StaticData
     {
         const char* fAnimModelName;
@@ -49,18 +49,17 @@ const char* ENISHideCharacter::GetEventName() const
     return "ENISHideCharacter";
 }
 
-
 void ENISHideCharacter_MakeEvent_Callback(const void* staticData)
 {
     const ENISHideCharacter::StaticData* data = static_cast<const ENISHideCharacter::StaticData*>(staticData);
     new (static_cast<int>(sizeof(ENISHideCharacter))) ENISHideCharacter(data->fAnimModelName, data->fAnimShow);
 }
 
-int ENISHideCharacter_MakeEvent_LuaBinding(lua_State* L)
+int ENISHideCharacter_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 2)
+    if (lua_gettop(luaState) == 2)
     {
-        new (static_cast<int>(sizeof(ENISHideCharacter))) ENISHideCharacter(lua_tostring(L, 1), static_cast<int>(lua_tonumber(L, 2)));
+        new (static_cast<int>(sizeof(ENISHideCharacter))) ENISHideCharacter(lua_tostring(luaState, 1), static_cast<int>(lua_tonumber(luaState, 2)));
     }
     return 0;
 }
@@ -70,8 +69,6 @@ void ENISHideCharacter_ResolveEvent_Callback(void* staticData, const UGroup* con
     ENISHideCharacter::StaticData* data = static_cast<ENISHideCharacter::StaticData*>(staticData);
     new (&data->fAnimModelName) CARP::TagReference(context);
 }
-
-
 
 ENISHideCharacter::ENISHideCharacter(const char* pAnimModelName, int pAnimShow)
     : Event(16), fAnimModelName(pAnimModelName), fAnimShow(pAnimShow)

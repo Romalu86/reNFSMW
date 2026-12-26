@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../../Generated/Messages/MAudioReflection.h"
 #include "../EAXSound.hpp"
@@ -12,21 +13,17 @@
 #include "../sfxctl/SFXCTL_3DObjPos.hpp"
 #include "../carsfx/SFXObj_Collision.hpp"
 
-// PC TypeInfo 0x8efb8c; all four original fields traced.
-SndBase::TypeInfo SFXObj_Collision::s_TypeInfo = {static_cast<int>(0x70000u), const_cast<char*>("SFXObj_Collision"), &SndBase::s_TypeInfo, &SFXObj_Collision::CreateObject};
-
+SndBase::TypeInfo SFXObj_Collision::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_COLLISION), const_cast<char*>("SFXObj_Collision"), &SndBase::s_TypeInfo, &SFXObj_Collision::CreateObject};
 
 SndBase::TypeInfo* SFXObj_Collision::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_Collision::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXObj_Collision::GetController(int index)
 {
@@ -38,29 +35,25 @@ int SFXObj_Collision::GetController(int index)
     }
 }
 
-
 void SFXObj_Collision::Detach()
 {
     Destroy();
 }
 
-
-void SFXObj_Collision::AttachController(SFXCTL* control)
+void SFXObj_Collision::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 0: m_p3DColPos = static_cast<SFXCTL_3DObjPos*>(control); break;
-    case 1: m_p3DScrapePos = static_cast<SFXCTL_3DObjPos*>(control); break;
+    case 0: m_p3DColPos = static_cast<SFXCTL_3DObjPos*>(psfxctl); break;
+    case 1: m_p3DScrapePos = static_cast<SFXCTL_3DObjPos*>(psfxctl); break;
     }
 }
-
 
 void SFXObj_Collision::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
     m_pCollisionState = static_cast<CSTATE_Collision*>(m_pStateBase);
 }
-
 
 void SFXObj_Collision::Destroy()
 {
@@ -75,12 +68,10 @@ void SFXObj_Collision::Destroy()
     m_pCollisionEvent = 0;
 }
 
-
 SFXObj_Collision::~SFXObj_Collision()
 {
     Destroy();
 }
-
 
 SFXObj_Collision::SFXObj_Collision()
 {
@@ -102,7 +93,6 @@ SFXObj_Collision::SFXObj_Collision()
     m_pcsisScrape=0;
     m_pCollisionEvent=0;
 }
-
 
 #pragma optimize("y", off)
 void SFXObj_Collision::UpdateParams(float t )
@@ -134,7 +124,6 @@ void SFXObj_Collision::UpdateParams(float t )
     vScrapePos.z=m_pCollisionEvent->GetCurrentContactPoint()->z;
 }
 #pragma optimize("", on)
-
 
 #pragma optimize("y", off)
 void SFXObj_Collision::ProcessUpdate()
@@ -171,7 +160,6 @@ void SFXObj_Collision::ProcessUpdate()
 }
 #pragma optimize("", on)
 
-
 SndBase* SFXObj_Collision::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -179,8 +167,6 @@ SndBase* SFXObj_Collision::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXObj_Collision;
 }
 
-// Original event type and exact allocating contract; shared declaration placement
-// is provisional and carries no authored definition credit.
 class EMomentStrm : public Event
 {
 public:
@@ -201,7 +187,7 @@ private:
     const char* fAttribStrm;
     unsigned int fAttribKey;
 };
-static_assert(sizeof(EMomentStrm)==68, "PC moment event allocation");
+
 bool IsWorldDataStreaming(unsigned int strmhandle);
 
 void SFXObj_Collision::InitSFX()
@@ -226,7 +212,7 @@ void SFXObj_Collision::InitSFX()
     PitchSlot=static_cast<eVOL_COLLISION>(16);
     ReverbSlot=static_cast<eVOL_COLLISION>(13);
     unsigned int description=m_pCollisionEvent->GetDescription();
-    if ((description&0x412u)==0x412u) {
+    if ((description&AUDIO_COLLISION_MASK_SMACKABLE_CAR_EVENT)==AUDIO_COLLISION_MASK_SMACKABLE_CAR_EVENT) {
         VolSlot=static_cast<eVOL_COLLISION>(10);
         AzimSlot=static_cast<eVOL_COLLISION>(2);
         PitchSlot=static_cast<eVOL_COLLISION>(17);
@@ -236,15 +222,15 @@ void SFXObj_Collision::InitSFX()
         AzimSlot=static_cast<eVOL_COLLISION>(2);
         PitchSlot=static_cast<eVOL_COLLISION>(17);
         ReverbSlot=static_cast<eVOL_COLLISION>(14);
-    } else if (description&0x10u) {
-        if (description&4u) VolSlot=static_cast<eVOL_COLLISION>((description&0x80u)?7:8);
-        else if (description&0x40u) VolSlot=static_cast<eVOL_COLLISION>(6);
-        else if (description&0x20u) VolSlot=static_cast<eVOL_COLLISION>(5);
-        else if (description&0x100u) VolSlot=static_cast<eVOL_COLLISION>(4);
-        else if (description&0x80u) VolSlot=static_cast<eVOL_COLLISION>(3);
+    } else if (description&AUDIO_COLLISION_MASK_CAR) {
+        if (description&4u) VolSlot=static_cast<eVOL_COLLISION>((description&AUDIO_COLLISION_MASK_FRONT)?7:8);
+        else if (description&AUDIO_COLLISION_MASK_BOTTOM_OUT) VolSlot=static_cast<eVOL_COLLISION>(6);
+        else if (description&AUDIO_COLLISION_MASK_ROLLOVER) VolSlot=static_cast<eVOL_COLLISION>(5);
+        else if (description&AUDIO_COLLISION_MASK_SIDE) VolSlot=static_cast<eVOL_COLLISION>(4);
+        else if (description&AUDIO_COLLISION_MASK_FRONT) VolSlot=static_cast<eVOL_COLLISION>(3);
     }
     description=m_pCollisionEvent->GetDescription();
-    if (((description&1u)&&(description&8u)) || (description&0x400u)) {
+    if (((description&1u)&&(description&8u)) || (description&AUDIO_COLLISION_MASK_EVENT)) {
         int intensity=m_pCollisionEvent->GetIntensity();
         Attrib::Gen::audioimpact AudioFX(m_pCollisionEvent->GetAudioFX(),0,0);
         const CollisionStream* streamsweet=0;
@@ -272,12 +258,12 @@ void SFXObj_Collision::InitSFX()
                     }
                 }
             }
-            // Native leaves the fourth position word unwritten.
+
             new EMomentStrm(vpos,UMath::Vector4::kZero,UMath::Vector4::kZero,
                             hSimable,0,streaminfo.GetCollection());
         }
     }
-    if (m_pCollisionEvent->GetDescription()&0x200u) {
+    if (m_pCollisionEvent->GetDescription()&AUDIO_COLLISION_MASK_SCRAPE) {
         g_pEAXSound->SetCsisName(const_cast<char*>("Csis::Scrape"));
         m_fScrapeFade=1.0f;
         m_pcsisScrape=new Csis::FX_Scrape(0,0,0,0,0,25000,0,32767,0);

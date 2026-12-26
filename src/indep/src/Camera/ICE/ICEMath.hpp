@@ -3,7 +3,7 @@
 
 namespace ICE
 {
-// Original ICE declarations FDR4 00923FB4..00923FE4. No UMath aliases.
+
 struct Vector2
 {
     float x,y;
@@ -29,13 +29,11 @@ void RotateY(Matrix4* destination,const Matrix4* source,unsigned short angle);
 void RotateZ(Matrix4* destination,const Matrix4* source,unsigned short angle);
 }
 
-
 inline void ICE::RotateX(ICE::Matrix4* destination,const ICE::Matrix4* source,unsigned short angle)
 {
     eRotateX(reinterpret_cast<bMatrix4*>(destination),
              const_cast<bMatrix4*>(reinterpret_cast<const bMatrix4*>(source)),angle);
 }
-
 
 inline void ICE::RotateY(ICE::Matrix4* destination,const ICE::Matrix4* source,unsigned short angle)
 {
@@ -43,32 +41,28 @@ inline void ICE::RotateY(ICE::Matrix4* destination,const ICE::Matrix4* source,un
              const_cast<bMatrix4*>(reinterpret_cast<const bMatrix4*>(source)),angle);
 }
 
-
 inline void ICE::RotateZ(ICE::Matrix4* destination,const ICE::Matrix4* source,unsigned short angle)
 {
     eRotateZ(reinterpret_cast<bMatrix4*>(destination),
              const_cast<bMatrix4*>(reinterpret_cast<const bMatrix4*>(source)),angle);
 }
 
-
 inline ICE::Vector3::Vector3()
 {
     x=0.0f; y=0.0f; z=0.0f; pad=0.0f;
 }
-
 
 inline ICE::Vector4::Vector4()
 {
     x=0.0f; y=0.0f; z=0.0f; w=0.0f;
 }
 
-
 inline ICE::Matrix4::Matrix4()
 {
 
 }
 
-namespace ICE { void MulMatrix(Vector3*,const Matrix4*,const Vector3*); }
+namespace ICE { void MulMatrix(Vector3* d,const Matrix4* m,const Vector3* v); }
 inline void ICE::MulMatrix(Vector3* d,const Matrix4* m,const Vector3* v)
 {
     bMulMatrix(reinterpret_cast<bVector3*>(d),reinterpret_cast<const bMatrix4*>(m),reinterpret_cast<const bVector3*>(v));

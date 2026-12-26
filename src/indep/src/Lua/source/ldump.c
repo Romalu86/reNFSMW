@@ -1,9 +1,3 @@
-/*
-** $Id: ldump.c,v 1.4 2003/02/11 23:52:12 lhf Exp $
-** save bytecodes
-** See Copyright Notice in lua.h
-*/
-
 #include <stddef.h>
 
 #define ldump_c
@@ -58,7 +52,7 @@ static void DumpString(TString* s, DumpState* D)
   DumpSize(0,D);
  else
  {
-  size_t size=s->tsv.len+1;		/* include trailing '\0' */
+  size_t size=s->tsv.len+1;
   DumpSize(size,D);
   DumpBlock(getstr(s),size,D);
  }
@@ -116,7 +110,7 @@ static void DumpConstants(const Proto* f, DumpState* D)
    case LUA_TNIL:
 	break;
    default:
-	lua_assert(0);			/* cannot happen */
+	;
 	break;
   }
  }
@@ -155,9 +149,6 @@ static void DumpHeader(DumpState* D)
  DumpNumber(TEST_NUMBER,D);
 }
 
-/*
-** dump function as precompiled chunk
-*/
 void luaU_dump (lua_State* L, const Proto* Main, lua_Chunkwriter w, void* data)
 {
  DumpState D;
@@ -167,4 +158,3 @@ void luaU_dump (lua_State* L, const Proto* Main, lua_Chunkwriter w, void* data)
  DumpHeader(&D);
  DumpFunction(Main,NULL,&D);
 }
-

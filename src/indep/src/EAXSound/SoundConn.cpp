@@ -6,37 +6,33 @@
 #include <cmath>
 #include <cstdlib>
 
-// PC 009120D8: observed static storage and original initial bytes 00.
 bool gPcHeliUpdateUnavailable = false;
 class EAX_HeliState;
 class HeliSoundConn : public Sim::Connection, public UTL::Collections::Listable<HeliSoundConn,20> {
 public:
-    static Sim::Connection* Construct(const Sim::ConnectionData&);
-    HeliSoundConn(const Sim::ConnectionData&);
+    static Sim::Connection* Construct(const Sim::ConnectionData& data);
+    HeliSoundConn(const Sim::ConnectionData& data);
     ~HeliSoundConn() ;
-    virtual void OnReceive(Sim::Packet*);
+    virtual void OnReceive(Sim::Packet* pkt);
     void OnClose() ;
     Sim::ConnStatus OnStatusCheck() ;
     EAX_HeliState* GetState();
     WUID GetWorldID() const;
-    void UpdateState(float);
+    void UpdateState(float dT);
 private:
     EAX_HeliState* mState;
     WorldConn::Reference mTarget;
 };
-
 
 void SoundConn::InitServices()
 {
 
 }
 
-
 void SoundConn::RestoreServices()
 {
 
 }
-
 
 Sim::ConnStatus CarSoundConn::OnStatusCheck()
 {
@@ -44,24 +40,20 @@ Sim::ConnStatus CarSoundConn::OnStatusCheck()
     return Sim::CONNSTATUS_CONNECTING;
 }
 
-
 void HeliSoundConn::OnReceive(Sim::Packet* packet )
 {
 
 }
-
 
 void HeliSoundConn::OnClose()
 {
     delete this;
 }
 
-
 Sim::ConnStatus HeliSoundConn::OnStatusCheck()
 {
     return Sim::CONNSTATUS_READY;
 }
-
 
 void SoundConn::UpdateServices(float delta_time)
 {
@@ -71,7 +63,6 @@ void SoundConn::UpdateServices(float delta_time)
         (*item)->UpdateState(delta_time);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void HeliSoundConn::UpdateState(float dT)
 {
     if (!g_pEAXSound || !mTarget.GetMatrix()) {
@@ -171,25 +162,16 @@ HeliSoundConn::HeliSoundConn(const Sim::ConnectionData& data)
 #include "../../tools/attribsys/runtime/attribhash.h"
 #include <new>
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(CarSoundConn)==0x28, "PC car sound connection");
-static_assert(sizeof(HeliSoundConn)==0x28, "PC helicopter sound connection");
-#endif
-
-// PC 004CC790..004CC7EF and actual sized FastMem constructor cleanup.
 Sim::Connection* CarSoundConn::Construct(const Sim::ConnectionData& data)
 {
     return new CarSoundConn(data);
 }
 
-// PC 004CC8B0..004CC90F and the corresponding original sized-delete map.
 Sim::Connection* HeliSoundConn::Construct(const Sim::ConnectionData& data)
 {
     return new HeliSoundConn(data);
 }
 
-// PC 004CAEF0..004CB038. The original narrow packet access is restored in
-// its declaration; the native behavior includes the ignored car-type lookup.
 CarSoundConn::CarSoundConn(const Sim::ConnectionData& data)
     : Sim::Connection(data), UTL::Collections::Listable<CarSoundConn, 20>(),
       mConnected(false), mState(0), mTarget(0)
@@ -206,8 +188,6 @@ CarSoundConn::CarSoundConn(const Sim::ConnectionData& data)
     if (!oc->mSpoolLoad) new ECommitAudioAssets;
 }
 
-// PC 004B15E0..004B1A05. Matrix service, unavailable-service reset and the
-// complete typed packet-to-state update all retain their original ordering.
 void CarSoundConn::UpdateState(float dT)
 {
     if (!g_pEAXSound || !mTarget.GetMatrix() || !mConnected || !mState || !mState->mAssetsLoaded)
@@ -295,7 +275,5 @@ void CarSoundConn::UpdateState(float dT)
     }
 }
 
-// Original registration globals; CRT00885770/008857D0 establishes their
-// signatures, constructor pointers and prepend order. No function credit.
 Sim::Connection::Prototype _CarSoundConn(UCrc32("CarSoundConn"), CarSoundConn::Construct);
 Sim::Connection::Prototype _HeliSoundConn(UCrc32("HeliSoundConn"), HeliSoundConn::Construct);

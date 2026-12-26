@@ -1,3 +1,4 @@
+#include "../../Identifiers/EngineLimits.hpp"
 #include "../Event.h"
 #include "../../../bware/inc/bware.hpp"
 #include "../../../libs/support/miscellaneous/CARP.h"
@@ -7,12 +8,10 @@
 extern const unsigned int gEventKeyOrderTable[];
 extern void (*gMakeEventCallbacks[])(const void*);
 
-// Original static names: PS2 debug strings 0x03A1CE9F..0x03A1CEDA.
-// Corresponding PC BSS 0x0092038C, 0x00920390, 0x00920394, 0x00920398.
 #pragma bss_seg(push, ".bss$763")
 static char* gMemoryBuffer;
 #pragma bss_seg(pop)
-// Current native consumers reuse this single original cell across owners.
+
 char* gCreationPoint;
 #pragma bss_seg(push, ".bss$764")
 char* gDeletionPoint;
@@ -27,16 +26,14 @@ Event* EventManager::fgCurrentEvent;
 bool EventManager::fgHaltCurrentList;
 #pragma bss_seg(pop)
 
-// PC 0x00633EC0; PS2 procedure 0x01251560.
 void EventManager::Init()
 {
-    gMemoryBuffer = static_cast<char*>(bMalloc(0x40000, 0));
+    gMemoryBuffer = static_cast<char*>(bMalloc(EVENT_MEMORY_BUFFER_BYTES, 0));
     gCreationPoint = gMemoryBuffer;
     gDeletionPoint = gMemoryBuffer;
     gHighWaterMem = 0;
 }
 
-// PC 0x00627340; PS2 procedure 0x0125165C.
 void EventManager::Shutdown()
 {
     bFree(gMemoryBuffer);
@@ -45,7 +42,6 @@ void EventManager::Shutdown()
     gDeletionPoint = 0;
 }
 
-// PC 0x00627360; PS2 procedure 0x01251704.
 void EventManager::Reset()
 {
     gCreationPoint = gMemoryBuffer;
@@ -53,7 +49,6 @@ void EventManager::Reset()
     gHighWaterMem = 0;
 }
 
-// PC 0x00633EF0; PS2 procedure 0x012517AC.
 void EventManager::RunEvents()
 {
     while (gDeletionPoint < gCreationPoint)
@@ -66,7 +61,6 @@ void EventManager::RunEvents()
     gDeletionPoint = gMemoryBuffer;
 }
 
-// PC 0x00633F40; PS2 procedure 0x01251914.
 void EventManager::FireEventList(const CARP::EventList* eventList, bool verbose )
 {
     const bool savedHalt = fgHaltCurrentList;
@@ -88,7 +82,6 @@ void EventManager::FireEventList(const CARP::EventList* eventList, bool verbose 
     fgHaltCurrentList = savedHalt;
 }
 
-// PC 0x00633FC0; PS2 procedure 0x01251BE4.
 void EventManager::FireOneEvent(const CARP::EventList* eventList, unsigned int eventToFire, bool verbose )
 {
     const CARP::EventStaticData* event = reinterpret_cast<const CARP::EventStaticData*>(eventList + 1);
@@ -111,7 +104,6 @@ void EventManager::FireOneEvent(const CARP::EventList* eventList, unsigned int e
     }
 }
 
-// PC 0x00627380; PS2 procedure 0x01251E9C.
 bool EventManager::ListHasEvent(const CARP::EventList* eventList, unsigned int eventID, const CARP::EventStaticData** foundEvent)
 {
     const CARP::EventStaticData* event = reinterpret_cast<const CARP::EventStaticData*>(eventList + 1);
@@ -127,19 +119,16 @@ bool EventManager::ListHasEvent(const CARP::EventList* eventList, unsigned int e
     return false;
 }
 
-// PC 0x006273C0; PS2 procedure 0x01252058.
 void EventManager::AbortCurrentEventList()
 {
     fgHaltCurrentList = true;
 }
 
-// PC 0x006273D0; PS2 procedure 0x012520C4.
 bool EventManager::EventsQueued()
 {
     return gDeletionPoint < gCreationPoint;
 }
 
-// PC 0x00627400; PS2 procedure 0x01252268.
 void* Event::operator new(std::size_t size)
 {
     return Event::operator new(size, gCreationPoint);
@@ -152,19 +141,16 @@ void Event::operator delete(void* mem, int eventSize)
 
 template<class T> static unsigned int GetEmbeddedObjectSize(T* ptr);
 
-// PC 0x006273E0; PS2 procedure 0x01252130.
 template<> unsigned int GetEmbeddedObjectSize<const char>(const char* ptr)
 {
     return static_cast<unsigned int>(bStrLen(ptr)) + 1U;
 }
 
-// PC 0x006273F0; PS2 procedure 0x0125219C.
 template<> unsigned int GetEmbeddedObjectSize<Hermes::Message>(Hermes::Message* ptr)
 {
     return ptr->GetSize();
 }
 
-// PC 0x00629A90; PS2 procedure 0x0127A738.
 template<class T> T* EventManager::EmbedField(Event* event, T* ptr)
 {
     if (!ptr)

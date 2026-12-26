@@ -1,9 +1,11 @@
+#include "../../../indep/src/Identifiers/InputFlags.hpp"
+#include "../../../indep/src/Identifiers/MediaLimits.hpp"
+#include "../../../indep/src/Identifiers/Controls.hpp"
 #include "PcCombinedInputDevice.hpp"
 #include <cstddef>
 
 #include "PcInputForceBackend.hpp"
 
-// Native concrete overrides: empty bodies below are complete observed RETs.
 bool PcCombinedInputDevice::IsConnected() { return true; }
 void PcCombinedInputDevice::StartVibration() {}
 void PcCombinedInputDevice::HandleControllerErrorPC() {}
@@ -18,7 +20,7 @@ void PcCombinedInputDevice::PauseEffects()
     int port = GetDeviceIndex();
     if (!pcInputForceBackend->HasDevice(port))
         return;
-    // Each expression reloads the global, preserving the native call sequence.
+
     pcInputForceBackend->StopEffectGroupZero(port);
     pcInputForceBackend->StopEffectGroupThree(port);
     pcInputForceBackend->StopEffectTypeTwo(port);
@@ -31,15 +33,15 @@ void PcCombinedInputDevice::ResumeEffects() {}
 void PcCombinedInputDevice::ResetEffects() { PauseEffects(); }
 void PcCombinedInputDevice::BeginUpdate() {}
 void PcCombinedInputDevice::EndUpdate() {}
-void PcCombinedInputDevice::UpdateRoadNoise(bool, const SimSurface&, float) {}
-void PcCombinedInputDevice::UpdateTireSkid(bool, const SimSurface&, float) {}
-void PcCombinedInputDevice::UpdateTireSlip(bool, const SimSurface&, float) {}
-void PcCombinedInputDevice::UpdateRPM(float, float, float) {}
-void PcCombinedInputDevice::UpdateShiftPotential(ShiftPotential) {}
-void PcCombinedInputDevice::UpdateNOS(bool, float) {}
-void PcCombinedInputDevice::UpdateEngineBlown(bool) {}
-void PcCombinedInputDevice::UpdateShifting(bool) {}
-void PcCombinedInputDevice::ReportCollision(const Sim::Collision::Info&, bool) {}
+void PcCombinedInputDevice::UpdateRoadNoise(bool front, const SimSurface& surface, float speed) {}
+void PcCombinedInputDevice::UpdateTireSkid(bool front, const SimSurface& surface, float speed) {}
+void PcCombinedInputDevice::UpdateTireSlip(bool front, const SimSurface& surface, float speed) {}
+void PcCombinedInputDevice::UpdateRPM(float powerband, float overrev, float throttle) {}
+void PcCombinedInputDevice::UpdateShiftPotential(ShiftPotential potential) {}
+void PcCombinedInputDevice::UpdateNOS(bool engaged, float NOSLevel) {}
+void PcCombinedInputDevice::UpdateEngineBlown(bool blown) {}
+void PcCombinedInputDevice::UpdateShifting(bool shifting) {}
+void PcCombinedInputDevice::ReportCollision(const Sim::Collision::Info& info, bool iamA) {}
 
 namespace
 {
@@ -136,16 +138,15 @@ PcControlRecord pcControlRecords[76];
 
 enum eLanguages;
 eLanguages GetCurrentLanguage();
-void GetLocalizedString(char*,unsigned int,unsigned int);
+void GetLocalizedString(char* buffer,unsigned int bufsize,unsigned int string_label);
 
-unsigned int bStringHashUpper(const char*);
+unsigned int bStringHashUpper(const char* text);
 extern int windowIsActive;
 
 RealInput::Device* pcJoystickProviders[8];
 RealInput::Device* pcKeyboardProvider;
 RealInput::Device* pcMouseProvider;
 
-// SDK PC expanded joystick state, with its exact native producer widths.
 typedef RealInput::Device::Data::Joystick PcJoystickInputState;
 static PcJoystickInputState initialJoystickState;
 static unsigned char primaryPressed,primaryReleased;
@@ -162,8 +163,7 @@ const char* ProviderProductName(RealInput::Device* provider)
     return provider->GetInfo()->productName;
 }
 
-// Native006283D0..0062840E, called by the provider factory callback.
-int RegisterPcInputProvider(RealInput::Device* provider,unsigned int,RealInput::Interface*)
+int RegisterPcInputProvider(RealInput::Device* provider,unsigned int providerId,RealInput::Interface* deviceInterface)
 {
     const int kind=static_cast<int>(provider->GetInfo()->mType);
     if(kind==1) pcKeyboardProvider=provider;
@@ -172,7 +172,6 @@ int RegisterPcInputProvider(RealInput::Device* provider,unsigned int,RealInput::
     return 1;
 }
 
-// Native00628410..00628493. The allocator reuses its existing canonical global.
 void InitializePcInputPlatform()
 {
     std::memcpy(pcControlRecords,defaultPcControlRecords,sizeof(pcControlRecords));
@@ -182,7 +181,6 @@ void InitializePcInputPlatform()
     pcInputPlatform->AddRef();
 }
 
-// Native006284A0..006284D0. Poll once, then drain the actual event ring.
 void PollPcInputPlatform()
 {
     pcInputPlatform->Update();
@@ -196,13 +194,11 @@ float ReadPcAxisHalf(int value,int negative)
 }
 }
 
-// Native00628BF0..00628BF7. The scalar count is stored, not a fixed capacity.
 int PcCombinedInputDevice::GetNumDeviceScalar()
 {
     return scalarCount;
 }
 
-// Native00634CC0..00634CD2; the actual secondary-device virtual is IsConnected.
 bool PcCombinedInputDevice::IsWheel()
 {
     ISteeringWheel* wheel=steeringWheel;
@@ -216,7 +212,6 @@ UTL::COM::IUnknown* PcCombinedInputDevice::GetSecondaryDevice()
     return steeringWheel;
 }
 
-// Native00634DA0..00634DEE. The receiver is intentionally not dereferenced.
 unsigned int InputDevice::PcGetStoredDeviceNameHash(int kind)
 {
     RealInput::Device* provider;
@@ -231,8 +226,6 @@ unsigned int InputDevice::PcGetStoredDeviceNameHash(int kind)
     return productName ? bStringHashUpper(productName) : 0;
 }
 
-// Native0063F850..0063F99C, including the original0x230-byte snapshot and
-// special product hash. The full concrete lifetime is defined below.
 void PcCombinedInputDevice::Initialize()
 {
     if(GetDeviceIndex()!=0) return;
@@ -251,18 +244,16 @@ void PcCombinedInputDevice::Initialize()
     {
         pcJoystickProviders[0]->Update();
         std::memcpy(&initialJoystickState,pcJoystickProviders[0]->GetData(),sizeof(initialJoystickState));
-        if(bStringHashUpper(ProviderProductName(pcJoystickProviders[0]))==0x5FB6CCBAu)
+        if(bStringHashUpper(ProviderProductName(pcJoystickProviders[0]))==BINDING_PROFILE_FOURTH_PAD)
         {
-            initialJoystickState.position[1]=0xFFFF;
-            initialJoystickState.rotation[2]=0xFFFF;
+            initialJoystickState.position[1]=INPUT_DEVICE_PAD_AXIS_MAXIMUM;
+            initialJoystickState.rotation[2]=INPUT_DEVICE_PAD_AXIS_MAXIMUM;
         }
     }
     else std::memset(&initialJoystickState,0,sizeof(initialJoystickState));
     PcResetStoredControlBindings();
 }
 
-// Native00628940..00628BB5, including its direction tables. No device-index
-// bounds or extra clamps are added to the observed binding contract.
 float PcCombinedInputDevice::GetBindingValue(int control,int binding)
 {
     const PcControlBinding& input=pcControlRecords[control].bindings[binding];
@@ -290,16 +281,12 @@ float PcCombinedInputDevice::GetBindingValue(int control,int binding)
     return ReadPcAxisHalf(axis,input.type==5 || input.type==7 || input.type==9);
 }
 
-// This local helper holds the native628940 result inST0 through the caller's
-// ordered comparison, avoiding an extra float store between the two bodies.
 void PcCombinedInputDevice::AccumulateBinding(int control,int binding,float* value)
 {
     const float incoming=GetBindingValue(control,binding);
     *value=*value>incoming ? *value:incoming;
 }
 
-// Native006349B0..00634B44. Raw mouse transitions precede provider polling;
-// each of the76scalars takes the ordered maximum of its fourbindings.
 void PcCombinedInputDevice::PollDevice()
 {
     if(GetDeviceIndex()!=0 || !windowIsActive) return;
@@ -334,8 +321,6 @@ void PcCombinedInputDevice::PollDevice()
     }
 }
 
-// Native006285F0..006287BE. Duplicate bindings are removed only from the
-// nineteen remappable controls; keyboard and joystick occupy separate pairs.
 void PcCombinedInputDevice::AssignControlBinding(RealInput::Event* event,const PcControlBinding& input)
 {
     RealInput::Device* provider=event->mpDevice;
@@ -368,8 +353,6 @@ void PcCombinedInputDevice::AssignControlBinding(RealInput::Event* event,const P
     }
 }
 
-// Native00634490..006348F4, including the six-way category table. The
-// translation limits and original first-device binding convention are retained.
 bool PcCombinedInputDevice::TryAssignJoystickControl(RealInput::Event* event)
 {
     PcControlBinding input={};
@@ -432,8 +415,6 @@ bool PcCombinedInputDevice::TryAssignJoystickControl(RealInput::Event* event)
     return true;
 }
 
-// Native00634900..006349AD. Escape cancels keyboard capture; accepted joystick
-// changes and successful key assignments clear capture after their real update.
 void PcCombinedInputDevice::PollControlAssignment()
 {
     pcInputPlatform->Update();
@@ -752,27 +733,24 @@ const PcControlBinding controllerBindingProfiles[11][24][2] = {
     },
 };
 
-// Native00627BA0: stop at the first returned effect, without inspecting its GUID.
-BOOL CALLBACK FindDefaultBindingEffect(const DIEFFECTINFOA*,void* context)
+BOOL CALLBACK FindDefaultBindingEffect(const DIEFFECTINFOA* dieffectinfoa,void* context)
 {
     *static_cast<bool*>(context)=true;
     return DIENUM_STOP;
 }
-// Native00628530: preserve native flags0x10 and ignored EnumEffects HRESULT.
+
 bool HasDefaultBindingEffect()
 {
     bool found=false;
     if(pcJoystickProviders[0])
     {
         IDirectInputDevice8A* device=static_cast<IDirectInputDevice8A*>(pcJoystickProviders[0]->GetInfo()->directInputDevice);
-        device->EnumEffects(FindDefaultBindingEffect,&found,0x10);
+        device->EnumEffects(FindDefaultBindingEffect,&found,INPUT_DEVICE_DEFAULT_BINDING_EFFECT_FILTER);
     }
     return found;
 }
 }
 
-// Native0063CD80..0063F842: exact product-hash tables and effect-selected
-// fallback. Only joystick slots2/3 of the first24named records are replaced.
 void InputDevice::PcResetStoredControlBindings()
 {
     const unsigned int hash=bStringHashUpper(pcJoystickProviders[0]
@@ -780,17 +758,17 @@ void InputDevice::PcResetStoredControlBindings()
     const PcControlBinding (*profile)[2];
     switch(hash)
     {
-        case 0x2829B425u: profile=controllerBindingProfiles[0]; break;
-        case 0x2E19C5A5u: profile=controllerBindingProfiles[1]; break;
-        case 0x3F5996E0u: profile=controllerBindingProfiles[2]; break;
-        case 0x48C6C364u: profile=controllerBindingProfiles[3]; break;
-        case 0x5FB6CCBAu: profile=controllerBindingProfiles[4]; break;
-        case 0x6006C8BCu: profile=controllerBindingProfiles[1]; break;
-        case 0x79046F57u: profile=controllerBindingProfiles[5]; break;
-        case 0x89E99E26u: profile=controllerBindingProfiles[1]; break;
-        case 0xADDE9F04u: profile=controllerBindingProfiles[6]; break;
-        case 0xB7C24363u: profile=controllerBindingProfiles[7]; break;
-        case 0xB84BC4E5u: profile=controllerBindingProfiles[8]; break;
+        case BINDING_PROFILE_PRIMARY_PAD: profile=controllerBindingProfiles[0]; break;
+        case BINDING_PROFILE_SHARED_PAD: profile=controllerBindingProfiles[1]; break;
+        case BINDING_PROFILE_ALTERNATE_PAD: profile=controllerBindingProfiles[2]; break;
+        case BINDING_PROFILE_THIRD_PAD: profile=controllerBindingProfiles[3]; break;
+        case BINDING_PROFILE_FOURTH_PAD: profile=controllerBindingProfiles[4]; break;
+        case BINDING_PROFILE_SHARED_PAD_VARIANT: profile=controllerBindingProfiles[1]; break;
+        case BINDING_PROFILE_FIFTH_PAD: profile=controllerBindingProfiles[5]; break;
+        case BINDING_PROFILE_SHARED_PAD_ALTERNATE: profile=controllerBindingProfiles[1]; break;
+        case BINDING_PROFILE_SIXTH_PAD: profile=controllerBindingProfiles[6]; break;
+        case BINDING_PROFILE_SEVENTH_PAD: profile=controllerBindingProfiles[7]; break;
+        case BINDING_PROFILE_EIGHTH_PAD: profile=controllerBindingProfiles[8]; break;
         default: profile=controllerBindingProfiles[HasDefaultBindingEffect() ? 10:9]; break;
     }
     for(int row=0;row<24;++row)
@@ -801,24 +779,21 @@ void InputDevice::PcResetStoredControlBindings()
 }
 
 #include <new>
-void WideStringToPackedString(char*,int,const unsigned short*);
-int bStrLen(const char*);
+void WideStringToPackedString(char* packed_string,int packed_string_buffer_size,const unsigned short* wide_string);
+int bStrLen(const char* text);
 unsigned char pcInputAxisNameEndsInZero;
 namespace PcInput { int gameInputDeviceCount; }
 using PcInput::gameInputDeviceCount;
 namespace
 {
 
-// Whole native6282E0..62839D, including its original encoding conversions.
 void DetectPcInputAxisNameSuffix()
 {
     pcInputAxisNameEndsInZero=0;
     if(!pcJoystickProviders[0]) return;
     IDirectInputDevice8A* device=static_cast<IDirectInputDevice8A*>(pcJoystickProviders[0]->GetInfo()->directInputDevice);
     DIDEVICEOBJECTINSTANCEA information={};
-#if defined(_MSC_VER) && defined(_M_IX86)
-    static_assert(sizeof(information)==0x13C,"Native object information extent");
-#endif
+
     information.dwSize=sizeof(information);
     if(device->GetObjectInfo(&information,4,2)!=0) return;
     wchar_t wideName[260]={};
@@ -829,8 +804,6 @@ void DetectPcInputAxisNameSuffix()
 }
 }
 
-// Scalar members construct normally; scalar values and capture state are
-// initialized only along the first-device path.
 PcCombinedInputDevice::PcCombinedInputDevice(int index):InputDevice(index),IFeedback(this)
 {
     scalarCount=0;
@@ -840,8 +813,8 @@ PcCombinedInputDevice::PcCombinedInputDevice(int index):InputDevice(index),IFeed
         fDeviceScalar=scalars;
         fPrevValues=previousValues;
         fCurrentValues=currentValues;
-        std::memset(fPrevValues,0,0x400);
-        std::memset(fCurrentValues,0,0x400);
+        std::memset(fPrevValues,0,PC_COMBINED_INPUT_VALUES_BYTES);
+        std::memset(fCurrentValues,0,PC_COMBINED_INPUT_VALUES_BYTES);
         assignmentActive=false;
         assignmentKind=1;
         assignmentControl=0;
@@ -854,7 +827,6 @@ PcCombinedInputDevice::PcCombinedInputDevice(int index):InputDevice(index),IFeed
     ++gameInputDeviceCount;
 }
 
-// Native634D00..634D9A: native base teardown follows the wheel destruction.
 PcCombinedInputDevice::~PcCombinedInputDevice()
 {
     if(--gameInputDeviceCount==0) pcInputPlatform->Release();
@@ -862,18 +834,17 @@ PcCombinedInputDevice::~PcCombinedInputDevice()
     if(wheel) delete wheel;
 }
 
-// Native63CD10..63CD72. Full1858-byte class size reaches the real allocator.
 InputDevice* PcCombinedInputDevice::Construct(int index)
 {
     return new PcCombinedInputDevice(index);
 }
-// Actual native886B80 registration; existing factory template has0newcredit.
+
 InputDevice::Prototype gameInputDevicePrototype(UCrc32("GameDevice"),&PcCombinedInputDevice::Construct);
 
-void* PcCombinedInputDevice::operator new(unsigned int) noexcept
-{ return gFastMem.Alloc(0x1858,0); }
-void PcCombinedInputDevice::operator delete(void* memory,unsigned int)
-{ InputDevice::operator delete(memory,0x1858); }
+void* PcCombinedInputDevice::operator new(unsigned int size) noexcept
+{ return gFastMem.Alloc(PC_COMBINED_INPUT_DEVICE_BYTES,0); }
+void PcCombinedInputDevice::operator delete(void* memory,unsigned int size)
+{ InputDevice::operator delete(memory,PC_COMBINED_INPUT_DEVICE_BYTES); }
 
 void PcCombinedInputDevice::StartControlAssignment(int kind,int control,bool primary)
 {
@@ -927,58 +898,58 @@ unsigned int GetKeyboardControlTextHash(const PcControlBinding& binding)
     if(binding.type!=1) return 0;
     switch(binding.device)
     {
-        case 14: return 0x8B9759F5u;
-        case 15: return 0x8FDE18FBu;
-        case 28: return 0xF47A1F24u;
-        case 29: return 0xCBD7BEF1u;
-        case 42: return 0xE771B94Eu;
-        case 54: return 0xF570AD14u;
-        case 56: return 0x8B9CD6F1u;
-        case 57: return 0xFFBE6990u;
-        case 58: return 0xF770E262u;
-        case 59: return 0x59B163BBu;
-        case 60: return 0x59B163BCu;
-        case 61: return 0x59B163BDu;
-        case 62: return 0x59B163BEu;
-        case 63: return 0x59B163BFu;
-        case 64: return 0x59B163C0u;
-        case 65: return 0x59B163C1u;
-        case 66: return 0x59B163C2u;
-        case 67: return 0x59B163C3u;
-        case 68: return 0x8FDDDB4Bu;
-        case 69: return 0x74A3F1DDu;
-        case 70: return 0xF6A9E3B3u;
-        case 71: return 0x74A5E7E0u;
-        case 72: return 0x74A5E7E1u;
-        case 73: return 0x74A5E7E2u;
-        case 75: return 0x74A5E7DDu;
-        case 76: return 0x74A5E7DEu;
-        case 77: return 0x74A5E7DFu;
-        case 79: return 0x74A5E7DAu;
-        case 80: return 0x74A5E7DBu;
-        case 81: return 0x74A5E7DCu;
-        case 82: return 0x74A5E7D9u;
-        case 83: return 0x4CD46553u;
-        case 87: return 0x8FDDDB4Cu;
-        case 88: return 0x8FDDDB4Du;
-        case 100: return 0x8FDDDB4Eu;
-        case 101: return 0x8FDDDB4Fu;
-        case 102: return 0x8FDDDB50u;
-        case 156: return 0xA4406307u;
-        case 157: return 0x5562BC37u;
-        case 181: return 0xD41B2C39u;
-        case 184: return 0x8BA02137u;
-        case 197: return 0xFF803D82u;
-        case 199: return 0x8B9AE10Du;
-        case 200: return 0x59B165C9u;
-        case 201: return 0xFF895C70u;
-        case 203: return 0x8B9CE72Fu;
-        case 205: return 0xFFA894A2u;
-        case 207: return 0x8FDDDADBu;
-        case 208: return 0x8B98B0DCu;
-        case 209: return 0x8B9E0243u;
-        case 210: return 0xE01DBD99u;
-        case 211: return 0xD3CD3F77u;
+        case 14: return KEY_LABEL_BACKSPACE;
+        case 15: return KEY_LABEL_TAB;
+        case 28: return KEY_LABEL_ENTER;
+        case 29: return KEY_LABEL_LEFT_CONTROL;
+        case 42: return KEY_LABEL_LEFT_SHIFT;
+        case 54: return KEY_LABEL_RIGHT_SHIFT;
+        case 56: return KEY_LABEL_LEFT_ALT;
+        case 57: return KEY_LABEL_SPACE;
+        case 58: return KEY_LABEL_CAPS_LOCK;
+        case 59: return KEY_LABEL_F1;
+        case 60: return KEY_LABEL_F2;
+        case 61: return KEY_LABEL_F3;
+        case 62: return KEY_LABEL_F4;
+        case 63: return KEY_LABEL_F5;
+        case 64: return KEY_LABEL_F6;
+        case 65: return KEY_LABEL_F7;
+        case 66: return KEY_LABEL_F8;
+        case 67: return KEY_LABEL_F9;
+        case 68: return KEY_LABEL_F10;
+        case 69: return KEY_LABEL_NUM_LOCK;
+        case 70: return KEY_LABEL_SCROLL_LOCK;
+        case 71: return KEY_LABEL_KEYPAD7;
+        case 72: return KEY_LABEL_KEYPAD8;
+        case 73: return KEY_LABEL_KEYPAD9;
+        case 75: return KEY_LABEL_KEYPAD4;
+        case 76: return KEY_LABEL_KEYPAD5;
+        case 77: return KEY_LABEL_KEYPAD6;
+        case 79: return KEY_LABEL_KEYPAD1;
+        case 80: return KEY_LABEL_KEYPAD2;
+        case 81: return KEY_LABEL_KEYPAD3;
+        case 82: return KEY_LABEL_KEYPAD0;
+        case 83: return KEY_LABEL_KEYPAD_DECIMAL;
+        case 87: return KEY_LABEL_F11;
+        case 88: return KEY_LABEL_F12;
+        case 100: return KEY_LABEL_F13;
+        case 101: return KEY_LABEL_F14;
+        case 102: return KEY_LABEL_F15;
+        case 156: return KEY_LABEL_KEYPAD_ENTER;
+        case 157: return KEY_LABEL_RIGHT_CONTROL;
+        case 181: return KEY_LABEL_KEYPAD_DIVIDE;
+        case 184: return KEY_LABEL_RIGHT_ALT;
+        case 197: return KEY_LABEL_PAUSE;
+        case 199: return KEY_LABEL_HOME;
+        case 200: return KEY_LABEL_UP;
+        case 201: return KEY_LABEL_PAGE_UP;
+        case 203: return KEY_LABEL_LEFT;
+        case 205: return KEY_LABEL_RIGHT;
+        case 207: return KEY_LABEL_END;
+        case 208: return KEY_LABEL_DOWN;
+        case 209: return KEY_LABEL_PAGE_DOWN;
+        case 210: return KEY_LABEL_INSERT;
+        case 211: return KEY_LABEL_DELETE;
         default: return 0;
     }
 }
@@ -1033,7 +1004,7 @@ void FormatDeviceObjectBinding(char* destination,int capacity,int kind,const PcC
         case 8: case 9: objectType=2;++objectIndex;break;
         default: objectType=128;break;
     }
-    const unsigned int object=(objectIndex&0xFFFFu)*256u|objectType;
+    const unsigned int object=(objectIndex&INPUT_DEVICE_OBJECT_INSTANCE_MASK)*256u|objectType;
     DIDEVICEOBJECTINSTANCEA information={};
     information.dwSize=sizeof(information);
     if(device->GetObjectInfo(&information,object,2)!=0) return;

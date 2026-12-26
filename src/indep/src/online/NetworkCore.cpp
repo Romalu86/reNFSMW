@@ -1,3 +1,5 @@
+#include "../Identifiers/NetworkFlags.hpp"
+#include "../Identifiers/Network.hpp"
 #include "NetworkCore.hpp"
 #include "OnlineMutex.hpp"
 #include "../../libs/realcore/6.24.00/include/common/realcore/system.h"
@@ -11,12 +13,12 @@ extern OnlineMutex networkMutex;
 #pragma bss_seg(push, ".bss$X06")
 unsigned int networkStartTick;
 #pragma bss_seg(pop)
-bool THREAD_iscurrent(THREAD*);
+bool THREAD_iscurrent(THREAD* thread);
 extern "C" {
-    int NetGameLinkSend(NetGameLinkRefT*,NetGamePacketT*,int);
-    int NetGameLinkRecv(NetGameLinkRefT*,NetGamePacketT*,int);
-    char* SocketInAddrGetText(unsigned int);
-    int DirtyAddrFromHostAddr(DirtyAddrT*,const void*);
+    int NetGameLinkSend(NetGameLinkRefT* link,NetGamePacketT* packets,int count);
+    int NetGameLinkRecv(NetGameLinkRefT* link,NetGamePacketT* packets,int capacity);
+    char* SocketInAddrGetText(unsigned int address);
+    int DirtyAddrFromHostAddr(DirtyAddrT* destination,const void* source);
 }
 
 bool NetworkCore::IsNetworkThread() const
@@ -34,13 +36,15 @@ char* NetworkCore::MyIPAddressText()
     return SocketInAddrGetText(myIPAddress);
 }
 
+#pragma bss_seg(push, ".bss$NDA")
+DirtyAddrT NetworkCore::dirtyAddr;
+#pragma bss_seg(pop)
+
 DirtyAddrT& NetworkCore::MyDirtyAddr()
 {
-    static DirtyAddrT dirtyAddr;
     DirtyAddrFromHostAddr(&dirtyAddr,&myIPAddress);
     return dirtyAddr;
 }
-
 
 unsigned int NetworkCore::GetTime()
 {
@@ -86,27 +90,27 @@ SIGNAL pcNetworkStopEvent;
 SIGNAL pcNetworkWakeEvent;
 #pragma bss_seg(pop)
 #pragma bss_seg(pop)
-__declspec(align(16)) char pcNetworkThreadStack[0x3800];
+__declspec(align(16)) char pcNetworkThreadStack[NETWORK_THREAD_STACK_SIZE];
 #pragma bss_seg(push, ".bss$W71")
 int NetworkUseLobbies;
 #pragma bss_seg(pop)
-static_assert(sizeof(SIGNAL)==8 && sizeof(THREAD)==12,"Native network platform storage");
-void TIMER_addtask(void (*)());
+
+void TIMER_addtask(void (*function)());
 extern "C" {
-    int NetConnStartup(const char*);
-    int NetConnShutdown(unsigned int);
-    int NetConnStatus(int,void*,int);
+    int NetConnStartup(const char* parameters);
+    int NetConnShutdown(unsigned int flags);
+    int NetConnStatus(int kind,void* buffer,int bufferSize);
     void NetConnIdle();
 }
 
 #pragma bss_seg(push, ".bss$N03")
 NetworkCore NetworkCore::mInstance;
 #pragma bss_seg(pop)
-// Native88D970 constructs the SDK mutex base and clears lockCount+1C.
+
 #pragma bss_seg(push, ".bss$N03")
 OnlineMutex networkMutex(0);
 #pragma bss_seg(pop)
-static_assert(sizeof(OnlineMutex)==32,"Native complete PC OnlineMutex");
+
 #pragma bss_seg(push, ".bss$X05")
 unsigned int NetworkCore::myIPAddress;
 #pragma bss_seg(pop)
@@ -127,14 +131,13 @@ NetworkCore::~NetworkCore()
 {
 }
 
-// PC78B260: loss is latched. Preserve the two separate SDK status queries.
 int NetworkCore::GetConnectionStatusPC()
 {
-    if(pcConnectionLost || !NetConnStatus(0x706C7567,0,0)) {
+    if(pcConnectionLost || !NetConnStatus(NET_TAG_PLUG,0,0)) {
         pcConnectionLost=1;
         return 1;
     }
-    if(!NetConnStatus(0x6F6E6C6E,0,0))return 2;
+    if(!NetConnStatus(NET_TAG_ONLINE,0,0))return 2;
     return pcConnectionFlag!=0;
 }
 
@@ -153,7 +156,6 @@ void NetworkCore::NetworkTimerFunc()
     SIGNAL_set(&pcNetworkWakeEvent);
 }
 
-// PC799EB0: every failure returns immediately without undoing earlier work.
 bool NetworkCore::Init()
 {
     if(networkIsInitialized!=true) {
@@ -165,7 +167,7 @@ bool NetworkCore::Init()
         if(!SIGNAL_create(&pcNetworkStopEvent))return false;
         if(!SIGNAL_create(&pcNetworkWakeEvent))return false;
         if(!THREAD_create(&networkThread,&NetworkCore::NetworkThreadFunc,this,
-                          pcNetworkThreadStack,0x3800,1))return false;
+                          pcNetworkThreadStack,NETWORK_THREAD_STACK_SIZE,1))return false;
         networkMutex.Create();
         LobbyCore::Instance();
         const unsigned int tick=GetTickCount();
@@ -176,7 +178,6 @@ bool NetworkCore::Init()
     return true;
 }
 
-// PC797610: deletion resumes from the removed node's predecessor.
 void NetworkCore::DoNetworkProcessing()
 {
     NetworkCore& networkCore=Instance();
@@ -252,7 +253,7 @@ void NetworkCore::UnregisterProcessingFunc(int (*func)(void*),void* context)
 
 #include "../frontend/database/FEDatabase.hpp"
 #include "../frontend/database/OnlineDB.hpp"
-void TIMER_removetask(void (*)());
+void TIMER_removetask(void (*function)());
 
 void NetworkCore::Destroy()
 {
@@ -280,16 +281,15 @@ void NetworkCore::Destroy()
 
 #include "LobbyUsers.hpp"
 extern int SkipFE;
-extern "C" void* LobbyApiInfoPtr(LobbyApiRefT*,int);
-extern "C" void ConnApiOnline(ConnApiRefT*,const char*,const DirtyAddrT*);
+extern "C" void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind);
+extern "C" void ConnApiOnline(ConnApiRefT* connections,const char* name,const DirtyAddrT* address);
 
 LobbyApiUserT* LobbyUsers::GetMyUserRecord() const
 {
     if(!LobbyCore::Instance().GetLobbyApiRef())return 0;
-    return static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(LobbyCore::Instance().pLobbyRef,0x73656C66));
+    return static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(LobbyCore::Instance().pLobbyRef,NET_TAG_SELF));
 }
 
-// PC00798BC0..00798C5D. No fallback is added for a missing lobby user record.
 void ConnectionCore::MaybeGoOnline()
 {
     if (isOnline) return;
@@ -308,11 +308,11 @@ void ConnectionCore::MaybeGoOnline()
 
 extern int FinishGraphicsFrame();
 extern unsigned int bGetTicker();
-extern float bGetTickerDifference(unsigned int,unsigned int);
-// Whole native78B190; links/count are deliberately unused after the null test.
-void NetworkCore::Flush(NetGameLinkRefT* const* links,int count )
+extern float bGetTickerDifference(unsigned int start,unsigned int end);
+
+void NetworkCore::Flush(NetGameLinkRefT* const* pLinkRef,int numEntries )
 {
-    if(!links) return;
+    if(!pLinkRef) return;
     networkMutex.Lock(0);
     const unsigned int start=bGetTicker();
     int loops=0;

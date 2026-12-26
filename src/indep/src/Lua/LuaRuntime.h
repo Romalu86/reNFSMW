@@ -9,7 +9,7 @@ struct _type_LuaEmergencyAlloc;
 class LuaRuntime
 {
 public:
-    static void Init(unsigned int poolSize);
+    static void Init(unsigned int memPoolSize);
     static void Shutdown();
     static bool Exists();
     static LuaRuntime& Get() { return *mObj; }
@@ -18,13 +18,13 @@ public:
     void FreeResetSnapshot();
     void BeginDelivery();
     void EndDelivery();
-    void* Realloc(lua_State* state, void* memory, unsigned int oldSize, unsigned int newSize, LuaAllocType type);
+    void* Realloc(lua_State* state, void* oldblock, unsigned int oldSize, unsigned int newSize, LuaAllocType type);
     void ResetHeap();
     void FreeEmergencyAllocations();
-    static void DumpStack(lua_State* state);
-    static void DebugPrintTable(lua_State* state, const char* name);
-    static unsigned int SerializeTable(lua_State* state, unsigned char* destination, bool includeUserData);
-    static unsigned int DeserializeTable(lua_State* state, unsigned char* source, bool includeUserData);
+    static void DumpStack(lua_State* luaState);
+    static void DebugPrintTable(lua_State* state, const char* suffix);
+    static unsigned int SerializeTable(lua_State* state, unsigned char* destination, bool allowUserData);
+    static unsigned int DeserializeTable(lua_State* state, unsigned char* buffer, bool allowUserData);
 private:
     static LuaRuntime* mObj;
     lua_State* mState;
@@ -40,13 +40,13 @@ private:
     bool mNeedToResetHeap;
     int mMessagesBeingDelivered;
     static bool mPrintAlloc;
-    explicit LuaRuntime(unsigned int poolSize);
+    explicit LuaRuntime(unsigned int memPoolSize);
     ~LuaRuntime();
     void CreateState();
     void* Alloc(unsigned int size);
     void Free(void* memory, unsigned int size);
-    static const char* GetLuaTypeName(int type);
+    static const char* GetLuaTypeName(int typeNum);
     static int PackIdentifier(const char* source, unsigned char* destination);
     static int UnpackIdentifier(const unsigned char* source, char* destination);
-    static int HandleGlobalIndex(lua_State* state);
+    static int HandleGlobalIndex(lua_State* luaState);
 };

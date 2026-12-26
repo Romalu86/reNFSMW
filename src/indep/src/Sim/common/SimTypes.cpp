@@ -1,7 +1,5 @@
 #include "../SimAttachable.h"
 
-// PC 006F25E0 | PS2 IsAttached__CQ23Sim11AttachmentsPCQ33UTL3COM8IUnknown
-// The original public Comparator preserves COM identity and both-null cases.
 bool Sim::Attachments::IsAttached(const UTL::COM::IUnknown* object) const
 {
     for(IAttachable::List::const_iterator iter=mList.begin();iter!=mList.end();++iter)
@@ -12,7 +10,6 @@ bool Sim::Attachments::IsAttached(const UTL::COM::IUnknown* object) const
     return false;
 }
 
-// PC 006FC110 | PS2 DetachAll__Q23Sim11Attachments
 void Sim::Attachments::DetachAll()
 {
     while(!mList.empty())
@@ -22,8 +19,6 @@ void Sim::Attachments::DetachAll()
     }
 }
 
-// PC 006FC560 | PS2 _$_Q23Sim11Attachments
-// The original list member destructor performs its complete native cleanup.
 Sim::Attachments::~Attachments()
 {
     DetachAll();
@@ -51,7 +46,6 @@ bool Sim::Attachments::Attach(UTL::COM::IUnknown* object)
     return true;
 }
 #pragma optimize("", on)
-
 
 bool Sim::Attachments::Detach(UTL::COM::IUnknown* object)
 {

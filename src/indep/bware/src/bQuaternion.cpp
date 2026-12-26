@@ -1,7 +1,7 @@
+#include "../../src/Identifiers/EngineLimits.hpp"
 #include "bMath.hpp"
 #include <cmath>
 
-// PC 0x0045EFA0; bMatrixToQuaternion__FR11bQuaternionRC8bMatrix4
 void bMatrixToQuaternion(bQuaternion& quat, const bMatrix4& m)
 {
     const float tr = m.v1.y + m.v0.x + m.v2.z;
@@ -32,7 +32,6 @@ void bMatrixToQuaternion(bQuaternion& quat, const bMatrix4& m)
     quat.w = q[3];
 }
 
-// PC 0x0045F0E0; bConjugate__FP11bQuaternionPC11bQuaternion
 bQuaternion* bConjugate(bQuaternion* qdest, const bQuaternion* q)
 {
     const float y = q->y, z = q->z, w = q->w;
@@ -43,13 +42,11 @@ bQuaternion* bConjugate(bQuaternion* qdest, const bQuaternion* q)
     return qdest;
 }
 
-// PC 0x0045F110; bLength__FPC11bQuaternion
 float bLength(const bQuaternion* q)
 {
     const float w = q->w, z = q->z, y = q->y, x = q->x;
     return std::sqrt(x * x + y * y + z * z + w * w);
 }
-
 
 bQuaternion* PcMultiplyQuaternions(bQuaternion* destination,const bQuaternion* first,const bQuaternion* second)
 {
@@ -69,7 +66,6 @@ bQuaternion* PcMultiplyQuaternions(bQuaternion* destination,const bQuaternion* f
     destination->z=static_cast<float>(z);destination->w=static_cast<float>(w);
     return destination;
 }
-
 
 void bQuaternion::GetMatrix(bMatrix4* destination) const
 {
@@ -94,8 +90,6 @@ void bQuaternion::GetMatrix(bMatrix4* destination) const
     destination->v2.z=static_cast<float>(diagonal-yy);
 }
 
-// PC00463A20..00463B83; original name/owner and parameter/local spellings
-
 bQuaternion& bQuaternion::Slerp(bQuaternion& r, const bQuaternion& target, float t) const
 {
     const float dotExtended = (((target.z) * z +
@@ -107,7 +101,7 @@ bQuaternion& bQuaternion::Slerp(bQuaternion& r, const bQuaternion& target, float
     float scale2;
     if (1.0f - absoluteDot > 0.0500000007450580596923828125f)
     {
-        const unsigned short theta = static_cast<unsigned short>(0x4000u - bASin(absoluteDot));
+        const unsigned short theta = static_cast<unsigned short>(B_ANGLE_QUARTER_TURN_UINT - bASin(absoluteDot));
         const float sin_theta = bSin(theta);
         const float inverseSin = static_cast<float>(1.0f / sin_theta);
         const float thetaFloat = static_cast<float>(theta);

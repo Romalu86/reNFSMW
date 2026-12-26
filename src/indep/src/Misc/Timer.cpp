@@ -9,7 +9,6 @@ extern "C" void __cdecl _ReadWriteBarrier(void);
 
 namespace Sim { float GetTime(); }
 
-// Original localization dependency; only its declaration is recovered here.
 enum eLanguages
 {
     eLANGUAGE_NONE = -1, eLANGUAGE_FIRST = 0, eLANGUAGE_ENGLISH = 0,
@@ -88,10 +87,10 @@ float RealTimeElapsedError;
 float MaxTicksPerTimestep=4.0f;
 
 VIDEO_MODE GetVideoMode() { return CurrentVideoMode; }
-VIDEO_MODE SetVideoMode(VIDEO_MODE mode)
+VIDEO_MODE SetVideoMode(VIDEO_MODE video_mode)
 {
     VIDEO_MODE old = CurrentVideoMode;
-    CurrentVideoMode = mode;
+    CurrentVideoMode = video_mode;
     return old;
 }
 VIDEO_MODE GetBuildRegionVideoMode()
@@ -107,13 +106,13 @@ VIDEO_MODE GetBuildRegionVideoMode()
 void SetFPSLimiter(float fps) { LimitMinimumVideoTimeElapsed = 1.0f / fps; }
 void ResetFPSLimiter() { LimitMinimumVideoTimeElapsed = DefaultLimitMinimumVideoTimeElapsed; }
 float GetMaxFPS() { return 1.0f / DefaultLimitMinimumVideoTimeElapsed; }
-float GetRealTimeElapsedFromQuantized(int elapsed) { return elapsed * 0.00027777778450399637f; }
-int GetQuantizedRealTimeElapsed(float elapsed)
+float GetRealTimeElapsedFromQuantized(int real_time_elapsed_quantized) { return real_time_elapsed_quantized * 0.00027777778450399637f; }
+int GetQuantizedRealTimeElapsed(float real_time_elapsed)
 {
-    return static_cast<int>(static_cast<long long>(elapsed * 3600.0f + 0.5f));
+    return static_cast<int>(static_cast<long long>(real_time_elapsed * 3600.0f + 0.5f));
 }
 
-void PrepareRealTimestep(float elapsed)
+void PrepareRealTimestep(float video_time_elapsed)
 {
     int loopCounter=RealLoopCounter&15;
     int quantized;
@@ -124,15 +123,15 @@ void PrepareRealTimestep(float elapsed)
     }
     else
     {
-        elapsed+=RealTimeElapsedError;
+        video_time_elapsed+=RealTimeElapsedError;
         if (!TheOnlineManager.IsOnlineRace())
         {
             float maximum = GetVideoMode() == MODE_PAL ? 0.02f * MaxTicksPerTimestep : 0.01666666753590107f * MaxTicksPerTimestep;
-            if (!(elapsed<maximum)) elapsed=maximum;
+            if (!(video_time_elapsed<maximum)) video_time_elapsed=maximum;
         }
-        quantized=GetQuantizedRealTimeElapsed(elapsed);
+        quantized=GetQuantizedRealTimeElapsed(video_time_elapsed);
         int packed=static_cast<int>(static_cast<long long>(quantized*1.1111111640930176f+0.5f));
-        RealTimeElapsedError=elapsed-packed*0.00025f;
+        RealTimeElapsedError=video_time_elapsed-packed*0.00025f;
         Joylog::Capture(quantized,16,JOYLOG_CHANNEL_TIMESTEP);
         Joylog::Capture(loopCounter,4,JOYLOG_CHANNEL_LOOP_COUNTER);
     }
@@ -153,12 +152,12 @@ void ResetWorldTime()
     WorldLoopCounter = 0;
 }
 
-void PrepareWorldTimestep(float elapsed)
+void PrepareWorldTimestep(float elapsed_time)
 {
     if (NeedToPrepareWorldTimestep)
     {
         NeedToPrepareWorldTimestep = 0;
-        WorldTimeElapsed = elapsed;
+        WorldTimeElapsed = elapsed_time;
     }
 }
 
@@ -212,17 +211,17 @@ float GetDebugRealTime()
     return frame_counter_seconds;
 }
 
-static void IntToString2(char* string, int value, int digits, bool leading_zero)
+static void IntToString2(char* string, int value, int num_digits, bool bLeadZero)
 {
-    if (digits <= 0)
+    if (num_digits <= 0)
         return;
-    char* out = string + digits - 1;
-    int remaining = digits;
+    char* out = string + num_digits - 1;
+    int remaining = num_digits;
     do
     {
         const int digit = value % 10;
         const int quotient = value / 10;
-        if (!leading_zero && digit == 0 && value < 10)
+        if (!bLeadZero && digit == 0 && value < 10)
             *out-- = ' ';
         else
             *out-- = static_cast<char>('0' + digit);
@@ -336,7 +335,7 @@ static void PrintToString(char* string, int flags, int hours, int minutes, int s
         string[0] = '+';
 }
 
-void Timer::GetHoursMinsSeconds(int* hours, int* minutes, int* seconds, int* milliseconds)
+void Timer::GetHoursMinsSeconds(int* hours, int* minutes, int* seconds, int* thousandths_seconds)
 {
     int whole_seconds = PackedTime / 4000;
     int fraction = (PackedTime - whole_seconds * 4000) * 1000;
@@ -344,7 +343,7 @@ void Timer::GetHoursMinsSeconds(int* hours, int* minutes, int* seconds, int* mil
     whole_seconds -= *hours * 3600;
     *minutes = whole_seconds / 60;
     *seconds = whole_seconds - *minutes * 60;
-    *milliseconds = fraction / 4000;
+    *thousandths_seconds = fraction / 4000;
 }
 
 void Timer::PrintToString(char* string, int flags)
@@ -370,11 +369,11 @@ void Timer::PrintToString(char* string, int flags)
     }
 }
 
-int Timer::CountDown(float seconds)
+int Timer::CountDown(float fSeconds)
 {
     if (IsSet())
     {
-        PackedTime -= static_cast<long>(static_cast<long long>(seconds * 4000.0f));
+        PackedTime -= static_cast<long>(static_cast<long long>(fSeconds * 4000.0f));
         if (PackedTime < 0)
             ResetLow();
     }
@@ -388,7 +387,7 @@ float Timer::GetSecondsRounded(float fIotaSeconds)
     float fTruncated = static_cast<float>(static_cast<int>(static_cast<long long>(fIotaUnits)));
     if (fTruncated > fIotaUnits)
         fTruncated -= 1.0f;
-    // Keep the fractional test and the final tick comparison at PC float precision.
+
     const float fFractional =
         static_cast<const volatile float&>(fIotaUnits) -
         static_cast<const volatile float&>(fTruncated);
@@ -407,9 +406,9 @@ void Timer::PrintToString(char* string, float increment, int flags)
     timer.PrintToString(string, flags);
 }
 
-void Timer::RoundTime(float increment)
+void Timer::RoundTime(float fIotaSeconds)
 {
-    SetTime(GetSecondsRounded(increment));
+    SetTime(GetSecondsRounded(fIotaSeconds));
 }
 
 void Timer::SetPackedTime(int packedTime)

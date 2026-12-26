@@ -17,11 +17,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x012087C8.
 class EMissShift : public Event
 {
 public:
-    // Original nested type record 0x012087BC.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -35,7 +34,6 @@ private:
     float fBonus;
 };
 
-// PC 0x006226F0; PS2 procedure 0x012087F8.
 #pragma optimize("w", on)
 EMissShift::EMissShift(HSIMABLE__* phSimable, float pBonus)
     : Event(16),
@@ -45,14 +43,11 @@ EMissShift::EMissShift(HSIMABLE__* phSimable, float pBonus)
 }
 #pragma optimize("", on)
 
-// PC 0x00622710; PS2 procedure 0x01208BF4.
 const char* EMissShift::GetEventName() const
 {
     return "EMissShift";
 }
 
-
-// PC 0x0062D7B0; PS2 procedure 0x01208C6C.
 void EMissShift_MakeEvent_Callback(const void* staticData)
 {
     const EMissShift::StaticData* data = static_cast<const EMissShift::StaticData*>(staticData);
@@ -62,7 +57,6 @@ void EMissShift_MakeEvent_Callback(const void* staticData)
         ::new (memory) EMissShift(data->fhSimable, data->fBonus);
 }
 
-// R26 complete event executor; native 00638F00..00638FAC.
 EMissShift::~EMissShift()
 {
     ISimable* isimable = ISimable::FindInstance(fhSimable);

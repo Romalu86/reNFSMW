@@ -1,66 +1,66 @@
 #pragma once
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/FrontEndFlags.hpp"
 #include "../../feng/FEngine.h"
 #include "../../feng/FEString.h"
 #include "../../feng/FEImage.h"
 
-// Original named cFEng contract. PC stores mFEng at +0 and the bool at +4;
-// native size8 is closed. The connected FEngine lifecycle remains pending.
 class cFEng
 {
 public:
     static void Init();
     static void Destroy();
     static cFEng* Get() { return mInstance; }
-    void QueuePackagePush(const char*, int, unsigned int, bool);
-    void QueuePackagePop(int);
-    void QueuePackageSwitch(const char*, int, unsigned int, bool);
-    void PushNoControlPackage(const char*, FE_PACKAGE_PRIORITY);
-    void PopNoControlPackage(const char*);
-    void PushErrorPackage(const char*, int, unsigned int);
+    void QueuePackagePush(const char* pPackageName, int pArg, unsigned int ControlMask, bool pSuppressSimPause);
+    void QueuePackagePop(int numPackagesToPop);
+    void QueuePackageSwitch(const char* pPackageName, int pArg, unsigned int ControlMask, bool pSuppressSimPause);
+    void PushNoControlPackage(const char* pPackageName, FE_PACKAGE_PRIORITY pPriority);
+    void PopNoControlPackage(const char* pPackageName);
+    void PushErrorPackage(const char* pPackageName, int pArg, unsigned int ControlMask);
     void PopErrorPackage();
-    void PopErrorPackage(int);
+    void PopErrorPackage(int port);
     FEPackage* FindPackageWithControl();
     FEPackage* FindPackageAtBase();
-    FEPackage* FindPackageActive(const char*);
-    FEPackage* FindPackageIdle(const char*);
-    FEPackage* FindPackage(const char*);
-    bool IsPackagePushed(const char*);
-    bool IsPackageInControl(const char*);
+    FEPackage* FindPackageActive(const char* pPackageName);
+    FEPackage* FindPackageIdle(const char* pPackageName);
+    FEPackage* FindPackage(const char* pPackageName);
+    bool IsPackagePushed(const char* pPackageName);
+    bool IsPackageInControl(const char* pPackageName);
     void PrintLoadedPackages();
-    void UnloadPackage(FEPackage* package) { mFEng->UnloadPackage(package); }
-    void QueuePackageMessage(unsigned int, const char*, FEObject*);
-    void QueueGameMessage(unsigned int, const char*, unsigned int);
+    void UnloadPackage(FEPackage* pPackagePtr) { mFEng->UnloadPackage(pPackagePtr); }
+    void QueuePackageMessage(unsigned int pMessage, const char* pPackageName, FEObject* object);
+    void QueueGameMessage(unsigned int pMessage, const char* pPackageName, unsigned int controlMask);
     void SendGameNotification(unsigned int message, const char* name, unsigned int control)
     { QueueMessage(message, name, MsgTarget_Game, control); }
     void SendPackageNotification(unsigned int message, const char* name, FEObject* object)
-    { QueueMessage(message, name, object ? object : MsgTarget_PackageAndContents, 0xFF); }
-    void QueueSoundMessage(unsigned int, const char*);
-    void QueueGameMessagePkg(unsigned int, FEPackage*);
+    { QueueMessage(message, name, object ? object : MsgTarget_PackageAndContents, FE_MSG_ALL_PLAYERS); }
+    void QueueSoundMessage(unsigned int pMessage, const char* pPackageName);
+    void QueueGameMessagePkg(unsigned int message, FEPackage* package);
     void Service();
     void ServiceFengOnly();
     void DrawForeground();
-    bool RecordPackageMarker(const char*);
+    bool RecordPackageMarker(const char* pkg_name);
     int GetNumPackageMarkers();
     const char* RecallPackageMarker();
     const char* PeekPackageMarker();
     void MakeLoadedPackagesDirty();
-    void EnablePackageControl(FEPackage*, bool);
+    void EnablePackageControl(FEPackage* pkg, bool bProcess);
     bool IsErrorState() { return mFEng ? mFEng->IsErrorScreenMode() : false; }
     FEngine* GetEngine();
 private:
     friend class WorldMap;
-    friend FEPackage* FEngLocatePackage(cFEng*, const char*);
-    friend bool FEngPackageIsPushed(cFEng*, const char*);
+    friend FEPackage* FEngLocatePackage(cFEng* engine, const char* packageName);
+    friend bool FEngPackageIsPushed(cFEng* engine, const char* packageName);
     friend class UICreateUserCountry;
-    friend void ExitOnlineMode(const char*);
+    friend void ExitOnlineMode(const char* currentPackageName);
     friend class UIOnlineEA_Messenger;
     friend class UIOLGameRoom;
-    void QueueChildPackagePops(const char*);
+    void QueueChildPackagePops(const char* name);
     cFEng();
     ~cFEng();
-    void QueueMessage(unsigned int, const char*, FEObject*, unsigned int);
+    void QueueMessage(unsigned int pMessage, const char* pPackageName, FEObject* target, unsigned int controlMask);
     void PauseAllSystems();
-    void ResumeAllSystems(bool);
+    void ResumeAllSystems(bool flushActions);
     static cFEng* mInstance;
     FEngine* mFEng;
     bool bWasPaused;
@@ -69,15 +69,15 @@ private:
 inline FEngine* cFEng::GetEngine() { return mFEng; }
 
 class FEString;
-FEString* FEngFindString(const char*, int);
-void FEngSetLanguageHash(FEString*, unsigned int);
-void FEngSetLanguageHash(const char*, unsigned int, unsigned int);
-void FESetString(FEString*, const short*);
-int FEPrintf(FEString*, const char*, ...);
-int FEPrintf(const char*, int, const char*, ...);
-int FEPrintf(const char*, FEObject*, const char*, ...);
-int FEngSNPrintf(char*, int, const char*, ...);
-void FEngSetFont(FEString*, unsigned int);
+FEString* FEngFindString(const char* pkg_name, int name_hash);
+void FEngSetLanguageHash(FEString* text, unsigned int hash);
+void FEngSetLanguageHash(const char* pkg_name, unsigned int obj_hash, unsigned int language);
+void FESetString(FEString* text, const short* wideText);
+int FEPrintf(FEString* text, const char* fmt, ...);
+int FEPrintf(const char* name, int objectHash, const char* format, ...);
+int FEPrintf(const char* name, FEObject* object, const char* format, ...);
+int FEngSNPrintf(char* buffer, int buf_size, const char* fmt, ...);
+void FEngSetFont(FEString* text, unsigned int font_hash);
 
 inline FEObject* FEngResolvePackageObject(const char* name, unsigned int hash)
 {
@@ -86,8 +86,8 @@ inline FEObject* FEngResolvePackageObject(const char* name, unsigned int hash)
         FEPackage* package = cFEng::Get()->FindPackage(name);
         if (package)
         {
-            FEObject* object = package->FindObjectByHash(hash);
-            if (object) return object;
+            FEObject* feObject = package->FindObjectByHash(hash);
+            if (feObject) return feObject;
         }
     }
     return 0;
@@ -95,16 +95,16 @@ inline FEObject* FEngResolvePackageObject(const char* name, unsigned int hash)
 
 inline FEImage* FEngResolvePackageImage(const char* package, int hash)
 {
-    FEObject* object = FEngResolvePackageObject(package, static_cast<unsigned int>(hash));
-    if (!object || object->Type != FE_Image) return 0;
-    return static_cast<FEImage*>(object);
+    FEObject* feObject = FEngResolvePackageObject(package, static_cast<unsigned int>(hash));
+    if (!feObject || feObject->Type != FE_Image) return 0;
+    return static_cast<FEImage*>(feObject);
 }
 
 inline FEString* FEngResolvePackageString(const char* name, int hash)
 {
-    FEObject* object = FEngResolvePackageObject(name, static_cast<unsigned int>(hash));
-    if (!object || object->Type != FE_String) return 0;
-    return static_cast<FEString*>(object);
+    FEObject* feObject = FEngResolvePackageObject(name, static_cast<unsigned int>(hash));
+    if (!feObject || feObject->Type != FE_String) return 0;
+    return static_cast<FEString*>(feObject);
 }
 
 inline void FEngAssignTextureHash(FEImage* image, unsigned int hash)
@@ -112,7 +112,7 @@ inline void FEngAssignTextureHash(FEImage* image, unsigned int hash)
     if (image && image->Handle != hash)
     {
         image->Handle = hash;
-        image->Flags |= 0x02400000u;
+        image->Flags |= FE_DIRTY_AND_CODE;
     }
 }
 
@@ -144,10 +144,9 @@ inline void FEngAssignStringLanguage(FEString* text, unsigned int hash)
     if (text)
     {
         text->SetLabelHash(hash);
-        text->Flags = (text->Flags & ~2u) | 0x00400000u;
+        text->Flags = (text->Flags & ~2u) | FF_DIRTY_CODE;
     }
 }
-
 
 #include "../FEPackageManager.hpp"
 #include <cstring>
@@ -172,23 +171,23 @@ inline FEObject* FEngLookupObject(const char* name, unsigned int hash)
         FEPackage* package = FEngLocatePackage(cFEng::Get(), name);
         if (package)
         {
-            FEObject* object = package->FindObjectByHash(hash);
-            if (object) return object;
+            FEObject* feObject = package->FindObjectByHash(hash);
+            if (feObject) return feObject;
         }
     }
     return 0;
 }
 inline FEString* FEngLookupString(const char* name, int hash)
 {
-    FEObject* object = FEngLookupObject(name, static_cast<unsigned int>(hash));
-    if (!object || object->Type != FE_String) return 0;
-    return static_cast<FEString*>(object);
+    FEObject* feObject = FEngLookupObject(name, static_cast<unsigned int>(hash));
+    if (!feObject || feObject->Type != FE_String) return 0;
+    return static_cast<FEString*>(feObject);
 }
 inline FEImage* FEngLookupImage(const char* name, int hash)
 {
-    FEObject* object = FEngLookupObject(name, static_cast<unsigned int>(hash));
-    if (!object || object->Type != FE_Image) return 0;
-    return static_cast<FEImage*>(object);
+    FEObject* feObject = FEngLookupObject(name, static_cast<unsigned int>(hash));
+    if (!feObject || feObject->Type != FE_Image) return 0;
+    return static_cast<FEImage*>(feObject);
 }
 inline bool FEngPackageIsPushed(cFEng* frontend, const char* name)
 {
@@ -221,13 +220,11 @@ inline void FEngEnqueuePackageMessage(cFEng* frontend, unsigned int message,
                                      const char* name, FEObject* object)
 {
     FEngEnqueueMessage(frontend, message, name,
-                      object ? object : MsgTarget_PackageAndContents, 0xFF);
+                      object ? object : MsgTarget_PackageAndContents, FE_MSG_ALL_PLAYERS);
 }
 
-// PC 00516A30 | PS2 DrawForeground__5cFEng
 inline void cFEng::DrawForeground()
 { mFEng->Render(); }
 
-// PC 00516C70 | PS2 QueueGameMessagePkg__5cFEngUiP9FEPackage
 inline void cFEng::QueueGameMessagePkg(unsigned int message, FEPackage* package)
 { mFEng->QueueMessage(message, 0, package, MsgTarget_Game, 0); }

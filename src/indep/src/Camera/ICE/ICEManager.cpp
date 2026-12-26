@@ -1,18 +1,18 @@
+#include "../../Identifiers/Resources.hpp"
 #include "../../../bware/inc/bware.hpp"
 #include "../../../bware/inc/bMath.hpp"
-namespace ICE { void FireEventTag(int); }
+namespace ICE { void FireEventTag(int key); }
 #include "ICEManager.hpp"
 #include "ICEReplay.hpp"
-// Original file-local dependency, own source name GetGroundElevation__FPCQ23ICE7Vector3.
-float GetGroundElevation(const ICE::Vector3*);
+float GetGroundElevation(const ICE::Vector3* position);
 #include "../../misc/Timer.hpp"
 #include "../../animation/AnimDirectory.hpp"
 
-// Original global instance, native008EE320; its existing constructor is retained.
+
 ICEManager TheICEManager;
 
-// PC0047F310..0047F48C. All four arrays carry real ICEGroup lifetimes and the
-// native counts256/10/50/50; the shake group is allocated last.
+
+
 void ICEManager::Init()
 {
     pNisCameras = new ICEGroup[256];
@@ -109,7 +109,7 @@ float ICEManager::GetIntervalSize(ICEData* data,ICETrack* track)
 }
 
 
-float ICEManager::GetIntervalSize(int)
+float ICEManager::GetIntervalSize(int i)
 {
     return 0.0f;
 }
@@ -148,7 +148,7 @@ void ICEManager::Update()
 }
 
 
-void ICEManager::Render(eView*)
+void ICEManager::Render(eView* p_view)
 {
 
 }
@@ -253,10 +253,10 @@ __declspec(noinline) float ICEManager::GetAnimElevationFixup(ICE::Vector3* posit
 #include "../../misc/GameFlow.hpp"
 namespace ICE {
     unsigned int GetSceneCount();
-    unsigned int GetSceneHash(unsigned int);
-    void GetNameOfSceneHash(unsigned int,char*);
+    unsigned int GetSceneHash(unsigned int slot);
+    void GetNameOfSceneHash(unsigned int hash,char* name);
 }
-// Original FDR4 file-static array GenericCategoryNames, two PC entries.
+
 #pragma data_seg(push, ".data$ICG")
 static const char* GenericCategoryNames[2]={"Cinematics","Debug"};
 #pragma data_seg(pop)
@@ -283,10 +283,10 @@ void ICEManager::LoadCameraSet(bChunk* set_chunk)
     const unsigned int id=set_chunk->ID;
     ICEContext context=eDCE_NOCONTEXT;
     switch (id) {
-    case 0x8003B200u: context=eDCE_NIS; break;
-    case 0x8003B201u: context=eDCE_FMV; break;
-    case 0x8003B202u: context=eDCE_REPLAY; break;
-    case 0x8003B203u: context=eDCE_GENERIC; break;
+    case WORLD_CHUNK_CINEMATIC_CAMERA_SET: context=eDCE_NIS; break;
+    case WORLD_CHUNK_MOVIE_CAMERA_SET: context=eDCE_FMV; break;
+    case WORLD_CHUNK_REPLAY_CAMERA_SET: context=eDCE_REPLAY; break;
+    case WORLD_CHUNK_GENERIC_CAMERA_SET: context=eDCE_GENERIC; break;
     }
     bChunk* chunk=reinterpret_cast<bChunk*>(set_chunk+1);
     while (reinterpret_cast<char*>(chunk)!=reinterpret_cast<char*>(set_chunk+1)+set_chunk->Size) {
@@ -322,10 +322,10 @@ void ICEManager::UnloadCameraSet(bChunk* set_chunk)
     const unsigned int id=set_chunk->ID;
     ICEContext context=eDCE_NOCONTEXT;
     switch (id) {
-    case 0x8003B200u: context=eDCE_NIS; break;
-    case 0x8003B201u: context=eDCE_FMV; break;
-    case 0x8003B202u: context=eDCE_REPLAY; break;
-    case 0x8003B203u: context=eDCE_GENERIC; break;
+    case WORLD_CHUNK_CINEMATIC_CAMERA_SET: context=eDCE_NIS; break;
+    case WORLD_CHUNK_MOVIE_CAMERA_SET: context=eDCE_FMV; break;
+    case WORLD_CHUNK_REPLAY_CAMERA_SET: context=eDCE_REPLAY; break;
+    case WORLD_CHUNK_GENERIC_CAMERA_SET: context=eDCE_GENERIC; break;
     }
     bChunk* chunk=reinterpret_cast<bChunk*>(set_chunk+1);
     while (reinterpret_cast<char*>(chunk)!=reinterpret_cast<char*>(set_chunk+1)+set_chunk->Size) {
@@ -345,29 +345,29 @@ void ICEManager::UnloadCameraSet(bChunk* set_chunk)
     for (int i=0;i<num_groups;++i) groups[i].FlushAllocatedTracks();
 }
 
-void ICEManager::UnloadCameraShakes(bChunk*)
+void ICEManager::UnloadCameraShakes(bChunk* set_chunk)
 {
     ICEShakeGroup* group=pShakeGroup;
     group->FlushTracks();
     group->FlushAllocatedTracks();
 }
 
-int LoaderICECameras(bChunk* chunk)
+int LoaderICECameras(bChunk* pChunk)
 {
-    if (chunk->ID!=0x0003B211u) {
-        if (chunk->ID>0x8003B1FFu && chunk->ID<=0x8003B203u) { TheICEManager.LoadCameraSet(chunk); return 1; }
+    if (pChunk->ID!=WORLD_CHUNK_CAMERA_SHAKES) {
+        if (pChunk->ID>WORLD_CHUNK_CAMERA_SET_LOWER_BOUND && pChunk->ID<=WORLD_CHUNK_GENERIC_CAMERA_SET) { TheICEManager.LoadCameraSet(pChunk); return 1; }
         return 0;
     }
-    TheICEManager.LoadCameraShakes(chunk);
+    TheICEManager.LoadCameraShakes(pChunk);
     return 1;
 }
-int UnloaderICECameras(bChunk* chunk)
+int UnloaderICECameras(bChunk* pChunk)
 {
-    if (chunk->ID!=0x0003B211u) {
-        if (chunk->ID>0x8003B1FFu && chunk->ID<=0x8003B203u) { TheICEManager.UnloadCameraSet(chunk); return 1; }
+    if (pChunk->ID!=WORLD_CHUNK_CAMERA_SHAKES) {
+        if (pChunk->ID>WORLD_CHUNK_CAMERA_SET_LOWER_BOUND && pChunk->ID<=WORLD_CHUNK_GENERIC_CAMERA_SET) { TheICEManager.UnloadCameraSet(pChunk); return 1; }
         return 0;
     }
-    TheICEManager.UnloadCameraShakes(chunk);
+    TheICEManager.UnloadCameraShakes(pChunk);
     return 1;
 }
 
@@ -621,12 +621,12 @@ bool ICEManager::ChooseCameraPlaybackTrack()
 }
 
 void ICEManager::GetSlope(ICE::Vector3* eye,ICE::Vector3* look,float* dutch,float* lens,
-    ICEData* data,int direction,ICETrack* track)
+    ICEData* p_camera,int direction,ICETrack* p_track)
 {
     __declspec(align(16)) ICE::Vector3 eyeResult,lookResult;
     float dutchResult=0.0f,lensResult=0.0f;
-    if(data->nType) {
-        ICEData* neighbour=GetNeighbour(data,direction,track);
+    if(p_camera->nType) {
+        ICEData* neighbour=GetNeighbour(p_camera,direction,p_track);
         struct Delta { ICE::Vector3 eye,look;float dutch,lens; };
         struct KeyDifference { static Delta get(ICEData* camera) {
             Delta result;
@@ -639,16 +639,16 @@ void ICEManager::GetSlope(ICE::Vector3* eye,ICE::Vector3* look,float* dutch,floa
             result.lens=camera->fLens[1]-camera->fLens[0];
             return result;
         } };
-        if(neighbour && neighbour->nType && ICE::KeysShared(data,direction,neighbour,direction^1)) {
+        if(neighbour && neighbour->nType && ICE::KeysShared(p_camera,direction,neighbour,direction^1)) {
             const Delta adjacent=KeyDifference::get(neighbour);
-            const Delta current=KeyDifference::get(data);
-            const float currentInterval=GetIntervalSize(data,track);
-            const float neighbourInterval=GetIntervalSize(neighbour,track);
+            const Delta current=KeyDifference::get(p_camera);
+            const float currentInterval=GetIntervalSize(p_camera,p_track);
+            const float neighbourInterval=GetIntervalSize(neighbour,p_track);
             float neighbourWeight=static_cast<float>(currentInterval)/(neighbourInterval+currentInterval);
             const float currentWeight=1.0f-neighbourWeight;
             if(neighbourInterval>1.0e-06) neighbourWeight=neighbourWeight/neighbourInterval*currentInterval;
-            const float a=static_cast<float>(data->fTangentLength[direction]*neighbourWeight);
-            const float b=static_cast<float>(data->fTangentLength[direction]*currentWeight);
+            const float a=static_cast<float>(p_camera->fTangentLength[direction]*neighbourWeight);
+            const float b=static_cast<float>(p_camera->fTangentLength[direction]*currentWeight);
             eyeResult.x=adjacent.eye.x*a;eyeResult.y=adjacent.eye.y*a;eyeResult.z=adjacent.eye.z*a;
             PcScaleAddVector3(reinterpret_cast<bVector3*>(&eyeResult),
                 reinterpret_cast<const bVector3*>(&eyeResult),
@@ -662,23 +662,23 @@ void ICEManager::GetSlope(ICE::Vector3* eye,ICE::Vector3* look,float* dutch,floa
         }
         else {
             __declspec(align(16)) ICE::Vector3 firstEye,secondEye,firstLook,secondLook;
-            data->GetEye(0,&firstEye);
-            data->GetEye(1,&secondEye);
-            data->GetLook(0,&firstLook);
-            data->GetLook(1,&secondLook);
+            p_camera->GetEye(0,&firstEye);
+            p_camera->GetEye(1,&secondEye);
+            p_camera->GetLook(0,&firstLook);
+            p_camera->GetLook(1,&secondLook);
             eyeResult.z=secondEye.z-firstEye.z;
             lookResult.x=secondLook.x-firstLook.x;
             lookResult.y=secondLook.y-firstLook.y;
             lookResult.z=secondLook.z-firstLook.z;
-            const float tangent=data->fTangentLength[direction];
+            const float tangent=p_camera->fTangentLength[direction];
             eyeResult.x=(secondEye.x-firstEye.x)*tangent;
             eyeResult.y=(secondEye.y-firstEye.y)*tangent;
             eyeResult.z*=tangent;
             lookResult.x*=tangent;
             lookResult.y*=tangent;
             lookResult.z*=tangent;
-            dutchResult=(data->fDutch[1]-data->fDutch[0])*tangent;
-            lensResult=(data->fLens[1]-data->fLens[0])*tangent;
+            dutchResult=(p_camera->fDutch[1]-p_camera->fDutch[0])*tangent;
+            lensResult=(p_camera->fLens[1]-p_camera->fLens[0])*tangent;
         }
     }
     *eye=eyeResult;*look=lookResult;*dutch=dutchResult;*lens=lensResult;
@@ -739,7 +739,7 @@ static void TransformSceneCameraPoint(bVector3& point, unsigned char space,
     }
 }
 
-int ICEManager::ChooseGoodSceneCameraTrackIndex(unsigned int sceneHash, const ICE::Matrix4* scene)
+int ICEManager::ChooseGoodSceneCameraTrackIndex(unsigned int scene_hash, const ICE::Matrix4* scene_origin)
 {
     __declspec(align(16)) bMatrix4 player;
     GetPlayerCameraTransform(player);
@@ -747,7 +747,7 @@ int ICEManager::ChooseGoodSceneCameraTrackIndex(unsigned int sceneHash, const IC
     for (int groupIndex = 0; groupIndex < nNisCameras; ++groupIndex)
     {
         ICEGroup& group = pNisCameras[groupIndex];
-        if (group.GetHandle() != sceneHash) continue;
+        if (group.GetHandle() != scene_hash) continue;
         const int tracks = group.GetNumTracks();
         if (tracks < 2) return 0;
         float best = -1.0f;
@@ -761,10 +761,10 @@ int ICEManager::ChooseGoodSceneCameraTrackIndex(unsigned int sceneHash, const IC
             ICE::Vector3 eye, look;
             key.GetEye(end,&eye);
             bVector3 cameraEye(eye.x, eye.y, eye.z, 0.0f);
-            TransformSceneCameraPoint(cameraEye,key.nSpaceEye,player,scene);
+            TransformSceneCameraPoint(cameraEye,key.nSpaceEye,player,scene_origin);
             key.GetLook(end,&look);
             bVector3 cameraLook(look.x, look.y, look.z, 0.0f);
-            TransformSceneCameraPoint(cameraLook,key.nSpaceLook,player,scene);
+            TransformSceneCameraPoint(cameraLook,key.nSpaceLook,player,scene_origin);
             bVector3 direction(cameraEye.x-cameraLook.x, cameraEye.y-cameraLook.y, 0.0f, 0.0f);
             PcNormalizeVector3(&direction,&direction);
             const float score = direction.y * player.v0.y + direction.x * player.v0.x

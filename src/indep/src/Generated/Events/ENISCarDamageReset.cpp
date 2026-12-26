@@ -18,11 +18,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x0120A958.
 class ENISCarDamageReset : public Event
 {
 public:
-    // Original nested type record 0x0120A94C.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -33,41 +32,35 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 0x00622A70; PS2 procedure 0x0120ADF0.
 #pragma optimize("w", on)
 ENISCarDamageReset::~ENISCarDamageReset()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x00622A80; PS2 procedure 0x0120AE68.
 const char* ENISCarDamageReset::GetEventName() const
 {
     return "ENISCarDamageReset";
 }
 
-// PC 0x00622A90; PS2 procedure 0x0120AFF4.
-void ENISCarDamageReset_ResolveEvent_Callback(void* data , const UGroup* context )
+void ENISCarDamageReset_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00639410; PS2 procedure 0x0120AEE0.
 void ENISCarDamageReset_MakeEvent_Callback(const void* staticData )
 {
     new (static_cast<int>(sizeof(ENISCarDamageReset))) ENISCarDamageReset(gEventDynamicData.fhSimable);
 }
 
-// PC 0x00639460; PS2 procedure 0x0120AF58.
-int ENISCarDamageReset_MakeEvent_LuaBinding(lua_State* L)
+int ENISCarDamageReset_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 0)
+    if (lua_gettop(luaState) == 0)
     {
         new (static_cast<int>(sizeof(ENISCarDamageReset))) ENISCarDamageReset(gEventDynamicData.fhSimable);
     }
     return 0;
 }
 
-// Complete original PC operation 0x639350; typed C++ control/data/lifetime.
 ENISCarDamageReset::ENISCarDamageReset(unsigned int phSimable)
     : Event(16), fhSimable(phSimable)
 {

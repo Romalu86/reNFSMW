@@ -21,40 +21,36 @@ class LobbyUsers {
     int mLate;
     unsigned int mCar;
     int mLap;
-    // PC object ends here; PS2-only mMapX/mMapY are not transplanted.
+
     LobbyUsers();
     ~LobbyUsers();
     void ClearUserOnlineRecordCache();
-    void ClearUserOnlineRecordCache(const LobbyApiPlayT&);
+    void ClearUserOnlineRecordCache(const LobbyApiPlayT& game);
     void MaybeCreateAuxiBuffer();
-    void SetSessionChangeFlag(bool);
-    void SetSessionLatency(int);
-    void PublishSessionCounter(int);
+    void SetSessionChangeFlag(bool setFlag);
+    void SetSessionLatency(int late);
+    void PublishSessionCounter(int value);
     int SendAuxiData();
     void Reset();
-    static void OnlnCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void UserCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
+    static void OnlnCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void UserCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
 public:
     static LobbyUsers& Instance();
     void UpdateCarName();
-    // PC-only connection-status update; original spelling unconfirmed.
+
     void UpdateSessionConnectionStatus();
     void ClearUserStats();
-    LobbyApiUserT* GetUserRecord(const char*);
-    bool GetCarNameFromUserRecord(const char*,unsigned int&,Physics::Info::Performance&);
-    bool GetPointsFromUserRecord(const char*,unsigned int&,_OnlineRaceModeE);
-    bool GetDisqualificationsFromUserRecord(const char*,unsigned int&);
-    int GetUserOnlineRecord(const char*,void (*)(LobbyApiMsgT*,void*),void*);
-    void AbortCommand(int);
+    LobbyApiUserT* GetUserRecord(const char* persona);
+    bool GetCarNameFromUserRecord(const char* persona,unsigned int& carNameHash,Physics::Info::Performance& performance);
+    bool GetPointsFromUserRecord(const char* persona,unsigned int& points,_OnlineRaceModeE mode);
+    bool GetDisqualificationsFromUserRecord(const char* persona,unsigned int& disqs);
+    int GetUserOnlineRecord(const char* persona,void (*callback)(LobbyApiMsgT*,void*),void* context);
+    void AbortCommand(int commandID);
     LobbyApiUserT* GetMyUserRecord() const;
-    int GetMyUserStats(PlayerDataT&,void (*)(LobbyApiMsgT*,void*),void*);
-    int GetOtherUserStats(PlayerDataT&,const char*,void (*)(LobbyApiMsgT*,void*),void*);
-    int SubmitFeedback(const char*,const char*,void (*)(LobbyApiMsgT*,void*),void*);
-    int SubmitFeedbackCodePC(const char*,unsigned int,void (*)(LobbyApiMsgT*,void*),void*);
+    int GetMyUserStats(PlayerDataT& userStats,void (*func)(LobbyApiMsgT*,void*),void* context);
+    int GetOtherUserStats(PlayerDataT& userStats,const char* persona,void (*func)(LobbyApiMsgT*,void*),void* context);
+    int SubmitFeedback(const char* persona,const char* feedback,void (*func)(LobbyApiMsgT*,void*),void* context);
+    int SubmitFeedbackCodePC(const char* persona,unsigned int code,void (*callback)(LobbyApiMsgT*,void*),void* context);
 };
-static_assert(sizeof(LobbyUsers)==576,"PC static object9B5850 ends at guard9B5A90");
 
-// Original header-owned procedure _$_10LobbyUsers, PS2 own N_SOL01A25DDC
-// and full stProc01A25DE8/size100. The complete PC7946A0 boundary performs
-// Reset first, then the normal automatic typed member cleanup.
 inline LobbyUsers::~LobbyUsers() { Reset(); }

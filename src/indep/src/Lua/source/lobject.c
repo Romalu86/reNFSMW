@@ -1,9 +1,3 @@
-/*
-** $Id: lobject.c,v 1.97 2003/04/03 13:35:34 roberto Exp $
-** Some generic functions over Lua objects
-** See Copyright Notice in lua.h
-*/
-
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -20,29 +14,20 @@
 #include "lstring.h"
 #include "lvm.h"
 
-
-/* function to convert a string to a lua_Number */
 #ifndef lua_str2number
 #define lua_str2number(s,p)     strtod((s), (p))
 #endif
 
-
 __declspec(selectany) const TObject luaO_nilobject = {LUA_TNIL, {NULL}};
 
-
-/*
-** converts an integer to a "floating point byte", represented as
-** (mmmmmxxx), where the real value is (xxx) * 2^(mmmmm)
-*/
 int luaO_int2fb (unsigned int x) {
-  int m = 0;  /* mantissa */
+  int m = 0;
   while (x >= (1<<3)) {
     x = (x+1) >> 1;
     m++;
   }
   return (m << 3) | cast(int, x);
 }
-
 
 __declspec(selectany) __declspec(align(4)) const lu_byte log_8[255] = {
     0,
@@ -67,10 +52,9 @@ int luaO_log2 (unsigned int x) {
   else {
     if (x >= 0x00000100) return log_8[((x>>8) & 0xff) - 1]+8;
     else if (x) return log_8[(x & 0xff) - 1];
-    return -1;  /* special `log' for 0 */
+    return -1;
   }
 }
-
 
 int luaO_rawequalObj (const TObject *t1, const TObject *t2) {
   if (ttype(t1) != ttype(t2)) return 0;
@@ -80,35 +64,30 @@ int luaO_rawequalObj (const TObject *t1, const TObject *t2) {
     case LUA_TNUMBER:
       return nvalue(t1) == nvalue(t2);
     case LUA_TBOOLEAN:
-      return bvalue(t1) == bvalue(t2);  /* boolean true must be 1 !! */
+      return bvalue(t1) == bvalue(t2);
     case LUA_TLIGHTUSERDATA:
       return pvalue(t1) == pvalue(t2);
     default:
-      lua_assert(iscollectable(t1));
+      ;
       return gcvalue(t1) == gcvalue(t2);
   }
 }
 
-
 int luaO_str2d (const char *s, lua_Number *result) {
   char *endptr;
   lua_Number res = (lua_Number)lua_str2number(s, &endptr);
-  if (endptr == s) return 0;  /* no conversion */
+  if (endptr == s) return 0;
   while (isspace((unsigned char)(*endptr))) endptr++;
-  if (*endptr != '\0') return 0;  /* invalid trailing characters? */
+  if (*endptr != '\0') return 0;
   *result = res;
   return 1;
 }
-
-
 
 static void pushstr (lua_State *L, const char *str) {
   setsvalue2s(L->top, luaS_new(L, str));
   incr_top(L);
 }
 
-
-/* this function handles only `%d', `%c', %f, and `%s' formats */
 const char *luaO_pushvfstring (lua_State *L, const char *fmt, va_list argp) {
   int n = 1;
   pushstr(L, "");
@@ -139,7 +118,7 @@ const char *luaO_pushvfstring (lua_State *L, const char *fmt, va_list argp) {
       case '%':
         pushstr(L, "%");
         break;
-      default: lua_assert(0);
+      default: ;
     }
     n += 2;
     fmt = e+2;
@@ -150,7 +129,6 @@ const char *luaO_pushvfstring (lua_State *L, const char *fmt, va_list argp) {
   return svalue(L->top - 1);
 }
 
-
 const char *luaO_pushfstring (lua_State *L, const char *fmt, ...) {
   const char *msg;
   va_list argp;
@@ -160,38 +138,37 @@ const char *luaO_pushfstring (lua_State *L, const char *fmt, ...) {
   return msg;
 }
 
-
 void luaO_chunkid (char *out, const char *source, int bufflen) {
   if (*source == '=') {
     int i;
-    source++;  /* remove first char */
+    source++;
     for (i = 0; i < bufflen - 1 && source[i]; ++i)
       out[i] = source[i];
     memset(out + i, 0, bufflen - i);
   }
-  else {  /* out = "source", or "...source" */
+  else {
     if (*source == '@') {
       int l;
-      source++;  /* skip the `@' */
+      source++;
       bufflen -= sizeof(" `...' ");
       l = strlen(source);
       if (l>bufflen) {
-        source += (l-bufflen);  /* get last part of file name */
+        source += (l-bufflen);
         memcpy(out, "...", 3);
         out += 3;
         l = bufflen;
       }
       memcpy(out, source, l + 1);
     }
-    else {  /* out = [string "string"] */
-      int len = strcspn(source, "\n");  /* stop at first newline */
+    else {
+      int len = strcspn(source, "\n");
       bufflen -= sizeof(" [string \"...\"] ");
       if (len > bufflen) len = bufflen;
       memcpy(out, "[string \"", sizeof("[string \"") - 1);
       out += sizeof("[string \"") - 1;
       memcpy(out, source, len);
       out += len;
-      if (source[len] != '\0') {  /* must truncate? */
+      if (source[len] != '\0') {
         memcpy(out, "...", 3);
         out += 3;
       }

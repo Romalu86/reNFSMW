@@ -1,3 +1,4 @@
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
 #include "eViewPlat.hpp"
 #include <d3d9.h>
 #include "../../../indep/src/camera/Camera.hpp"
@@ -5,42 +6,36 @@
 #include "../../../indep/src/world/Rain.hpp"
 #include "../../../indep/src/world/FacePixelate.hpp"
 
-// PC counterpart source placement is provisional. Original names are kept
-// where independently proved; the extra PC camera/table names are journaled.
 #pragma bss_seg(push, ".bss$831")
-eViewPlatInfo ViewPlatInfoTable[24];       //00984130,24*0x1A0
+eViewPlatInfo ViewPlatInfoTable[24];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$838")
-Camera FlailerCamera;                     //009877F0, CRT00888BE0
+Camera FlailerCamera;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$832")
-Camera Player1Camera;                     //00986870, CRT00888BF0
+Camera Player1Camera;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$833")
-Camera Player2Camera;                     //00986B30, CRT00888C00
+Camera Player2Camera;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$830")
-Camera Player1RVMCamera;                   //00983E70, CRT00888C10
+Camera Player1RVMCamera;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$842")
-Camera SpecularCamera;                     //009880E0, CRT00888C20
+Camera SpecularCamera;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$835")
-Camera ShadowMapCameras[3];                //00986F70, CRT00888C30
+Camera ShadowMapCameras[3];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$801")
-eRenderTarget RenderTargets[11];          //0093DAB8, native28-byte records
+eRenderTarget RenderTargets[11];
 #pragma bss_seg(pop)
 
-// PC006BE9E0..006BE9F0; original protected static method.
 eViewPlatInfo* eViewPlatInterface::GimmeMyViewPlatInfo(int view_id)
 {
     return &ViewPlatInfoTable[view_id];
 }
 
-// PC006C06A0..006C089E. Existing ScreenEffectDB/Rain/FacePixelation and
-// Camera constructors are reused; all unconditional post-allocation accesses
-// and the native ordering of the shared precipitation assignments remain.
 void epInitViews()
 {
     eViews[0].pCamera = &FlailerCamera;
@@ -76,8 +71,6 @@ void epInitViews()
     eViews[15].Precipitation = eViews[1].Precipitation;
 }
 
-// PC006CEFA0..006CF09E. These are the actual PC indices; the PS2 enum
-// has two extra views and its environment-map indices cannot be transplanted.
 void eInitEnvMap()
 {
     Rain* precipitation = eViews[1].Precipitation;
@@ -116,12 +109,10 @@ void eInitEnvMap()
 #include "../../../dependencies/DirectX9/D3DX26Math.hpp"
 #include <cmath>
 
-float projectionDepthBias = -2.604166638775496e-06f; //008F9210
-bMatrix4 environmentLightingMatrix;                 //00987FC0
-extern float CalculateH(unsigned short,eView*);
+float projectionDepthBias = -2.604166638775496e-06f;
+bMatrix4 environmentLightingMatrix;
+extern float CalculateH(unsigned short alpha,eView* view);
 
-// PC006CF0A0..006CF22C. Keep the negative-up cross products and all three
-// normalizations, followed by the original D3DX translation multiplication.
 void BuildGraphicsLookAtMatrix(bMatrix4* output,const bVector3* eye,
                                const bVector3* target,const bVector3* up)
 {
@@ -153,9 +144,6 @@ void BuildGraphicsLookAtMatrix(bMatrix4* output,const bVector3* eye,
         reinterpret_cast<const D3DXMATRIX*>(output));
 }
 
-// PC006CF400..006CF897, including all six actual jump-table branches.
-// A camera-less view resets just the first two matrices. For view1 with a
-// zero far override, the original leaves its far local uninitialized.
 void eViewPlatInfo::CalculateViewMatricies(eView* view,float nearOverride,
                                          float farOverride,float unused,bool buildPlanes)
 {
@@ -269,9 +257,6 @@ extern bTList<FrontEndRenderingCar> FrontEndRenderingCarList;
 int IsAnyFrontEndCars();
 extern int ScreenWidth,ScreenHeight;
 
-// PC006BE940..006BE9DC. Own original PS2 eViewPlat.cpp scope00CE89E8.
-// Native homogeneous division rounds X/Y before their viewport conversion;
-// Z remains extended until its final output store.
 void eViewPlatInterface::GetScreenPosition(bVector3* output,const bVector3* worldPosition)
 {
     D3DXVECTOR4 point={worldPosition->x,worldPosition->y,worldPosition->z,1.0f};
@@ -287,16 +272,13 @@ void eViewPlatInterface::GetScreenPosition(bVector3* output,const bVector3* worl
     output->z=static_cast<float>(depth);
 }
 
-// Original three globals, raw FDR11 C8C8F4/C8C900/C8C90C.
 #pragma bss_seg(push, ".bss$811")
-EVIEWMODE CurrentViewMode;   //00982B3C
+EVIEWMODE CurrentViewMode;
 #pragma bss_seg(pop)
-EVIEWMODE RenderingViewMode; //00982B40
-EVIEWMODE TweakerViewMode;   //00982B44
-CameraMover* primaryRenderCameraMover; //0093DA4C, provisional PC spelling.
+EVIEWMODE RenderingViewMode;
+EVIEWMODE TweakerViewMode;
+CameraMover* primaryRenderCameraMover;
 
-// PC006CFAD0..006CFCDE. RenderingViewMode is sampled before changing the
-// requested mode, preserving the original one-frame ordering.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void UpdateActiveRenderViews()
@@ -376,11 +358,8 @@ void UpdateActiveRenderViews()
 
 #include "../../../indep/src/world/World.hpp"
 #include "../../../indep/src/world/RaceParameters.hpp"
-float specularViewFarPlane=100.0f; //008F9348
+float specularViewFarPlane=100.0f;
 
-// PC006D0B00..006D0E92. Native release legacy Car getters are literal NULL
-// reads in the gameplay branch. Unmatched frontend/non-game views leave the
-// two local vectors unwritten; neither behavior is replaced by an assumption.
 void UpdateSpecularViewCamera(eView* view,int playerIndex)
 {
     Camera* camera=view->pCamera;
@@ -443,5 +422,5 @@ void UpdateSpecularViewCamera(eView* view,int playerIndex)
     camera->SetFocalDistance(0.0f);
     camera->SetNearZ(1.0f);
     camera->SetFarZ(specularViewFarPlane);
-    camera->SetFieldOfView(0x65DB);
+    camera->SetFieldOfView(SPECULAR_VIEW_FIELD_OF_VIEW);
 }

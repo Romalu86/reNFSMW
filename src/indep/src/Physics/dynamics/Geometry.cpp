@@ -3,8 +3,6 @@
 #include <cmath>
 namespace Dynamics { namespace Collision {
 
-// Native00487500..004875A1. The original helper name and source binding
-// are unconfirmed; its x87 result remains extended until the caller spills it.
 static long double CalculateSphereExitDistance(const UMath::Vector3& center,float radius,
     const UMath::Vector3& point,const UMath::Vector3& direction)
 {
@@ -24,10 +22,10 @@ static long double CalculateSphereExitDistance(const UMath::Vector3& center,floa
 Geometry::Geometry() : mShape(UNKNOWN) {}
 Geometry::Geometry(const UMath::Matrix4& orient,const UMath::Vector3& position,const UMath::Vector3& dimension,Shape shape,const UMath::Vector3& delta)
 { Set(orient,position,dimension,shape,delta); }
-void Geometry::Move(const UMath::Vector3& delta)
+void Geometry::Move(const UMath::Vector3& deltaP)
 {
-    mPosition.x+=delta.x;mPosition.y+=delta.y;mPosition.z+=delta.z;
-    mDelta.x+=delta.x;mDelta.y+=delta.y;mDelta.z+=delta.z;
+    mPosition.x+=deltaP.x;mPosition.y+=deltaP.y;mPosition.z+=deltaP.z;
+    mDelta.x+=deltaP.x;mDelta.y+=deltaP.y;mDelta.z+=deltaP.z;
 }
 void Geometry::Set(const UMath::Matrix4& orient,const UMath::Vector3& position,const UMath::Vector3& dimension,Shape shape,const UMath::Vector3& delta)
 {
@@ -57,10 +55,9 @@ void Geometry::Set(const UMath::Matrix4& orient,const UMath::Vector3& position,c
     else mShape=UNKNOWN;
     mCollision_normal.w=0.0f;mCollision_point.w=0.0f;mPenetratesOther=0;mOverlap=-100000.0f;
 }
-bool Geometry::BoxVsSphere(const Geometry* a,const Geometry* b,Geometry* result)
-{ return SphereVsBox(b,a,result); }
+bool Geometry::BoxVsSphere(const Geometry* boxA,const Geometry* sphereB,Geometry* result)
+{ return SphereVsBox(sphereB,boxA,result); }
 
-// Native004879B0..00488244, including the moving face/edge refinement.
 bool Geometry::BoxVsBox(const Geometry* GeometryA,const Geometry* GeometryB,Geometry* result)
 {
     const Geometry* penetrated=0;
@@ -247,8 +244,7 @@ bool Geometry::BoxVsBox(const Geometry* GeometryA,const Geometry* GeometryB,Geom
             if (fi==2)
             {
                 result->mOverlap=static_cast<float>(overlap);
-                // Native copies all four words, although the plane helper
-                // writes only xyz of this temporary.
+
                 cpoint=edge_intersection;
                 return true;
             }
@@ -257,8 +253,6 @@ bool Geometry::BoxVsBox(const Geometry* GeometryA,const Geometry* GeometryB,Geom
     return passed==2;
 }
 
-// Native0048B5D0..0048BF4C. Both swept edge and zero-volume face paths
-// retain their original comparisons and distinct collision-point choices.
 bool Geometry::SphereVsBox(const Geometry* sphereA,const Geometry* boxB,Geometry* result)
 {
     const float radius=sphereA->mDimension[0];
@@ -482,8 +476,6 @@ bool Geometry::SphereVsBox(const Geometry* sphereA,const Geometry* boxB,Geometry
     return true;
 }
 
-// Native0048BF50..0048C0D8. The repeated x stores in the coincident-center
-// branch are present in the supplied executable and intentionally preserved.
 bool Geometry::SphereVsSphere(const Geometry* a,const Geometry* b,Geometry* result)
 {
     const UMath::Vector3 rPos={a->mPosition.x-b->mPosition.x,
@@ -527,7 +519,7 @@ bool Geometry::SphereVsSphere(const Geometry* a,const Geometry* b,Geometry* resu
 }
 bool Geometry::FindIntersection(const Geometry* a,const Geometry* b,Geometry* result)
 {
-    // Original local name algos: raw FDR7/00A164C8, PC table00895408.
+
     static bool (*algos[MAXSHAPES][MAXSHAPES])(const Geometry*,const Geometry*,Geometry*)=
     { {0,0,0},{0,BoxVsBox,BoxVsSphere},{0,SphereVsBox,SphereVsSphere} };
     result->mCollision_normal.w=0.0f;result->mCollision_point.w=0.0f;

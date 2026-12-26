@@ -1,24 +1,24 @@
+#include "../Identifiers/Network.hpp"
 #include "WebOffer.hpp"
 #include "../../bware/inc/bware.hpp"
 extern "C" {
-    WebOfferT* WebOfferCreate(unsigned int);
-    int WebOfferDestroy(WebOfferT*);
-    void WebOfferSetup(WebOfferT*,const WebOfferSetupT*);
-    void WebOfferExecute(WebOfferT*,const char*);
-    WebOfferCommandT* WebOfferCommand(WebOfferT*);
-    void WebOfferGetAlert(WebOfferT*,WebOfferAlertT*);
-    void WebOfferGetPromo(WebOfferT*,WebOfferPromoT*);
-    void WebOfferGetCredit(WebOfferT*,WebOfferCreditT*);
-    void WebOfferGetBusy(WebOfferT*,WebOfferBusyT*);
-    const char* WebOfferGetNews(WebOfferT*,WebOfferNewsT*);
-    void WebOfferHttp(WebOfferT*);
-    void WebOfferAction(WebOfferT*,int);
-    void WebOfferSetPromo(WebOfferT*,const WebOfferPromoT*);
-    void WebOfferSetCredit(WebOfferT*,const WebOfferCreditT*);
-    int WebOfferHttpComplete(WebOfferT*);
-    int WebOfferResultData(WebOfferT*,char*,int);
+    WebOfferT* WebOfferCreate(unsigned int scriptSize);
+    int WebOfferDestroy(WebOfferT* offer);
+    void WebOfferSetup(WebOfferT* offer,const WebOfferSetupT* setup);
+    void WebOfferExecute(WebOfferT* webOfferT,const char* script);
+    WebOfferCommandT* WebOfferCommand(WebOfferT* offer);
+    void WebOfferGetAlert(WebOfferT* offer,WebOfferAlertT* data);
+    void WebOfferGetPromo(WebOfferT* offer,WebOfferPromoT* data);
+    void WebOfferGetCredit(WebOfferT* offer,WebOfferCreditT* data);
+    void WebOfferGetBusy(WebOfferT* offer,WebOfferBusyT* data);
+    const char* WebOfferGetNews(WebOfferT* offer,WebOfferNewsT* data);
+    void WebOfferHttp(WebOfferT* offer);
+    void WebOfferAction(WebOfferT* offer,int action);
+    void WebOfferSetPromo(WebOfferT* offer,const WebOfferPromoT* data);
+    void WebOfferSetCredit(WebOfferT* offer,const WebOfferCreditT* data);
+    int WebOfferHttpComplete(WebOfferT* offer);
+    int WebOfferResultData(WebOfferT* offer,char* result,int capacity);
 }
-
 
 CWebOffer::CWebOffer()
 {
@@ -27,19 +27,16 @@ CWebOffer::CWebOffer()
     m_bProcessingCommand=false;
 }
 
-
 CWebOffer::~CWebOffer()
 {
     Shutdown();
 }
-
 
 bool CWebOffer::Initialise(unsigned int MaxScriptSize)
 {
     m_pWebOfferAPI=WebOfferCreate(MaxScriptSize);
     return m_pWebOfferAPI!=0;
 }
-
 
 void CWebOffer::Shutdown()
 {
@@ -48,7 +45,6 @@ void CWebOffer::Shutdown()
         m_pWebOfferAPI=0;
     }
 }
-
 
 bool CWebOffer::Start(SOfferData& OfferData)
 {
@@ -70,7 +66,6 @@ bool CWebOffer::Start(SOfferData& OfferData)
     return started;
 }
 
-
 void CWebOffer::Tick()
 {
     if(m_pWebOfferAPI) {
@@ -79,35 +74,32 @@ void CWebOffer::Tick()
     }
 }
 
-
 void CWebOffer::StartNextCommand()
 {
     m_pCurrentCommand=WebOfferCommand(m_pWebOfferAPI);
     if(m_pCurrentCommand) {
     switch(m_pCurrentCommand->iCommand) {
-        case 0x616C7274: _StartAlert(); break;
-        case 0x63617264: _StartCredit(); break;
-        case 0x68747470: _StartHTTP(); break;
-        case 0x6E657773: _StartNews(); break;
-        case 0x70726F6D: _StartPromo(); break;
+        case NET_TAG_ALERT: _StartAlert(); break;
+        case NET_TAG_CARD: _StartCredit(); break;
+        case NET_TAG_HTTP: _StartHTTP(); break;
+        case NET_TAG_NEWS: _StartNews(); break;
+        case NET_TAG_PROMOTE: _StartPromo(); break;
         default: break;
     }
     } else _Finished();
 }
 
-
 void CWebOffer::ProcessCommand()
 {
     switch(m_pCurrentCommand->iCommand) {
-        case 0x616C7274: _ProcessAlert(); break;
-        case 0x63617264: _ProcessCredit(); break;
-        case 0x68747470: _ProcessHTTP(); break;
-        case 0x6E657773: _ProcessNews(); break;
-        case 0x70726F6D: _ProcessPromo(); break;
+        case NET_TAG_ALERT: _ProcessAlert(); break;
+        case NET_TAG_CARD: _ProcessCredit(); break;
+        case NET_TAG_HTTP: _ProcessHTTP(); break;
+        case NET_TAG_NEWS: _ProcessNews(); break;
+        case NET_TAG_PROMOTE: _ProcessPromo(); break;
         default: break;
     }
 }
-
 
 void CWebOffer::_StartAlert()
 {
@@ -117,7 +109,6 @@ void CWebOffer::_StartAlert()
     m_bProcessingCommand=true;
 }
 
-
 void CWebOffer::_StartPromo()
 {
     WebOfferPromoT PromoData;
@@ -126,7 +117,6 @@ void CWebOffer::_StartPromo()
     m_bProcessingCommand=true;
 }
 
-
 void CWebOffer::_StartCredit()
 {
     WebOfferCreditT CreditData;
@@ -134,7 +124,6 @@ void CWebOffer::_StartCredit()
     StartCredit(CreditData);
     m_bProcessingCommand=true;
 }
-
 
 void CWebOffer::_StartHTTP()
 {
@@ -145,7 +134,6 @@ void CWebOffer::_StartHTTP()
     m_bProcessingCommand=true;
 }
 
-
 void CWebOffer::_StartNews()
 {
     WebOfferNewsT NewsData;
@@ -153,7 +141,6 @@ void CWebOffer::_StartNews()
     StartNews(news,NewsData);
     m_bProcessingCommand=true;
 }
-
 
 void CWebOffer::_ProcessAlert()
 {
@@ -165,7 +152,6 @@ void CWebOffer::_ProcessAlert()
     }
 }
 
-
 void CWebOffer::_ProcessNews()
 {
     const int Action=ProcessNews();
@@ -175,7 +161,6 @@ void CWebOffer::_ProcessNews()
         EndNews();
     }
 }
-
 
 void CWebOffer::_ProcessPromo()
 {
@@ -195,7 +180,6 @@ void CWebOffer::_ProcessPromo()
     }
 }
 
-
 void CWebOffer::_ProcessCredit()
 {
     const int Action=ProcessCredit();
@@ -214,7 +198,6 @@ void CWebOffer::_ProcessCredit()
     }
 }
 
-
 void CWebOffer::_ProcessHTTP()
 {
     const int Action=ProcessHTTP();
@@ -226,7 +209,6 @@ void CWebOffer::_ProcessHTTP()
         EndHTTP();
     }
 }
-
 
 void CWebOffer::_Finished()
 {

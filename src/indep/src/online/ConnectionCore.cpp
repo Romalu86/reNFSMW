@@ -1,35 +1,44 @@
-extern "C" void ConnApiRemoveClient(struct ConnApiRefT*,const char*,int);
+#include "../Identifiers/Network.hpp"
+extern "C" void ConnApiRemoveClient(struct ConnApiRefT* connections,const char* name,int index);
 #include "../frontend/database/FEDatabase.hpp"
 #include "../frontend/database/OnlineDB.hpp"
 #include "ConnectionCore.hpp"
 #include "LobbyUsers.hpp"
 #include "LobbyCore.hpp"
-extern "C" void* LobbyApiInfoPtr(LobbyApiRefT*,int);
+extern "C" void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind);
 #include "LobbyGameSessions.hpp"
 #include "LobbyGames.hpp"
-extern "C" void ConnApiAddClient(ConnApiRefT*,const ConnApiUserInfoT*);
+extern "C" void ConnApiAddClient(ConnApiRefT* connections,const ConnApiUserInfoT* user);
 #include "OnlineMutex.hpp"
 #include "../../bware/inc/bware.hpp"
 extern OnlineMutex networkMutex;
 extern "C" {
-    const ConnApiClientListT* ConnApiGetClientList(ConnApiRefT*);
-    void ConnApiDisconnect(ConnApiRefT*);
-    void ConnApiDestroy(ConnApiRefT*);
+    const ConnApiClientListT* ConnApiGetClientList(ConnApiRefT* connections);
+    void ConnApiDisconnect(ConnApiRefT* connections);
+    void ConnApiDestroy(ConnApiRefT* connections);
     void NetConnIdle();
-    ConnApiRefT* ConnApiCreate(const char*,int,int,
-        void (*)(ConnApiRefT*,ConnApiCbInfoT*,void*),void*);
-    int ConnApiControl(ConnApiRefT*,int,int,int,void*);
-    void ConnApiOnline(ConnApiRefT*,const char*,const DirtyAddrT*);
-    void ConnApiHost(ConnApiRefT*,const ConnApiUserInfoT*,int,int);
-    void ConnApiConnect(ConnApiRefT*,const ConnApiUserInfoT*,int,int);
-    int ConnApiStatus2(ConnApiRefT*,int,void*,int);
-    int TagFieldSetString(char*,int,const char*,const char*);
+    ConnApiRefT* ConnApiCreate(const char* application,int port,int maximumClients,
+        void (*callback)(ConnApiRefT*,ConnApiCbInfoT*,void*),void* context);
+    int ConnApiControl(ConnApiRefT* connections,int selector,int value,int secondaryValue,void* pointer);
+    void ConnApiOnline(ConnApiRefT* connections,const char* name,const DirtyAddrT* address);
+    void ConnApiHost(ConnApiRefT* connections,const ConnApiUserInfoT* users,int count,int sessionId);
+    void ConnApiConnect(ConnApiRefT* connections,const ConnApiUserInfoT* users,int count,int sessionId);
+    int ConnApiStatus2(ConnApiRefT* connections,int selector,void* output,int capacity);
+    int TagFieldSetString(char* record,int length,const char* name,const char* value);
 }
 extern int SkipFE;
 int extendedConnectionTimeout=0;
 extern OnlineMutex lobbyMutex;
+extern "C" int DirtyAddrFromHostAddr(DirtyAddrT* destination,const void* source);
+extern "C" void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind);
 
-// PC0079F590..0079F686. The SDK mutex owns the native recursive lock and count.
+inline LobbyApiUserT* ConnectionCore::GetMyUserRecord()
+{
+    LobbyUsers::Instance();
+    if (!LobbyCore::Instance().pLobbyRef) return 0;
+    return static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(LobbyCore::Instance().pLobbyRef,NET_TAG_SELF));
+}
+
 void ConnectionCore::Init(int maxNumPlayers,
     void (*cbfunc)(ConnApiRefT*,ConnApiCbInfoT*,void*),void* context)
 {
@@ -42,38 +51,37 @@ void ConnectionCore::Init(int maxNumPlayers,
         callbackContext=context;
         numConnectedPlayers=0;
         isOnline=false;
-        connapi=ConnApiCreate(sessionname,0xE4A,maxNumPlayers,&ConnApiCallback,0);
-        ConnApiControl(connapi,0x74797065,1,0,0);
+        connapi=ConnApiCreate(sessionname,LOBBY_SESSION_GAME_PORT,maxNumPlayers,&ConnApiCallback,0);
+        ConnApiControl(connapi,NET_TAG_TYPE,1,0,0);
         if (extendedConnectionTimeout)
-            ConnApiControl(connapi,0x74696D65,3600000,0,0);
-        ConnApiControl(connapi,0x6D776964,243,0,0);
-        ConnApiControl(connapi,0x6D6F7574,16,0,0);
+            ConnApiControl(connapi,NET_TAG_TIME,3600000,0,0);
+        ConnApiControl(connapi,NET_TAG_MAX_PACKET_WIDTH,243,0,0);
+        ConnApiControl(connapi,NET_TAG_OUTPUT_LIMIT,16,0,0);
     }
     networkMutex.Unlock(0);
 }
 
-// PC0079A220..0079A344. connectionType is not read by the retail PC body.
-void ConnectionCore::HostSession(int sessionID,int)
+void ConnectionCore::HostSession(int sessionID,int connectionType)
 {
     ConnApiUserInfoT myUserInfo;
     networkMutex.Lock(0);
     MaybeGoOnline();
     if (SkipFE)
     {
-        myUserInfo.uAddr=NetworkCore::MyIPAddress();
+        myUserInfo.uAddr=NetworkCore::myIPAddress;
         myUserInfo.uLocalAddr=myUserInfo.uAddr;
-        myUserInfo.DirtyAddr=NetworkCore::MyDirtyAddr();
+        DirtyAddrFromHostAddr(&NetworkCore::dirtyAddr,&NetworkCore::myIPAddress);
+        myUserInfo.DirtyAddr=NetworkCore::dirtyAddr;
         bStrCpy(myUserInfo.strName,FEDatabase->GetOnlineSettings()->GetLobbyPersona());
     }
     else
-        BuildUserInfo(myUserInfo,*LobbyUsers::Instance().GetMyUserRecord());
-    ConnApiControl(connapi,0x74797065,1,0,0);
+        BuildUserInfo(myUserInfo,*GetMyUserRecord());
+    ConnApiControl(connapi,NET_TAG_TYPE,1,0,0);
     ConnApiHost(connapi,&myUserInfo,1,sessionID);
     networkMutex.Unlock(0);
 }
 
-// PC0079A350..0079A499. Untouched SDK record bytes remain uninitialized.
-void ConnectionCore::JoinSession(ConnApiUserInfoT& hostInfo,int sessionID,int)
+void ConnectionCore::JoinSession(ConnApiUserInfoT& hostInfo,int sessionID,int connectionType)
 {
     ConnApiUserInfoT userInfo[2];
     networkMutex.Lock(0);
@@ -81,45 +89,43 @@ void ConnectionCore::JoinSession(ConnApiUserInfoT& hostInfo,int sessionID,int)
     userInfo[0]=hostInfo;
     if (SkipFE)
     {
-        userInfo[1].uAddr=NetworkCore::MyIPAddress();
+        userInfo[1].uAddr=NetworkCore::myIPAddress;
         userInfo[1].uLocalAddr=userInfo[1].uAddr;
-        userInfo[1].DirtyAddr=NetworkCore::MyDirtyAddr();
+        DirtyAddrFromHostAddr(&NetworkCore::dirtyAddr,&NetworkCore::myIPAddress);
+        userInfo[1].DirtyAddr=NetworkCore::dirtyAddr;
         bStrCpy(userInfo[1].strName,FEDatabase->GetOnlineSettings()->GetLobbyPersona());
     }
     else
-        BuildUserInfo(userInfo[1],*LobbyUsers::Instance().GetMyUserRecord());
-    ConnApiControl(connapi,0x74797065,1,0,0);
+        BuildUserInfo(userInfo[1],*GetMyUserRecord());
+    ConnApiControl(connapi,NET_TAG_TYPE,1,0,0);
     ConnApiConnect(connapi,userInfo,2,sessionID);
     networkMutex.Unlock(0);
 }
 
-// PC0079A4A0..0079A5B6. This overload always takes the lobby user records.
-void ConnectionCore::JoinSession(LobbyApiUserT& hostInfo,int sessionID,int)
+void ConnectionCore::JoinSession(LobbyApiUserT& hostInfo,int sessionID,int connectionType)
 {
     ConnApiUserInfoT userInfo[2];
     networkMutex.Lock(0);
     MaybeGoOnline();
     BuildUserInfo(userInfo[0],hostInfo);
-    BuildUserInfo(userInfo[1],*LobbyUsers::Instance().GetMyUserRecord());
-    ConnApiControl(connapi,0x74797065,1,0,0);
+    BuildUserInfo(userInfo[1],*GetMyUserRecord());
+    ConnApiControl(connapi,NET_TAG_TYPE,1,0,0);
     ConnApiConnect(connapi,userInfo,2,sessionID);
     networkMutex.Unlock(0);
 }
 
-// PC0079A5C0..0079A6D0. strSess and connectionType are unused on PC.
-void ConnectionCore::JoinSession(LobbyApiPlayerT& hostInfo,int sessionID,void*,int)
+void ConnectionCore::JoinSession(LobbyApiPlayerT& hostInfo,int sessionID,void* strSess,int connectionType)
 {
     ConnApiUserInfoT userInfo[2];
     networkMutex.Lock(0);
     MaybeGoOnline();
     BuildUserInfo(userInfo[0],hostInfo);
-    BuildUserInfo(userInfo[1],*LobbyUsers::Instance().GetMyUserRecord());
-    ConnApiControl(connapi,0x74797065,1,0,0);
+    BuildUserInfo(userInfo[1],*GetMyUserRecord());
+    ConnApiControl(connapi,NET_TAG_TYPE,1,0,0);
     ConnApiConnect(connapi,userInfo,2,sessionID);
     networkMutex.Unlock(0);
 }
 
-// PC0079E100..0079E15D. The same cleanup is reached by static destruction.
 void ConnectionCore::Reset()
 {
     networkMutex.Lock(0);
@@ -136,14 +142,11 @@ void ConnectionCore::Reset()
     networkMutex.Unlock(0);
 }
 
-// Native forwarding entry0079F040 and static cleanup0088F110 share Reset.
-// This forwarding/destruction mapping receives no additional source credit.
 ConnectionCore::~ConnectionCore()
 {
     Reset();
 }
 
-// PC0079E160..0079E227. Removing self or the host resets the whole session.
 void ConnectionCore::RemovePlayer(const char* playerName)
 {
     if (!connapi) return;
@@ -167,7 +170,6 @@ void ConnectionCore::RemovePlayer(const char* playerName)
     networkMutex.Unlock(0);
 }
 
-// PC007989E0..00798BB4. Removal re-fetches the SDK list and retries its index.
 void ConnectionCore::UpdatePlayers(const LobbyApiPlayT& game)
 {
     networkMutex.Lock(0);
@@ -176,7 +178,15 @@ void ConnectionCore::UpdatePlayers(const LobbyApiPlayT& game)
     {
         if (game.iIdent<0 || game.iCount==0)
         {
-            ResetSession_HaveMutex();
+            if (connapi)
+            {
+                const ConnApiClientListT* list=ConnApiGetClientList(connapi);
+                if (list && list->iNumClients)
+                {
+                    ConnApiDisconnect(connapi);
+                    numConnectedPlayers=0;
+                }
+            }
         }
         else
         {
@@ -221,14 +231,13 @@ void ConnectionCore::UpdatePlayers(const LobbyApiPlayT& game)
                     AddPlayer_HaveMutex(opponent);
                 }
             }
-            if (madeChanges) UpdateNumConnectedPlayers();
+            if (madeChanges==true) UpdateNumConnectedPlayers();
         }
     }
     networkMutex.Unlock(0);
 }
 
-// PC0079F0E0..0079F240. Separate native buffers and stored callback context.
-void ConnectionCore::ConnApiCallback(ConnApiRefT* connapi,ConnApiCbInfoT* cbinfo,void*)
+void ConnectionCore::ConnApiCallback(ConnApiRefT* connapi,ConnApiCbInfoT* cbinfo,void* context)
 {
     ConnApiGetClientList(connapi);
     ConnectionCore& conncore=Instance();
@@ -240,14 +249,14 @@ void ConnectionCore::ConnApiCallback(ConnApiRefT* connapi,ConnApiCbInfoT* cbinfo
     if (cbinfo->eType==CONNAPI_CBTYPE_SESSEVENT && cbinfo->eNewStatus==CONNAPI_STATUS_ACTV)
     {
         char strSess[128]={};
-        ConnApiStatus2(conncore.connapi,0x73657373,strSess,128);
+        ConnApiStatus2(conncore.connapi,NET_TAG_SESSION,strSess,128);
         char platformParameters[16]={};
-        ConnApiStatus2(conncore.connapi,0x6E6F6E63,platformParameters,16);
-        char buf[256]={};
-        TagFieldSetString(buf,256,"SESS",strSess);
-        TagFieldSetString(buf,256,"PLATPARAMS",platformParameters);
+        ConnApiStatus2(conncore.connapi,NET_TAG_NONCE,platformParameters,16);
+        char connectionText[256]={};
+        TagFieldSetString(connectionText,256,"SESS",strSess);
+        TagFieldSetString(connectionText,256,"PLATPARAMS",platformParameters);
         lobbyMutex.Lock(0);
-        LobbyCore::Instance().QueueCommand(0x67736574,buf,&LobbyCore::DefaultCB,
+        LobbyCore::Instance().QueueCommand(NET_TAG_SET_GAME,connectionText,&LobbyCore::DefaultCB,
             0,0,0,false);
         lobbyMutex.Unlock(0);
         LobbyGameSessions::Instance().SettingsHaveChanged();
@@ -255,7 +264,6 @@ void ConnectionCore::ConnApiCallback(ConnApiRefT* connapi,ConnApiCbInfoT* cbinfo
     if (conncore.connapiCallback)
         conncore.connapiCallback(connapi,cbinfo,conncore.callbackContext);
 }
-
 
 ConnectionCore::ConnectionCore()
 {
@@ -265,7 +273,6 @@ ConnectionCore::ConnectionCore()
     numConnectedPlayers=0;
     isOnline=false;
 }
-
 
 void ConnectionCore::SetCallback(void (*cbfunc)(ConnApiRefT*,ConnApiCbInfoT*,void*),void* context)
 {
@@ -279,7 +286,6 @@ void ConnectionCore::SetCallback(void (*cbfunc)(ConnApiRefT*,ConnApiCbInfoT*,voi
     if (mutexLocked==true)networkMutex.Unlock(0);
 }
 
-
 int ConnectionCore::GetNumPlayers()
 {
     if(!connapi)return 0;
@@ -291,12 +297,10 @@ int ConnectionCore::GetNumPlayers()
     return count;
 }
 
-
 int ConnectionCore::GetNumConnectedPlayers()
 {
     return numConnectedPlayers;
 }
-
 
 ConnApiClientT* ConnectionCore::GetPlayer(int index)
 {
@@ -311,7 +315,6 @@ ConnApiClientT* ConnectionCore::GetPlayer(int index)
     return const_cast<ConnApiClientT*>(&list->Clients[index]);
 }
 
-
 void ConnectionCore::BuildUserInfo(ConnApiUserInfoT& info,const LobbyApiUserT& user)
 {
     info.uAddr=user.addr;
@@ -320,7 +323,6 @@ void ConnectionCore::BuildUserInfo(ConnApiUserInfoT& info,const LobbyApiUserT& u
     bStrCpy(info.strName,user.name);
 }
 
-
 void ConnectionCore::BuildUserInfo(ConnApiUserInfoT& info,const LobbyApiPlayerT& player)
 {
     info.uAddr=player.uAddr;
@@ -328,7 +330,6 @@ void ConnectionCore::BuildUserInfo(ConnApiUserInfoT& info,const LobbyApiPlayerT&
     bStrCpy(info.DirtyAddr.strMachineAddr,player.strMachineAddr);
     bStrCpy(info.strName,player.strPers);
 }
-
 
 void ConnectionCore::UpdateNumConnectedPlayers()
 {
@@ -339,13 +340,11 @@ void ConnectionCore::UpdateNumConnectedPlayers()
         if(list->Clients[i].GameInfo.eStatus==CONNAPI_STATUS_ACTV)++numConnectedPlayers;
 }
 
-
 bool ConnectionCore::IsSessionStarted()
 {
     if (connapi && ConnApiGetClientList(connapi)->iNumClients>0) return true;
     return false;
 }
-
 
 __declspec(noinline) void ConnectionCore::ResetSession_HaveMutex()
 {
@@ -358,7 +357,6 @@ __declspec(noinline) void ConnectionCore::ResetSession_HaveMutex()
     }
 }
 
-
 void ConnectionCore::AddPlayer(ConnApiUserInfoT& info)
 {
     networkMutex.Lock(0);
@@ -366,14 +364,12 @@ void ConnectionCore::AddPlayer(ConnApiUserInfoT& info)
     networkMutex.Unlock(0);
 }
 
-
-void ConnectionCore::AddPlayer_HaveMutex(const LobbyApiPlayerT& player)
+void ConnectionCore::AddPlayer_HaveMutex(const LobbyApiPlayerT& userInfo)
 {
     ConnApiUserInfoT info;
-    BuildUserInfo(info,player);
+    BuildUserInfo(info,userInfo);
     if(bStrCmp(info.strName,FEDatabase->GetOnlineSettings()->GetLobbyPersona()))ConnApiAddClient(connapi,&info);
 }
-
 
 ConnApiClientT* ConnectionCore::GetPlayer(const char* name)
 {
@@ -395,7 +391,6 @@ ConnApiClientT* ConnectionCore::GetPlayer(const char* name)
     return result;
 }
 
-
 void ConnectionCore::AddPlayer(LobbyApiUserT& user)
 {
     networkMutex.Lock(0);
@@ -405,14 +400,12 @@ void ConnectionCore::AddPlayer(LobbyApiUserT& user)
     networkMutex.Unlock(0);
 }
 
-
 void ConnectionCore::AddPlayer(LobbyApiPlayerT& player)
 {
     networkMutex.Lock(0);
     AddPlayer_HaveMutex(player);
     networkMutex.Unlock(0);
 }
-
 
 void ConnectionCore::LeaveSession()
 {
@@ -428,7 +421,6 @@ void ConnectionCore::LeaveSession()
         networkMutex.Unlock(0);
     }
 }
-
 
 void ConnectionCore::RemovePlayer(int index)
 {
@@ -447,7 +439,6 @@ void ConnectionCore::RemovePlayer(int index)
     networkMutex.Unlock(0);
 }
 
-
 ConnectionCore& ConnectionCore::Instance()
 {
     static ConnectionCore theConnectionCore;
@@ -459,7 +450,7 @@ ConnectionCore& ConnectionCore::Instance()
 #include "../world/OnlineManager.hpp"
 #include <cstring>
 
-extern "C" int NetGameLinkSend(NetGameLinkRefT*,NetGamePacketT*,int);
+extern "C" int NetGameLinkSend(NetGameLinkRefT* link,NetGamePacketT* packets,int count);
 
 __forceinline void SendReliableFragment(NetGameLinkRefT* link,char* buffer,int bytes)
 {
@@ -472,21 +463,21 @@ __forceinline void SendReliableFragment(NetGameLinkRefT* link,char* buffer,int b
     networkMutex.Unlock(0);
 }
 
-void Server::SendCarDescriptionMessage(int client,int driver)
+void Server::SendCarDescriptionMessage(int to_client_id,int driver_number)
 {
-    SmartBitStream data(true);
-    data.AddInt(driver);
-    TheOnlineManager.ExportDriverInfo(driver,data);
-    bTList<SplitPacketNode> packets;
-    Online::SplitPacket(R_BI_CARDESCRIPTION,data,packets);
-    SplitPacketNode* packet=packets.GetHead();
-    while(packet!=packets.EndOfList()) {
+    SmartBitStream payload_data(true);
+    payload_data.AddInt(driver_number);
+    TheOnlineManager.ExportDriverInfo(driver_number,payload_data);
+    bTList<SplitPacketNode> splitPackets;
+    Online::SplitPacket(R_BI_CARDESCRIPTION,payload_data,splitPackets);
+    SplitPacketNode* packet=splitPackets.GetHead();
+    while(packet!=splitPackets.EndOfList()) {
         SmartBitStream& fragment=packet->data;
-        ConnApiClientT* recipient=ConnectionCore::Instance().GetPlayer(client);
+        ConnApiClientT* recipient=ConnectionCore::Instance().GetPlayer(to_client_id);
         if(recipient && recipient->GameInfo.eStatus==CONNAPI_STATUS_ACTV)
             SendReliableFragment(recipient->pGameLinkRef,fragment.GetBuffer(),fragment.PcGetInlineByteLength());
-        packets.RemoveHead();
+        splitPackets.RemoveHead();
         if(packet) delete packet;
-        packet=packets.GetHead();
+        packet=splitPackets.GetHead();
     }
 }

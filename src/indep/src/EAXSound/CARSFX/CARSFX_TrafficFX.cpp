@@ -1,3 +1,5 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include <cmath>
 #include <new>
@@ -11,119 +13,101 @@
 #include "../sfxctl/SFXCTL_3DCarPos.hpp"
 #include "../carsfx/CARSFX_TrafficFX.hpp"
 
-// PC TypeInfo 0x8efc0c; all four original fields traced.
-SndBase::TypeInfo CARSFX_TrafficEngine::s_TypeInfo = {static_cast<int>(0x50000u), const_cast<char*>("CARSFX_TrafficEngine"), &SndBase::s_TypeInfo, &CARSFX_TrafficEngine::CreateObject};
-
+SndBase::TypeInfo CARSFX_TrafficEngine::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_TRAFFIC_ENGINE), const_cast<char*>("CARSFX_TrafficEngine"), &SndBase::s_TypeInfo, &CARSFX_TrafficEngine::CreateObject};
 
 SndBase::TypeInfo* CARSFX_TrafficEngine::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_TrafficEngine::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efc1c; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DTrafficPos::s_TypeInfo = {static_cast<int>(0x50000u), const_cast<char*>("SFXCTL_3DTrafficPos"), &SFXCTL_3DCarPos::s_TypeInfo, &SFXCTL_3DTrafficPos::CreateObject};
 
+SndBase::TypeInfo SFXCTL_3DTrafficPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_TRAFFIC_POS), const_cast<char*>("SFXCTL_3DTrafficPos"), &SFXCTL_3DCarPos::s_TypeInfo, &SFXCTL_3DTrafficPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DTrafficPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DTrafficPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efc2c; all four original fields traced.
-SndBase::TypeInfo CARSFX_TrafficHorn::s_TypeInfo = {static_cast<int>(0x50020u), const_cast<char*>("CARSFX_TrafficHorn"), &SndBase::s_TypeInfo, &CARSFX_TrafficHorn::CreateObject};
 
+SndBase::TypeInfo CARSFX_TrafficHorn::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_TRAFFIC_HORN), const_cast<char*>("CARSFX_TrafficHorn"), &SndBase::s_TypeInfo, &CARSFX_TrafficHorn::CreateObject};
 
 SndBase::TypeInfo* CARSFX_TrafficHorn::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_TrafficHorn::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efc3c; all four original fields traced.
-SndBase::TypeInfo CARSFX_TruckHorn::s_TypeInfo = {static_cast<int>(0xc0140u), const_cast<char*>("CARSFX_TruckHorn"), &CARSFX_TrafficHorn::s_TypeInfo, &CARSFX_TruckHorn::CreateObject};
 
+SndBase::TypeInfo CARSFX_TruckHorn::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_TRUCK_HORN), const_cast<char*>("CARSFX_TruckHorn"), &CARSFX_TrafficHorn::s_TypeInfo, &CARSFX_TruckHorn::CreateObject};
 
 SndBase::TypeInfo* CARSFX_TruckHorn::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_TruckHorn::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efc4c; all four original fields traced.
-SndBase::TypeInfo CARSFX_TrafficWoosh::s_TypeInfo = {static_cast<int>(0x50010u), const_cast<char*>("CARSFX_TrafficWoosh"), &SndBase::s_TypeInfo, &CARSFX_TrafficWoosh::CreateObject};
 
+SndBase::TypeInfo CARSFX_TrafficWoosh::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_TRAFFIC_WOOSH), const_cast<char*>("CARSFX_TrafficWoosh"), &SndBase::s_TypeInfo, &CARSFX_TrafficWoosh::CreateObject};
 
 SndBase::TypeInfo* CARSFX_TrafficWoosh::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_TrafficWoosh::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_TrafficEngine::GetController(int index)
 {
     return index == 0 ? 0 : -1;
 }
 
-
 int CARSFX_TrafficHorn::GetController(int index)
 {
     return index == 0 ? 0 : -1;
 }
-
 
 void CARSFX_TrafficHorn::StartHonkHorn()
 {
 
 }
 
-
-void CARSFX_TrafficEngine::AttachController(SFXCTL* control)
+void CARSFX_TrafficEngine::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 0: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 0: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
 
-
-void CARSFX_TrafficHorn::AttachController(SFXCTL* control)
+void CARSFX_TrafficHorn::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 0: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 0: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
-
 
 bool CARSFX_TrafficHorn::IsHonking()
 {
     return m_HornSound != 0;
 }
-
 
 void CARSFX_TrafficEngine::Destroy()
 {
@@ -131,7 +115,6 @@ void CARSFX_TrafficEngine::Destroy()
     m_pcsisTranfficEng = 0;
     refCnt = 0;
 }
-
 
 void CARSFX_TrafficEngine::Detach()
 {
@@ -143,13 +126,11 @@ void CARSFX_TrafficEngine::Detach()
     m_p3DCarPosCtl->AssignVelocityVector(0);
 }
 
-
 void CARSFX_TrafficWoosh::Destroy()
 {
     delete m_DriveByWoosh;
     m_DriveByWoosh = 0;
 }
-
 
 void CARSFX_TrafficWoosh::Detach()
 {
@@ -157,19 +138,16 @@ void CARSFX_TrafficWoosh::Detach()
     m_DriveByWoosh = 0;
 }
 
-
 void CARSFX_TrafficHorn::UpdateMixerOutputs()
 {
-    if (m_HornSound) SetDMIX_Input(2, 0x7fff);
+    if (m_HornSound) SetDMIX_Input(2, AUDIO_Q15_FULL_LEVEL);
     else SetDMIX_Input(2, 0);
 }
-
 
 void CARSFX_TrafficHorn::ProcessUpdate()
 {
     CSIS_UpdateHOnk();
 }
-
 
 void CARSFX_TrafficHorn::EndCarHonk()
 {
@@ -177,12 +155,10 @@ void CARSFX_TrafficHorn::EndCarHonk()
     HonkFadeOut.Initialize(1.0f, 0.0f, 150, static_cast<eCURVETYPE>(0));
 }
 
-
 void CARSFX_TrafficHorn::StopHonkHorn()
 {
     if (AIPlayingHonk && !IsEndingHonk) EndCarHonk();
 }
-
 
 void CARSFX_TrafficEngine::InitSFX()
 {
@@ -192,18 +168,15 @@ void CARSFX_TrafficEngine::InitSFX()
     InitEngine();
 }
 
-
 bool CARSFX_TrafficWoosh::IsPlayerCarInRadius()
 {
     return GetPlayerCarInRadius(*GetPhysCar()->GetPosition(), 10.0f) != 0;
 }
 
-
 eDRIVE_BY_TYPE CARSFX_TrafficWoosh::GetWooshSample()
 {
     return GetPhysCar()->GetAttributes()->WooshType();
 }
-
 
 void CARSFX_TrafficHorn::CSIS_EndHonk()
 {
@@ -215,36 +188,30 @@ void CARSFX_TrafficHorn::CSIS_EndHonk()
     IsEndingHonk = false;
 }
 
-
 void CARSFX_TrafficHorn::Destroy()
 {
     CSIS_EndHonk();
 }
-
 
 void CARSFX_TrafficHorn::Detach()
 {
     CSIS_EndHonk();
 }
 
-
 CARSFX_TrafficEngine::~CARSFX_TrafficEngine()
 {
     Destroy();
 }
-
 
 CARSFX_TrafficHorn::~CARSFX_TrafficHorn()
 {
 
 }
 
-
 CARSFX_TrafficWoosh::~CARSFX_TrafficWoosh()
 {
     Destroy();
 }
-
 
 CARSFX_TrafficEngine::CARSFX_TrafficEngine()
 {
@@ -253,11 +220,8 @@ CARSFX_TrafficEngine::CARSFX_TrafficEngine()
     refCnt=0;
 }
 
-
-// PC00914324, BSS0; constructor clears it and004E6FAF copies CSTATE_Base::m_curTime.
 float g_LastTrafficHonkTime = 0.0f;
 bool IsPlayerGoingFastEnough(float Speed, int nplayer);
-
 
 bool IsPlayerGoingFastEnough(float Speed, int nplayer)
 {
@@ -265,7 +229,6 @@ bool IsPlayerGoingFastEnough(float Speed, int nplayer)
     if (!SndCamera::GetPlayerCar(nplayer)) return false;
     return SndCamera::GetPlayerCar(nplayer)->GetPhysCar()->GetForwardSpeed()>Speed;
 }
-
 
 void CARSFX_TrafficEngine::InitEngine()
 {
@@ -277,7 +240,6 @@ void CARSFX_TrafficEngine::InitEngine()
     m_p3DCarPosCtl->AssignDirectionVector(const_cast<bVector3*>(GetPhysCar()->GetForwardVector()));
     m_p3DCarPosCtl->AssignVelocityVector(const_cast<bVector3*>(GetPhysCar()->GetVelocity()));
 }
-
 
 void CARSFX_TrafficEngine::ProcessUpdate()
 {
@@ -306,7 +268,6 @@ void CARSFX_TrafficEngine::ProcessUpdate()
     refCnt=m_pcsisTranfficEng->GetRefCount();
 }
 
-
 CARSFX_TrafficHorn::CARSFX_TrafficHorn()
 {
     static int HonkingCarCnt=0;
@@ -323,7 +284,6 @@ CARSFX_TrafficHorn::CARSFX_TrafficHorn()
     pClosestCar=0;
 }
 
-
 void CARSFX_TrafficHorn::CSIS_BeginHonk(int ID)
 {
     delete m_HornSound;
@@ -335,7 +295,6 @@ void CARSFX_TrafficHorn::CSIS_BeginHonk(int ID)
     HonkFadeOut.Initialize(1.0f,1.0f,1,LINEAR);
     IsEndingHonk=false;
 }
-
 
 void CARSFX_TrafficHorn::UpdateParams(float t)
 {
@@ -362,7 +321,6 @@ void CARSFX_TrafficHorn::UpdateParams(float t)
     if (IsEndingHonk && HonkFadeOut.IsFinished()) CSIS_EndHonk();
 }
 
-
 float CARSFX_TrafficWoosh::GetPlayerSpeedRelativeToUs()
 {
     EAX_CarState* pPlayerCar=GetClosestPlayerCar(GetPhysCar()->GetPosition());
@@ -373,7 +331,6 @@ float CARSFX_TrafficWoosh::GetPlayerSpeedRelativeToUs()
     VelDif = bVector2(PlayerVel.x - ObjVel.x, PlayerVel.y - ObjVel.y);
     return static_cast<float>(std::sqrt(VelDif.x*VelDif.x+VelDif.y*VelDif.y));
 }
-
 
 void CARSFX_TrafficWoosh::ProcessUpdate()
 {
@@ -391,14 +348,12 @@ void CARSFX_TrafficWoosh::ProcessUpdate()
     }
 }
 
-
 SndBase* SFXCTL_3DTrafficPos::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) SFXCTL_3DTrafficPos;
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DTrafficPos;
 }
-
 
 SndBase* CARSFX_TrafficEngine::CreateObject(unsigned int allocator)
 {
@@ -407,14 +362,12 @@ SndBase* CARSFX_TrafficEngine::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_TrafficEngine;
 }
 
-
 SndBase* CARSFX_TrafficWoosh::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) CARSFX_TrafficWoosh;
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_TrafficWoosh;
 }
-
 
 SndBase* CARSFX_TrafficHorn::CreateObject(unsigned int allocator)
 {
@@ -423,7 +376,6 @@ SndBase* CARSFX_TrafficHorn::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_TrafficHorn;
 }
 
-
 SndBase* CARSFX_TruckHorn::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -431,7 +383,6 @@ SndBase* CARSFX_TruckHorn::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_TruckHorn;
 }
 
-// PC 004EFF40; R24 independent native audit in evidence.
 void CARSFX_TrafficHorn::CSIS_UpdateHOnk()
 {
     int x;
@@ -439,25 +390,23 @@ void CARSFX_TrafficHorn::CSIS_UpdateHOnk()
     if (!nativePitchTarget) return;
     if (GetInputBlockPtr()) {
         x=GetInputBlockPtr()[2];
-        x=NFSMixShape::GetIntPitchMultFromCents(x & 0xffff);
+        x=NFSMixShape::GetIntPitchMultFromCents(x & MIXER_PITCH_CENTS_MASK);
     } else x=0;
     nativePitchTarget->SetPITCH(x);
-    const int nativeVolume = static_cast<int>(static_cast<float>((GetInputBlockPtr() ? (GetInputBlockPtr()[1] & 0x7fff) : 0)) * HonkFadeOut.GetValue());
+    const int nativeVolume = static_cast<int>(static_cast<float>((GetInputBlockPtr() ? (GetInputBlockPtr()[1] & MIXER_LEVEL_MASK) : 0)) * HonkFadeOut.GetValue());
     m_HornSound->SetVOLUME(nativeVolume);
     if (GetInputBlockPtr()) {
         x=GetInputBlockPtr()[0];
         if (!(g_pEAXSound->GetCurAudioSettings()->AudioMode)) x=0;
-        else x&=0xffff;
+        else x&=MIXER_AZIMUTH_MASK;
     } else x=0;
     m_HornSound->SetAZIMUTH(x);
     m_HornSound->CommitMemberData();
 }
 
-// Original separate boundary from SFXObj_Woosh.cpp.
 enum STICH_WHOOSH_TYPE;
-void GetWooshBlockSizeParams(eDRIVE_BY_TYPE, STICH_WHOOSH_TYPE&, int&, int&);
+void GetWooshBlockSizeParams(eDRIVE_BY_TYPE type, STICH_WHOOSH_TYPE& base, int& numblocks, int& sizeperblock);
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void CARSFX_TrafficWoosh::UpdateParams(float t )
 {
     if (!m_pStateBase->IsAttached() || m_DriveByWoosh || !GetPhysCar()->IsSimUpdating()) return;
@@ -502,13 +451,10 @@ void CARSFX_TrafficWoosh::UpdateParams(float t )
     GetOutputBlockPtr()[3] = 32767;
 }
 
-// Native control flags; exact original names/storage owners remain unconfirmed.
-// PC 00904FF8: observed static storage and original initial bytes 00.
 bool gPcTrafficHornWideAngleEnabled = false;
-// PC 009B0898: observed static storage and original initial bytes 00000000.
+
 int gPcTrafficHornWideAngleOverride = 0;
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 bool CARSFX_TrafficHorn::IsPlayerCarInRange(int nplayer)
 {
     bVector3 m_pPlayerPosition;

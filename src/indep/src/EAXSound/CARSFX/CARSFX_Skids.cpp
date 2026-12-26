@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include <cmath>
 #include "../../world/RaceParameters.hpp"
@@ -7,63 +8,53 @@
 #include "../SND_GEN/MAIN_AEMS.h"
 #include "../carsfx/CARSFX_Skids.hpp"
 
-// PC TypeInfo 0x8efadc; all four original fields traced.
-SndBase::TypeInfo CARSFX_Skids::s_TypeInfo = {static_cast<int>(0x20070u), const_cast<char*>("CARSFX_Skids"), &SndBase::s_TypeInfo, &CARSFX_Skids::CreateObject};
-
+SndBase::TypeInfo CARSFX_Skids::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_SKIDS), const_cast<char*>("CARSFX_Skids"), &SndBase::s_TypeInfo, &CARSFX_Skids::CreateObject};
 
 SndBase::TypeInfo* CARSFX_Skids::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_Skids::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efaec; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DRightWheelPos::s_TypeInfo = {static_cast<int>(0x200b0u), const_cast<char*>("SFXCTL_3DRightWheelPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DRightWheelPos::CreateObject};
 
+SndBase::TypeInfo SFXCTL_3DRightWheelPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_RIGHT_WHEEL_POS), const_cast<char*>("SFXCTL_3DRightWheelPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DRightWheelPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DRightWheelPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DRightWheelPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efafc; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DLeftWheelPos::s_TypeInfo = {static_cast<int>(0x200c0u), const_cast<char*>("SFXCTL_3DLeftWheelPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DLeftWheelPos::CreateObject};
 
+SndBase::TypeInfo SFXCTL_3DLeftWheelPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_LEFT_WHEEL_POS), const_cast<char*>("SFXCTL_3DLeftWheelPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DLeftWheelPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DLeftWheelPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DLeftWheelPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efb0c; all four original fields traced.
-SndBase::TypeInfo CARSFX_TrafficSkids::s_TypeInfo = {static_cast<int>(0x50030u), const_cast<char*>("CARSFX_TrafficSkids"), &CARSFX_Skids::s_TypeInfo, &CARSFX_TrafficSkids::CreateObject};
 
+SndBase::TypeInfo CARSFX_TrafficSkids::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_TRAFFIC_SKIDS), const_cast<char*>("CARSFX_TrafficSkids"), &CARSFX_Skids::s_TypeInfo, &CARSFX_TrafficSkids::CreateObject};
 
 SndBase::TypeInfo* CARSFX_TrafficSkids::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_TrafficSkids::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_Skids::GetController(int index)
 {
@@ -76,18 +67,15 @@ int CARSFX_Skids::GetController(int index)
     }
 }
 
-
 int CARSFX_TrafficSkids::GetController(int index)
 {
     return index == 0 ? 1 : -1;
 }
 
-
 void CARSFX_Skids::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
-
 
 void CARSFX_Skids::Destroy()
 {
@@ -99,44 +87,39 @@ void CARSFX_Skids::Destroy()
     Disable();
 }
 
-
 void CARSFX_Skids::Detach()
 {
     delete m_pSkidControl;
     m_pSkidControl = 0;
 }
 
-
 void CARSFX_TrafficSkids::Detach()
 {
     CARSFX_Skids::Detach();
 }
 
-
-void CARSFX_Skids::AttachController(SFXCTL* control)
+void CARSFX_Skids::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 1: m_pWheelCtl = static_cast<SFXCTL_Wheel*>(control); break;
+    case 1: m_pWheelCtl = static_cast<SFXCTL_Wheel*>(psfxctl); break;
     case 11:
-        m_pRightWheelPos = static_cast<SFXCTL_3DRightWheelPos*>(control);
+        m_pRightWheelPos = static_cast<SFXCTL_3DRightWheelPos*>(psfxctl);
         m_pRightWheelPos->AssignPositionVector(m_pWheelCtl->GetWheelPos(1, 2));
         m_pRightWheelPos->AssignVelocityVector(0);
         break;
     case 12:
-        m_pLeftWheelPos = static_cast<SFXCTL_3DLeftWheelPos*>(control);
+        m_pLeftWheelPos = static_cast<SFXCTL_3DLeftWheelPos*>(psfxctl);
         m_pLeftWheelPos->AssignPositionVector(m_pWheelCtl->GetWheelPos(0, 2));
         m_pLeftWheelPos->AssignVelocityVector(0);
         break;
     }
 }
 
-
 CARSFX_Skids::~CARSFX_Skids()
 {
     Destroy();
 }
-
 
 CARSFX_Skids::CARSFX_Skids()
 {
@@ -145,12 +128,10 @@ CARSFX_Skids::CARSFX_Skids()
     m_SkidAzimuth[1]=0;
 }
 
-
 CARSFX_TrafficSkids::CARSFX_TrafficSkids()
 {
 
 }
-
 
 void CARSFX_Skids::UpdateMixerOutputs()
 {
@@ -193,7 +174,6 @@ void CARSFX_Skids::UpdateMixerOutputs()
 
 extern RaceParameters TheRaceParameters;
 
-
 void CARSFX_Skids::InitSFX()
 {
     if (!GetPhysCar()) return;
@@ -205,7 +185,6 @@ void CARSFX_Skids::InitSFX()
     m_pSkidControl->GetRefCount();
     Enable();
 }
-
 
 void CARSFX_Skids::ProcessUpdate()
 {
@@ -246,12 +225,10 @@ void CARSFX_Skids::ProcessUpdate()
     m_pSkidControl->CommitMemberData();
 }
 
-
 CARSFX_TrafficSkids::~CARSFX_TrafficSkids()
 {
 
 }
-
 
 SndBase* SFXCTL_3DLeftWheelPos::CreateObject(unsigned int allocator)
 {
@@ -260,7 +237,6 @@ SndBase* SFXCTL_3DLeftWheelPos::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DLeftWheelPos;
 }
 
-
 SndBase* SFXCTL_3DRightWheelPos::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -268,14 +244,12 @@ SndBase* SFXCTL_3DRightWheelPos::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DRightWheelPos;
 }
 
-
 SndBase* CARSFX_Skids::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) CARSFX_Skids;
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_Skids;
 }
-
 
 SndBase* CARSFX_TrafficSkids::CreateObject(unsigned int allocator)
 {

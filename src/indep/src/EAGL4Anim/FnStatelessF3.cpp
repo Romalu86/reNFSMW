@@ -11,7 +11,7 @@ bool FnStatelessF3::GetLength(float& timeLength) const
     timeLength=static_cast<float>(statelessF3->GetNumFrames());
     return true;
 }
-void FnStatelessF3::Eval(float,float currTime,float* sqt) { EvalSQT(currTime,sqt,0); }
+void FnStatelessF3::Eval(float previousTime,float currTime,float* sqt) { EvalSQT(currTime,sqt,0); }
 void FnStatelessF3::UseFPS(bool u)
 {
     mUseFPS=u;
@@ -29,9 +29,7 @@ const AttributeBlock* FnStatelessF3::GetAttributes() const
 }
 
 namespace EAGL4Anim {
-// Native resource patch changes only the primary vptr. Obtain the actual
-// host vtable from the complete existing typed constructor, retaining all
-// resource-backed fields. These temporary constructors have no external effect.
+
 void FnStatelessF3::PatchVtbl(FnStatelessF3* target)
 {
     FnStatelessF3 prototype;
@@ -39,36 +37,34 @@ void FnStatelessF3::PatchVtbl(FnStatelessF3* target)
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
 
-
 #include "BoneMask.h"
 namespace EAGL4Anim {
-bool FnStatelessF3::EvalSQT(float current,float* output,const BoneMask* mask)
+bool FnStatelessF3::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
 {
-    if(mUseFPS) current=static_cast<float>(static_cast<double>(current)*mFPS);
+    if(mUseFPS) currTime=static_cast<float>(static_cast<double>(currTime)*mFPS);
     StatelessF3* animation=static_cast<StatelessF3*>(mpAnim);
-    const AnimationKeyInterval interval=FindStatelessKeyInterval(current,animation->mNumKeys,animation->mTimes,mPrevKey);
-    return EvalSQTfast(current,output,mask,interval.interpolate,interval.key,interval.fraction);
+    const AnimationKeyInterval interval=FindStatelessKeyInterval(currTime,animation->mNumKeys,animation->mTimes,mPrevKey);
+    return EvalSQTfast(currTime,sqt,boneMask,interval.interpolate,interval.key,interval.fraction);
 }
-bool FnStatelessF3::EvalSQTfast(float current,float* output,const BoneMask* mask,bool interpolate,int key,float fraction)
+bool FnStatelessF3::EvalSQTfast(float currTime,float* sqt,const BoneMask* boneMask,bool slerpReqd,int floorKey,float fraction)
 {
-    mPrevKey=static_cast<unsigned short>(key);
-    if(!mask)
+    mPrevKey=static_cast<unsigned short>(floorKey);
+    if(!boneMask)
     {
     StatelessF3* animation=static_cast<StatelessF3*>(mpAnim);
     const unsigned short* dofIndices=animation->mDofIdxs;
     const int numBones=animation->mNumBones;
     const StatelessF3::DofInfo* info=animation->GetDofInfo();
     short* data=animation->GetData();
-    const short* first=animation->GetFrameData(data,key);
-    if(interpolate)
+    const short* first=animation->GetFrameData(data,floorKey);
+    if(slerpReqd)
     {
-        const short* second=animation->GetFrameData(data,key+1);
+        const short* second=animation->GetFrameData(data,floorKey+1);
         for(int bone=0;bone<numBones;++bone)
         {
             UMath::Vector3 a,b;
@@ -77,9 +73,9 @@ bool FnStatelessF3::EvalSQTfast(float current,float* output,const BoneMask* mask
             first+=3;
             second+=3;
             const int dof=dofIndices[bone];
-            output[dof]=(b.x-a.x)*fraction+a.x;
-            output[dof+1]=(b.y-a.y)*fraction+a.y;
-            output[dof+2]=(b.z-a.z)*fraction+a.z;
+            sqt[dof]=(b.x-a.x)*fraction+a.x;
+            sqt[dof+1]=(b.y-a.y)*fraction+a.y;
+            sqt[dof+2]=(b.z-a.z)*fraction+a.z;
         }
     }
     else
@@ -87,7 +83,7 @@ bool FnStatelessF3::EvalSQTfast(float current,float* output,const BoneMask* mask
         for(int bone=0;bone<numBones;++bone)
         {
             const int dof=dofIndices[bone];
-            animation->UnQuantize(info[bone],first,*reinterpret_cast<UMath::Vector3*>(output+dof));
+            animation->UnQuantize(info[bone],first,*reinterpret_cast<UMath::Vector3*>(sqt+dof));
             first+=3;
         }
     }
@@ -98,33 +94,33 @@ bool FnStatelessF3::EvalSQTfast(float current,float* output,const BoneMask* mask
         for(int bone=0;bone<animation->mNumConstBones;++bone)
         {
             const unsigned int dof=indices[bone];
-            output[dof]=constants[bone*3];
-            output[dof+1]=constants[bone*3+1];
-            output[dof+2]=constants[bone*3+2];
+            sqt[dof]=constants[bone*3];
+            sqt[dof+1]=constants[bone*3+1];
+            sqt[dof+2]=constants[bone*3+2];
         }
     }
     return true;
     }
-    else return EvalSQTMask(current,output,mask,interpolate,key,fraction);
+    else return EvalSQTMask(currTime,sqt,boneMask,slerpReqd,floorKey,fraction);
 }
-bool FnStatelessF3::EvalSQTMask(float,float* output,const BoneMask* mask,bool interpolate,int key,float fraction)
+bool FnStatelessF3::EvalSQTMask(float currTime,float* sqt,const BoneMask* boneMask,bool slerpReqd,int floorKey,float fraction)
 {
-    if(mask!=mBoneMask) mBoneMask=mask;
+    if(boneMask!=mBoneMask) mBoneMask=boneMask;
     StatelessF3* animation=static_cast<StatelessF3*>(mpAnim);
     const unsigned short* dofIndices=animation->mDofIdxs;
     const int numBones=animation->mNumBones;
     const StatelessF3::DofInfo* info=animation->GetDofInfo();
     short* data=animation->GetData();
-    const short* first=animation->GetFrameData(data,key);
+    const short* first=animation->GetFrameData(data,floorKey);
     unsigned char boneIndices[120];
     for(int bone=0;bone<animation->mNumBones;++bone)
         boneIndices[bone]=static_cast<unsigned char>(static_cast<unsigned int>(dofIndices[bone])/12u);
-    if(interpolate)
+    if(slerpReqd)
     {
-        const short* second=animation->GetFrameData(data,key+1);
+        const short* second=animation->GetFrameData(data,floorKey+1);
         for(int bone=0;bone<numBones;++bone)
         {
-            if(mask->GetBone(boneIndices[bone]))
+            if(boneMask->GetBone(boneIndices[bone]))
             {
                 UMath::Vector3 a,b;
                 animation->UnQuantize(info[bone],first,a);
@@ -132,9 +128,9 @@ bool FnStatelessF3::EvalSQTMask(float,float* output,const BoneMask* mask,bool in
                 first+=3;
                 second+=3;
                 const int dof=dofIndices[bone];
-                output[dof]=(b.x-a.x)*fraction+a.x;
-                output[dof+1]=(b.y-a.y)*fraction+a.y;
-                output[dof+2]=(b.z-a.z)*fraction+a.z;
+                sqt[dof]=(b.x-a.x)*fraction+a.x;
+                sqt[dof+1]=(b.y-a.y)*fraction+a.y;
+                sqt[dof+2]=(b.z-a.z)*fraction+a.z;
             }
         }
     }
@@ -142,10 +138,10 @@ bool FnStatelessF3::EvalSQTMask(float,float* output,const BoneMask* mask,bool in
     {
         for(int bone=0;bone<numBones;++bone)
         {
-            if(mask->GetBone(boneIndices[bone]))
+            if(boneMask->GetBone(boneIndices[bone]))
             {
                 const int dof=dofIndices[bone];
-                animation->UnQuantize(info[bone],first,*reinterpret_cast<UMath::Vector3*>(output+dof));
+                animation->UnQuantize(info[bone],first,*reinterpret_cast<UMath::Vector3*>(sqt+dof));
                 first+=3;
             }
         }
@@ -156,12 +152,12 @@ bool FnStatelessF3::EvalSQTMask(float,float* output,const BoneMask* mask,bool in
         const unsigned short* indices=animation->GetConstBoneIdx();
         for(int bone=0;bone<animation->mNumConstBones;++bone)
         {
-            if(mask->GetBone(boneIndices[bone]))
+            if(boneMask->GetBone(boneIndices[bone]))
             {
                 const unsigned int dof=indices[bone];
-                output[dof]=constants[bone*3];
-                output[dof+1]=constants[bone*3+1];
-                output[dof+2]=constants[bone*3+2];
+                sqt[dof]=constants[bone*3];
+                sqt[dof+1]=constants[bone*3+1];
+                sqt[dof+2]=constants[bone*3+2];
             }
         }
     }

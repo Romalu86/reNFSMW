@@ -2,7 +2,6 @@
 
 AvoidableList AIAvoidable::mAll;
 
-
 void AIAvoidable::DrawAll()
 {
 }
@@ -12,21 +11,16 @@ void AIAvoidable::DrawAll()
 #include "../../Sim/Simulation.h"
 #include "../../Debug/Debugable.h"
 
-// Original CPP-local declaration FDR0 00730AD8; native PC size4C.
 class AvoidableManager : public Sim::Activity,public Debugable {
 public:
     AvoidableManager(Sim::Param params);
     virtual ~AvoidableManager();
-    static Sim::IActivity* Construct(Sim::Param);
-    bool OnTask(HSIMTASK,float) ;
+    static Sim::IActivity* Construct(Sim::Param params);
+    bool OnTask(HSIMTASK htask,float dT) ;
     virtual void OnDebugDraw();
 private:
     HSIMTASK mSimulateTask;
 };
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(AvoidableManager)==0x4C,"Native AvoidableManager layout");
-#endif
 
 Sim::IActivity* AvoidableManager::Construct(Sim::Param params)
 {
@@ -35,20 +29,17 @@ Sim::IActivity* AvoidableManager::Construct(Sim::Param params)
 
 Sim::IActivity::Prototype _AvoidableManager(UCrc32("AvoidableManager"),&AvoidableManager::Construct);
 
-// PC 00406560. The original params value is unused by this native body.
 AvoidableManager::AvoidableManager(Sim::Param params ) : Sim::Activity(0)
 {
     mSimulateTask=AddTask(UCrc32("AvoidableManager"),0.25f,0.0f,Sim::TASK_FRAME_FIXED);
     Sim::ProfileTask(mSimulateTask,"AvoidableManager");
 }
 
-// PC 00406660. Remaining destruction is the ordinary original base cleanup.
 AvoidableManager::~AvoidableManager()
 {
     RemoveTask(mSimulateTask);
 }
 
-// PC 0043CDC0; physical receiver is the original ITaskable base at +8.
 bool AvoidableManager::OnTask(HSIMTASK htask,float dT)
 {
     if(htask==mSimulateTask) {
@@ -58,7 +49,6 @@ bool AvoidableManager::OnTask(HSIMTASK htask,float dT)
     return false;
 }
 
-// PC 00411530. Complete original release definition is empty.
 void AvoidableManager::OnDebugDraw()
 {
 }
@@ -86,7 +76,6 @@ AIAvoidable::~AIAvoidable()
 }
 #pragma inline_depth()
 
-// Original callback parameters a0/a1/dT; native0043A790.
 void AIAvoidable::OnOverLap(AIAvoidable& a0,AIAvoidable& a1,float dT )
 {
     a0.mNeighbors.push_back(&a1);

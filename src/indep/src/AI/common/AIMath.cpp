@@ -1,8 +1,6 @@
 #include "../AIMath.h"
 #include <cmath>
 
-// PC 0040B1B0. The step, accumulated time and heading remain in x87
-// registers; projected velocity and each destination coordinate store float.
 void AI::Math::PredictPosition(float predictTime,const UMath::Vector3& position,const UMath::Vector3& vfwd,float yaw,const UMath::Vector3& linearVelocity,float angularVelocity,UMath::Vector3& result)
 {
     float step=(predictTime)*0.1f;
@@ -26,8 +24,7 @@ void AI::Math::PredictPosition(float predictTime,const UMath::Vector3& position,
     }
 }
 
-// Original external UEALibs boundary F01947; no dependency implementation here.
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
 bool AI::Math::SegmentSphereIntersect(const UMath::Vector3& p0,
     const UMath::Vector3& p1,const UMath::Vector3& cen,float radius,

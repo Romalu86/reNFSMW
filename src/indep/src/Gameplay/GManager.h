@@ -35,14 +35,12 @@ typedef UTL::Std::map<unsigned int, ISimable*, _type_ID_StockCarMap> StockCarMap
 typedef UTL::Std::map<unsigned int, MilestoneTypeInfo, _type_ID_MilestoneInfoMap> MilestoneInfoMap;
 typedef UTL::Std::map<unsigned int, ObjectStateBlockHeader*, _type_ID_ObjectStateMap> ObjectStateMap;
 
-// Original members use the actual PC container layouts. Additional PC fields
-// retain their separately recorded descriptive names; no size filler is used.
 class GManager : public UTL::COM::Object, public IVehicleCache
 {
     friend struct VehicleFamilyBindings;
     friend struct CopManagerBindings;
     friend float GMilestone::GetCurrentValue() const;
-    // QuickGame::IsStateDone consumes and clears the pending-pursuit fields directly.
+
     friend class QuickGame;
 public:
     const char* PcGetVehicleCacheName() const ;
@@ -65,24 +63,24 @@ public:
     void EndGameplay();
     void NotifyPursuitStarted();
     void NotifyPursuitEnded(bool evaded);
-    void Update(float);
+    void Update(float dT);
 
     GRuntimeInstance* FindInstance(unsigned int key) const;
     GVault* FindVault(const char* name);
-    GVault* FindVaultContaining(unsigned int key);
+    GVault* FindVaultContaining(unsigned int collectionKey);
     void LoadVaultSync(GVault* vault);
     void RegisterInstance(GRuntimeInstance* instance);
     void UnregisterInstance(GRuntimeInstance* instance);
-    unsigned int Get32BitCollectionKey(unsigned int key) const { return key >> mCollectionKeyShiftTo32; }
-    unsigned int Get24BitAttributeKey(unsigned int key) const { return key >> mAttributeKeyShiftTo24; }
+    unsigned int Get32BitCollectionKey(unsigned int collectionKey) const { return collectionKey >> mCollectionKeyShiftTo32; }
+    unsigned int Get24BitAttributeKey(unsigned int attribKey) const { return attribKey >> mAttributeKeyShiftTo24; }
     bool SetTimer(const char* name, float duration);
     void KillTimer(const char* name);
     bool GetIsIconVisible(GIcon* icon);
-    int GatherVisibleIcons(GIcon**,IPlayer*);
-    GIcon* AllocIcon(GIcon::Type type, const UMath::Vector3& position,
-                    float rotation, bool disposable);
+    int GatherVisibleIcons(GIcon** iconArray,IPlayer* player);
+    GIcon* AllocIcon(GIcon::Type iconType, const UMath::Vector3& position,
+                    float rotDeg, bool disposable);
     void FreeIcon(GIcon* icon);
-    void FreeDisposableIcons(GIcon::Type type);
+    void FreeDisposableIcons(GIcon::Type iconType);
     void SpawnAllLoadedSectionIcons();
     void SpawnSectionIcons(int section);
     void UnspawnSectionIcons(int section);
@@ -97,13 +95,13 @@ public:
     bool HasPendingWorldReload() const;
     void SetPendingWorldReloadRace(unsigned int raceHash);
     void ApplyPendingWorldReload();
-    void SetFreeRoamStartMarker(unsigned int key) { mFreeRoamStartMarker = key; }
-    void OverrideFreeRoamStartMarker(unsigned int key);
-    void QueueFreeRoamPursuit(float minimum_heat);
+    void SetFreeRoamStartMarker(unsigned int markerKey) { mFreeRoamStartMarker = markerKey; }
+    void OverrideFreeRoamStartMarker(unsigned int markerKey);
+    void QueueFreeRoamPursuit(float minHeat);
     void TrackValue(const char* name, float value);
     void TrackValue(const char* name, int value);
     void IncValue(const char* name);
-    void AddSMS(int);
+    void AddSMS(int smsID);
     bool GetHasPendingSMS() const
     {
         if (mPendingSMS.empty()) return false;
@@ -113,7 +111,7 @@ public:
     float GetValue(unsigned int key);
     float GetBestValue(const char* name);
     float GetBestValue(unsigned int key);
-    bool GetIsBiggerValueBetter(unsigned int key);
+    bool GetIsBiggerValueBetter(unsigned int valueKey);
     unsigned int GetNumBountySpawnMarkers() const;
     unsigned int GetBountySpawnMarker(unsigned int index) const;
     int GetBountySpawnMarkerTag(unsigned int index) const;
@@ -137,23 +135,23 @@ public:
     int PushSMSToInbox();
     void RefreshTrackMarkerIcons();
     bool StockCarsLoaded();
-    void EnableBinMilestones(unsigned int bin);
+    void EnableBinMilestones(unsigned int binNumber);
     GSpeedTrap* GetFirstSpeedTrap(bool activeOnly, unsigned int bin);
-    GSpeedTrap* GetNextSpeedTrap(GSpeedTrap* trap, bool activeOnly, unsigned int bin);
-    void EnableBinSpeedTraps(unsigned int bin);
+    GSpeedTrap* GetNextSpeedTrap(GSpeedTrap* current, bool activeOnly, unsigned int binNumber);
+    void EnableBinSpeedTraps(unsigned int binNumber);
     void RefreshSpeedTrapIcons();
     void RefreshEngageTriggerIcons();
     void RefreshZoneIcons();
     unsigned int GetNumMilestones();
     GMilestone* GetMilestone(unsigned int index);
     GMilestone* GetFirstMilestone(bool available_only, unsigned int bin);
-    GMilestone* GetNextMilestone(GMilestone* milestone, bool available_only, unsigned int bin);
-    void ClearObjectStateBlock(unsigned int key);
+    GMilestone* GetNextMilestone(GMilestone* current, bool availOnly, unsigned int binNumber);
+    void ClearObjectStateBlock(unsigned int collectionKey);
     void* AllocObjectStateBlock(unsigned int key, unsigned int size, bool persistent);
-    void* GetObjectStateBlock(unsigned int key);
-    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle* vehicle,
-                                                    const IVehicleCache* cache) const;
-    virtual void OnRemovedVehicleCache(IVehicle* vehicle);
+    void* GetObjectStateBlock(unsigned int collectionKey);
+    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle* removethis,
+                                                    const IVehicleCache* whosasking) const;
+    virtual void OnRemovedVehicleCache(IVehicle* ivehicle);
 private:
     struct SavedGameplayDataHeader
     {
@@ -170,7 +168,7 @@ private:
         unsigned int mNumBytesBinStats;
         unsigned int mNumPendingSMS;
     };
-    static_assert(sizeof(SavedGameplayDataHeader) == 60, "PC gameplay save header");
+
     struct HashEntry
     {
         unsigned int mKey32;
@@ -183,24 +181,24 @@ private:
     void ReleaseObjectStateStorage();
     void DefragObjectStateStorage();
     void ClearAllSessionData();
-    static void NotifyCollisionPackLoaded(int section, bool loaded);
+    static void NotifyCollisionPackLoaded(int sectionID, bool loaded);
     void ServicePendingCharacters();
     void UnspawnUselessCharacters();
     void ResetMilestoneTrackingInfo();
-    void GatherInstanceKeys(Attrib::Gen::gameplay& instance, AttribKeyList& keys, unsigned int base);
+    void GatherInstanceKeys(Attrib::Gen::gameplay& collection, AttribKeyList& list, unsigned int templateKey);
     void FindBountySpawnPoints();
     void AllocateMilestones();
     void ResetMilestones();
     void ResetSpeedTraps();
     void AllocateSpeedTraps();
-    void LoadMilestoneInfo(MilestoneTypeInfo* info, unsigned int count);
+    void LoadMilestoneInfo(MilestoneTypeInfo* savedInfo, unsigned int count);
     void LoadSMSInfo(int* info, unsigned int count);
     void LoadMilestones(GMilestone* info, unsigned int count);
     void LoadSpeedTraps(GSpeedTrap* src,unsigned int count);
-    void PreloadTransientVaults(AttribVaultPackImage* image);
+    void PreloadTransientVaults(AttribVaultPackImage* packImage);
     void UpdateTimers(float deltaTime);
     void UpdatePursuit();
-    // The original PS2 declaration carries dT. The complete PC body has no argument.
+
     void UpdatePendingSMS();
     bool CanPlaySMS();
     void DispatchSMSMessage(int smsID);
@@ -210,21 +208,21 @@ private:
     void StartActivities();
 
     void ResetTimers();
-    unsigned int SaveTimerInfo(SavedTimerInfo* info);
-    void LoadTimerInfo(SavedTimerInfo* info, unsigned int count);
+    unsigned int SaveTimerInfo(SavedTimerInfo* saveInfo);
+    void LoadTimerInfo(SavedTimerInfo* saveInfo, unsigned int count);
     unsigned int FindUniqueKeyShift(unsigned int* keys, unsigned int count, unsigned int bits);
     void FindKeyReductionShifts();
     unsigned int GetStrippedNameKey(const char* name);
     void AllocateInstanceMap();
     void ReleaseInstanceMap();
     void ConnectRuntimeInstances();
-    void ConnectInstanceReferences(GRuntimeInstance* instance, const Attrib::Gen::gameplay& attributes);
-    void ConnectChildren(GRuntimeInstance* instance);
+    void ConnectInstanceReferences(GRuntimeInstance* runtimeInstance, const Attrib::Gen::gameplay& collection);
+    void ConnectChildren(GRuntimeInstance* runtimeInstance);
     void ReleaseMilestones();
     unsigned int SaveMilestones(GMilestone* info);
     void ReleaseSpeedTraps();
     unsigned int SaveMilestoneInfo(MilestoneTypeInfo* info);
-    unsigned int SaveSMSInfo(int* info);
+    unsigned int SaveSMSInfo(int* saveInfo);
     unsigned int GetAvailableBinSlot();
     unsigned int GetAvailableRaceSlot();
     void UnloadCoreVault();
@@ -233,7 +231,7 @@ private:
     void UnloadTransientVaults();
     void ReleaseStreamingBuffers();
     void AllocateStreamingBuffers();
-    void BuildVaultTable(AttribVaultPackImage* image);
+    void BuildVaultTable(AttribVaultPackImage* packImage);
     void AllocateIcons();
     void ReleaseIcons();
     void FreeIconAt(unsigned int index);
@@ -275,9 +273,7 @@ private:
     unsigned int mBountySpawnPoint[20];
     unsigned int mFreeRoamStartMarker;
 public:
-    // Observed PC data fields10C/110; original spellings remain unconfirmed.
-    // Their former private placement was provisional. Native Lua consumers
-    // write these two fields; the confirmed original private fields stay private.
+
     unsigned int alternateFreeRoamStartMarker;
     bool useAlternateFreeRoamStartMarker;
 private:

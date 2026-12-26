@@ -21,11 +21,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x0122A164.
 class EShockObject : public Event
 {
 public:
-    // Original nested type record 0x0122A158.
+
     struct StaticData : public Event::StaticData
     {
         float fAmount;
@@ -38,7 +37,6 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 0x00624F10; PS2 procedure 0x0122A194.
 #pragma optimize("w", on)
 EShockObject::EShockObject(float pAmount, unsigned int phSimable)
     : Event(16),
@@ -48,18 +46,15 @@ EShockObject::EShockObject(float pAmount, unsigned int phSimable)
 }
 #pragma optimize("", on)
 
-// PC 0x00624F30; PS2 procedure 0x0122A644.
 const char* EShockObject::GetEventName() const
 {
     return "EShockObject";
 }
 
-// PC 0x00624F40; PS2 procedure 0x0122A7D0.
-void EShockObject_ResolveEvent_Callback(void* data , const UGroup* context )
+void EShockObject_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00630E40; PS2 procedure 0x0122A6BC.
 void EShockObject_MakeEvent_Callback(const void* staticData)
 {
     const EShockObject::StaticData* data = static_cast<const EShockObject::StaticData*>(staticData);
@@ -69,10 +64,9 @@ void EShockObject_MakeEvent_Callback(const void* staticData)
         ::new (memory) EShockObject(data->fAmount, gEventDynamicData.fhSimable);
 }
 
-// PC 0x00630E80; PS2 procedure 0x0122A734.
-int EShockObject_MakeEvent_LuaBinding(lua_State* L)
+int EShockObject_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
         struct Number
         {
@@ -86,12 +80,11 @@ int EShockObject_MakeEvent_LuaBinding(lua_State* L)
             explicit EventHandle(unsigned int handle) : value(handle) {}
             operator unsigned int() const { return value; }
         };
-        new (gCreationPoint) EShockObject(Number(lua_tonumber(L, 1)), EventHandle(gEventDynamicData.fhSimable));
+        new (gCreationPoint) EShockObject(Number(lua_tonumber(luaState, 1)), EventHandle(gEventDynamicData.fhSimable));
     }
     return 0;
 }
 
-// R26 complete event executor; native 0063B000..0063B088.
 EShockObject::~EShockObject()
 {
     ISimable* iowner = ISimable::FindInstance(reinterpret_cast<HSIMABLE>(fhSimable));

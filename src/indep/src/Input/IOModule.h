@@ -10,14 +10,14 @@ class IOModule
     int fDisconnected;
     Timer LastTimeDeviceChanged;
 public:
-    // Registered PC shutdown adapter88E5E0 is empty; implicit cleanup has no credit.
+
     ~IOModule() {}
     void Release();
     void Initialize();
     void UpdateAllDevices();
     static IOModule& GetIOModule();
     void Update();
-    bool EnableUpdating(bool enabled);
+    bool EnableUpdating(bool enable);
     bool MultitapConnected();
     bool IsUnplugged(int port);
     void SetAttributeData();
@@ -27,8 +27,8 @@ public:
     Timer GetLastTimeAnyInputRecieved();
 private:
     IOModule();
-    IOModule(const IOModule&);
-    IOModule& operator=(const IOModule&);
+    IOModule(const IOModule& ioModule);
+    IOModule& operator=(const IOModule& other);
     void CreateDevices();
     void ReleaseDevices();
     bool CheckUnplugged();
@@ -36,8 +36,6 @@ private:
     bool HaveAnyDevicesChanged();
 };
 
-// R26: complete typed inline operation in IsJoystickTypeWheel63442F.
 inline int IOModule::GetNumDevices() { return fNumDevices; }
 
-// R26: complete typed read64BBA7..64BBAA in the PC inactivity check.
 inline Timer IOModule::GetLastTimeAnyInputRecieved() { return LastTimeDeviceChanged; }

@@ -1,3 +1,5 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/RenderingFlags.hpp"
 #include "Rain.hpp"
 #include "WeatherMan.hpp"
 #include "TrackPath.hpp"
@@ -6,22 +8,19 @@
 #include "../ecstasy/Texture.hpp"
 #include "../../bware/inc/bware.hpp"
 
-// All spellings are supplied PS2 globals. Upstream names AlwaysRain and
-// GeneralRainAmount are not present in the debug file and are not adopted.
-unsigned int precipDEBUG=0;              // PC009B0A30
-float precipPERCENT=1.0f;                 // PC00904A14
+unsigned int precipDEBUG=0;
+float precipPERCENT=1.0f;
 #pragma bss_seg(push, ".bss$W68")
-float rainOverrideIntensity;         // PC009B0A48
+float rainOverrideIntensity;
 #pragma bss_seg(pop)
-float twkCloudsMinAmount=0.0f;            // PC009B0A3C
-int FogControlOverRide=0;                // PC009B0A70
+float twkCloudsMinAmount=0.0f;
+int FogControlOverRide=0;
 float RAINX=0.02f,RAINY=0.02f,RAINZ=0.03f,RAINZconstant=0.35f;
 float precipBoundX=20.0f,precipBoundY=7.0f,precipBoundZ=6.0f;
 float precipAheadX=8.0f,precipAheadY=0.0f,precipAheadZ=0.0f;
 float RAINwindEffect=0.3f;
 float RAINRadiusX=0.01f,RAINRadiusY=0.45f,RAINRadiusZ=0.05f;
 
-// PC00749D70..00749DB4. Both player views are initialized unconditionally.
 void SetRainBase()
 {
     eGetView(EVIEW_PLAYER1,false)->Precipitation->SetRoadDampness(0.0f);
@@ -30,8 +29,6 @@ void SetRainBase()
     eGetView(EVIEW_PLAYER2,false)->Precipitation->Init(INACTIVE,1.0f);
 }
 
-// PC00749DC0..00749F92. Original OnScreenRain/ePoly member constructors
-// remain their own named calls. Unknown ePoly bytes are not silently omitted.
 Rain::Rain(eView* view,RainType StartType)
 {
     RoadDampness=0.0f;
@@ -44,7 +41,7 @@ Rain::Rain(eView* view,RainType StartType)
     NoRain=0;
     NoRainAhead=0;
     NumRainPoints=-1;
-    // PC749DC0: the two complete polygon records are initialized separately.
+
     PRECIPpoly[RAIN].UVs[0][0]=0.0f;
     PRECIPpoly[RAIN].UVs[0][1]=1.0f;
     PRECIPpoly[RAIN].UVs[1][0]=0.1f;
@@ -99,7 +96,6 @@ Rain::Rain(eView* view,RainType StartType)
     IsValidRainCurtainPos=CT_INACTIVE;
 }
 
-// PC0073C6B0..0073C96F. Percent is unused by this PC implementation.
 void Rain::Init(RainType type,float percent )
 {
     texture_info[RAIN]=GetTextureInfo(bStringHash("RAINDROP"),0,0);
@@ -153,13 +149,11 @@ void Rain::Init(RainType type,float percent )
     }
 }
 
-// PC0073C970..0073C97A.
 void SetOverRideRainIntensity(float intensity)
 {
     rainOverrideIntensity=intensity;
 }
 
-// PC0073CC30..0073CC79. CameraPosition/CameraDirection are unused.
 void Rain::Seed(RainPointsDef* rainpoints,bVector3* CameraPosition ,bVector3* CameraDirection )
 {
     rainpoints->NormalizedPoint[NewSwapBuffer].z=precipAheadZ+precipBoundZ;
@@ -172,7 +166,6 @@ void Rain::Seed(RainPointsDef* rainpoints,bVector3* CameraPosition ,bVector3* Ca
     dest.z=static_cast<float>(z);
 }
 
-// PC0073CC80..0073CCE7.
 void Rain::SetRainIntensity(float percent)
 {
     if (precipDEBUG)
@@ -184,7 +177,6 @@ void Rain::SetRainIntensity(float percent)
     Percentages[INACTIVE]=1.0f-Percentages[RAIN];
 }
 
-// PC0073CCF0..0073CD2E.
 void Rain::Change(RainType type,float percent)
 {
     unsigned int desired=static_cast<unsigned int>(static_cast<float>(DesiredActive)*percent);
@@ -192,7 +184,6 @@ void Rain::Change(RainType type,float percent)
     DesiredNumOfType[type]=desired;
 }
 
-// PC0073CD30..0073CD96. DripSpeed uses the original double constant0.02.
 OnScreenRain::OnScreenRain()
 {
     NumOnScreen=0;
@@ -208,7 +199,6 @@ OnScreenRain::OnScreenRain()
     }
 }
 
-// PC0073CFA0..0073CFE0.
 void OnScreenRain::GetData(int index,float* x,float* y,float* decay,float* size,int* dripShape)
 {
     *x=Points[index].x;
@@ -218,7 +208,6 @@ void OnScreenRain::GetData(int index,float* x,float* y,float* decay,float* size,
     if (dripShape) *dripShape=Points[index].DripShape;
 }
 
-// PC0073CFE0..0073D017.
 int AmIinATunnel(eView* view,int CheckOverPass)
 {
     if (!view->Precipitation) return 0;
@@ -226,14 +215,11 @@ int AmIinATunnel(eView* view,int CheckOverPass)
     return view->Precipitation->inTunnel;
 }
 
-
-// Original globals FDR30 01880CFC/01880D08/01880D14.
-float snowPercent=1.0f;  // PC00904AD4
-float rainPercent=1.0f;  // PC00904AD8
-float fogPercent=0.0f;   // PC009B0A40
+float snowPercent=1.0f;
+float rainPercent=1.0f;
+float fogPercent=0.0f;
 extern float TUNHEIGHT;
 
-// PC00749FB0..0074A06A. Twelve scalar stores; vector pad components untouched.
 void Rain::AttachRainCurtain(float x0,float y0,float z0,float x1,float y1,float z1,
                             float x2,float y2,float z2,float x3,float y3,float z3)
 {
@@ -253,8 +239,6 @@ void Rain::AttachRainCurtain(float x0,float y0,float z0,float x1,float y1,float 
     CurtainLength=std::sqrt(vfq);
 }
 
-// PC0074A070..0074A157. The otherwise unused normalized perpendicular is
-// retained: the original PC makes this call before GetOpposite.
 void Rain::FindCurtains()
 {
     CameraMover* cameraMover=MyView->GetCameraMover();
@@ -272,8 +256,6 @@ void Rain::FindCurtains()
     static_cast<TrackPathZone*>(the_zone)->GetOpposite(&ent0,&ent1,&ext0,&ext1);
 }
 
-// PC0074A160..0074A31C. Receiver of AttachRainCurtain is the view's
-// precipitation object; no assumption that it is this object is introduced.
 void Rain::FindCurtain()
 {
     CameraMover* cameraMover=MyView->GetCameraMover();
@@ -306,7 +288,6 @@ void Rain::FindCurtain()
     }
 }
 
-// PC0074AB20..0074ACB6. zspeed is the original function static, raw01887B6C.
 void Rain::Debug()
 {
     static float zspeed=0.0f;
@@ -341,29 +322,25 @@ void Rain::Debug()
 #include "../camera/Camera.hpp"
 #include <cstdint>
 
-// Original arrays and exact native CRT labels. Compiler initialization and
-// destruction use the existing48/28-byte ParameterAccessor implementations.
-// Own PS2 globals0187F1CC/0187F1D8/0188D5B4; native CRT88C5B0/5D0/620.
 ParameterAccessor RainAccessor("Rain");
 ParameterAccessor CloudAccessor("Clouds");
 ParameterAccessorBlendByDistance WindAccessor[2]={
     ParameterAccessorBlendByDistance("Wind"),ParameterAccessorBlendByDistance("Wind")
-}; //009B2A90/009B0C3C/00905800, canonical named constructors and destructors.
+};
 ParameterAccessorBlendByDistance FogAccessor[2]={
     ParameterAccessorBlendByDistance("Normal Fog"),ParameterAccessorBlendByDistance("Normal Fog")
-}; //00905860; CRT0088C860
+};
 ParameterAccessorBlendByDistance RainFogAccessor[2]={
     ParameterAccessorBlendByDistance("Rain Fog"),ParameterAccessorBlendByDistance("Rain Fog")
-}; //009058C0; CRT0088CAA0
+};
 ParameterAccessor FogBlendDistAccessor[2]={
     ParameterAccessor("Fog Blend Distance"),ParameterAccessor("Fog Blend Distance")
-}; //00905920; CRT0088CCE0
-FogQuery sceneFogQuery; //009AE364
+};
+FogQuery sceneFogQuery;
 
-// PC00753D90..00754286; own original rain.cpp scope01892B70.
-int FogQuery::CalculateFogInfo(eView* view,int unused)
+int FogQuery::CalculateFogInfo(eView* view,int InFE)
 {
-    (void)unused;
+    (void)InFE;
     const int index=static_cast<int>(view->ID)-1;
     ParameterAccessorBlendByDistance& normal=FogAccessor[index];
     if (!normal.IsValid()) return 0;
@@ -386,7 +363,7 @@ int FogQuery::CalculateFogInfo(eView* view,int unused)
     std::uint32_t blueValue=static_cast<std::uint32_t>(static_cast<long long>(blue));
     std::uint32_t greenValue=static_cast<std::uint32_t>(static_cast<long long>(green));
     std::uint32_t redValue=static_cast<std::uint32_t>(static_cast<long long>(red));
-    DistFogColour=((((blueValue|0xFFFF8000u)<<8)|greenValue)<<8)|redValue;
+    DistFogColour=((((blueValue|DIST_FOG_ALPHA_BLUE_PREFIX)<<8)|greenValue)<<8)|redValue;
     if (FogControlOverRide)
     {
         FogFalloff=BaseFogFalloff;
@@ -404,7 +381,7 @@ int FogQuery::CalculateFogInfo(eView* view,int unused)
         green=static_cast<float>(greenValue);
         blue=static_cast<float>(blueValue);
         DistFogStart=BaseWeatherFogStart;
-        DistFogColour=((((blueValue|0xFFFF8000u)<<8)|greenValue)<<8)|redValue;
+        DistFogColour=((((blueValue|DIST_FOG_ALPHA_BLUE_PREFIX)<<8)|greenValue)<<8)|redValue;
     }
     float amount=view->Precipitation?view->Precipitation->GetRainIntensity():0.0f;
     if (amount==0.0f)
@@ -452,7 +429,7 @@ int FogQuery::CalculateFogInfo(eView* view,int unused)
                     static_cast<unsigned int>(static_cast<long long>(rainRed)),
                     static_cast<unsigned int>(static_cast<long long>(rainGreen)),
                     static_cast<unsigned int>(static_cast<long long>(rainBlue)));
-            DistFogColour=((((blueValue|0xFFFF8000u)<<8)|greenValue)<<8)|redValue;
+            DistFogColour=((((blueValue|DIST_FOG_ALPHA_BLUE_PREFIX)<<8)|greenValue)<<8)|redValue;
         }
     }
     return 1;
@@ -460,40 +437,36 @@ int FogQuery::CalculateFogInfo(eView* view,int unused)
 
 #include "../ecstasy/eMath.hpp"
 
-// Own original variables0188C840/4C/64; PS2 windAxis has16-byte ELF storage.
-float windAng; //native009B0A50
-float swayMax=1.5f; //native00904AE8
-bVector3 windAxis; //native009B3510
+float windAng;
+float swayMax=1.5f;
+bVector3 windAxis;
 
-// PC0073CAD0..0073CC15. Full wind transform and shared-axis updates.
 #pragma optimize("y", off)
-void CreateWindRotMatrix(eView* pcView, bMatrix4* pcOutput,
-                               int pcAngle, bMatrix4* pcSource)
+void CreateWindRotMatrix(eView* view, bMatrix4* windrot,
+                               int offset, bMatrix4* pcSource)
 {
     bMatrix4 pcMatrix;
     PcCopyMatrix4(&pcMatrix, pcSource);
-    const int pcPhase = static_cast<int>((static_cast<float>(pcAngle) + windAng) * 65536.0f);
+    const int pcPhase = static_cast<int>((static_cast<float>(offset) + windAng) * 65536.0f);
     const float pcSway = static_cast<float>(
         static_cast<float>(bSin(static_cast<unsigned short>(pcPhase / 360))) * swayMax);
     const bMatrix4 identity = { {1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1} };
-    *pcOutput = identity;
+    *windrot = identity;
     windAxis.x = 1.0f;
     windAxis.y = 0.0f;
     windAxis.z = 0.0f;
-    if (pcView->Precipitation)
-        PcNormalizeVector3(&windAxis, pcView->Precipitation->GetWind());
+    if (view->Precipitation)
+        PcNormalizeVector3(&windAxis, view->Precipitation->GetWind());
     pcMatrix.v1.x = -pcMatrix.v1.x;
     pcMatrix.v0.y = -pcMatrix.v0.y;
     pcMatrix.v3.x = pcMatrix.v3.y = pcMatrix.v3.z = 0.0f;
     pcMatrix.v3.w = 1.0f;
     eMulVector(&windAxis, &pcMatrix, &windAxis);
     const int pcRotation = static_cast<int>(static_cast<float>(pcSway) * 65536.0f) / 360;
-    eCreateAxisRotationMatrix(pcOutput, windAxis, static_cast<unsigned short>(pcRotation));
-    eRotateZ(pcOutput, pcOutput, static_cast<unsigned short>(pcRotation));
+    eCreateAxisRotationMatrix(windrot, windAxis, static_cast<unsigned short>(pcRotation));
+    eRotateZ(windrot, windrot, static_cast<unsigned short>(pcRotation));
 }
 #pragma optimize("", on)
-
-
 
 #include "OnlineManager.hpp"
 #include "../misc/GameFlow.hpp"
@@ -519,7 +492,7 @@ float GetPrecipitationTime()
     return ((TheOnlineManager.GetMasterTime()+(seconds%503u)*1000u)%503000u)*0.001f;
 }
 
-float GetRainPhase(float x,float)
+float GetRainPhase(float x,float y)
 {
     const int phase=static_cast<int>((GetPrecipitationTime()*0.7142857313156128f+x*0.02f)*65536.0f);
     float value=bCos(static_cast<unsigned short>(phase/360));
@@ -527,7 +500,7 @@ float GetRainPhase(float x,float)
     return 1.0f-std::fabs(value);
 }
 
-float GetCloudPhase(float x,float)
+float GetCloudPhase(float x,float y)
 {
     const int phase=static_cast<int>((GetPrecipitationTime()*0.7142857313156128f+x*0.02f)*65536.0f);
     float value=bSin(static_cast<unsigned short>(phase/360));
@@ -800,9 +773,9 @@ void Rain::Update()
     else CamVelLOCAL.x=CamVelLOCAL.y=CamVelLOCAL.z=0;
     if (precipDEBUG) Debug();
     PcNormalizeVector3(&carDirection,&carDirection);
-    unsigned short angle=static_cast<unsigned short>(0x4000-bASin(carDirection.x+
+    unsigned short angle=static_cast<unsigned short>(ANGLE_TURN_QUARTER-bASin(carDirection.x+
         (carDirection.z+carDirection.y)*0.0f));
-    if (carDirection.y<0.0f) angle=static_cast<unsigned short>(0xfbb4-angle);
+    if (carDirection.y<0.0f) angle=static_cast<unsigned short>(RAIN_REVERSE_HEADING_BIAS-angle);
     __declspec(align(16)) bMatrix4 matrix;
     eCreateRotationZ(&matrix,angle);
     { const bVector4 row = {position.x,position.y,position.z,1.0f}; matrix.v3 = row; }

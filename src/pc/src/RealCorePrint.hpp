@@ -1,4 +1,4 @@
 #pragma once
 #include <cstdarg>
-void PrintFormattedChannel(int,const char*,std::va_list);
-void PrintFormattedChannel(int,const wchar_t*,std::va_list);
+void PrintFormattedChannel(int channel,const char* format,std::va_list arguments);
+void PrintFormattedChannel(int channel,const wchar_t* format,std::va_list arguments);

@@ -6,7 +6,6 @@
 
 enum CAR_PART_ID;
 
-// Complete original named storage; historical Sim::Connection base ABI is pending.
 class VehicleFragmentConn : public Sim::Connection,public bTNode<VehicleFragmentConn>
 {
 public:

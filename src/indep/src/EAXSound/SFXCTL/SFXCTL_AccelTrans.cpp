@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../EAXCarState.hpp"
 #include "../../interfaces/simactivities/INIS.h"
 #include "SFXCTL_Physics.hpp"
@@ -6,21 +7,17 @@
 #include "SFXCTL_Shifting.hpp"
 #include "SFXCTL_AccelTrans.hpp"
 
-// PC TypeInfo 0x8ee704; all four original fields traced.
-SndBase::TypeInfo SFXCTL_AccelTrans::s_TypeInfo = {static_cast<int>(0x20030u), const_cast<char*>("SFXCTL_AccelTrans"), &SFXCTL::s_TypeInfo, &SFXCTL_AccelTrans::CreateObject};
-
+SndBase::TypeInfo SFXCTL_AccelTrans::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_ACCEL_TRANS), const_cast<char*>("SFXCTL_AccelTrans"), &SFXCTL::s_TypeInfo, &SFXCTL_AccelTrans::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_AccelTrans::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_AccelTrans::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_AccelTrans::GetController(int index)
 {
@@ -32,22 +29,19 @@ int SFXCTL_AccelTrans::GetController(int index)
     }
 }
 
-
 void SFXCTL_AccelTrans::Destroy()
 {
 
 }
 
-
-void SFXCTL_AccelTrans::AttachController(SFXCTL* control)
+void SFXCTL_AccelTrans::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(control); break;
-    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(control); break;
+    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(psfxctl); break;
     }
 }
-
 
 void SFXCTL_AccelTrans::InitSFX()
 {
@@ -58,14 +52,12 @@ void SFXCTL_AccelTrans::InitSFX()
     PlayEngOffSweet = false;
 }
 
-
 void SFXCTL_AccelTrans::SetupSFX(CSTATE_Base* state)
 {
     SndBase::SetupSFX(state);
     m_UGL = m_pEAXCar->GetEngineUpgradeLevel();
     m_pAccelTransDataSet = &m_pEAXCar->GetAccelInfo();
 }
-
 
 #pragma optimize("y", off)
 SFXCTL_AccelTrans::SFXCTL_AccelTrans()
@@ -74,7 +66,6 @@ SFXCTL_AccelTrans::SFXCTL_AccelTrans()
 
 }
 #pragma optimize("", on)
-
 
 void SFXCTL_AccelTrans::UpdateParams(float t)
 {
@@ -91,7 +82,6 @@ void SFXCTL_AccelTrans::UpdateParams(float t)
     UpdateState(t);
 }
 
-
 #pragma inline_depth(0)
 void SFXCTL_AccelTrans::BeginAccelTrans()
 {
@@ -103,7 +93,6 @@ void SFXCTL_AccelTrans::BeginAccelTrans()
     t_LastAccelTrans=m_fRunningTime;
 }
 #pragma inline_depth()
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -118,7 +107,6 @@ void SFXCTL_AccelTrans::BeginAccelTrans_Idle()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 bool SFXCTL_AccelTrans::ShouldBeginAccelTrans()
 {
     if (m_pEAXCar->GetThrottle()-m_pEngineCtl->m_pPhysicsCtl->m_OldThrottle<30.0f) return false;
@@ -130,7 +118,6 @@ bool SFXCTL_AccelTrans::ShouldBeginAccelTrans()
     return true;
 }
 
-
 bool SFXCTL_AccelTrans::ShouldPlayEngOffSweet()
 {
     if (eAccelTransFxState!=static_cast<FX_ACCEL_STATE>(0)) return false;
@@ -139,7 +126,6 @@ bool SFXCTL_AccelTrans::ShouldPlayEngOffSweet()
     if (m_pEAXCar->GetCurGear()>=static_cast<Gear>(3)) return true;
     return false;
 }
-
 
 bool SFXCTL_AccelTrans::ShouldBeginAccelTrans_Idle()
 {
@@ -154,7 +140,6 @@ bool SFXCTL_AccelTrans::ShouldBeginAccelTrans_Idle()
     return true;
 }
 
-
 #pragma optimize("y", off)
 void SFXCTL_AccelTrans::UpdateRPM(float t)
 {
@@ -168,7 +153,6 @@ void SFXCTL_AccelTrans::UpdateRPM(float t)
 }
 #pragma optimize("", on)
 
-
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void SFXCTL_AccelTrans::UpdateTRQ(float t)
@@ -180,7 +164,6 @@ void SFXCTL_AccelTrans::UpdateTRQ(float t)
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 #pragma optimize("s", on)
 void SFXCTL_AccelTrans::UpdateState(float t)
@@ -222,13 +205,10 @@ void SFXCTL_AccelTrans::UpdateState(float t)
 }
 #pragma optimize("", on)
 
-
-
 SFXCTL_AccelTrans::~SFXCTL_AccelTrans()
 {
 
 }
-
 
 SndBase* SFXCTL_AccelTrans::CreateObject(unsigned int allocator)
 {

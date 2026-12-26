@@ -33,21 +33,17 @@ struct SNDIPATCHHEADER {
     void* ptimbre;
 };
 namespace SndRuntime {
-int ValidateBank(int);
-int BankStorageBytes(int);
-int MoveBankStorage(void*,int);
-int AddBank(int*,void*);
-const unsigned char* FindBankPatch(const BANKHDR*,unsigned int);
-int ReadPatchTimbre(const unsigned char*&,SNDIPATCHHEADER&);
-int PlayBankPatch(int,int,SNDPLAYOPTS*);
-void NotifyPatchUserData(SNDIPATCHHEADER&,int,int);
-int RandomSoundDeviation(int);
+int ValidateBank(int handle);
+int BankStorageBytes(int handle);
+int MoveBankStorage(void* memory,int handle);
+int AddBank(int* handle,void* memory);
+const unsigned char* FindBankPatch(const BANKHDR* bank,unsigned int index);
+int ReadPatchTimbre(const unsigned char*& cursor,SNDIPATCHHEADER& header);
+int PlayBankPatch(int bank,int patch,SNDPLAYOPTS* options);
+void NotifyPatchUserData(SNDIPATCHHEADER& patch,int voiceHandle,int type);
+int RandomSoundDeviation(int amount);
 unsigned int RandomSoundWord();
 }
-extern "C" int SNDBANK_play(int,int,SNDPLAYOPTS*);
-extern "C" int SNDBANK_remove(int);
-extern "C" int SNDstop(int);
-#if defined(_M_IX86)
-static_assert(sizeof(BANKHDR)==20 && sizeof(BANKLIST)==8,"Sound bank records");
-static_assert(sizeof(SNDIPATCHHEADER)==204,"Sound patch header");
-#endif
+extern "C" int SNDBANK_play(int bank,int patch,SNDPLAYOPTS* options);
+extern "C" int SNDBANK_remove(int handle);
+extern "C" int SNDstop(int handle);

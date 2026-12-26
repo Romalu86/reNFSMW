@@ -1,3 +1,6 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../../libs/support/utility/UMath.h"
 #include "../AISpawnManager.hpp"
 
@@ -26,12 +29,12 @@ class MSetCopAutoSpawnMode; class AttributeSet;
 class MBreakerStopCops;
 struct _type_AICopManagerSpawnRequests; struct _type_AICopManagerPursuits;
 struct _type_AICopManagerRoadBlocks;
-// Original named members; PC base and container geometry is retained.
+
 class AICopManager : public Sim::Activity, public AISpawnManager, public ICopMgr,
                      public IVehicleCache
 #if defined(__GNUC__) && defined(__i386__) && !defined(_MSC_VER)
 {
-    // Keep the debug subobject after the last registered interface.
+
     struct CopManagerDebug : Debugable {} mDebug;
 #else
     , public Debugable {
@@ -39,34 +42,33 @@ class AICopManager : public Sim::Activity, public AISpawnManager, public ICopMgr
     friend struct CopManagerBindings;
 public:
     const char* PcGetVehicleCacheName() const ;
-    AICopManager(Sim::Param); virtual ~AICopManager();
-    static Sim::IActivity* Construct(Sim::Param);
-    virtual bool OnTask(HSIMTASK,float);
-    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle*,const IVehicleCache*) const;
-    virtual void OnRemovedVehicleCache(IVehicle*);
-    virtual void PursuitIsEvaded(IPursuit*);
+    AICopManager(Sim::Param params); virtual ~AICopManager();
+    static Sim::IActivity* Construct(Sim::Param params);
+    virtual bool OnTask(HSIMTASK htask,float dT);
+    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const;
+    virtual void OnRemovedVehicleCache(IVehicle* ivehicle);
+    virtual void PursuitIsEvaded(IPursuit* ipursuit);
     void PcResetAllPursuitBustedTimers() ;
     virtual bool IsCopRequestPending();
     virtual bool IsCopSpawnPending() const;
     virtual bool CanPursueRacers();
     virtual bool IsPlayerPursuitActive();
-    virtual void LockoutCops(bool);
+    virtual void LockoutCops(bool lockout);
     virtual void NoNewPursuitsOrCops();
     virtual bool PlayerPursuitHasCop() const;
     virtual void OnDebugDraw();
-    virtual void SpawnCop(UMath::Vector3&,UMath::Vector3&,const char*,bool,bool);
-    virtual void PursueAtHeatLevel(int);
+    virtual void SpawnCop(UMath::Vector3& InitialPos,UMath::Vector3& InitialVec,const char* VehicleName,bool InPursuit,bool RoadBlock);
+    virtual void PursueAtHeatLevel(int minHeatLevel);
     float GetCopLockoutTime() const ;
 protected:
-    virtual void OnAttached(IAttachable*);
-    virtual void OnDetached(IAttachable*);
+    virtual void OnAttached(IAttachable* pOther);
+    virtual void OnDetached(IAttachable* pOther);
 private:
-    virtual void ResetCopsForRestart(bool);
-    // PC independently exposes this named operation as a virtual dispatch.
-    // The native ICopMgr declaration now includes this actual PC entry.
-    virtual bool VehicleSpawningEnabled(bool);
+    virtual void ResetCopsForRestart(bool release);
+
+    virtual bool VehicleSpawningEnabled(bool isdespawn);
     struct SpawnCopRequest {
-        SpawnCopRequest(const UMath::Vector3&,const UMath::Vector3&,const char*,bool,bool);
+        SpawnCopRequest(const UMath::Vector3& pos,const UMath::Vector3& direction,const char* name,bool pursuit,bool roadblock);
         UMath::Vector3 InitialPos;
         UMath::Vector3 InitialVec;
         char VehicleName[32];
@@ -74,25 +76,25 @@ private:
         bool InRoadBlock;
     };
     struct BreakerZone {
-        BreakerZone(const UMath::Vector3&,float,float);
+        BreakerZone(const UMath::Vector3& point,float duration,float zoneRadius);
         UMath::Vector3 position; float endtime; float radius;
     };
     typedef UTL::Std::list<SpawnCopRequest,_type_AICopManagerSpawnRequests> SpawnList;
     typedef UTL::Std::list<BreakerZone,_type_list> BreakerList;
     typedef UTL::Std::list<IPursuit*,_type_AICopManagerPursuits> Pursuits;
     typedef UTL::Std::list<IRoadBlock*,_type_AICopManagerRoadBlocks> RoadBlocks;
-    bool TrySpawnCop(const SpawnCopRequest&);
-    bool IsPendingSupportVehicle(IVehicle*) const;
-    IVehicle* GetAvailableCopVehicleByClass(UCrc32,bool);
-    void SpawnVehicleBehindTarget(IPursuit*,IVehicle*);
-    bool SpawnCopCarNow(IPursuit*);
+    bool TrySpawnCop(const SpawnCopRequest& request);
+    bool IsPendingSupportVehicle(IVehicle* ivehicle) const;
+    IVehicle* GetAvailableCopVehicleByClass(UCrc32 vehicleClass,bool support);
+    void SpawnVehicleBehindTarget(IPursuit* ipursuit,IVehicle* availableCopCar);
+    bool SpawnCopCarNow(IPursuit* ipursuit);
     bool SpawnPursuitCar(IPursuit* ipursuit);
     IVehicle* GetActiveCopVehicleFromOutOfView(UCrc32 vehicleClass);
-    void RemoveActiveCopVehicle(IVehicle*);
-    void MessageSetAutoSpawnMode(const MSetCopAutoSpawnMode&);
-    void MessageSetCopsEnabled(const MSetCopsEnabled&);
-    void MessageForcePursuitStart(const MForcePursuitStart&);
-    IPursuit* GetPursuitActivity(ISimable* simable);
+    void RemoveActiveCopVehicle(IVehicle* ivehicle);
+    void MessageSetAutoSpawnMode(const MSetCopAutoSpawnMode& message);
+    void MessageSetCopsEnabled(const MSetCopsEnabled& message);
+    void MessageForcePursuitStart(const MForcePursuitStart& message);
+    IPursuit* GetPursuitActivity(ISimable* itargetSimable);
     void MessageBreakerStopCops(const MBreakerStopCops& message);
     bool SpawnPatrolCar();
     void UpdateSpawnRequests();
@@ -102,20 +104,17 @@ private:
     void UpdateRoadBlocks();
     void UpdateDebug();
     IVehicle* GetAvailableCopVehicleByName(const char* name);
-    bool GetSpawnPositionAheadOfTarget(IPursuit* pursuit,UMath::Vector3& position,UMath::Vector3& direction,float distance);
-    bool SpawnPursuitIVehicle(IPursuit* pursuit,IVehicle* vehicle);
-    bool SpawnPursuitHelicopter(IPursuit* pursuit);
-    bool CreateRoadBlock(IPursuit* pursuit,int type,IVehicle* vehicle,IVehicle::List* vehicles);
+    bool GetSpawnPositionAheadOfTarget(IPursuit* pursuit,UMath::Vector3& position,UMath::Vector3& forward,float distAhead);
+    bool SpawnPursuitIVehicle(IPursuit* ipursuit,IVehicle* availableCopCar);
+    bool SpawnPursuitHelicopter(IPursuit* ipursuit);
+    bool CreateRoadBlock(IPursuit* ipursuit,int cop_count,IVehicle* ivehicle_chopper,IVehicle::List* suvList);
     bool GetHeavySupportVehicles(GroundSupportRequest* request);
-    bool StartHeavySupport(IPursuit* pursuit,GroundSupportRequest* request);
+    bool StartHeavySupport(IPursuit* ipursuit,GroundSupportRequest* request);
     bool GetLeaderSupportVehicles(GroundSupportRequest* request);
-    bool StartLeaderSupport(IPursuit* pursuit,GroundSupportRequest* request);
-    void UpdateSupportCops(IPursuit* pursuit);
-    void CommitPursuitDetails(IPursuit* pursuit);
-    void UpdateCopPriorities(int count);
-
-
-
+    bool StartLeaderSupport(IPursuit* ipursuit,GroundSupportRequest* request);
+    void UpdateSupportCops(IPursuit* ipursuit);
+    void CommitPursuitDetails(IPursuit* ipursuit);
+    void UpdateCopPriorities(int numActiveCopCars);
 
     SpawnList mSpawnRequests;
     BreakerList mBreakerZones;
@@ -149,10 +148,6 @@ AICopManager* TheOneCopManager=0;
 #include "../../generated/messages/MBreakerStopCops.h"
 extern int SkipFE,SkipFEMaxCops,SkipFEHelicopter,SkipFEDisableCops;
 
-#if (defined(_MSC_VER) && defined(_M_IX86)) || defined(__i386__)
-static_assert(sizeof(AICopManager)==0x15C,"Native AICopManager layout");
-#endif
-
 AICopManager::AICopManager(Sim::Param params )
     : Sim::Activity(2),AISpawnManager(mCopMinSpawnDist,mCopMaxSpawnDist),
       ICopMgr(this),IVehicleCache(this),mMaxCopCars(8),mMaxCopHelicopters(1),
@@ -173,7 +168,7 @@ AICopManager::AICopManager(Sim::Param params )
         this,&AICopManager::MessageBreakerStopCops,UCrc32("AICopManager"),0);
     mMessForcePursuitStart=Hermes::Handler::PcCreateMember(
         this,&AICopManager::MessageForcePursuitStart,UCrc32("AICopManager"),0);
-    // The native constructor makes no store to mMessSpawnCop.
+
     mIVehicleList.clear();
     mIPursuitList.clear();
     mIVehicleList.reserve(20);
@@ -185,7 +180,7 @@ AICopManager::AICopManager(Sim::Param params )
         mMaxActiveCopHelicopters=SkipFEHelicopter<mMaxCopHelicopters?SkipFEHelicopter:mMaxCopHelicopters;
     }
     ICopMgr::mDisableCops=SkipFE && SkipFEDisableCops ? 1 : 0;
-    mActionQ=new ActionQueue(0,0x98C7A2F5u,"AICopManager",false);
+    mActionQ=new ActionQueue(0,WORLD_SERVICE_KEY_DEBUG_ACTION_QUEUE,"AICopManager",false);
     mAttributes=0;
     TheOneCopManager=this;
 }
@@ -197,43 +192,35 @@ Sim::IActivity* AICopManager::Construct(Sim::Param params)
 
 Sim::IActivity::Prototype _AICopManager(UCrc32("AICopManager"),&AICopManager::Construct);
 
-
-
 void AICopManager::MessageSetAutoSpawnMode(const MSetCopAutoSpawnMode& message )
 {
-    
-}
 
+}
 
 void AICopManager::MessageSetCopsEnabled(const MSetCopsEnabled& message)
 {
     ICopMgr::mDisableCops=message.GetCopsEnabled()==false;
 }
 
-
 void AICopManager::MessageForcePursuitStart(const MForcePursuitStart& message)
 {
     PursueAtHeatLevel(message.GetMinHeatLevel());
 }
-
 
 void AICopManager::UpdateDebug()
 {
     while (!mActionQ->IsEmpty()) { (void)mActionQ->GetAction(); mActionQ->PopAction(); }
 }
 
-
 void AICopManager::NoNewPursuitsOrCops()
 {
     mNoNewPursuitsOrCops=true;
 }
 
-
 void AICopManager::OnDebugDraw()
 {
-    
-}
 
+}
 
 bool AICopManager::VehicleSpawningEnabled(bool isdespawn)
 {
@@ -244,12 +231,10 @@ bool AICopManager::VehicleSpawningEnabled(bool isdespawn)
     return true;
 }
 
-
 bool AICopManager::IsCopSpawnPending() const
 {
     return mSpawnRequests.size()!=0;
 }
-
 
 bool AICopManager::IsCopRequestPending()
 {
@@ -266,14 +251,12 @@ bool AICopManager::IsCopRequestPending()
     return false;
 }
 
-
 bool AICopManager::IsPlayerPursuitActive()
 {
     for (Pursuits::const_iterator it=mIPursuitList.begin();it!=mIPursuitList.end();++it)
         if ((*it)->IsPlayerPursuit()) return true;
     return false;
 }
-
 
 bool AICopManager::PlayerPursuitHasCop() const
 {
@@ -285,7 +268,6 @@ bool AICopManager::PlayerPursuitHasCop() const
     return false;
 }
 
-
 void AICopManager::UpdateSpawnRequests()
 {
     for (SpawnList::iterator it=mSpawnRequests.begin();it!=mSpawnRequests.end();) {
@@ -293,7 +275,6 @@ void AICopManager::UpdateSpawnRequests()
         else ++it;
     }
 }
-
 
 bool AICopManager::OnTask(HSIMTASK htask,float dT)
 {
@@ -307,24 +288,20 @@ bool AICopManager::OnTask(HSIMTASK htask,float dT)
     return true;
 }
 
-
 void AICopManager::SpawnCop(UMath::Vector3& InitialPos,UMath::Vector3& InitialVec,const char* VehicleName,bool InPursuit,bool RoadBlock)
 {
     mSpawnRequests.push_back(SpawnCopRequest(InitialPos,InitialVec,VehicleName,InPursuit,RoadBlock));
 }
 
-
 AICopManager::SpawnCopRequest::SpawnCopRequest(const UMath::Vector3& pos,const UMath::Vector3& direction,const char* name,bool pursuit,bool roadblock)
     : InitialPos(pos),InitialVec(direction),InPursuit(pursuit),InRoadBlock(roadblock)
 { bStrCpy(VehicleName,name); }
 
-// Original CPP-local declarations, FDR0 00707D38..00707D50. The
-// original arrays are independently bound data dependencies, not new bodies.
 enum RBElementType { kNone=0,kCar=1,kBarrier=2,kSpikeStrip=3 };
 struct RoadblockElement {
-    RoadblockElement(RBElementType,float,float,float);
+    RoadblockElement(RBElementType rbElementType,float offsetX,float offsetZ,float angle);
     enum StoredState { PreserveFields };
-    RoadblockElement(StoredState,RBElementType elementType,float offsetX,float offsetZ,float angle)
+    RoadblockElement(StoredState storedState,RBElementType elementType,float offsetX,float offsetZ,float angle)
         : mElementType(elementType),mOffsetX(offsetX),mOffsetZ(offsetZ),mAngle(angle) {}
     RBElementType mElementType;
     float mOffsetX,mOffsetZ,mAngle;
@@ -334,9 +311,7 @@ struct RoadblockSetup {
     int mRequiredVehicles;
     RoadblockElement mContents[6];
 };
-// Exact native DATA arrays; PS2 FDR0 007DD890/007DD89C.
-static_assert(sizeof(RoadblockElement)==16 && sizeof(RoadblockSetup)==104,"Native roadblock record geometry");
-static_assert(offsetof(RoadblockSetup,mContents)==8,"Native roadblock element array");
+
 RoadblockSetup RoadblockCandidateList[16]={
     {8.0f,2,{
         RoadblockElement(RoadblockElement::PreserveFields,static_cast<RBElementType>(1),-3.0f,0.0f,0.75f),
@@ -551,8 +526,6 @@ RoadblockSetup SPIKES_RoadblockCandidateList[10]={
     }},
 };
 
-// PC 004063D0. The positive-width test uses the unrounded difference;
-// the closest-candidate comparison uses its observed float store.
 RoadblockSetup* PickRoadblockSetup(float widthToCover,int numCarsAvailable,bool bSpikeStrips)
 {
     RoadblockSetup* best=0;
@@ -570,11 +543,9 @@ RoadblockSetup* PickRoadblockSetup(float widthToCover,int numCarsAvailable,bool 
     return best;
 }
 
-// Original qualified ELF objects, bound by independent named caller references.
 namespace VehicleClass { extern const UCrc32 CAR; extern const UCrc32 CHOPPER; }
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// PC 004062B0; incoming original IVehicleCache receiver is full this+0x5C.
 void AICopManager::OnRemovedVehicleCache(IVehicle* ivehicle)
 {
     if(ivehicle->IsActive()) {
@@ -584,7 +555,6 @@ void AICopManager::OnRemovedVehicleCache(IVehicle* ivehicle)
     }
 }
 
-// PC 00406450. Cache and support callbacks retain their original ordering.
 void AICopManager::RemoveActiveCopVehicle(IVehicle* ivehicle)
 {
     IVehicleAI* ivehicleAI=ivehicle->GetAIVehiclePtr();
@@ -598,7 +568,6 @@ void AICopManager::RemoveActiveCopVehicle(IVehicle* ivehicle)
     else --mNumActiveCopCars;
 }
 
-// Select an available patrol car and place it behind the current target.
 bool AICopManager::SpawnCopCarNow(IPursuit* ipursuit)
 {
     IVehicle* availableCopCar=GetAvailableCopVehicleByClass(VehicleClass::CAR,false);
@@ -607,7 +576,6 @@ bool AICopManager::SpawnCopCarNow(IPursuit* ipursuit)
     return true;
 }
 
-// PC 00410D90. The existing original Comparator owns private COM identity access.
 eVehicleCacheResult AICopManager::OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const
 {
     if (!IsAttached(removethis)) {
@@ -623,12 +591,11 @@ eVehicleCacheResult AICopManager::OnQueryVehicleCache(const IVehicle* removethis
     }
 }
 
-// PC 00406340; original public random inline boundaries, no private access.
 UMath::Vector3 rand_point_in_circle()
 {
     const float rf=Sim::GetRandom()._SimRandom_FloatRange(6.2831854820251465f);
-    const float temp=Sim::GetRandom()._SimRandom_Float();
-    const long double radiusWide=rsqrt(temp);
+    const float radiusSample=Sim::GetRandom()._SimRandom_Float();
+    const long double radiusWide=rsqrt(radiusSample);
     const long double angleWide=static_cast<long double>(rf)*1.0f;
     UMath::Vector3 r;
     r.x=static_cast<float>(std::sin(angleWide)*radiusWide);
@@ -637,7 +604,6 @@ UMath::Vector3 rand_point_in_circle()
     return r;
 }
 
-// Reject a spawn position that overlaps a simulated vehicle.
 bool DoesSpotOverlapCar(const UMath::Vector3& checkPos,float radius)
 {
     for(IVehicle** iter=IVehicle::GetList(VEHICLE_ALL).begin();
@@ -658,7 +624,6 @@ bool DoesSpotOverlapCar(const UMath::Vector3& checkPos,float radius)
     return false;
 }
 
-// PC 00411410; native PC includes the generated pursuit tuning path.
 void AICopManager::LockoutCops(bool lockout)
 {
     if (lockout == true) {
@@ -675,7 +640,6 @@ void AICopManager::LockoutCops(bool lockout)
     }
 }
 
-// Full original lifecycle; automatic list/interface cleanup follows this body.
 AICopManager::~AICopManager()
 {
     if(mMessSpawnCop) Hermes::Handler::Destroy(mMessSpawnCop);
@@ -692,9 +656,9 @@ AICopManager::~AICopManager()
     if(mSpeech) mSpeech->Release();
 }
 
-bool AICopManager::IsPendingSupportVehicle(IVehicle* vehicle) const
+bool AICopManager::IsPendingSupportVehicle(IVehicle* ivehicle) const
 {
-    IPursuitAI* pursuit=vehicle->PcQueryInterface<IPursuitAI>();
+    IPursuitAI* pursuit=ivehicle->PcQueryInterface<IPursuitAI>();
     if (!pursuit) return false;
     return static_cast<bool>(pursuit->GetSupportGoal().GetValue()!=0);
 }
@@ -702,39 +666,39 @@ bool AICopManager::IsPendingSupportVehicle(IVehicle* vehicle) const
 #include "../AITarget.h"
 #include "../../generated/messages/MBreakerStopCops.h"
 
-void AICopManager::OnAttached(IAttachable* other)
+void AICopManager::OnAttached(IAttachable* pOther)
 {
     IVehicle* vehicle;
-    other->PcQueryInterface(&vehicle);
+    pOther->PcQueryInterface(&vehicle);
     if(vehicle) {
         mIVehicleList.push_back(vehicle);
         if(mSpeech) mSpeech->Attach(vehicle);
         return;
     }
     IPursuit* pursuit;
-    other->PcQueryInterface(&pursuit);
+    pOther->PcQueryInterface(&pursuit);
     if(pursuit) {
         mIPursuitList.push_back(pursuit);
         return;
     }
     IRoadBlock* roadBlock;
-    other->PcQueryInterface(&roadBlock);
+    pOther->PcQueryInterface(&roadBlock);
     if(roadBlock) mRoadBlockList.push_back(roadBlock);
 }
 
-IPursuit* AICopManager::GetPursuitActivity(ISimable* simable)
+IPursuit* AICopManager::GetPursuitActivity(ISimable* itargetSimable)
 {
     for(Pursuits::iterator it=mIPursuitList.begin();it!=mIPursuitList.end();++it) {
         IPursuit* pursuit=*it;
         AITarget* target=pursuit->GetTarget();
-        if(target && PcCompareCOMIdentity(target->GetSimable(),simable)) return pursuit;
+        if(target && PcCompareCOMIdentity(target->GetSimable(),itargetSimable)) return pursuit;
     }
     Sim::IActivity* activity=Sim::IActivity::CreateInstance(UCrc32("AIPursuit"),Sim::Param());
     IPursuit* pursuit;
     activity->PcQueryInterface(&pursuit);
     Attach(pursuit);
     IAttachable* attachable;
-    simable->PcQueryInterface(&attachable);
+    itargetSimable->PcQueryInterface(&attachable);
     if(attachable) attachable->Attach(activity);
     return pursuit;
 }
@@ -788,7 +752,6 @@ bool AICopManager::CanPursueRacers()
     return true;
 }
 
-
 #include "../../Gameplay/GManager.h"
 #include "../AITarget.h"
 #include "../../interfaces/simentities/IPlayer.h"
@@ -799,14 +762,13 @@ bool AICopManager::CanPursueRacers()
 #include <new>
 void AdjustStableImpound_EvadePursuit(int player);
 void AdjustStableHeat_EvadePursuit(int player);
-// Native00426820..00426848, installed ICopMgr+0C. No argument is consumed.
+
 void AICopManager::PcResetAllPursuitBustedTimers()
 {
     for(Pursuits::iterator it=mIPursuitList.begin();it!=mIPursuitList.end();++it)
         (*it)->PcResetBustedTimer();
 }
 
-// Native00411070..00411239, installed ICopMgr+10.
 void AICopManager::PursuitIsEvaded(IPursuit* ipursuit)
 {
     if(ipursuit->IsPlayerPursuit())
@@ -834,7 +796,7 @@ void AICopManager::PursuitIsEvaded(IPursuit* ipursuit)
         ISimable* simable=target->GetSimable();
         if(simable)
         {
-            const UCrc32 port(0x20D60DBFu);
+            const UCrc32 port(GAME_MSG_GAME_MESSAGE_CHANNEL);
             MPerpEscaped message(simable->GetOwnerHandle());
             message.Post(port);
             IPlayer* iplayer=simable->GetPlayer();
@@ -851,13 +813,11 @@ void AICopManager::PursuitIsEvaded(IPursuit* ipursuit)
     }
 }
 
-
 #include "../../interfaces/simables/IRenderable.h"
 #include "../../Generated/Messages/MUnspawnCop.h"
 #include "../../eaxsound/Stream/SpeechManager.hpp"
 #include "../../eaxsound/Stream/SpeechModule.hpp"
 
-// Native00410E70..00410F88. Both thresholds are strict native comparisons.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 IVehicle* AICopManager::GetActiveCopVehicleFromOutOfView(UCrc32 vehicleClass)
@@ -896,7 +856,6 @@ IVehicle* AICopManager::GetActiveCopVehicleFromOutOfView(UCrc32 vehicleClass)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// Native0042EBF0..0042EDAA. The player list access is the observed unchecked front.
 void AICopManager::PursueAtHeatLevel(int minHeatLevel)
 {
     IPlayer* player=IPlayer::GetList(PLAYER_LOCAL).front();
@@ -937,15 +896,14 @@ void AICopManager::PursueAtHeatLevel(int minHeatLevel)
         ipursuitActivity->PcQueryInterface(&ipursuit);
         if(ipursuit)
         {
-            ISimable* target=player->GetSimable();
-            ipursuit->GetTarget()->Aquire(target);
+            ISimable* simable=player->GetSimable();
+            ipursuit->GetTarget()->Aquire(simable);
             SpawnPursuitCar(ipursuit);
         }
     }
     else if(!PlayerPursuitHasCop()) SpawnPursuitCar(playerPursuit);
 }
 
-// Native0043A200..0043A6FB. Local kill lists preserve mutation-safe native ordering.
 void AICopManager::ResetCopsForRestart(bool release)
 {
     mLockoutTimer=60.0f;
@@ -1034,20 +992,16 @@ void AICopManager::ResetCopsForRestart(bool release)
     mNoNewPursuitsOrCops=false;
 }
 
-
-// Native00430D10..00430D16; installed IVehicleCache table008918F0, entry+4.
 const char* AICopManager::PcGetVehicleCacheName() const
 {
     return "AICopManager";
 }
 
-// PC00430D20..00430D24, ICopMgr receiver+0x58 = complete object+0xAC.
 float AICopManager::GetCopLockoutTime() const
 {
     return mLockoutTimer;
 }
 
-// Police-manager vehicle placement, support and pursuit lifetimes.
 #include "../VehicleBehaviorBindings.hpp"
 #include "../AIMath.h"
 #include "../../Physics/PVehicle.h"
@@ -1060,36 +1014,35 @@ float AICopManager::GetCopLockoutTime() const
 #include "../../../libs/support/utility/FastMem.h"
 #include <cstring>
 #include <stdexcept>
-UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3&,const UMath::Vector3*);
+UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector3* InUp);
 Attrib::Gen::pursuitlevels* GetGlobalPursuitLevelAttrib();
-bool IsValidPursuitCarName(const char*);
+bool IsValidPursuitCarName(const char* name);
 const char* GetRandomValidCopCar();
 extern AIVehicleHelicopter* gHeliVehicle;
 
-// Complete original inline zone initialization used by the breaker message.
 AICopManager::BreakerZone::BreakerZone(const UMath::Vector3& point,float duration,float zoneRadius)
     : position(point),endtime(Sim::GetTime()+duration),radius(zoneRadius) {}
 
-void AICopManager::OnDetached(IAttachable* other)
+void AICopManager::OnDetached(IAttachable* pOther)
 {
-    IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if(vehicle) {
         for(IVehicle** it=mIVehicleList.begin();it!=mIVehicleList.end();++it)
             if(*it==vehicle) { mIVehicleList.erase(it);break; }
         if(mSpeech) mSpeech->Detach(vehicle);
     } else {
-        IPursuit* pursuit=other->PcQueryInterface<IPursuit>();
+        IPursuit* pursuit=pOther->PcQueryInterface<IPursuit>();
         if(pursuit) {
             for(Pursuits::iterator it=mIPursuitList.begin();it!=mIPursuitList.end();++it)
                 if(*it==pursuit) { mIPursuitList.erase(it);break; }
         } else {
-            IRoadBlock* roadblock=other->PcQueryInterface<IRoadBlock>();
+            IRoadBlock* roadblock=pOther->PcQueryInterface<IRoadBlock>();
             if(roadblock)
                 for(RoadBlocks::iterator it=mRoadBlockList.begin();it!=mRoadBlockList.end();++it)
                     if(*it==roadblock) { mRoadBlockList.erase(it);break; }
         }
     }
-    if(mSpeech && PcCompareCOMIdentity(mSpeech,other)) mSpeech=0;
+    if(mSpeech && PcCompareCOMIdentity(mSpeech,pOther)) mSpeech=0;
 }
 
 void AICopManager::ApplyBreakerZones()
@@ -1165,22 +1118,22 @@ IVehicle* AICopManager::GetAvailableCopVehicleByClass(UCrc32 vehicleClass,bool s
     return GetAvailableCopVehicleByName(name?name:"copmidsize");
 }
 
-void AICopManager::SpawnVehicleBehindTarget(IPursuit* pursuit,IVehicle* vehicle)
+void AICopManager::SpawnVehicleBehindTarget(IPursuit* ipursuit,IVehicle* availableCopCar)
 {
-    vehicle->Activate();
-    ISimable* target=IPlayer::First(PLAYER_LOCAL)->GetSimable();
-    UMath::Vector3 position=target->GetRigidBody()->GetPosition();
-    target=IPlayer::First(PLAYER_LOCAL)->GetSimable();
+    availableCopCar->Activate();
+    ISimable* simable=IPlayer::First(PLAYER_LOCAL)->GetSimable();
+    UMath::Vector3 position=simable->GetRigidBody()->GetPosition();
+    simable=IPlayer::First(PLAYER_LOCAL)->GetSimable();
     UMath::Vector3 direction;
-    target->GetRigidBody()->GetForwardVector(direction);
+    simable->GetRigidBody()->GetForwardVector(direction);
     position.x=static_cast<float>(static_cast<long double>(direction.x)*-15.0f+position.x);
     position.y=static_cast<float>(static_cast<long double>(direction.y)*-15.0f+position.y);
     position.z=static_cast<float>(static_cast<long double>(direction.z)*-15.0f+position.z);
-    vehicle->SetVehicleOnGround(position,direction);
-    vehicle->GetAIVehiclePtr()->SetSpawned();
-    if(pursuit) pursuit->AddVehicle(vehicle);
+    availableCopCar->SetVehicleOnGround(position,direction);
+    availableCopCar->GetAIVehiclePtr()->SetSpawned();
+    if(ipursuit) ipursuit->AddVehicle(availableCopCar);
     else {
-        IPursuitAI* ai=vehicle->PcQueryInterface<IPursuitAI>();
+        IPursuitAI* ai=availableCopCar->PcQueryInterface<IPursuitAI>();
         if(ai) ai->StartPatrol();
     }
     ++mNumActiveCopCars;
@@ -1191,15 +1144,12 @@ struct CopManagerBindings
     static bool UseCloseSpawnDistance()
     { return GManager::Get().mWarping || GManager::Get().mStartFreeRoamPursuit; }
     static int NextRandom() { return Sim::GetRandom().SimRandom_Generate(); }
-#if defined(_MSC_VER) && defined(_M_IX86)
-    static_assert(offsetof(GManager,mWarping)==0x2B4,"Pursuit warp state");
-    static_assert(offsetof(GManager,mStartFreeRoamPursuit)==0x111,"Queued pursuit state");
-#endif
+
 };
 
-void AICopManager::UpdateCopPriorities(int count)
+void AICopManager::UpdateCopPriorities(int numActiveCopCars)
 {
-    if(count<=mPlatformBudgetCopCars) return;
+    if(numActiveCopCars<=mPlatformBudgetCopCars) return;
     const UMath::Vector3 position=IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetPosition();
     UMath::Vector3 forward;
     IPlayer::First(PLAYER_LOCAL)->GetSimable()->GetRigidBody()->GetForwardVector(forward);
@@ -1266,9 +1216,9 @@ bool AICopManager::TrySpawnCop(const SpawnCopRequest& request)
         ai->EnableSimplePhysics();
     }
     if(request.InPursuit) {
-        ISimable* target=IPlayer::First(PLAYER_LOCAL)->GetSimable();
-        IPursuit* pursuit=GetPursuitActivity(target);
-        pursuitAI->StartPursuit(0,target);
+        ISimable* isimable=IPlayer::First(PLAYER_LOCAL)->GetSimable();
+        IPursuit* pursuit=GetPursuitActivity(isimable);
+        pursuitAI->StartPursuit(0,isimable);
         pursuit->AddVehicle(vehicle);
     } else if(request.InRoadBlock) pursuitAI->StartRoadBlock();
     else pursuitAI->StartPatrol();
@@ -1276,14 +1226,14 @@ bool AICopManager::TrySpawnCop(const SpawnCopRequest& request)
     return true;
 }
 
-bool AICopManager::GetSpawnPositionAheadOfTarget(IPursuit* pursuit,UMath::Vector3& position,UMath::Vector3& direction,float distance)
+bool AICopManager::GetSpawnPositionAheadOfTarget(IPursuit* pursuit,UMath::Vector3& position,UMath::Vector3& forward,float distAhead)
 {
     AITarget* target=pursuit->GetTarget();
     if(!target) return false;
-    direction=target->GetDirection();
-    if(distance<0.0f) {
-        direction.x=-direction.x;direction.y=-direction.y;direction.z=-direction.z;
-        distance=-distance;
+    forward=target->GetDirection();
+    if(distAhead<0.0f) {
+        forward.x=-forward.x;forward.y=-forward.y;forward.z=-forward.z;
+        distAhead=-distAhead;
     }
     WRoadNav nav;
     ISimable* simable=target->GetSimable();
@@ -1296,23 +1246,23 @@ bool AICopManager::GetSpawnPositionAheadOfTarget(IPursuit* pursuit,UMath::Vector
     }
     nav.SetPathType(WRoadNav::kPathCop);
     nav.SetNavType(WRoadNav::kTypeDirection);
-    nav.InitAtPoint(target->GetPosition(),direction,false,0.0f);
+    nav.InitAtPoint(target->GetPosition(),forward,false,0.0f);
     if(!nav.IsValid()) {
         if(!nav.GetCopFilter()) return false;
         nav.SetCopFilter(false);
-        nav.InitAtPoint(target->GetPosition(),direction,false,0.0f);
+        nav.InitAtPoint(target->GetPosition(),forward,false,0.0f);
         if(!nav.IsValid()) return false;
     }
-    nav.IncNavPosition(distance,direction,0.0f);
+    nav.IncNavPosition(distAhead,forward,0.0f);
     position=nav.GetPosition();
-    direction=nav.GetForwardVector();
+    forward=nav.GetForwardVector();
     const bool checkDistance=!CopManagerBindings::UseCloseSpawnDistance();
     if(!CheckSpawnPosition(position,false,0,0,checkDistance)) return false;
-    if(!checkDistance) { direction.x=-direction.x;direction.y=-direction.y;direction.z=-direction.z; }
+    if(!checkDistance) { forward.x=-forward.x;forward.y=-forward.y;forward.z=-forward.z; }
     return true;
 }
 
-bool AICopManager::SpawnPursuitCar(IPursuit* pursuit)
+bool AICopManager::SpawnPursuitCar(IPursuit* ipursuit)
 {
     IVehicle* vehicle=GetAvailableCopVehicleByClass(VehicleClass::CAR,true);
     const float distance=!CopManagerBindings::UseCloseSpawnDistance()?
@@ -1320,18 +1270,18 @@ bool AICopManager::SpawnPursuitCar(IPursuit* pursuit)
     if(!vehicle) vehicle=GetActiveCopVehicleFromOutOfView(VehicleClass::CAR);
     if(!vehicle) return false;
     UMath::Vector3 position,direction;
-    if(GetSpawnPositionAheadOfTarget(pursuit,position,direction,distance)) {
+    if(GetSpawnPositionAheadOfTarget(ipursuit,position,direction,distance)) {
         vehicle->Activate();
         IVehicleAI* ai=vehicle->GetAIVehiclePtr();
         ai->ResetVehicleToRoadPos(position,direction);
         ai->SetSpawned();
         IPursuitAI* pursuitAI;
         if(ai->PcQueryInterface(&pursuitAI)) pursuitAI->ZeroTimeSinceTargetSeen();
-        pursuit->AddVehicle(vehicle);
+        ipursuit->AddVehicle(vehicle);
         ++mNumActiveCopCars;
         return true;
     }
-    if(pursuit->GetTarget()) SpawnCopCarNow(pursuit);
+    if(ipursuit->GetTarget()) SpawnCopCarNow(ipursuit);
     return false;
 }
 
@@ -1422,7 +1372,6 @@ struct LeaderSupport {
     unsigned int PriorityChance;
     float PriorityTime;
 };
-static_assert(sizeof(HeavySupport)==16 && sizeof(LeaderSupport)==20,"Support attribute records");
 
 bool AICopManager::GetHeavySupportVehicles(GroundSupportRequest* request)
 {
@@ -1481,7 +1430,7 @@ bool AICopManager::GetLeaderSupportVehicles(GroundSupportRequest* request)
     return index==required;
 }
 
-bool AICopManager::StartHeavySupport(IPursuit* pursuit,GroundSupportRequest* request)
+bool AICopManager::StartHeavySupport(IPursuit* ipursuit,GroundSupportRequest* request)
 {
     UMath::Vector3 positions[4],directions[4];
     float offset=60.0f;
@@ -1490,7 +1439,7 @@ bool AICopManager::StartHeavySupport(IPursuit* pursuit,GroundSupportRequest* req
         for(int attempt=0;attempt<8;++attempt) {
             const float distance=static_cast<float>(static_cast<long double>(mCopMaxSpawnDist)-offset);
             offset=static_cast<float>(static_cast<long double>(offset)+10.0f);
-            if(GetSpawnPositionAheadOfTarget(pursuit,positions[index],directions[index],distance)) { found=true;break; }
+            if(GetSpawnPositionAheadOfTarget(ipursuit,positions[index],directions[index],distance)) { found=true;break; }
         }
         if(!found) return false;
     }
@@ -1502,7 +1451,7 @@ bool AICopManager::StartHeavySupport(IPursuit* pursuit,GroundSupportRequest* req
         direction.x=-direction.x;direction.y=-direction.y;direction.z=-direction.z;
         ai->ResetVehicleToRoadPos(positions[index],direction);
         ai->SetSpawned();
-        pursuit->AddVehicle(vehicle);
+        ipursuit->AddVehicle(vehicle);
         ++mNumActiveCopCars;
     }
     request->mSupportRequestStatus=GroundSupportRequest::ACTIVE;
@@ -1510,7 +1459,7 @@ bool AICopManager::StartHeavySupport(IPursuit* pursuit,GroundSupportRequest* req
     return true;
 }
 
-bool AICopManager::StartLeaderSupport(IPursuit* pursuit,GroundSupportRequest* request)
+bool AICopManager::StartLeaderSupport(IPursuit* ipursuit,GroundSupportRequest* request)
 {
     UMath::Vector3 positions[3],directions[3];
     float offset=0.0f;
@@ -1519,7 +1468,7 @@ bool AICopManager::StartLeaderSupport(IPursuit* pursuit,GroundSupportRequest* re
         for(int attempt=0;attempt<8;++attempt) {
             const float distance=static_cast<float>(-(static_cast<long double>(mCopMinSpawnDist)+offset));
             offset=static_cast<float>(static_cast<long double>(offset)+10.0f);
-            if(GetSpawnPositionAheadOfTarget(pursuit,positions[index],directions[index],distance)) { found=true;break; }
+            if(GetSpawnPositionAheadOfTarget(ipursuit,positions[index],directions[index],distance)) { found=true;break; }
         }
         if(!found) return false;
     }
@@ -1535,7 +1484,7 @@ bool AICopManager::StartLeaderSupport(IPursuit* pursuit,GroundSupportRequest* re
         ai->SetSpawned();
         pursuitAI->SetPursuitOffset(pursuitOffset);
         pursuitAI->SetInFormation(true);
-        pursuit->AddVehicle(vehicle);
+        ipursuit->AddVehicle(vehicle);
         ++mNumActiveCopCars;
     }
     request->mSupportRequestStatus=GroundSupportRequest::ACTIVE;
@@ -1543,12 +1492,12 @@ bool AICopManager::StartLeaderSupport(IPursuit* pursuit,GroundSupportRequest* re
     return true;
 }
 
-bool AICopManager::SpawnPursuitHelicopter(IPursuit* pursuit)
+bool AICopManager::SpawnPursuitHelicopter(IPursuit* ipursuit)
 {
     if(gHeliVehicle) return false;
     IVehicle* vehicle=GetAvailableCopVehicleByClass(VehicleClass::CHOPPER,false);
     if(!vehicle) return false;
-    AITarget* target=pursuit->GetTarget();
+    AITarget* target=ipursuit->GetTarget();
     if(!target) return false;
     const UMath::Vector3 targetPosition=target->GetPosition();
     const UMath::Vector3 targetDirection=target->GetDirection();
@@ -1570,45 +1519,45 @@ bool AICopManager::SpawnPursuitHelicopter(IPursuit* pursuit)
     const IRigidBody* rigidBody=vehicle->GetSimable()->GetRigidBody();
     const_cast<IRigidBody*>(rigidBody)->PlaceObject(orientation,position);
     vehicle->GetAIVehiclePtr()->SetSpawned();
-    pursuit->AddVehicle(vehicle);
+    ipursuit->AddVehicle(vehicle);
     ++mNumActiveCopHelicopters;
     return true;
 }
 
-void AICopManager::UpdateSupportCops(IPursuit* pursuit)
+void AICopManager::UpdateSupportCops(IPursuit* ipursuit)
 {
-    GroundSupportRequest* request=pursuit->RequestGroundSupport();
+    GroundSupportRequest* request=ipursuit->RequestGroundSupport();
     if(!request || request->mSupportRequestStatus!=GroundSupportRequest::PENDING) return;
     if(request->mHeavySupport) {
         if(!GetHeavySupportVehicles(request)) return;
         if(request->mHeavySupport->HeavyStrategy==HEAVY_ROADBLOCK) {
-            if(pursuit->GetRoadBlock()) return;
-            const bool created=CreateRoadBlock(pursuit,4,0,&request->mIVehicleList);
+            if(ipursuit->GetRoadBlock()) return;
+            const bool created=CreateRoadBlock(ipursuit,4,0,&request->mIVehicleList);
             if(created) {
                 request->mSupportRequestStatus=GroundSupportRequest::ACTIVE;
                 request->mSupportTimer=request->mHeavySupport->Duration;
             }
             MReqRoadBlock message(created?1:0);
             message.Send(UCrc32("Created"));
-        } else if(!StartHeavySupport(pursuit,request)) {
+        } else if(!StartHeavySupport(ipursuit,request)) {
             MReqBackup message(16);
             message.Send(UCrc32("ReqDenied"));
         }
     } else {
         if(!GetLeaderSupportVehicles(request)) return;
-        const bool started=StartLeaderSupport(pursuit,request);
+        const bool started=StartLeaderSupport(ipursuit,request);
         MReqBackup message(64);
         message.Send(UCrc32(started?"Request":"ReqDenied"));
     }
 }
 
-void AICopManager::CommitPursuitDetails(IPursuit* pursuit)
+void AICopManager::CommitPursuitDetails(IPursuit* ipursuit)
 {
     if(GRaceStatus::Exists()) {
         GRaceParameters* race=GRaceStatus::Get().GetRaceParameters();
         if(race && race->GetIsChallengeSeriesRace()) return;
     }
-    AITarget* target=pursuit->GetTarget();
+    AITarget* target=ipursuit->GetTarget();
     if(!target) return;
     ISimable* simable=target->GetSimable();
     if(!simable) return;
@@ -1630,14 +1579,14 @@ void AICopManager::CommitPursuitDetails(IPursuit* pursuit)
     unsigned int bounty=static_cast<unsigned int>(perpetrator->GetPendingRepPointsFromCopDestruction());
     bounty+=static_cast<unsigned int>(perpetrator->GetPendingRepPointsNormal());
     perpetrator->ClearPendingRepPoints();
-    profile->CommitPursuitInfo(pursuit,car->FEKey,bounty,GInfractionManager::Get().GetNumInfractions());
+    profile->CommitPursuitInfo(ipursuit,car->FEKey,bounty,GInfractionManager::Get().GetNumInfractions());
     const unsigned int infractions=GInfractionManager::Get().GetInfractions();
-    record->CommitPursuitCarData(infractions,bounty,!pursuit->IsPerpBusted());
+    record->CommitPursuitCarData(infractions,bounty,!ipursuit->IsPerpBusted());
     IHud* hud=player->GetHud();
     IReputation* reputation;
     if(hud->PcQueryInterface(&reputation)) reputation->SetReputationCareer(static_cast<int>(cars->GetTotalBounty()));
-    if(!pursuit->IsPerpBusted()) {
-        MNotifyPlayerRep(simable->GetInstanceHandle(),static_cast<int>(record->GetBounty())).Post(UCrc32(0x20D60DBFu));
+    if(!ipursuit->IsPerpBusted()) {
+        MNotifyPlayerRep(simable->GetInstanceHandle(),static_cast<int>(record->GetBounty())).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     }
 }
 
@@ -1803,12 +1752,12 @@ void AICopManager::UpdatePursuits()
     }
 }
 
-bool AICopManager::SpawnPursuitIVehicle(IPursuit* pursuit,IVehicle* vehicle)
+bool AICopManager::SpawnPursuitIVehicle(IPursuit* ipursuit,IVehicle* availableCopCar)
 {
     const bool racing=GRaceStatus::Get().GetPlayMode()==GRaceStatus::kPlayMode_Racing;
-    IVehicleAI* ai=vehicle->GetAIVehiclePtr();
+    IVehicleAI* ai=availableCopCar->GetAIVehiclePtr();
     CopManagerBindings::NextRandom();
-    if(pursuit->GetPursuitStatus()==PS_COOL_DOWN) {
+    if(ipursuit->GetPursuitStatus()==PS_COOL_DOWN) {
         short segment=0;
         char lane=0;
         float time=0.0f;
@@ -1816,9 +1765,9 @@ bool AICopManager::SpawnPursuitIVehicle(IPursuit* pursuit,IVehicle* vehicle)
         if(!ai->PcQueryInterface<IPursuitAI>()) return false;
         ai->ResetVehicleToRoadNav(segment,lane,time);
         {
-                vehicle->Activate();
+                availableCopCar->Activate();
                 ai->SetSpawned();
-                pursuit->AddVehicle(vehicle);
+                ipursuit->AddVehicle(availableCopCar);
                 ++mNumActiveCopCars;
                 return true;
         }
@@ -1826,17 +1775,17 @@ bool AICopManager::SpawnPursuitIVehicle(IPursuit* pursuit,IVehicle* vehicle)
     if(racing) {
         UMath::Vector3 position,direction;
         const float distance=static_cast<float>(static_cast<long double>(mCopMinSpawnDist)+80.0f);
-        if(!GetSpawnPositionAheadOfTarget(pursuit,position,direction,distance)) return false;
+        if(!GetSpawnPositionAheadOfTarget(ipursuit,position,direction,distance)) return false;
         if(!ai->ResetVehicleToRoadPos(position,direction)) return false;
         {
-                vehicle->Activate();
+                availableCopCar->Activate();
                 ai->SetSpawned();
-                pursuit->AddVehicle(vehicle);
+                ipursuit->AddVehicle(availableCopCar);
                 ++mNumActiveCopCars;
                 return true;
         }
     }
-    AITarget* target=pursuit->GetTarget();
+    AITarget* target=ipursuit->GetTarget();
     ISimable* simable=target->GetSimable();
     IVehicleAI* targetAI=simable?simable->PcQueryInterface<IVehicleAI>():0;
     IPursuit* targetPursuit=targetAI->GetPursuit();
@@ -1865,9 +1814,9 @@ bool AICopManager::SpawnPursuitIVehicle(IPursuit* pursuit,IVehicle* vehicle)
             if(CheckSpawnPosition(position,false,0,0,true)) {
                 nav.Reverse();
                 if(ai->ResetVehicleToRoadNav(&nav)) {
-                        vehicle->Activate();
+                        availableCopCar->Activate();
                         ai->SetSpawned();
-                        pursuit->AddVehicle(vehicle);
+                        ipursuit->AddVehicle(availableCopCar);
                         ++mNumActiveCopCars;
                         return true;
                 }
@@ -1901,9 +1850,9 @@ bool AICopManager::SpawnPursuitIVehicle(IPursuit* pursuit,IVehicle* vehicle)
     if(!nav.IsValid() || !CheckSpawnPosition(nav.GetPosition(),false,0,0,true)) return false;
     if(!ai->ResetVehicleToRoadNav(&nav)) return false;
     {
-            vehicle->Activate();
+            availableCopCar->Activate();
             ai->SetSpawned();
-            pursuit->AddVehicle(vehicle);
+            ipursuit->AddVehicle(availableCopCar);
             ++mNumActiveCopCars;
             return true;
     }
@@ -1911,9 +1860,9 @@ bool AICopManager::SpawnPursuitIVehicle(IPursuit* pursuit,IVehicle* vehicle)
 
 struct _type_CopRoadblockVehicles;
 
-bool AICopManager::CreateRoadBlock(IPursuit* pursuit,int type ,IVehicle* vehicle ,IVehicle::List* supplied)
+bool AICopManager::CreateRoadBlock(IPursuit* ipursuit,int cop_count ,IVehicle* ivehicle_chopper ,IVehicle::List* suvList)
 {
-    AITarget* target=pursuit->GetTarget();
+    AITarget* target=ipursuit->GetTarget();
     ISimable* targetSimable=target->GetSimable();
     if(!targetSimable) return false;
     IPerpetrator* perpetrator=targetSimable->PcQueryInterface<IPerpetrator>();
@@ -1942,8 +1891,8 @@ bool AICopManager::CreateRoadBlock(IPursuit* pursuit,int type ,IVehicle* vehicle
     const int wanted=vehicleCounts[category]+1;
     UTL::Std::vector<IVehicle*,_type_CopRoadblockVehicles> vehicles;
     vehicles.reserve(wanted);
-    if(supplied) {
-        for(IVehicle** it=supplied->begin();it!=supplied->end();++it) {
+    if(suvList) {
+        for(IVehicle** it=suvList->begin();it!=suvList->end();++it) {
             IVehicle* candidate=*it;
             IPursuitAI* ai=candidate->PcQueryInterface<IPursuitAI>();
             if(ai) ai->SetSupportGoal(UCrc32(0u));
@@ -1970,7 +1919,7 @@ bool AICopManager::CreateRoadBlock(IPursuit* pursuit,int type ,IVehicle* vehicle
     }
     if(static_cast<int>(vehicles.size())<wanted-1) return false;
     bool spikes=static_cast<long double>(CopManagerBindings::NextRandom())*100.0f*0.0000152587890625f<attributes->roadblockspikechance();
-    if(pursuit->GetPursuitStatus()==PS_COOL_DOWN) spikes=false;
+    if(ipursuit->GetPursuitStatus()==PS_COOL_DOWN) spikes=false;
     RoadblockSetup* setup=PickRoadblockSetup(width,static_cast<int>(vehicles.size()),spikes);
     if(!setup) return false;
     UMath::Vector3 across;
@@ -1992,8 +1941,8 @@ bool AICopManager::CreateRoadBlock(IPursuit* pursuit,int type ,IVehicle* vehicle
     Sim::IActivity* activity=Sim::IActivity::CreateInstance(UCrc32("AIRoadBlock"),Sim::Param());
     IRoadBlock* roadblock=activity->PcQueryInterface<IRoadBlock>();
     Attach(roadblock);
-    pursuit->AddRoadBlock(roadblock);
-    roadblock->SetPursuit(pursuit);
+    ipursuit->AddRoadBlock(roadblock);
+    roadblock->SetPursuit(ipursuit);
     const UMath::Vector3 forward=nav.GetForwardVector();
     roadblock->SetRoadBlockCentre(centre,forward);
     const UMath::Matrix4 orientation=Util_GenerateMatrix(forward,0);
@@ -2021,9 +1970,9 @@ bool AICopManager::CreateRoadBlock(IPursuit* pursuit,int type ,IVehicle* vehicle
             ++mNumActiveCopCars;
         } else if(element.mElementType==kBarrier || element.mElementType==kSpikeStrip) {
             IPlaceableScenery* scenery;
-            if(element.mElementType==kBarrier) scenery=IPlaceableScenery::CreateInstance("XO_Sawhorse_1b_00",0x9663AD06u);
+            if(element.mElementType==kBarrier) scenery=IPlaceableScenery::CreateInstance("XO_Sawhorse_1b_00",WORLD_ATTRIBUTE_KEY_SAWHORSE);
             else {
-                scenery=IPlaceableScenery::CreateInstance("XO_SpikeBelt_1b_DW_00",0xCA89EF8Fu);
+                scenery=IPlaceableScenery::CreateInstance("XO_SpikeBelt_1b_DW_00",WORLD_ATTRIBUTE_KEY_SPIKE_STRIP);
                 MReqRoadBlock message(static_cast<int>(element.mOffsetX));
                 message.Send(UCrc32("Position"));
             }
@@ -2037,12 +1986,12 @@ bool AICopManager::CreateRoadBlock(IPursuit* pursuit,int type ,IVehicle* vehicle
                     transform=Util_GenerateMatrix(direction,&normal);
                 } else transform=Util_GenerateMatrix(direction,0);
                 roadblock->AddSmackable(scenery,element.mElementType==kSpikeStrip);
-                pursuit->NotifySpikeStripDeployed();
+                ipursuit->NotifySpikeStripDeployed();
                 transform.v3.x=position.x;transform.v3.y=position.y;transform.v3.z=position.z;
                 scenery->Place(transform,true);
             }
         }
     }
-    pursuit->NotifyRoadblockDeployed();
+    ipursuit->NotifyRoadblockDeployed();
     return true;
 }

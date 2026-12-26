@@ -1,0 +1,7 @@
+#pragma once
+
+#define ASCII_DELETE         0x7F
+#define ASCII_EXTENDED_START 0x80
+#define ASCII_LOWERCASE_BIT  0x20
+#define ASCII_SPACE_CODE     0x20
+#define ASCII_UPPERCASE_MASK 0x5F

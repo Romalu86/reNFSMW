@@ -1,6 +1,5 @@
+#include "../Identifiers/FrontEnd.hpp"
 #include "FERefList.h"
-
-
 
 FEMinNode *FERefList::RemNode(FEMinNode *node) {
     if (node != 0) {
@@ -20,14 +19,13 @@ FEMinNode *FERefList::RemNode(FEMinNode *node) {
             node->next->prev = node->prev;
         }
 
-        node->next = reinterpret_cast<FEMinNode *>(0xabadcafe);
-        node->prev = reinterpret_cast<FEMinNode *>(0xabadcafe);
+        node->next = reinterpret_cast<FEMinNode *>(FE_LIST_INVALID_NODE);
+        node->prev = reinterpret_cast<FEMinNode *>(FE_LIST_INVALID_NODE);
         return node;
     }
 
     return 0;
 }
-
 
 unsigned int FERefList::GetNumElements() {
     unsigned int Count = 0;
@@ -61,10 +59,10 @@ FEMinNode* FERefList::RemTail()
     if (node) RemNode(node);
     return node;
 }
-FEMinNode* FERefList::FindNode(unsigned int index) const
+FEMinNode* FERefList::FindNode(unsigned int ordinalnumber) const
 {
     unsigned int i=0;
     FEMinNode* node=GetHead();
-    while (node && i<index) { node=node->GetNext(); ++i; }
+    while (node && i<ordinalnumber) { node=node->GetNext(); ++i; }
     return node;
 }

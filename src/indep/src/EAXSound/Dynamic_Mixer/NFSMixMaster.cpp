@@ -2,8 +2,8 @@
 #include "../../../bware/inc/bware.hpp"
 #include "../../misc/bFile.hpp"
 
-// Original global declaration FDR10/0x00BFFCB4. All four native strings and
-// pointer-table entries at 0x008F0394 are recorded in the R24 lane audit.
+
+
 char* szMixMapFiles[4] = {
     const_cast<char*>("SOUND\\MixMaps\\MAPOUTPUT.mxb"),
     const_cast<char*>("SOUND\\MixMaps\\MAPOUTPUTDRG.mxb"),
@@ -76,7 +76,7 @@ m_bMapReady = true;
 NFSMixMap::mMapReadyCB();
 }
 
-// PC 004F1EC0; R24 independent native audit in evidence.
+
 void NFSMixMaster::CreateMainMainMap(eRACETYPE eMapType)
 {
     m_bMapReady = false;
@@ -84,7 +84,7 @@ void NFSMixMaster::CreateMainMainMap(eRACETYPE eMapType)
     LoadMixMapFile(MMTYPE_MAIN, szMixMapFiles[eMapType]);
 }
 
-// PC 004E3F80; R24 independent native audit in evidence.
+
 void NFSMixMaster::DestroyMainMainMap()
 {
     if (m_pMainMixMap) {
@@ -99,7 +99,7 @@ void NFSMixMaster::DestroyMainMainMap()
     m_bMapReady = false;
 }
 
-// PC 004EA520; R24 independent native audit in evidence.
+
 void NFSMixMaster::LoadMixMapFile(eMMTYPE etype, char* pfilename)
 {
     int nfilesize = bFileSize(pfilename);

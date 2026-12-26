@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiMarkerSelect.hpp"
 #include "uiRepSheetRivalFlow.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
@@ -6,48 +8,46 @@
 #include "../../../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../../feng/FEPackage.h"
-char* GetLocalizedString(unsigned int);
-void GetLocalizedString(char*,unsigned int,unsigned int);
+char* GetLocalizedString(unsigned int string_label);
+void GetLocalizedString(char* buffer,unsigned int bufsize,unsigned int string_label);
 struct MarkerSelectInfo
 {
     FEMarkerManager::ePossibleMarker Marker;
     unsigned int IconHash,CategoryIconHash,NameHash,CategoryNameHash,BlurbHash,CategoryBlurbHash;
 };
-// Original global spelling is present in FDR33 STABS; all21 native records copied exactly.
-MarkerSelectInfo MarkerSelectInfos[21]={
-    {static_cast<FEMarkerManager::ePossibleMarker>(1),0x4887F351u,0xC61C8D3Au,0x140000B8u,0x946FD2EFu,0x862BFA1Bu,0x734A54CDu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(2),0x4F424E0Fu,0xC61C8D3Au,0x1ABA5B76u,0x946FD2EFu,0x8CE654D9u,0x734A54CDu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(3),0x6FEA04C8u,0xC61C8D3Au,0x972BB750u,0x946FD2EFu,0x081C7393u,0x734A54CDu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(4),0x8E284227u,0xC61C8D3Au,0x963CB08Bu,0x946FD2EFu,0xE684E82Eu,0x734A54CDu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(5),0x00190EB6u,0xC61C8D3Au,0x15A0581Bu,0x946FD2EFu,0x87CC517Eu,0x734A54CDu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(6),0x7373F1EFu,0xC61C8D3Au,0x7CA5D234u,0x946FD2EFu,0x0BAE16D7u,0x734A54CDu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(7),0xD142D3E3u,0xC61C8D3Au,0x047F128Au,0x946FD2EFu,0x54C74A2Du,0x734A54CDu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(8),0xAF393DBAu,0x73272ED2u,0x8D3EAD36u,0x4F7990C7u,0x44E9D2F9u,0x2D078425u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(9),0xF375276Eu,0x73272ED2u,0x7C9F56CAu,0x4F7990C7u,0x0BA79B6Du,0x2D078425u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(10),0xC51A4F62u,0x73272ED2u,0xACF029DEu,0x4F7990C7u,0x649B4FA1u,0x2D078425u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(11),0xC19491CCu,0x73272ED2u,0x7CA4B8DBu,0x4F7990C7u,0x0BACFD7Eu,0x2D078425u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(12),0x25A4375Eu,0x73272ED2u,0x8E9F2DADu,0x4F7990C7u,0xBF1F2090u,0x2D078425u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(14),0xD35F04C0u,0xE69D4F7Cu,0x420BAE25u,0x4D3BF011u,0xB437A788u,0xDC884F2Fu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(15),0xA9135927u,0xE69D4F7Cu,0x00000000u,0x4D3BF011u,0x00000000u,0xDC884F2Fu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(16),0x0DB89E17u,0xE69D4F7Cu,0x00000000u,0x4D3BF011u,0x00000000u,0xDC884F2Fu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(13),0x8BA602FCu,0xE69D4F7Cu,0x972B9E81u,0x4D3BF011u,0x081C5AC4u,0xDC884F2Fu},
-    {static_cast<FEMarkerManager::ePossibleMarker>(17),0x28D4FE33u,0xBDAA5794u,0xCDF089BAu,0x9D8DCEE9u,0x7B0067DDu,0x015BCE87u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(18),0x67E2461Du,0xBDAA5794u,0x692B39AAu,0x9D8DCEE9u,0x163B17CDu,0x015BCE87u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(19),0x28D128D2u,0xBDAA5794u,0x7C9C5DDFu,0x9D8DCEE9u,0x0BA4A282u,0x015BCE87u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(20),0xB06C3D98u,0xBDAA5794u,0xA43FDA9Cu,0x9D8DCEE9u,0x5BEB005Fu,0x015BCE87u},
-    {static_cast<FEMarkerManager::ePossibleMarker>(21),0x189F4EF0u,0xBDAA5794u,0x46148621u,0x9D8DCEE9u,0xFDBFABE4u,0x015BCE87u},
-};
 
+MarkerSelectInfo MarkerSelectInfos[21]={
+    {static_cast<FEMarkerManager::ePossibleMarker>(1),FE_MARKER_BRAKES,FE_TEXTURE_MARKER_ICON_PERFORMANCE,FE_TEXT_UNIQUE_BRAKE_UPGRADES,FE_TEXT_UNIQUE_PERFORMANCE_UPGRADES,FE_TEXT_UNIQUE_BRAKES_PASS,FE_TEXT_PERFORMANCE_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(2),FE_MARKER_ENGINE,FE_TEXTURE_MARKER_ICON_PERFORMANCE,FE_TEXT_UNIQUE_ENGINE_UPGRADES,FE_TEXT_UNIQUE_PERFORMANCE_UPGRADES,FE_TEXT_UNIQUE_ENGINE_PASS,FE_TEXT_PERFORMANCE_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(3),FE_MARKER_NITROUS,FE_TEXTURE_MARKER_ICON_PERFORMANCE,FE_TEXT_UNIQUE_NITROUS_UPGRADES,FE_TEXT_UNIQUE_PERFORMANCE_UPGRADES,FE_TEXT_UNIQUE_NITROUS_PASS,FE_TEXT_PERFORMANCE_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(4),FE_MARKER_SUPERCHARGER,FE_TEXTURE_MARKER_ICON_PERFORMANCE,FE_TEXT_UNIQUE_SUPERCHARGER_UPGRADES,FE_TEXT_UNIQUE_PERFORMANCE_UPGRADES,FE_TEXT_UNIQUE_SUPERCHARGER_PASS,FE_TEXT_PERFORMANCE_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(5),FE_TEXTURE_MARKER_ICON_CHASSIS,FE_TEXTURE_MARKER_ICON_PERFORMANCE,FE_TEXT_UNIQUE_SUSPENSION_UPGRADES,FE_TEXT_UNIQUE_PERFORMANCE_UPGRADES,FE_TEXT_UNIQUE_SUSPENSION_PASS,FE_TEXT_PERFORMANCE_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(6),FE_TEXTURE_MARKER_ICON_TIRES,FE_TEXTURE_MARKER_ICON_PERFORMANCE,FE_TEXT_UNIQUE_TIRE_UPGRADES,FE_TEXT_UNIQUE_PERFORMANCE_UPGRADES,FE_TEXT_UNIQUE_TIRES_PASS,FE_TEXT_PERFORMANCE_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(7),FE_MARKER_TRANSMISSION,FE_TEXTURE_MARKER_ICON_PERFORMANCE,FE_TEXT_UNIQUE_TRANSMISSION_UPGRADES,FE_TEXT_UNIQUE_PERFORMANCE_UPGRADES,FE_TEXT_UNIQUE_TRANSMISSION_PASS,FE_TEXT_PERFORMANCE_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(8),FE_MARKER_BODY_KIT,FE_TEXTURE_MARKER_ICON_PARTS,FE_TEXT_UNIQUE_BODY_KIT_UPGRADES,FE_TEXT_UNIQUE_PART_UPGRADES,FE_TEXT_UNIQUE_BODY_KIT_PASS,FE_TEXT_BODY_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(9),FE_TEXTURE_MARKER_ICON_PARTS_HOODS,FE_TEXTURE_MARKER_ICON_PARTS,FE_TEXT_UNIQUE_HOOD_UPGRADES,FE_TEXT_UNIQUE_PART_UPGRADES,FE_TEXT_UNIQUE_HOOD_PASS,FE_TEXT_BODY_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(10),FE_MARKER_SPOILER,FE_TEXTURE_MARKER_ICON_PARTS,FE_TEXT_UNIQUE_SPOILER_UPGRADES,FE_TEXT_UNIQUE_PART_UPGRADES,FE_TEXT_UNIQUE_SPOILER_PASS,FE_TEXT_BODY_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(11),FE_TEXTURE_MARKER_ICON_PARTS_RIMS,FE_TEXTURE_MARKER_ICON_PARTS,FE_TEXT_UNIQUE_RIM_UPGRADES,FE_TEXT_UNIQUE_PART_UPGRADES,FE_TEXT_UNIQUE_RIMS_PASS,FE_TEXT_BODY_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(12),FE_MARKER_ROOF_SCOOP,FE_TEXTURE_MARKER_ICON_PARTS,FE_TEXT_UNIQUE_ROOF_SCOOP_UPGRADES,FE_TEXT_UNIQUE_PART_UPGRADES,FE_TEXT_UNIQUE_ROOF_SCOOP_PASS,FE_TEXT_BODY_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(14),FE_MARKER_VINYL,FE_TEXTURE_MARKER_ICON_VISUAL,FE_TEXT_UNIQUE_VINYL_UPGRADES,FE_TEXT_UNIQUE_VISUAL_UPGRADES,FE_TEXT_UNIQUE_VINYL_PASS,FE_TEXT_VISUAL_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(15),FE_MARKER_DECAL,FE_TEXTURE_MARKER_ICON_VISUAL,FE_MARKER_NO_UPGRADE_LABEL,FE_TEXT_UNIQUE_VISUAL_UPGRADES,FE_MARKER_NO_PASS_LABEL,FE_TEXT_VISUAL_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(16),FE_MARKER_PAINT,FE_TEXTURE_MARKER_ICON_VISUAL,FE_MARKER_NO_UPGRADE_LABEL,FE_TEXT_UNIQUE_VISUAL_UPGRADES,FE_MARKER_NO_PASS_LABEL,FE_TEXT_VISUAL_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(13),FE_TEXTURE_MARKER_ICON_VISUAL_HUD,FE_TEXTURE_MARKER_ICON_VISUAL,FE_TEXT_UNIQUE_CUSTOM_GAUGE_UPGRADES,FE_TEXT_UNIQUE_VISUAL_UPGRADES,FE_TEXT_UNIQUE_CUSTOM_GAUGES_PASS,FE_TEXT_VISUAL_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(17),FE_TEXTURE_MARKER_ICON_MISC_JAIL,FE_TEXTURE_MARKER_ICON_MISC,FE_TEXT_GET_OUT_JAIL_FREE,FE_TEXT_BONUS_MARKERS,FE_TEXT_GET_OUT_OF_JAIL_REWARD,FE_TEXT_BONUS_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(18),FE_MARKER_PINK_SLIP,FE_TEXTURE_MARKER_ICON_MISC,FE_TEXT_PINK_SLIP_BLACKLIST_RIVAL,FE_TEXT_BONUS_MARKERS,FE_TEXT_RIVAL_CAR_REWARD,FE_TEXT_BONUS_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(19),FE_TEXTURE_MARKER_ICON_MISC_CASH,FE_TEXTURE_MARKER_ICON_MISC,FE_TEXT_EXTRA_CASH_REWARD,FE_TEXT_BONUS_MARKERS,FE_TEXT_CASH_REWARD,FE_TEXT_BONUS_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(20),FE_MARKER_IMPOUND_STRIKE,FE_TEXTURE_MARKER_ICON_MISC,FE_TEXT_EXTRA_IMPOUND_STRIKE,FE_TEXT_BONUS_MARKERS,FE_TEXT_EXTRA_IMPOUND_STRIKE_REWARD,FE_TEXT_BONUS_MARKER_HELP},
+    {static_cast<FEMarkerManager::ePossibleMarker>(21),FE_MARKER_IMPOUND_RELEASE,FE_TEXTURE_MARKER_ICON_MISC,FE_TEXT_RELEASE_CAR_IMPOUND,FE_TEXT_BONUS_MARKERS,FE_TEXT_GET_ANY_CAR_OUT_IMPOUND,FE_TEXT_BONUS_MARKER_HELP},
+};
 
 int FEMarkerSelection::GetButtonIndex(unsigned int hash)
 {
     switch(hash) {
-    case 0xCDA0A66Bu:return 0;
-    case 0xCDA0A66Cu:return 1;case 0xCDA0A66Du:return 2;case 0xCDA0A66Eu:return 3;
-    case 0xCDA0A66Fu:return 4;case 0xCDA0A670u:return 5;default:return 0;
+    case FE_KEY_MARKER_BUTTON1:return 0;
+    case FE_KEY_MARKER_BUTTON2:return 1;case FE_KEY_MARKER_BUTTON3:return 2;case FE_KEY_MARKER_BUTTON4:return 3;
+    case FE_KEY_MARKER_BUTTON5:return 4;case FE_KEY_MARKER_BUTTON6:return 5;default:return 0;
     }
 }
-
 
 int FEMarkerSelection::GetSelectedButtonIndex()
 {
@@ -55,37 +55,29 @@ int FEMarkerSelection::GetSelectedButtonIndex()
     return button?GetButtonIndex(button->NameHash):0;
 }
 
-
 static MarkerSelectInfo* GetMarkerSelectInfo(FEMarkerManager::ePossibleMarker marker)
 {
     for(int i=0;i<21;++i) if(MarkerSelectInfos[i].Marker==marker) return &MarkerSelectInfos[i];
     return 0;
 }
 
-
 unsigned int FEMarkerSelection::GetIconHashForType(FEMarkerManager::ePossibleMarker marker)
 { return GetMarkerSelectInfo(marker)->IconHash; }
-
 
 unsigned int FEMarkerSelection::GetCategoryIconHashForType(FEMarkerManager::ePossibleMarker marker)
 { return GetMarkerSelectInfo(marker)->CategoryIconHash; }
 
-
 unsigned int FEMarkerSelection::GetNameHashForType(FEMarkerManager::ePossibleMarker marker)
 { return GetMarkerSelectInfo(marker)->NameHash; }
-
 
 unsigned int FEMarkerSelection::GetCategoryNameHashForType(FEMarkerManager::ePossibleMarker marker)
 { return GetMarkerSelectInfo(marker)->CategoryNameHash; }
 
-
 unsigned int FEMarkerSelection::GetBlurbHashForType(FEMarkerManager::ePossibleMarker marker)
 { return GetMarkerSelectInfo(marker)->BlurbHash; }
 
-
 unsigned int FEMarkerSelection::GetCategoryBlurbHashForType(FEMarkerManager::ePossibleMarker marker)
 { return GetMarkerSelectInfo(marker)->CategoryBlurbHash; }
-
 
 int FEMarkerSelection::GetNumSelected()
 {
@@ -94,49 +86,47 @@ int FEMarkerSelection::GetNumSelected()
     return count;
 }
 
-
 #pragma inline_depth(0)
 void FEMarkerSelection::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1 ,unsigned int param2 )
 {
     switch(msg) {
-    case 0x35F8620Bu:FEngSetCurrentButton(GetPackageName(),0xCDA0A66Bu);break;
-    case 0x55D1E635u:
+    case FE_KEY_INIT_COMPLETE:FEngSetCurrentButton(GetPackageName(),FE_KEY_MARKER_BUTTON1);break;
+    case FE_MSG_BUTTON_UNHIGHLIGHT_UINT:
         if(cFEng::Get()->FindPackage(GetPackageName())->IsInputEnabled()) {
             int index=GetButtonIndex(pobj->NameHash);
-            FEngSetScript(pobj,TheMarkers[index].Selected?0xC5DECC84u:0x7AB5521Au,true);
+            FEngSetScript(pobj,TheMarkers[index].Selected?FE_KEY_MARKER_SELECTED_IDLE:FE_KEY_UNHIGHLIGHT,true);
         }
         break;
-    case 0xABC08912u:
+    case FE_KEY_BUTTON_HIGHLIGHT:
         if(cFEng::Get()->FindPackage(GetPackageName())->IsInputEnabled()) {
             int index=GetButtonIndex(pobj->NameHash);
-            FEngSetScript(pobj,TheMarkers[index].Selected?0x6B718FA1u:0x249DB7B7u,true);Redraw();
+            FEngSetScript(pobj,TheMarkers[index].Selected?FE_KEY_MARKER_SELECTED_FOCUS:FE_KEY_HIGHLIGHT,true);Redraw();
         }
         break;
-    case 0x0C407210u:
-        if(GetNumSelected()>=2) cFEng::Get()->QueuePackageMessage(0x587C018Bu,GetPackageName(),0);
+    case FE_KEY_BUTTON_PRESSED:
+        if(GetNumSelected()>=2) cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
         else {
             int index=GetSelectedButtonIndex();
             if(!TheMarkers[index].Selected) {
-                FEngSetScript(pobj,0x0015970Au,true);TheMarkers[index].Selected=true;
+                FEngSetScript(pobj,FE_KEY_FLIP,true);TheMarkers[index].Selected=true;
                 switch(TheMarkers[index].Marker) {
                 case FEMarkerManager::MARKER_PINK_SLIP:FEDatabase->GetPlayerCarStable(0)->AwardRivalCar(static_cast<unsigned int>(TheMarkers[index].Param));break;
                 case FEMarkerManager::MARKER_CASH:FEDatabase->GetCareerSettings()->AwardCash(TheMarkers[index].Param);break;
                 default:TheFEMarkerManager.AddMarkerToInventory(TheMarkers[index].Marker,TheMarkers[index].Param);break;
                 }
                 if(GetNumSelected()>=2) {
-                    FEngSetLanguageHash(GetPackageName(),0xBDB541B3u,0x8098A54Cu);
-                    FEngSetLanguageHash(GetPackageName(),0x7603F3D5u,0x8098A54Cu);
+                    FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_CONTINUE,FE_KEY_COMMON_CONTINUE);
+                    FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_CONTINUE_SHADOW,FE_KEY_COMMON_CONTINUE);
                 }
             }
         }
         break;
-    case 0xBB3E313Du:case 0xF0966D46u:Redraw();break;
-    case 0xE1FDE1D1u:TheFEMarkerManager.ClearMarkersForLaterSelection();uiRepSheetRivalFlow::Get()->Next();break;
+    case FE_MSG_MARKER_REFRESH:case FE_MSG_MARKER_SELECTION_CHANGED:Redraw();break;
+    case FE_KEY_EXIT_COMPLETE:TheFEMarkerManager.ClearMarkersForLaterSelection();uiRepSheetRivalFlow::Get()->Next();break;
     default:break;
     }
 }
 #pragma inline_depth()
-
 
 void FEMarkerSelection::Redraw()
 {
@@ -148,21 +138,21 @@ void FEMarkerSelection::Redraw()
     int index=GetSelectedButtonIndex();
     FEMarkerManager::ePossibleMarker marker=TheMarkers[index].Marker;int param=TheMarkers[index].Param;
     if(TheMarkers[index].Selected&&marker!=FEMarkerManager::MARKER_NONE) {
-        unsigned int name=GetNameHashForType(marker);FEngSetLanguageHash(GetPackageName(),0x4960F369u,name);
+        unsigned int name=GetNameHashForType(marker);FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_TYPE,name);
         unsigned int blurb=GetBlurbHashForType(marker);
         if(marker==FEMarkerManager::MARKER_CASH) {
-            const char* package=GetPackageName();char* format=GetLocalizedString(blurb);FEPrintf(package,0xEB0A8ABDu,format,param);
-        } else FEngSetLanguageHash(GetPackageName(),0xEB0A8ABDu,blurb);
+            const char* package=GetPackageName();char* format=GetLocalizedString(blurb);FEPrintf(package,FE_KEY_MARKER_DESCRIPTION,format,param);
+        } else FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_DESCRIPTION,blurb);
     } else {
-        unsigned int name=GetCategoryNameHashForType(marker);FEngSetLanguageHash(GetPackageName(),0x4960F369u,name);
-        unsigned int blurb=GetCategoryBlurbHashForType(marker);FEngSetLanguageHash(GetPackageName(),0xEB0A8ABDu,blurb);
+        unsigned int name=GetCategoryNameHashForType(marker);FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_TYPE,name);
+        unsigned int blurb=GetCategoryBlurbHashForType(marker);FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_DESCRIPTION,blurb);
     }
-    int count=GetNumSelected();const char* package=GetPackageName();char* format=GetLocalizedString(0x5BB3A130u);
-    FEPrintf(package,0x38DEAC6Bu,format,2-count);
+    int count=GetNumSelected();const char* package=GetPackageName();char* format=GetLocalizedString(FE_TEXT_SELECTIONS_REMAINING);
+    FEPrintf(package,FE_KEY_MARKER_COUNT,format,2-count);
     unsigned int bin=static_cast<unsigned int>(FEDatabase->GetCareerSettings()->CurrentBin)+1;
-    char text[256];GetLocalizedString(text,256,0xAE5BC899u);
+    char text[256];GetLocalizedString(text,256,FE_TEXT_CHOOSE_REWARD_MARKERS);
     count=GetNumSelected();package=GetPackageName();unsigned int hash=FEngHashString("BLACKLIST_RIVAL_%02d_AKA",bin);
-    char* rival=GetLocalizedString(hash);FEPrintf(package,0xD6C0E097u,text,2-count,rival);
+    char* rival=GetLocalizedString(hash);FEPrintf(package,FE_KEY_MARKER_RIVAL_DESCRIPTION_UINT,text,2-count,rival);
 }
 
 #include "../../../../../bware/inc/bware.hpp"
@@ -177,7 +167,7 @@ void FEMarkerSelection::PcNotifyNewUnlock(eUnlockableEntity entity,unsigned int 
         for (int i=0;i<200;++i)
         {
             FECarRecord* car=stable->GetCarByIndex(i);
-            if (car && car->Handle!=0xFFFFFFFFu)
+            if (car && car->Handle!=FE_CAR_INVALID_HANDLE)
             {
                 Attrib::Gen::frontend attrib(car->FEKey,0,0);
                 hasUnlock |= attrib.UnlockedAt()==FEDatabase->GetCareerSettings()->CurrentBin;
@@ -192,17 +182,17 @@ void FEMarkerSelection::PcNotifyNewUnlock(eUnlockableEntity entity,unsigned int 
 FEMarkerSelection::FEMarkerSelection(ScreenConstructorData* sd)
     : MenuScreen(sd),NumVisibleMarkers(0),RivalStreamer(sd->PackageFilename,false)
 {
-    unsigned int types[4]={0xBDAA5794u,0xE69D4F7Cu,0x73272ED2u,0xC61C8D3Au};
+    unsigned int types[4]={FE_TEXTURE_MARKER_ICON_MISC,FE_TEXTURE_MARKER_ICON_VISUAL,FE_TEXTURE_MARKER_ICON_PARTS,FE_TEXTURE_MARKER_ICON_PERFORMANCE};
     for (int i=0;i<4;++i)
     {
         unsigned int type=types[i];
         for (int j=0;j<6;++j)
         {
-            Selection temp;
-            temp.Selected=false;temp.Marker=FEMarkerManager::MARKER_NONE;temp.Param=0;
-            TheFEMarkerManager.GetMarkerForLaterSelection(j,temp.Marker,temp.Param);
-            if (temp.Marker!=FEMarkerManager::MARKER_NONE && type==GetCategoryIconHashForType(temp.Marker))
-                TheMarkers[NumVisibleMarkers++]=temp;
+            Selection initialSelection;
+            initialSelection.Selected=false;initialSelection.Marker=FEMarkerManager::MARKER_NONE;initialSelection.Param=0;
+            TheFEMarkerManager.GetMarkerForLaterSelection(j,initialSelection.Marker,initialSelection.Param);
+            if (initialSelection.Marker!=FEMarkerManager::MARKER_NONE && type==GetCategoryIconHashForType(initialSelection.Marker))
+                TheMarkers[NumVisibleMarkers++]=initialSelection;
         }
     }
     for (int i=0;i<3;++i)
@@ -210,18 +200,18 @@ FEMarkerSelection::FEMarkerSelection(ScreenConstructorData* sd)
         int j=static_cast<int>(bRandom(3));
         Selection bonk=TheMarkers[i];TheMarkers[i]=TheMarkers[j];TheMarkers[j]=bonk;
     }
-    pRivalImg=FEngFindImage(GetPackageName(),0xC1F62308u);
-    pTagImg=FEngFindImage(GetPackageName(),0xF5A2A087u);
-    pBGImg=FEngFindImage(GetPackageName(),0x2CBE1DD0u);
+    pRivalImg=FEngFindImage(GetPackageName(),FE_KEY_RIVAL_IMAGE);
+    pTagImg=FEngFindImage(GetPackageName(),FE_KEY_RIVAL_TAG);
+    pBGImg=FEngFindImage(GetPackageName(),FE_KEY_RIVAL_BACKGROUND);
     RivalStreamer.Init(static_cast<unsigned int>(FEDatabase->GetCareerSettings()->CurrentBin)+1u,pRivalImg,pTagImg,pBGImg);
     Redraw();
-    FEngSetLanguageHash(GetPackageName(),0xBDB541B3u,0x9A375734u);
-    FEngSetLanguageHash(GetPackageName(),0x7603F3D5u,0x9A375734u);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_CONTINUE,FE_KEY_CHOOSE_MARKERS);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_MARKER_CONTINUE_SHADOW,FE_KEY_CHOOSE_MARKERS);
     if (DoesCategoryHaveNewUnlock(static_cast<eUnlockableEntity>(1)))
-        cFEng::Get()->QueuePackageMessage(0x9F04347Du,GetPackageName(),0);
+        cFEng::Get()->QueuePackageMessage(FE_MSG_MARKER_ACTION,GetPackageName(),0);
     if (DoesCategoryHaveNewUnlock(static_cast<eUnlockableEntity>(2)))
-        cFEng::Get()->QueuePackageMessage(0x5B032D25u,GetPackageName(),0);
+        cFEng::Get()->QueuePackageMessage(FE_MSG_MARKER_CONFIRMED,GetPackageName(),0);
     if (DoesCategoryHaveNewUnlock(static_cast<eUnlockableEntity>(3)))
-        cFEng::Get()->QueuePackageMessage(0x96B11F47u,GetPackageName(),0);
-    PcNotifyNewUnlock(static_cast<eUnlockableEntity>(0),0x7F8AAF09u);
+        cFEng::Get()->QueuePackageMessage(FE_MSG_MARKER_DISMISSED,GetPackageName(),0);
+    PcNotifyNewUnlock(static_cast<eUnlockableEntity>(0),FE_KEY_CAR_UNLOCKED);
 }

@@ -25,8 +25,8 @@ extern float SkipFETrafficOncoming;
 extern eTrackDirection SkipFETrackDirection;
 extern RaceTypes SkipFERaceType;
 extern eOpponentStrength SkipFEDifficulty;
-ePlayerSettingsCameras GetPlayerCameraFromPOVType(POVTypes);
-extern "C" int DirtyAddrFromHostAddr(DirtyAddrT*,const void*);
+ePlayerSettingsCameras GetPlayerCameraFromPOVType(POVTypes type);
+extern "C" int DirtyAddrFromHostAddr(DirtyAddrT* destination,const void* source);
 
 void RaceStarter::StartSkipFERace()
 {
@@ -101,28 +101,26 @@ void RaceStarter::InitSkipFEOnline()
 #include "../world/CarInfo.hpp"
 #include "../Gameplay/GRaceDatabase.h"
 
-#pragma inline_depth(0)
 void RaceStarter::SetupOnlineRace()
 {
-    cOnlineSettings* online=FEDatabase->GetOnlineSettings();
-    OnlineRaceParameters* parameters=online->GetRaceSettings();
-    GRaceParameters* source=GRaceDatabase::Get().GetRaceFromHash(parameters->EventHash);
+    const unsigned int eventHash=FEDatabase->GetOnlineSettings()->GetRaceSettings()->EventHash;
+    GRaceParameters* raceParameters=GRaceDatabase::Get().GetRaceFromHash(eventHash);
     TheRaceParameters.bOnlineRace=true;
     TheRaceParameters.TrackNumber=2000;
-    TheRaceParameters.TrackDirection=static_cast<eTrackDirection>(parameters->TrackDirection);
+    TheRaceParameters.TrackDirection=static_cast<eTrackDirection>(FEDatabase->GetOnlineSettings()->GetRaceSettings()->TrackDirection);
     TheRaceParameters.TrafficDensity=eTRAFFICDENSITY_LOW;
     TheRaceParameters.TrafficOncoming=0.5f;
     TheRaceParameters.RaceType=RACE_TYPE_NONE;
     TheRaceParameters.Point2Point=0;
-    TheRaceParameters.NumLapsInRace=online->RaceMode==static_cast<GRace::Type>(1)?parameters->NumLaps:1;
+    TheRaceParameters.NumLapsInRace=FEDatabase->GetOnlineSettings()->RaceMode==static_cast<GRace::Type>(1)?FEDatabase->GetOnlineSettings()->GetRaceSettings()->NumLaps:1;
     TheRaceParameters.NumPlayerCars=1;
     TheRaceParameters.NumAICars=0;
+    TheRaceParameters.nMaxCops=FEDatabase->GetOnlineSettings()->GetRaceSettings()->CopDensity>0?9:0;
+    TheRaceParameters.DamageEnabled=true;
+    TheRaceParameters.OpponentStrength=eOPPONENTSTRENGTH_LOW;
+    TheRaceParameters.CopStrength=eOPPONENTSTRENGTH_LOW;
     TheRaceParameters.PlayerStartPosition[0]=1;
     TheRaceParameters.PlayerStartPosition[1]=2;
-    TheRaceParameters.DamageEnabled=true;
-    TheRaceParameters.nMaxCops=parameters->CopDensity?9:0;
-    TheRaceParameters.CopStrength=eOPPONENTSTRENGTH_LOW;
-    TheRaceParameters.OpponentStrength=eOPPONENTSTRENGTH_LOW;
     TheRaceParameters.BoostScale[0]=1.0f;
     TheRaceParameters.BoostScale[1]=1.0f;
     TheRaceParameters.NumDriverInfo=0;
@@ -130,19 +128,17 @@ void RaceStarter::SetupOnlineRace()
         TheRaceParameters.PlayerJoyports[player]=FEDatabase->GetPlayersJoystickPort(player);
     for(int player=0;player<TheRaceParameters.NumPlayerCars;++player) {
         RideInfo ride;
-        ride.Init(static_cast<CarType>(-1),static_cast<CarRenderUsage>(0),0,0);
         FEDatabase->BuildCurrentRideForPlayer(player,&ride);
         DriverInfo driver(player,static_cast<DriverTypeEnum>(1),&ride,"Free Roamer",-2,0,
                           TheRaceParameters.PlayerStartPosition[player]);
         TheRaceParameters.AddDriverInfo(driver);
     }
-    GRaceCustom* race=GRaceDatabase::Get().AllocCustomRace(source);
+    GRaceCustom* race=GRaceDatabase::Get().AllocCustomRace(raceParameters);
     race->SetNumOpponents(0);
     race->SetCopsEnabled(false);
     race->SetTrafficDensity(0);
-    race->SetNumLaps(online->RaceMode==static_cast<GRace::Type>(1)?parameters->NumLaps:1);
-    race->SetReversed(parameters->TrackDirection!=0);
+    race->SetNumLaps(FEDatabase->GetOnlineSettings()->RaceMode==static_cast<GRace::Type>(1)?FEDatabase->GetOnlineSettings()->GetRaceSettings()->NumLaps:1);
+    race->SetReversed(FEDatabase->GetOnlineSettings()->GetRaceSettings()->TrackDirection!=0);
     GRaceDatabase::Get().SetStartupRace(race,static_cast<GRace::Context>(1));
     GRaceDatabase::Get().FreeCustomRace(race);
 }
-#pragma inline_depth()

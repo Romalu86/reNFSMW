@@ -41,14 +41,14 @@ class eSolidPlatInterface
 {
 public:
     eSolidPlatInfo* PlatInfo;
-    int LoaderPlatChunks(bChunk*);
-    int UnloaderPlatChunks(bChunk*);
+    int LoaderPlatChunks(bChunk* chunk);
+    int UnloaderPlatChunks(bChunk* chunk);
     int FixPlatInfo();
     int UnFixPlatInfo();
-    void SetSmoothVertex(unsigned int, float, float, float);
-    void ApplyDamagePlat(eDamageInfo*);
+    void SetSmoothVertex(unsigned int vertex_offset, float nx, float ny, float nz);
+    void ApplyDamagePlat(eDamageInfo* damageInfo);
 };
-// Used fields and signedness come from PC loads/stores; PS2 supplies names only.
+
 class eSolid : public eSolidPlatInterface, public bTNode<eSolid>
 {
 public:
@@ -70,21 +70,21 @@ public:
     eConnectivityData* ConnectivityData;
     float Volume, Density;
     char Name[64];
-    void GetBoundingBox(bVector3*, bVector3*);
-    void GetBoundingBox(bVector4*, bVector4*);
-    void ChangeName(const char*);
-    void ReplaceLightMaterial(unsigned int, unsigned int);
-    void ReplaceLightMaterial(unsigned int, eLightMaterial*);
+    void GetBoundingBox(bVector3* minimum, bVector3* maximum);
+    void GetBoundingBox(bVector4* minimum, bVector4* maximum);
+    void ChangeName(const char* new_name);
+    void ReplaceLightMaterial(unsigned int old_name_hash, unsigned int new_name_hash);
+    void ReplaceLightMaterial(unsigned int old_name_hash, eLightMaterial* new_light_material);
     void FixTextureTable();
     void FixLightMaterialTable();
-    bool NotifyTextureLoading(TexturePack*);
-    bool NotifyTextureUnloading(TexturePack*);
-    void NotifyTextureMoving(TexturePack*);
-    void NotifyTextureMoving(TexturePack*, TextureInfo*);
-    ePositionMarker* GetPostionMarker(ePositionMarker*);
-    ePositionMarker* GetPostionMarker(unsigned int);
-    void ApplyDamage(eDamageInfo*);
-    void SmoothNormals(eSmoothVertex**, int);
+    bool NotifyTextureLoading(TexturePack* texture_pack);
+    bool NotifyTextureUnloading(TexturePack* texture_pack);
+    void NotifyTextureMoving(TexturePack* texture_pack);
+    void NotifyTextureMoving(TexturePack* texture_pack, TextureInfo* texture_info);
+    ePositionMarker* GetPostionMarker(ePositionMarker* prev_marker);
+    ePositionMarker* GetPostionMarker(unsigned int namehash);
+    void ApplyDamage(eDamageInfo* damage_info);
+    void SmoothNormals(eSmoothVertex** smooth_vertex_table, int num_smooth_verts);
 };
 struct eSolidIndexEntry { unsigned int NameHash; eSolid* Solid; };
 struct eLoadedSolidStats
@@ -93,7 +93,6 @@ struct eLoadedSolidStats
     unsigned int TotalNormalSmootherBytes, TotalDamageBytes;
 };
 
-// Original eView platform interface declarations (FDR11 type00C31070).
 struct eViewPlatInfo;
 struct ePoly;
 class Camera;
@@ -103,23 +102,22 @@ class eViewPlatInterface
 {
 public:
     eViewPlatInfo* PlatInfo;
-    // Original named dependency, complete PC006BE940.
-    void GetScreenPosition(bVector3*,const bVector3*);
-    eVisibleState GetVisibleStateSB(const bVector3*,const bVector3*,bMatrix4*);
-    eVisibleState GetVisibleStateSB(const bVector3*,bMatrix4*);
+
+    void GetScreenPosition(bVector3* screen_position,const bVector3* world_position);
+    eVisibleState GetVisibleStateSB(const bVector3* aabb_min,const bVector3* aabb_max,bMatrix4* local_world);
+    eVisibleState GetVisibleStateSB(const bVector3* position,bMatrix4* local_world);
     int GetPixelWidth();
     int GetPixelHeight();
-    void Render(eModel*,bMatrix4*,eLightContext*,unsigned int,bMatrix4*);
-    void Render(ePoly*,TextureInfo*,int);
-    void Render(ePoly*,TextureInfo*,TextureInfo*,int);
-    // Original own PS2 procedure00CB32D0; native006BE750 passes four arguments
-    // to the platform poly renderer and consumes the original trailing float.
-    void Render(ePoly*,TextureInfo*,bMatrix4*,int,float);
-    void FERender(ePoly*,TextureInfo*,int);
-    void FERender(ePoly*,TextureInfo*,TextureInfo*,int);
-    void FEBeginBatchRender(int);
+    void Render(eModel* model,bMatrix4* local_to_world,eLightContext* light_context,unsigned int flags,bMatrix4* blending_matricies);
+    void Render(ePoly* poly,TextureInfo* texture_info,int use_previous_data);
+    void Render(ePoly* poly,TextureInfo* texture_info,TextureInfo* texture_info_mask,int use_previous_data);
+
+    void Render(ePoly* polygon,TextureInfo* texture,bMatrix4* matrix,int flags,float boundingRadius);
+    void FERender(ePoly* poly,TextureInfo* texture_info,int use_previous_data);
+    void FERender(ePoly* poly,TextureInfo* texture_info,TextureInfo* texture_info_mask,int use_previous_data);
+    void FEBeginBatchRender(int numPolys);
     void FEEndBatchRender();
 protected:
-    // Original protected static dependency; PC table stride is0x1A0.
+
     static eViewPlatInfo* GimmeMyViewPlatInfo(int view_id);
 };

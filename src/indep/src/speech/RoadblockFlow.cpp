@@ -1,3 +1,4 @@
+#include "../Identifiers/WorldFlags.hpp"
 #include "../../bware/inc/bMath.hpp"
 #include "SoundAI.h"
 #include "PursuitFlow.h"
@@ -13,7 +14,6 @@
 #include "../interfaces/simentities/IPlayer.h"
 #include "../generated/messages/MMiscSound.h"
 
-
 void Speech::RoadblockFlow::NailedSomethingInRB(unsigned int what)
 {
     if (!(this->mFlags & OUTCOMETIMERSET) && !(this->mFlags & (AVERTED | ENGAGED))) {
@@ -24,19 +24,16 @@ void Speech::RoadblockFlow::NailedSomethingInRB(unsigned int what)
     this->mFlags |= ENGAGED | what;
 }
 
-
 void Speech::RoadblockFlow::Reset()
 {
     this->Terminal();
     this->SpeechFlow::Reset();
 }
 
-
 bool Speech::RoadblockFlow::IsTransitionable()
 {
     return true;
 }
-
 
 void Speech::RoadblockFlow::Terminal()
 {
@@ -47,13 +44,11 @@ void Speech::RoadblockFlow::Terminal()
     this->mPertinentRB = 0;
 }
 
-
 void Speech::RoadblockFlow::Update()
 {
     SyncRoadblock();
     Service();
 }
-
 
 Speech::RoadblockFlow::~RoadblockFlow()
 {
@@ -68,7 +63,6 @@ Speech::RoadblockFlow::~RoadblockFlow()
     }
 }
 
-
 void Speech::RoadblockFlow::MessageRoadBlockDodged(const MReqRoadBlock &message )
 {
     if (!(this->mFlags & OUTCOMETIMERSET) && !(this->mFlags & (AVERTED | ENGAGED))) {
@@ -78,14 +72,12 @@ void Speech::RoadblockFlow::MessageRoadBlockDodged(const MReqRoadBlock &message 
     this->mFlags |= AVERTED;
 }
 
-
 void Speech::RoadblockFlow::MessagePositionUpdate(const MReqRoadBlock &message)
 {
     this->mFlags |= POSITIONED;
     this->mFlags |= REQ_SERVICE;
     this->mSpikeOffset = message.GetData();
 }
-
 
 void Speech::RoadblockFlow::MessageReqHeliJoinRB(const MReqRoadBlock &message )
 {
@@ -95,7 +87,6 @@ void Speech::RoadblockFlow::MessageReqHeliJoinRB(const MReqRoadBlock &message )
         ai->GetHeli()->JoinRB();
     }
 }
-
 
 void Speech::RoadblockFlow::Service()
 {
@@ -114,7 +105,6 @@ void Speech::RoadblockFlow::Service()
     }
     if (mFlags & OUTCOMETIMERSET) Effect();
 }
-
 
 void Speech::RoadblockFlow::Request()
 {
@@ -150,7 +140,6 @@ void Speech::RoadblockFlow::Request()
     }
 }
 
-
 void Speech::RoadblockFlow::Approach()
 {
     EAXCop* cop = SoundAI::Get()->GetRandomCop(2);
@@ -159,7 +148,6 @@ void Speech::RoadblockFlow::Approach()
         mFlags &= ~REQ_SERVICE;
     }
 }
-
 
 #pragma optimize("y", off)
 void Speech::RoadblockFlow::Setup()
@@ -201,7 +189,6 @@ void Speech::RoadblockFlow::Setup()
     }
 }
 #pragma optimize("", on)
-
 
 #pragma optimize("y", off)
 void Speech::RoadblockFlow::Effect()
@@ -252,7 +239,6 @@ void Speech::RoadblockFlow::Effect()
 }
 #pragma optimize("", on)
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 Speech::RoadblockFlow::RoadblockFlow()
     : mLoDist2RB(32767.0f), mFlags(0), mSpikeOffset(0), mPertinentRB(0), mNumBlocks(0),
       mMsgReqHeliJoinRB(Hermes::Handler::PcCreateMember<MReqRoadBlock>(this, &RoadblockFlow::MessageReqHeliJoinRB, UCrc32("ReqHeliJoin"), 0)),
@@ -260,10 +246,9 @@ Speech::RoadblockFlow::RoadblockFlow()
       mMsgPosition(Hermes::Handler::PcCreateMember<MReqRoadBlock>(this, &RoadblockFlow::MessagePositionUpdate, UCrc32("Position"), 0))
 {
     mState = 0;
-    // Native has three registrations only; no write to the PS2-only completion-handler declaration.
+
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::RoadblockFlow::SyncRoadblock()
 {
     SoundAI* ai = SoundAI::Get();
@@ -278,7 +263,7 @@ void Speech::RoadblockFlow::SyncRoadblock()
             mPertinentRB = rb;
             mFlags &= ~RESET_PENDING;
             if (mFlags & SETUP) mFlags |= REQ_SERVICE;
-            mFlags &= 0xFFFFFE00u;
+            mFlags &= ROADBLOCK_KEEP_STATE_AFTER_RESET;
             mNumBlocks = static_cast<int>(static_cast<unsigned int>(mNumBlocks) + 1u);
         }
     }
@@ -293,10 +278,10 @@ void Speech::RoadblockFlow::SyncRoadblock()
         const IRoadBlock::Vehicles& rb_cars = rb->GetVehicles();
         if (!rb_cars.empty()) {
             for (IRoadBlock::Vehicles::const_iterator i = rb_cars.begin(); i != rb_cars.end(); ++i) {
-                IVehicle* car = *i;
-                IPursuitAI* nativePursuit = car->PcQueryInterface<IPursuitAI>();
+                IVehicle* vehicle = *i;
+                IPursuitAI* nativePursuit = vehicle->PcQueryInterface<IPursuitAI>();
                 if (!nativePursuit) continue;
-                IRenderable* nativeRenderable = car->PcQueryInterface<IRenderable>();
+                IRenderable* nativeRenderable = vehicle->PcQueryInterface<IRenderable>();
                 if (nativePursuit->GetTimeSinceTargetSeen() <= 0.0f ||
                     (nativeRenderable && nativeRenderable->InView())) {
                     if (!(mFlags & LOS)) {

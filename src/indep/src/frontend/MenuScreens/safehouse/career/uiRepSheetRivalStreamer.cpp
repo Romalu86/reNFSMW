@@ -1,3 +1,6 @@
+#include "../../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/FrontEnd.hpp"
 #include "uiRepSheetRivalStreamer.hpp"
 #include <cstdint>
 #include "../../../database/FEDatabase.hpp"
@@ -5,16 +8,16 @@
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../../../ecstasy/Texture.hpp"
 #include "../../../../world/TrackStreamer.hpp"
-void FEngSetTextureHash(FEImage*,unsigned int);
+void FEngSetTextureHash(FEImage* image,unsigned int texture_hash);
 
-uiRepSheetRivalStreamer::uiRepSheetRivalStreamer(const char* name,bool inGame) : MemPoolNum(0),bInGame(inGame),pkg_name(name),Bin(0xFFFFFFFFu),loadedBin_(-1),bLoading(true)
+uiRepSheetRivalStreamer::uiRepSheetRivalStreamer(const char* name,bool in_game) : MemPoolNum(0),bInGame(in_game),pkg_name(name),Bin(FE_RIVAL_NO_BIN),loadedBin_(-1),bLoading(true)
 {
     poolSpaceReady_=false;
     NumLoadedTextures=0; Rival=0; Tag=0; BG=0;
     if(bInGame)
     {
         MemPoolNum=7;TheTrackStreamer.DisableZoneSwitching();
-        TheTrackStreamer.MakeSpaceInPool(0x180000,MakeSpaceInPoolCallbackBridge,static_cast<int>(reinterpret_cast<std::uintptr_t>(this)));
+        TheTrackStreamer.MakeSpaceInPool(FE_RIVALS_STREAMING_RESERVE_BYTES,MakeSpaceInPoolCallbackBridge,static_cast<int>(reinterpret_cast<std::uintptr_t>(this)));
     }
     else eLoadStreamingTexturePack("Global\\Rivals.bin",PackLoadCallback,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
 }
@@ -46,9 +49,9 @@ void uiRepSheetRivalStreamer::MakeSpaceInPoolCallback()
     eLoadStreamingTexturePack("Global\\Rivals.bin",PackLoadCallback,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
 }
 
-void uiRepSheetRivalStreamer::Init(unsigned int bin,FEImage* rival,FEImage* tag,FEImage* background)
+void uiRepSheetRivalStreamer::Init(unsigned int the_bin,FEImage* the_rival,FEImage* the_tag,FEImage* background)
 {
-    Bin=bin;Rival=rival;Tag=tag;BG=background;
+    Bin=the_bin;Rival=the_rival;Tag=the_tag;BG=background;
     FEngSetInvisible(Rival);FEngSetInvisible(Tag);FEngSetInvisible(BG);
     if(!bLoading) LoadAllTextures();
 }
@@ -92,18 +95,18 @@ void uiRepSheetRivalStreamer::SetTexturesLoaded()
     int index=0;
     if (Rival)
     {
-        cFEng::Get()->SendPackageNotification(0xC0942E85,pkg_name,0);
+        cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_LOADED,pkg_name,0);
         GetTextureInfo(LoadedTextures[0],0,0);
         FEngAssignTextureHash(Rival,LoadedTextures[0]);index=1;FEngSetVisible(Rival);
     }
     if (Tag)
     {
-        cFEng::Get()->SendPackageNotification(0x8C9D4547,pkg_name,0);
+        cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_READY,pkg_name,0);
         FEngAssignTextureHash(Tag,LoadedTextures[index]);++index;FEngSetVisible(Tag);
     }
     if (BG)
     {
-        cFEng::Get()->SendPackageNotification(0xD22B95D0,pkg_name,0);
+        cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_STREAMING,pkg_name,0);
         FEngAssignTextureHash(BG,LoadedTextures[index]);FEngSetVisible(BG);
     }
 }

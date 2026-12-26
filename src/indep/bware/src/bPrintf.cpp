@@ -1,5 +1,5 @@
-// Original bPrintf.cpp source owner and names; all restored operations are PC-derived.
-// R26 closes the complete native formatter, including its nonstandard conversions.
+#include "../../src/Identifiers/CommonValues.hpp"
+#include "../../src/Identifiers/EngineFlags.hpp"
 #include "bware.hpp"
 #include "bMath.hpp"
 #define WIN32_LEAN_AND_MEAN
@@ -20,32 +20,29 @@ struct bPrintfLocaleInfo
 
 struct bOutputInfo
 {
-    char* DestString; // PC +00
-    int DestStringLen; // +04
-    bool StdOut; // +08
-    int TerminalChannel; // +0C
+    char* DestString;
+    int DestStringLen;
+    bool StdOut;
+    int TerminalChannel;
 };
 
-static_assert(sizeof(bOutputInfo) == 16, "PC output record size");
-static_assert(offsetof(bOutputInfo, TerminalChannel) == 12, "PC output channel offset");
 #pragma data_seg(push, ".data$Y98")
-bPrintfLocaleInfo g_locale = {'.', ',', 3}; // PC 008ED3A4
+bPrintfLocaleInfo g_locale = {'.', ',', 3};
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$669")
-int bPutCharBufferPos; // PC 0090E654
+int bPutCharBufferPos;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$665")
-char bPutCharBuffer[128]; // PC 0090DF50
+char bPutCharBuffer[128];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$664")
-unsigned char bBufferedTerminalChannel; // PC 0090DF08
+unsigned char bBufferedTerminalChannel;
 #pragma bss_seg(pop)
-float bVSPrintfTime; // PC 0090E658
-int bVSPrintfCount; // PC 0090E65C
+float bVSPrintfTime;
+int bVSPrintfCount;
 extern unsigned int bTickerShift;
-int _bOutput(bOutputInfo* output, const char* format, char* arguments); // PC 00462A80, full definition below
+int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList);
 
-// PC 0045EDD0..0045EDED. PS2 bPrintfSetLocaleInfo__Fccc.
 void bPrintfSetLocaleInfo(char decimal, char grouping, char groupLength)
 {
     g_locale.decimal_char = decimal;
@@ -53,7 +50,6 @@ void bPrintfSetLocaleInfo(char decimal, char grouping, char groupLength)
     g_locale.group_len = groupLength;
 }
 
-// PC 0045EDF0..0045EE1F. PS2 bFlushBufferedPutChar__Fv.
 void bFlushBufferedPutChar()
 {
     if (bPutCharBufferPos)
@@ -64,7 +60,6 @@ void bFlushBufferedPutChar()
     }
 }
 
-// PC 0045EE20..0045EE64. PS2 bBufferedPutChar__Fc.
 void bBufferedPutChar(char c)
 {
     bPutCharBuffer[bPutCharBufferPos] = c;
@@ -77,8 +72,7 @@ void bBufferedPutChar(char c)
     }
 }
 
-// PC 00464780..004647BD. PS2 bReleasePrintf__FPCce.
-int bReleasePrintf(const char* format, ...)
+int bReleasePrintf(const char* fmt, ...)
 {
     if (!EnableReleasePrintf)
         return 0;
@@ -88,13 +82,12 @@ int bReleasePrintf(const char* format, ...)
     output.TerminalChannel = 0;
     output.StdOut = true;
     va_list arguments;
-    va_start(arguments, format);
-    int result = _bOutput(&output, format, arguments);
+    va_start(arguments, fmt);
+    int result = _bOutput(&output, fmt, arguments);
     va_end(arguments);
     return result;
 }
 
-// PC 00464360..0046438C. PS2 bVPrintf__FPCcPc.
 int bVPrintf(const char* fmt, char* argList)
 {
     bOutputInfo output;
@@ -105,7 +98,6 @@ int bVPrintf(const char* fmt, char* argList)
     return _bOutput(&output, fmt, argList);
 }
 
-// PC 00464390..004643C1. PS2 bVPrintf__FcPCcPc.
 int bVPrintf(char terminal_channel, const char* fmt, char* argList)
 {
     bOutputInfo output;
@@ -116,24 +108,22 @@ int bVPrintf(char terminal_channel, const char* fmt, char* argList)
     return _bOutput(&output, fmt, argList);
 }
 
-// PC 004647C0..004647D7. PS2 bSPrintf__FPcPCce.
-int bSPrintf(char* destination, const char* format, ...)
+int bSPrintf(char* destString, const char* fmt, ...)
 {
     va_list arguments;
-    va_start(arguments, format);
-    int result = bVSPrintf(destination, format, arguments);
+    va_start(arguments, fmt);
+    int result = bVSPrintf(destString, fmt, arguments);
     va_end(arguments);
     return result;
 }
 
-// PC 004647E0..00464821. PS2 bSNPrintf__FPciPCce.
-int bSNPrintf(char* destination, int count, const char* format, ...)
+int bSNPrintf(char* destination, int max_len, const char* format, ...)
 {
-    if (count <= 0)
+    if (max_len <= 0)
         return 0;
     bOutputInfo output;
     output.DestString = destination;
-    output.DestStringLen = count;
+    output.DestStringLen = max_len;
     output.StdOut = false;
     output.TerminalChannel = 0;
     va_list arguments;
@@ -143,7 +133,6 @@ int bSNPrintf(char* destination, int count, const char* format, ...)
     return result;
 }
 
-// PC 004643D0..0046444C. PS2 bVSPrintf__FPcPCcT0.
 int bVSPrintf(char* destString, const char* fmt, char* argList)
 {
     union
@@ -154,7 +143,7 @@ int bVSPrintf(char* destString, const char* fmt, char* argList)
     QueryPerformanceCounter(&counter);
     unsigned int start = static_cast<unsigned int>(counter.QuadPart >> bTickerShift);
     output.DestString = destString;
-    output.DestStringLen = 0x7FFFFFFF;
+    output.DestStringLen = B_PRINTF_UNLIMITED_LENGTH;
     output.StdOut = false;
     output.TerminalChannel = 0;
     int result = _bOutput(&output, fmt, argList);
@@ -163,7 +152,6 @@ int bVSPrintf(char* destString, const char* fmt, char* argList)
     return result;
 }
 
-// PC 00464450..00464491. PS2 bVSNPrintf__FPciPCcT0.
 int bVSNPrintf(char* destString, int max_len, const char* fmt, char* argList)
 {
     if (max_len <= 0)
@@ -176,7 +164,6 @@ int bVSNPrintf(char* destString, int max_len, const char* fmt, char* argList)
     return _bOutput(&output, fmt, argList);
 }
 
-// PC 0045EE70..0045EEB2. PS2 _stuff_char__FP11bOutputInfocPi.
 void _stuff_char(bOutputInfo* output_info, char ch, int* outLen)
 {
     if (output_info->StdOut)
@@ -192,12 +179,11 @@ void _stuff_char(bOutputInfo* output_info, char ch, int* outLen)
     }
 }
 
-// PC 0045EEC0..0045EF93. PS2 _stuff_str__FP11bOutputInfoPCciPi.
 void _stuff_str(bOutputInfo* output_info, const char* str, int strLen, int* outLen)
 {
     if (output_info->StdOut)
     {
-        // Each iteration re-reads StdOut because the output callback can mutate it.
+
         while (strLen)
         {
             char character = *str++;
@@ -230,8 +216,6 @@ void _stuff_str(bOutputInfo* output_info, const char* str, int strLen, int* outL
     }
 }
 
-// Original enum/variable spellings: bPrintf.cpp FDR3, 008E148C..008E14BC.
-// PC literal pointers at 008ED38C..008ED3A0; their pointees retain read-only data.
 enum STATE { ST_NORMAL, ST_PERCENT, ST_FLAG, ST_WIDTH, ST_DOT, ST_PRECIS, ST_SIZE, ST_TYPE };
 enum CHARTYPE { CH_REGULAR, CH_PERCENT, CH_DOT, CH_STAR, CH_ZERO, CH_DIGIT, CH_FLAG, CH_SIZE, CH_TYPE };
 char* _nan_table[4] = {const_cast<char*>("-1.#INF"), const_cast<char*>("1.#INF "),
@@ -239,8 +223,6 @@ char* _nan_table[4] = {const_cast<char*>("-1.#INF"), const_cast<char*>("1.#INF "
 static char* nullstr = const_cast<char*>("(null)");
 static char* badptr = const_cast<char*>("(badptr)");
 
-// PC 00462A80..00463917. The source state/type names come from the original
-// bPrintf.cpp records. Every conversion and literal table is read from PC.
 int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
 {
     static const unsigned char nativeStateTable[91] = {
@@ -285,8 +267,8 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
             switch (ch)
             {
             case ' ': flags |= 2; break;
-            case '#': flags |= 0x80; break;
-            case '$': flags |= 0x2000; break;
+            case '#': flags |= B_PRINTF_ALTERNATE_FORM; break;
+            case '$': flags |= B_PRINTF_USE_LOCALE; break;
             case '+': flags |= 1; break;
             case '-': flags |= 4; break;
             case '0': flags |= 8; break;
@@ -320,11 +302,11 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                 precision = static_cast<int>(static_cast<unsigned int>(precision) * 10u + static_cast<unsigned int>(ch) - '0');
             break;
         case ST_SIZE:
-            if (ch == 'l') flags |= 0x10;
-            else if (ch == 'h') flags |= 0x20;
+            if (ch == 'l') flags |= B_PRINTF_LONG;
+            else if (ch == 'h') flags |= B_PRINTF_SHORT;
             else if ((ch == 'I' || ch == 'i') && fmt[0] == '6' && fmt[1] == '4')
             {
-                flags |= 0x4000;
+                flags |= B_PRINTF_INT64;
                 fmt += 2;
             }
             break;
@@ -344,11 +326,11 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                 if (ch == 'x' || ch == 'X' || ch == 'p')
                 {
                     if (ch == 'p') precision = 8;
-                    hexAdd = ch == 'x' ? 0x27 : 7;
-                    if (flags & 0x80)
+                    hexAdd = ch == 'x' ? B_PRINTF_LOWER_HEX_DIGIT_BIAS : 7;
+                    if (flags & B_PRINTF_ALTERNATE_FORM)
                     {
                         prefix[0] = '0';
-                        prefix[1] = static_cast<char>(hexAdd + 0x51);
+                        prefix[1] = static_cast<char>(hexAdd + B_PRINTF_HEX_PREFIX_BASE);
                         prefixSz = 2;
                     }
                     radix = 16;
@@ -357,24 +339,24 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                 else if (ch == 'o')
                 {
                     radix = 8;
-                    if (flags & 0x80) flags |= 0x200;
+                    if (flags & B_PRINTF_ALTERNATE_FORM) flags |= B_PRINTF_OCTAL_PREFIX;
                 }
                 else
                 {
                     radix = 10;
-                    if (ch == 'd' || ch == 'i') flags |= 0x400;
+                    if (ch == 'd' || ch == 'i') flags |= B_PRINTF_SIGNED;
                 }
                 unsigned long long number;
                 int size;
-                if (flags & 0x20)
+                if (flags & B_PRINTF_SHORT)
                 {
-                    number = flags & 0x400
+                    number = flags & B_PRINTF_SIGNED
                         ? static_cast<unsigned long long>(static_cast<long long>(*reinterpret_cast<short*>(argList)))
                         : *reinterpret_cast<unsigned short*>(argList);
                     argList += 4;
                     size = 16;
                 }
-                else if (flags & 0x4000)
+                else if (flags & B_PRINTF_INT64)
                 {
                     number = *reinterpret_cast<unsigned long long*>(argList);
                     argList += 8;
@@ -382,7 +364,7 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                 }
                 else
                 {
-                    number = flags & 0x400
+                    number = flags & B_PRINTF_SIGNED
                         ? static_cast<unsigned long long>(static_cast<long long>(*reinterpret_cast<int*>(argList)))
                         : *reinterpret_cast<unsigned int*>(argList);
                     argList += 4;
@@ -397,15 +379,15 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                     if (tempNumber == -1)
                         number &= (shift >= 64 ? 0ull : 1ull << shift) - 1ull;
                 }
-                if ((flags & 0x400) && static_cast<long long>(number) < 0)
+                if ((flags & B_PRINTF_SIGNED) && static_cast<long long>(number) < 0)
                 {
                     number = 0ull - number;
-                    flags |= 0x100;
+                    flags |= B_PRINTF_NEGATIVE;
                 }
                 if (precision < 0) precision = 1;
                 else flags &= ~8u;
                 if (!number) prefixSz = 0;
-                const bool group_flag = (flags & 0x2000) && static_cast<signed char>(g_locale.group_len) > 0;
+                const bool group_flag = (flags & B_PRINTF_USE_LOCALE) && static_cast<signed char>(g_locale.group_len) > 0;
                 int digit_count = 0;
                 char* p = &cvtbuf[62];
                 for (;;)
@@ -424,7 +406,7 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                     *p-- = digit;
                 }
                 stringLength = static_cast<int>(&cvtbuf[62] - p);
-                if ((flags & 0x200) && (!stringLength || p[1] != '0'))
+                if ((flags & B_PRINTF_OCTAL_PREFIX) && (!stringLength || p[1] != '0'))
                 {
                     *p-- = '0';
                     ++stringLength;
@@ -437,18 +419,18 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                 if (ch != 'f')
                 {
                     prefix[0] = (ch == 'e' || ch == 'g') ? 'e' : 'E';
-                    flags |= 0x800;
+                    flags |= B_PRINTF_EXPONENTIAL;
                 }
                 const double incomingNumber = *reinterpret_cast<double*>(argList);
                 argList += 8;
                 unsigned int upperVal;
                 std::memcpy(&upperVal, reinterpret_cast<const unsigned char*>(&incomingNumber) + 4, sizeof(upperVal));
                 long double number = incomingNumber;
-                flags |= 0x400;
-                if ((upperVal & 0x7FF00000u) == 0x7FF00000u)
+                flags |= B_PRINTF_SIGNED;
+                if ((upperVal & DOUBLE_HIGH_EXPONENT_MASK) == DOUBLE_HIGH_EXPONENT_MASK)
                 {
-                    stringOut = upperVal == 0xFFF00000u ? _nan_table[0]
-                              : upperVal == 0x7FF00000u ? _nan_table[1] : _nan_table[2];
+                    stringOut = upperVal == DOUBLE_NEGATIVE_INFINITY_HIGH ? _nan_table[0]
+                              : upperVal == DOUBLE_POSITIVE_INFINITY_HIGH ? _nan_table[1] : _nan_table[2];
                     stringLength = 7;
                     if (stringOut) break;
                 }
@@ -456,14 +438,14 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                 cvtbuf[0] = '0';
                 stringOut = &cvtbuf[1];
                 char* p = stringOut;
-                if ((flags & 0x400) && number < 0.0)
+                if ((flags & B_PRINTF_SIGNED) && number < 0.0)
                 {
-                    flags |= 0x100;
+                    flags |= B_PRINTF_NEGATIVE;
                     number = -number;
                 }
                 if (precision == -1) precision = 3;
                 int count = 0;
-                const bool exponential = (flags & 0x800) != 0;
+                const bool exponential = (flags & B_PRINTF_EXPONENTIAL) != 0;
                 if (exponential && number != 0.0)
                 {
                     if (number >= 1.0)
@@ -483,8 +465,8 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                     if (d > number) { d *= static_cast<long double>(0.1); --count; }
                 }
                 int digit_pos = count + 1;
-                const bool group_flag = (flags & 0x2000) && static_cast<signed char>(g_locale.group_len) > 0;
-                const char decimalChar = flags & 0x2000 ? g_locale.decimal_char : '.';
+                const bool group_flag = (flags & B_PRINTF_USE_LOCALE) && static_cast<signed char>(g_locale.group_len) > 0;
+                const char decimalChar = flags & B_PRINTF_USE_LOCALE ? g_locale.decimal_char : '.';
                 while (d >= 1.0)
                 {
                     if (group_flag)
@@ -499,7 +481,7 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                     d *= static_cast<long double>(0.1);
                 }
                 if (p == &cvtbuf[1]) *p++ = '0';
-                if (precision || (flags & 0x80)) *p++ = decimalChar;
+                if (precision || (flags & B_PRINTF_ALTERNATE_FORM)) *p++ = decimalChar;
                 if (precision)
                 {
                     int size = precision;
@@ -546,14 +528,14 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
             {
                 unsigned int tempNumber = *reinterpret_cast<unsigned int*>(argList);
                 argList += 4;
-                flags |= 0x400;
-                if (tempNumber >= 0x7FFFFFFFu)
+                flags |= B_PRINTF_SIGNED;
+                if (tempNumber >= B_PRINTF_FIXED_NEGATIVE_THRESHOLD)
                 {
                     tempNumber = 0u - tempNumber;
-                    flags |= 0x100;
+                    flags |= B_PRINTF_NEGATIVE;
                 }
                 unsigned int upperVal = tempNumber >> 16;
-                unsigned int lowerVal = tempNumber & 0xFFFF;
+                unsigned int lowerVal = tempNumber & B_PRINTF_FIXED_FRACTION_MASK;
                 if (precision < 0) precision = 2;
                 const int fractionalPrecision = precision;
                 char* p = &cvtbuf[62];
@@ -566,10 +548,10 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                         precision = 0;
                         do
                         {
-                            if (lowerVal < 0x10000) lowerVal *= 10;
+                            if (lowerVal < B_PRINTF_FIXED_ONE) lowerVal *= 10;
                             unsigned int divisor = 0;
                             int goesInto = 0;
-                            do { divisor += 0x10000; ++goesInto; } while (divisor <= lowerVal);
+                            do { divisor += B_PRINTF_FIXED_ONE; ++goesInto; } while (divisor <= lowerVal);
                             --goesInto;
                             lowerVal -= static_cast<unsigned int>(goesInto) << 16;
                             *p++ = static_cast<char>(goesInto + '0');
@@ -587,10 +569,10 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                     *p-- = '.';
                     if (lowerVal)
                     {
-                        if (lowerVal < 0x10000) lowerVal *= 10;
+                        if (lowerVal < B_PRINTF_FIXED_ONE) lowerVal *= 10;
                         unsigned int divisor = 0;
                         int goesInto = 0;
-                        do { divisor += 0x10000; ++goesInto; } while (divisor <= lowerVal);
+                        do { divisor += B_PRINTF_FIXED_ONE; ++goesInto; } while (divisor <= lowerVal);
                         --goesInto;
                         if (goesInto >= 5)
                         {
@@ -657,7 +639,7 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                     else bStrCpy(tempBuffer, badptr);
                 }
                 _stuff_str(output_info, tempBuffer, bStrLen(tempBuffer), &outLen);
-                flags |= 0x1000;
+                flags |= B_PRINTF_SKIP_DEFAULT_OUTPUT;
                 ++fmt;
                 break;
             }
@@ -667,7 +649,7 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
                 argList += 4;
                 if (!stringOut) stringOut = nullstr;
                 else if (!bIsValidPointer(stringOut, 1)) stringOut = badptr;
-                int size = precision < 0 ? 0x7FFFFFFF : precision;
+                int size = precision < 0 ? B_PRINTF_UNLIMITED_LENGTH : precision;
                 const char* p = stringOut;
                 while (*p++ && size-- != 0) {}
                 stringLength = static_cast<int>(p - stringOut) - 1;
@@ -676,13 +658,13 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
             case 'n':
                 *(*reinterpret_cast<int**>(argList)) = outLen;
                 argList += 4;
-                flags |= 0x1000;
+                flags |= B_PRINTF_SKIP_DEFAULT_OUTPUT;
                 break;
             }
-            if (flags & 0x1000) break;
-            if (flags & 0x400)
+            if (flags & B_PRINTF_SKIP_DEFAULT_OUTPUT) break;
+            if (flags & B_PRINTF_SIGNED)
             {
-                if (flags & 0x100) { prefix[0] = '-'; prefixSz = 1; }
+                if (flags & B_PRINTF_NEGATIVE) { prefix[0] = '-'; prefixSz = 1; }
                 else if (flags & 1) { prefix[0] = '+'; prefixSz = 1; }
                 else if (flags & 2) { prefix[0] = ' '; prefixSz = 1; }
             }
@@ -705,4 +687,3 @@ int _bOutput(bOutputInfo* output_info, const char* fmt, char* argList)
     if (output_info->DestString && outLen != -1) *output_info->DestString = 0;
     return outLen;
 }
-

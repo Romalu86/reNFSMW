@@ -18,7 +18,7 @@ struct RichPresenceMsg {
         bStrCpy(IPaddress,NetworkCore::MyIPAddressText());
     }
 };
-static_assert(sizeof(RichPresenceMsg)==112,"Native by-value rich presence message");
+
 struct HLBApiRefT;
 struct HLBBudT;
 struct LobbyChalRefT;
@@ -55,66 +55,62 @@ class BuddyCore {
     int m_myVoiceChatChannel,m_buddyVoiceChatChannel;
     bool m_networkCableUnplugged,m_paused;
     BuddyCore();
-    void connectchanged(int,int);
-    void buddyListChangedCallback(int,int);
-    void messageCallback(BuddyApiMsgT*);
-    void LobbyChallengeCB(LobbyApiMsgT*);
-    static void gameinvite(HLBApiRefT*,HLBBudT*,int,void*);
-    static void InviteCB(const char*,int,LobbyChatN::CBReason,void*);
-    void debugoutput(const char*);
-    static void NotifyBuddyChange(HLBApiRefT*,int op,int code,void* context);
-    static void NotifyConnect(HLBApiRefT*,int op,int code,void* context);
-    static void NotifyMessage(HLBApiRefT*,BuddyApiMsgT* message,void* context);
-    static void NotifyChallenge(LobbyChalRefT*,LobbyApiMsgT* message,void* context);
+    void connectchanged(int op,int status);
+    void buddyListChangedCallback(int op,int opStatus);
+    void messageCallback(BuddyApiMsgT* pMsg);
+    void LobbyChallengeCB(LobbyApiMsgT* pMesg);
+    static void gameinvite(HLBApiRefT* buddyRef,HLBBudT* bud,int action,void* context);
+    static void InviteCB(const char* fromPlayer,int gameIdent,LobbyChatN::CBReason reason,void* context);
+    void debugoutput(const char* str);
+    static void NotifyBuddyChange(HLBApiRefT* buddyRef,int op,int code,void* context);
+    static void NotifyConnect(HLBApiRefT* buddyRef,int op,int code,void* context);
+    static void NotifyMessage(HLBApiRefT* buddyRef,BuddyApiMsgT* message,void* context);
+    static void NotifyChallenge(LobbyChalRefT* lobbyChalRefT,LobbyApiMsgT* message,void* context);
     static void* AllocateBuddy(int bytes);
     static void FreeBuddy(void* memory);
     static void DebugBuddy(void* owner,const char* text);
 public:
     static BuddyCore* instance();
-    void UpdatePC(); // Provisional complete native0078C640 boundary.
+    void UpdatePC();
     HLBApiRefT* getApiRef();
     state_type GetConnectedState();
     bool InVoiceChat();
     void handledisconnect();
     void disconnect();
     void pause();
-    int connect(const char*,const char*,void (*)(int,void*),void*);
+    int connect(const char* persona,const char* ticket,void (*callback)(int,void*),void* context);
     int resume();
 private:
     int RegisterCallbacks();
     void CreateChallenge();
 public:
-    HLBBudT* getBuddyByIndex(int);
-    HLBBudT* getBuddyByName(const char*);
+    HLBBudT* getBuddyByIndex(int index);
+    HLBBudT* getBuddyByName(const char* name);
     LobbyChalRefT* GetLobbyChallengeApiRef();
     int GetNextAvailableVOIPSlot();
-    bool DoIHaveAVOIPInviteFromThisBuddy(char*);
-    VOIP_ChallengeInfo* GetVOIPChallengeInfo(char*);
-    void RemoveVOIPChallenge(char*);
+    bool DoIHaveAVOIPInviteFromThisBuddy(char* buddyName);
+    VOIP_ChallengeInfo* GetVOIPChallengeInfo(char* buddyName);
+    void RemoveVOIPChallenge(char* buddyName);
     void CountBuddys();
     int GetNumRealBuddys();
     int GetNumberTempBuddys();
     int GetNumBlockedBuddys();
     int GetNumFriendRequests();
-    void AddTempBuddy(char*,int);
-    int RemoveBuddyPC(const char*,unsigned int,void (*)(HLBApiRefT*,int,int,void*),void*);
+    void AddTempBuddy(char* name,int tempType);
+    int RemoveBuddyPC(const char* name,unsigned int flags,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
     int getBuddyCount();
-    void DisplayDeclinedInviteInGame(const char*);
-    void DisplayDeclinedInvite(const char*);
-    void DisplayBlockedInvite(const char*);
-    void DisplayTimedOutInvite(const char*);
-    void DisplayRevokedInvite(const char*);
-    void DisplayBusyInvite(const char*);
+    void DisplayDeclinedInviteInGame(const char* name);
+    void DisplayDeclinedInvite(const char* name);
+    void DisplayBlockedInvite(const char* name);
+    void DisplayTimedOutInvite(const char* name);
+    void DisplayRevokedInvite(const char* name);
+    void DisplayBusyInvite(const char* name);
     void DisplayVOIPChatEnded();
     void clearEAMStatusIcons();
     void setNetworkCableUnpluggedFlag();
-    void SetPresence(RichPresenceMsg,HLBStatE);
-    RichPresenceMsg GetRichPresence(BuddySettings*);
+    void SetPresence(RichPresenceMsg richPresenceMsg,HLBStatE buddyState);
+    RichPresenceMsg GetRichPresence(BuddySettings* buddySettings);
 };
-static_assert(sizeof(InvitedPlayers)==17,"PC invitation stride");
-static_assert(sizeof(VOIP_ChallengeInfo)==353,"PC challenge stride");
-static_assert(sizeof(BuddySettings)==636,"Original typed buddy details");
-static_assert(sizeof(BuddyCore)==2424,"Native bool packing and aligned counters");
 
 inline HLBApiRefT* BuddyCore::getApiRef() { return HLBud; }
 

@@ -19,5 +19,5 @@ RCMP::AV_PLAYER* CreatePlayer(const char* filename,int bufferSize,int loadMode,i
 RCMP::CODEC* CreateMadMovieCodec();
 RCMP::CODEC* CreateMotionVideoCodec();
 }
-void InitializeMovieTexture(TextureInfo*,RealShape::Shape*,bool);
-void FreeMovieShape(RealShape::Shape*);
+void InitializeMovieTexture(TextureInfo* info,RealShape::Shape* source,bool textureOption);
+void FreeMovieShape(RealShape::Shape* shape);

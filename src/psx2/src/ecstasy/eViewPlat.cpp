@@ -4,31 +4,28 @@
 
 extern int ScreenWidth,ScreenHeight;
 
-eVisibleState eViewPlatInterface::GetVisibleStateSB(const bVector3* world_position,bMatrix4*)
+eVisibleState eViewPlatInterface::GetVisibleStateSB(const bVector3* position,bMatrix4* local_world)
 {
     for (unsigned index=0;index<sizeof(PlatInfo->FrustumPlanes)/sizeof(PlatInfo->FrustumPlanes[0]);++index)
     {
         const bVector4& plane=PlatInfo->FrustumPlanes[index];
-        const float distance = plane.z*world_position->z
-            + plane.x*world_position->x
-            + plane.y*world_position->y + plane.w;
+        const float distance = plane.z*position->z
+            + plane.x*position->x
+            + plane.y*position->y + plane.w;
         if (!(distance > 0.0f)) return EVISIBLESTATE_NOT;
     }
     return EVISIBLESTATE_FULL;
 }
 
-// PC006BE6B0..006BE6B6; PS2 GetPixelWidth__18eViewPlatInterface.
 int eViewPlatInterface::GetPixelWidth() { return ScreenWidth; }
 
-// PC006BE6C0..006BE6C6; PS2 GetPixelHeight__18eViewPlatInterface.
 int eViewPlatInterface::GetPixelHeight() { return ScreenHeight; }
 
-// PC006BE800..006BE8ED; PS2 TransformBound__FP8bMatrix4P8bVector3T1.
-void TransformBound(bMatrix4* matrix,bVector3* minimum,bVector3* maximum)
+void TransformBound(bMatrix4* mat,bVector3* minimum,bVector3* maximum)
 {
-    float min_x=matrix->v3.x,min_y=matrix->v3.y,min_z=matrix->v3.z;
-    float max_x=matrix->v3.x,max_y=matrix->v3.y,max_z=matrix->v3.z;
-    const bVector4* rows=&matrix->v0;
+    float min_x=mat->v3.x,min_y=mat->v3.y,min_z=mat->v3.z;
+    float max_x=mat->v3.x,max_y=mat->v3.y,max_z=mat->v3.z;
+    const bVector4* rows=&mat->v0;
     const float* lower=&minimum->x;
     const float* upper=&maximum->x;
     int i=3;
@@ -46,7 +43,6 @@ void TransformBound(bMatrix4* matrix,bVector3* minimum,bVector3* maximum)
     maximum->x=max_x;maximum->y=max_y;maximum->z=max_z;
 }
 
-// PC006CF2B0..006CF3FD; original own eViewPlat.cpp scope00CE846C.
 eVisibleState eViewPlatInterface::GetVisibleStateSB(const bVector3* aabb_min,
     const bVector3* aabb_max,bMatrix4* local_world)
 {

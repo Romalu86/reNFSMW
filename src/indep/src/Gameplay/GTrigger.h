@@ -5,7 +5,7 @@
 class ISimable; class GIcon; class GActivity; class EmitterGroup;
 struct _type_ID_SimObjList;
 typedef UTL::Std::vector<ISimable*, _type_ID_SimObjList> SimObjList;
-// Original alias record 0x010B70E8: unsigned int.
+
 typedef unsigned int WGridNodeElemTag;
 class GTrigger : public GRuntimeInstance
 {
@@ -13,13 +13,13 @@ public:
     explicit GTrigger(const unsigned int& key);
     ~GTrigger() ;
     GameplayObjType GetType() const ;
-    void NotifySimableTrigger(ISimable*, int);
+    void NotifySimableTrigger(ISimable* isim, int triggerStimulus);
     void GetPosition(UMath::Vector3& result);
     void Update(float deltaTime);
     void AddActivationReference();
     void RemoveActivationReference();
     GActivity* GetTargetActivity();
-    void Enable(bool enabled);
+    void Enable(bool setEnabled);
     void Disable();
     void Reset();
     void ShowIcon();
@@ -31,13 +31,13 @@ public:
     bool IsEnabled() const;
     GIcon* GetIcon() const { return mIcon; }
 private:
-    void MarkAsInside(ISimable*);
-    void MarkAsOutside(ISimable*);
-    bool IsInside(ISimable*);
-    EmitterGroup* CreateParticleEffect(const char*, UMath::Vector3&);
+    void MarkAsInside(ISimable* simable);
+    void MarkAsOutside(ISimable* simable);
+    bool IsInside(ISimable* simable);
+    EmitterGroup* CreateParticleEffect(const char* effectName, UMath::Vector3& pos);
     void CreateAllParticleEffects();
     void ClearParticleEffects();
-    static void NotifyEmitterGroupDelete(void*, EmitterGroup*);
+    static void NotifyEmitterGroupDelete(void* object, EmitterGroup* group);
     WTrigger mWorldTrigger;
     UMath::Vector3 mDirection;
     WGridNodeElemTag mTriggerEnabled;
@@ -61,7 +61,6 @@ inline void GTrigger::Disable()
     Enable(false);
 }
 
-// Original header line 59, inlined in native GRaceStatus::SetRacing.
 inline bool GTrigger::IsEnabled() const
 {
     return mTriggerEnabled != 0;

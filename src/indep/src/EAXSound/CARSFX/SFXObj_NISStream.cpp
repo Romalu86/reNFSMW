@@ -1,3 +1,6 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
+#include "../../Identifiers/SoundInterfaces.hpp"
 #include "../carsfx/SFXObj_Pathfinder.hpp"
 #include "../Stream/SpeechManager.hpp"
 #include <cstdint>
@@ -6,23 +9,19 @@
 #include "../carsfx/SFXObj_NISStream.hpp"
 #include "../../EAXSound/SND_GEN/NISAudio.hpp"
 
-// PC TypeInfo 0x8efd84; all four original fields traced.
 #pragma data_seg(push, ".data$464")
-SndBase::TypeInfo SFXObj_NISStream::s_TypeInfo = {static_cast<int>(0x50u), const_cast<char*>("SFXObj_NISStream"), &SndBase::s_TypeInfo, &SFXObj_NISStream::CreateObject};
+SndBase::TypeInfo SFXObj_NISStream::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_NIS_STREAM), const_cast<char*>("SFXObj_NISStream"), &SndBase::s_TypeInfo, &SFXObj_NISStream::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXObj_NISStream::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_NISStream::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 void SFXObj_NISStream::Destroy()
 {
@@ -41,7 +40,6 @@ bool SFXObj_NISStream::m_bNISAudioStreamReady;
 bool SFXObj_NISStream::m_bNISButtonThroughReady;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-
 SFXObj_NISStream::SFXObj_NISStream()
 {
     m_bNISAnimationReady = false;
@@ -52,23 +50,20 @@ SFXObj_NISStream::SFXObj_NISStream()
     m_mselapsedtimecb = 0;
 }
 
-
 SFXObj_NISStream::~SFXObj_NISStream()
 {
     Destroy();
     g_pEAXSound->SetSFXBaseObject(0, static_cast<eMAINMAPSTATES>(0), 5, 0);
 }
 
-
-int GetCsisEventIndex(unsigned int hash)
+int GetCsisEventIndex(unsigned int hashid)
 {
     for (int index = 0; index < 68; ++index)
-        if (uNIS_STRINGHASHMAP[index][0] == hash) return index;
+        if (uNIS_STRINGHASHMAP[index][0] == hashid) return index;
     return -1;
 }
 
 unsigned int uNIS_STRINGHASHMAP[68][3];
-
 
 void GenerateNISAnimHashMap()
 {
@@ -278,7 +273,6 @@ void GenerateNISAnimHashMap()
     uNIS_STRINGHASHMAP[67][0] = bStringHash("EndingNis04");
 }
 
-
 void SFXObj_NISStream::InitSFX()
 {
     SndBase::InitSFX();
@@ -293,7 +287,6 @@ void SFXObj_NISStream::InitSFX()
 
 int SFXObj_NISStream::m_mstimeelapsed = -1;
 
-
 bool SFXObj_NISStream::QueueNISStream(unsigned int animation, int collection, void (*callback)(unsigned int, int), bool buttonThrough)
 {
     m_mselapsedtimecb=callback;
@@ -305,12 +298,10 @@ extern "C" void SNDSYS_service();
 
 int SFXObj_NISStream::m_mslengthofstream = -1;
 
-
 void SFXObj_NISStream::StopStream()
 {
     Speech::Manager::GetSpeechModule(0)->PurgeSpeech();
 }
-
 
 void SFXObj_NISStream::NISActivityDone()
 {
@@ -319,10 +310,9 @@ void SFXObj_NISStream::NISActivityDone()
     m_mselapsedtimecb=0;
     m_mslengthofstream=-1;
     m_mstimeelapsed=-1;
-    SFXObj_Pathfinder* pathfinder=static_cast<SFXObj_Pathfinder*>(g_pEAXSound->GetSFXBase_Object(0x40010010));
-    if (pathfinder) pathfinder->m_Flags &= ~0x200u;
+    SFXObj_Pathfinder* pathfinder=static_cast<SFXObj_Pathfinder*>(g_pEAXSound->GetSFXBase_Object(AUDIO_OBJECT_KEY_EA_TRAX_PLAYER));
+    if (pathfinder) pathfinder->m_Flags &= ~MUSIC_FLAG_NIS_ISPLAYING;
 }
-
 
 void SFXObj_NISStream::StartNIS()
 {
@@ -333,7 +323,6 @@ void SFXObj_NISStream::StartNIS()
         m_bNISAudioStreamReady=false;
     }
 }
-
 
 void SFXObj_NISStream::UpdateParams(float t )
 {
@@ -362,7 +351,6 @@ void SFXObj_NISStream::UpdateParams(float t )
     }
 }
 
-
 void SFXObj_NISStream::PlayNISStream()
 {
     m_bNISButtonThroughReady=false;
@@ -373,7 +361,6 @@ void SFXObj_NISStream::PlayNISStream()
     m_mslengthofstream=channel->GetTimeRemaining();
 }
 
-
 SndBase* SFXObj_NISStream::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -381,26 +368,23 @@ SndBase* SFXObj_NISStream::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXObj_NISStream;
 }
 
-// Original raw globals BE7960/BE796C; native zero-fill and initialized byte1.
 #pragma bss_seg(".bss$112")
 unsigned int g_laststartanimid;
 #pragma bss_seg(MW_ZERO_SECTION)
 bool g_bWasLastNISaStart = true;
 
-// Original generated names, exact PC InterfaceId bytes, and actual default
-// handle initialization at startup; definition placement is journaled.
 namespace Csis {
 #pragma data_seg(push, ".data$502")
-InterfaceId NIS_Select_StartId={"NIS_Select_Start",0x0BE4u,0x67D1u};
+InterfaceId NIS_Select_StartId={"NIS_Select_Start",CSIS_SYSTEM_NIS,CSIS_INTERFACE_NIS_SELECT_START};
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$503")
-InterfaceId SoundFX_SelectId={"SoundFX_Select",0x0BE4u,0x2052u};
+InterfaceId SoundFX_SelectId={"SoundFX_Select",CSIS_SYSTEM_NIS,CSIS_INTERFACE_SOUND_FX_SELECT};
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$504")
-InterfaceId NIS_Select_BlacklistId={"NIS_Select_Blacklist",0x0BE4u,0x3B39u};
+InterfaceId NIS_Select_BlacklistId={"NIS_Select_Blacklist",CSIS_SYSTEM_NIS,CSIS_INTERFACE_NIS_SELECT_BLACKLIST};
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$505")
-InterfaceId NIS_Select_EndId={"NIS_Select_End",0x0BE4u,0x4888u};
+InterfaceId NIS_Select_EndId={"NIS_Select_End",CSIS_SYSTEM_NIS,CSIS_INTERFACE_NIS_SELECT_END};
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$700")
 FunctionHandle gNIS_Select_StartHandle;
@@ -416,10 +400,8 @@ FunctionHandle gNIS_Select_EndHandle;
 #pragma bss_seg(pop)
 }
 
-// Original static member, raw FDR10 type00B6EA48; PC zero-fill byte00914343.
 bool SFXObj_NISStream::m_bIsButtonThrough=false;
 
-// PC 004E7D30..004E8031; both stream-selection phases and every failure path.
 bool SFXObj_NISStream::QueueNISStream(unsigned int anim_id, int camera_track_number,
                                     bool bbuttonthrough, bool btracktime)
 {
@@ -459,10 +441,10 @@ bool SFXObj_NISStream::QueueNISStream(unsigned int anim_id, int camera_track_num
         return false;
     }
     if (CSISindex) csiscamtrack=Csis::Type_NIS_Track_Track00;
-    SFXObj_Pathfinder* ppf=static_cast<SFXObj_Pathfinder*>(g_pEAXSound->GetSFXBase_Object(0x40010010));
+    SFXObj_Pathfinder* ppf=static_cast<SFXObj_Pathfinder*>(g_pEAXSound->GetSFXBase_Object(AUDIO_OBJECT_KEY_EA_TRAX_PLAYER));
     bool breturn;
     if (CSISindex<=17) {
-        // These two alternatives are present even under the native <=17 gate.
+
         if (CSISindex==24) { CSISindex=23; bbuttonthrough=true; }
         else if (CSISindex==26) { CSISindex=25; bbuttonthrough=true; }
         g_laststartanimid=anim_id;
@@ -510,21 +492,17 @@ bool SFXObj_NISStream::QueueNISStream(unsigned int anim_id, int camera_track_num
     return breturn;
 }
 
-// PC 004E0880; original own method and the flag consumed by UpdateParams.
 void SFXObj_NISStream::StartNISButtonThrough()
 {
     m_bNISButtonThroughAnimationReady=true;
 }
 
-// PC 004E0990; preserve the actual getter call even though its result is unused.
 void SFXObj_NISStream::AnimationEnded(bool bunloaded)
 {
     if (bunloaded) Speech::Manager::GetSpeechModule(0);
 }
 
-// PC 004E09F0; original own static callback and the matching ready flag.
 void SFXObj_NISStream::PlayNISButtonThroughStream()
 {
     m_bNISButtonThroughReady=true;
 }
-

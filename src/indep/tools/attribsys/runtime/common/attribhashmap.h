@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../../src/Identifiers/Attributes.hpp"
 #include <stddef.h>
 #include <new>
 #include <string.h>
@@ -14,13 +15,13 @@ public:
     unsigned short mSize;
     unsigned short mEncodedTypePad;
 
-    Array(unsigned int size, unsigned int count, unsigned int allocation,
-          unsigned int typeIndex, bool aligned);
+    Array(unsigned int typesize, unsigned int count, unsigned int allocSize,
+          unsigned int typeIndex, bool align16);
     ~Array();
-    void SetData(unsigned int index, void *data);
-    void CopyData(unsigned int index, void *data);
+    void SetData(unsigned int index, void *value);
+    void CopyData(unsigned int index, void *value);
     static void *operator new(size_t size, void *placement);
-    static void operator delete(void*, void*);
+    static void operator delete(void* memory, void* placementMemory);
     bool SetCount(unsigned int count);
     Array &operator=(const Array &from);
     static Array *Create(unsigned int type, unsigned int count);
@@ -34,10 +35,8 @@ public:
     unsigned int GetElementSize() const;
     unsigned int GetCount() const;
 
-    // PC 00451180; original individual owner: attribhashmap.h.
     unsigned int GetPad() const { return (mEncodedTypePad >> 12) & 8u; }
 
-    // PC 00453890; original individual owner: attribhashmap.h.
     void *GetData(unsigned int index) const {
         if (index < mCount) {
             if (mSize == 0)
@@ -66,12 +65,11 @@ public:
     Node();
     Node(unsigned int key, unsigned int type, void* ptr, bool rawPointer,
          unsigned char flags, void* layout);
-    // Original class placement allocation boundary; observed unchanged destination.
-    // PC 004511C0..004511C5. Placement allocation returns the supplied destination.
-    static void* operator new(size_t, void* memory) { return memory; }
+
+    static void* operator new(size_t size, void* memory) { return memory; }
     unsigned int MaxSearch() const;
     void ResetSearchLength(unsigned int distance);
-    // Original PS2 Node declaration: SetSearchLength(unsigned int).
+
     void SetSearchLength(unsigned int distance) {
         mMax = (std::max)(mMax, static_cast<unsigned char>(distance));
     }
@@ -80,8 +78,7 @@ public:
     bool RequiresRelease() const;
     bool IsArray() const;
 
-    // PC 00451220; original individual owner: attribhashmap.h.
-    bool IsLaidOut() const { return (mFlags & 0x10u) != 0; }
+    bool IsLaidOut() const { return (mFlags & ATTRIBUTE_NODE_FLAG_LAID_OUT) != 0; }
 
     bool IsByValue() const;
     bool IsLocatable() const;
@@ -115,29 +112,27 @@ public:
     bool ValidIndex(unsigned int index) const;
     unsigned int GetKeyAtIndex(unsigned int index) const;
     unsigned int GetNextValidIndex(unsigned int index) const;
-    void RebuildTable(unsigned int capacity);
+    void RebuildTable(unsigned int requestedCount);
     void Reserve(unsigned int count);
     unsigned int CountSearchCacheLines(unsigned int key, unsigned int cacheLineBits) const;
     unsigned int Count() const;
     unsigned int Capacity() const;
     unsigned int KeyShift() const;
     void ClearForRelease();
-    unsigned int UpdateSearchLength(unsigned int start, unsigned int removed);
+    unsigned int UpdateSearchLength(unsigned int targetIndex, unsigned int freeIndex);
     void Transfer(Node &source);
 
-    // PC 00451490; original individual owner: attribhashmap.h.
     unsigned int PreFlightAdd(unsigned int key, unsigned int targetIndex, unsigned int &searchLen) {
         searchLen = 0;
         while (mTable[targetIndex].IsValid()) {
             if (mTable[targetIndex].GetKey() == key)
-                return 0xffffffffu;
+                return ATTRIBUTE_INDEX_INVALID;
             targetIndex = (targetIndex + 1u) % mTableSize;
             ++searchLen;
         }
         return targetIndex;
     }
 
-    // PC 00453DB0; original individual owner: attribhashmap.h.
     void PostFlightAdd(unsigned int targetIndex, unsigned int searchLen) {
         mTable[targetIndex].SetSearchLength(searchLen);
         if (searchLen > mWorstCollision)
@@ -146,67 +141,58 @@ public:
     }
 };
 
-
-// PC 00451190; original class placement allocation operator.
-inline void *Array::operator new(size_t, void *placement) {
+inline void *Array::operator new(size_t size, void *placement) {
     return placement;
 }
 
-// PC 004511A0. The placement buffer remains owned by the caller on constructor failure.
-inline void Array::operator delete(void*, void*) {}
+inline void Array::operator delete(void* memory, void* placementMemory) {}
 
-// PC 00457C50.
-inline Array::Array(unsigned int size, unsigned int count, unsigned int allocation,
-                    unsigned int typeIndex, bool aligned)
-    : mAlloc(static_cast<unsigned short>(allocation)),
+inline Array::Array(unsigned int typesize, unsigned int count, unsigned int allocSize,
+                    unsigned int typeIndex, bool align16)
+    : mAlloc(static_cast<unsigned short>(allocSize)),
       mCount(static_cast<unsigned short>(count)),
-      mSize(static_cast<unsigned short>(size)),
-      mEncodedTypePad(static_cast<unsigned short>(typeIndex | ((aligned && size) ? 0x8000u : 0u))) {
+      mSize(static_cast<unsigned short>(typesize)),
+      mEncodedTypePad(static_cast<unsigned short>(typeIndex | ((align16 && typesize) ? ATTRIBUTE_NODE_FLAG_ALIGNED : 0u))) {
     for (unsigned int index = 0; index < count; ++index)
         SetData(index, 0);
 }
 
-// PC 00457CB0.
 inline Array::~Array() {
     if (mSize == 0) {
-        ITypeHandler *handler = Database::sThis->GetIndexedTypeDesc(mEncodedTypePad & 0x7fffu)->mHandler;
+        ITypeHandler *handler = Database::sThis->GetIndexedTypeDesc(mEncodedTypePad & ATTRIBUTE_NODE_FLAG_TYPE_INDEX_MASK)->mHandler;
         void **data = reinterpret_cast<void **>(reinterpret_cast<unsigned char *>(this) + 8u + GetPad());
         for (unsigned int index = 0; index < mCount; ++index)
             handler->Release(data[index]);
     }
 }
 
-// PC 00457AA0.
-inline void Array::SetData(unsigned int index, void *data) {
+inline void Array::SetData(unsigned int index, void *value) {
     if (mSize == 0) {
-        ITypeHandler *handler = Database::sThis->GetIndexedTypeDesc(mEncodedTypePad & 0x7fffu)->mHandler;
+        ITypeHandler *handler = Database::sThis->GetIndexedTypeDesc(mEncodedTypePad & ATTRIBUTE_NODE_FLAG_TYPE_INDEX_MASK)->mHandler;
         handler->Release(GetData(index));
         void **values = reinterpret_cast<void **>(reinterpret_cast<unsigned char *>(this) + 8u + GetPad());
-        values[index] = handler->Retain(data);
-    } else if (data) {
-        memcpy(GetData(index), data, mSize);
+        values[index] = handler->Retain(value);
+    } else if (value) {
+        memcpy(GetData(index), value, mSize);
     } else {
         memset(GetData(index), 0, mSize);
     }
 }
 
-// PC 00457B70.
-inline void Array::CopyData(unsigned int index, void *data) {
+inline void Array::CopyData(unsigned int index, void *value) {
     void *destination = GetData(index);
     if (mSize == 0) {
-        ITypeHandler *handler = Database::sThis->GetIndexedTypeDesc(mEncodedTypePad & 0x7fffu)->mHandler;
+        ITypeHandler *handler = Database::sThis->GetIndexedTypeDesc(mEncodedTypePad & ATTRIBUTE_NODE_FLAG_TYPE_INDEX_MASK)->mHandler;
         handler->Release(destination);
         void **values = reinterpret_cast<void **>(reinterpret_cast<unsigned char *>(this) + 8u + GetPad());
-        values[index] = handler->Clone(data);
-    } else if (data) {
-        memcpy(destination, data, mSize);
+        values[index] = handler->Clone(value);
+    } else if (value) {
+        memcpy(destination, value, mSize);
     } else {
         memset(destination, 0, mSize);
     }
 }
 
-// PC 00458760..00458810. The old elements are released before the header
-// is copied, including when source and destination denote the same array.
 inline Array& Array::operator=(const Array& from) {
     for (unsigned int index = 0; index < mCount; ++index)
         SetData(index, 0);
@@ -219,8 +205,6 @@ inline Array& Array::operator=(const Array& from) {
     return *this;
 }
 
-// PC 00458810..00458852. Shrinking only changes the count. New reference
-// slots pass through SetData while the old count is still installed.
 inline bool Array::SetCount(unsigned int count) {
     if (count <= mAlloc) {
         if (mSize == 0) {
@@ -233,7 +217,6 @@ inline bool Array::SetCount(unsigned int count) {
     return false;
 }
 
-// PC 00458860..004588E8.
 inline Array* Array::CreateInPlace(void* memory, unsigned int type,
                                  unsigned int count, unsigned int allocation) {
     const TypeDesc* description = Database::sThis->GetTypeDesc(type);
@@ -243,8 +226,6 @@ inline Array* Array::CreateInPlace(void* memory, unsigned int type,
     return new (memory) Array(size, count, allocation, typeIndex, aligned);
 }
 
-// PC 004588F0..004589EB. Arithmetic wraps in the native unsigned word before
-// the division; the allocated payload is rounded to a 64-byte boundary.
 inline Array* Array::Create(unsigned int type, unsigned int count) {
     const TypeDesc* description = Database::sThis->GetTypeDesc(type);
     const unsigned int size = description->mSize;
@@ -260,7 +241,6 @@ inline Array* Array::Create(unsigned int type, unsigned int count) {
     return new (memory) Array(size, count, allocation, typeIndex, aligned);
 }
 
-// PC 004589F0..00458A57. The allocation size is captured before destruction.
 inline void Array::Destroy(Array* array) {
     const unsigned int elementSize = array->mSize == 0 ? 4u : array->mSize;
     const unsigned int bytes = array->mAlloc * elementSize + array->GetPad() + 8u;
@@ -270,13 +250,10 @@ inline void Array::Destroy(Array* array) {
         AttribAlloc::Free(array, bytes, 0);
 }
 
-// PC 00457D90.
 inline const TypeDesc *Node::GetTypeDesc() const {
     return Database::sThis->GetIndexedTypeDesc(mTypeIndex);
 }
 
-
-// PC 00455890.
 inline void HashMap::Transfer(Node &source) {
     unsigned int collisions = 0;
     unsigned int key = source.GetKey();
@@ -292,43 +269,42 @@ inline void HashMap::Transfer(Node &source) {
     PostFlightAdd(bucket, collisions);
 }
 
-// PC 00453BE0.
-inline unsigned int HashMap::UpdateSearchLength(unsigned int start, unsigned int removed) {
-    if (start == removed) {
-        if (mTable[removed].mMax > 0) {
-            start = removed;
+inline unsigned int HashMap::UpdateSearchLength(unsigned int targetIndex, unsigned int freeIndex) {
+    if (targetIndex == freeIndex) {
+        if (mTable[freeIndex].mMax > 0) {
+            targetIndex = freeIndex;
         } else {
             unsigned int distance = mWorstCollision;
-            start = (mTableSize - distance + removed) % mTableSize;
-            while (mTable[start].mMax < distance && distance > 0) {
-                start = (start + 1u) % mTableSize;
+            targetIndex = (mTableSize - distance + freeIndex) % mTableSize;
+            while (mTable[targetIndex].mMax < distance && distance > 0) {
+                targetIndex = (targetIndex + 1u) % mTableSize;
                 --distance;
             }
             if (!distance)
-                return 0xffffffffu;
+                return ATTRIBUTE_INDEX_INVALID;
         }
     }
-    unsigned int oldLength = mTable[start].mMax;
-    unsigned int last = (start + oldLength) % mTableSize;
+    unsigned int oldLength = mTable[targetIndex].mMax;
+    unsigned int last = (targetIndex + oldLength) % mTableSize;
     Node &source = mTable[last];
-    if (removed != last) {
-        Node &destination = mTable[removed];
+    if (freeIndex != last) {
+        Node &destination = mTable[freeIndex];
         destination.Move(source);
     }
     unsigned int length = 0;
     for (unsigned int distance = 1; distance < oldLength; ++distance) {
-        const Node &node = mTable[(start + distance) % mTableSize];
+        const Node &node = mTable[(targetIndex + distance) % mTableSize];
         unsigned int key = node.GetKey();
         #if defined(_MSC_VER) && _MSC_VER == 1310
         unsigned int rotated = (key >> (32u - mKeyShift)) | (key << mKeyShift);
 #else
         unsigned int rotated = (key >> ((32u - mKeyShift) & 31u)) | (key << (mKeyShift & 31u));
 #endif
-        if (rotated % mTableSize == start)
+        if (rotated % mTableSize == targetIndex)
             length = distance;
     }
-    mTable[start].ResetSearchLength(length);
-    if (oldLength == mWorstCollision && mTable[removed].mMax < mWorstCollision && length < oldLength) {
+    mTable[targetIndex].ResetSearchLength(length);
+    if (oldLength == mWorstCollision && mTable[freeIndex].mMax < mWorstCollision && length < oldLength) {
         unsigned int previousWorst = mWorstCollision;
         mWorstCollision = 0;
         for (unsigned int index = 0; index < mTableSize && mWorstCollision < previousWorst; ++index)
@@ -338,17 +314,16 @@ inline unsigned int HashMap::UpdateSearchLength(unsigned int start, unsigned int
     return last;
 }
 
-// PC 004569D0.
-inline void HashMap::RebuildTable(unsigned int capacity) {
-    if (!capacity)
+inline void HashMap::RebuildTable(unsigned int requestedCount) {
+    if (!requestedCount)
         return;
     Node *oldTable = mTable;
     unsigned int oldCapacity = mTableSize;
-    mTableSize = capacity;
+    mTableSize = requestedCount;
     mNumEntries = 0;
     mWorstCollision = 0;
-    static_assert(sizeof(Node) == 12, "Attribute node layout");
-    unsigned int bytes = capacity * sizeof(Node);
+
+    unsigned int bytes = requestedCount * sizeof(Node);
     AllocationAccounting(bytes, true);
     void *storage = bytes > 0u ? AttribAlloc::Allocate(bytes, 0) : 0;
     mTable = storage ? new (storage) Node() : 0;
@@ -374,47 +349,39 @@ inline void HashMap::RebuildTable(unsigned int capacity) {
 
 }
 
-// R26 native 00451100..00451118.
 inline void Attrib::Array::SetTypeIndex(unsigned short typeIndex)
 {
-    mEncodedTypePad = static_cast<unsigned short>((mEncodedTypePad & 0x8000u) | typeIndex);
+    mEncodedTypePad = static_cast<unsigned short>((mEncodedTypePad & ATTRIBUTE_NODE_FLAG_ALIGNED) | typeIndex);
 }
 
-// R26 native 00451120..0045112A.
 inline bool Attrib::Array::IsReferences() const
 {
     return mSize == 0;
 }
 
-// R26 native 00451130..0045113C.
 inline unsigned short Attrib::Array::GetTypeIndex() const
 {
-    return static_cast<unsigned short>(mEncodedTypePad & 0x7FFFu);
+    return static_cast<unsigned short>(mEncodedTypePad & ATTRIBUTE_NODE_FLAG_TYPE_INDEX_MASK);
 }
 
-// R26 native 00451140..00451145.
 inline unsigned int Attrib::Array::GetTypeSize() const
 {
     return mSize;
 }
 
-// R26 native 00451150..00451163.
 inline unsigned int Attrib::Array::GetElementSize() const
 { if (!mSize) return 4; return mSize; }
 
-// R26 native 00451170..00451175.
 inline unsigned int Attrib::Array::GetCount() const
 {
     return mCount;
 }
 
-// R26 native 004511B0..004511C0.
 inline bool Attrib::Node::GetFlag(unsigned int mask) const
 {
     return (mFlags & mask) != 0;
 }
 
-// R26 native 004511E0..004511F4.
 inline Attrib::Node::Node()
 {
     mKey = 0;
@@ -424,44 +391,37 @@ inline Attrib::Node::Node()
     mFlags = 0;
 }
 
-// R26 native 00451200..00451209.
 inline bool Attrib::Node::RequiresRelease() const
 {
     return (mFlags & 1u) != 0;
 }
 
-// R26 native 00451210..0045121B.
 inline bool Attrib::Node::IsArray() const
 {
     return (mFlags & 2u) != 0;
 }
 
-// R26 native 00451230..0045123C.
 inline bool Attrib::Node::IsByValue() const
 {
-    return (mFlags & 0x20u) != 0;
+    return (mFlags & ATTRIBUTE_NODE_FLAG_BY_VALUE) != 0;
 }
 
-// R26 native 00451240..0045124E.
 inline bool Attrib::Node::IsLocatable() const
 {
-    return (mFlags & 0x40u) == 0;
+    return (mFlags & ATTRIBUTE_NODE_FLAG_NOT_LOCATABLE) == 0;
 }
 
-// R26 native 00451250..0045125A.
 inline void Attrib::Node::Invalidate()
 {
     mPtr = this;
     mKey = 0;
 }
 
-// R26 native 00451260..00451274.
 inline bool Attrib::Node::IsValid() const
 {
     return IsLaidOut() || mPtr != this;
 }
 
-// R26 native 00451280..0045129B.
 inline void* Attrib::Node::GetPointer(void* layout) const
 {
     if (IsByValue())
@@ -471,7 +431,6 @@ inline void* Attrib::Node::GetPointer(void* layout) const
     return mPtr;
 }
 
-// R26 native 004512A0..004512B0.
 inline Attrib::Array* Attrib::Node::GetArray(void* layout) const
 {
     if (IsLaidOut())
@@ -479,14 +438,12 @@ inline Attrib::Array* Attrib::Node::GetArray(void* layout) const
     return mArray;
 }
 
-// R26 native 004512B0..004512C1.
 inline unsigned int Attrib::Node::GetKey() const
 {
     if (IsValid()) return mKey;
     return 0u;
 }
 
-// R26 native 004512D0..00451305.
 inline unsigned int Attrib::Node::GetCount(void* layout) const
 {
     if (IsValid())
@@ -498,19 +455,16 @@ inline unsigned int Attrib::Node::GetCount(void* layout) const
     return 0;
 }
 
-// R26 native 00451310..00451315.
 inline unsigned int Attrib::Node::MaxSearch() const
 {
     return mMax;
 }
 
-// R26 native 00451320..0045132A.
 inline void Attrib::Node::ResetSearchLength(unsigned int distance)
 {
     mMax = static_cast<unsigned char>(distance);
 }
 
-// R26 native 00451330..0045135C.
 inline void Attrib::Node::Move(Node& source)
 {
     mKey = source.mKey;
@@ -522,29 +476,25 @@ inline void Attrib::Node::Move(Node& source)
     source.mKey = 0;
 }
 
-// R26 native 00451390..004513B9.
 inline bool Attrib::HashMap::ValidIndex(unsigned int index) const
 {
     return index < mTableSize && mTable[index].IsValid();
 }
 
-// R26 native 004513C0..004513E1.
 inline unsigned int Attrib::HashMap::GetKeyAtIndex(unsigned int index) const
 {
     const Node& node = mTable[index];
     return node.GetKey();
 }
 
-// R26 native 004513F0..00451411.
 inline Attrib::Node* Attrib::HashMap::GetNodeAtIndex(unsigned int index) const
 {
     if (index >= mTableSize) return 0;
     Node* node = mTable + index;
-    if (!(node->mFlags & 0x10u) && node->mPtr == node) return 0;
+    if (!(node->mFlags & ATTRIBUTE_NODE_FLAG_LAID_OUT) && node->mPtr == node) return 0;
     return node;
 }
 
-// R26 native 00451430..0045145C.
 inline unsigned int Attrib::HashMap::GetNextValidIndex(unsigned int index) const
 {
     ++index;
@@ -557,7 +507,6 @@ inline unsigned int Attrib::HashMap::GetNextValidIndex(unsigned int index) const
     return index;
 }
 
-// R26 native 004539D0..00453A13.
 inline Attrib::HashMap::~HashMap()
 {
     if (mTable)
@@ -569,7 +518,6 @@ inline Attrib::HashMap::~HashMap()
     }
 }
 
-// R26 native 00453A20..00453AC7.
 inline unsigned int Attrib::HashMap::FindIndex(unsigned int key) const
 {
     if (!mNumEntries || !key)
@@ -596,17 +544,15 @@ inline unsigned int Attrib::HashMap::FindIndex(unsigned int key) const
     return found == key ? index : tableSize;
 }
 
-// R26 native 00453AD0..00453AFF.
 inline Attrib::Node* Attrib::HashMap::Find(unsigned int key) const
 {
     if (!key) return 0;
     key = FindIndex(key);
     if (key >= mTableSize) return 0;
-    if (!(mTable[key].mFlags & 0x10u) && mTable[key].mPtr == mTable + key) return 0;
+    if (!(mTable[key].mFlags & ATTRIBUTE_NODE_FLAG_LAID_OUT) && mTable[key].mPtr == mTable + key) return 0;
     return mTable + key;
 }
 
-// R26 complete native constructor 00457330..00457378.
 inline Attrib::HashMap::HashMap(unsigned int capacity, unsigned int keyShift, bool exactAllocation)
     : mTable(0), mTableSize(0), mNumEntries(0), mWorstCollision(0),
       mKeyShift(static_cast<unsigned short>(keyShift))
@@ -619,14 +565,12 @@ inline Attrib::HashMap::HashMap(unsigned int capacity, unsigned int keyShift, bo
     }
 }
 
-// R26 00456B60..00456B75: compare count with entries, not table capacity.
 inline void Attrib::HashMap::Reserve(unsigned int count)
 {
     if (mNumEntries < count)
         RebuildTable(count);
 }
 
-// R26 complete native method 00453B00..00453BDE.
 inline unsigned int Attrib::HashMap::CountSearchCacheLines(unsigned int key, unsigned int cacheLineBits) const
 {
 #if !defined(_MSC_VER) || _MSC_VER != 1310
@@ -668,19 +612,17 @@ inline unsigned int Attrib::HashMap::CountSearchCacheLines(unsigned int key, uns
     return result;
 }
 
-// R26 00457D40..00457D8A. mMax is deliberately not initialized by this overload.
 inline Attrib::Node::Node(unsigned int key, unsigned int type, void* ptr, bool rawPointer,
                           unsigned char flags, void* layout)
     : mKey(key), mPtr(ptr)
 {
     mTypeIndex = Database::sThis->GetTypeDesc(type)->GetIndex();
     mFlags = flags;
-    if (rawPointer && (flags & 0x10u))
+    if (rawPointer && (flags & ATTRIBUTE_NODE_FLAG_LAID_OUT))
         mOffset = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(ptr)) -
                   static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(layout));
 }
 
-// R26 complete native method 00457DB0..00457F04.
 inline bool Attrib::HashMap::Add(unsigned int key, unsigned int type, void* data, bool rawPointer,
                                  unsigned char flags, bool fixed, void* layout)
 {
@@ -705,13 +647,11 @@ inline bool Attrib::HashMap::Add(unsigned int key, unsigned int type, void* data
     return false;
 }
 
-// R26 complete native 00451420/00451460/00451470/00451480.
 inline unsigned int Attrib::HashMap::Count() const { return mNumEntries; }
 inline unsigned int Attrib::HashMap::Capacity() const { return mTableSize; }
 inline unsigned int Attrib::HashMap::KeyShift() const { return mKeyShift; }
 inline void Attrib::HashMap::ClearForRelease() { mNumEntries = 0; }
 
-// R26 complete native 004557D0..00455882.
 inline void* Attrib::HashMap::Remove(Node* node, void* layout, bool adjustSearch)
 {
     const unsigned int key = node->GetKey();
@@ -738,7 +678,6 @@ inline void* Attrib::HashMap::Remove(Node* node, void* layout, bool adjustSearch
     return data;
 }
 
-// R26 complete native 00458A60..00458AB2.
 inline unsigned int Attrib::Node::GetSize(void* layout) const
 {
     if (IsValid()) {

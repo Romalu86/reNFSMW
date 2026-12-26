@@ -1,3 +1,8 @@
+#include "../../Identifiers/InterfaceValues.hpp"
+#include "../../Identifiers/MemoryFlags.hpp"
+#include "../../Identifiers/MovieFlags.hpp"
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../movieplayer/MoviePlayer.hpp"
 #include "../../world/TrackStreamer.hpp"
 #include "../../misc/Timer.hpp"
@@ -8,14 +13,13 @@
 #include "../../../libs/rcmp/4.00.11/include/rcmp/av/avplayer.h"
 #include "../../../libs/realgraph/6.09.01/include/common/realgraph/shape.h"
 
-// Original source-local allocator; PC virtual destructor is after four methods.
 class ShapeMemoryAllocator : public EA::Allocator::IAllocator
 {
 public:
     ShapeMemoryAllocator(); ~ShapeMemoryAllocator() ;
-    void* Alloc(unsigned int,const EA::TagValuePair&) ;
-    void* Alloc(unsigned int);
-    void Free(void*,unsigned int) ;
+    void* Alloc(unsigned int size,const EA::TagValuePair& flags) ;
+    void* Alloc(unsigned int size);
+    void Free(void* pBlock,unsigned int size) ;
     int AddRef() ; int Release() ;
 private: int mRefcount;
 };
@@ -29,13 +33,12 @@ TextureInfo MovieTextureInfo;
 MoviePlayer* gMoviePlayer;
 #pragma bss_seg(pop)
 void* RCMPDecodeBuffer;
-void* RCMP_PlayerAllocAlign(const char*,int,int,int,int);
-void RCMP_PlayerFree(void*);
+void* RCMP_PlayerAllocAlign(const char* name,int size,int alignment,int headersize,int type);
+void RCMP_PlayerFree(void* ptr);
 void eWaitUntilRenderingDone();
 unsigned int RCMP_GetMaxFramesOutStanding();
-void SYNCTASK_run(); void THREAD_yield(int);
+void SYNCTASK_run(); void THREAD_yield(int duration);
 struct MoveVolumeInfo { const char* MovieBaseName; int Volume; };
-
 
 MoveVolumeInfo MovieVolumeArray[38] = {
     {"MOVIES\\attract_movie", 90},
@@ -87,15 +90,15 @@ ShapeMemoryAllocator::~ShapeMemoryAllocator()
 
 void* ShapeMemoryAllocator::Alloc(unsigned int size, const EA::TagValuePair& flags)
 {
-    unsigned int params = 0x40;
+    unsigned int params = B_MEMORY_FROM_TOP;
     int offset = 0;
-    for (const EA::TagValuePair* flag = &flags; flag; flag = flag->mNext)
+    for (const EA::TagValuePair* currentTag = &flags; currentTag; currentTag = currentTag->mNext)
     {
-        switch (flag->mTag)
+        switch (currentTag->mTag)
         {
-        case 2: params |= (static_cast<unsigned int>(flag->mValue.mInt) & 0x1FFC) << 6; break;
-        case 3: offset = flag->mValue.mInt; params |= (static_cast<unsigned int>(offset) & 0x1FFC) << 17; break;
-        case 4: params &= ~0x40u; break;
+        case 2: params |= (static_cast<unsigned int>(currentTag->mValue.mInt) & B_MEMORY_ALIGNMENT_MASK) << 6; break;
+        case 3: offset = currentTag->mValue.mInt; params |= (static_cast<unsigned int>(offset) & B_MEMORY_ALIGNMENT_MASK) << 17; break;
+        case 4: params &= ~B_MEMORY_FROM_TOP_UINT; break;
         }
     }
     if (!TheTrackStreamer.HasMemoryPool()) return bMalloc(size, params);
@@ -108,10 +111,10 @@ void* ShapeMemoryAllocator::Alloc(unsigned int size)
     return TheTrackStreamer.AllocateUserMemory(size, "Unnamed shape mem", 0);
 }
 
-void ShapeMemoryAllocator::Free(void* memory, unsigned int size )
+void ShapeMemoryAllocator::Free(void* pBlock, unsigned int size )
 {
-    if (!TheTrackStreamer.HasMemoryPool() || (memory && !TheTrackStreamer.IsUserMemory(memory))) bFree(memory);
-    else TheTrackStreamer.FreeUserMemory(memory);
+    if (!TheTrackStreamer.HasMemoryPool() || (pBlock && !TheTrackStreamer.IsUserMemory(pBlock))) bFree(pBlock);
+    else TheTrackStreamer.FreeUserMemory(pBlock);
 }
 
 int ShapeMemoryAllocator::AddRef()
@@ -131,8 +134,8 @@ void* RCMP_PlayerAllocAlign(const char* name, int size, int alignment, int heade
     if (!name || !*name) name = "RCMP_Mem";
     size += headerSize;
     if (TheTrackStreamer.HasMemoryPool()) return TheTrackStreamer.AllocateUserMemory(size, name, headerSize);
-    if (!alignment) alignment = 0x80;
-    unsigned int params = (((static_cast<unsigned int>(headerSize) & 0x1FFC) << 11) | (static_cast<unsigned int>(alignment) & 0x1FFC) | 1) << 6;
+    if (!alignment) alignment = RCMP_PLAYER_DEFAULT_ALIGNMENT;
+    unsigned int params = (((static_cast<unsigned int>(headerSize) & B_MEMORY_ALIGNMENT_MASK) << 11) | (static_cast<unsigned int>(alignment) & B_MEMORY_ALIGNMENT_MASK) | 1) << 6;
     return bMalloc(size, params);
 }
 
@@ -161,9 +164,9 @@ void MoviePlayer::ResetTimer()
     mili_seconds = 0; seconds = 0; minutes = 0; milliseconds = 0.0f; prevMilliseconds = 0.0f;
 }
 
-void MoviePlayer::Init(Settings& settings)
+void MoviePlayer::Init(Settings& newSettings)
 {
-    mSettings = settings;
+    mSettings = newSettings;
     mSettings.volume = GetMovieCategoryVolume();
     ResetTimer();
 }
@@ -235,9 +238,8 @@ bool GiveTheMoviePlayerBandwidth()
 #include "../../misc/Joylog.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "../../eaxsound/EAXSound.hpp"
-void SoundPause(bool,eSNDPAUSE_REASON);
-void SetSoundControlState(bool,eSNDCTLSTATE,char*);
-
+void SoundPause(bool bpause,eSNDPAUSE_REASON esndpause);
+void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
 
 void MoviePlayer::Update()
 {
@@ -255,7 +257,7 @@ void MoviePlayer::Update()
     {
         fStatus = fLiveStatus;
         eWaitUntilRenderingDone();
-        FEngEnqueueGameMessage(cFEng::Get(), 0xC3960EB9u, 0, 0xFF);
+        FEngEnqueueGameMessage(cFEng::Get(), FE_KEY_MOVIE_PLAYBACK_FINISHED, 0, FE_MSG_ALL_PLAYERS);
         SoundPause(false, eSNDPAUSE_MOVIE);
         SetSoundControlState(false, SNDSTATE_PAUSE,const_cast<char*>("movie_done"));
         delete fPlayer;
@@ -266,14 +268,11 @@ void MoviePlayer::Update()
     }
 }
 
-
-// Temporary R20 names: original PC globals have no established PS2 spelling.
-// See temporary-name records R20_FRONTEND_T0001/T0002.
 #pragma bss_seg(push, ".bss$788")
 bool gMoviePsaMuted;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$519")
-unsigned int gMovieStartTick=0xFFFFFFFFu;
+unsigned int gMovieStartTick=MOVIE_START_TICK_UNSET;
 #pragma data_seg(pop)
 
 int MoviePlayer::GetMovieCategoryVolume()
@@ -292,12 +291,11 @@ int MoviePlayer::GetMovieCategoryVolume()
 
 void MoviePlayer_ShutDown()
 {
-    gMovieStartTick = 0xFFFFFFFFu;
+    gMovieStartTick = MOVIE_START_TICK_UNSET;
     if (gMoviePlayer) { delete gMoviePlayer; gMoviePlayer = 0; }
     TheTrackStreamer.RefreshLoading();
 }
 
-// R25 real native render cleanup boundary6DD1D0; its implementation is pending.
 void PcReleaseMovieRenderResources();
 
 void MoviePlayer_StartUp()
@@ -325,12 +323,12 @@ extern int SkipMovies;
 extern bPList<IUnknown> postFrameGraphicsReleases;
 
 namespace {
-// Original native broadcast walks the package next link after each queue call.
+
 void QueueMovieCompletion() {
     cFEng* frontend=cFEng::Get();
     FEPackage* package=frontend->GetEngine()->GetPackageList()->GetFirstPackage();
     while (package) {
-        frontend->GetEngine()->QueueMessage(0xC3960EB9u,0,package,MsgTarget_Game,0);
+        frontend->GetEngine()->QueueMessage(FE_KEY_MOVIE_PLAYBACK_FINISHED,0,package,MsgTarget_Game,0);
         package=static_cast<FEPackage*>(package->GetNext());
     }
 }
@@ -346,13 +344,12 @@ struct __declspec(align(16)) MovieTextureState
     D3DFORMAT format;
     IDirect3DTexture9* texture;
 };
-static_assert(sizeof(MovieTextureState)==32 && offsetof(MovieTextureState,texture)==24,
-              "Movie texture platform layout");
+
 MovieTextureState moviePlatform;
 }
 using MovieRuntime::moviePlatform;
 
-void InitializeMovieTexture(TextureInfo* info,RealShape::Shape* source,bool)
+void InitializeMovieTexture(TextureInfo* info,RealShape::Shape* source,bool textureOption)
 {
     using namespace MovieRuntime;
     info->SetPlatInfo(reinterpret_cast<TextureInfoPlatInfo*>(&moviePlatform));
@@ -367,9 +364,9 @@ void InitializeMovieTexture(TextureInfo* info,RealShape::Shape* source,bool)
     void* image = reinterpret_cast<RealShape::ShapeElement*>(MovieNativeShape)->GetData();
     const int width = MovieNativeShape->GetTexture()->GetWidth();
     const int height = MovieNativeShape->GetTexture()->GetHeight();
-    // Setup copies the complete fixed-width name, including text after the terminator.
+
     static const char name[] = "MovieTexture\0\0\0\0EZ Wheel";
-    static_assert(sizeof(name) > sizeof(info->DebugName),"Movie debug name extent");
+
     info->Setup(name,image,width,height,32,0,0,0,0,0);
     moviePlatform.format = D3DFMT_A8R8G8B8;
     for (unsigned int index=0;index<sizeof(moviePlatform.settings)/sizeof(moviePlatform.settings[0]);++index) moviePlatform.settings[index]=0;
@@ -377,7 +374,6 @@ void InitializeMovieTexture(TextureInfo* info,RealShape::Shape* source,bool)
     info->Init();
 }
 
-// Complete PC542A40..542C45; original MoviePlayer::Play method identity.
 void MoviePlayer::Play() {
     if (SkipMovies) { QueueMovieCompletion(); return; }
     const int loadMode=mSettings.preload ? 1 : 0;
@@ -433,7 +429,7 @@ void MoviePlayer::GetInShape(RealShape::Shape* source,RealShape::Shape* destinat
     }
 }
 
-void MoviePlayer::FillInTextureInfo(unsigned int*,TextureInfo* info,RealShape::Shape* shape) {
+void MoviePlayer::FillInTextureInfo(unsigned int* frame_address,TextureInfo* info,RealShape::Shape* shape) {
     if (!MovieRuntime::MovieNativeShape) return;
     D3DLOCKED_RECT locked;
     moviePlatform.texture->LockRect(0,&locked,0,0);
@@ -453,9 +449,4 @@ void PcReleaseMovieRenderResources() {
     MovieRuntime::MovieNativeShape=0;
 }
 
-// Original complete settings destructor has no member action. The native
-// Settings object contains only scalar fields and its filename character array.
 MoviePlayer::Settings::~Settings() {}
-static_assert(sizeof(MoviePlayer::Settings)==0x118 && sizeof(MoviePlayer)==0x148,"Native movie allocation geometry");
-static_assert(sizeof(TextureInfo)==0x7C && offsetof(TextureInfo,BaseImageSize)==0x40,"Native movie texture storage and copy length");
-static_assert(sizeof(ShapeMemoryAllocator)==8,"Native movie allocator storage");

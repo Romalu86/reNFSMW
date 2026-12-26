@@ -55,7 +55,7 @@ const char* EResetSystem::GetEventName() const
     return "EResetSystem";
 }
 
-void EResetSystem_ResolveEvent_Callback(void* data , const UGroup* context )
+void EResetSystem_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -68,16 +68,14 @@ void EResetSystem_MakeEvent_Callback(const void* staticData)
         ::new (memory) EResetSystem(data->fSystemName, gEventDynamicData.fEventSeqEngine, gEventDynamicData.fEventSeqSystem);
 }
 
-int EResetSystem_MakeEvent_LuaBinding(lua_State* L)
+int EResetSystem_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (static_cast<int>(sizeof(EResetSystem))) EResetSystem(UCrc32(lua_tostring(L, 1)), gEventDynamicData.fEventSeqEngine, gEventDynamicData.fEventSeqSystem);
+        new (static_cast<int>(sizeof(EResetSystem))) EResetSystem(UCrc32(lua_tostring(luaState, 1)), gEventDynamicData.fEventSeqEngine, gEventDynamicData.fEventSeqSystem);
     }
     return 0;
 }
-
-
 
 EResetSystem::~EResetSystem()
 {

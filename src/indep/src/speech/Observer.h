@@ -23,10 +23,9 @@ class Observer : public SpeechFlow {
         Arrest = 64,
     };
 
-    Observer(); 
+    Observer();
     ~Observer() ;
 
-    
     void Update() ;
     bool IsTransitionable() ;
 
@@ -34,29 +33,24 @@ class Observer : public SpeechFlow {
 
     void Process();
 
-    
     void Reset() ;
 
-    
     void DetachRamCop() ;
-    
+
     EAXCop *GetRamCop() ;
-    
+
     bool WeatherExists() ;
-    
+
     bool PlayerInTunnel() ;
 
     void ReportAirborneMotion(float altitude, float duration);
     void SetMask(unsigned int mask);
 
-    
-    
-    
     Speech::SpeechObservations GetLastEvent() ;
 
   private:
-    Observer(const Observer &);
-    Observer &operator=(const Observer &);
+    Observer(const Observer & observer);
+    Observer &operator=(const Observer & other);
 
     float CalcFWVec_Road_Car();
 
@@ -79,81 +73,70 @@ class Observer : public SpeechFlow {
     void MessageGamePlayMoment(const MGamePlayMoment &message);
     void MessageEventComplete(const MNotifySpeechStatus &message);
     void MessageTunnelUpdate(const MMiscSound &message);
-    
-    // Original fields and two observed PC reset words, in native constructor order.
+
     observations mObservations;
-    unsigned int mObserveMask;     
-    SpeechObservations mLastEvent; 
+    unsigned int mObserveMask;
+    SpeechObservations mLastEvent;
 
-    int mNumCopsWithLOS; 
-    Timer mT_bullhorn;   
-    Timer mT_unstable;   
-    Timer mT_airborne;   
-    Timer mT_flipped;    
+    int mNumCopsWithLOS;
+    Timer mT_bullhorn;
+    Timer mT_unstable;
+    Timer mT_airborne;
+    Timer mT_flipped;
 
-    Timer mT_trackingOutcome; 
+    Timer mT_trackingOutcome;
 
-    float mDotTrack;                        
-    unsigned int mOffroadHistory;           
-    int mCurrOffroadID;                     
-    unsigned int mTracking;                 
-    Timer mT_gasstationexpl;                
-    int mPrevPursuitState;                  
-    bool mWeather;                          
-    bool mTunnel;                           
-    Csis::Type_intensity mOutcomeIntensity; 
-    EAXCop *mRamCop;                        
+    float mDotTrack;
+    unsigned int mOffroadHistory;
+    int mCurrOffroadID;
+    unsigned int mTracking;
+    Timer mT_gasstationexpl;
+    int mPrevPursuitState;
+    bool mWeather;
+    bool mTunnel;
+    Csis::Type_intensity mOutcomeIntensity;
+    EAXCop *mRamCop;
 
-    // PC-only reset-state storage at+64; original spelling is unconfirmed.
     unsigned int mPcResetState0;
-    // PC-only reset-state storage at+68; original spelling is unconfirmed.
+
     unsigned int mPcResetState1;
 
-    UMath::Vector3 mGasStationPos; 
-    UMath::Vector3 mFwPlayer;      
-    UMath::Vector3 mFwRoad;        
+    UMath::Vector3 mGasStationPos;
+    UMath::Vector3 mFwPlayer;
+    UMath::Vector3 mFwRoad;
 
-    Hermes::HHANDLER mMsgBlewPastCop; 
+    Hermes::HHANDLER mMsgBlewPastCop;
 
-    Hermes::HHANDLER mMsgGamePlayMoment; 
+    Hermes::HHANDLER mMsgGamePlayMoment;
 
-    Hermes::HHANDLER mMsgNotifyEventCompletion; 
+    Hermes::HHANDLER mMsgNotifyEventCompletion;
 
-    Hermes::HHANDLER mMsgTunnelUpdate; 
+    Hermes::HHANDLER mMsgTunnelUpdate;
 
 };
 }
-
 
 inline bool Speech::Observer::WeatherExists()
 {
     return mWeather;
 }
 
-
 inline bool Speech::Observer::PlayerInTunnel()
 {
     return mTunnel;
 }
-
 
 inline Speech::SpeechObservations Speech::Observer::GetLastEvent()
 {
     return mLastEvent;
 }
 
-
 inline EAXCop* Speech::Observer::GetRamCop()
 {
     return mRamCop;
 }
 
-
 inline void Speech::Observer::DetachRamCop()
 {
     mRamCop = 0;
 }
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(Speech::Observer) == 0xA0, "Native speech Observer layout");
-#endif

@@ -16,10 +16,10 @@ class LuaAttributes
 public:
     static void Init();
     static void Shutdown();
-    // PC 00604090; original inline source switches 01186A84/01186D24/01187078.
+
     static LuaAttributes& Get() { return *fObj; }
-    void BindAccessors(lua_State* state);
-    void PushAttributeValue(const LuaAttribAccessInfo& access, bool forceScalar);
+    void BindAccessors(lua_State* luaState);
+    void PushAttributeValue(const LuaAttribAccessInfo& access, bool arrayAccess);
     void SetAttributeValue(const LuaAttribAccessInfo& access);
 private:
     static LuaAttributes* fObj;

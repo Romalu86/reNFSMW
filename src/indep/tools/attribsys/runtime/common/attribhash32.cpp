@@ -1,12 +1,14 @@
+#include "../../../../src/Identifiers/MathValues.hpp"
+#include "../../../../src/Identifiers/EngineLimits.hpp"
 #include "../attribsys.h"
 #include <cstring>
 
 namespace Attrib {
-// PC 004517C0; all arithmetic and shifts are from the x86 body.
+
 static unsigned int hash32(const unsigned char *k, unsigned int length, unsigned int initval) {
     unsigned int len = length;
     unsigned int a, b, c;
-    a = b = 0x9e3779b9u;
+    a = b = STRING_HASH32_INITIAL_MIX;
     c = initval;
     while (len >= 12u) {
         b += ((static_cast<unsigned int>(k[7]) * 256u + k[6]) * 256u + k[5]) * 256u + k[4];
@@ -26,17 +28,17 @@ static unsigned int hash32(const unsigned char *k, unsigned int length, unsigned
     }
     c += length;
     switch (len) {
-    case 11: c += static_cast<unsigned int>(k[10]) << 24; /* fall through */
-    case 10: c += static_cast<unsigned int>(k[9]) << 16; /* fall through */
-    case 9: c += static_cast<unsigned int>(k[8]) << 8; /* fall through */
-    case 8: b += static_cast<unsigned int>(k[7]) << 24; /* fall through */
-    case 7: b += static_cast<unsigned int>(k[6]) << 16; /* fall through */
-    case 6: b += static_cast<unsigned int>(k[5]) << 8; /* fall through */
-    case 5: b += static_cast<unsigned int>(k[4]); /* fall through */
-    case 4: a += static_cast<unsigned int>(k[3]) << 24; /* fall through */
-    case 3: a += static_cast<unsigned int>(k[2]) << 16; /* fall through */
-    case 2: a += static_cast<unsigned int>(k[1]) << 8; /* fall through */
-    case 1: a += static_cast<unsigned int>(k[0]); /* fall through */
+    case 11: c += static_cast<unsigned int>(k[10]) << 24;
+    case 10: c += static_cast<unsigned int>(k[9]) << 16;
+    case 9: c += static_cast<unsigned int>(k[8]) << 8;
+    case 8: b += static_cast<unsigned int>(k[7]) << 24;
+    case 7: b += static_cast<unsigned int>(k[6]) << 16;
+    case 6: b += static_cast<unsigned int>(k[5]) << 8;
+    case 5: b += static_cast<unsigned int>(k[4]);
+    case 4: a += static_cast<unsigned int>(k[3]) << 24;
+    case 3: a += static_cast<unsigned int>(k[2]) << 16;
+    case 2: a += static_cast<unsigned int>(k[1]) << 8;
+    case 1: a += static_cast<unsigned int>(k[0]);
     default: break;
     }
     a -= b; a -= c; a ^= c >> 13;
@@ -51,18 +53,16 @@ static unsigned int hash32(const unsigned char *k, unsigned int length, unsigned
     return c;
 }
 
-// PC 004519D0.
 unsigned int StringHash32(const char *k) {
     if (!k || !*k)
         return 0;
-    return hash32(reinterpret_cast<const unsigned char *>(k), static_cast<unsigned int>(std::strlen(k)), 0xabcdef00u);
+    return hash32(reinterpret_cast<const unsigned char *>(k), static_cast<unsigned int>(std::strlen(k)), STRING_HASH32_SEED);
 }
 
-// PC 00451A00.
 unsigned int StringHash32(const void *k, unsigned int bytes) {
     if (!k || bytes <= 0u)
         return 0;
-    return hash32(static_cast<const unsigned char *>(k), bytes, 0xabcdef00u);
+    return hash32(static_cast<const unsigned char *>(k), bytes, STRING_HASH32_SEED);
 }
 
 }

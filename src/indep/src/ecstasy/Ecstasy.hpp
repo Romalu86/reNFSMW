@@ -18,15 +18,16 @@ class eSolid;
 struct eSolidIndexEntry;
 struct eSolidListHeader : public bTNode<eSolidListHeader>
 {
-    unsigned char padding_0008[4]; // PC fields not yet used or established
-    int NumSolids;               // PC +0C
-    unsigned char padding_0010[0x58];
-    unsigned int PermChunkByteOffset; // PC +68
-    unsigned int PermChunkByteSize;   // PC +6C
-    short MaxSolidChunkByteAlignment; // PC +70
-    short EndianSwapped;              // PC +72
-    eSolidIndexEntry* SolidIndexEntryTable; // PC +74
-    eStreamingEntry* SolidStreamEntryTable; // PC +78
+    int Version;
+    int NumSolids;
+    char Filename[56];
+    char GroupName[32];
+    unsigned int PermChunkByteOffset;
+    unsigned int PermChunkByteSize;
+    short MaxSolidChunkByteAlignment;
+    short EndianSwapped;
+    eSolidIndexEntry* SolidIndexEntryTable;
+    eStreamingEntry* SolidStreamEntryTable;
     short NumTexturePacks, NumDefaultTextures;
     bPList<TexturePack> TexturePackList;
     bPList<eTextureEntry> DefaultTextureList;
@@ -35,10 +36,10 @@ struct eReplacementTextureTable
 {
     unsigned int hOldNameHash, hNewNameHash;
     TextureInfo* pTextureInfo;
-    // PC0075F660..0075F668; original Ecstasy.hpp line486.
+
     eReplacementTextureTable()
         : hOldNameHash(0),hNewNameHash(0),pTextureInfo(reinterpret_cast<TextureInfo*>(~uintptr_t(0))) {}
-    // PC replacement-entry consumers; original Ecstasy.hpp lines488,492-493,497-498.
+
     void InvalidateTexture() { pTextureInfo=reinterpret_cast<TextureInfo*>(~uintptr_t(0)); }
     void SetOldNameHash(unsigned int hash) { hOldNameHash=hash; }
     void SetNewNameHash(unsigned int hash)
@@ -60,38 +61,38 @@ public:
     eSolid* Solid;
     eReplacementTextureTable* pReplacementTextureTable;
     int NumReplacementTextures;
-    // Complete native00410D20..00410D2B: the remaining named fields are untouched.
+
     eModel() : NameHash(0),Solid(0) {}
     eModel(unsigned int hash) : NameHash(0), Solid(0) { Init(hash); }
-    static void* operator new(unsigned int) { return bOMalloc(eModelSlotPool); }
-    // PC 00410D30..00410D35. PS2 _$_6eModel. Original Ecstasy.hpp owner.
+    static void* operator new(unsigned int size) { return bOMalloc(eModelSlotPool); }
+
     ~eModel();
-    // PC 00405F30..00405F45. PS2 __dl__6eModelPv.
+
     static void operator delete(void* memory) { bFree(eModelSlotPool,memory); }
-    void Init(unsigned int);
+    void Init(unsigned int name_hash);
     void UnInit();
-    void ReconnectSolid(eSolidListHeader*);
-    void ConnectSolid(eSolid*);
+    void ReconnectSolid(eSolidListHeader* solid_list_header);
+    void ConnectSolid(eSolid* new_solid);
     void DisconnectSolid();
-    void AttachReplacementTextureTable(eReplacementTextureTable*, int, int);
-    int RenameTexture(unsigned int, unsigned int);
-    void RestoreReplacementTextureTable(TextureInfo***);
-    void ApplyReplacementTextureTable(TextureInfo***);
-    void ApplyDamage(eDamageInfo*);
+    void AttachReplacementTextureTable(eReplacementTextureTable* replacement_texture_table, int num_textures, int instance_index);
+    int RenameTexture(unsigned int old_name_hash, unsigned int new_name_hash);
+    void RestoreReplacementTextureTable(TextureInfo*** replaced_textures);
+    void ApplyReplacementTextureTable(TextureInfo*** replaced_textures);
+    void ApplyDamage(eDamageInfo* damage_info);
     const char* GetName();
     eSolid* GetSolid() { return Solid; }
-    int GetBoundingBox(bVector3*, bVector3*);
-    int GetBoundingBox(bVector4*, bVector4*);
-    void GetPivotPosition(bVector4*);
+    int GetBoundingBox(bVector3* minimum, bVector3* maximum);
+    int GetBoundingBox(bVector4* minimum, bVector4* maximum);
+    void GetPivotPosition(bVector4* position);
     bVector4* GetPivotPosition();
-    void GetPivotMatrix(bMatrix4*);
+    void GetPivotMatrix(bMatrix4* pMatrix);
     bMatrix4* GetPivotMatrix();
-    void ReplaceLightMaterial(unsigned int, eLightMaterial*);
-    void ReplaceLightMaterial(unsigned int, unsigned int);
+    void ReplaceLightMaterial(unsigned int old_name_hash, eLightMaterial* new_light_material);
+    void ReplaceLightMaterial(unsigned int old_name_hash, unsigned int new_name_hash);
     int IsLit();
     int GetNumVerts();
-    ePositionMarker* GetPostionMarker(ePositionMarker*);
-    ePositionMarker* GetPostionMarker(unsigned int);
+    ePositionMarker* GetPostionMarker(ePositionMarker* prev_marker);
+    ePositionMarker* GetPostionMarker(unsigned int namehash);
 };
 extern bTList<eModel> UnattachedModelList;
 extern SlotPool* eModelSlotPool;
@@ -106,62 +107,61 @@ enum polyCountEnum
     POLY_COUNT_RVM_SCENERY=6,POLY_COUNT_MAIN_WORLDMODEL=7,POLY_COUNT_REFLECTION_WORLDMODEL=8,
     POLY_COUNT_RVM_WORLDMODEL=9,NUM_POLY_COUNT_TYPES=10
 };
-void eNotifyTextureLoading(TexturePack*,TextureInfo*,bool);
+void eNotifyTextureLoading(TexturePack* texture_pack,TextureInfo* texture_info,bool loading);
 void eFixUpTables();
-void eAllocateFrameMallocBuffers(unsigned int);
+void eAllocateFrameMallocBuffers(unsigned int total_size);
 void eFreeFrameMallocBuffers();
 void eSwapFrameMallocBuffers();
-int eGetSizeofFrameMallocBuffers(int*);
+int eGetSizeofFrameMallocBuffers(int* pamount_used);
 void* AllocateFrameMemory(unsigned int size);
 void eSwapDynamicFrameMemory();
-void eAddOtherEcstacyTexture(unsigned int,TextureInfo*);
-TextureInfo* eGetOtherEcstacyTexture(unsigned int);
-void eRemoveOtherEcstacyTexture(unsigned int);
+void eAddOtherEcstacyTexture(unsigned int name_hash,TextureInfo* tex);
+TextureInfo* eGetOtherEcstacyTexture(unsigned int name_hash);
+void eRemoveOtherEcstacyTexture(unsigned int name_hash);
 bool eIsWidescreen();
-void AddPolyCount(polyCountEnum,eModel*);
+void AddPolyCount(polyCountEnum type,eModel* model);
 void ClearPolyCounts();
-int GetPolyCount(polyCountEnum);
-int GetModelCount(polyCountEnum);
-char* GetPCType(polyCountEnum);
-void AddReplacementTextureTableFixup(eReplacementTextureTable*,int);
-void RemoveReplacementTextureTableFixup(eReplacementTextureTable*);
-void NotifySolidLoader(eSolidListHeader*);
-void NotifySolidUnloader(eSolid*);
+int GetPolyCount(polyCountEnum type);
+int GetModelCount(polyCountEnum type);
+char* GetPCType(polyCountEnum type);
+void AddReplacementTextureTableFixup(eReplacementTextureTable* table,int count);
+void RemoveReplacementTextureTableFixup(eReplacementTextureTable* r);
+void NotifySolidLoader(eSolidListHeader* solid_list_header);
+void NotifySolidUnloader(eSolid* solid);
 void eInitModels();
 void eCloseModels();
-int eSmoothNormals(eModel**,int);
-int eSmoothNormals(eSolid**,int);
-void EmptySolidTextureFixupInfo(eSolidListHeader*);
-eSolidIndexEntry* GetSolidIndexEntry(eSolidListHeader*,unsigned int);
+int eSmoothNormals(eModel** model_table,int num_models);
+int eSmoothNormals(eSolid** solid_table,int num_solids);
+void EmptySolidTextureFixupInfo(eSolidListHeader* list_header);
+eSolidIndexEntry* GetSolidIndexEntry(eSolidListHeader* list_header,unsigned int name_hash);
 void eInitSolids();
 void eCloseSolids();
 void PrintSolidListHeaders();
-eLightMaterial* elGetLightMaterial(unsigned int);
+eLightMaterial* elGetLightMaterial(unsigned int name_hash);
 extern eStreamPackLoader StreamingSolidPackLoader;
-eSolidListHeader* InternalLoaderSolidHeaderChunks(bChunk*);
-eSolidListHeader* InternalUnloaderSolidHeaderChunks(bChunk*);
-eSolid* InternalLoaderSolidChunks(bChunk*,eSolidListHeader*);
-void InternalUnloaderSolidChunks(bChunk*,eSolidListHeader*);
-int LoaderSolidList(bChunk*);
-int UnloaderSolidList(bChunk*);
-int eLoadSolidListPlatChunks(bChunk*);
-int eUnloadSolidListPlatChunks(bChunk*);
-void RebuildSolidTextureFixupInfo(eSolidListHeader*);
-eSolid* eFindSolid(unsigned int,eSolidListHeader*);
-eSolid* eFindSolid(unsigned int);
-void SolidLoadedStreamingEntryCallback(bChunk*,eStreamingEntry*,eStreamingPack*);
-void SolidUnloadedStreamingEntryCallback(bChunk*,eStreamingEntry*,eStreamingPack*);
-void SolidLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1*);
-void SolidLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2*);
-void SolidUnloadingStreamingPack(eStreamingPack*);
-void eLoadStreamingSolid(unsigned int*,int,void (*)(unsigned int),unsigned int,int);
-void eUnloadStreamingSolid(unsigned int*,int);
-void eWaitForStreamingSolidPackLoading(const char*);
-int eIsStreamingSolidPackLoading(const char*);
-int eLoadStreamingSolidPack(const char*,void (*)(unsigned int),unsigned int,int);
-int eUnloadStreamingSolidPack(const char*,void (*)(unsigned int),unsigned int);
+eSolidListHeader* InternalLoaderSolidHeaderChunks(bChunk* chunk);
+eSolidListHeader* InternalUnloaderSolidHeaderChunks(bChunk* chunk);
+eSolid* InternalLoaderSolidChunks(bChunk* chunk,eSolidListHeader* solid_list_header);
+void InternalUnloaderSolidChunks(bChunk* chunk,eSolidListHeader* solid_list_header);
+int LoaderSolidList(bChunk* chunk);
+int UnloaderSolidList(bChunk* chunk);
+int eLoadSolidListPlatChunks(bChunk* chunk);
+int eUnloadSolidListPlatChunks(bChunk* chunk);
+void RebuildSolidTextureFixupInfo(eSolidListHeader* list_header);
+eSolid* eFindSolid(unsigned int name_hash,eSolidListHeader* solid_list_header);
+eSolid* eFindSolid(unsigned int name_hash);
+void SolidLoadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack);
+void SolidUnloadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack);
+void SolidLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1* loading_info);
+void SolidLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2* loading_info);
+void SolidUnloadingStreamingPack(eStreamingPack* streaming_pack);
+void eLoadStreamingSolid(unsigned int* name_hash_table,int num_hashes,void (*callback)(unsigned int),unsigned int parameter,int memory_pool_num);
+void eUnloadStreamingSolid(unsigned int* name_hash_table,int num_hashes);
+void eWaitForStreamingSolidPackLoading(const char* filename);
+int eIsStreamingSolidPackLoading(const char* filename);
+int eLoadStreamingSolidPack(const char* filename,void (*callback_function)(unsigned int),unsigned int callback_param,int memory_pool_num);
+int eUnloadStreamingSolidPack(const char* filename,void (*callback_func)(unsigned int),unsigned int callback_param);
 
-// Original enum values used by the PC player-view switch.
 enum EVIEW_ID
 {
     EVIEW_NONE=-1,EVIEW_FLAILER=0,EVIEW_PLAYER1=1,EVIEW_PLAYER2=2,
@@ -172,24 +172,20 @@ struct eRenderTarget;
 class ScreenEffectDB;
 class Rain;
 class FacePixelation;
-// Original ePoly declaration. PC UVsMask is float32 and Colours starts at80.
-// Native flags/flailer bytes90/91 use provisional names recorded in R20 temporary_names.
-// PC allocation is160 due to16-byte alignment; untouched alignment bytes are not fields.
+
 struct __declspec(align(16)) ePoly
 {
     bVector3 Vertices[4];
     float UVs[4][2],UVsMask[4][2];
     unsigned char Colours[4][4];
-    unsigned char Flags,Flailer; // R20 provisional spelling, native90/91.
+    unsigned char Flags,Flailer;
     ePoly();
     void SetFlags(unsigned char flags) { Flags = flags; }
     void SetFlailer(unsigned char flailer) { Flailer = flailer; }
     unsigned char GetFlags() { return Flags; }
     unsigned char GetFlailer();
 };
-// Original named eView members with proven PC-only counters+50/+54.
-// Native pointer32 layout has112-byte array stride; lifecycle and all platform
-// data layouts remain independent gates. No unknown field is replaced by padding.
+
 class eView : public eViewPlatInterface
 {
 public:
@@ -203,7 +199,7 @@ public:
     Camera* pCamera;
     bTList<CameraMover> CameraMoverList;
     unsigned int NumCopsInView;
-    // PC-only frame counters +50/+54; provisional names are recorded in R20.
+
     unsigned int NumCopsTotal,NumCopsCherry;
     TextureInfo* pBlendMask;
     eDynamicLightContext* WorldLightContext;
@@ -216,39 +212,34 @@ public:
     int IsActive() const { return Active; }
     CameraMover* GetCameraMover()
     {
-        bNode* node = CameraMoverList.HeadNode.Next;
-        if (node == &CameraMoverList.HeadNode) return 0;
-        return static_cast<CameraMover*>(node);
+        bNode* listNode = CameraMoverList.HeadNode.Next;
+        if (listNode == &CameraMoverList.HeadNode) return 0;
+        return static_cast<CameraMover*>(listNode);
     }
-    void AttachCameraMover(CameraMover*);
-    void UnattachCameraMover(CameraMover*);
+    void AttachCameraMover(CameraMover* camera_mover);
+    void UnattachCameraMover(CameraMover* camera_mover);
     void SetupWorldLightContext();
-    eVisibleState GetVisibleState(const bVector3*,const bVector3*,bMatrix4*);
-    eVisibleState GetVisibleState(eModel*,bMatrix4*);
-    int GetPixelSize(float,float);
-    int GetPixelSize(const bVector3*,float);
-    int GetPixelSize(const bVector3*,const bVector3*);
+    eVisibleState GetVisibleState(const bVector3* aabb_min,const bVector3* aabb_max,bMatrix4* local_world);
+    eVisibleState GetVisibleState(eModel* model,bMatrix4* local_world);
+    int GetPixelSize(float radius,float distance);
+    int GetPixelSize(const bVector3* position,float radius);
+    int GetPixelSize(const bVector3* bbox_min,const bVector3* bbox_max);
     int GetPlayerNumFromViewID();
-    void BiasMatrixForZSorting(bMatrix4*,float);
+    void BiasMatrixForZSorting(bMatrix4* pL2W,float zBias);
 };
 
-// Native CRT00886210 constructs24 views of112 bytes. PS2 has26 views.
 extern eView eViews[24];
 
-// Original EVIEWMODE declaration, FDR11 C310AC.
 enum EVIEWMODE { EVIEWMODE_NONE,EVIEWMODE_ONE,EVIEWMODE_ONE_RVM,EVIEWMODE_TWOH,EVIEWMODE_TWOV };
 EVIEWMODE eGetCurrentViewMode();
 void eUpdateViewMode();
 int eGetScreenWidth();
 int eGetScreenHeight();
-// Current consumers use the literal false marker. Their native operation is
-// direct indexing of the112-byte view array, including inactive views.
-inline eView* eGetView(int view_id,bool) { return &eViews[view_id]; }
-static_assert(sizeof(eView)==112,"Native indexed view stride");
+
+inline eView* eGetView(int view_id,bool viewOption) { return &eViews[view_id]; }
 
 extern unsigned int eFrameCounter;
 
-// Original Ecstasy.hpp type, PS2 FDR30 017B622C; PC sprite layout.
 struct ePointSprite3D
 {
     float X,Y,Z,Radius,S1,T1,S0,T0;

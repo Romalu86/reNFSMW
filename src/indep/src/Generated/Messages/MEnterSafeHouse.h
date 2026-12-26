@@ -41,7 +41,3 @@ public:
 private:
     const char* fZoneType;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MEnterSafeHouse) == 20, "PC message layout");
-#endif

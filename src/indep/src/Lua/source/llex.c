@@ -1,10 +1,3 @@
-/*
-** $Id: llex.c,v 1.119 2003/03/24 12:39:34 roberto Exp $
-** Lexical Analyzer
-** See Copyright Notice in lua.h
-*/
-
-
 #include <ctype.h>
 #include <string.h>
 
@@ -20,13 +13,8 @@
 #include "lstring.h"
 #include "lzio.h"
 
-
-
 #define next(LS) (LS->current = zgetc(LS->z))
 
-
-
-/* ORDER RESERVED */
 static const char *const token2string [] = {
     "and", "break", "do", "else", "elseif",
     "end", "false", "for", "function", "if",
@@ -36,20 +24,17 @@ static const char *const token2string [] = {
     "*number", "*string", "<eof>"
 };
 
-
 void luaX_init (lua_State *L) {
   int i;
   for (i=0; i<NUM_RESERVED; i++) {
     TString *ts = luaS_new(L, token2string[i]);
-    luaS_fix(ts);  /* reserved words are never collected */
-    lua_assert(strlen(token2string[i])+1 <= TOKEN_LEN);
-    ts->tsv.reserved = cast(lu_byte, i+1);  /* reserved word */
+    luaS_fix(ts);
+
+    ts->tsv.reserved = cast(lu_byte, i+1);
   }
 }
 
-
 #define MAXSRC          80
-
 
 void luaX_checklimit (LexState *ls, int val, int limit, const char *msg) {
   if (val > limit) {
@@ -58,20 +43,17 @@ void luaX_checklimit (LexState *ls, int val, int limit, const char *msg) {
   }
 }
 
-
 void luaX_errorline (LexState *ls, const char *s, const char *token, int line) {
   lua_State *L = ls->L;
   char buff[MAXSRC];
   luaO_chunkid(buff, getstr(ls->source), MAXSRC);
-  luaO_pushfstring(L, "%s:%d: %s near `%s'", buff, line, s, token); 
+  luaO_pushfstring(L, "%s:%d: %s near `%s'", buff, line, s, token);
   luaD_throw(L, LUA_ERRSYNTAX);
 }
-
 
 static void luaX_error (LexState *ls, const char *s, const char *token) {
   luaX_errorline(ls, s, token, ls->linenumber);
 }
-
 
 void luaX_syntaxerror (LexState *ls, const char *msg) {
   const char *lasttoken;
@@ -90,16 +72,14 @@ void luaX_syntaxerror (LexState *ls, const char *msg) {
   luaX_error(ls, msg, lasttoken);
 }
 
-
 const char *luaX_token2str (LexState *ls, int token) {
   if (token < FIRST_RESERVED) {
-    lua_assert(token == (unsigned char)token);
+
     return luaO_pushfstring(ls->L, "%c", token);
   }
   else
     return token2string[token-FIRST_RESERVED];
 }
-
 
 static void luaX_lexerror (LexState *ls, const char *s, int token) {
   if (token == TK_EOS)
@@ -108,45 +88,30 @@ static void luaX_lexerror (LexState *ls, const char *s, int token) {
     luaX_error(ls, s, luaZ_buffer(ls->buff));
 }
 
-
 static void inclinenumber (LexState *LS) {
-  next(LS);  /* skip `\n' */
+  next(LS);
   ++LS->linenumber;
   luaX_checklimit(LS, LS->linenumber, MAX_INT, "lines in a chunk");
 }
 
-
 void luaX_setinput (lua_State *L, LexState *LS, ZIO *z, TString *source) {
   LS->L = L;
-  LS->lookahead.token = TK_EOS;  /* no look-ahead token */
+  LS->lookahead.token = TK_EOS;
   LS->z = z;
   LS->fs = NULL;
   LS->linenumber = 1;
   LS->lastline = 1;
   LS->source = source;
-  next(LS);  /* read first char */
+  next(LS);
   if (LS->current == '#') {
-    do {  /* skip first line */
+    do {
       next(LS);
     } while (LS->current != '\n' && LS->current != EOZ);
   }
 }
 
-
-
-/*
-** =======================================================
-** LEXICAL ANALYZER
-** =======================================================
-*/
-
-
-/* use buffer to store names, literal strings and numbers */
-
-/* extra space to allocate when growing buffer */
 #define EXTRABUFF	32
 
-/* maximum number of chars that can be read without checking buffer size */
 #define MAXNOCHECK	5
 
 #define checkbuffer(LS, len)	\
@@ -156,7 +121,6 @@ void luaX_setinput (lua_State *L, LexState *LS, ZIO *z, TString *source) {
 #define save(LS, c, l) \
 	(luaZ_buffer((LS)->buff)[l++] = cast(char, c))
 #define save_and_next(LS, l)  (save(LS, LS->current, l), next(LS))
-
 
 static size_t readname (LexState *LS) {
   size_t l = 0;
@@ -169,8 +133,6 @@ static size_t readname (LexState *LS) {
   return l-1;
 }
 
-
-/* LUA_NUMBER */
 static void read_numeral (LexState *LS, int comma, SemInfo *seminfo) {
   size_t l = 0;
   checkbuffer(LS, l);
@@ -194,9 +156,9 @@ static void read_numeral (LexState *LS, int comma, SemInfo *seminfo) {
     save_and_next(LS, l);
   }
   if (LS->current == 'e' || LS->current == 'E') {
-    save_and_next(LS, l);  /* read `E' */
+    save_and_next(LS, l);
     if (LS->current == '+' || LS->current == '-')
-      save_and_next(LS, l);  /* optional exponent sign */
+      save_and_next(LS, l);
     while (isdigit(LS->current)) {
       checkbuffer(LS, l);
       save_and_next(LS, l);
@@ -207,15 +169,14 @@ static void read_numeral (LexState *LS, int comma, SemInfo *seminfo) {
     luaX_lexerror(LS, "malformed number", TK_NUMBER);
 }
 
-
 static void read_long_string (LexState *LS, SemInfo *seminfo) {
   int cont = 0;
   size_t l = 0;
   checkbuffer(LS, l);
-  save(LS, '[', l);  /* save first `[' */
-  save_and_next(LS, l);  /* pass the second `[' */
-  if (LS->current == '\n')  /* string starts with a newline? */
-    inclinenumber(LS);  /* skip it */
+  save(LS, '[', l);
+  save_and_next(LS, l);
+  if (LS->current == '\n')
+    inclinenumber(LS);
   for (;;) {
     checkbuffer(LS, l);
     switch (LS->current) {
@@ -223,7 +184,7 @@ static void read_long_string (LexState *LS, SemInfo *seminfo) {
         save(LS, '\0', l);
         luaX_lexerror(LS, (seminfo) ? "unfinished long string" :
                                    "unfinished long comment", TK_EOS);
-        break;  /* to avoid warnings */
+        break;
       case '[':
         save_and_next(LS, l);
         if (LS->current == '[') {
@@ -242,18 +203,17 @@ static void read_long_string (LexState *LS, SemInfo *seminfo) {
       case '\n':
         save(LS, '\n', l);
         inclinenumber(LS);
-        if (!seminfo) l = 0;  /* reset buffer to avoid wasting space */
+        if (!seminfo) l = 0;
         continue;
       default:
         save_and_next(LS, l);
     }
   } endloop:
-  save_and_next(LS, l);  /* skip the second `]' */
+  save_and_next(LS, l);
   save(LS, '\0', l);
   if (seminfo)
     seminfo->ts = luaS_newlstr(LS->L, luaZ_buffer(LS->buff) + 2, l - 5);
 }
-
 
 static void read_string (LexState *LS, int del, SemInfo *seminfo) {
   size_t l = 0;
@@ -265,13 +225,13 @@ static void read_string (LexState *LS, int del, SemInfo *seminfo) {
       case EOZ:
         save(LS, '\0', l);
         luaX_lexerror(LS, "unfinished string", TK_EOS);
-        break;  /* to avoid warnings */
+        break;
       case '\n':
         save(LS, '\0', l);
         luaX_lexerror(LS, "unfinished string", TK_STRING);
-        break;  /* to avoid warnings */
+        break;
       case '\\':
-        next(LS);  /* do not save the `\' */
+        next(LS);
         switch (LS->current) {
           case 'a': save(LS, '\a', l); next(LS); break;
           case 'b': save(LS, '\b', l); next(LS); break;
@@ -281,11 +241,11 @@ static void read_string (LexState *LS, int del, SemInfo *seminfo) {
           case 't': save(LS, '\t', l); next(LS); break;
           case 'v': save(LS, '\v', l); next(LS); break;
           case '\n': save(LS, '\n', l); inclinenumber(LS); break;
-          case EOZ: break;  /* will raise an error next loop */
+          case EOZ: break;
           default: {
             if (!isdigit(LS->current))
-              save_and_next(LS, l);  /* handles \\, \", \', and \? */
-            else {  /* \xxx */
+              save_and_next(LS, l);
+            else {
               int c = 0;
               int i = 0;
               do {
@@ -305,11 +265,10 @@ static void read_string (LexState *LS, int del, SemInfo *seminfo) {
         save_and_next(LS, l);
     }
   }
-  save_and_next(LS, l);  /* skip delimiter */
+  save_and_next(LS, l);
   save(LS, '\0', l);
   seminfo->ts = luaS_newlstr(LS->L, luaZ_buffer(LS->buff) + 1, l - 3);
 }
-
 
 int luaX_lex (LexState *LS, SemInfo *seminfo) {
   for (;;) {
@@ -322,11 +281,11 @@ int luaX_lex (LexState *LS, SemInfo *seminfo) {
       case '-': {
         next(LS);
         if (LS->current != '-') return '-';
-        /* else is a comment */
+
         next(LS);
         if (LS->current == '[' && (next(LS), LS->current == '['))
-          read_long_string(LS, NULL);  /* long comment */
-        else  /* short comment */
+          read_long_string(LS, NULL);
+        else
           while (LS->current != '\n' && LS->current != EOZ)
             next(LS);
         continue;
@@ -370,9 +329,9 @@ int luaX_lex (LexState *LS, SemInfo *seminfo) {
           next(LS);
           if (LS->current == '.') {
             next(LS);
-            return TK_DOTS;   /* ... */
+            return TK_DOTS;
           }
-          else return TK_CONCAT;   /* .. */
+          else return TK_CONCAT;
         }
         else if (!isdigit(LS->current)) return '.';
         else {
@@ -393,10 +352,10 @@ int luaX_lex (LexState *LS, SemInfo *seminfo) {
           return TK_NUMBER;
         }
         else if (isalpha(LS->current) || LS->current == '_') {
-          /* identifier or reserved word */
+
           size_t l = readname(LS);
           TString *ts = luaS_newlstr(LS->L, luaZ_buffer(LS->buff), l);
-          if (ts->tsv.reserved > 0)  /* reserved word? */
+          if (ts->tsv.reserved > 0)
             return ts->tsv.reserved - 1 + FIRST_RESERVED;
           seminfo->ts = ts;
           return TK_NAME;
@@ -407,7 +366,7 @@ int luaX_lex (LexState *LS, SemInfo *seminfo) {
             luaX_error(LS, "invalid control char",
                            luaO_pushfstring(LS->L, "char(%d)", c));
           next(LS);
-          return c;  /* single-char tokens (+ - / ...) */
+          return c;
         }
       }
     }

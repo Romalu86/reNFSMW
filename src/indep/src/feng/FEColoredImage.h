@@ -1,6 +1,6 @@
 #pragma once
 #include "FEImage.h"
-// Original FDR13 type28871; native vertexcolors at54,64,74,84.
+
 class FEColoredImageData : public FEImageData
 {
 public:
@@ -12,5 +12,5 @@ public:
     FEColoredImage() : FEImage() { Type = FE_ColoredImage; }
     FEColoredImage(const FEColoredImage& object, bool reference) : FEImage(object, reference) { }
     ~FEColoredImage()  {}
-    FEObject* Clone(bool reference)  { return new FEColoredImage(*this, reference); }
+    FEObject* Clone(bool bReference)  { return new FEColoredImage(*this, bReference); }
 };

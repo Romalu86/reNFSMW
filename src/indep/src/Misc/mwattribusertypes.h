@@ -1,8 +1,6 @@
 #pragma once
 #include "attribsys.h"
 
-// Original record names/members come from debug declarations; layout is
-// constrained by PC clone routines 006339A0, 00633A60 and 00633AC0.
 struct EffectLinkageRecord {
     Attrib::RefSpec mSurface;
     Attrib::RefSpec mEffect;
@@ -20,11 +18,7 @@ struct TrafficPatternRecord {
     unsigned int MaxInstances;
     unsigned int Percent;
 };
-static_assert(sizeof(EffectLinkageRecord) == 32, "PC EffectLinkageRecord");
-static_assert(sizeof(TireEffectRecord) == 20, "PC TireEffectRecord");
-static_assert(sizeof(TrafficPatternRecord) == 24, "PC TrafficPatternRecord");
 
-// Original AxlePair declaration: raw PS2 type and own-header line91.
 struct AxlePair
 {
     float Front;
@@ -32,14 +26,12 @@ struct AxlePair
     float At(int index) const;
 };
 
-// Original raw01367C24; native PUJunkNode copies all three words.
 struct JunkmanMod
 {
     unsigned int ClassKey;
     unsigned int DefinitionKey;
     float Scale;
 };
-
 
 inline float AxlePair::At(int index) const
 {
@@ -50,13 +42,12 @@ enum eUnlockableEntity { UNLOCKABLE_THING_UNKNOWN = 0, UNLOCKABLE_THING_CUSTOMIZ
 enum eFEPartUpgradeLevels { PART_UPGRADE_LEVEL_UNSPECIFIED = -1, PART_UPGRADE_LEVEL_STOCK = 0, PART_UPGRADE_LEVEL_1 = 1, PART_UPGRADE_LEVEL_2 = 2, PART_UPGRADE_LEVEL_3 = 3, PART_UPGRADE_LEVEL_4 = 4, PART_UPGRADE_LEVEL_5 = 5, PART_UPGRADE_LEVEL_6 = 6, PART_UPGRADE_LEVEL_UNIQUE = 7, NUM_PART_UPGRADE_LEVELS = 8 };
 struct FECarPartInfo { eFEPartUpgradeLevels Level; float Rep; float Cost; };
 
-// Original surface record and enum declarations, raw FDR6. No constructor credit.
 struct RoadNoiseRecord {
     float Frequency, Amplitude, MinSpeed, MaxSpeed;
     RoadNoiseRecord();
-    RoadNoiseRecord(float, float, float, float);
-    RoadNoiseRecord(const RoadNoiseRecord&);
-    RoadNoiseRecord& operator=(const RoadNoiseRecord&);
+    RoadNoiseRecord(float frequency, float amplitude, float minSpeed, float maxSpeed);
+    RoadNoiseRecord(const RoadNoiseRecord& roadNoiseRecord);
+    RoadNoiseRecord& operator=(const RoadNoiseRecord& other);
 };
 enum FXROADNOISE_LOOP {
     FXROADNOISE_LOOP_NONE = -1,

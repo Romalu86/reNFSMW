@@ -1,0 +1,10 @@
+#pragma once
+
+const int MOVIE_FPU_CONTROL_MASK = 0x000fffff;
+const unsigned int MOVIE_FPU_CONTROL_MASK_UINT = 0xFFFFFu;
+const unsigned int MOVIE_START_TICK_UNSET = 0xFFFFFFFFu;
+
+const int STREAM_AUDIO_FILTER_VALUE = 0x4353;
+const int STREAM_VIDEO_FILTER_VALUE = 0x4D;
+
+const int SUBTITLE_END_TIME_MARKER = 0xFFFF;

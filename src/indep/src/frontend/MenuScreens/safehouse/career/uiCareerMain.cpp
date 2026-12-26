@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../../../../tools/attribsys/runtime/attribsys.h"
 #include "uiCareerMain.hpp"
 #include "../../../database/FEDatabase.hpp"
@@ -11,13 +12,13 @@
 #include "../../../../Gameplay/GRaceDatabase.h"
 #include <cstdarg>
 namespace GRace {
-// Original enum values, raw FDR13/0x00ECA9B0. The shared header forward declares Context : int.
+
 }
 extern int IsMemcardEnabled;
 extern bool SkipDDayRaces;
 extern int iCurrentViewBin;
-int FEngMapJoyParamToJoyport(int);
-char* GetLocalizedString(unsigned int);
+int FEngMapJoyParamToJoyport(int feng_param);
+char* GetLocalizedString(unsigned int string_label);
 enum eLanguages;
 eLanguages GetCurrentLanguage();
 #include "../../../RaceStarter.hpp"
@@ -55,15 +56,15 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 class CResumeFreeRoam : public IconOption
-{ public: CResumeFreeRoam(unsigned int,unsigned int,unsigned int); ~CResumeFreeRoam() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: CResumeFreeRoam(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~CResumeFreeRoam() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class CCarSelect : public IconOption
-{ public: CCarSelect(unsigned int,unsigned int,unsigned int); ~CCarSelect() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: CCarSelect(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~CCarSelect() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class CRapSheet : public IconOption
-{ public: CRapSheet(unsigned int,unsigned int,unsigned int); ~CRapSheet() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: CRapSheet(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~CRapSheet() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class CTop15 : public IconOption
-{ public: CTop15(unsigned int,unsigned int,unsigned int); ~CTop15() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: CTop15(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~CTop15() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class CSave : public IconOption
-{ public: CSave(unsigned int,unsigned int,unsigned int); ~CSave() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: CSave(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~CSave() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 
 CResumeFreeRoam::CResumeFreeRoam(unsigned int tex_hash, unsigned int name_hash, unsigned int desc_hash) : IconOption(tex_hash,name_hash,desc_hash)
 { SetReactImmediately(true); }
@@ -91,27 +92,27 @@ static T* CreateCribOption(unsigned int image, unsigned int name)
 
 void uiCareerCrib::Setup()
 {
-    AddOption(::new ("CResumeFreeRoam",0) CResumeFreeRoam(0x12BB5EA2u, 0x01BD185Cu,0));
-    AddOption(::new ("CTop15",0) CTop15(0x2C14AC23u, 0x80B9FF9Bu,0));
-    AddOption(::new ("CCarSelect",0) CCarSelect(0xC6A1A6E0u, 0x00D5F627u,0));
+    AddOption(::new ("CResumeFreeRoam",0) CResumeFreeRoam(FE_TEXTURE_INGAME_ICON_RESUME_RACE, FE_TEXT_RESUME_FREE_ROAM,0));
+    AddOption(::new ("CTop15",0) CTop15(FE_TEXTURE_MAIN_ICON_TOP15, FE_TEXT_BLACKLIST15,0));
+    AddOption(::new ("CCarSelect",0) CCarSelect(FE_TEXTURE_MAIN_ICON_CAR_SELECT, FE_TEXT_CAR_SELECT,0));
     if (FEDatabase->GetCareerSettings()->HasRapSheet())
-        AddOption(::new ("CRapSheet",0) CRapSheet(0x2FD8B206u, 0xAC22F27Eu,0));
-    if (IsMemcardEnabled) AddOption(::new ("CSave",0) CSave(0x228B7E32u, 0x001C8ACEu,0));
+        AddOption(::new ("CRapSheet",0) CRapSheet(FE_TEXTURE_MAIN_ICON_RAP_SHEET, FE_KEY_MAIN_RAP_SHEET,0));
+    if (IsMemcardEnabled) AddOption(::new ("CSave",0) CSave(FE_TEXTURE_GENERIC_ICON_SAVE, FE_KEY_SAVE,0));
     SetInitialOption(FEngGetLastButton(GetPackageName()));
-    FEngSetLanguageHash(GetPackageName(), 0x03C458C1u, 0xE596C4A3u);
-    FEngSetLanguageHash(GetPackageName(), 0xB5C74226u, 0xE596C4A3u);
+    FEngSetLanguageHash(GetPackageName(), FE_KEY_TITLE, FE_KEY_TITLE_SAFEHOUSE);
+    FEngSetLanguageHash(GetPackageName(), FE_KEY_TITLE_SHADOW, FE_KEY_TITLE_SAFEHOUSE);
     const char* percent = "%";
     int language = static_cast<int>(GetCurrentLanguage());
     if (language == 7 || language == 13 || language == 1 || language == 2 || language == 6) percent = " %";
     const char* package=GetPackageName();
     unsigned int show = FEHashUpper("SHOW");
-    FEObject* player = FEngResolvePackageObject(package, FEHashUpper("PLAYER_MASTER"));
-    if (player)
+    FEObject* feObject = FEngResolvePackageObject(package, FEHashUpper("PLAYER_MASTER"));
+    if (feObject)
     {
-        FEScript* script = player->FindScript(show);
+        FEScript* script = feObject->FindScript(show);
         if (script)
         {
-            player->SetScript(script, false);
+            feObject->SetScript(script, false);
             script->CurTime = 0;
         }
     }
@@ -149,29 +150,29 @@ CSave::~CSave()
 
 void CResumeFreeRoam::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1, unsigned int param2 )
 {
-    if (data!=0x0C407210u) return;
+    if (data!=FE_KEY_BUTTON_PRESSED) return;
     FEDatabase->SetPlayersJoystickPort(0,static_cast<signed char>(FEngMapJoyParamToJoyport(param1)));
-    DialogInterface::ShowTwoButtons(pkg_name,"",dialog_alert,0x70E01038u,0x417B25E4u,0xD05FC3A3u,0x34DC1BCFu,0x34DC1BCFu,first_dialog_button2,GetLocalizedString(0xEB694C0Cu));
+    DialogInterface::ShowTwoButtons(pkg_name,"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,dialog_message_yes,dialog_message_no,dialog_message_no,first_dialog_button2,GetLocalizedString(FE_TEXT_CONFIRM_LEAVE_SAFE_HOUSE));
 }
 
 void CCarSelect::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) { cFEng::Get()->QueuePackageSwitch("Car_Select.fng",0,0,false); }
+    if (data==FE_KEY_BUTTON_PRESSED) { cFEng::Get()->QueuePackageSwitch("Car_Select.fng",0,0,false); }
 }
 
 void CRapSheet::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) { FEDatabase->SetGameMode(eFE_GAME_MODE_RAP_SHEET); cFEng::Get()->QueuePackageSwitch("RapSheetLogin.fng",0,0,false); }
+    if (data==FE_KEY_BUTTON_PRESSED) { FEDatabase->SetGameMode(eFE_GAME_MODE_RAP_SHEET); cFEng::Get()->QueuePackageSwitch("RapSheetLogin.fng",0,0,false); }
 }
 
 void CTop15::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) { iCurrentViewBin=FEDatabase->GetCareerSettings()->CurrentBin; cFEng::Get()->QueuePackageSwitch("SafehouseReputationOverview.fng",0,0,false); }
+    if (data==FE_KEY_BUTTON_PRESSED) { iCurrentViewBin=FEDatabase->GetCareerSettings()->CurrentBin; cFEng::Get()->QueuePackageSwitch("SafehouseReputationOverview.fng",0,0,false); }
 }
 
 void CSave::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) MemcardEnter(pkg_name,pkg_name,0x2251u,0,0,0,0);
+    if (data==FE_KEY_BUTTON_PRESSED) MemcardEnter(pkg_name,pkg_name,FE_CARD_OPERATION_SAVE_PROFILE,0,0,0,0);
 }
 
 uiCareerCrib::uiCareerCrib(ScreenConstructorData* sd) : IconScrollerMenu(sd)
@@ -184,16 +185,16 @@ void uiCareerCrib::NotificationMessage(unsigned int msg, FEObject* pobj, unsigne
     IconScrollerMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg)
     {
-    case 0x1265ECE9u:GarageMainScreen::GetInstance()->UpdateCurrentCameraView(false);break;
-    case 0xE1FDE1D1u:
-        if (PrevButtonMessage==0x911AB364u)
+    case FE_MSG_UPDATE_GARAGE_CAMERA:GarageMainScreen::GetInstance()->UpdateCurrentCameraView(false);break;
+    case FE_KEY_EXIT_COMPLETE:
+        if (PrevButtonMessage==FE_KEY_PAD_BACK)
         {
             FEManager::Get()->SetGarageType(GARAGETYPE_MAIN_FE); FEDatabase->ClearGameMode(eFE_GAME_MODE_CAREER);
             if (IsMemcardEnabled) { FEDatabase->SetGameMode(eFE_GAME_MODE_CAREER_MANAGER); cFEng::Get()->QueuePackageSwitch(GetPackageName(),0,0,false); }
             else cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false);
         }
         break;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         if (!SkipDDayRaces && !GRaceDatabase::Get().CheckRaceScoreFlags(GRaceDatabase::Get().GetRaceFromHash(Attrib::StringHash32("16.2.1"))->GetEventHash(),GRaceDatabase::kCompleted_ContextCareer))
         {
             const char* firstDDayRace=SkipDDayRaces?"16.2.1":GRaceDatabase::Get().GetNextDDayRace();

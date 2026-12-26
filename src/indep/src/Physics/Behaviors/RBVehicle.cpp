@@ -1,10 +1,10 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Attributes.hpp"
 #include "../../physics/behaviors/rbvehicle.h"
 #include "../../Sim/SimTypes.h"
 #include "../../generated/attribsys/genericaccessor.h"
 #include "../../../bware/inc/bMath.hpp"
 
-// Native0068BD60..0068BEEE. The player branch retains the original
-// multiply-by-zero operations, including their nonfinite behavior.
 void RBVehicle::ModifyCollision(const SimSurface& other,
     const Dynamics::Collision::Plane& plane,Dynamics::Collision::Moment& myMoment)
 {
@@ -41,7 +41,6 @@ void RBVehicle::ModifyCollision(const SimSurface& other,
     }
 }
 
-// Native0069ABF0..0069AF06; original RBVehicle.cpp own definition.
 #pragma optimize("s", on)
 void RBVehicle::ModifyCollision(const RigidBody& other,
     const Dynamics::Collision::Plane& plane,Dynamics::Collision::Moment& myMoment)
@@ -122,7 +121,6 @@ void RBVehicle::ModifyCollision(const RigidBody& other,
 }
 #pragma optimize("", on)
 
-
 unsigned int RBVehicle::GetNumContactPoints() const
 {
     unsigned int result=RigidBody::GetNumContactPoints();
@@ -130,21 +128,18 @@ unsigned int RBVehicle::GetNumContactPoints() const
     return result;
 }
 
-
 bool RBVehicle::IsInGroundContact() const
 {
     if(mSuspension && mSuspension->GetNumWheelsOnGround()!=0) return true;
     return (RigidBody::IsInGroundContact()) ? true : false;
 }
 
-
 bool RBVehicle::CanCollideWith(const RigidBody& other) const
 {
     if (!mObjectCollisionsEnabled) return false;
-    if (mData->GetStatus(0x100u) && other.mData->GetStatus(0x100u)) return false;
+    if (mData->GetStatus(RIGID_BODY_ANIMATING) && other.mData->GetStatus(RIGID_BODY_ANIMATING)) return false;
     return true;
 }
-
 
 bool RBVehicle::ShouldSleep() const
 {
@@ -153,7 +148,6 @@ bool RBVehicle::ShouldSleep() const
     if(mSuspension && mSuspension->GetNumWheelsOnGround()!=0 && mDeadOnWheels<2.0f) return false;
     return RigidBody::ShouldSleep();
 }
-
 
 bool RBVehicle::CanCollideWithGround() const
 {
@@ -166,19 +160,17 @@ bool RBVehicle::CanCollideWithGround() const
     return RigidBody::CanCollideWithGround();
 }
 
-
 #pragma inline_depth(0)
 unsigned int RBVehicle::GetTriggerFlags() const
 {
     unsigned int flags=RigidBody::GetTriggerFlags();
     if(!flags) return 0;
-    flags|=0x20u;
+    flags|=WORLD_TRIGGER_VEHICLE_ACTIVATED;
     flags|=GetOwner()->IsPlayer()?4u:8u;
-    if(GetVehicle()->GetDriverClass()==DRIVER_COP) flags|=0x20000u;
+    if(GetVehicle()->GetDriverClass()==DRIVER_COP) flags|=WORLD_TRIGGER_COP_ACTIVATED;
     return flags;
 }
 #pragma inline_depth()
-
 
 bool RBVehicle::CanCollideWithWorld() const
 {
@@ -201,7 +193,6 @@ bool RBVehicle::CanCollideWithWorld() const
     return RigidBody::CanCollideWithWorld();
 }
 
-
 void RBVehicle::OnTaskSimulate(float dT)
 {
     RigidBody::OnTaskSimulate(dT);
@@ -217,7 +208,6 @@ void RBVehicle::OnTaskSimulate(float dT)
     }
     mDeadOnWheels=0.0f;
 }
-
 
 void RBVehicle::OnBeginFrame(float dT)
 {
@@ -237,7 +227,6 @@ void RBVehicle::OnBeginFrame(float dT)
         SetLinearVelocity(linear);
     } else RigidBody::OnBeginFrame(dT);
 }
-
 
 const CollisionReactionRecord& RBVehicle::ChooseReaction(const Dynamics::Collision::Plane& plane) const
 {
@@ -270,9 +259,7 @@ void RBVehicle::OnBehaviorChange(const UCrc32& mechanic)
 #include "../PhysicsObject.h"
 #include "../VehicleBehaviors.h"
 
-// Native006B7D80..006B7E00 contains only member/interface/base destruction.
 RBVehicle::~RBVehicle() {}
-
 
 RBVehicle::RBVehicle(const BehaviorParams& params, const RBComplexParams& bodyParams)
     : RigidBody(params,bodyParams),IRBVehicle(params.fowner),
@@ -290,24 +277,21 @@ RBVehicle::RBVehicle(const BehaviorParams& params, const RBComplexParams& bodyPa
 #include "../VehicleBehaviors.h"
 void bBreak();
 
-// Native006B9490..006B9585; the copied parameter object and nonthrowing
-// behavior allocation retain the original failure and exception paths.
 #pragma inline_depth(1)
 Behavior* RBVehicle::Construct(const BehaviorParams& params)
 {
     const UCrc32 type=RBComplexParams::TypeName();
-    const Sim::Param* p=0;
-    if (params.fparams.GetName()==UCrc32(0xA6B47FACu))
+    const Sim::Param* simulationParams=0;
+    if (params.fparams.GetName()==UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
     {
         if (params.fparams.GetType()==type)
-            p=&params.fparams;
+            simulationParams=&params.fparams;
         else
             bBreak();
     }
-    const RBComplexParams rp=*static_cast<const RBComplexParams*>(p->GetData());
+    const RBComplexParams rp=*static_cast<const RBComplexParams*>(simulationParams->GetData());
     return new RBVehicle(params,rp);
 }
 #pragma inline_depth()
 
-// Original named registration; native static initializer00887FE0..00888011.
 Behavior::Prototype __RBVehicle(UCrc32("RBVehicle"),&RBVehicle::Construct);

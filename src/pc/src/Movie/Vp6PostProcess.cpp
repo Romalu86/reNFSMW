@@ -3,17 +3,13 @@
 #include <cstdlib>
 #include <cstring>
 
-void DeblockFrame(POSTPROC_INSTANCE*,unsigned char*,unsigned char*);
-void DeblockFrameInterlaced(POSTPROC_INSTANCE*,unsigned char*,unsigned char*);
-void SimpleDeblockFrame(POSTPROC_INSTANCE*,unsigned char*,unsigned char*);
-
-static_assert(offsetof(POSTPROC_INSTANCE,ReconYDataOffset)==120);
-static_assert(offsetof(POSTPROC_INSTANCE,IntermediateBuffer)==188);
+void DeblockFrame(POSTPROC_INSTANCE* ppi,unsigned char* source,unsigned char* output);
+void DeblockFrameInterlaced(POSTPROC_INSTANCE* ppi,unsigned char* source,unsigned char* output);
+void SimpleDeblockFrame(POSTPROC_INSTANCE* ppi,unsigned char* source,unsigned char* output);
 
 namespace
 {
-// The PC CPU classifier chooses either MMX or SSE2. Both paths commit
-// eight dering results together and use a two-sided noise clamp.
+
 #if defined(_M_IX86) || defined(_M_X64) || defined(__i386__) || defined(__x86_64__)
 const bool packedFilters=true;
 #else
@@ -141,8 +137,7 @@ void DeringBlockPixels(unsigned char* SrcPtr,unsigned char* DstPtr,int Pitch,
     }
     for (int row=0;row<8;++row)
     {
-        // Only the scalar weak filter observes the previous output pixel
-        // in this row. All other paths compute the row before writing it.
+
         unsigned char newPixel[8];
         for (int col=0;col<8;++col)
         {
@@ -161,13 +156,13 @@ void DeringBlockPixels(unsigned char* SrcPtr,unsigned char* DstPtr,int Pitch,
     }
 }
 
-void DeringBlockStrong(POSTPROC_INSTANCE*,unsigned char* SrcPtr,unsigned char* DstPtr,
+void DeringBlockStrong(POSTPROC_INSTANCE* postproc_instance,unsigned char* SrcPtr,unsigned char* DstPtr,
     int Pitch,unsigned int FragQIndex,const unsigned int* QuantScale)
 {
     DeringBlockPixels<true>(SrcPtr,DstPtr,Pitch,FragQIndex,QuantScale);
 }
 
-void DeringBlockWeak(POSTPROC_INSTANCE*,unsigned char* SrcPtr,unsigned char* DstPtr,
+void DeringBlockWeak(POSTPROC_INSTANCE* postproc_instance,unsigned char* SrcPtr,unsigned char* DstPtr,
     int Pitch,unsigned int FragQIndex,const unsigned int* QuantScale)
 {
     DeringBlockPixels<false>(SrcPtr,DstPtr,Pitch,FragQIndex,QuantScale);

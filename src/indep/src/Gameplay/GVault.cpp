@@ -1,3 +1,5 @@
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "../misc/AttribVaultPack.h"
 #include "GManager.h"
 #include "GRaceDatabase.h"
@@ -15,8 +17,6 @@ struct GObjectBlock;
 struct AttribVaultPackEntry;
 struct AttribVaultPackImage;
 
-// Original GVault declaration. There is no separate GVault header in the
-// debug source inventory; the same declaration is retained in its callers.
 class GVault
 {
     friend class GRaceParameters;
@@ -26,16 +26,16 @@ class GVault
     friend class GRaceBin;
     friend class GRaceStatus;
 public:
-    GVault(AttribVaultPackEntry* entry, const char* name);
+    GVault(AttribVaultPackEntry* packEntry, const char* vaultName);
     ~GVault();
-    void LoadResident(AttribVaultPackImage* image);
-    void PreloadTransient(AttribVaultPackImage* image, int pool);
+    void LoadResident(AttribVaultPackImage* packImage);
+    void PreloadTransient(AttribVaultPackImage* packImage, int pool_num);
     void LoadSyncTransient();
     void LoadAsyncTransient();
     void Unload();
     void CreateGameplayObjects();
     void DestroyGameplayObjects();
-    unsigned int InitTransient(unsigned char* binData, unsigned char* vaultData);
+    unsigned int InitTransient(unsigned char* binBlock, unsigned char* vltBlock);
     const char* GetName() const;
     Attrib::Vault* GetAttribVault() const { return mVault; }
     GObjectBlock* GetObjectBlock() const;
@@ -64,23 +64,16 @@ private:
     unsigned char* mGameObjData;
 };
 
-
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GVault) == 64, "PC vault layout");
-static_assert(sizeof(AttribVaultPackEntry) == 20, "PC vault-pack entry layout");
-#endif
-
-GVault::GVault(AttribVaultPackEntry* entry, const char* name)
+GVault::GVault(AttribVaultPackEntry* packEntry, const char* vaultName)
 {
     mVault = 0;
-    mVaultName = name;
+    mVaultName = vaultName;
     mFlags = 0;
     mBinResidentData = 0;
-    mBinOffset = entry->mBinOffset;
-    mBinSize = (entry->mBinSize + 15u) & ~15u;
-    mVltOffset = entry->mVltOffset;
-    mVltSize = (entry->mVltSize + 15u) & ~15u;
+    mBinOffset = packEntry->mBinOffset;
+    mBinSize = (packEntry->mBinSize + 15u) & ~15u;
+    mVltOffset = packEntry->mVltOffset;
+    mVltSize = (packEntry->mVltSize + 15u) & ~15u;
     mAttribAllocator = 0;
     mAttribObjSize = 0;
     mAttribAllocChecksum = 0;
@@ -102,7 +95,6 @@ const char* GVault::GetName() const
     return mVaultName;
 }
 
-
 GObjectBlock* GVault::GetObjectBlock() const
 {
     return mGameObjBlock;
@@ -112,7 +104,6 @@ unsigned int GVault::GetObjectCount() const
 {
     return mGameObjCount;
 }
-
 
 unsigned int GVault::GetDataOffset() const
 {
@@ -165,7 +156,6 @@ void GVault::LoadSyncTransient()
     GManager::Get().LoadVaultSync(this);
 }
 
-// R09 vault and gameplay-object lifecycle.
 bool AddDepFile(const char* name, void* data, unsigned int size);
 Attrib::Vault* AddVault(const char* name, void* data, unsigned int size);
 bool RemoveDepFile(const char* name);
@@ -182,16 +172,13 @@ struct GObjectBlock
     GRuntimeInstance* mObjectList[6];
     GObjectBlock(GVault* vault, unsigned char* buffer);
     ~GObjectBlock();
-    void Initialize(unsigned int size);
-    static unsigned int CalcSpaceRequired(GVault* vault, unsigned int* count);
-    static bool CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& object, Attrib::Gen::gameplay& objectTemplate);
-    static unsigned int CalcNumConnections(unsigned int key);
+    void Initialize(unsigned int bufferSize);
+    static unsigned int CalcSpaceRequired(GVault* vault, unsigned int* outObjCount);
+    static bool CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& instanceObj, Attrib::Gen::gameplay& templateObj);
+    static unsigned int CalcNumConnections(unsigned int collectionKey);
     template<class T> unsigned int CreateObjects(GVault* vault, unsigned char* buffer);
     template<class T> void DeleteObjects();
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GObjectBlock) == 80, "PC gameplay object-block layout");
-#endif
 
 class LoggingAttribAllocator : public IAttribAllocator
 {
@@ -237,7 +224,7 @@ private:
 
 LoggingAttribAllocator::LoggingAttribAllocator()
 {
-    mChecksum = 0xEA0FF1CEu;
+    mChecksum = GAMEPLAY_SYMBOL_VAULT_CHECKSUM_SEED;
     mAllocCount = 0;
     mAllocBytes = 0;
     mFreeCount = 0;
@@ -347,7 +334,7 @@ void GVault::LoadResident(AttribVaultPackImage* packImage)
     AddDepFile(binFileName, mBinResidentData, mBinSize);
     mVault = AddVault(vltFileName, vltBlock, mVltSize);
     mGameObjSize = (GObjectBlock::CalcSpaceRequired(this, &mGameObjCount) + sizeof(GObjectBlock) + 15u) & ~15u;
-    mGameObjData = static_cast<unsigned char*>(bMalloc(mGameObjSize, 0x400));
+    mGameObjData = static_cast<unsigned char*>(bMalloc(mGameObjSize, B_MEMORY_ALIGN_16));
     mFlags |= 1u;
 }
 

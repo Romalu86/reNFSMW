@@ -2,9 +2,8 @@
 #include "../../interfaces/IBody.h"
 #include <cmath>
 
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// Original named standalone boundary. Its complete numerical body remains pending.
 void LineSegSeperation(UMath::Vector3& result, const UMath::Vector3& h1,
                       const UMath::Vector3& t1, const UMath::Vector3& h2,
                       const UMath::Vector3& t2);
@@ -98,8 +97,6 @@ float GetDesiredSpeedToTarget(float distToTarget, float targetSpeed)
 }
 }
 
-// Complete driving, pursuit and steering chain; all external operands own relocatable symbols.
-
 #include "../../world/WRoadNetwork.h"
 #include "../../world/WCollisionMgr.h"
 #include "../../world/WWorldMath.h"
@@ -115,39 +112,39 @@ float GetDesiredSpeedToTarget(float distToTarget, float targetSpeed)
 #include "../AIAvoidable.h"
 #include "../../Misc/Table.hpp"
 #include "../../../bware/inc/bMath.hpp"
-extern "C" float rsqrt(float);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-unsigned int stringhash32(const char*);
-UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3&,const UMath::Vector3*);
+extern "C" float rsqrt(float x);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+unsigned int stringhash32(const char* k);
+UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector3* InUp);
 namespace AISteer {
-void Seperation(UMath::Vector3&,IBody*,IBody*,float,float);
-void VehicleSeperation(UMath::Vector3&,IVehicle*,const AIAvoidable::Neighbors&,float,float);
-void Ram(UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&);
-void Separation(UMath::Vector3&,const UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&,float);
-void SetupCapsule(const IBody*,UMath::Vector3&,UMath::Vector3&,float&);
+void Seperation(UMath::Vector3& separation,IBody* my_body,IBody* target_body,float absolute,float relative);
+void VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AIAvoidable::Neighbors& avoidList,float absolute,float relative);
+void Ram(UMath::Vector3& result,const UMath::Vector3& myPos,float mySpeed,const UMath::Vector3& targetPos,const UMath::Vector3& targetVelocity);
+void Separation(UMath::Vector3& result,const UMath::Vector3& myHead,const UMath::Vector3& myTail,float myRadius,const UMath::Vector3& otherHead,const UMath::Vector3& otherTail,float otherRadius);
+void SetupCapsule(const IBody* body,UMath::Vector3& head,UMath::Vector3& tail,float& radius);
 }
 
 #pragma inline_depth(0)
-void AISteer::Ram(UMath::Vector3& result,const UMath::Vector3& position,float speed,
-                  const UMath::Vector3& target_position,const UMath::Vector3& target_velocity)
+void AISteer::Ram(UMath::Vector3& result,const UMath::Vector3& position,float mySpeed,
+                  const UMath::Vector3& targetPos,const UMath::Vector3& targetVelocity)
 {
-    const float horizontal_speed=std::sqrt((target_velocity.z)*target_velocity.z+
-        (target_velocity.x)*target_velocity.x);
+    const float horizontal_speed=std::sqrt((targetVelocity.z)*targetVelocity.z+
+        (targetVelocity.x)*targetVelocity.x);
     float time=0.0f;
     if (horizontal_speed>0.00001f) {
-        const UMath::Vector3 forward={static_cast<float>(target_velocity.x/horizontal_speed),0.0f,
-            static_cast<float>(target_velocity.z/horizontal_speed)};
-        const UMath::Vector3 right={static_cast<float>(target_velocity.z/horizontal_speed),0.0f,
-            static_cast<float>(-(target_velocity.x)/horizontal_speed)};
-        const UMath::Vector3 separation={target_position.x-position.x,target_position.y-position.y,target_position.z-position.z};
+        const UMath::Vector3 forward={static_cast<float>(targetVelocity.x/horizontal_speed),0.0f,
+            static_cast<float>(targetVelocity.z/horizontal_speed)};
+        const UMath::Vector3 right={static_cast<float>(targetVelocity.z/horizontal_speed),0.0f,
+            static_cast<float>(-(targetVelocity.x)/horizontal_speed)};
+        const UMath::Vector3 separation={targetPos.x-position.x,targetPos.y-position.y,targetPos.z-position.z};
         const float along=((separation.z)*forward.z+
             (separation.y)*forward.y)+(separation.x)*forward.x;
         const float across=((separation.z)*right.z+
             (separation.y)*right.y)+(separation.x)*right.x;
-        const float quadratic=static_cast<float>(horizontal_speed*horizontal_speed-(speed)*speed);
+        const float quadratic=static_cast<float>(horizontal_speed*horizontal_speed-(mySpeed)*mySpeed);
         const float linear=static_cast<float>(along*horizontal_speed);
         const float square=across*across+along*along;
         if (std::fabs(quadratic)>0.00001f) {
@@ -165,15 +162,15 @@ void AISteer::Ram(UMath::Vector3& result,const UMath::Vector3& position,float sp
         }
     }
     const UMath::Vector3 future={
-        static_cast<float>((time)*target_velocity.x+target_position.x),
-        static_cast<float>((time)*target_velocity.y+target_position.y),
-        static_cast<float>((time)*target_velocity.z+target_position.z)};
+        static_cast<float>((time)*targetVelocity.x+targetPos.x),
+        static_cast<float>((time)*targetVelocity.y+targetPos.y),
+        static_cast<float>((time)*targetVelocity.z+targetPos.z)};
     const UMath::Vector3 direction={future.x-position.x,future.y-position.y,future.z-position.z};
     const float magnitude_squared=static_cast<float>(((direction.z)*direction.z+
         (direction.z)*direction.z)+(direction.y)*direction.y);
     const float magnitude=std::sqrt((magnitude_squared));
     if (magnitude>0.00001f) {
-        const float scale=speed/magnitude;
+        const float scale=mySpeed/magnitude;
         { const UMath::Vector3 value = {static_cast<float>(direction.x*scale),static_cast<float>(direction.y*scale),static_cast<float>(direction.z*scale)}; result = value; }
     } else result=UMath::Vector3::kZero;
 }
@@ -247,16 +244,16 @@ void LineSegSeperation(UMath::Vector3& result,const UMath::Vector3& h1,
 }
 
 #pragma inline_depth(0)
-void AISteer::Seperation(UMath::Vector3& result, IBody* self, IBody* other, float weight, float prediction)
+void AISteer::Seperation(UMath::Vector3& separation, IBody* my_body, IBody* target_body, float absolute, float prediction)
 {
     UMath::Vector3 head,tail,otherHead,otherTail;
     float radius,otherRadius;
-    SetupCapsule(self,head,tail,radius);
-    SetupCapsule(other,otherHead,otherTail,otherRadius);
-    Separation(result,head,tail,radius,otherHead,otherTail,otherRadius);
+    SetupCapsule(my_body,head,tail,radius);
+    SetupCapsule(target_body,otherHead,otherTail,otherRadius);
+    Separation(separation,head,tail,radius,otherHead,otherTail,otherRadius);
     UMath::Vector3 v,w;
-    other->GetLinearVelocity(w);
-    self->GetLinearVelocity(v);
+    target_body->GetLinearVelocity(w);
+    my_body->GetLinearVelocity(v);
     const UMath::Vector3 a={(head.x+tail.x)*0.5f,(head.y+tail.y)*0.5f,(head.z+tail.z)*0.5f};
     const UMath::Vector3 b={(otherHead.x+otherTail.x)*0.5f,(otherHead.y+otherTail.y)*0.5f,
                             (otherHead.z+otherTail.z)*0.5f};
@@ -269,26 +266,26 @@ void AISteer::Seperation(UMath::Vector3& result, IBody* self, IBody* other, floa
             const float dy=(a.y+v.y*time)-(b.y+w.y*time);
             const float dz=(a.z+v.z*time)-(b.z+w.z*time);
             const float divisor=time+(dz*dz+dy*dy+dx*dx)*0.5f;
-            weight+=prediction/(divisor*divisor);
+            absolute+=prediction/(divisor*divisor);
         }
     }
-    const float length=rsqrt(result.x*result.x+result.y*result.y+result.z*result.z);
+    const float length=rsqrt(separation.x*separation.x+separation.y*separation.y+separation.z*separation.z);
     if (length>0.00001f) {
         const float limit=44.44444656f/length;
-        const float factor=weight<limit ? weight : limit;
-        result.x*=factor;
-        result.y*=factor;
-        result.z*=factor;
+        const float factor=absolute<limit ? absolute : limit;
+        separation.x*=factor;
+        separation.y*=factor;
+        separation.z*=factor;
     }
 }
 #pragma inline_depth()
 
-void AISteer::VehicleSeperation(UMath::Vector3& result, IVehicle* vehicle,
-                               const AIAvoidable::Neighbors& neighbors, float weight, float prediction)
+void AISteer::VehicleSeperation(UMath::Vector3& separation, IVehicle* myvehicle,
+                               const AIAvoidable::Neighbors& avoidList, float absolute, float relative)
 {
-    IBody* self=vehicle->PcQueryInterface<IBody>();
+    IBody* self=myvehicle->PcQueryInterface<IBody>();
     if (!self) return;
-    for (AIAvoidable::Neighbors::const_iterator it=neighbors.begin(); it!=neighbors.end(); ++it) {
+    for (AIAvoidable::Neighbors::const_iterator it=avoidList.begin(); it!=avoidList.end(); ++it) {
         AIAvoidable* item=*it;
         if (!item->mUnk) continue;
         IBody* body;
@@ -299,9 +296,9 @@ void AISteer::VehicleSeperation(UMath::Vector3& result, IVehicle* vehicle,
         const bool& hasVehicle=item->mUnk->PcQueryInterface(&other);
         if (!hasVehicle) continue;
         UMath::Vector3 avoid=UMath::Vector3::kZero;
-        Seperation(avoid,self,body,weight,prediction);
-        result.x+=avoid.x;
-        result.y+=avoid.y;
-        result.z+=avoid.z;
+        Seperation(avoid,self,body,absolute,relative);
+        separation.x+=avoid.x;
+        separation.y+=avoid.y;
+        separation.z+=avoid.z;
     }
 }

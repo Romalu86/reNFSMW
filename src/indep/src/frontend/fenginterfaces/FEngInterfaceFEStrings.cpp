@@ -1,3 +1,5 @@
+#include "../../Identifiers/FrontEndFlags.hpp"
+#include "../../Identifiers/InterfaceLimits.hpp"
 #include <cstdarg>
 #include "../../../bware/inc/bware.hpp"
 #include "../../feng/FEObjectCallback.h"
@@ -6,9 +8,9 @@
 #include "FEngInterface.hpp"
 
 static char FEPrintf_Buffer[1024];
-void FEngSetLanguageHash(FEString*, unsigned int);
-static int DoFEngPrintf(FEString*, char*, int);
-static int DoFEngPrintf(FEString*, const char*, va_list);
+void FEngSetLanguageHash(FEString* text, unsigned int hash);
+static int DoFEngPrintf(FEString* text, char* format, int length);
+static int DoFEngPrintf(FEString* text, const char* format, va_list arguments);
 
 class FEngSetGroupLanguageHash : public FEObjectCallback
 {
@@ -23,72 +25,65 @@ public:
     bool Callback(FEObject* object) ;
 };
 
-// PC 005251E0 | PS2 FEngFindString__FPCci
-FEString* FEngFindString(const char* name, int hash)
+FEString* FEngFindString(const char* pkg_name, int name_hash)
 {
-    FEObject* object = FEngResolvePackageObject(name, static_cast<unsigned int>(hash));
-    if (!object || object->Type != FE_String) return 0;
-    return static_cast<FEString*>(object);
+    FEObject* feObject = FEngResolvePackageObject(pkg_name, static_cast<unsigned int>(name_hash));
+    if (!feObject || feObject->Type != FE_String) return 0;
+    return static_cast<FEString*>(feObject);
 }
 
-// PC 00515C00 | PS2 FEngSetLanguageHash__FP8FEStringUi
 void FEngSetLanguageHash(FEString* text, unsigned int hash)
 {
     if (text)
     {
         text->SetLabelHash(hash);
-        text->Flags = (text->Flags & ~2u) | 0x00400000u;
+        text->Flags = (text->Flags & ~2u) | FF_DIRTY_CODE;
     }
 }
 
-// PC 00515C50 | PS2 Callback__24FEngSetGroupLanguageHashP8FEObject
 bool FEngSetGroupLanguageHash::Callback(FEObject* object)
 {
     if (object->Type == FE_String) FEngSetLanguageHash(static_cast<FEString*>(object), Hash);
     return true;
 }
 
-// PC 00525220 | PS2 FEngSetLanguageHash__FPCcUiUi
-void FEngSetLanguageHash(const char* name, unsigned int objectHash, unsigned int languageHash)
+void FEngSetLanguageHash(const char* pkg_name, unsigned int obj_hash, unsigned int language)
 {
-    FEObject* object = FEngResolvePackageObject(name, objectHash);
-    if (object)
+    FEObject* feObject = FEngResolvePackageObject(pkg_name, obj_hash);
+    if (feObject)
     {
-        if (object->Type == FE_Group)
+        if (feObject->Type == FE_Group)
         {
             FEngSetGroupLanguageHash callback;
-            callback.Hash = languageHash;
-            cFEng::Get()->FindPackage(name)->ForAllChildren(static_cast<FEGroup*>(object), callback);
+            callback.Hash = language;
+            cFEng::Get()->FindPackage(pkg_name)->ForAllChildren(static_cast<FEGroup*>(feObject), callback);
         }
-        else if (object->Type == FE_String)
-            FEngSetLanguageHash(static_cast<FEString*>(object), languageHash);
+        else if (feObject->Type == FE_String)
+            FEngSetLanguageHash(static_cast<FEString*>(feObject), language);
     }
 }
 
-// PC 00515CC0 | PS2 FESetString__FP8FEStringPCs
 void FESetString(FEString* text, const short* string)
 {
     if (string && text)
     {
         text->SetString(const_cast<short*>(string));
-        text->Flags |= 0x00400002u;
+        text->Flags |= FE_DIRTY_CUSTOM_STRING;
     }
 }
 
-// PC 00515CF0 | PS2 DoFEngPrintf__FP8FEStringPci
 static int DoFEngPrintf(FEString* text, char* string, int length)
 {
     if (text) {
         unsigned int capacity = text->string.mulBufferLength;
-        if (capacity < 0x400u) string[static_cast<int>(capacity) - 1] = 0;
+        if (capacity < FE_STRING_COPY_LIMIT) string[static_cast<int>(capacity) - 1] = 0;
         text->SetString(string);
-        text->Flags |= 0x00400002u;
+        text->Flags |= FE_DIRTY_CUSTOM_STRING;
         return length;
     }
     return 0;
 }
 
-// PC 00515D20 | PS2 DoFEngPrintf__FP8FEStringPCcPc
 static int DoFEngPrintf(FEString* text, const char* format, va_list arguments)
 {
     if (text) {
@@ -98,49 +93,45 @@ static int DoFEngPrintf(FEString* text, const char* format, va_list arguments)
     return 0;
 }
 
-// PC 00515D70 | PS2 FEPrintf__FP8FEStringPCce
-int FEPrintf(FEString* text, const char* format, ...)
+int FEPrintf(FEString* text, const char* fmt, ...)
 {
     if (!text || !text->string.mpsString) return 0;
     va_list arguments;
-    va_start(arguments, format);
-    int count = DoFEngPrintf(text, format, arguments);
+    va_start(arguments, fmt);
+    int count = DoFEngPrintf(text, fmt, arguments);
     va_end(arguments);
     return count;
 }
 
-// PC 00515DB0 | PS2 Callback__17FEngGroupFEPrintfP8FEObject
 bool FEngGroupFEPrintf::Callback(FEObject* object)
 {
     if (object->Type == FE_String) DoFEngPrintf(static_cast<FEString*>(object), string, 0);
     return true;
 }
 
-// PC 005252D0 | PS2 FEPrintf__FPCciT0e
 int FEPrintf(const char* name, int objectHash, const char* format, ...)
 {
-    FEObject* object = 0;
+    FEObject* feObject = 0;
     if (name) {
         FEPackage* package = cFEng::Get()->FindPackage(name);
-        if (package) object = package->FindObjectByHash(static_cast<unsigned int>(objectHash));
+        if (package) feObject = package->FindObjectByHash(static_cast<unsigned int>(objectHash));
     }
-    if (!object) return -1;
+    if (!feObject) return -1;
     va_list arguments;
     va_start(arguments, format);
-    if (object->Type == FE_Group)
+    if (feObject->Type == FE_Group)
     {
         bVSPrintf(FEPrintf_Buffer, format, arguments);
         FEngGroupFEPrintf callback;
         callback.string = FEPrintf_Buffer;
-        cFEng::Get()->FindPackage(name)->ForAllChildren(static_cast<FEGroup*>(object), callback);
+        cFEng::Get()->FindPackage(name)->ForAllChildren(static_cast<FEGroup*>(feObject), callback);
     }
-    else if (object->Type == FE_String)
-        DoFEngPrintf(static_cast<FEString*>(object), format, arguments);
+    else if (feObject->Type == FE_String)
+        DoFEngPrintf(static_cast<FEString*>(feObject), format, arguments);
     va_end(arguments);
     return 0;
 }
 
-// PC 005253B0 | PS2 FEPrintf__FPCcP8FEObjectT0e
 int FEPrintf(const char* name, FEObject* object, const char* format, ...)
 {
     if (!object) return -1;
@@ -159,22 +150,20 @@ int FEPrintf(const char* name, FEObject* object, const char* format, ...)
     return 0;
 }
 
-// PC 00515E20 | PS2 FEngSNPrintf__FPciPCce
-int FEngSNPrintf(char* buffer, int bufferSize , const char* format, ...)
+int FEngSNPrintf(char* buffer, int buf_size , const char* fmt, ...)
 {
     va_list arguments;
-    va_start(arguments, format);
-    int count = bVSPrintf(buffer, format, arguments);
+    va_start(arguments, fmt);
+    int count = bVSPrintf(buffer, fmt, arguments);
     va_end(arguments);
     return count;
 }
 
-// PC 00515E40 | PS2 FEngSetFont__FP8FEStringUi
-void FEngSetFont(FEString* text, unsigned int hash)
+void FEngSetFont(FEString* text, unsigned int font_hash)
 {
-    if (text && text->Handle != hash)
+    if (text && text->Handle != font_hash)
     {
-        text->Handle = hash;
-        text->Flags |= 0x02400000u;
+        text->Handle = font_hash;
+        text->Flags |= FE_DIRTY_AND_CODE;
     }
 }

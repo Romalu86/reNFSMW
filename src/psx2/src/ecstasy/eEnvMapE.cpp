@@ -1,8 +1,8 @@
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
 #include "../../../indep/src/ecstasy/eEnvMap.hpp"
 
-eEnvMap TheOnlyEnvMap; //00982D60, Views+0 and Cameras+32.
+eEnvMap TheOnlyEnvMap;
 
-// PC 006BD610..006BD616; PS2 eGetEnvMap__Fv.
 eEnvMap* eGetEnvMap()
 {
     return &TheOnlyEnvMap;
@@ -17,14 +17,14 @@ eEnvMap* eGetEnvMap()
 #include <cstring>
 
 #pragma data_seg(push, ".data$W24")
-float environmentMapNearPlane=0.5f;    //008F9010
-float environmentMapFarPlane=100.0f;   //008F9014
-unsigned short environmentMapFieldOfView=0x4000; //00987DB8, CRT00888B20
+float environmentMapNearPlane=0.5f;
+float environmentMapFarPlane=100.0f;
+unsigned short environmentMapFieldOfView=ANGLE_TURN_QUARTER;
  #pragma data_seg(pop)
 #pragma data_seg(push, ".data$W25")
 unsigned int environmentFaceUpdatePeriods[3]={6,4,1};
-#pragma data_seg(pop) //008F901C
-int environmentFaceSchedule[3][6][6]={ //008F9028..008F91D7
+#pragma data_seg(pop)
+int environmentFaceSchedule[3][6][6]={
     {{1,0,0,0,0,0},{0,1,0,0,0,0},{0,0,1,0,0,0},
      {0,0,0,1,0,0},{0,0,0,0,1,0},{0,0,0,0,0,1}},
     {{1,1,0,0,1,0},{1,0,1,0,1,0},{1,0,0,1,1,0},
@@ -32,7 +32,7 @@ int environmentFaceSchedule[3][6][6]={ //008F9028..008F91D7
     {{1,1,1,1,1,1},{0,0,0,0,0,0},{0,0,0,0,0,0},
      {0,0,0,0,0,0},{0,0,0,0,0,0},{0,0,0,0,0,0}}
 };
- //00901760
+
 #pragma bss_seg(push)
 #pragma data_seg(push)
 #pragma bss_seg()
@@ -41,7 +41,6 @@ bVector3 environmentUpVector(0.0f, 0.0f, 1.0f, 0.0f);
 #pragma data_seg(pop)
 #pragma bss_seg(pop)
 
-// PC006DA350..006DA8DF. Original own eEnvMapE.cpp procedure00CC6A7C.
 #pragma inline_depth(0)
 void eEnvMap::UpdateCameras(bVector3* viewer_world_position,bVector3* envmap_world_position)
 {
@@ -98,44 +97,44 @@ void eEnvMap::UpdateCameras(bVector3* viewer_world_position,bVector3* envmap_wor
         switch (target->ID)
         {
         case 5:
-            eRotateY(&matrix,&matrix,0x8000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
             D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&mirrorMatrix));
-            eRotateY(&matrix,&matrix,0x4000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_QUARTER);
             break;
         case 6:
-            eRotateY(&matrix,&matrix,0x8000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
             D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&mirrorMatrix));
-            eRotateY(&matrix,&matrix,0xC000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_THREE_QUARTER);
             break;
         case 7:
-            eRotateY(&matrix,&matrix,0x8000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
             D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&mirrorMatrix));
-            eRotateY(&matrix,&matrix,0x8000);
-            eRotateX(&matrix,&matrix,0xC000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
+            eRotateX(&matrix,&matrix,ANGLE_TURN_THREE_QUARTER);
             break;
         case 8:
-            eRotateY(&matrix,&matrix,0x8000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
             D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&mirrorMatrix));
-            eRotateY(&matrix,&matrix,0x8000);
-            eRotateX(&matrix,&matrix,0x4000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
+            eRotateX(&matrix,&matrix,ANGLE_TURN_QUARTER);
             break;
         case 9:
-            eRotateY(&matrix,&matrix,0x8000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
             D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&mirrorMatrix));
-            eRotateY(&matrix,&matrix,0x8000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
             break;
         case 10:
-            eRotateY(&matrix,&matrix,0x8000);
+            eRotateY(&matrix,&matrix,ANGLE_TURN_HALF);
             D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&matrix),
                 reinterpret_cast<const D3DXMATRIX*>(&mirrorMatrix));

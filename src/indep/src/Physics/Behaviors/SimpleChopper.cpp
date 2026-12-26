@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../VehicleBehaviors.h"
 #include "../PhysicsObject.h"
 #include "../../interfaces/simables/IHelicopter.h"
@@ -14,33 +15,33 @@ struct EngineParams;
 class IRigidBody;
 class ICollisionBody;
 class IDamageable;
-// Original CPP-local class, complete native creation and simulation family.
+
 class SimpleChopper : protected VehicleBehavior, protected ISimpleChopper {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
     virtual float GetPower() const;
     virtual float GetRPM() const;
     virtual float GetMaxRPM() const;
     virtual float GetRedline() const;
     virtual float GetMinRPM() const;
-    virtual float GetMinGearRPM(int) const;
-    virtual void MatchSpeed(float);
+    virtual float GetMinGearRPM(int gear) const;
+    virtual void MatchSpeed(float speed);
     virtual float GetNOSCapacity() const;
     virtual bool IsNOSEngaged() const;
     virtual bool HasNOS() const;
-    void OnTaskSimulate(float) ;
+    void OnTaskSimulate(float dT) ;
     void Reset() ;
-    void OnBehaviorChange(const UCrc32&) ;
-    void SetDesiredVelocity(const UMath::Vector3&) ;
-    void GetDesiredVelocity(UMath::Vector3&) ;
-    void MaxDeceleration(bool) ;
-    void SetDesiredFacingVector(const UMath::Vector3&) ;
-    void GetDesiredFacingVector(UMath::Vector3&) ;
-    SimpleChopper(const BehaviorParams&,const EngineParams&);
+    void OnBehaviorChange(const UCrc32& mechanic) ;
+    void SetDesiredVelocity(const UMath::Vector3& vel) ;
+    void GetDesiredVelocity(UMath::Vector3& vel) ;
+    void MaxDeceleration(bool t) ;
+    void SetDesiredFacingVector(const UMath::Vector3& facingDir) ;
+    void GetDesiredFacingVector(UMath::Vector3& facingDir) ;
+    SimpleChopper(const BehaviorParams& bp,const EngineParams& ep);
     ~SimpleChopper() ;
 private:
-    void SetTorqueToMatchPitchAndRoll(UMath::Vector3&,UMath::Vector3&);
+    void SetTorqueToMatchPitchAndRoll(UMath::Vector3& localXZAccel,UMath::Vector3& angVelOut);
     UMath::Vector3 mLastBodyOffset,mLastAngVelocity,mLastAccelVector;
     UMath::Vector3 mDesiredVelocity,mPreviousVelocity,mDesiredFacingVector;
     BehaviorSpecsPtr<Attrib::Gen::chopperspecs> mChopperSpecs;
@@ -51,103 +52,86 @@ private:
     IDamageable* mIdamage;
 };
 
-
 void SimpleChopper::Reset()
 {
-    
-}
 
+}
 
 float SimpleChopper::GetPower() const
 {
     return 1.0f;
 }
 
-
 float SimpleChopper::GetRPM() const
 {
     return 1000.0f;
 }
-
 
 float SimpleChopper::GetMaxRPM() const
 {
     return 4500.0f;
 }
 
-
 float SimpleChopper::GetRedline() const
 {
     return 3500.0f;
 }
-
 
 float SimpleChopper::GetMinRPM() const
 {
     return 0.0f;
 }
 
-
 float SimpleChopper::GetMinGearRPM(int gear ) const
 {
     return 0.0f;
 }
 
-
 void SimpleChopper::MatchSpeed(float speed )
 {
-    
-}
 
+}
 
 float SimpleChopper::GetNOSCapacity() const
 {
     return 0.0f;
 }
 
-
 bool SimpleChopper::IsNOSEngaged() const
 {
     return false;
 }
-
 
 bool SimpleChopper::HasNOS() const
 {
     return false;
 }
 
-
 void SimpleChopper::SetDesiredVelocity(const UMath::Vector3& value)
 {
     mDesiredVelocity=value;
 }
-
 
 void SimpleChopper::GetDesiredVelocity(UMath::Vector3& value)
 {
     value=mDesiredVelocity;
 }
 
-
 void SimpleChopper::MaxDeceleration(bool value)
 {
     mMaxDecelFlag=value;
 }
 
-
-void SimpleChopper::SetDesiredFacingVector(const UMath::Vector3& value)
+void SimpleChopper::SetDesiredFacingVector(const UMath::Vector3& facingDir)
 {
-    mDesiredFacingVector=value;
+    mDesiredFacingVector=facingDir;
 }
 
-
-void SimpleChopper::GetDesiredFacingVector(UMath::Vector3& value)
+void SimpleChopper::GetDesiredFacingVector(UMath::Vector3& facingDir)
 {
-    value=mDesiredFacingVector;
+    facingDir=mDesiredFacingVector;
 }
 
-// Complete original authored destructor; compiler deleting wrapper adds no source body.
 SimpleChopper::~SimpleChopper()
 {}
 
@@ -164,12 +148,10 @@ void SimpleChopper::OnBehaviorChange(const UCrc32& mechanic)
     }
 }
 
-// Original globals0150DB74/80/8C; native initialized data008F8DCC/D0/D4.
 float Max_Chopper_Accel=80.0f;
 float Min_Chopper_Accel=30.0f;
 float Chopper_Ratio=2.0f;
 
-// Native006B41D0..006B4339. ep is not read in this PC constructor.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 SimpleChopper::SimpleChopper(const BehaviorParams& bp,const EngineParams& ep )
@@ -187,31 +169,28 @@ SimpleChopper::SimpleChopper(const BehaviorParams& bp,const EngineParams& ep )
     { const UMath::Vector3 value = {0.0f,0.0f,0.0f}; mDesiredVelocity = value; }
     { const UMath::Vector3 value = {0.0f,0.0f,0.0f}; mPreviousVelocity = value; }
     { const UMath::Vector3 value = {0.0f,0.0f,0.0f}; mDesiredFacingVector = value; }
-    // Native construction leaves mMaxDecelFlag untouched.
+
 }
 #pragma inline_depth()
 #pragma optimize("", on)
 
 void bBreak();
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// Native006B6E10..006B6EA6; the original trivial ep copy is dead in the PC.
 Behavior* SimpleChopper::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = EngineParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const EngineParams ep=*static_cast<const EngineParams*>(p->GetData());
+    const EngineParams ep=*static_cast<const EngineParams*>(simulationParams->GetData());
     return new SimpleChopper(params,ep);
 }
 
-// Native006A2030..006A2425, including both local/world transforms and the
-// zero-torque ResolveTorque call after returning the desired angular velocity.
 void SimpleChopper::SetTorqueToMatchPitchAndRoll(UMath::Vector3& localXZAccel,UMath::Vector3& angVelOut)
 {
     mIrigidBody->ConvertWorldToLocal(localXZAccel,false);
@@ -272,8 +251,6 @@ void SimpleChopper::SetTorqueToMatchPitchAndRoll(UMath::Vector3& localXZAccel,UM
     mIrigidBody->ResolveTorque(UMath::Vector3::kZero);
 }
 
-// Native006A2430..006A299F. Body offset, acceleration/gravity and angular
-// filtering retain the native call order and explicit float storage boundaries.
 void SimpleChopper::OnTaskSimulate(float dT)
 {
     mIrigidBody->ModifyXPos(-mLastBodyOffset.x);
@@ -375,9 +352,4 @@ void SimpleChopper::OnTaskSimulate(float dT)
     mPreviousVelocity=mIrigidBody->GetLinearVelocity();
 }
 
-// Original0150DBC8; native CRT008887B0 and storage00937870.
 Behavior::Prototype __SimpleChopper(UCrc32("SimpleChopper"),&SimpleChopper::Construct);
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(SimpleChopper)==0xD4,"PC SimpleChopper allocation geometry");
-#endif

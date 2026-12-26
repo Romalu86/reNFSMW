@@ -6,9 +6,9 @@ class DefragFixer
     int NumRanges;
     Range RangeTable[64];
 public:
-    // PC004FB5E0..004FB5EB; original emitted header procedure00D35464.
+
     void Init() { MemLow=0; MemHigh=0; NumRanges=0; }
-    void Add(void*,int,int);
-    void* Fix(void*);
+    void Add(void* pmem,int mem_size,int movement_offset);
+    void* Fix(void* pmem);
 };
 extern DefragFixer gDefragFixer;

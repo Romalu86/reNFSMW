@@ -1,7 +1,6 @@
 #include "QuickGame.h"
 #include "../SimTypes.h"
 
-// Original local derived class, with no additional fields.
 class CareerGame : public QuickGame
 {
 public:
@@ -18,5 +17,4 @@ Sim::IActivity* CareerGame::Construct(Sim::Param params)
     return new CareerGame(params);
 }
 
-// Original global registration01618874; native startup00889030.
 Sim::IActivity::Prototype _CareerGame(UCrc32("CareerGame"),&CareerGame::Construct);

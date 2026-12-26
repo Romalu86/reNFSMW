@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "../../../../tools/attribsys/runtime/attribsys.h"
 #include "../../../../libs/support/utility/UMath.h"
 
@@ -14,10 +15,9 @@ public:
         UMath::Vector4 ColourBloomTint;
         float ColourBloomIntensity, Desaturation, DetailMapIntensity, BlackBloomIntensity;
     };
-    // PC 0073D960.
-    static unsigned int ClassKey() { return 0x339F7D3Du; }
-    // Original generated getters: PC instance layout pointer+08.
-    // Original named _LayoutStruct is proved by raw PS2 declarations.
+
+    static unsigned int ClassKey() { return ATTR_CLASS_VISUAL_LOOK; }
+
     const UMath::Matrix4& BlackBloomCurve() const
     {
         return static_cast<const _LayoutStruct*>(mLayoutPtr)->BlackBloomCurve;
@@ -54,14 +54,12 @@ public:
 
 } }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::visuallook::visuallook(unsigned int nativeCollectionKey, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(FindCollection(ClassKey(), nativeCollectionKey), nativeMsgPort, nativeOwner)
 {
     if (!mLayoutPtr) mLayoutPtr = DefaultDataArea(224);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::visuallook::~visuallook()
 {
 

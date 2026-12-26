@@ -1,16 +1,10 @@
 #include "ICEPoint.hpp"
 
-// Each body is recovered from the distinct PC ICE implementation.
-// Similar misc/Point code is used only where instruction operands, constants
-// and original callee identities were independently matched.
-
-
 float ICE::Cubic1D::GetDerivative(float t) const
 {
     float reciprocal=1.0f/duration;
     return GetdVal(t*reciprocal)*reciprocal;
 }
-
 
 float ICE::Cubic1D::GetSecondDerivative(float t) const
 {
@@ -19,31 +13,25 @@ float ICE::Cubic1D::GetSecondDerivative(float t) const
     return (GetddVal(scaled)*reciprocal)*reciprocal;
 }
 
-
 float ICE::Cubic1D::GetVal(float t) const
 {
     return ((t*Coeff[0]+Coeff[1])*t+Coeff[2])*t+Coeff[3];
 }
-
 
 float ICE::Cubic1D::GetValDesired() const
 {
     return ValDesired;
 }
 
-
-
 float ICE::Cubic1D::GetdValDesired() const
 {
     return dValDesired;
 }
 
-
 float ICE::Cubic1D::GetddVal(float t) const
 {
     return (t*Coeff[0])*6.0f+(Coeff[1]+Coeff[1]);
 }
-
 
 void ICE::Point::BuildMatrix(ICE::Matrix4* pMatrix)
 {
@@ -58,7 +46,6 @@ void ICE::Point::BuildMatrix(ICE::Matrix4* pMatrix)
     pMatrix->v3.x=mPos.x.Val; pMatrix->v3.y=mPos.y.Val; pMatrix->v3.z=mPos.z.Val;
 }
 
-
 void ICE::Point::PointSpline(ICE::Point* p,float time)
 {
     SplineSeek(&p->mPos,time); SplineSeek(&p->mRot,time);
@@ -66,13 +53,11 @@ void ICE::Point::PointSpline(ICE::Point* p,float time)
     if(p->HasArrived())p->CallBack();
 }
 
-
 void ICE::Point::PointSpringDamper(ICE::Point* p,float time)
 {
     SpringDamper(&p->mPos,time); SpringDamper(&p->mRot,time);
     SpringDamper(&p->mScale,time); SpringDamper(&p->mYScale,time);
 }
-
 
 void ICE::Point::PointVelocity(ICE::Point* p,float time)
 {
@@ -83,7 +68,6 @@ void ICE::Point::PointVelocity(ICE::Point* p,float time)
     p->mRot.y.Val+=time*p->mRot.y.dVal;
     p->mRot.z.Val+=time*p->mRot.z.dVal;
 }
-
 
 void ICE::Point::PointVelocityWrap(ICE::Point* p,float seconds)
 {
@@ -100,18 +84,15 @@ void ICE::Point::PointVelocityWrap(ICE::Point* p,float seconds)
     while(p->mRot.z.Val<-1.0f)p->mRot.z.Val+=1.0f;
 }
 
-
 void ICE::Point::SetBiasZ(float ratio)
 {
     mZBias=ratio;
 }
 
-
 void ICE::Point::SetDuration(float seconds)
 {
     mPos.x.duration=seconds; mPos.y.duration=seconds; mPos.z.duration=seconds; mRot.x.duration=seconds; mRot.y.duration=seconds; mRot.z.duration=seconds; mScale.duration=seconds; mYScale.duration=seconds;
 }
-
 
 void ICE::Point::SetPos(const ICE::Vector3* p)
 {
@@ -120,14 +101,12 @@ void ICE::Point::SetPos(const ICE::Vector3* p)
     SetPosZ(p->z);
 }
 
-
 void ICE::Point::SetPos(float x,float y,float z)
 {
     SetPosX(x);
     SetPosY(y,true);
     SetPosZ(z);
 }
-
 
 void ICE::Point::SetPosDesired(const ICE::Vector3* p)
 {
@@ -136,7 +115,6 @@ void ICE::Point::SetPosDesired(const ICE::Vector3* p)
     SetPosDesiredZ(p->z);
 }
 
-
 void ICE::Point::SetPosDesired(float x,float y,float z)
 {
     SetPosDesiredX(x);
@@ -144,12 +122,10 @@ void ICE::Point::SetPosDesired(float x,float y,float z)
     SetPosDesiredZ(z);
 }
 
-
 void ICE::Point::SetPosDesiredX(float value)
 {
     mPos.x.SetValDesired(value);
 }
-
 
 void ICE::Point::SetPosDesiredY(float value,bool ratio)
 {
@@ -157,18 +133,15 @@ void ICE::Point::SetPosDesiredY(float value,bool ratio)
     mPos.y.SetValDesired(value);
 }
 
-
 void ICE::Point::SetPosDesiredZ(float value)
 {
     mPos.z.SetValDesired(value);
 }
 
-
 void ICE::Point::SetPosX(float value)
 {
     mPos.x.SetVal(value);
 }
-
 
 void ICE::Point::SetPosY(float value,bool ratio)
 {
@@ -176,12 +149,10 @@ void ICE::Point::SetPosY(float value,bool ratio)
     mPos.y.SetVal(value);
 }
 
-
 void ICE::Point::SetPosZ(float value)
 {
     mPos.z.SetVal(value);
 }
-
 
 void ICE::Point::SetRot(const ICE::Vector3* p)
 {
@@ -190,14 +161,12 @@ void ICE::Point::SetRot(const ICE::Vector3* p)
     SetRotZ(p->z);
 }
 
-
 void ICE::Point::SetRot(float x,float y,float z)
 {
     SetRotX(x);
     SetRotY(y);
     SetRotZ(z);
 }
-
 
 void ICE::Point::SetRotDesired(const ICE::Vector3* p)
 {
@@ -206,7 +175,6 @@ void ICE::Point::SetRotDesired(const ICE::Vector3* p)
     SetRotDesiredZ(p->z);
 }
 
-
 void ICE::Point::SetRotDesired(float x,float y,float z)
 {
     SetRotDesiredX(x);
@@ -214,66 +182,55 @@ void ICE::Point::SetRotDesired(float x,float y,float z)
     SetRotDesiredZ(z);
 }
 
-
 void ICE::Point::SetRotDesiredX(float value)
 {
     mRot.x.SetValDesired(value);
 }
-
 
 void ICE::Point::SetRotDesiredY(float value)
 {
     mRot.y.SetValDesired(value);
 }
 
-
 void ICE::Point::SetRotDesiredZ(float value)
 {
     mRot.z.SetValDesired(value);
 }
-
 
 void ICE::Point::SetRotX(float value)
 {
     mRot.x.SetVal(value);
 }
 
-
 void ICE::Point::SetRotY(float value)
 {
     mRot.y.SetVal(value);
 }
-
 
 void ICE::Point::SetRotZ(float value)
 {
     mRot.z.SetVal(value);
 }
 
-
 void ICE::Point::SetScale(float s)
 {
     mScale.SetVal(s);
 }
-
 
 void ICE::Point::SetScaleDesired(float s)
 {
     mScale.SetValDesired(s);
 }
 
-
 void ICE::Point::SetYScale(float s)
 {
     mYScale.SetVal(s);
 }
 
-
 void ICE::Point::SetYScaleDesired(float s)
 {
     mYScale.SetValDesired(s);
 }
-
 
 void ICE::Point::SetdPos(const ICE::Vector3* p)
 {
@@ -282,14 +239,12 @@ void ICE::Point::SetdPos(const ICE::Vector3* p)
     SetdPosZ(p->z);
 }
 
-
 void ICE::Point::SetdPos(float x,float y,float z)
 {
     SetdPosX(x);
     SetdPosY(y);
     SetdPosZ(z);
 }
-
 
 void ICE::Point::SetdPosDesired(const ICE::Vector3* p)
 {
@@ -298,7 +253,6 @@ void ICE::Point::SetdPosDesired(const ICE::Vector3* p)
     SetdPosDesiredZ(p->z);
 }
 
-
 void ICE::Point::SetdPosDesired(float x,float y,float z)
 {
     SetdPosDesiredX(x);
@@ -306,42 +260,35 @@ void ICE::Point::SetdPosDesired(float x,float y,float z)
     SetdPosDesiredZ(z);
 }
 
-
 void ICE::Point::SetdPosDesiredX(float value)
 {
     mPos.x.SetdValDesired(value);
 }
-
 
 void ICE::Point::SetdPosDesiredY(float value)
 {
     mPos.y.SetdValDesired(value);
 }
 
-
 void ICE::Point::SetdPosDesiredZ(float value)
 {
     mPos.z.SetdValDesired(value);
 }
-
 
 void ICE::Point::SetdPosX(float value)
 {
     mPos.x.SetdVal(value);
 }
 
-
 void ICE::Point::SetdPosY(float value)
 {
     mPos.y.SetdVal(value);
 }
 
-
 void ICE::Point::SetdPosZ(float value)
 {
     mPos.z.SetdVal(value);
 }
-
 
 void ICE::Point::SetdRot(const ICE::Vector3* p)
 {
@@ -350,14 +297,12 @@ void ICE::Point::SetdRot(const ICE::Vector3* p)
     SetdRotZ(p->z);
 }
 
-
 void ICE::Point::SetdRot(float x,float y,float z)
 {
     SetdRotX(x);
     SetdRotY(y);
     SetdRotZ(z);
 }
-
 
 void ICE::Point::SetdRotDesired(const ICE::Vector3* p)
 {
@@ -366,7 +311,6 @@ void ICE::Point::SetdRotDesired(const ICE::Vector3* p)
     SetdRotDesiredZ(p->z);
 }
 
-
 void ICE::Point::SetdRotDesired(float x,float y,float z)
 {
     SetdRotDesiredX(x);
@@ -374,84 +318,72 @@ void ICE::Point::SetdRotDesired(float x,float y,float z)
     SetdRotDesiredZ(z);
 }
 
-
 void ICE::Point::SetdRotDesiredX(float value)
 {
     mRot.x.SetdValDesired(value);
 }
-
 
 void ICE::Point::SetdRotDesiredY(float value)
 {
     mRot.y.SetdValDesired(value);
 }
 
-
 void ICE::Point::SetdRotDesiredZ(float value)
 {
     mRot.z.SetdValDesired(value);
 }
-
 
 void ICE::Point::SetdRotX(float value)
 {
     mRot.x.SetdVal(value);
 }
 
-
 void ICE::Point::SetdRotY(float value)
 {
     mRot.y.SetdVal(value);
 }
-
 
 void ICE::Point::SetdRotZ(float value)
 {
     mRot.z.SetdVal(value);
 }
 
-
 void ICE::Point::SetdScale(float s)
 {
     mScale.SetdVal(s);
 }
-
 
 void ICE::Point::SetdScaleDesired(float s)
 {
     mScale.SetdValDesired(s);
 }
 
-
 void ICE::Point::SetdYScale(float s)
 {
     mYScale.SetdVal(s);
 }
-
 
 void ICE::Point::SetdYScaleDesired(float s)
 {
     mYScale.SetdValDesired(s);
 }
 
-
 void ICE::Point::Snap()
 {
     mPos.x.Snap(); mPos.y.Snap(); mPos.z.Snap(); mRot.x.Snap(); mRot.y.Snap(); mRot.z.Snap(); mScale.Snap(); mYScale.Snap();
 }
 
-
-void ICE::Point::SplineSeek(ICE::Cubic1D* p,float seconds,float dClamp,float ddClamp)
+void ICE::Point::SplineSeek(ICE::Cubic1D* p,float seconds,float fDClamp,float fDDClamp)
 {
     switch(p->state)
     {
     case 2:
         p->time=0.0f;
         if(p->flags==0)p->state=1;
-        if(dClamp>0.0f)p->ClampDerivative(dClamp);
+        if(fDClamp>0.0f)p->ClampDerivative(fDClamp);
         p->MakeCoeffs();
-        if(ddClamp>0.0f)p->ClampSecondDerivative(ddClamp);
-        
+        if(fDDClamp>0.0f)p->ClampSecondDerivative(fDDClamp);
+
     case 1:
         p->time+=seconds/p->duration;
         if(p->time>1.0f){p->time=1.0f;p->Snap();}
@@ -460,36 +392,30 @@ void ICE::Point::SplineSeek(ICE::Cubic1D* p,float seconds,float dClamp,float ddC
     }
 }
 
-
 void ICE::Point::SplineSeek(ICE::Cubic2D* p,float time)
 {
     SplineSeek(&p->x,time,0.0f,0.0f); SplineSeek(&p->y,time,0.0f,0.0f);
 }
-
 
 void ICE::Point::SplineSeek(ICE::Cubic3D* p,float time)
 {
     SplineSeek(&p->x,time,0.0f,0.0f); SplineSeek(&p->y,time,0.0f,0.0f); SplineSeek(&p->z,time,0.0f,0.0f);
 }
 
-
 void ICE::Point::SpringDamper(ICE::Cubic2D* p,float time)
 {
     SpringDamper(&p->x,time); SpringDamper(&p->y,time);
 }
-
 
 void ICE::Point::SpringDamper(ICE::Cubic3D* p,float time)
 {
     SpringDamper(&p->x,time); SpringDamper(&p->y,time); SpringDamper(&p->z,time);
 }
 
-
 void ICE::Point::Update(float time)
 {
     if(mUpdateFunc)mUpdateFunc(this,time);
 }
-
 
 void ICE::Cubic1D::MakeCoeffs()
 {
@@ -498,13 +424,11 @@ void ICE::Cubic1D::MakeCoeffs()
     Coeff[2]=dVal; Coeff[3]=Val;
 }
 
-
 void ICE::Cubic2D::GetVal(ICE::Vector2* pV) const
 {
     pV->x=x.Val;
     pV->y=y.Val;
 }
-
 
 void ICE::Cubic2D::GetVal(ICE::Vector2* pV,float t) const
 {
@@ -512,13 +436,11 @@ void ICE::Cubic2D::GetVal(ICE::Vector2* pV,float t) const
     pV->y=y.GetVal(t);
 }
 
-
 void ICE::Cubic2D::GetValDesired(ICE::Vector2* pV) const
 {
     pV->x=x.ValDesired;
     pV->y=y.ValDesired;
 }
-
 
 void ICE::Cubic2D::GetdVal(ICE::Vector2* pV) const
 {
@@ -526,13 +448,11 @@ void ICE::Cubic2D::GetdVal(ICE::Vector2* pV) const
     pV->y=y.dVal;
 }
 
-
 void ICE::Cubic2D::GetdVal(ICE::Vector2* pV,float t) const
 {
     pV->x=x.GetdVal(t);
     pV->y=y.GetdVal(t);
 }
-
 
 void ICE::Cubic2D::GetdValDesired(ICE::Vector2* pV) const
 {
@@ -540,13 +460,11 @@ void ICE::Cubic2D::GetdValDesired(ICE::Vector2* pV) const
     pV->y=y.dValDesired;
 }
 
-
 void ICE::Cubic2D::GetddVal(ICE::Vector2* pV) const
 {
     pV->x=x.GetddVal();
     pV->y=y.GetddVal();
 }
-
 
 void ICE::Cubic2D::GetddVal(ICE::Vector2* pV,float t) const
 {
@@ -554,42 +472,35 @@ void ICE::Cubic2D::GetddVal(ICE::Vector2* pV,float t) const
     pV->y=y.GetddVal(t);
 }
 
-
 void ICE::Cubic2D::SetDuration(const ICE::Vector2* pV)
 {
     SetDuration(pV->x,pV->y);
 }
 
-
-void ICE::Cubic2D::SetVal(const ICE::Vector2* v)
+void ICE::Cubic2D::SetVal(const ICE::Vector2* pV)
 {
-    SetVal(v->x,v->y);
+    SetVal(pV->x,pV->y);
 }
-
 
 void ICE::Cubic2D::SetValDesired(const ICE::Vector2* pV)
 {
     SetValDesired(pV->x,pV->y);
 }
 
-
 void ICE::Cubic2D::SetdVal(const ICE::Vector2* pV)
 {
     SetdVal(pV->x,pV->y);
 }
-
 
 void ICE::Cubic2D::SetdValDesired(const ICE::Vector2* pV)
 {
     SetdValDesired(pV->x,pV->y);
 }
 
-
 void ICE::Cubic2D::Update(float fSeconds,float fDClamp,float fDDClamp)
 {
     x.Update(fSeconds,fDClamp,fDDClamp); y.Update(fSeconds,fDClamp,fDDClamp);
 }
-
 
 void ICE::Cubic3D::GetVal(ICE::Vector3* pV) const
 {
@@ -598,14 +509,12 @@ void ICE::Cubic3D::GetVal(ICE::Vector3* pV) const
     pV->z=z.Val;
 }
 
-
-void ICE::Cubic3D::GetVal(ICE::Vector3* v,float t) const
+void ICE::Cubic3D::GetVal(ICE::Vector3* pV,float t) const
 {
-    v->x=x.GetVal(t);
-    v->y=y.GetVal(t);
-    v->z=z.GetVal(t);
+    pV->x=x.GetVal(t);
+    pV->y=y.GetVal(t);
+    pV->z=z.GetVal(t);
 }
-
 
 void ICE::Cubic3D::GetValDesired(ICE::Vector3* pV) const
 {
@@ -614,14 +523,12 @@ void ICE::Cubic3D::GetValDesired(ICE::Vector3* pV) const
     pV->z=z.ValDesired;
 }
 
-
 void ICE::Cubic3D::GetdVal(ICE::Vector3* pV) const
 {
     pV->x=x.dVal;
     pV->y=y.dVal;
     pV->z=z.dVal;
 }
-
 
 void ICE::Cubic3D::GetdVal(ICE::Vector3* pV,float t) const
 {
@@ -630,14 +537,12 @@ void ICE::Cubic3D::GetdVal(ICE::Vector3* pV,float t) const
     pV->z=z.GetdVal(t);
 }
 
-
 void ICE::Cubic3D::GetdValDesired(ICE::Vector3* pV) const
 {
     pV->x=x.dValDesired;
     pV->y=y.dValDesired;
     pV->z=z.dValDesired;
 }
-
 
 void ICE::Cubic3D::GetddVal(ICE::Vector3* pV) const
 {
@@ -646,7 +551,6 @@ void ICE::Cubic3D::GetddVal(ICE::Vector3* pV) const
     pV->z=z.GetddVal();
 }
 
-
 void ICE::Cubic3D::GetddVal(ICE::Vector3* pV,float t) const
 {
     pV->x=x.GetddVal(t);
@@ -654,22 +558,15 @@ void ICE::Cubic3D::GetddVal(ICE::Vector3* pV,float t) const
     pV->z=z.GetddVal(t);
 }
 
-
 void ICE::Cubic3D::SetDuration(const ICE::Vector3* pV)
 {
     SetDuration(pV->x,pV->y,pV->z);
 }
 
-
-
-
-
-
 void ICE::Cubic3D::Update(float fSeconds,float fDClamp,float fDDClamp)
 {
     x.Update(fSeconds,fDClamp,fDDClamp); y.Update(fSeconds,fDClamp,fDDClamp); z.Update(fSeconds,fDClamp,fDDClamp);
 }
-
 
 void ICE::Cubic1D::ClampDerivative(float fMag)
 {
@@ -677,7 +574,6 @@ void ICE::Cubic1D::ClampDerivative(float fMag)
     float absolute=(derivative<0.0f?-derivative:derivative);
     if(absolute>fMag)dValDesired=((absolute/derivative)*fMag)*duration;
 }
-
 
 void ICE::Cubic1D::ClampSecondDerivative(float fMag)
 {
@@ -697,7 +593,6 @@ void ICE::Cubic1D::ClampSecondDerivative(float fMag)
     }
 }
 
-
 #pragma optimize("s", on)
 void ICE::Cubic1D::Update(float fSeconds,float fDClamp,float fDDClamp)
 {
@@ -709,7 +604,7 @@ void ICE::Cubic1D::Update(float fSeconds,float fDClamp,float fDDClamp)
         if(fDClamp>0.0f)ClampDerivative(fDClamp);
         MakeCoeffs();
         if(fDDClamp>0.0f)ClampSecondDerivative(fDDClamp);
-        
+
     case 1:
         if(duration>0.000001f)time+=fSeconds/duration;
         else time=1.0f;
@@ -720,15 +615,14 @@ void ICE::Cubic1D::Update(float fSeconds,float fDClamp,float fDDClamp)
 }
 #pragma optimize("", on)
 
-
-void ICE::Point::SpringDamper(ICE::Cubic1D* p,float)
+void ICE::Point::SpringDamper(ICE::Cubic1D* p,float timeValue)
 {
     switch(p->state)
     {
     case 0: return;
     case 2:
         p->time=0.0f; p->dVal=0.0f; p->state=1;
-        
+
     case 1:
         p->dVal=((p->ValDesired-p->Val)*p->duration-p->dVal*0.5f)+p->dVal;
         p->Val+=p->dVal;
@@ -738,7 +632,6 @@ void ICE::Point::SpringDamper(ICE::Cubic1D* p,float)
     }
 }
 
-// PC 00477CD0; callback parameters are deliberately not initialized.
 ICE::Point::Point()
     :mPos(1,1.0f),mRot(1,1.0f),mScale(1,1.0f),mYScale(1,1.0f),
      mZBias(1.0f),mCallBackFunc(0),mUpdateFunc(0)
@@ -751,7 +644,6 @@ ICE::Point::Point()
     SetRotDesired(0.0f,0.0f,0.0f); SetScaleDesired(1.0f); SetYScaleDesired(1.0f);
     SetDuration(1.0f);
 }
-
 
 ICE::Point::~Point()
 {

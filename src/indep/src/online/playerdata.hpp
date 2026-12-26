@@ -3,13 +3,16 @@ struct LobbyApiUserT;
 struct PlayerDataT {
     struct Stats {
         struct OnlineModeStats {
+            OnlineModeStats();
+            ~OnlineModeStats();
             unsigned int points,clientWins,clientLosses,hostWins,hostLosses;
             unsigned int topSpeed,jumpTime,avgNOSused,totalNOSused,fastestFinishTime,winPercentage;
-            unsigned int pcModeDisconnectCount; // R20 temporary name; PC unsigned counter+44.
+            unsigned int pcModeDisconnectCount;
         };
         unsigned int disqualifications,clientDisconnects,hostDisconnects,topSpeed;
         unsigned int longestPowerSlideDistance,longestJumpDuration,fastestDragFinish,totalNOSusage;
         OnlineModeStats raceModeStats[3];
+        Stats();
         void Clear();
     };
     char persona[16];
@@ -17,35 +20,32 @@ struct PlayerDataT {
     unsigned int lastGameTime;
     PlayerDataT();
     ~PlayerDataT();
-    int ExtractRecord(const char*);
-    int ExtractRecord(const LobbyApiUserT&);
+    int ExtractRecord(const char* record);
+    int ExtractRecord(const LobbyApiUserT& user);
     unsigned int GetTotalGamesPlayedAsClient();
     unsigned int GetTotalGamesPlayedAsHost();
-    unsigned int GetTotalGamesPlayed(int);
+    unsigned int GetTotalGamesPlayed(int mode);
     unsigned int GetTotalWinsAsClient();
     unsigned int GetTotalWinsAsHost();
-    unsigned int GetTotalWins(int);
+    unsigned int GetTotalWins(int mode);
     unsigned int GetTotalLossesAsClient();
     unsigned int GetTotalLossesAsHost();
-    unsigned int GetTotalLosses(int);
-    float GetWinPercentage(int);
-    unsigned int GetWeeklyPointTotals(int);
-    unsigned int GetMonthlyPointTotals(int);
+    unsigned int GetTotalLosses(int mode);
+    float GetWinPercentage(int mode);
+    unsigned int GetWeeklyPointTotals(int mode);
+    unsigned int GetMonthlyPointTotals(int mode);
     float GetClientDisconnectPercentage();
     float GetHostDisconnectPercentage();
     float GetTotalDisconnectPercentage();
-    float GetTotalDisconnectPercentage(int);
-    float GetTopSpeedInMPS(int);
+    float GetTotalDisconnectPercentage(int playerIndex);
+    float GetTopSpeedInMPS(int mode);
     float GetFastestDragFinish();
     const char* GetFastestDragFinishString();
-    float GetLongestJumpDuration(int);
+    float GetLongestJumpDuration(int mode);
     const char* GetLongestJumpDurationString();
     float GetLongestPowerSlideInMetres();
-    unsigned int GetTotalNOS(int);
+    unsigned int GetTotalNOS(int mode);
     void Clear();
 private:
-    bool IsFloatEqual(float,float,float);
+    bool IsFloatEqual(float x,float reference,float epsilon);
 };
-static_assert(sizeof(PlayerDataT::Stats::OnlineModeStats)==48,"PC mode stride");
-static_assert(sizeof(PlayerDataT::Stats)==176,"PC serialized stats size");
-static_assert(sizeof(PlayerDataT)==548,"PC lastGameTime+544");

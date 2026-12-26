@@ -1,3 +1,4 @@
+#include "../../../Identifiers/Sound.hpp"
 #include "../../../generated/attribsys/classes/pvehicle.h"
 #include "../../../Sim/Simulation.h"
 #include "../../EAXCarState.hpp"
@@ -5,27 +6,22 @@
 #include "../../../EAXSound/SndCamera.hpp"
 #include "STATEMGR_PlayerCar.hpp"
 
-// PC TypeInfo 0x8efa14; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DRearPos::s_TypeInfo = {static_cast<int>(0x20080u), const_cast<char*>("SFXCTL_3DRearPos"), &SFXCTL_3DCarPos::s_TypeInfo, &SFXCTL_3DRearPos::CreateObject};
-
+SndBase::TypeInfo SFXCTL_3DRearPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_REAR_POS), const_cast<char*>("SFXCTL_3DRearPos"), &SFXCTL_3DCarPos::s_TypeInfo, &SFXCTL_3DRearPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DRearPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DRearPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
 
-
 CSTATEMGR_PlayerCar::CSTATEMGR_PlayerCar()
 {
 
 }
-
 
 CSTATEMGR_PlayerCar::~CSTATEMGR_PlayerCar()
 {
@@ -34,17 +30,15 @@ CSTATEMGR_PlayerCar::~CSTATEMGR_PlayerCar()
 
 bool CSTATEMGR_PlayerCar::IsTruck=false;
 
-
 void CSTATEMGR_PlayerCar::UpdateParams(float t)
 {
     CSTATEMGR_Base::UpdateParams(t);
 }
 
-
 #pragma optimize("y", off)
 void CSTATEMGR_PlayerCar::EnterWorld(eSndGameMode esgm)
 {
-    int SFXIDs=0x53BFC;
+    int SFXIDs=VEHICLE_SOUND_SET_PLAYER_CAR;
     bool bIsTruck=false;
     const EAX_CarState::List& carlist=EAX_CarState::GetList();
     for (EAX_CarState* const* iter=carlist.begin();iter!=carlist.end();++iter) {
@@ -54,17 +48,16 @@ void CSTATEMGR_PlayerCar::EnterWorld(eSndGameMode esgm)
         Attrib::Gen::pvehicle veh(state->GetAttributes()->GetCollection(),0,0);
         if (veh.TruckSndFX()) bIsTruck=true;
     }
-    if (bIsTruck) { SFXIDs=0xD3BFC; IsTruck=true; }
+    if (bIsTruck) { SFXIDs=VEHICLE_SOUND_SET_PLAYER_TRUCK; IsTruck=true; }
     else IsTruck=false;
     for (int n=0;n<(static_cast<int>(Sim::GetUserMode())==1?2:1);++n) {
         CSTATE_Base* NewPlayerCar=CreateState(0,SFXIDs);
         NewPlayerCar->Setup(SFXIDs);
-        NewPlayerCar->ForceCreateSFXCtrls(0x100);
+        NewPlayerCar->ForceCreateSFXCtrls(VEHICLE_SOUND_CONTROLLER_MASK_PLAYER_CAR);
     }
     CSTATEMGR_Base::EnterWorld(esgm);
 }
 #pragma optimize("", on)
-
 
 SndBase* SFXCTL_3DRearPos::CreateObject(unsigned int allocator)
 {
@@ -72,7 +65,6 @@ SndBase* SFXCTL_3DRearPos::CreateObject(unsigned int allocator)
         return new (GetStaticTypeInfo()->typeName, false) SFXCTL_3DRearPos;
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DRearPos;
 }
-
 
 void SFXCTL_3DRearPos::InitSFX()
 {
@@ -84,7 +76,6 @@ void SFXCTL_3DRearPos::InitSFX()
     AssignDirectionVector(GetPhysCar()->GetForwardVector());
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SFXCTL_3DRearPos::UpdateParams(float t)
 {
     vRearPos.x = GetPhysCar()->GetPosition()->x;

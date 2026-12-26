@@ -7,12 +7,12 @@ struct Attribute { AttributeId mId; unsigned short mSize; void* mData; };
 class AttributeBlock {
 public:
     int GetNumAttributes() const;
-    bool GetAttribute(AttributeId,float&) const;
-    bool GetAttribute(AttributeId,unsigned short&) const;
-    bool GetAttribute(AttributeId,short&) const;
-    bool GetAttribute(AttributeId,int&) const;
-    bool GetAttribute(AttributeId,unsigned int&) const;
-    bool GetAttribute(AttributeId,char&) const;
+    bool GetAttribute(AttributeId attributeId,float& attributeValue) const;
+    bool GetAttribute(AttributeId attributeId,unsigned short& attributeValue) const;
+    bool GetAttribute(AttributeId attributeId,short& attributeValue) const;
+    bool GetAttribute(AttributeId attributeId,int& attributeValue) const;
+    bool GetAttribute(AttributeId attributeId,unsigned int& attributeValue) const;
+    bool GetAttribute(AttributeId attributeId,char& attributeValue) const;
     bool GetAttribute(AttributeId id,unsigned char& result) const
     {
         void* r;
@@ -22,12 +22,12 @@ public:
         }
         return false;
     }
-    bool GetAttribute(AttributeId,char*&) const;
-    bool GetAttribute(AttributeId,UMath::Vector3&) const;
-    bool GetAttribute(AttributeId,UMath::Vector4&) const;
-    bool GetAttribute(AttributeId,float*) const;
-    bool GetAttribute(AttributeId,UMath::Vector3*) const;
-    bool GetAttribute(AttributeId,UMath::Vector4*) const;
+    bool GetAttribute(AttributeId attributeId,char*& attributeValue) const;
+    bool GetAttribute(AttributeId id,UMath::Vector3& result) const;
+    bool GetAttribute(AttributeId id,UMath::Vector4& result) const;
+    bool GetAttribute(AttributeId id,float* result) const;
+    bool GetAttribute(AttributeId id,UMath::Vector3* result) const;
+    bool GetAttribute(AttributeId id,UMath::Vector4* result) const;
     bool GetAttribute(AttributeId aid,void*& result) const
     {
         const Attribute* attrib=FindAttribute(aid);
@@ -37,8 +37,8 @@ public:
         }
         return false;
     }
-    int GetAttributeByteSize(AttributeId) const;
-    const Attribute* FindAttribute(AttributeId) const;
+    int GetAttributeByteSize(AttributeId attributeId) const;
+    const Attribute* FindAttribute(AttributeId aid) const;
 private:
     int mNumAttributes;
     Attribute mAttributes[1];

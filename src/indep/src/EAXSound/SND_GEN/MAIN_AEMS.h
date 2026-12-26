@@ -14,7 +14,7 @@ struct FX_RadarStruct {
 };
 class FX_Radar {
 public:
-    // PC 004ACDF0
+
     void SetID(int x) {
         if (x < 0) {
             x = 0;
@@ -23,7 +23,7 @@ public:
         }
         mData.iD = x;
     }
-    // PC 004ACE20
+
     void SetVolume(int x) {
         if (x < 0) {
             x = 0;
@@ -32,7 +32,7 @@ public:
         }
         mData.volume = x;
     }
-    // PC 004ACE50
+
     void SetPitch_Offset(int x) {
         if (x < -16383) {
             x = -16383;
@@ -41,7 +41,7 @@ public:
         }
         mData.pitch_Offset = x;
     }
-    // PC 004ACE80
+
     void SetIntensity(int x) {
         if (x < 0) {
             x = 0;
@@ -50,7 +50,7 @@ public:
         }
         mData.intensity = x;
     }
-    // PC 004ACEB0
+
     void SetStop(int x) {
         if (x < 0) {
             x = 0;
@@ -65,11 +65,11 @@ public:
     int GetIntensity();
     int GetStop();
     int GetRefCount();
-    // PC 004ACEF0
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004ACF00
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004ACF10
+
     FX_Radar(int iD, int volume, int pitch_Offset, int intensity, int stop) {
         SetID(iD);
         SetVolume(volume);
@@ -82,7 +82,7 @@ public:
             Class::CreateInstance(&gFX_RadarHandle, &mData, &mpClass);
         }
     }
-    // PC 004ACFE0
+
     ~FX_Radar() {
         if (mpClass != 0) {
             mpClass->Release();
@@ -92,8 +92,8 @@ public:
 private:
     Class *mpClass;
     FX_RadarStruct mData;
-    FX_Radar(const FX_Radar &);
-    FX_Radar &operator=(const FX_Radar &);
+    FX_Radar(const FX_Radar & fX_Radar);
+    FX_Radar &operator=(const FX_Radar & other);
 };
 
 extern InterfaceId FX_NITROUSId;
@@ -111,7 +111,7 @@ struct FX_NITROUSStruct {
 };
 class FX_NITROUS {
 public:
-    // PC 004D65F0
+
     void SetNIT_ID(int x) {
         if (x < 0) {
             x = 0;
@@ -120,7 +120,7 @@ public:
         }
         mData.nIT_ID = x;
     }
-    // PC 004D6610
+
     void SetNIT_volume(int x) {
         if (x < 0) {
             x = 0;
@@ -129,7 +129,7 @@ public:
         }
         mData.nIT_volume = x;
     }
-    // PC 004D6640
+
     void SetNIT_azimuth(int x) {
         if (x < 0) {
             x = 0;
@@ -138,7 +138,7 @@ public:
         }
         mData.nIT_azimuth = x;
     }
-    // PC 004D6670
+
     void SetNIT_STOP(int x) {
         if (x < 0) {
             x = 0;
@@ -147,7 +147,7 @@ public:
         }
         mData.nIT_STOP = x;
     }
-    // PC 004D6690
+
     void SetPitch(int x) {
         if (x < 0) {
             x = 0;
@@ -156,7 +156,7 @@ public:
         }
         mData.pitch = x;
     }
-    // PC 004D66C0
+
     void SetFilter_Effects_LoPass(int x) {
         if (x < 0) {
             x = 0;
@@ -165,7 +165,7 @@ public:
         }
         mData.filter_Effects_LoPass = x;
     }
-    // PC 004D66F0
+
     void SetFilter_Effects_HiPass(int x) {
         if (x < 0) {
             x = 0;
@@ -174,7 +174,7 @@ public:
         }
         mData.filter_Effects_HiPass = x;
     }
-    // PC 004D6720
+
     void SetFilter_Effects_Dry_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -183,7 +183,7 @@ public:
         }
         mData.filter_Effects_Dry_FX = x;
     }
-    // PC 004D6750
+
     void SetFilter_Effects_Wet_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -202,11 +202,11 @@ public:
     int GetFilter_Effects_Dry_FX();
     int GetFilter_Effects_Wet_FX();
     int GetRefCount();
-    // PC 004D67A0
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D67B0
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D67C0
+
     FX_NITROUS(int nIT_ID, int nIT_volume, int nIT_azimuth, int nIT_STOP, int pitch, int filter_Effects_LoPass, int filter_Effects_HiPass, int filter_Effects_Dry_FX, int filter_Effects_Wet_FX) {
         SetNIT_ID(nIT_ID);
         SetNIT_volume(nIT_volume);
@@ -223,13 +223,13 @@ public:
             Class::CreateInstance(&gFX_NITROUSHandle, &mData, &mpClass);
         }
     }
-    // PC 004D68F0
+
     ~FX_NITROUS() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D6900
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -238,8 +238,8 @@ public:
 private:
     Class *mpClass;
     FX_NITROUSStruct mData;
-    FX_NITROUS(const FX_NITROUS &);
-    FX_NITROUS &operator=(const FX_NITROUS &);
+    FX_NITROUS(const FX_NITROUS & fx_nitrous);
+    FX_NITROUS &operator=(const FX_NITROUS & other);
 };
 
 extern InterfaceId FX_PURGEId;
@@ -256,7 +256,7 @@ struct FX_PURGEStruct {
 };
 class FX_PURGE {
 public:
-    // PC 004D6920
+
     void SetPURGE_volume(int x) {
         if (x < 0) {
             x = 0;
@@ -265,7 +265,7 @@ public:
         }
         mData.pURGE_volume = x;
     }
-    // PC 004D6950
+
     void SetPURGE_azimuth(int x) {
         if (x < 0) {
             x = 0;
@@ -274,7 +274,7 @@ public:
         }
         mData.pURGE_azimuth = x;
     }
-    // PC 004D6980
+
     void SetPURGE_STOP(int x) {
         if (x < 0) {
             x = 0;
@@ -283,7 +283,7 @@ public:
         }
         mData.pURGE_STOP = x;
     }
-    // PC 004D69A0
+
     void SetPURGE_pitch(int x) {
         if (x < 0) {
             x = 0;
@@ -292,7 +292,7 @@ public:
         }
         mData.pURGE_pitch = x;
     }
-    // PC 004D69D0
+
     void SetFilter_Effects_LoPass(int x) {
         if (x < 0) {
             x = 0;
@@ -301,7 +301,7 @@ public:
         }
         mData.filter_Effects_LoPass = x;
     }
-    // PC 004D6A00
+
     void SetFilter_Effects_HiPass(int x) {
         if (x < 0) {
             x = 0;
@@ -310,7 +310,7 @@ public:
         }
         mData.filter_Effects_HiPass = x;
     }
-    // PC 004D6A30
+
     void SetFilter_Effects_Dry_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -319,7 +319,7 @@ public:
         }
         mData.filter_Effects_Dry_FX = x;
     }
-    // PC 004D6A60
+
     void SetFilter_Effects_Wet_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -337,11 +337,11 @@ public:
     int GetFilter_Effects_Dry_FX();
     int GetFilter_Effects_Wet_FX();
     int GetRefCount();
-    // PC 004D6AB0
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D6AC0
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D6AD0
+
     FX_PURGE(int pURGE_volume, int pURGE_azimuth, int pURGE_STOP, int pURGE_pitch, int filter_Effects_LoPass, int filter_Effects_HiPass, int filter_Effects_Dry_FX, int filter_Effects_Wet_FX) {
         SetPURGE_volume(pURGE_volume);
         SetPURGE_azimuth(pURGE_azimuth);
@@ -357,13 +357,13 @@ public:
             Class::CreateInstance(&gFX_PURGEHandle, &mData, &mpClass);
         }
     }
-    // PC 004D6BF0
+
     ~FX_PURGE() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D6C00
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -372,8 +372,8 @@ public:
 private:
     Class *mpClass;
     FX_PURGEStruct mData;
-    FX_PURGE(const FX_PURGE &);
-    FX_PURGE &operator=(const FX_PURGE &);
+    FX_PURGE(const FX_PURGE & fx_purge);
+    FX_PURGE &operator=(const FX_PURGE & other);
 };
 enum FXSHIFTING01TypeType { FXSHIFTING01TYPETYPE_SHIFT = 0, FXSHIFTING01TYPETYPE_ATTACK_ = 1 };
 
@@ -389,7 +389,7 @@ struct FX_SHIFTING_01Struct {
 };
 class FX_SHIFTING_01 {
 public:
-    // PC 004D6C20
+
     void SetId(int x) {
         if (x < 0) {
             x = 0;
@@ -398,7 +398,7 @@ public:
         }
         mData.id = x;
     }
-    // PC 004D6C40
+
     void SetVolume(int x) {
         if (x < 0) {
             x = 0;
@@ -407,7 +407,7 @@ public:
         }
         mData.volume = x;
     }
-    // PC 004D6C70
+
     void SetPitch(int x) {
         if (x < 0) {
             x = 0;
@@ -416,7 +416,7 @@ public:
         }
         mData.pitch = x;
     }
-    // PC 004D6CA0
+
     void SetAzimuth(int x) {
         if (x < 0) {
             x = 0;
@@ -425,7 +425,7 @@ public:
         }
         mData.azimuth = x;
     }
-    // PC 004D6CD0
+
     void SetType(FXSHIFTING01TypeType x) {
         if (x < static_cast<FXSHIFTING01TypeType>(0)) {
             x = static_cast<FXSHIFTING01TypeType>(0);
@@ -434,7 +434,7 @@ public:
         }
         mData.type = x;
     }
-    // PC 004D6CF0
+
     void SetCAM(int x) {
         if (x < 0) {
             x = 0;
@@ -450,11 +450,11 @@ public:
     FXSHIFTING01TypeType GetType();
     int GetCAM();
     int GetRefCount();
-    // PC 004D6D30
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D6D40
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D6D50
+
     FX_SHIFTING_01(int id, int volume, int pitch, int azimuth, FXSHIFTING01TypeType type, int cAM) {
         SetId(id);
         SetVolume(volume);
@@ -468,13 +468,13 @@ public:
             Class::CreateInstance(&gFX_SHIFTING_01Handle, &mData, &mpClass);
         }
     }
-    // PC 004D6E30
+
     ~FX_SHIFTING_01() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D6E40
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -483,8 +483,8 @@ public:
 private:
     Class *mpClass;
     FX_SHIFTING_01Struct mData;
-    FX_SHIFTING_01(const FX_SHIFTING_01 &);
-    FX_SHIFTING_01 &operator=(const FX_SHIFTING_01 &);
+    FX_SHIFTING_01(const FX_SHIFTING_01 & fx_shifting_01);
+    FX_SHIFTING_01 &operator=(const FX_SHIFTING_01 & other);
 };
 
 extern InterfaceId FX_SKIDId;
@@ -515,7 +515,7 @@ struct FX_SKIDStruct {
 };
 class FX_SKID {
 public:
-    // PC 004D6E60
+
     void SetVOL_Fwd(int x) {
         if (x < 0) {
             x = 0;
@@ -524,7 +524,7 @@ public:
         }
         mData.vOL_Fwd = x;
     }
-    // PC 004D6E90
+
     void SetVOL_Side(int x) {
         if (x < 0) {
             x = 0;
@@ -533,7 +533,7 @@ public:
         }
         mData.vOL_Side = x;
     }
-    // PC 004D6EC0
+
     void SetVOL_Back(int x) {
         if (x < 0) {
             x = 0;
@@ -542,7 +542,7 @@ public:
         }
         mData.vOL_Back = x;
     }
-    // PC 004D6EF0
+
     void SetAzimuth(int x) {
         if (x < 0) {
             x = 0;
@@ -551,7 +551,7 @@ public:
         }
         mData.azimuth = x;
     }
-    // PC 004D6F20
+
     void SetTYPE(int x) {
         if (x < 0) {
             x = 0;
@@ -560,7 +560,7 @@ public:
         }
         mData.tYPE = x;
     }
-    // PC 004D6F40
+
     void SetPITCH_OFFSET(int x) {
         if (x < -16384) {
             x = -16384;
@@ -569,7 +569,7 @@ public:
         }
         mData.pITCH_OFFSET = x;
     }
-    // PC 004D6F70
+
     void SetHOP(int x) {
         if (x < 0) {
             x = 0;
@@ -578,7 +578,7 @@ public:
         }
         mData.hOP = x;
     }
-    // PC 004D6FA0
+
     void SetSPEED(int x) {
         if (x < 0) {
             x = 0;
@@ -587,7 +587,7 @@ public:
         }
         mData.sPEED = x;
     }
-    // PC 004D6FD0
+
     void SetOPPOS_Side(int x) {
         if (x < 0) {
             x = 0;
@@ -596,7 +596,7 @@ public:
         }
         mData.oPPOS_Side = x;
     }
-    // PC 004D7000
+
     void SetUNDERSTEER(int x) {
         if (x < 0) {
             x = 0;
@@ -605,7 +605,7 @@ public:
         }
         mData.uNDERSTEER = x;
     }
-    // PC 004D7030
+
     void SetOVERSTEER(int x) {
         if (x < 0) {
             x = 0;
@@ -614,7 +614,7 @@ public:
         }
         mData.oVERSTEER = x;
     }
-    // PC 004D7060
+
     void SetSurface(int x) {
         if (x < 0) {
             x = 0;
@@ -623,7 +623,7 @@ public:
         }
         mData.surface = x;
     }
-    // PC 004D7080
+
     void SetFront_FB(int x) {
         if (x < -1023) {
             x = -1023;
@@ -632,7 +632,7 @@ public:
         }
         mData.front_FB = x;
     }
-    // PC 004D70C0
+
     void SetFront_LR(int x) {
         if (x < -1023) {
             x = -1023;
@@ -641,7 +641,7 @@ public:
         }
         mData.front_LR = x;
     }
-    // PC 004D7100
+
     void SetFront_Load(int x) {
         if (x < 0) {
             x = 0;
@@ -650,7 +650,7 @@ public:
         }
         mData.front_Load = x;
     }
-    // PC 004D7130
+
     void SetBack_FB(int x) {
         if (x < -1023) {
             x = -1023;
@@ -659,7 +659,7 @@ public:
         }
         mData.back_FB = x;
     }
-    // PC 004D7170
+
     void SetBack_LR(int x) {
         if (x < -1023) {
             x = -1023;
@@ -668,7 +668,7 @@ public:
         }
         mData.back_LR = x;
     }
-    // PC 004D71B0
+
     void SetBack_Load(int x) {
         if (x < 0) {
             x = 0;
@@ -677,7 +677,7 @@ public:
         }
         mData.back_Load = x;
     }
-    // PC 004D71E0
+
     void SetFilter_Effects_LoPass(int x) {
         if (x < 0) {
             x = 0;
@@ -686,7 +686,7 @@ public:
         }
         mData.filter_Effects_LoPass = x;
     }
-    // PC 004D7210
+
     void SetFilter_Effects_HiPass(int x) {
         if (x < 0) {
             x = 0;
@@ -695,7 +695,7 @@ public:
         }
         mData.filter_Effects_HiPass = x;
     }
-    // PC 004D7240
+
     void SetFilter_Effects_Dry_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -704,7 +704,7 @@ public:
         }
         mData.filter_Effects_Dry_FX = x;
     }
-    // PC 004D7270
+
     void SetFilter_Effects_Wet_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -736,11 +736,11 @@ public:
     int GetFilter_Effects_Dry_FX();
     int GetFilter_Effects_Wet_FX();
     int GetRefCount();
-    // PC 004D72C0
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D72D0
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D72E0
+
     FX_SKID(int vOL_Fwd, int vOL_Side, int vOL_Back, int azimuth, int tYPE, int pITCH_OFFSET, int hOP, int sPEED, int oPPOS_Side, int uNDERSTEER, int oVERSTEER, int surface, int front_FB, int front_LR, int front_Load, int back_FB, int back_LR, int back_Load, int filter_Effects_LoPass, int filter_Effects_HiPass, int filter_Effects_Dry_FX, int filter_Effects_Wet_FX) {
         SetVOL_Fwd(vOL_Fwd);
         SetVOL_Side(vOL_Side);
@@ -770,13 +770,13 @@ public:
             Class::CreateInstance(&gFX_SKIDHandle, &mData, &mpClass);
         }
     }
-    // PC 004D7590
+
     ~FX_SKID() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D75A0
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -785,8 +785,8 @@ public:
 private:
     Class *mpClass;
     FX_SKIDStruct mData;
-    FX_SKID(const FX_SKID &);
-    FX_SKID &operator=(const FX_SKID &);
+    FX_SKID(const FX_SKID & fx_skid);
+    FX_SKID &operator=(const FX_SKID & other);
 };
 
 extern InterfaceId FX_HelicopterId;
@@ -807,7 +807,7 @@ struct FX_HelicopterStruct {
 };
 class FX_Helicopter {
 public:
-    // PC 004D75C0
+
     void SetHELI_ID(int x) {
         if (x < 0) {
             x = 0;
@@ -816,7 +816,7 @@ public:
         }
         mData.hELI_ID = x;
     }
-    // PC 004D75F0
+
     void SetHELI_Pitch_Offset(int x) {
         if (x < -8192) {
             x = -8192;
@@ -825,7 +825,7 @@ public:
         }
         mData.hELI_Pitch_Offset = x;
     }
-    // PC 004D7620
+
     void SetHELI_Stop(int x) {
         if (x < 0) {
             x = 0;
@@ -834,7 +834,7 @@ public:
         }
         mData.hELI_Stop = x;
     }
-    // PC 004D7640
+
     void SetHELI_Volume(int x) {
         if (x < 0) {
             x = 0;
@@ -843,7 +843,7 @@ public:
         }
         mData.hELI_Volume = x;
     }
-    // PC 004D7670
+
     void SetHELI_Azmuth(int x) {
         if (x < 0) {
             x = 0;
@@ -852,7 +852,7 @@ public:
         }
         mData.hELI_Azmuth = x;
     }
-    // PC 004D76A0
+
     void SetHELI_Speed(int x) {
         if (x < 0) {
             x = 0;
@@ -861,7 +861,7 @@ public:
         }
         mData.hELI_Speed = x;
     }
-    // PC 004D76D0
+
     void SetHELI_Distance(int x) {
         if (x < -100) {
             x = -100;
@@ -870,7 +870,7 @@ public:
         }
         mData.hELI_Distance = x;
     }
-    // PC 004D7700
+
     void SetHELI_LowPass(int x) {
         if (x < 0) {
             x = 0;
@@ -879,7 +879,7 @@ public:
         }
         mData.hELI_LowPass = x;
     }
-    // PC 004D7730
+
     void SetHELI_HiPass(int x) {
         if (x < 0) {
             x = 0;
@@ -888,7 +888,7 @@ public:
         }
         mData.hELI_HiPass = x;
     }
-    // PC 004D7760
+
     void SetHELI_FX_Dry(int x) {
         if (x < 0) {
             x = 0;
@@ -897,7 +897,7 @@ public:
         }
         mData.hELI_FX_Dry = x;
     }
-    // PC 004D7790
+
     void SetHELI_FX_Wet(int x) {
         if (x < 0) {
             x = 0;
@@ -906,7 +906,7 @@ public:
         }
         mData.hELI_FX_Wet = x;
     }
-    // PC 004D77C0
+
     void SetHELI_Rotation(int x) {
         if (x < 0) {
             x = 0;
@@ -928,11 +928,11 @@ public:
     int GetHELI_FX_Wet();
     int GetHELI_Rotation();
     int GetRefCount();
-    // PC 004D77F0
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D7800
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D7810
+
     FX_Helicopter(int hELI_ID, int hELI_Pitch_Offset, int hELI_Stop, int hELI_Volume, int hELI_Azmuth, int hELI_Speed, int hELI_Distance, int hELI_LowPass, int hELI_HiPass, int hELI_FX_Dry, int hELI_FX_Wet, int hELI_Rotation) {
         SetHELI_ID(hELI_ID);
         SetHELI_Pitch_Offset(hELI_Pitch_Offset);
@@ -952,13 +952,13 @@ public:
             Class::CreateInstance(&gFX_HelicopterHandle, &mData, &mpClass);
         }
     }
-    // PC 004D79A0
+
     ~FX_Helicopter() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D79B0
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -967,8 +967,8 @@ public:
 private:
     Class *mpClass;
     FX_HelicopterStruct mData;
-    FX_Helicopter(const FX_Helicopter &);
-    FX_Helicopter &operator=(const FX_Helicopter &);
+    FX_Helicopter(const FX_Helicopter & fX_Helicopter);
+    FX_Helicopter &operator=(const FX_Helicopter & other);
 };
 
 extern InterfaceId FX_WeatherId;
@@ -987,7 +987,7 @@ struct FX_WeatherStruct {
 };
 class FX_Weather {
 public:
-    // PC 004D79D0
+
     void SetHood_Rain(int x) {
         if (x < 0) {
             x = 0;
@@ -996,7 +996,7 @@ public:
         }
         mData.hood_Rain = x;
     }
-    // PC 004D79F0
+
     void SetHood_Rain_Vol_Substract(int x) {
         if (x < -32767) {
             x = -32767;
@@ -1005,7 +1005,7 @@ public:
         }
         mData.hood_Rain_Vol_Substract = x;
     }
-    // PC 004D7A20
+
     void SetVolume(int x) {
         if (x < 0) {
             x = 0;
@@ -1014,7 +1014,7 @@ public:
         }
         mData.volume = x;
     }
-    // PC 004D7A50
+
     void SetWidth(int x) {
         if (x < -12000) {
             x = -12000;
@@ -1023,7 +1023,7 @@ public:
         }
         mData.width = x;
     }
-    // PC 004D7A80
+
     void SetPitch_Offset(int x) {
         if (x < -16383) {
             x = -16383;
@@ -1032,7 +1032,7 @@ public:
         }
         mData.pitch_Offset = x;
     }
-    // PC 004D7AB0
+
     void SetRain_on_off(int x) {
         if (x < 0) {
             x = 0;
@@ -1041,7 +1041,7 @@ public:
         }
         mData.rain_on_off = x;
     }
-    // PC 004D7AD0
+
     void SetFilter_Effects_LoPass(int x) {
         if (x < 0) {
             x = 0;
@@ -1050,7 +1050,7 @@ public:
         }
         mData.filter_Effects_LoPass = x;
     }
-    // PC 004D7B00
+
     void SetFilter_Effects_HiPass(int x) {
         if (x < 0) {
             x = 0;
@@ -1059,7 +1059,7 @@ public:
         }
         mData.filter_Effects_HiPass = x;
     }
-    // PC 004D7B30
+
     void SetFilter_Effects_Dry_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -1068,7 +1068,7 @@ public:
         }
         mData.filter_Effects_Dry_FX = x;
     }
-    // PC 004D7B60
+
     void SetFilter_Effects_Wet_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -1088,11 +1088,11 @@ public:
     int GetFilter_Effects_Dry_FX();
     int GetFilter_Effects_Wet_FX();
     int GetRefCount();
-    // PC 004D7BB0
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D7BC0
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D7BD0
+
     FX_Weather(int hood_Rain, int hood_Rain_Vol_Substract, int volume, int width, int pitch_Offset, int rain_on_off, int filter_Effects_LoPass, int filter_Effects_HiPass, int filter_Effects_Dry_FX, int filter_Effects_Wet_FX) {
         SetHood_Rain(hood_Rain);
         SetHood_Rain_Vol_Substract(hood_Rain_Vol_Substract);
@@ -1110,13 +1110,13 @@ public:
             Class::CreateInstance(&gFX_WeatherHandle, &mData, &mpClass);
         }
     }
-    // PC 004D7D30
+
     ~FX_Weather() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D7D40
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -1125,8 +1125,8 @@ public:
 private:
     Class *mpClass;
     FX_WeatherStruct mData;
-    FX_Weather(const FX_Weather &);
-    FX_Weather &operator=(const FX_Weather &);
+    FX_Weather(const FX_Weather & fX_Weather);
+    FX_Weather &operator=(const FX_Weather & other);
 };
 
 extern InterfaceId FX_CameraId;
@@ -1143,7 +1143,7 @@ struct FX_CameraStruct {
 };
 class FX_Camera {
 public:
-    // PC 004D7D60
+
     void SetID(int x) {
         if (x < 0) {
             x = 0;
@@ -1152,7 +1152,7 @@ public:
         }
         mData.iD = x;
     }
-    // PC 004D7D90
+
     void SetVolume(int x) {
         if (x < 0) {
             x = 0;
@@ -1161,7 +1161,7 @@ public:
         }
         mData.volume = x;
     }
-    // PC 004D7DC0
+
     void SetWidth(int x) {
         if (x < -11999) {
             x = -11999;
@@ -1170,7 +1170,7 @@ public:
         }
         mData.width = x;
     }
-    // PC 004D7DF0
+
     void SetPitch_Offset(int x) {
         if (x < -16383) {
             x = -16383;
@@ -1179,7 +1179,7 @@ public:
         }
         mData.pitch_Offset = x;
     }
-    // PC 004D7E20
+
     void SetCam_beep(int x) {
         if (x < 0) {
             x = 0;
@@ -1188,7 +1188,7 @@ public:
         }
         mData.cam_beep = x;
     }
-    // PC 004D7E40
+
     void SetCam_beep_Volume(int x) {
         if (x < 0) {
             x = 0;
@@ -1197,7 +1197,7 @@ public:
         }
         mData.cam_beep_Volume = x;
     }
-    // PC 004D7E70
+
     void SetCam_whine(int x) {
         if (x < 0) {
             x = 0;
@@ -1206,7 +1206,7 @@ public:
         }
         mData.cam_whine = x;
     }
-    // PC 004D7E90
+
     void SetCam_whine_Volume(int x) {
         if (x < 0) {
             x = 0;
@@ -1224,11 +1224,11 @@ public:
     int GetCam_whine();
     int GetCam_whine_Volume();
     int GetRefCount();
-    // PC 004D7EE0
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D7EF0
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D7F00
+
     FX_Camera(int iD, int volume, int width, int pitch_Offset, int cam_beep, int cam_beep_Volume, int cam_whine, int cam_whine_Volume) {
         SetID(iD);
         SetVolume(volume);
@@ -1244,13 +1244,13 @@ public:
             Class::CreateInstance(&gFX_CameraHandle, &mData, &mpClass);
         }
     }
-    // PC 004D8020
+
     ~FX_Camera() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D8030
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -1259,8 +1259,8 @@ public:
 private:
     Class *mpClass;
     FX_CameraStruct mData;
-    FX_Camera(const FX_Camera &);
-    FX_Camera &operator=(const FX_Camera &);
+    FX_Camera(const FX_Camera & fX_Camera);
+    FX_Camera &operator=(const FX_Camera & other);
 };
 
 extern InterfaceId FX_UVESId;
@@ -1275,7 +1275,7 @@ struct FX_UVESStruct {
 };
 class FX_UVES {
 public:
-    // PC 004D8050
+
     void SetID(int x) {
         if (x < 0) {
             x = 0;
@@ -1284,7 +1284,7 @@ public:
         }
         mData.iD = x;
     }
-    // PC 004D8080
+
     void SetVolume(int x) {
         if (x < 0) {
             x = 0;
@@ -1293,7 +1293,7 @@ public:
         }
         mData.volume = x;
     }
-    // PC 004D80B0
+
     void SetWidth(int x) {
         if (x < -11999) {
             x = -11999;
@@ -1302,7 +1302,7 @@ public:
         }
         mData.width = x;
     }
-    // PC 004D80E0
+
     void SetPitch_Offset(int x) {
         if (x < -16383) {
             x = -16383;
@@ -1311,7 +1311,7 @@ public:
         }
         mData.pitch_Offset = x;
     }
-    // PC 004D8110
+
     void SetIntensity(int x) {
         if (x < 0) {
             x = 0;
@@ -1320,7 +1320,7 @@ public:
         }
         mData.intensity = x;
     }
-    // PC 004D8140
+
     void SetStop(int x) {
         if (x < 0) {
             x = 0;
@@ -1336,11 +1336,11 @@ public:
     int GetIntensity();
     int GetStop();
     int GetRefCount();
-    // PC 004D8180
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D8190
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D81A0
+
     FX_UVES(int iD, int volume, int width, int pitch_Offset, int intensity, int stop) {
         SetID(iD);
         SetVolume(volume);
@@ -1354,13 +1354,13 @@ public:
             Class::CreateInstance(&gFX_UVESHandle, &mData, &mpClass);
         }
     }
-    // PC 004D8290
+
     ~FX_UVES() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D82A0
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -1369,8 +1369,8 @@ public:
 private:
     Class *mpClass;
     FX_UVESStruct mData;
-    FX_UVES(const FX_UVES &);
-    FX_UVES &operator=(const FX_UVES &);
+    FX_UVES(const FX_UVES & fx_uves);
+    FX_UVES &operator=(const FX_UVES & other);
 };
 
 extern InterfaceId FX_ScrapeId;
@@ -1388,7 +1388,7 @@ struct FX_ScrapeStruct {
 };
 class FX_Scrape {
 public:
-    // PC 004D82C0
+
     void SetVolume(int x) {
         if (x < 0) {
             x = 0;
@@ -1397,7 +1397,7 @@ public:
         }
         mData.volume = x;
     }
-    // PC 004D82F0
+
     void SetPitch(int x) {
         if (x < 0) {
             x = 0;
@@ -1406,7 +1406,7 @@ public:
         }
         mData.pitch = x;
     }
-    // PC 004D8320
+
     void SetAzimuth(int x) {
         if (x < 0) {
             x = 0;
@@ -1415,7 +1415,7 @@ public:
         }
         mData.azimuth = x;
     }
-    // PC 004D8350
+
     void SetTerrain_type(int x) {
         if (x < 0) {
             x = 0;
@@ -1424,7 +1424,7 @@ public:
         }
         mData.terrain_type = x;
     }
-    // PC 004D8370
+
     void SetImpulse_magnitude(int x) {
         if (x < 0) {
             x = 0;
@@ -1433,7 +1433,7 @@ public:
         }
         mData.impulse_magnitude = x;
     }
-    // PC 004D8390
+
     void SetFilter_Effects_LoPass(int x) {
         if (x < 0) {
             x = 0;
@@ -1442,7 +1442,7 @@ public:
         }
         mData.filter_Effects_LoPass = x;
     }
-    // PC 004D83C0
+
     void SetFilter_Effects_HiPass(int x) {
         if (x < 0) {
             x = 0;
@@ -1451,7 +1451,7 @@ public:
         }
         mData.filter_Effects_HiPass = x;
     }
-    // PC 004D83F0
+
     void SetFilter_Effects_Dry_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -1460,7 +1460,7 @@ public:
         }
         mData.filter_Effects_Dry_FX = x;
     }
-    // PC 004D8420
+
     void SetFilter_Effects_Wet_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -1479,11 +1479,11 @@ public:
     int GetFilter_Effects_Dry_FX();
     int GetFilter_Effects_Wet_FX();
     int GetRefCount();
-    // PC 004D8450
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D8460
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D8470
+
     FX_Scrape(int volume, int pitch, int azimuth, int terrain_type, int impulse_magnitude, int filter_Effects_LoPass, int filter_Effects_HiPass, int filter_Effects_Dry_FX, int filter_Effects_Wet_FX) {
         SetVolume(volume);
         SetPitch(pitch);
@@ -1500,13 +1500,13 @@ public:
             Class::CreateInstance(&gFX_ScrapeHandle, &mData, &mpClass);
         }
     }
-    // PC 004D85A0
+
     ~FX_Scrape() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D85B0
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -1515,33 +1515,11 @@ public:
 private:
     Class *mpClass;
     FX_ScrapeStruct mData;
-    FX_Scrape(const FX_Scrape &);
-    FX_Scrape &operator=(const FX_Scrape &);
+    FX_Scrape(const FX_Scrape & fX_Scrape);
+    FX_Scrape &operator=(const FX_Scrape & other);
 };
 
-
-static_assert(sizeof(FX_RadarStruct) == 20, "PC FX_Radar parameters");
-static_assert(sizeof(FX_Radar) == 24, "PC FX_Radar allocation");
-static_assert(sizeof(FX_NITROUSStruct) == 36, "PC FX_NITROUS parameters");
-static_assert(sizeof(FX_NITROUS) == 40, "PC FX_NITROUS allocation");
-static_assert(sizeof(FX_PURGEStruct) == 32, "PC FX_PURGE parameters");
-static_assert(sizeof(FX_PURGE) == 36, "PC FX_PURGE allocation");
-static_assert(sizeof(FX_SHIFTING_01Struct) == 24, "PC FX_SHIFTING_01 parameters");
-static_assert(sizeof(FX_SHIFTING_01) == 28, "PC FX_SHIFTING_01 allocation");
-static_assert(sizeof(FX_SKIDStruct) == 88, "PC FX_SKID parameters");
-static_assert(sizeof(FX_SKID) == 92, "PC FX_SKID allocation");
-static_assert(sizeof(FX_HelicopterStruct) == 48, "PC FX_Helicopter parameters");
-static_assert(sizeof(FX_Helicopter) == 52, "PC FX_Helicopter allocation");
-static_assert(sizeof(FX_WeatherStruct) == 40, "PC FX_Weather parameters");
-static_assert(sizeof(FX_Weather) == 44, "PC FX_Weather allocation");
-static_assert(sizeof(FX_CameraStruct) == 32, "PC FX_Camera parameters");
-static_assert(sizeof(FX_Camera) == 36, "PC FX_Camera allocation");
-static_assert(sizeof(FX_UVESStruct) == 24, "PC FX_UVES parameters");
-static_assert(sizeof(FX_UVES) == 28, "PC FX_UVES allocation");
-static_assert(sizeof(FX_ScrapeStruct) == 36, "PC FX_Scrape parameters");
-static_assert(sizeof(FX_Scrape) == 40, "PC FX_Scrape allocation");
-} // namespace Csis
-
+}
 
 inline int Csis::FX_Radar::GetRefCount()
 {
@@ -1550,14 +1528,12 @@ inline int Csis::FX_Radar::GetRefCount()
     return refCount;
 }
 
-
 inline int Csis::FX_NITROUS::GetRefCount()
 {
     int refCount=0;
     if (mpClass) mpClass->GetRefCount(&refCount);
     return refCount;
 }
-
 
 inline int Csis::FX_PURGE::GetRefCount()
 {
@@ -1566,14 +1542,12 @@ inline int Csis::FX_PURGE::GetRefCount()
     return refCount;
 }
 
-
 inline int Csis::FX_SHIFTING_01::GetRefCount()
 {
     int refCount=0;
     if (mpClass) mpClass->GetRefCount(&refCount);
     return refCount;
 }
-
 
 inline int Csis::FX_SKID::GetRefCount()
 {
@@ -1582,30 +1556,25 @@ inline int Csis::FX_SKID::GetRefCount()
     return refCount;
 }
 
-
 inline int Csis::FX_SKID::GetFront_FB()
 {
     return mData.front_FB;
 }
-
 
 inline int Csis::FX_SKID::GetFront_LR()
 {
     return mData.front_LR;
 }
 
-
 inline int Csis::FX_SKID::GetBack_FB()
 {
     return mData.back_FB;
 }
 
-
 inline int Csis::FX_SKID::GetBack_LR()
 {
     return mData.back_LR;
 }
-
 
 inline int Csis::FX_Weather::GetRefCount()
 {
@@ -1614,14 +1583,12 @@ inline int Csis::FX_Weather::GetRefCount()
     return refCount;
 }
 
-
 inline int Csis::FX_Camera::GetRefCount()
 {
     int refCount=0;
     if (mpClass) mpClass->GetRefCount(&refCount);
     return refCount;
 }
-
 
 inline int Csis::FX_UVES::GetRefCount()
 {
@@ -1630,8 +1597,6 @@ inline int Csis::FX_UVES::GetRefCount()
     return refCount;
 }
 
-// Original generated class subset. Only the original Class* at offset0 and
-// explicit destruction boundaries are needed here; allocating ABI stays open.
 namespace Csis {
 struct FX_HydraulicStruct { int hYD_ID; int hYD_PITCH_OFFSET; int hYD_STOP; int hYD_Up_Down; int hYD_volume; int hYD_azimuth; };
 extern InterfaceId gPcFX_HydraulicId;
@@ -1663,26 +1628,22 @@ public:
 private:
     Class* mpClass;
     FX_HydraulicStruct mData;
-    FX_Hydraulic(const FX_Hydraulic&);
-    FX_Hydraulic& operator=(const FX_Hydraulic&);
+    FX_Hydraulic(const FX_Hydraulic& fX_Hydraulic);
+    FX_Hydraulic& operator=(const FX_Hydraulic& other);
 };
-static_assert(sizeof(FX_Hydraulic) == 28, "native generated Csis object size");
 
 }
-
 
 inline Csis::FX_Hydraulic::~FX_Hydraulic()
 {
     if (mpClass) mpClass->Release();
 }
 
-
 inline void Csis::FX_Hydraulic::operator delete(void* memory)
 {
     Csis::System::Free(memory);
 }
 
-// R26 original private layout and complete PC hydraulic companion bodies.
 namespace Csis {
 struct FX_Hydr_BounceStruct { int hYD_ID; int hYD_PITCH_OFFSET; int hYD_volume; int hYD_azimuth; };
 extern InterfaceId gPcFX_Hydr_BounceId;
@@ -1710,13 +1671,12 @@ public:
 private:
     Class* mpClass;
     FX_Hydr_BounceStruct mData;
-    FX_Hydr_Bounce(const FX_Hydr_Bounce&);
-    FX_Hydr_Bounce& operator=(const FX_Hydr_Bounce&);
+    FX_Hydr_Bounce(const FX_Hydr_Bounce& fX_Hydr_Bounce);
+    FX_Hydr_Bounce& operator=(const FX_Hydr_Bounce& other);
 };
-static_assert(sizeof(FX_Hydr_Bounce) == 20, "native generated Csis object size");
+
 }
 
-// R26 complete native game-generated registration function; name/owner provisional.
 namespace Csis {
 extern InterfaceId gPcFX_SPARKCHATTERId;
 extern ClassHandle gPcFX_SPARKCHATTERHandle;

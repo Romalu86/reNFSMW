@@ -64,9 +64,9 @@ public:
         if (memory) gFastMem.Free(memory, size, 0);
     }
 private:
-    ActionQueue(const ActionQueue&);
-    ActionQueue& operator=(const ActionQueue&);
-    void IO_SetConnected(bool connected);
+    ActionQueue(const ActionQueue& actionQueue);
+    ActionQueue& operator=(const ActionQueue& other);
+    void IO_SetConnected(bool plugged);
     void IO_Flush();
     void IO_UpdateFromDevice();
     void Init(int port, unsigned int config);

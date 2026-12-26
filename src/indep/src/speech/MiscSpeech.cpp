@@ -1,9 +1,10 @@
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Sound.hpp"
 #include "EAXCharacter.h"
 #include "SoundAI.h"
 #include "../eaxsound/Stream/SpeechManager.hpp"
 #include "../interfaces/simables/IAI.h"
 #include "../../bware/inc/bMath.hpp"
-
 
 void MiscSpeech::SMSCellCall(int SMS_ID)
 {
@@ -12,7 +13,6 @@ void MiscSpeech::SMSCellCall(int SMS_ID)
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::CellCallId, Csis::gCellCallHandle, static_cast<EAXCharacter *>(0));
     }
 }
-
 
 int MiscSpeech::LostSuspect(int spkrID)
 {
@@ -31,7 +31,6 @@ int MiscSpeech::LostSuspect(int spkrID)
     return 0;
 }
 
-
 int MiscSpeech::Unit911Reply(int spkrID)
 {
     Csis::AnytimeEvents_Unit911ReplyStruct data;
@@ -43,7 +42,6 @@ int MiscSpeech::Unit911Reply(int spkrID)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_Unit911ReplyId, Csis::gAnytimeEvents_Unit911ReplyHandle, 0);
     return data.speaker_id;
 }
-
 
 int MiscSpeech::MoreDetails(int spkrID)
 {
@@ -57,13 +55,11 @@ int MiscSpeech::MoreDetails(int spkrID)
     return data.speaker_id;
 }
 
-
 void MiscSpeech::RBWarning()
 {
     Csis::ExtraCops_RBWarningStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_RBWarningId, Csis::gExtraCops_RBWarningHandle, 0);
 }
-
 
 void MiscSpeech::RBPosition(int pos)
 {
@@ -73,7 +69,6 @@ void MiscSpeech::RBPosition(int pos)
                                         : Csis::Type_spikebelt_position_center;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_RBPositionId, Csis::gExtraCops_RBPositionHandle, 0);
 }
-
 
 void MiscSpeech::RBEngaged(bool spikes_hit)
 {
@@ -91,7 +86,6 @@ void MiscSpeech::RBEngaged(bool spikes_hit)
     data.roadblock_engage_type = spikes_hit ? Csis::Type_roadblock_engage_type_spikes : Csis::Type_roadblock_engage_type_roadblock;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_ExtraRBEngageId, Csis::gExtraCops_ExtraRBEngageHandle, 0);
 }
-
 
 void MiscSpeech::RBAverted()
 {
@@ -111,13 +105,11 @@ void MiscSpeech::RBAverted()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_ExtraRBAvertedId, Csis::gExtraCops_ExtraRBAvertedHandle, 0);
 }
 
-
 void MiscSpeech::SwarmingReply()
 {
     Csis::ExtraCops_SwarmingReplyStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_SwarmingReplyId, Csis::gExtraCops_SwarmingReplyHandle, 0);
 }
-
 
 void MiscSpeech::SwarmingReplyFollow()
 {
@@ -125,13 +117,11 @@ void MiscSpeech::SwarmingReplyFollow()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_SwarmingReplyFollowId, Csis::gExtraCops_SwarmingReplyFollowHandle, 0);
 }
 
-
 void MiscSpeech::QuadrantForming()
 {
     Csis::ExtraCops_QuadrentFormingStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_QuadrentFormingId, Csis::gExtraCops_QuadrentFormingHandle, 0);
 }
-
 
 void MiscSpeech::SuspectPossiblyGone()
 {
@@ -139,13 +129,11 @@ void MiscSpeech::SuspectPossiblyGone()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_SuspectPossiblyGoneId, Csis::gExtraCops_SuspectPossiblyGoneHandle, 0);
 }
 
-
 void MiscSpeech::QuadrantMoving()
 {
     Csis::ExtraCops_QuadrentMovingStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_QuadrentMovingId, Csis::gExtraCops_QuadrentMovingHandle, 0);
 }
-
 
 void MiscSpeech::OtherLead()
 {
@@ -153,13 +141,11 @@ void MiscSpeech::OtherLead()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_OtherLeadId, Csis::gExtraCops_OtherLeadHandle, 0);
 }
 
-
 void MiscSpeech::PossibleSuspect()
 {
     Csis::ExtraCops_PossibleSuspectStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_PossibleSuspectId, Csis::gExtraCops_PossibleSuspectHandle, 0);
 }
-
 
 void MiscSpeech::WrongSuspect()
 {
@@ -167,13 +153,11 @@ void MiscSpeech::WrongSuspect()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_WrongSuspectId, Csis::gExtraCops_WrongSuspectHandle, 0);
 }
 
-
 void MiscSpeech::D_Day()
 {
     Csis::D_DayStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::D_DayId, Csis::gD_DayHandle, 0);
 }
-
 
 void MiscSpeech::DispIntroRace()
 {
@@ -181,13 +165,11 @@ void MiscSpeech::DispIntroRace()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::DispIntroRaceId, Csis::gDispIntroRaceHandle, 0);
 }
 
-
 void MiscSpeech::SuperPursuitReply()
 {
     Csis::ExtraCops_SuperPursuitReplyStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_SuperPursuitReplyId, Csis::gExtraCops_SuperPursuitReplyHandle, 0);
 }
-
 
 void MiscSpeech::SuspectGone()
 {
@@ -195,13 +177,11 @@ void MiscSpeech::SuspectGone()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_SuspectGoneId, Csis::gExtraCops_SuspectGoneHandle, 0);
 }
 
-
 void MiscSpeech::PlayE3Specific()
 {
     Csis::E3_Events_E3_SetupStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::E3_Events_E3_SetupId, Csis::gE3_Events_E3_SetupHandle, 0);
 }
-
 
 bool MiscSpeech::MapSMSToSPCHEnums(int SMS_ID, Csis::CellCallStruct& data)
 {
@@ -229,7 +209,6 @@ bool MiscSpeech::MapSMSToSPCHEnums(int SMS_ID, Csis::CellCallStruct& data)
     data.cell_call_number = static_cast<Csis::Type_cell_call_number>(1 << (SMS_ID - base));
     return true;
 }
-
 
 bool MiscSpeech::GetSPAMLocation(int SPAMID, Csis::Type_offroad_moment_id &id)
 {
@@ -267,43 +246,43 @@ bool MiscSpeech::GetSPAMLocation(int SPAMID, Csis::Type_offroad_moment_id &id)
         case 10:
             id = Csis::Type_offroad_moment_id_refinery;
             break;
-        case 0xB:
+        case OFFROAD_LOCATION_KEY_TRAINYARD:
             id = Csis::Type_offroad_moment_id_trainyard;
             break;
-        case 0xC:
+        case OFFROAD_LOCATION_KEY_BOARDWALK:
             id = Csis::Type_offroad_moment_id_boardwalk;
             break;
-        case 0xD:
+        case OFFROAD_LOCATION_KEY_BEACH:
             id = Csis::Type_offroad_moment_id_beach;
             break;
-        case 0xE:
+        case OFFROAD_LOCATION_KEY_SUBWAY:
             id = Csis::Type_offroad_moment_id_subway;
             break;
-        case 0xF:
+        case OFFROAD_LOCATION_KEY_HOTEL:
             id = Csis::Type_offroad_moment_id_hotel;
             break;
-        case 0x10:
+        case OFFROAD_LOCATION_KEY_MUSEUM:
             id = Csis::Type_offroad_moment_id_museum;
             break;
-        case 0x11:
+        case OFFROAD_LOCATION_KEY_POLICE_STATION:
             id = Csis::Type_offroad_moment_id_police_station;
             break;
-        case 0x12:
+        case OFFROAD_LOCATION_KEY_HYDRO_PLANT:
             id = Csis::Type_offroad_moment_id_hydro_plant;
             break;
-        case 0x13:
+        case OFFROAD_LOCATION_KEY_CONSTRUCTION_YARD:
             id = Csis::Type_offroad_moment_id_construction_yard;
             break;
-        case 0x14:
+        case OFFROAD_LOCATION_KEY_BUS_STATION:
             id = Csis::Type_offroad_moment_id_bus_station;
             break;
-        case 0x15:
+        case OFFROAD_LOCATION_KEY_DRIVE_IN_THEATRE:
             id = Csis::Type_offroad_moment_id_drive_in_theatre;
             break;
-        case 0x16:
+        case OFFROAD_LOCATION_KEY_PENITENTIARY:
             id = Csis::Type_offroad_moment_id_penitentiary;
             break;
-        case 0x17:
+        case OFFROAD_LOCATION_KEY_FISHERY:
             id = Csis::Type_offroad_moment_id_fishery;
             break;
         default:
@@ -311,7 +290,6 @@ bool MiscSpeech::GetSPAMLocation(int SPAMID, Csis::Type_offroad_moment_id &id)
     }
     return true;
 }
-
 
 bool MiscSpeech::GetLocation(RoadNames id, Csis::Type_location_region& region, Csis::Type_location& location)
 {
@@ -661,7 +639,6 @@ bool MiscSpeech::GetLocation(RoadNames id, Csis::Type_location_region& region, C
     }
 }
 
-
 bool MiscSpeech::IsVehicleTypeOK()
 {
     SoundAI *ai = SoundAI::Get();
@@ -676,9 +653,9 @@ bool MiscSpeech::IsVehicleTypeOK()
         is_commentable = false;
     }
 
-    while ((pcar.GetCollection() != 0xEEC2271Au) && is_commentable) {
-        if ((pcar.GetCollection() == 0xDF9C02ACu) || (pcar.GetCollection() == 0xA9811B93u) ||
-            (pcar.GetCollection() == 0x230EB710u)) {
+    while ((pcar.GetCollection() != ATTR_COLLECTION_DEFAULT_COLLECTION) && is_commentable) {
+        if ((pcar.GetCollection() == ATTR_COLLECTION_TRAFFIC) || (pcar.GetCollection() == ATTR_COLLECTION_COPS) ||
+            (pcar.GetCollection() == ATTR_COLLECTION_NON_COMMENTABLE_VEHICLE)) {
             is_commentable = false;
         }
 
@@ -692,8 +669,6 @@ bool MiscSpeech::IsVehicleTypeOK()
     return is_commentable;
 }
 
-// PC0071D8F0..0071D951. Original name/scope absent from PS2 MiscSpeech type.
-// The actual function is a direct callee of SoundAI::TerminatePursuit.
 int ScheduleForcedPursuitBailout(int speakerId)
 {
     if (SoundAI::Get()) {

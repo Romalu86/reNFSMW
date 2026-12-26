@@ -1,7 +1,7 @@
 #pragma once
 #include "FeHudElement.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original named members; PC layout and operations govern platform differences.
+
 class PursuitBoard : public HudElement, public IPursuitBoard {
     bool mInPursuit, mIsHiding;
     float mTimeUntilHidden, mTimeUntilBusted, mTimeUntilBackup;
@@ -22,19 +22,18 @@ class PursuitBoard : public HudElement, public IPursuitBoard {
     float mBustedBarOriginalWidth0, mBustedBarOriginalWidth1, mBustedBarOriginalWidth2;
     float mBustedBarOriginalWidth3, mBustedBarOriginalWidth4, mCooldownBarOriginalWidth;
 public:
-    PursuitBoard(UTL::COM::Object*, const char*, int);
+    PursuitBoard(UTL::COM::Object* pOutter, const char* pkg_name, int player_number);
     virtual ~PursuitBoard();
-    void Update(IPlayer*) ;
-    void SetInPursuit(bool) ; void SetIsHiding(bool) ;
-    void SetTimeUntilHidden(float) ; void SetTimeUntilBusted(float,bool) ;
-    void SetTimeUntilBackup(float) ; void SetIsInView(bool) ;
-    void SetPursuitDuration(float) ; void SetCooldownTimeRemaining(float) ;
-    void SetCooldownTimeRequired(float) ; void SetNumCopsInPursuit(int) ;
-    void SetNumCopsDestroyed(int,UCrc32,int,int) ; void SetNumCopsDamaged(int) ;
-    void SetTotalNumCopsInvolved(int) ; void SetHeliInvolvedInPursuit(bool) ;
-    void SetPursuitRep(int) ;
+    void Update(IPlayer* player) ;
+    void SetInPursuit(bool inPursuit) ; void SetIsHiding(bool isHiding) ;
+    void SetTimeUntilHidden(float timeUntilHidden) ; void SetTimeUntilBusted(float seconds,bool busted) ;
+    void SetTimeUntilBackup(float timeUntilBackup) ; void SetIsInView(bool isInView) ;
+    void SetPursuitDuration(float duration) ; void SetCooldownTimeRemaining(float cooldownTimeRemaining) ;
+    void SetCooldownTimeRequired(float cooldownTimeRequired) ; void SetNumCopsInPursuit(int numCops) ;
+    void SetNumCopsDestroyed(int numCops,UCrc32 vehicle,int bounty,int multiplier) ; void SetNumCopsDamaged(int numCops) ;
+    void SetTotalNumCopsInvolved(int numCops) ; void SetHeliInvolvedInPursuit(bool heliInvolved) ;
+    void SetPursuitRep(int rep) ;
 };
 
-// PC 0059FFD0 | PS2 _$_12PursuitBoard
 inline PursuitBoard::~PursuitBoard()
 {}

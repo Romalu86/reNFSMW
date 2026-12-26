@@ -1,8 +1,10 @@
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../../Gameplay/GRaceStatus.h"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/IFengHud.h"
 #include "../../../bware/inc/bware.hpp"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 #include <new>
 #include "../../Main/Event.h"
 
@@ -57,8 +59,6 @@ void EKnockoutRacer_MakeEvent_Callback(const void* staticData)
         ::new (memory) EKnockoutRacer(data->fRacer);
 }
 
-
-
 EKnockoutRacer::~EKnockoutRacer()
 {
     IGenericMessage* message;
@@ -66,14 +66,14 @@ EKnockoutRacer::~EKnockoutRacer()
     {
         char format[64];
         char description[64];
-        bSNPrintf(format,64,"%s",GetLocalizedString(0xC83F7261u));
+        bSNPrintf(format,64,"%s",GetLocalizedString(GAME_EVENT_TEXT_KEY_KNOCKOUT_RACER));
         bSNPrintf(description,64,format,fRacer->GetName());
         for (IPlayer* player=IPlayer::First(PLAYER_ALL);player;player=player->Next(PLAYER_ALL))
         {
             ISimable* simable=player->GetSimable();
             if (simable!=fRacer->GetSimable())
                 if (player->GetHud()->PcQueryInterface<IGenericMessage>(&message))
-                    message->RequestGenericMessage(description,false,0x8AB83EDBu,0,0,GenericMessage_Priority_1);
+                    message->RequestGenericMessage(description,false,FE_KEY_ZOOM_IN,0,0,GenericMessage_Priority_1);
         }
     }
 }

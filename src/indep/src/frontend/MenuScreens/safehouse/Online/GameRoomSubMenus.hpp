@@ -6,8 +6,6 @@
 
 namespace GRace { enum Type; }
 
-// Original class declaration. Native Scrollerina is180 bytes rather than the
-// original PS2 build's200; the complete PC object is464 bytes.
 class OL_GameRoomCarSelect : public MenuScreen
 {
 public:
@@ -40,8 +38,6 @@ private:
     TwoStageSlider AccelerationSlider,TopSpeedSlider,HandlingSlider;
 };
 
-// Original header own scopes line104/105 and108; native size24 includes
-// the leading virtual pointer and bTNode base at+4.
 class SelectableMode : public bTNode<SelectableMode>
 {
 public:
@@ -59,15 +55,15 @@ class EditGameDetails : public MenuScreen
 public:
     EditGameDetails(ScreenConstructorData* sd);
     ~EditGameDetails() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
 private:
     void Setup();
     void SetGameMode();
     void UpdateEditPosition();
-    void ChangeSelectedItem(int);
+    void ChangeSelectedItem(int direction);
     void FixUpOptionsForModeSwitch();
     void UpdateTrackDisplay();
-    int HandleMouseOptionPC(unsigned int);
+    int HandleMouseOptionPC(unsigned int nameHash);
     Scrollerina m_optionList;
     bTList<SelectableMode> m_modelist;
     bTList<SelectableTrack> m_CircuitTracks,m_SprintTracks,m_DragTracks;

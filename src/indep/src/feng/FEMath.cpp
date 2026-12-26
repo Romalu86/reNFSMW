@@ -1,6 +1,5 @@
 #include "FEMath.h"
 
-// PC 005B0040 | PS2 Identify__9FEMatrix4
 void FEMatrix4::Identify()
 {
     m11 = 1.0f; m12 = 0.0f; m13 = 0.0f; m14 = 0.0f;
@@ -9,7 +8,6 @@ void FEMatrix4::Identify()
     m41 = 0.0f; m42 = 0.0f; m43 = 0.0f; m44 = 1.0f;
 }
 
-// PC 005B0080 | PS2 FEMultMatrix__FP9FEVector3PC9FEMatrix4PC9FEVector3
 void FEMultMatrix(FEVector3* output, const FEMatrix4* matrix, const FEVector3* input)
 {
     float y = ((matrix->m32 * input->z + matrix->m12 * input->x) + matrix->m22 * input->y) + matrix->m42;
@@ -20,8 +18,7 @@ void FEMultMatrix(FEVector3* output, const FEMatrix4* matrix, const FEVector3* i
     output->z = z;
 }
 
-// PC 005AFF50 | PS2 GetMatrix__12FEQuaternionP9FEMatrix4
-void FEQuaternion::GetMatrix(FEMatrix4* matrix)
+void FEQuaternion::GetMatrix(FEMatrix4* rotmat)
 {
     float x2 = x + x;
     float y2 = y + y;
@@ -35,25 +32,24 @@ void FEQuaternion::GetMatrix(FEMatrix4* matrix)
     float wx = x2 * w;
     float wy = y2 * w;
     float wz = z2 * w;
-    matrix->m41 = 0.0f;
-    matrix->m42 = 0.0f;
-    matrix->m43 = 0.0f;
-    matrix->m14 = 0.0f;
-    matrix->m24 = 0.0f;
-    matrix->m34 = 0.0f;
-    matrix->m11 = 1.0f - (zz + yy);
-    matrix->m44 = 1.0f;
-    matrix->m21 = xy - wz;
-    matrix->m31 = wy + xz;
-    matrix->m12 = wz + xy;
-    matrix->m22 = 1.0f - (zz + xx);
-    matrix->m32 = yz - wx;
-    matrix->m13 = xz - wy;
-    matrix->m23 = wx + yz;
-    matrix->m33 = 1.0f - (yy + xx);
+    rotmat->m41 = 0.0f;
+    rotmat->m42 = 0.0f;
+    rotmat->m43 = 0.0f;
+    rotmat->m14 = 0.0f;
+    rotmat->m24 = 0.0f;
+    rotmat->m34 = 0.0f;
+    rotmat->m11 = 1.0f - (zz + yy);
+    rotmat->m44 = 1.0f;
+    rotmat->m21 = xy - wz;
+    rotmat->m31 = wy + xz;
+    rotmat->m12 = wz + xy;
+    rotmat->m22 = 1.0f - (zz + xx);
+    rotmat->m32 = yz - wx;
+    rotmat->m13 = xz - wy;
+    rotmat->m23 = wx + yz;
+    rotmat->m33 = 1.0f - (yy + xx);
 }
 
-// PC 005B6A30 | PS2 FEMultMatrix__FP9FEMatrix4PC9FEMatrix4T1
 void FEMultMatrix(FEMatrix4* output, const FEMatrix4* a, const FEMatrix4* b)
 {
     FEMatrix4 result;

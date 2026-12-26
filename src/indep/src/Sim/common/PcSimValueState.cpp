@@ -10,7 +10,6 @@ void PcCountdownState::Advance(float amount)
     }
 }
 
-
 PcBoxInertiaVector& PcBoxInertiaVector::Assign(float mass,float width,float height,float length)
 {
     const float x2=static_cast<float>(width)*width;

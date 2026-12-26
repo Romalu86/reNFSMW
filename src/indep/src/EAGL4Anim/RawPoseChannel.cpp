@@ -164,7 +164,6 @@ void RawPoseChannel::EvalInterpFrame(float t,int frame0,int frame1,float* output
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"

@@ -4,10 +4,8 @@
 #include <cmath>
 #include <cstring>
 
-// Original eViews global; actual PC extent differs from the PS2 array.
 eView eViews[24];
 
-// PC00505F80..00506011; original eView.cpp constructor.
 eView::eView()
 {
     std::memset(this, 0, sizeof(*this));
@@ -21,40 +19,34 @@ eView::eView()
     PixelMinSize = 4;
 }
 
-// PC00506020..00506028. Member cleanup owns the complete camera-mover
-// deletion loop00504350; no independent second template definition is added.
 eView::~eView() {}
 
-// PC 00502980..005029A7; original AttachCameraMover definition.
 void eView::AttachCameraMover(CameraMover* camera_mover)
 {
-    bNode* node=static_cast<bNode*>(camera_mover);
+    bNode* listNode=static_cast<bNode*>(camera_mover);
     bNode* first=CameraMoverList.HeadNode.Next;
-    CameraMoverList.HeadNode.Next=node;
-    first->Prev=node;
-    node->Prev=&CameraMoverList.HeadNode;
-    node->Next=first;
+    CameraMoverList.HeadNode.Next=listNode;
+    first->Prev=listNode;
+    listNode->Prev=&CameraMoverList.HeadNode;
+    listNode->Next=first;
     eUpdateViewMode();
 }
 
-// PC 005029B0..005029E2; original UnattachCameraMover definition.
 void eView::UnattachCameraMover(CameraMover* camera_mover)
 {
-    bNode* node = camera_mover;
-    bNode* next_node = node->Next;
-    bNode* prev_node = node->Prev;
+    bNode* listNode = camera_mover;
+    bNode* next_node = listNode->Next;
+    bNode* prev_node = listNode->Prev;
     prev_node->Next = next_node;
     next_node->Prev = prev_node;
     eUpdateViewMode();
 }
 
-// PC 004FCA70..004FCA75; PS2 GetVisibleState__5eViewPC8bVector3T1P8bMatrix4.
 eVisibleState eView::GetVisibleState(const bVector3* aabb_min,const bVector3* aabb_max,bMatrix4* local_world)
 {
     return GetVisibleStateSB(aabb_min,aabb_max,local_world);
 }
 
-// PC 00502860..0050289A; PS2 GetVisibleState__5eViewP6eModelP8bMatrix4.
 eVisibleState eView::GetVisibleState(eModel* model,bMatrix4* local_world)
 {
     __declspec(align(16)) bVector3 aabb_min,aabb_max;
@@ -62,7 +54,6 @@ eVisibleState eView::GetVisibleState(eModel* model,bMatrix4* local_world)
     return GetVisibleStateSB(&aabb_min,&aabb_max,local_world);
 }
 
-// PC 004FCA80..004FCAB2; PS2 GetPixelSize__5eViewff.
 int eView::GetPixelSize(float radius,float distance)
 {
     float pixel_size;
@@ -71,7 +62,6 @@ int eView::GetPixelSize(float radius,float distance)
     return static_cast<int>(pixel_size);
 }
 
-// PC 004FCAC0..004FCB54; PS2 GetPixelSize__5eViewPC8bVector3f.
 int eView::GetPixelSize(const bVector3* position,float radius)
 {
     bVector3* cam_position=pCamera->GetPosition();
@@ -87,7 +77,6 @@ int eView::GetPixelSize(const bVector3* position,float radius)
     return static_cast<int>(pixel_size);
 }
 
-// PC 004FCB60..004FCC3E; PS2 GetPixelSize__5eViewPC8bVector3T1.
 int eView::GetPixelSize(const bVector3* bbox_min,const bVector3* bbox_max)
 {
     float pos_x=bbox_min->x-bbox_max->x;
@@ -106,7 +95,6 @@ int eView::GetPixelSize(const bVector3* bbox_min,const bVector3* bbox_max)
     return static_cast<int>(pixel_size);
 }
 
-// PC 004FCC40..004FCC62; PS2 GetPlayerNumFromViewID__5eView.
 int eView::GetPlayerNumFromViewID()
 {
     switch (ID)
@@ -123,7 +111,6 @@ int eView::GetPlayerNumFromViewID()
 
 #include "eMath.hpp"
 
-// PC 005028A0..0050297F; PS2 BiasMatrixForZSorting__5eViewP8bMatrix4f.
 #pragma inline_depth(0)
 void eView::BiasMatrixForZSorting(bMatrix4* pL2W,float zBias)
 {
@@ -151,11 +138,8 @@ void eView::BiasMatrixForZSorting(bMatrix4* pL2W,float zBias)
 }
 #pragma inline_depth()
 
-// Native float cells9B0C60/64/68 and9B0C70/74/78. No aggregate size,
-// initializer or original camera/plane identifier is inferred.
 extern float pcPlaneOriginX,pcPlaneOriginY,pcPlaneOriginZ;
 extern float pcPlaneAxisX,pcPlaneAxisY,pcPlaneAxisZ;
-
 
 #pragma optimize("y", off)
 bool PcWithinReferencePlaneSlab(const bVector3& point)
@@ -176,11 +160,10 @@ extern eShaperLightRig ShaperLightsDefault;
 extern bMatrix4 eMathIdentityMatrix;
 extern bVector3 SunPosition;
 extern bMatrix4 environmentLightingMatrix;
-extern void BuildGraphicsLookAtMatrix(bMatrix4*,const bVector3*,const bVector3*,const bVector3*);
-extern int elSetupLightContext(eDynamicLightContext*,eShaperLightRig*,bMatrix4*,bMatrix4*,bVector4*,eView*);
-extern void eMulMatrix(bMatrix4*,bMatrix4*,bMatrix4*);
+extern void BuildGraphicsLookAtMatrix(bMatrix4* output,const bVector3* eye,const bVector3* target,const bVector3* up);
+extern int elSetupLightContext(eDynamicLightContext* light_context,eShaperLightRig* shaper_lights,bMatrix4* local_world,bMatrix4* world_view,bVector4* camera_world_position,eView* view);
+extern void eMulMatrix(bMatrix4* dest,bMatrix4* a,bMatrix4* b);
 
-// PC005029F0..00502BDC. Original own eView.cpp method00C6266C/00C62660.
 #pragma inline_depth(0)
 void eView::SetupWorldLightContext()
 {

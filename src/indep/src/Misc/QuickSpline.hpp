@@ -2,8 +2,6 @@
 #include "../../bware/inc/bMath.hpp"
 #include "../../bware/inc/bChunk.hpp"
 
-// Original declarations012C5174..012C5198. PC memory-image fields used below
-// retain their native offsets; R26 restores both allocating and borrowed constructors.
 enum QuickSplineBasisType { QUICKSPLINE_OVERHAUSER=0 };
 enum QuickSplineEndPointType
 {
@@ -13,8 +11,8 @@ class ReplaySnapshot;
 class QuickSpline
 {
 public:
-    QuickSpline(QuickSplineEndPointType,QuickSplineBasisType,int);
-    QuickSpline(QuickSplineEndPointType,QuickSplineBasisType,bVector4*,int);
+    QuickSpline(QuickSplineEndPointType endpoint_type,QuickSplineBasisType basis_type,int max_control_points);
+    QuickSpline(QuickSplineEndPointType endpoint_type,QuickSplineBasisType basis_type,bVector4* control_point_buffer,int num_buffer_entries);
     ~QuickSpline();
     float FindClosestParam(const bVector3& point,float initial_param,float error_tolerance,int use_euans_hack);
     float FindClosestLateralOffset(const bVector3& point,float initial_param,float* closest_param,float error_tolerance,int use_euans_hack);
@@ -24,7 +22,7 @@ public:
     float PcGetDistanceAtParameter(float param);
     void DoSnapshot(ReplaySnapshot* snapshot,int num_fields);
     void MemoryImageLoad(bVector4* control_point_buffer);
-    // Original own header line118 in UnloadSpline; native hash at+0.
+
     unsigned int GetHash() { return nHash; }
     bool HasKink();
     void SetNumControlPoints(int num_control_points);
@@ -58,22 +56,17 @@ int LoaderQuickSpline(bChunk* pChunk);
 void UnloadSpline(QuickSpline* pSplineToRemove);
 int UnloaderQuickSpline(bChunk* pChunk);
 
-
 inline QuickSplineEndPointType QuickSpline::GetEndPointType()
 { return EndPointType; }
-
 
 inline int QuickSpline::GetNumControlPoints()
 { return NumControlPoints; }
 
-
 inline float QuickSpline::GetMaxParam()
 { return MaxParam; }
 
-
 inline float QuickSpline::GetMinParam()
 { return MinParam; }
-
 
 inline void QuickSpline::SetControlPoint(int index,const bVector4& value)
 {
@@ -81,7 +74,6 @@ inline void QuickSpline::SetControlPoint(int index,const bVector4& value)
     pControlPoints[index].y=y;pControlPoints[index].x=x;pControlPoints[index].z=z;pControlPoints[index].w=w;
     ControlPointsDirty=1;
 }
-
 
 inline void QuickSpline::GetControlPoint(bVector4* destination,int index)
 {

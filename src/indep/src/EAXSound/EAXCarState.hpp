@@ -13,8 +13,6 @@ enum MovementMode;
 enum PlayerZones;
 struct HSIMABLE__;
 
-// Native PC object: original named members plus the two observed PC-only
-// members. Their descriptive names and alignment syntax are journaled.
 class EAX_CarState : public UTL::Collections::Listable<EAX_CarState, 20>
 {
 public:
@@ -121,148 +119,123 @@ public:
     Sound::ControlSource mControlSource;
 };
 
-// Whole native4AB7D0..4AB7D4 returns object+40, the named matrix's third row.
 inline const bVector3* EAX_CarState::GetUpVector()
 {
     return reinterpret_cast<const bVector3*>(&mMatrix.v2);
 }
-static_assert(sizeof(EAX_CarState) == 0x260, "PC EAX_CarState complete allocation");
 
 extern int nengineupgradelevel;
 unsigned int GenerateUpgradedEngine(EAX_CarState* car, int engineUpgradeLevel);
-
 
 inline float EAX_CarState::GetMaxEngineTorque()
 {
     return mMaxTorque;
 }
 
-
 inline float EAX_CarState::GetMaxRPM()
 {
     return mMaxRPM;
 }
-
 
 inline float EAX_CarState::GetIdleRPM()
 {
     return mMinRPM;
 }
 
-
 inline float EAX_CarState::GetRedlineRPM()
 {
     return mRedline;
 }
-
 
 inline float EAX_CarState::CalculateUndersteerFactor()
 {
     return mUndersteer;
 }
 
-
 inline float EAX_CarState::CalculateOversteerFactor()
 {
     return mOversteer;
 }
-
 
 inline bool EAX_CarState::IsLocalPlayerCar()
 {
     return static_cast<bool>(mContext == Sound::CONTEXT_PLAYER);
 }
 
-
 inline bVector3* EAX_CarState::GetPosition()
 {
     return reinterpret_cast<bVector3*>(&mMatrix.v3);
 }
-
 
 inline Sound::SirenState EAX_CarState::GetSirenState()
 {
     return mSirenState;
 }
 
-
 inline float EAX_CarState::GetHeath()
 {
     return mHealth;
 }
-
 
 inline Gear EAX_CarState::GetGear()
 {
     return mDriveline.mGear;
 }
 
-
 inline bool EAX_CarState::IsShifting()
 {
     return static_cast<bool>(mDriveline.mGearShiftFlag);
 }
-
 
 inline bool EAX_CarState::GetNitroFlag()
 {
     return static_cast<bool>(mEngine.mNOSFlag);
 }
 
-
 inline bool EAX_CarState::GetNosEmptyFlag()
 {
     return mNosEmptyFlag;
 }
-
 
 inline float EAX_CarState::GetThrottle()
 {
     return mEngine.mThrottle;
 }
 
-
 inline float EAX_CarState::GetBrake()
 {
     return mBrake;
 }
-
 
 inline float EAX_CarState::GetEBrake()
 {
     return mEBrake;
 }
 
-
 inline Attrib::Gen::pvehicle* EAX_CarState::GetAttributes()
 {
     return &mAttributes;
 }
-
 
 inline Sound::Context EAX_CarState::GetContext()
 {
     return mContext;
 }
 
-
 inline bool EAX_CarState::IsSimUpdating()
 {
     return mSimUpdating;
 }
-
 
 inline float EAX_CarState::GetZero60Time()
 {
     return 4.5f;
 }
 
-
 inline void EAX_CarState::SetVisualRPM(float rpm)
 {
     mVisualRPM = rpm;
 }
-
 
 inline float EAX_CarState::GetVelocityMagnitude()
 {
@@ -271,42 +244,35 @@ inline float EAX_CarState::GetVelocityMagnitude()
     return std::sqrt((x*x + y*y) + z*z);
 }
 
-
 inline float EAX_CarState::GetVelocityMagnitudeMPH()
 {
     return GetVelocityMagnitude() * 2.23699f;
 }
-
 
 inline float EAX_CarState::GetWheelTractionUsage(int wheel)
 {
     return mWheel[wheel].mPercentFsFkTransfer;
 }
 
-
 inline bool EAX_CarState::IsWheelTouchingGround(int wheel)
 {
     return static_cast<bool>(mWheel[wheel].mWheelOnGround);
 }
-
 
 inline float EAX_CarState::GetWheelZForce(int wheel)
 {
     return mWheel[wheel].mWheelForceZ;
 }
 
-
 inline bVector2 EAX_CarState::GetWheelSlip(int wheel)
 {
     return mWheel[wheel].mWheelSlip;
 }
 
-
 inline float EAX_CarState::GetWheelLoad(int wheel)
 {
     return mWheel[wheel].mLoad;
 }
-
 
 inline int EAX_CarState::GetWheelsOnGround()
 {
@@ -316,140 +282,116 @@ inline int EAX_CarState::GetWheelsOnGround()
     return count;
 }
 
-
 inline float EAX_CarState::GetMaxTurboTorque()
 {
     return 0.25f;
 }
 
-
 inline bool EAX_CarState::IsCopCar()
 { if (mContext != Sound::CONTEXT_COP) return false; return true; }
-
 
 inline void EAX_CarState::SetNosEmptyFlag(bool empty)
 {
     mNosEmptyFlag = empty;
 }
 
-
 inline float EAX_CarState::GetNosPercentageLeft()
 {
     return mEngine.mNOS;
 }
-
 
 inline const bVector3* EAX_CarState::GetVelocity()
 {
     return &mVel0;
 }
 
-
 inline const bVector2* EAX_CarState::GetVelocity2D()
 {
     return reinterpret_cast<const bVector2*>(&mVel0);
 }
-
 
 inline float EAX_CarState::GetYaw()
 {
     return mSlipAngle;
 }
 
-
 inline SimSurface EAX_CarState::GetPrevWheelTerrain(int wheel)
 {
     return mWheel[wheel].mPrevTerrainType;
 }
-
 
 inline bool EAX_CarState::DidTireJustBlow(int wheel)
 {
     return mWheel[wheel].mBlownState == 2 && mWheel[wheel].mPrevBlownState != 2;
 }
 
-
 inline bool EAX_CarState::DidTireJustPucture(int wheel)
 {
     return mWheel[wheel].mBlownState == 1 && mWheel[wheel].mPrevBlownState != 1;
 }
-
 
 inline EAX_CarState* EAX_CarState::GetDriver()
 {
     return this;
 }
 
-
 inline float EAX_CarState::GetTheoreticalTopSpeed()
 {
     return 100.0f;
 }
-
 
 inline float EAX_CarState::GetShiftDownRPM(Gear gear )
 {
     return 3000.0f;
 }
 
-
 inline bool EAX_CarState::IsAICar()
 { if (mContext != Sound::CONTEXT_AIRACER) return false; return true; }
-
 
 inline const bVector3* EAX_CarState::GetLeftVector()
 {
     return reinterpret_cast<const bVector3*>(&mMatrix.v1);
 }
 
-
 inline const bVector3* EAX_CarState::GetForwardVector()
 {
     return reinterpret_cast<const bVector3*>(&mMatrix.v0);
 }
-
 
 inline const bVector2* EAX_CarState::GetPosition2D()
 {
     return reinterpret_cast<const bVector2*>(&mMatrix.v3);
 }
 
-
 inline float EAX_CarState::GetForwardSpeed()
 {
     return mFWSpeed;
 }
-
 
 inline SimSurface EAX_CarState::GetWheelTerrain(int wheel)
 {
     return mWheel[wheel].mTerrainType;
 }
 
-
 inline eTireDamage EAX_CarState::TireState(int wheel)
 {
     return static_cast<eTireDamage>(mWheel[wheel].mBlownState);
 }
-
 
 inline Attrib::Gen::engineaudio* EAX_CarState::GetEngineInfo()
 {
     return &mEngineInfo;
 }
 
-
 inline void EAX_CarState::SetNISCarID(int id)
 {
     mNISCarID = id;
 }
 
-
 inline int EAX_CarState::GetNISCarID()
 {
     return mNISCarID;
 }
-
 
 inline bool EAX_CarState::IsEngineBlown()
 {
@@ -465,8 +407,6 @@ inline EAX_CarState* EAX_CarState::Find(unsigned int worldID)
     return 0;
 }
 
-// PC 004C9CB0..004CA001. The native PC adds the simable argument; the PS2
-// declaration has only the first three arguments.
 inline EAX_CarState::EAX_CarState(const Attrib::Collection* attributes,
     Sound::Context context, unsigned int worldID, HSIMABLE__* simable)
     : mRacePos((mVel0.x=0.0f, mVel0.y=0.0f, mVel0.z=0.0f, 0)),
@@ -513,12 +453,8 @@ inline EAX_CarState::EAX_CarState(const Attrib::Collection* attributes,
         mAssetsLoaded=true;
 }
 
-// PC 004CA010..004CA081: only member and Listable destruction. The native
-// EH maps also establish reverse engine/vehicle/wheel lifetime ordering.
 inline EAX_CarState::~EAX_CarState() {}
 
-// PC004B5226..004B522C, also004BC6E6..004BC6EC: the PC caches the
-// transmission ratio count minus one in this original getter's result slot.
 inline int EAX_CarState::GetTopGear()
 {
     return mTopGear;

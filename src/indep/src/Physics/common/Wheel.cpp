@@ -1,6 +1,5 @@
 #include "../Wheel.h"
-extern "C" float rsqrt(float);
-
+extern "C" float rsqrt(float x);
 
 void Wheel::UpdateTime(float dT)
 {
@@ -8,14 +7,12 @@ void Wheel::UpdateTime(float dT)
     else mSurfaceStick=0.0f;
 }
 
-
 Wheel::Wheel(unsigned int flags)
     : mWorldPos(0.02500000037252902984619140625f),mNormal(UMath::Vector4::kZero),mPosition(UMath::Vector3::kZero),
       mFlags(flags),mForce(UMath::Vector3::kZero),mAirTime(0.0f),mLocalArm(UMath::Vector3::kZero),mCompression(0.0f),
       mWorldArm(UMath::Vector3::kZero),mVelocity(UMath::Vector3::kZero),mSurface(SimSurface::kNull),
       mSurfaceStick(0.0f),mIntegral(UMath::Vector4::kZero)
 {}
-
 
 void Wheel::Reset()
 {
@@ -26,7 +23,6 @@ void Wheel::Reset()
     mSurface=SimSurface::kNull;
     mWorldPos=WWorldPos(0.02500000037252902984619140625f);
 }
-
 
 void Wheel::UpdateSurface(const SimSurface& surface)
 {
@@ -39,7 +35,6 @@ void Wheel::UpdateSurface(const SimSurface& surface)
 }
 
 #include "../../interfaces/simables/IRigidBody.h"
-
 
 bool Wheel::InitPosition(const IRigidBody& rb,float maxcompression)
 {
@@ -57,7 +52,6 @@ bool Wheel::InitPosition(const IRigidBody& rb,float maxcompression)
 
 #include "../../../bware/inc/bMath.hpp"
 
-// Native00671530..00671727; original own definition013B64F4.
 bool Wheel::UpdatePosition(const UMath::Vector3& body_av,const UMath::Vector3& body_lv,
     const UMath::Matrix4& body_matrix,const UMath::Vector3& cog,float dT,float wheel_radius,
     bool usecache,const WCollider* collider,float vehicle_height)

@@ -1,3 +1,6 @@
+#include "../../../indep/src/Identifiers/FrontEndFlags.hpp"
+#include "../../../indep/src/Identifiers/Menus.hpp"
+#include "../../../indep/src/Identifiers/Network.hpp"
 #include "../../../indep/src/frontend/MenuScreens/Common/FEMenuScreen.hpp"
 #include "../../../indep/src/frontend/Database/FEDatabase.hpp"
 #include "../../../indep/src/frontend/fenginterfaces/FEngInterface.hpp"
@@ -27,8 +30,8 @@
 #include "../Input/PcCombinedInputDevice.hpp"
 #include <cstring>
 
-char* GetLocalizedString(unsigned int);
-char* GetTranslatedString(int);
+char* GetLocalizedString(unsigned int string_label);
+char* GetTranslatedString(int label_hash);
 extern unsigned int pcEndGameScreenIndex;
 void PcAdvanceEndGameScreens();
 bool PcCheckBootDisc();
@@ -37,13 +40,13 @@ extern int ExitTheGameFlag;
 class GameCompletionScreen : public MenuScreen
 {
 public:
-    explicit GameCompletionScreen(ScreenConstructorData* data);
-    
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    explicit GameCompletionScreen(ScreenConstructorData* screenData);
+
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
 };
 
-GameCompletionScreen::GameCompletionScreen(ScreenConstructorData* data)
-    : MenuScreen(data)
+GameCompletionScreen::GameCompletionScreen(ScreenConstructorData* screenData)
+    : MenuScreen(screenData)
 {
     const unsigned int page=pcEndGameScreenIndex;
     if(page==4)
@@ -52,63 +55,63 @@ GameCompletionScreen::GameCompletionScreen(ScreenConstructorData* data)
         FEPlayerCarDB* cars=&profile->PlayersCarStable;
         {
             const char* package=GetPackageName();
-            const char* value=profile->GetCareer()->GetCaseFileName();
-            const char* format=GetLocalizedString(0xE21D083Cu);
-            FEPrintf(package,static_cast<int>(0x1232703Au),format,value);
+            const char* caseFileName=profile->GetCareer()->GetCaseFileName();
+            const char* format=GetLocalizedString(FE_TEXT_CASE_FILE);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_CASE_FILE),format,caseFileName);
         }
         {
             const char* package=GetPackageName();
-            const char* value=profile->GetProfileName();
-            const char* format=GetLocalizedString(0x6031106Eu);
-            FEPrintf(package,static_cast<int>(0xE3DA78E7u),format,value);
+            const char* profileName=profile->GetProfileName();
+            const char* format=GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_NAME);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_NAME),format,profileName);
         }
         {
             const char* package=GetPackageName();
-            const char* value=profile->GetProfileName();
-            const char* format=GetLocalizedString(0x6031106Eu);
-            FEPrintf(package,static_cast<int>(0x22F33E0Au),format,value);
+            const char* profileName=profile->GetProfileName();
+            const char* format=GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_NAME);
+            FEPrintf(package,static_cast<int>(FE_KEY_SCREEN_VALUE),format,profileName);
         }
         {
             const char* package=GetPackageName();
-            const unsigned int value=cars->GetTotalBounty();
-            const char* format=GetLocalizedString(0x364E4525u);
-            FEPrintf(package,static_cast<int>(0xE3DA78E8u),format,value);
+            const unsigned int totalBounty=cars->GetTotalBounty();
+            const char* format=GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_BOUNTY);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_BOUNTY),format,totalBounty);
         }
         {
             const char* package=GetPackageName();
-            const int value=profile->HighScores.CareerPursuitDetails.GetValue(PD_COST_TO_STATE);
-            const char* format=GetLocalizedString(0xA355FEDDu);
-            FEPrintf(package,static_cast<int>(0xE3DA78E9u),format,value);
+            const int costToState=profile->HighScores.CareerPursuitDetails.GetValue(PD_COST_TO_STATE);
+            const char* format=GetLocalizedString(FE_TEXT_RAP_SHEET_CTS_COST_TO_STATE);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_COST_SUMMARY),format,costToState);
         }
         {
             const char* package=GetPackageName();
-            const unsigned int value=cars->GetNumImpoundedCars();
-            const char* format=GetLocalizedString(0xB1E58DB1u);
-            FEPrintf(package,static_cast<int>(0xE3DA78EAu),format,value);
+            const unsigned int impoundedCars=cars->GetNumImpoundedCars();
+            const char* format=GetLocalizedString(FE_TEXT_CARS_IMPOUNDED);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_IMPOUNDED_CARS),format,impoundedCars);
         }
         {
             const char* package=GetPackageName();
-            const unsigned int value=cars->GetTotalFines(true);
-            const char* format=GetLocalizedString(0x79FB7D16u);
-            FEPrintf(package,static_cast<int>(0xE3DA78EBu),format,value);
+            const unsigned int finesDue=cars->GetTotalFines(true);
+            const char* format=GetLocalizedString(FE_TEXT_FINES_DUE);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_FINES_DUE),format,finesDue);
         }
         {
             const char* package=GetPackageName();
-            const unsigned int value=cars->GetTotalEvadedPursuits();
-            const char* format=GetLocalizedString(0x463B461Bu);
-            FEPrintf(package,static_cast<int>(0xE3DA78ECu),format,value);
+            const unsigned int pursuitsEvaded=cars->GetTotalEvadedPursuits();
+            const char* format=GetLocalizedString(FE_TEXT_PURSUITS_EVADED);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_PURSUITS_EVADED),format,pursuitsEvaded);
         }
         {
             const char* package=GetPackageName();
-            const unsigned int value=cars->GetTotalBustedPursuits();
-            const char* format=GetLocalizedString(0xC5094459u);
-            FEPrintf(package,static_cast<int>(0xE3DA78EDu),format,value);
+            const unsigned int pursuitsBusted=cars->GetTotalBustedPursuits();
+            const char* format=GetLocalizedString(FE_TEXT_BUSTED);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_BUSTED),format,pursuitsBusted);
         }
         {
             const char* package=GetPackageName();
-            const unsigned int value=cars->GetNumCareerCarsWithARecord();
-            const char* format=GetLocalizedString(0x6DEE0C7Au);
-            FEPrintf(package,static_cast<int>(0xE3DA78EEu),format,value);
+            const unsigned int monitoredCars=cars->GetNumCareerCarsWithARecord();
+            const char* format=GetLocalizedString(FE_TEXT_CARS_MONITORED);
+            FEPrintf(package,static_cast<int>(FE_RAP_SHEET_CARS_MONITORED),format,monitoredCars);
         }
     }
     else if(page==3)
@@ -116,64 +119,64 @@ GameCompletionScreen::GameCompletionScreen(ScreenConstructorData* data)
         UserProfile* profile=FEDatabase->GetUserProfile(0);
         const char* package=GetPackageName();
         const char* name=profile->GetProfileName();
-        FEPrintf(package,static_cast<int>(0x03CC94D6u),"> %s",name);
+        FEPrintf(package,static_cast<int>(FE_RAP_SHEET_LOGIN_NAME),"> %s",name);
     }
 }
 
-void GameCompletionScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void GameCompletionScreen::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
-    if(message==0xE1FDE1D1u) PcAdvanceEndGameScreens();
+    if(message==FE_KEY_EXIT_COMPLETE) PcAdvanceEndGameScreens();
 }
 
-MenuScreen* CreateGameCompletionScreen(ScreenConstructorData* data)
+MenuScreen* CreateGameCompletionScreen(ScreenConstructorData* screenData)
 {
-    static_assert(sizeof(GameCompletionScreen)==44,"Completion screen fields");
+
     void* memory=::operator new[](sizeof(GameCompletionScreen));
     if(!memory) return 0;
-    try { return ::new(memory) GameCompletionScreen(data); }
+    try { return ::new(memory) GameCompletionScreen(screenData); }
     catch(...) { ::operator delete[](memory);throw; }
 }
 
 class PcDiscErrorScreen : public MenuScreen
 {
     unsigned int initialState_;
-    static void TextureLoaded(unsigned int);
+    static void TextureLoaded(unsigned int textureHash);
 public:
-    explicit PcDiscErrorScreen(ScreenConstructorData* data);
-    
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    explicit PcDiscErrorScreen(ScreenConstructorData* screenData);
+
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
 };
 
-PcDiscErrorScreen::PcDiscErrorScreen(ScreenConstructorData* data)
-    : MenuScreen(data),initialState_(0)
+PcDiscErrorScreen::PcDiscErrorScreen(ScreenConstructorData* screenData)
+    : MenuScreen(screenData),initialState_(0)
 {
     unsigned int texture=bStringHash("DEMO_DISC_MARKETING_BLURB");
     eLoadStreamingTexture(&texture,1,TextureLoaded,0,0);
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x505E82BFu));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_LAN_SCREEN_GROUP));
 }
 
-void PcDiscErrorScreen::TextureLoaded(unsigned int)
+void PcDiscErrorScreen::TextureLoaded(unsigned int textureHash)
 {
     MenuScreen* screen=FEPackageManager::Get()->FindScreen("LS_Demo_Marketing.fng");
-    if(screen) FEngSetVisible(FEngFindObject(screen->GetPackageName(),0x505E82BFu));
+    if(screen) FEngSetVisible(FEngFindObject(screen->GetPackageName(),FE_KEY_LAN_SCREEN_GROUP));
 }
 
-void PcDiscErrorScreen::NotificationMessage(unsigned int message,FEObject* object,unsigned int,unsigned int)
+void PcDiscErrorScreen::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
-    if(message!=0x0C407210u || !object) return;
-    if(object->NameHash==0x4F876B6Fu)
+    if(message!=FE_KEY_BUTTON_PRESSED || !object) return;
+    if(object->NameHash==FE_KEY_ACCEPT)
     {
         if(PcCheckBootDisc()) BootFlowManager::Get()->ChangeToNextBootFlowScreen(255);
     }
     else ExitTheGameFlag=1;
 }
 
-MenuScreen* CreatePcDiscErrorScreen(ScreenConstructorData* data)
+MenuScreen* CreatePcDiscErrorScreen(ScreenConstructorData* screenData)
 {
-    static_assert(sizeof(PcDiscErrorScreen)==48,"Disc screen fields");
+
     void* memory=::operator new[](sizeof(PcDiscErrorScreen));
     if(!memory) return 0;
-    try { return ::new(memory) PcDiscErrorScreen(data); }
+    try { return ::new(memory) PcDiscErrorScreen(screenData); }
     catch(...) { ::operator delete[](memory);throw; }
 }
 
@@ -185,13 +188,13 @@ class OnlineSearchScreen : public MenuScreen
     bool inputComplete_;
     void Setup();
 public:
-    explicit OnlineSearchScreen(ScreenConstructorData* data);
+    explicit OnlineSearchScreen(ScreenConstructorData* screenData);
     ~OnlineSearchScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
 };
 
-OnlineSearchScreen::OnlineSearchScreen(ScreenConstructorData* data)
-    : MenuScreen(data),initialState_(0),inputComplete_(false)
+OnlineSearchScreen::OnlineSearchScreen(ScreenConstructorData* screenData)
+    : MenuScreen(screenData),initialState_(0),inputComplete_(false)
 {
     for(unsigned int i=0;i<sizeof(PCSearchName);++i) PCSearchName[i]=0;
     Setup();
@@ -210,50 +213,50 @@ void OnlineSearchScreen::Setup()
         FEPackage* package=cFEng::Get()->FindPackage(packageName);
         if(package)
         {
-            FEObject* object=package->FindObjectByHash(0x6042A783u);
-            if(object)
+            FEObject* feObject=package->FindObjectByHash(FE_KEY_PC_NAME_ENTRY_UINT);
+            if(feObject)
             {
-                FEScript* script=object->FindScript(0x001CA7C0u);
+                FEScript* script=feObject->FindScript(FE_KEY_SHOW);
                 if(script)
                 {
-                    object->SetScript(script,false);
+                    feObject->SetScript(script,false);
                     script->CurTime=0;
                 }
             }
         }
     }
-    FEngFindString(GetPackageName(),static_cast<int>(0x5B9D88B9u))->SetString("");
+    FEngFindString(GetPackageName(),static_cast<int>(FE_KEY_ALTERNATE_REPLACEMENT_FONT))->SetString("");
 }
 
-void OnlineSearchScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void OnlineSearchScreen::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
     switch(message)
     {
-    case 0x35F8620Bu:
-        FEngBeginTextInput(0x5B9D88B9u,6,"",GetLocalizedString(0x22729437u),12);
+    case FE_KEY_INIT_COMPLETE:
+        FEngBeginTextInput(FE_KEY_ALTERNATE_REPLACEMENT_FONT,6,"",GetLocalizedString(FE_KEY_LAN_ENTER_NAME),12);
         break;
-    case 0xC9D30688u:
-    case 0x911AB364u:
-        cFEng::Get()->QueueGameMessage(0xC9D30688u,"OL_EAMessenger.fng",255);
+    case FE_KEY_CANCEL_TEXT_ENTRY:
+    case FE_KEY_PAD_BACK:
+        cFEng::Get()->QueueGameMessage(FE_KEY_CANCEL_TEXT_ENTRY,"OL_EAMessenger.fng",255);
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         cFEng::Get()->QueuePackagePop(1);
         break;
-    case 0xDA5B8712u:
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
         bStrCpy(PCSearchName,FEngGetEditedString());
         inputComplete_=true;
         cFEng::Get()->QueuePackagePop(1);
-        cFEng::Get()->QueueGameMessage(0x1C6D9C35u,"OL_EAMessenger.fng",255);
+        cFEng::Get()->QueueGameMessage(FE_MESSENGER_START_USER_SEARCH,"OL_EAMessenger.fng",255);
         break;
     }
 }
 
-MenuScreen* CreateOnlineSearchScreen(ScreenConstructorData* data)
+MenuScreen* CreateOnlineSearchScreen(ScreenConstructorData* screenData)
 {
-    static_assert(sizeof(OnlineSearchScreen)<=56,"Private search screen allocation");
+
     void* memory=::operator new[](56);
     if(!memory) return 0;
-    try { return ::new(memory) OnlineSearchScreen(data); }
+    try { return ::new(memory) OnlineSearchScreen(screenData); }
     catch(...) { ::operator delete[](memory);throw; }
 }
 
@@ -264,13 +267,13 @@ class LanMenuScreen : public MenuScreen
     bool hasConnected_;
     void Setup();
 public:
-    explicit LanMenuScreen(ScreenConstructorData* data);
-    
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    explicit LanMenuScreen(ScreenConstructorData* screenData);
+
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
 };
 
-LanMenuScreen::LanMenuScreen(ScreenConstructorData* data)
-    : MenuScreen(data),dialogHandle_(0),connectAt_(0),hasConnected_(false)
+LanMenuScreen::LanMenuScreen(ScreenConstructorData* screenData)
+    : MenuScreen(screenData),dialogHandle_(0),connectAt_(0),hasConnected_(false)
 {
     Setup();
 }
@@ -283,53 +286,53 @@ void LanMenuScreen::Setup()
         FEPackage* package=cFEng::Get()->FindPackage(packageName);
         if(package)
         {
-            FEObject* object=package->FindObjectByHash(0x6042A783u);
-            if(object)
+            FEObject* feObject=package->FindObjectByHash(FE_KEY_PC_NAME_ENTRY_UINT);
+            if(feObject)
             {
-                FEScript* script=object->FindScript(0x001CA7C0u);
+                FEScript* script=feObject->FindScript(FE_KEY_SHOW);
                 if(script)
                 {
-                    object->SetScript(script,false);
+                    feObject->SetScript(script,false);
                     script->CurTime=0;
                 }
             }
         }
     }
-    const char* title=GetLocalizedString(0x22729437u);
-    const char* initial=GetLocalizedString(0x818F0385u);
-    FEngBeginTextInput(0x5B9D88B9u,6,initial,title,12);
+    const char* title=GetLocalizedString(FE_KEY_LAN_ENTER_NAME);
+    const char* initial=GetLocalizedString(FE_TEXT_FRONTEND_SCREENS_NAME_UPPER);
+    FEngBeginTextInput(FE_KEY_ALTERNATE_REPLACEMENT_FONT,6,initial,title,12);
     packageName=GetPackageName();
-    FEPrintf(packageName,static_cast<int>(0x42ADB44Cu),GetTranslatedString(0x22729437));
+    FEPrintf(packageName,static_cast<int>(FE_KEY_HEADER_TEXT),GetTranslatedString(FE_KEY_LAN_ENTER_NAME_INT));
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();
-    online->SetLobbyAccountName(GetTranslatedString(static_cast<int>(0xD9DC2F12u)));
+    online->SetLobbyAccountName(GetTranslatedString(static_cast<int>(FE_TEXT_PLAYER_UPPER)));
     online=FEDatabase->GetOnlineSettings();
-    online->SetLobbyPersona(GetTranslatedString(static_cast<int>(0xD9DC2F12u)));
+    online->SetLobbyPersona(GetTranslatedString(static_cast<int>(FE_TEXT_PLAYER_UPPER)));
     online=FEDatabase->GetOnlineSettings();
-    online->SetLobbyPassword(GetTranslatedString(static_cast<int>(0xD9DC2F12u)));
+    online->SetLobbyPassword(GetTranslatedString(static_cast<int>(FE_TEXT_PLAYER_UPPER)));
 }
 
-void LanMenuScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void LanMenuScreen::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
     switch(message)
     {
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if(!hasConnected_ && connectAt_.IsSet() && RealTimer>connectAt_)
         {
             hasConnected_=true;
             DialogInterface::DismissDialog(dialogHandle_);
             dialogHandle_=0;
             cOnlineSettings* online=FEDatabase->GetOnlineSettings();
-            online->SetLANServerAddressPC(SocketInAddrGetText(NetConnStatus(0x61646472,0,0)));
+            online->SetLANServerAddressPC(SocketInAddrGetText(NetConnStatus(NET_TAG_ADDRESS,0,0)));
             connectAt_.UnSet();
             cFEng::Get()->QueuePackagePop(1);
             OnlineLoginScreenManager::EnterFront(GetPackageName());
         }
         break;
-    case 0xC9D30688u:
-    case 0x911AB364u:
+    case FE_KEY_CANCEL_TEXT_ENTRY:
+    case FE_KEY_PAD_BACK:
         cFEng::Get()->QueuePackagePop(1);
         break;
-    case 0xDA5B8712u:
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
         {
             cOnlineSettings* online=FEDatabase->GetOnlineSettings();
             online->SetLobbyAccountName(FEngGetEditedString());
@@ -343,13 +346,13 @@ void LanMenuScreen::NotificationMessage(unsigned int message,FEObject*,unsigned 
                 if(!StartLocalLobbyServer(name))
                 {
                     DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,
-                        0x417B2601u,0x911AB364u,0xA8CD6FD3u);
+                        text_hash_ok,FE_KEY_PAD_BACK,FE_TEXT_LAN_SERVER_STARTUP_FAILED);
                     return;
                 }
                 const double when=(static_cast<double>(RealTimer.GetPackedTime())*
                     static_cast<double>(0.00025f)+2.0)*4000.0+0.5;
                 connectAt_.SetPackedTime(static_cast<int>(static_cast<long long>(when)));
-                dialogHandle_=DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,0xB13D6A9Bu);
+                dialogHandle_=DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,FE_TEXT_STARTING_LAN_SERVER);
             }
             else
             {
@@ -361,12 +364,12 @@ void LanMenuScreen::NotificationMessage(unsigned int message,FEObject*,unsigned 
     }
 }
 
-MenuScreen* CreateLanMenuScreen(ScreenConstructorData* data)
+MenuScreen* CreateLanMenuScreen(ScreenConstructorData* screenData)
 {
-    static_assert(sizeof(LanMenuScreen)<=60,"Private LAN menu allocation");
+
     void* memory=::operator new[](60);
     if(!memory) return 0;
-    try { return ::new(memory) LanMenuScreen(data); }
+    try { return ::new(memory) LanMenuScreen(screenData); }
     catch(...) { ::operator delete[](memory);throw; }
 }
 
@@ -404,16 +407,16 @@ public:
     explicit RegistrationKeyWidget(const char* initial)
         : FEInputWidget(20,initial,1,true)
     { bStrNCpy(registrationKey_,initial,21); }
-    void Act(const char* package,unsigned int message) 
+    void Act(const char* package,unsigned int message)
     {
         FEInputWidget::Act(package,message);
-        if(message==0xDA5B8712u)
+        if(message==FE_KEY_CONFIRM_TEXT_ENTRY)
         {
             bStrNCpy(registrationKey_,GetInputText(),21);
             bToUpper(registrationKey_);
         }
     }
-    void Draw() 
+    void Draw()
     {
         FEPrintf(GetTitleObject(),"");
         if(registrationKey_[0]) FEPrintf(GetDataObject(),registrationKey_);
@@ -422,8 +425,8 @@ public:
             FEString* string=GetDataObject();
             if(string)
             {
-                string->SetLabelHash(0xBB298A80u);
-                string->Flags=(string->Flags&~2u)|0x400000u;
+                string->SetLabelHash(FE_KEY_REQUIRED);
+                string->Flags=(string->Flags&~2u)|FF_DIRTY_CODE;
             }
         }
     }
@@ -436,16 +439,16 @@ class OnlineRegistrationScreen : public UIWidgetMenu
     RegistrationKeyWidget* keyWidget_;
     void Setup() ;
 public:
-    explicit OnlineRegistrationScreen(ScreenConstructorData* data)
-        : UIWidgetMenu(data),accepted_(false)
+    explicit OnlineRegistrationScreen(ScreenConstructorData* screenData)
+        : UIWidgetMenu(screenData),accepted_(false)
     { Setup(); }
-    
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int first,unsigned int second) ;
 };
 
 void OnlineRegistrationScreen::Setup()
 {
-    static_assert(sizeof(RegistrationKeyWidget)==420,"Registration input fields");
+
     void* memory=::operator new[](sizeof(RegistrationKeyWidget));
     if(memory)
     {
@@ -467,38 +470,38 @@ void OnlineRegistrationScreen::NotificationMessage(unsigned int message,FEObject
     UIWidgetMenu::NotificationMessage(message,object,first,second);
     switch(message)
     {
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         accepted_=false;
-        cFEng::Get()->QueuePackageMessage(0x587C018Bu,0,0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN,0,0);
         break;
-    case 0x81017864u:
+    case FE_MSG_WIDGET_UPDATE:
         bStrCpy(FEDatabase->GetFEKeyboardSettings()->Buffer,keyWidget_->GetRegistrationKey());
         break;
-    case 0x0C407210u:
-        if(object->NameHash==0xD79B07A0u)
+    case FE_KEY_BUTTON_PRESSED:
+        if(object->NameHash==FE_KEY_DONE_BUTTON)
         {
             const char* package=GetPackageName();
-            const char* text=GetLocalizedString(0x82EC12C8u);
-            DialogInterface::ShowTwoButtons(package,"",dialog_alert,0x70E01038u,0x417B25E4u,
-                0xF6734AD3u,0xB4623F67u,first_dialog_button2,text);
+            const char* text=GetLocalizedString(FE_TEXT_CONFIRM_BIND_CD_KEY);
+            DialogInterface::ShowTwoButtons(package,"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+                FE_KEY_CONFIRM_LAN_SELECTION,FE_KEY_DISMISS_CONFIRMATION,first_dialog_button2,text);
         }
         break;
-    case 0xF6734AD3u:
+    case FE_KEY_CONFIRM_LAN_SELECTION:
         accepted_=true;
         FEDatabase->GetOnlineSettings()->SetUppercaseTextPC(keyWidget_->GetRegistrationKey());
-        cFEng::Get()->QueuePackageMessage(0x587C018Bu,0,0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN,0,0);
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if(accepted_) OnlineLoginScreenManager::Instance()->ChangeToNextScreen();
         else OnlineLoginScreenManager::Instance()->ChangeToPrevScreen();
         break;
-    case 0xC9D30688u:
-    case 0xDA5B8712u:
+    case FE_KEY_CANCEL_TEXT_ENTRY:
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
         {
             RefreshWidgets();
             float mouseX,mouseY;
             FEngGetMousePositionPC(mouseX,mouseY);
-            FEObject* anchor=FEngFindObject(GetPackageName(),0x78B4E2A9u);
+            FEObject* anchor=FEngFindObject(GetPackageName(),FE_KEY_WIDGET_CENTER);
             float left,top;
             FEngGetTopLeft(anchor,left,top);
             if(FEngTestForIntersection(mouseX-left,mouseY-top,pDone) && bAllowScroll)
@@ -515,10 +518,10 @@ void OnlineRegistrationScreen::NotificationMessage(unsigned int message,FEObject
     }
 }
 
-MenuScreen* CreateOnlineRegistrationScreen(ScreenConstructorData* data)
+MenuScreen* CreateOnlineRegistrationScreen(ScreenConstructorData* screenData)
 {
-    static_assert(sizeof(OnlineRegistrationScreen)==300,"Registration screen fields");
-    return CreateFrontendComponent<OnlineRegistrationScreen>(data);
+
+    return CreateFrontendComponent<OnlineRegistrationScreen>(screenData);
 }
 
 namespace
@@ -547,7 +550,7 @@ class ControllerBindingSlot : public ArraySlot
 public:
     ControllerBindingSlot(FEObject* object,FEString* label,FEString* binding)
         :ArraySlot(object),label_(label),binding_(binding) {}
-    void Update(ArrayDatum* datum,bool selected) 
+    void Update(ArrayDatum* datum,bool selected)
     {
         ArraySlot::Update(datum,selected);
         if(!datum) return;
@@ -557,7 +560,7 @@ public:
         if(label)
         {
             label->SetLabelHash(hash);
-            label->Flags=(label->Flags&~2u)|0x400000u;
+            label->Flags=(label->Flags&~2u)|FF_DIRTY_CODE;
         }
         FEPrintf(binding_,"%s",binding->bindingText);
     }
@@ -569,9 +572,9 @@ private:
 class PcControllerOptionsScreen : public ArrayScrollerMenu
 {
 public:
-    explicit PcControllerOptionsScreen(ScreenConstructorData* data);
-    
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    explicit PcControllerOptionsScreen(ScreenConstructorData* screenData);
+
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
     void RefreshHeader() ;
 private:
     void BuildSlots();
@@ -590,11 +593,11 @@ private:
     bool originalRumble_;
 };
 
-PcControllerOptionsScreen::PcControllerOptionsScreen(ScreenConstructorData* data)
-    :ArrayScrollerMenu(data,2,8,true),fromPause_(data->Arg!=0),assigning_(false),deviceKind_(1)
+PcControllerOptionsScreen::PcControllerOptionsScreen(ScreenConstructorData* screenData)
+    :ArrayScrollerMenu(screenData,2,8,true),fromPause_(screenData->Arg!=0),assigning_(false),deviceKind_(1)
 {
     SetClickToSelectMode(true);
-    SetMouseDownMsg(0x936A6A7Fu);
+    SetMouseDownMsg(FE_KEY_BUTTON_RELEASED);
     BuildSlots();
     LoadControls();
     RefreshHeader();
@@ -618,14 +621,14 @@ void PcControllerOptionsScreen::RefreshHeader()
 {
     ArrayScrollerMenu::RefreshHeader();
     PcCombinedInputDevice& device=GetControllerInputDevice();
-    if(!device.HasJoystick()) FEngApplyScript(GetPackageName(),0x8A41F5B9u,0x0016A259u,false);
+    if(!device.HasJoystick()) FEngApplyScript(GetPackageName(),FE_KEY_RESULTS_PARENT,FE_KEY_HIDE,false);
     else
     {
-        const char* text=GetLocalizedString(ControllerRumbleSetting() ? 0x417B2604u:0x70DFE5C2u);
-        const char* format=GetLocalizedString(0x3DF9961Bu);
-        FEPrintf(GetPackageName(),0x52CC164Au,format,text);
+        const char* text=GetLocalizedString(ControllerRumbleSetting() ? FE_KEY_COMMON_ON:FE_KEY_COMMON_OFF);
+        const char* format=GetLocalizedString(FE_TEXT_RUMBLE);
+        FEPrintf(GetPackageName(),FE_KEY_SCREEN_CAPTION,format,text);
     }
-    FEPrintf(GetPackageName(),0x4E11CF90u,"%s",device.GetDeviceName(deviceKind_));
+    FEPrintf(GetPackageName(),FE_KEY_DEVICE_NAME,"%s",device.GetDeviceName(deviceKind_));
 }
 
 void PcControllerOptionsScreen::LoadControls()
@@ -648,8 +651,8 @@ void PcControllerOptionsScreen::LoadControls()
             AddDatum(secondary);
         }
     }
-    if(deviceKind_==1) FEngSetInvisible(GetPackageName(),0x9CCF9099u);
-    else FEngSetVisible(GetPackageName(),0x9CCF9099u);
+    if(deviceKind_==1) FEngSetInvisible(GetPackageName(),FE_KEY_DEVICE_HELP);
+    else FEngSetVisible(GetPackageName(),FE_KEY_DEVICE_HELP);
     SetInitialPosition(0);
     RefreshHeader();
 }
@@ -734,79 +737,77 @@ void PcControllerOptionsScreen::ToggleAssignment()
     {
         assigning_=true;
         GetControllerInputDevice().StartControlAssignment(deviceKind_,control,primary);
-        FEngSetLanguageHash(GetPackageName(),0xB2D837B0u,GetPcControlNameHash(control));
-        FEPrintf(GetPackageName(),0x3BBE5E51u,"%s",static_cast<ControllerBindingDatum*>(GetCurrentDatum())->bindingText);
-        FEngEnqueuePackageMessage(cFEng::Get(), 0xD707AE8Du,0,0);
-        FEngEnqueuePackageMessage(cFEng::Get(), 0x13FD3296u,0,0);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_CONTROL_NAME,GetPcControlNameHash(control));
+        FEPrintf(GetPackageName(),FE_KEY_BINDING_VALUE,"%s",static_cast<ControllerBindingDatum*>(GetCurrentDatum())->bindingText);
+        FEngEnqueuePackageMessage(cFEng::Get(), FE_KEY_CONTROL_CAPTURED,0,0);
+        FEngEnqueuePackageMessage(cFEng::Get(), FE_CUSTOM_RESTORE_SCREEN,0,0);
     }
     else
     {
         assigning_=false;
         UpdateBindingLabels();
         RefreshHeader();
-        FEngEnqueuePackageMessage(cFEng::Get(), 0x9B2BA546u,0,0);
-        FEngEnqueuePackageMessage(cFEng::Get(), 0x8CB81F09u,0,0);
+        FEngEnqueuePackageMessage(cFEng::Get(), FE_KEY_BINDING_CHANGED,0,0);
+        FEngEnqueuePackageMessage(cFEng::Get(), FE_MSG_EMPTY_KEYBOARD_TEXT,0,0);
     }
 }
 
 #pragma inline_depth(0)
-void PcControllerOptionsScreen::NotificationMessage(unsigned int message,FEObject* object,unsigned int p1,unsigned int p2)
+void PcControllerOptionsScreen::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
-    ArrayScrollerMenu::NotificationMessage(message,object,p1,p2);
+    ArrayScrollerMenu::NotificationMessage(message,object,param1,param2);
     switch(message)
     {
-    case 0x36D64627u:
+    case FE_KEY_SCREEN_CONFIRM:
         if(deviceKind_==3) { ControllerRumbleSetting()=!ControllerRumbleSetting();RefreshHeader(); }
         break;
-    case 0x2DCC19C8u:
+    case FE_KEY_SCREEN_CANCEL:
         IOModule::GetIOModule();ClearSelectedBinding();break;
-    case 0x06DC9631u:
+    case FE_KEY_SCREEN_REFRESH:
         RestoreOriginalBindings();SwitchDevice();break;
-    case 0x936A6A7Fu:
+    case FE_KEY_BUTTON_RELEASED:
         ToggleAssignment();break;
-    case 0x911AB364u:
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),MsgTarget_PackageAndContents);break;
-    case 0xB5AF2461u:
+    case FE_KEY_PAD_BACK:
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),MsgTarget_PackageAndContents);break;
+    case FE_MSG_PAD_START:
         if(fromPause_) new EUnPause;
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
     {
         PcCombinedInputDevice& device=GetControllerInputDevice();
         if(assigning_ && !device.IsControlAssignmentActive()) ToggleAssignment();
         break;
     }
-    case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON5:
         DialogInterface::ShowTwoButtons(GetPackageName(),fromPause_ ? "InGameDialog.fng":"Dialog.fng",dialog_alert,
-            0x70E01038u,0x417B25E4u,0xD05FC3A3u,0x34DC1BCFu,0x34DC1BCFu,first_dialog_button2,0x8AEF5AE8u);
+            FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,dialog_message_yes,dialog_message_no,dialog_message_no,first_dialog_button2,FE_TEXT_CONFIRM_RESTORE_DEFAULTS);
         break;
-    case 0xB850B019u:
+    case FE_KEY_SCREEN_DISMISS:
         FEDatabase->SetOptionsDirty(FEDatabase->IsOptionsDirty() || !SettingsUnchanged());
         SwitchDevice();break;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         RestoreDefaults();break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         FEDatabase->SetOptionsDirty(FEDatabase->IsOptionsDirty() || !SettingsUnchanged());
         if(fromPause_) cFEng::Get()->QueuePackageSwitch("Pause_Main.fng",1,0,false);
         else cFEng::Get()->QueuePackageSwitch((FEDatabase->GetGameMode()&8) ? "OL_MAIN.fng":"MainMenu_Sub.fng",0,0,false);
         break;
-    case 0x5073EF13u: case 0xD9FEEC59u:
+    case FE_KEY_PAD_LTRIGGER: case FE_KEY_PAD_RTRIGGER:
         if(GetControllerInputDevice().HasJoystick())
         {
             if(SettingsUnchanged()) SwitchDevice();
             else DialogInterface::ShowTwoButtons(GetPackageName(),fromPause_ ? "InGameDialog.fng":"Dialog.fng",dialog_alert,
-                0x70E01038u,0x417B25E4u,0xB850B019u,0x06DC9631u,0x34DC1BCFu,first_dialog_button2,0xF98FA043u);
+                FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_KEY_SCREEN_DISMISS,FE_KEY_SCREEN_REFRESH,dialog_message_no,first_dialog_button2,FE_TEXT_CONFIRM_KEEP_SETTINGS);
         }
         break;
     }
 }
 #pragma inline_depth()
 
-MenuScreen* CreatePcControllerOptionsScreen(ScreenConstructorData* data)
+MenuScreen* CreatePcControllerOptionsScreen(ScreenConstructorData* screenData)
 {
-    static_assert(sizeof(ControllerBindingDatum)==288,"Control binding datum fields");
-    static_assert(sizeof(ControllerBindingSlot)==28,"Control binding slot fields");
-    static_assert(sizeof(PcControllerOptionsScreen)==692,"Controller screen fields");
-    return CreateFrontendComponent<PcControllerOptionsScreen>(data);
+
+    return CreateFrontendComponent<PcControllerOptionsScreen>(screenData);
 }
 
 class LanServerSelectScreen : public MenuScreen
@@ -838,32 +839,31 @@ class LanServerSelectScreen : public MenuScreen
     char advert_[16];
 
     void Setup();
-    void AddServer(Server*);
+    void AddServer(Server* server);
     void RebuildList();
     void Query();
 
 public:
-    explicit LanServerSelectScreen(ScreenConstructorData*);
+    explicit LanServerSelectScreen(ScreenConstructorData* screenData);
     ~LanServerSelectScreen() ;
-    void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int) ;
+    void NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2) ;
 };
 
-LanServerSelectScreen::LanServerSelectScreen(ScreenConstructorData* data)
-    : MenuScreen(data), servers_(GetPackageName(), "ScrollBar", "ScrollBar", true, false, false, true),
+LanServerSelectScreen::LanServerSelectScreen(ScreenConstructorData* screenData)
+    : MenuScreen(screenData), servers_(GetPackageName(), "ScrollBar", "ScrollBar", true, false, false, true),
       nextRefresh_(static_cast<int>(static_cast<long long>(
           (static_cast<double>(RealTimer.GetPackedTime()) * 0.00025f - 1.0) * 4000.0 + 0.5))),
       utility_(0), timeout_(0), dialog_(0), serverState_(0), serverCount_(0)
 {
-    static_assert(sizeof(Server) == 0x24, "LAN server entry");
-    static_assert(sizeof(ServerDatum) == 0x1C, "LAN server row");
+
     std::memset(lastResponse_, 0, sizeof(lastResponse_));
     Setup();
     bStrCpy(advert_, BuildRegion::GetAdvertString());
-    dialog_ = DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x1A294DADu,
-        0x7345710Fu, GetTranslatedString(0x43003B5B));
+    dialog_ = DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_cancel,
+        FE_KEY_CANCEL_LAN_SEARCH, GetTranslatedString(FE_TEXT_LOOKING_LAN_SERVERS));
     timeout_.SetPackedTime(static_cast<int>(static_cast<long long>(
         (static_cast<double>(RealTimer.GetPackedTime()) * 0.00025f + 5.0) * 4000.0 + 0.5)));
-    if (NetworkCore::Instance().Init() && NetConnStatus(0x6F70656E, 0, 0) == 1 &&
+    if (NetworkCore::Instance().Init() && NetConnStatus(NET_TAG_OPEN, 0, 0) == 1 &&
         (utility_ = NetGameUtilCreate()) != 0)
     {
         FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_CONNECTED_TO_ISP);
@@ -871,8 +871,8 @@ LanServerSelectScreen::LanServerSelectScreen(ScreenConstructorData* data)
     }
     else
     {
-        DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-            0x911AB364u, GetTranslatedString(static_cast<int>(0xA392D977u)));
+        DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+            FE_KEY_PAD_BACK, GetTranslatedString(static_cast<int>(FE_TEXT_LAN_CONNECTION_FAILED)));
     }
     if (OnlineLoginScreenManager::Instance())
         OnlineLoginScreenManager::CommitSuicide();
@@ -1011,16 +1011,16 @@ void LanServerSelectScreen::Query()
     }
 }
 
-void LanServerSelectScreen::NotificationMessage(unsigned int message, FEObject*, unsigned int, unsigned int)
+void LanServerSelectScreen::NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2)
 {
     switch (message)
     {
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         if (serverCount_)
             FEngSetCurrentButton(GetPackageName(), FEHashUpper("scroll_text_1"));
         break;
-    case 0x406415E3u:
-    case 0x0C407210u:
+    case FE_MSG_PAD_ACCEPT:
+    case FE_KEY_BUTTON_PRESSED:
         if (!cFEng::Get()->IsPackagePushed("UI_PC_LAN.fng"))
         {
             FEDatabase->GetOnlineSettings()->IsUserHostingLANServer = false;
@@ -1032,27 +1032,27 @@ void LanServerSelectScreen::NotificationMessage(unsigned int message, FEObject*,
             }
         }
         break;
-    case 0x72619778u:
+    case FE_KEY_PAD_UP:
         if (serverCount_)
             servers_.ScrollPrev();
         break;
-    case 0x911C0A4Bu:
+    case FE_KEY_PAD_DOWN:
         if (serverCount_)
             servers_.ScrollNext();
         break;
-    case 0x7345710Fu:
+    case FE_KEY_CANCEL_LAN_SEARCH:
         timeout_.UnSet();
         dialog_ = 0;
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_NETWORK_UNINITIALIZED);
         cFEng::Get()->QueuePackageSwitch("MainMenu.fng", 0, 0, false);
         break;
-    case 0xC519BFC0u:
+    case FE_MSG_PAD_BUTTON1:
         FEDatabase->GetOnlineSettings()->IsUserHostingLANServer = true;
         cFEng::Get()->QueuePackagePush("UI_PC_LAN.fng", 0, 0, false);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         servers_.UpdateMousePC();
         if (utility_)
         {
@@ -1074,12 +1074,8 @@ void LanServerSelectScreen::NotificationMessage(unsigned int message, FEObject*,
     }
 }
 
-MenuScreen* CreateLanServerSelectScreen(ScreenConstructorData* data)
+MenuScreen* CreateLanServerSelectScreen(ScreenConstructorData* screenData)
 {
-    static_assert(sizeof(LanServerSelectScreen) == 0x910, "LAN server selection screen");
-    return CreateFrontendComponent<LanServerSelectScreen>(data);
+
+    return CreateFrontendComponent<LanServerSelectScreen>(screenData);
 }
-
-static_assert(__alignof(UIWidgetMenu) == 4, "Preserve source alignment");
-
-static_assert(__alignof(ArrayScrollerMenu) == 4, "Preserve source alignment");

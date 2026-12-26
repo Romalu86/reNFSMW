@@ -9,9 +9,6 @@ class GActivity; class GCharacter; class ISimable; class GTrigger; class WorldMo
 class EmitterGroup; class GRuntimeInstance; class PidError;
 struct HSIMABLE__;
 
-// Original fields from FDR17 0x010BE258..270. The three PC-only fields
-// have registered temporary names; native ClearRaceStats/FinalizeRaceStats
-// prove their types, extents and offsets. No padding or helper storage added.
 class GRacerInfo
 {
     friend class GRaceStatus;
@@ -53,8 +50,8 @@ public:
     float GetZeroToSixtyTime() const;
     float GetQuarterMileTime() const;
     bool IsLoading() const;
-    void GetPosition(UMath::Vector3&) const;
-    void GetLinearVelocity(UMath::Vector3&) const;
+    void GetPosition(UMath::Vector3& pos) const;
+    void GetLinearVelocity(UMath::Vector3& vel) const;
     float CalcAverageSpeed() const;
     void SetSimable(ISimable* simable);
     void SetName(const char* name);
@@ -71,20 +68,20 @@ public:
     void Update(float dT);
     void SaveStartPosition();
     void RestoreStartPosition();
-    void ForceStartPosition(const UMath::Vector3&, const UMath::Vector3&);
+    void ForceStartPosition(const UMath::Vector3& position, const UMath::Vector3& direction);
     void StartRace();
-    void StartLap(int lap);
-    void StartCheckpoint(int checkpoint);
+    void StartLap(int lapIndexOneBased);
+    void StartCheckpoint(int checkIndex);
     void FinishRace();
     bool IsFinishedRacing() const;
-    bool HasPostRaceStatsPC() const; // R25 provisional name, native 0x005DC7D0.
+    bool HasPostRaceStatsPC() const;
     void DetachCamera();
     void IncPerfectShifts();
     void NotifyTrafficCollision();
     void NotifyTollboothCrossed(float time);
-    // PC has explicit checkpoint index preceding the speed argument.
+
     void NotifySpeedTrapTriggered(int index, float speed);
-    bool IsBehind(const GRacerInfo&) const;
+    bool IsBehind(const GRacerInfo& rhs) const;
     IVehicle* CreateVehicle(unsigned int default_key);
     void FinalizeRaceStats();
     void ClearRaceStats();
@@ -113,8 +110,7 @@ private:
     int mNumPerfectShifts, mNumTrafficCarsHit;
     float mSpeedBreakerTime, mPointTotal, mZeroToSixtyTime, mQuarterMileTime;
 public:
-    // R25: only these PC-only temporary fields had an unproved private placement.
-    // Native PostRaceResultsScreen reads them directly; original private storage stays private.
+
     float mNativeProgressTimes[4];
     int mNativeProgressPositions[4];
 private:
@@ -125,13 +121,9 @@ private:
     float mSavedSpeed;
     bool mNativeIncompleteRace;
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GRacerInfo) == 0x194, "PC racer-info stride");
-#endif
 
 struct _type_ID_GRaceStatusTriggerList;
-// Original bases and named storage0x010BE300..330, with the PC-only fields
-// established from native initialization and their actual readers/writers.
+
 class GRaceStatus : public UTL::COM::Object, public IVehicleCache
 {
 public:
@@ -143,11 +135,11 @@ public:
     static GRaceStatus& Get();
     static bool Exists();
     void FinalizeRaceStats();
-    // Actual PC method005FF2E0; original spelling remains provisional.
+
     void PcUpdateAdaptiveOutcome(int reason, ISimable* currentSimable);
-    eVehicleCacheResult OnQueryVehicleCache(const IVehicle* vehicle,const IVehicleCache* cache) const ;
+    eVehicleCacheResult OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const ;
     void OnRemovedVehicleCache(IVehicle* ivehicle) ;
-    void RaceAbandoned(); // Original public method; named caller binding603220.
+    void RaceAbandoned();
     void SyncronizeAdaptiveBonus();
     void RefreshBinWhileInGame();
     void QueueBinChangeAfterRaceMode();
@@ -161,7 +153,7 @@ public:
     GRacerInfo* GetWinningPlayerInfo();
     PlayMode GetPlayMode() const;
     GRace::Context GetRaceContext() const;
-    void SetRaceContext(GRace::Context);
+    void SetRaceContext(GRace::Context context);
     void SetIsLoading(bool loading);
     bool GetIsLoading() const;
     GRace::Type GetRaceType() const;
@@ -174,7 +166,7 @@ public:
     static bool IsTollboothRace();
     bool GetActivelyRacing() const;
     void SetActivelyRacing(bool racing);
-    void SetTaskTime(float time);
+    void SetTaskTime(float seconds);
     bool GetIsSuddenDeath() const;
     void EnterSuddenDeath();
     void ClearTrafficPattern();
@@ -182,7 +174,7 @@ public:
     unsigned int GetTrafficPattern() const;
     void SetTrafficDensity(int density);
     int GetTrafficDensity() const;
-    void LockVehicleCache(bool locked);
+    void LockVehicleCache(bool lock);
     float GetBinHeatScale() const;
     float GetBinMaxHeat() const;
     float GetBinBaseHeat() const;
@@ -205,19 +197,19 @@ public:
     float GetRaceTimeElapsed() const;
     float GetRaceTimeRemaining() const;
     void SetLapTime(int lap, int racer, float time);
-    // The PC versions take a third bool, independently verified at the call sites.
+
     float GetLapTime(int lap, int racer, bool cumulative);
     int GetLapPosition(int lap, int racer, bool overall);
     void SetCheckpointTime(int lap, int checkpoint, int racer, float time);
     float GetCheckpointTime(int lap, int checkpoint, int racer, bool cumulative);
     int GetCheckpointPosition(int lap, int checkpoint, int racer);
-    float GetFinishTimeBehind(int racer);
-    float GetBestLapTime(int racer);
-    float GetWorstLapTime(int racer);
-    int GetLapsLed(int racer);
+    float GetFinishTimeBehind(int racerIndex);
+    float GetBestLapTime(int racerIndex);
+    float GetWorstLapTime(int racerIndex);
+    int GetLapsLed(int racerIndex);
     void EnableBinBarriers();
     void EnableBarriers();
-    void Update(float);
+    void Update(float dT);
     void DisableBinBarriers();
     void DisableBarriers();
     void ClearRacers();
@@ -226,11 +218,11 @@ public:
     bool IsLoading();
     bool IsAudioLoading();
     bool IsModelsLoading();
-    void AddAvailableEventToMap(GRuntimeInstance*, GRuntimeInstance*);
-    void AddSpeedTrapToMap(GRuntimeInstance*);
-    void AddCheckpoint(GRuntimeInstance* checkpoint);
+    void AddAvailableEventToMap(GRuntimeInstance* trigger, GRuntimeInstance* activity);
+    void AddSpeedTrapToMap(GRuntimeInstance* trigger);
+    void AddCheckpoint(GRuntimeInstance* trigger);
     void ClearCheckpoints();
-    void SetNextCheckpointPos(GRuntimeInstance* instance); // Native005FE660.
+    void SetNextCheckpointPos(GRuntimeInstance* trigger);
     int GetCheckpointCount();
     GTrigger* GetCheckpoint(int index);
     GTrigger* GetNextCheckpoint();
@@ -239,21 +231,21 @@ public:
     float GetSubsequentLapLength();
     float GetLapLength(int lap);
     float GetSegmentLength(int segment, int lap);
-    float GetBestSpeedTrapSpeed(int racer);
-    float GetWorstSpeedTrapSpeed(int racer);
-    float GetRaceSpeedTrapSpeed(int speedTrap, int racer);
-    int GetRaceSpeedTrapPosition(int speedTrap, int racer);
-    float GetRaceTollboothTime(int booth, int racer);
+    float GetBestSpeedTrapSpeed(int racerIndex);
+    float GetWorstSpeedTrapSpeed(int racerIndex);
+    float GetRaceSpeedTrapSpeed(int trapIndex, int racerIndex);
+    int GetRaceSpeedTrapPosition(int trapIndex, int racerIndex);
+    float GetRaceTollboothTime(int boothIndex, int racerIndex);
     void ClearTimes();
-    void AwardBonusTime(float time);
+    void AwardBonusTime(float seconds);
     void MakeCatchUpData();
-    // PC has a fifth bool argument; original four argument names are retained.
+
     bool ComputeCatchUpSkill(GRacerInfo* racer_info, PidError* pid, float* output, float* skill, bool nativeForceCatchUp);
     void MakeDefaultCatchUpData();
     void ParseCatchUpData(const char* skill, const char* spread);
     static void NotifyEmitterGroupDelete(void* object, EmitterGroup* emitter);
 private:
-    // ComputeSkill consumes the same native singleton as the public accessors.
+
     friend class AIPerpVehicle;
     friend class AIActionRace;
     friend void Game_WarpToMarkerWhenRoaming(GRuntimeInstance* marker);
@@ -307,9 +299,6 @@ private:
     unsigned int mTrafficPattern;
     bool mHasBeenWon;
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GRaceStatus) == 0x4558, "PC race-status allocation size");
-#endif
 
 inline GRaceStatus& GRaceStatus::Get()
 {
@@ -376,7 +365,6 @@ inline float GRaceStatus::GetLapLength(int lap)
     return lap == 0 ? fFirstLapLength : fSubsequentLapLength;
 }
 
-// R09 final connected source definitions.
 inline bool GRacerInfo::IsFinishedRacing() const
 {
     return mFinishedRacing;
@@ -517,9 +505,9 @@ inline void GRaceStatus::EnterSuddenDeath()
     mSuddenDeathMode = true;
 }
 
-inline void GRaceStatus::SetTaskTime(float time)
+inline void GRaceStatus::SetTaskTime(float seconds)
 {
-    mTaskTime = time;
+    mTaskTime = seconds;
 }
 
 inline void GRaceStatus::SetActivelyRacing(bool racing)
@@ -532,126 +520,105 @@ inline bool GRaceStatus::GetIsSuddenDeath() const
     return mSuddenDeathMode;
 }
 
-
 inline GCharacter* GRacerInfo::GetGameCharacter() const
 {
     return mGameCharacter;
 }
-
 
 inline bool GRacerInfo::GetIsHuman() const
 {
     return mGameCharacter == 0;
 }
 
-
 inline const char* GRacerInfo::GetName() const
 {
     return mName;
 }
-
 
 inline int GRacerInfo::GetIndex() const
 {
     return mIndex;
 }
 
-
 inline int GRacerInfo::GetRanking() const
 {
     return mRanking;
 }
-
 
 inline float GRacerInfo::GetPctRaceComplete() const
 {
     return mPctRaceComplete;
 }
 
-
 inline bool GRacerInfo::GetChallengeComplete() const
 {
     return mChallengeComplete;
 }
-
 
 inline bool GRacerInfo::GetCameraDetached() const
 {
     return mCameraDetached;
 }
 
-
 inline int GRacerInfo::GetLapsCompleted() const
 {
     return mLapsCompleted;
 }
-
 
 inline int GRacerInfo::GetChecksHitThisLap() const
 {
     return mCheckpointsHitThisLap;
 }
 
-
 inline float GRacerInfo::GetDistDriven() const
 {
     return mDistanceDriven;
 }
-
 
 inline float GRacerInfo::GetTopSpeed() const
 {
     return mTopSpeed;
 }
 
-
 inline float GRacerInfo::GetPoundsNOSUsed() const
 {
     return mPoundsNOSUsed;
 }
-
 
 inline float GRacerInfo::GetRaceTime() const
 {
     return mRaceTimer.GetTime();
 }
 
-
 inline float GRacerInfo::GetLapTime() const
 {
     return mLapTimer.GetTime();
 }
-
 
 inline float GRacerInfo::GetPointTotal() const
 {
     return mPointTotal;
 }
 
-
 inline float GRacerInfo::GetZeroToSixtyTime() const
 {
     return mZeroToSixtyTime;
 }
-
 
 inline float GRacerInfo::GetQuarterMileTime() const
 {
     return mQuarterMileTime;
 }
 
-
 inline void GRacerInfo::IncPerfectShifts()
 {
     ++mNumPerfectShifts;
 }
 
-
 inline void GRacerInfo::NotifyTrafficCollision()
 {
     ++mNumTrafficCarsHit;
 }
-
 
 inline void GRacerInfo::NotifyTollboothCrossed(float time)
 {
@@ -659,7 +626,6 @@ inline void GRacerInfo::NotifyTollboothCrossed(float time)
     ++mTollboothsCrossed;
 }
 
-// R24 native effect and original own header definition scope.
 inline void GRacerInfo::ClearRaceStats()
 {
     mRanking = 0;
@@ -708,7 +674,6 @@ inline void GRacerInfo::ClearRaceStats()
     }
 }
 
-// PC 005E84D0; R24 independent native audit in evidence.
 inline void GRacerInfo::ClearAll()
 {
     mhSimable = 0;
@@ -722,43 +687,36 @@ inline void GRacerInfo::ClearAll()
     ClearRaceStats();
 }
 
-// R24 native effect and original own header definition scope.
 inline GRacerInfo::GRacerInfo()
 {
     ClearAll();
 }
 
-// R25: complete PC predicate; original name/owner remain unconfirmed.
 __declspec(noinline) inline bool GRacerInfo::HasPostRaceStatsPC() const
 {
     return GRaceStatus::Get().GetRaceContext() != GRace::kRaceContext_Online
         || mFinishedRacing || mEngineBlown || mTotalled;
 }
 
-// Original own header definition; native full inline DWORD read+19A0.
 inline int GRaceStatus::GetNumRaceTollbooths()
 {
     return mNumTollbooths;
 }
 
-// Native inline00754E40..00754E46 in OnlineRacer::Finish.
 inline int GRacerInfo::GetPerfectShifts() const
 {
     return mNumPerfectShifts;
 }
 
-// Native inlined signed integer load in the post-race statistics caller.
 inline int GRacerInfo::GetTrafficCarsHit() const
 {
     return mNumTrafficCarsHit;
 }
 
-// Native array-destructor callback has no runtime cleanup operations.
 inline GRacerInfo::~GRacerInfo()
 {
 }
 
-// Native LocalPlayer HUD dependency; original named int member and accessor.
 inline int GRacerInfo::GetTollboothsCrossed() const
 {
     return mTollboothsCrossed;

@@ -1,8 +1,8 @@
 #include "../world/EventManager.hpp"
 #include <cmath>
-// PC00651030; independent typed callers LoaderEventManager and LoaderLight.
+
 void vAABBTree::SwapEndian() {}
-// Whole original Contains body is inline in QueryLeaf/Helper. Dead leaf00650E70 is support only.
+
 int vAABB::Contains(float x,float y,float z)
 {
     if (std::fabs(static_cast<long double>(x)-PositionX)>=ExtentX) return 0;
@@ -10,7 +10,7 @@ int vAABB::Contains(float x,float y,float z)
     if (std::fabs(static_cast<long double>(z)-PositionZ)>=ExtentZ) return 0;
     return 1;
 }
-// PC00651040; signed child count andindices, first matching leaf, recursive traversal.
+
 vAABB* vAABBTree::QueryLeafHelper(vAABB* aabb,float x,float y,float z)
 {
     int num_children=aabb->NumChildren;
@@ -26,7 +26,7 @@ vAABB* vAABBTree::QueryLeafHelper(vAABB* aabb,float x,float y,float z)
     }
     return 0;
 }
-// PC006510F0. Inclusive NaN path in Contains follows native C0 tests.
+
 vAABB* vAABBTree::QueryLeaf(float x,float y,float z)
 {
     if (!NodeArray) return 0;
@@ -37,7 +37,6 @@ vAABB* vAABBTree::QueryLeaf(float x,float y,float z)
     return QueryLeafHelper(NodeArray,x,y,z);
 }
 
-
 void vAABB::Empty()
 {
     PositionX=0.0f;PositionY=0.0f;PositionZ=0.0f;
@@ -45,7 +44,6 @@ void vAABB::Empty()
     ParentIndex=0;NumChildren=0;
     for(int i=0;i<10;++i)ChildrenIndicies[i]=0;
 }
-
 
 void vAABB::Create(bVector3* position,bVector3* extent)
 {
@@ -62,7 +60,6 @@ void vAABB::Create(bVector3* position,bVector3* extent)
     for(int i=0;i<10;++i)ChildrenIndicies[i]=0;
 }
 
-
 void vAABB::Create(vSphere* vsphere)
 {
     const float position_x = vsphere->PositionX, position_y = vsphere->PositionY, position_z = vsphere->PositionZ;
@@ -78,10 +75,8 @@ void vAABB::Create(vSphere* vsphere)
     for(int i=0;i<10;++i)ChildrenIndicies[i]=0;
 }
 
-
 float vAABB::GetVolume()
 { return static_cast<float>(((ExtentZ*ExtentY)*ExtentX)*8.0f); }
-
 
 int vAABB::Encloses(vAABB* test_aabb)
 {
@@ -90,7 +85,6 @@ int vAABB::Encloses(vAABB* test_aabb)
     if (!(std::fabs(test_aabb->PositionZ-PositionZ)+test_aabb->ExtentZ>=ExtentZ)) return 1;
     return 0;
 }
-
 
 int vAABB::Intersects(vAABB* test_aabb)
 {

@@ -2,42 +2,38 @@
 #pragma once
 #include "FeHudElement.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original named members; PC layout and operations govern platform differences.
+
 class RadarDetector : public HudElement, public IRadarDetector {
     FEGroup* mpDataRadarDetectorGroup;
     FEObject* mpDataRadarDetectorLightsLeft;
     FEObject* mpDataRadarDetectorLightsRight;
     FEObject* mpDataRadarDetectorArrow;
-    FEObject* pcRadarIcon; // Native +48; temporary spelling in R23 name database.
+    FEObject* pcRadarIcon;
     FEObject* mpDataRadarDetectorBacking;
     FEObject* mpDataRadarDetectorBackingWithMirror;
     float mRange, mDirection;
-    IRadarDetector::RadarTarget pcRadarTargetType; // Native +5C; temporary spelling.
+    IRadarDetector::RadarTarget pcRadarTargetType;
     float mCurrLedAmountShowing;
     bool mInPursuit, mIsCoolingDown;
     Timer mTimeCycleStarted;
 
 public:
     static float mStaticRange;
-    RadarDetector(UTL::COM::Object*, const char*, int);
+    RadarDetector(UTL::COM::Object* pOutter, const char* pkg_name, int player_number);
     virtual ~RadarDetector();
-    void Update(IPlayer*) ;
-    void SetTarget(IRadarDetector::RadarTarget,float,float) ;
-    void SetInPursuit(bool) ; void SetIsCoolingDown(bool) ;
+    void Update(IPlayer* player) ;
+    void SetTarget(IRadarDetector::RadarTarget targetType,float range,float direction) ;
+    void SetInPursuit(bool inPursuit) ; void SetIsCoolingDown(bool isCoolingDown) ;
 };
 
-// PC 0059CE30 | PS2 _$_13RadarDetector
 inline RadarDetector::~RadarDetector()
 {}
 
-// PC 0059CDE0 | PS2 SetInPursuit__13RadarDetectorb
 inline void RadarDetector::SetInPursuit(bool inPursuit)
 { mInPursuit=inPursuit; }
 
-// PC 0059CDF0 | PS2 SetIsCoolingDown__13RadarDetectorb
-inline void RadarDetector::SetIsCoolingDown(bool coolingDown)
-{ mIsCoolingDown=coolingDown; }
-
+inline void RadarDetector::SetIsCoolingDown(bool isCoolingDown)
+{ mIsCoolingDown=isCoolingDown; }
 
 inline void RadarDetector::SetTarget(IRadarDetector::RadarTarget targetType,float range,float direction)
 {

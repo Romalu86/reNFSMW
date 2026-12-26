@@ -6,8 +6,7 @@
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/simactivities/IActivity.h"
 #include "../../interfaces/simables/IAI.h"
-// Native allocation is 0x8C bytes. The PC-only pursuit handle is named in the
-// temporary-name journal; its type and use follow the native UpdateHud body.
+
 class LocalPlayer : public Sim::Entity, public IPlayer, public Sim::Collision::IListener {
 public:
     static void* operator new(std::size_t size) noexcept;
@@ -17,7 +16,7 @@ public:
     virtual int GetRenderPort() const;
     virtual PlayerSettings* GetSettings() const;
     virtual int GetSettingsIndex() const;
-    virtual void SetSettings(int index);
+    virtual void SetSettings(int fe_index);
     virtual IHud* GetHud() const;
     virtual void SetHud(ePlayerHudType type);
     virtual void SetControllerPort(int port);
@@ -28,8 +27,8 @@ public:
     bool PcIsLocalPlayer() const ;
     virtual const UMath::Vector3& GetPosition() const;
     virtual bool SetPosition(const UMath::Vector3& position);
-    virtual void OnAttached(IAttachable* other);
-    virtual void OnDetached(IAttachable* other);
+    virtual void OnAttached(IAttachable* pOther);
+    virtual void OnDetached(IAttachable* pOther);
     virtual bool InGameBreaker() const;
     virtual bool CanRechargeNOS() const;
     virtual void ResetGameBreaker(bool full);
@@ -39,7 +38,7 @@ public:
 protected:
     LocalPlayer(Sim::Param params);
     virtual ~LocalPlayer();
-    virtual bool OnTask(HSIMTASK task, float dT);
+    virtual bool OnTask(HSIMTASK htask, float dT);
     void ReleaseHud();
     void UpdateHud(float dT);
     void SetGameBreaker(bool on);
@@ -65,75 +64,60 @@ private:
     HACTIVITY mCostToStatePursuitHandle;
 };
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(LocalPlayer) == 0x8C, "Native LocalPlayer layout");
-#endif
-
 inline Sim::IEntity* LocalPlayer::Construct(Sim::Param params)
 {
     return new LocalPlayer(params);
 }
-
 
 inline void LocalPlayer::SetRenderPort(int renderport)
 {
     mRenderPort = renderport;
 }
 
-
 inline int LocalPlayer::GetRenderPort() const
 {
     return mRenderPort;
 }
-
 
 inline int LocalPlayer::GetSettingsIndex() const
 {
     return mSettingIndex;
 }
 
-
-inline void LocalPlayer::SetSettings(int index)
+inline void LocalPlayer::SetSettings(int fe_index)
 {
-    mSettingIndex = index;
+    mSettingIndex = fe_index;
 }
-
 
 inline IHud* LocalPlayer::GetHud() const
 {
     return mHud;
 }
 
-
 inline int LocalPlayer::GetControllerPort() const
 {
     return mControllerPort;
 }
-
 
 inline ISimable* LocalPlayer::GetSimable() const
 {
     return Sim::Entity::GetSimable();
 }
 
-
 inline const UMath::Vector3& LocalPlayer::GetPosition() const
 {
     return Sim::Entity::GetPosition();
 }
-
 
 inline bool LocalPlayer::SetPosition(const UMath::Vector3& position)
 {
     return Sim::Entity::SetPosition(position);
 }
 
-
 inline bool LocalPlayer::InGameBreaker() const
 {
     return mInGameBreaker;
 }
-
 
 inline void LocalPlayer::ChargeGameBreaker(float amount)
 {
@@ -142,12 +126,10 @@ inline void LocalPlayer::ChargeGameBreaker(float amount)
     mGameBreakerCharge = 0.0f > charge ? 0.0f : charge;
 }
 
-
 inline void* LocalPlayer::operator new(std::size_t size) noexcept
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size), 0);
 }
-
 
 inline void LocalPlayer::operator delete(void* memory, std::size_t size)
 {

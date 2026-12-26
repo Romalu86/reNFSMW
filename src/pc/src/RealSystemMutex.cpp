@@ -4,9 +4,6 @@
 #include <windows.h>
 #include <cstdint>
 
-// Complete scalar PC fill routine. The value is a 32-bit pattern, not a byte.
-// Byte/word writes on the unaligned prefix and tail retain the original order.
-// This RealCore runtime dependency adds no authored game-function credit.
 void FillMemoryPatternScalar(void* destination, unsigned int pattern, int count)
 {
     unsigned char* cursor = static_cast<unsigned char*>(destination);
@@ -76,8 +73,6 @@ void FillMemoryPatternScalar(void* destination, unsigned int pattern, int count)
         *cursor = static_cast<unsigned char>(pattern);
 }
 
-// Initial callback read from the PC data image. CPU-selected SIMD alternatives
-// remain a separate unresolved platform-initialization dependency in the audit.
 void (*RealCoreMemoryFill)(void*, unsigned int, int) = FillMemoryPatternScalar;
 
 #pragma optimize("s", on)
@@ -171,10 +166,12 @@ void MEM_copy(void* destination, const void* source, int bytes)
 }
 #pragma optimize("", on)
 
+#pragma inline_depth(0)
 RealSystem::Mutex::Mutex()
 {
-    MEM_clear(mBuf, 28);
+    MEM_clear(mBuf, sizeof(mBuf));
 }
+#pragma inline_depth()
 
 #pragma optimize("s", on)
 void RealSystem::Mutex::Create()
@@ -198,8 +195,6 @@ void RealSystem::Mutex::Unlock()
 }
 #pragma optimize("", on)
 
-
-// PC007EC413..007EC446. Timer_gettick stays in its own provider.
 bool HasThreadExited(THREAD* thread);
 #pragma optimize("s", on)
 #pragma optimize("y", off)

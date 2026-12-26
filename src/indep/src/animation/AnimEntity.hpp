@@ -16,7 +16,7 @@ public:
 
     virtual ~IAnimEntity() {}
 
-    virtual bool Init(void*,SpaceNode*)=0;
+    virtual bool Init(void* init_data,SpaceNode* parent_space_node)=0;
 
     virtual void Purge()=0;
 
@@ -24,11 +24,11 @@ public:
 
     virtual SpaceNode* GetSpaceNode()=0;
 
-    virtual void SetTime(float)=0;
+    virtual void SetTime(float timeValue)=0;
 
-    virtual void UpdateTimeStep(float)=0;
+    virtual void UpdateTimeStep(float time_step)=0;
 
-    virtual void RenderEffects(eView*,int) {}
+    virtual void RenderEffects(eView* view,int is_reflection) {}
 
     virtual WorldModel* GetWorldModel() { return 0; }
 
@@ -38,15 +38,12 @@ class CAnimEntityFactory {
 
 public:
 
-    static IAnimEntity* CreateAnimEntity(int);
+    static IAnimEntity* CreateAnimEntity(int anim_entity_type);
 
-    static void EndianSwapEntityData(void*,int);
+    static void EndianSwapEntityData(void* data,int size);
 
 };
 
-// Whole native inline body at 0044AC75..0044AC7E. The PC build reads the
-// discriminator and compares the two supported kinds; neither branch changes
-// the data. The PS2 endian-conversion implementation is not transplanted.
 inline void CAnimEntityFactory::EndianSwapEntityData(void* data,int size )
 {
     unsigned int anim_entity_type=*static_cast<unsigned int*>(data);
@@ -74,4 +71,3 @@ private:
     static bool mIsRaceStart;
 
 };
-

@@ -97,20 +97,17 @@ eTEG_ParticleTextures ParticleTexturesEnumArray[46]={
     FX_SPARK01_ADDITIVE_ANIM
 };
 
-// PC 004FDF50..004FDF69; PS2 GetParticleTexturesEnumIndex__F21eTEG_ParticleTextures.
 int GetParticleTexturesEnumIndex(eTEG_ParticleTextures enumvalue)
 {
     for (int i=0;i<46;++i) if (enumvalue==ParticleTexturesEnumArray[i]) return i;
     return -1;
 }
 
-// PC 004FDF70..004FDF76; PS2 GetNumParticleTextures__Fv.
 int GetNumParticleTextures()
 {
     return 46;
 }
 
-// PC 004FDF80..004FDF8C; PS2 GetParticleTexturesTextureHash__Fi.
 unsigned int GetParticleTexturesTextureHash(int ix)
 {
     return ParticleTexturesEnumArray[ix];

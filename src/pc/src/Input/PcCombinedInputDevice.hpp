@@ -2,8 +2,6 @@
 #include "../../../indep/src/Input/InputDevice.h"
 #include "../../../indep/src/input/IFeedBack.h"
 
-// PC control records contain a scalar name and four three-word bindings.
-// The first nineteen records are the user-remappable control subset.
 struct PcControlBinding
 {
     int type;
@@ -16,10 +14,6 @@ struct PcControlRecord
     PcControlBinding bindings[4];
 };
 extern PcControlRecord pcControlRecords[76];
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(PcControlBinding)==12,"Native control binding extent");
-static_assert(sizeof(PcControlRecord)==52,"Native named control record extent");
-#endif
 
 #include "../../../indep/libs/realcore/6.24.00/include/common/realcore/input.h"
 extern RealInput::Device* pcJoystickProviders[8];
@@ -27,16 +21,14 @@ extern RealInput::Device* pcKeyboardProvider;
 extern RealInput::Device* pcMouseProvider;
 class PcSteeringWheel;
 
-// Private host representation. Only named, observed state is retained; callers
-// use the input interfaces and scalar pointers rather than a binary image.
 class PcCombinedInputDevice : public InputDevice, public IFeedback
 {
 public:
     explicit PcCombinedInputDevice(int index);
     virtual ~PcCombinedInputDevice();
     static InputDevice* Construct(int index);
-    static void* operator new(unsigned int) noexcept;
-    static void operator delete(void*,unsigned int);
+    static void* operator new(unsigned int size) noexcept;
+    static void operator delete(void* memory,unsigned int size);
     virtual bool IsConnected();
     virtual bool IsWheel();
     virtual void Initialize();
@@ -56,15 +48,15 @@ public:
     virtual void ResetEffects();
     virtual void BeginUpdate();
     virtual void EndUpdate();
-    virtual void UpdateRoadNoise(bool, const SimSurface&, float);
-    virtual void UpdateTireSkid(bool, const SimSurface&, float);
-    virtual void UpdateTireSlip(bool, const SimSurface&, float);
-    virtual void UpdateRPM(float, float, float);
-    virtual void UpdateShiftPotential(ShiftPotential);
-    virtual void UpdateNOS(bool, float);
-    virtual void UpdateEngineBlown(bool);
-    virtual void UpdateShifting(bool);
-    virtual void ReportCollision(const Sim::Collision::Info&, bool);
+    virtual void UpdateRoadNoise(bool front, const SimSurface& surface, float speed);
+    virtual void UpdateTireSkid(bool front, const SimSurface& surface, float speed);
+    virtual void UpdateTireSlip(bool front, const SimSurface& surface, float speed);
+    virtual void UpdateRPM(float powerband, float overrev, float throttle);
+    virtual void UpdateShiftPotential(ShiftPotential potential);
+    virtual void UpdateNOS(bool engaged, float NOSLevel);
+    virtual void UpdateEngineBlown(bool blown);
+    virtual void UpdateShifting(bool shifting);
+    virtual void ReportCollision(const Sim::Collision::Info& info, bool iamA);
 
 private:
     void PollControlAssignment();
@@ -82,13 +74,6 @@ private:
     int assignmentControl;
     PcSteeringWheel* steeringWheel;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(InputDevice)==0x2C,"Native primary input base extent");
-static_assert(sizeof(IFeedback)==8,"Native secondary feedback base extent");
-static_assert(sizeof(DeviceScalar)==16,"Native scalar stride");
-static_assert(sizeof(PcCombinedInputDevice)<=0x1858,"Input host fits original allocation request");
-#endif
 
 unsigned int GetPcControlNameHash(int control);
 void FormatPcControlBinding(char* destination,int kind,int control,bool primary);

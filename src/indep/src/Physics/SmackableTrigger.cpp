@@ -1,3 +1,4 @@
+#include "../Identifiers/Gameplay.hpp"
 #include "SmackableTrigger.h"
 #include "../world/WTrigger.h"
 #include "../world/WCollisionAssets.h"
@@ -9,12 +10,12 @@ SmackableTrigger::SmackableTrigger(HMODEL hmodel, bool virgin,
     CARP::EventList* list = static_cast<CARP::EventList*>(
         gFastMem.Alloc(sizeof(CARP::EventList) + sizeof(CARP::EventStaticData)
             + sizeof(ESpawnSmackable::StaticData), "SmackTrigger"));
-    mTrigger = new WTrigger(objectmatrix, dim, list, extra_flags | 0x40143u);
+    mTrigger = new WTrigger(objectmatrix, dim, list, extra_flags | WORLD_TRIGGER_FLAGS_SMACKABLE_DEFAULTS);
     list->fNumEvents = 1;
     CARP::EventStaticData* event = reinterpret_cast<CARP::EventStaticData*>(list + 1);
     mEventData = reinterpret_cast<ESpawnSmackable::StaticData*>(event + 1);
     event->fDataOffset = sizeof(CARP::EventStaticData);
-    event->fEventID = 0xEB626F77u;
+    event->fEventID = WORLD_EVENT_KEY_E_SPAWN_SMACKABLE;
     event->fPad = 0;
     event->fEventSize = sizeof(CARP::EventStaticData) + sizeof(ESpawnSmackable::StaticData);
     WCollisionAssets::Get().AddTrigger(mTrigger);

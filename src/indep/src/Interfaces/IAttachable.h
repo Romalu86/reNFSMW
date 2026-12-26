@@ -16,16 +16,13 @@ protected:
     IAttachable(UTL::COM::Object* owner);
     virtual ~IAttachable();
 private:
-    IAttachable(const IAttachable&);
-    IAttachable& operator=(const IAttachable&);
+    IAttachable(const IAttachable& attachment);
+    IAttachable& operator=(const IAttachable& other);
 };
-
 
 inline void* IAttachable::_IHandle() { return reinterpret_cast<void*>(&IAttachable::_IHandle); }
 
-
 inline IAttachable::IAttachable(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline IAttachable::~IAttachable() {}

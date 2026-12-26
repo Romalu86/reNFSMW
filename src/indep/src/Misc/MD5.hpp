@@ -1,6 +1,5 @@
 #pragma once
-// PC class layout is140 bytes: compiler vptr first, one-byte bool, then byte arrays.
-// Named fields are literal PS2 declarations; no fabricated padding or vtable slots.
+
 class MD5
 {
 public:
@@ -26,7 +25,6 @@ private:
 
 inline MD5::MD5() { Reset(); }
 
-// PC 0057F946 | PS2 Reset__3MD5
 inline void MD5::Reset()
 {
     uCount = 0;
@@ -37,11 +35,9 @@ inline void MD5::Reset()
     computed = false;
 }
 
-// PC 0057F4B8 | PS2 _$_3MD5
 inline MD5::~MD5()
 {}
 
-// The native saved-game callers finalize before checking the computed flag.
 inline int MD5::GetRawLength()
 {
     GetRaw();

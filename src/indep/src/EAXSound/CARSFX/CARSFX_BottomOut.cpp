@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../../../bware/inc/bMath.hpp"
 #include "../EAXTunerCar.hpp"
@@ -7,33 +8,27 @@
 #include "../STICH_Playback.h"
 #include "../carsfx/CARSFX_BottomOut.hpp"
 
-// PC TypeInfo 0x8efc70; all four original fields traced.
-SndBase::TypeInfo CARSFX_BottomOut::s_TypeInfo = {static_cast<int>(0x200d0u), const_cast<char*>("CARSFX_BottomOut"), &SndBase::s_TypeInfo, &CARSFX_BottomOut::CreateObject};
-
+SndBase::TypeInfo CARSFX_BottomOut::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_BOTTOM_OUT), const_cast<char*>("CARSFX_BottomOut"), &SndBase::s_TypeInfo, &CARSFX_BottomOut::CreateObject};
 
 SndBase::TypeInfo* CARSFX_BottomOut::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_BottomOut::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 void CARSFX_BottomOut::InitSFX()
 {
     SndBase::InitSFX();
 }
 
-
 CARSFX_BottomOut::~CARSFX_BottomOut()
 {
     Destroy();
 }
-
 
 CARSFX_BottomOut::CARSFX_BottomOut()
 {
@@ -50,7 +45,6 @@ CARSFX_BottomOut::CARSFX_BottomOut()
     IsCarLeaningHeavily = false;
 }
 
-
 void CARSFX_BottomOut::Destroy()
 {
     for (int index=0; index<3; ++index) {
@@ -63,7 +57,6 @@ void CARSFX_BottomOut::Destroy()
     delete camera;
     m_pJumpCamCrash = 0;
 }
-
 
 void CARSFX_BottomOut::Detach()
 {
@@ -78,7 +71,6 @@ void CARSFX_BottomOut::Detach()
     m_pJumpCamCrash = 0;
 }
 
-// Native CRT initializer00885CB0 supplies these exact float32 bits.
 Slope JumpLandingIntensity(0.0f,1.0f,0.0f,0.6499999761581421f);
 #pragma data_seg(push, ".data$41$B")
 float DOT_PROD_FOR_HEAVY_LEAN=0.8f;
@@ -86,7 +78,6 @@ float DOT_PROD_FOR_HEAVY_LEAN=0.8f;
 #pragma data_seg(push, ".data$X70")
 int pcLandingVolumes[4]={13000,15000,24000,32767};
 #pragma data_seg(pop)
-
 
 void CARSFX_BottomOut::LandJumpPlay(float Intensity, bool HardLanding)
 {
@@ -115,7 +106,6 @@ void CARSFX_BottomOut::LandJumpPlay(float Intensity, bool HardLanding)
     SetDMIX_Input(3,static_cast<int>(static_cast<unsigned int>(static_cast<int>(Intensity))<<8));
 }
 
-
 void CARSFX_BottomOut::BottomOutPlay(unsigned int Intensity)
 {
     if (m_pBottomOut) return;
@@ -131,7 +121,6 @@ void CARSFX_BottomOut::BottomOutPlay(unsigned int Intensity)
     m_pBottomOut->Play(0,0,0);
     SetDMIX_Input(2,32767);
 }
-
 
 void CARSFX_BottomOut::UpdateParams(float t)
 {
@@ -189,7 +178,6 @@ void CARSFX_BottomOut::UpdateParams(float t)
     else { LeftWheelsTouched=false; LeftHangTime=t+LeftHangTime; }
 }
 
-
 void CARSFX_BottomOut::ProcessUpdate()
 {
     SetDMIX_Input(2,0);
@@ -224,7 +212,6 @@ void CARSFX_BottomOut::ProcessUpdate()
         if (!m_pStichLandJump[n]->IsPlaying() || g_EAXIsPaused()) { delete m_pStichLandJump[n]; m_pStichLandJump[n]=0; }
     }
 }
-
 
 SndBase* CARSFX_BottomOut::CreateObject(unsigned int allocator)
 {

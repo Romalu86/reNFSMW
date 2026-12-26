@@ -16,7 +16,7 @@ FnTurnBlender::~FnTurnBlender()
     if(mAnims) MemoryPoolManager::DeleteBlock(mAnims);
 }
 void FnTurnBlender::Eval(float previousTime ,float currTime,float* pose) { EvalSQT(currTime,pose,0); }
-bool FnTurnBlender::EvalPhase(float,PhaseValue&) { return false; }
+bool FnTurnBlender::EvalPhase(float currentTime,PhaseValue& phase) { return false; }
 float FnTurnBlender::GetFrequency() const { return mFreq; }
 float FnTurnBlender::CycleTime(float t,float startTime,float endTime) const
 {
@@ -126,7 +126,7 @@ void FnTurnBlender::SetSpeed(float s)
 
 #include <cstdio>
 namespace EAGL4Anim {
-// PC004AA580..004AA6D0. Native diagnostic prints and their rounding retained.
+
 bool FnTurnBlender::EvalVel2D(float currTime,float* vel)
 {
     mPrevTime=currTime;
@@ -153,12 +153,10 @@ bool FnTurnBlender::EvalVel2D(float currTime,float* vel)
 
 namespace EAGL4Anim { int TurnBlendAlignmentCount=0; }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
-
 
 #include "FnPoseBlender.h"
 #include "AnimUtil.h"
@@ -197,37 +195,37 @@ void FnTurnBlender::AlignVel(float* velocity) const
     PcRotatePoint4ByQuaternion(&quaternion,&source,&target);
     velocity[0]=target.x;velocity[1]=target.z;
 }
-void FnTurnBlender::AlignCycleBeginEnd(int cycle)
+void FnTurnBlender::AlignCycleBeginEnd(int cIdx)
 {
     if(!mInit) {mCycleIdx=-1;mAlignQ.x=0.0f;mAlignQ.y=0.0f;mAlignQ.z=0.0f;mAlignQ.w=1.0f;mInit=true;return;}
-    if(mCycleIdx==cycle) return;
+    if(mCycleIdx==cIdx) return;
     float begin[2],end[2];BlendBeginFacing(begin);BlendEndFacing(end);
     UMath::Vector4 delta,combined;ComputeAlignQ(begin,end,delta);
-    if(mCycleIdx-1==cycle) delta.w=-delta.w;
+    if(mCycleIdx-1==cIdx) delta.w=-delta.w;
     PcMultiplyUMathQuaternionsReversedSequential(mAlignQ,delta,combined);
-    mAlignQ=combined;mCycleIdx=cycle;
+    mAlignQ=combined;mCycleIdx=cIdx;
     std::printf("turn align[%d] Q: %g %g %g %g\n\n",TurnBlendAlignmentCount++,static_cast<double>(mAlignQ.x),static_cast<double>(mAlignQ.y),static_cast<double>(mAlignQ.z),static_cast<double>(mAlignQ.w));
 }
-bool FnTurnBlender::EvalSQT(float current,float* output,const BoneMask*)
+bool FnTurnBlender::EvalSQT(float currTime,float* sqtBuffer,const BoneMask* boneMask)
 {
-    mPrevTime=current;
+    mPrevTime=currTime;
     if(!mFnAnims[0]) SetWeight(0.0f);
-    current=static_cast<float>(static_cast<double>(current)+mOffset);
-    const int cycle=ComputeCycleIdx(current,0,static_cast<float>(2.0/mFreq));
-    const float first=static_cast<float>(static_cast<double>(CycleTime(static_cast<float>(static_cast<double>(current)*mFreq*mCycles[0]),0,mCycles[0]*2.0f))-mOffsets[0]);
-    const float second=static_cast<float>(static_cast<double>(CycleTime(static_cast<float>(static_cast<double>(current)*mFreq*mCycles[1]),0,mCycles[1]*2.0f))-mOffsets[1]);
-    mSkeleton->GetStillPose(output,0);
-    if(!mFnAnims[0]->EvalSQT(first,output,0)) return false;
+    currTime=static_cast<float>(static_cast<double>(currTime)+mOffset);
+    const int cycle=ComputeCycleIdx(currTime,0,static_cast<float>(2.0/mFreq));
+    const float first=static_cast<float>(static_cast<double>(CycleTime(static_cast<float>(static_cast<double>(currTime)*mFreq*mCycles[0]),0,mCycles[0]*2.0f))-mOffsets[0]);
+    const float second=static_cast<float>(static_cast<double>(CycleTime(static_cast<float>(static_cast<double>(currTime)*mFreq*mCycles[1]),0,mCycles[1]*2.0f))-mOffsets[1]);
+    mSkeleton->GetStillPose(sqtBuffer,0);
+    if(!mFnAnims[0]->EvalSQT(first,sqtBuffer,0)) return false;
     if(mWeight!=0.0f) {
         float* scratch=static_cast<float*>(ScratchBuffer::GetScratchBuffer(1).GetBuffer());
         mSkeleton->GetStillPose(scratch,0);
         if(!mFnAnims[1]->EvalSQT(second,scratch,0)) return false;
-        FnPoseBlender::Blend(mSkeleton->GetNumBones(),mWeight,output,scratch,output,0);
+        FnPoseBlender::Blend(mSkeleton->GetNumBones(),mWeight,sqtBuffer,scratch,sqtBuffer,0);
     }
     AlignCycleBeginEnd(cycle);
-    const UMath::Vector4 root={output[4],output[5],output[6],output[7]};UMath::Vector4 aligned;
+    const UMath::Vector4 root={sqtBuffer[4],sqtBuffer[5],sqtBuffer[6],sqtBuffer[7]};UMath::Vector4 aligned;
     PcMultiplyUMathQuaternionsReversedSequential(root,mAlignQ,aligned);
-    output[4]=aligned.x;output[5]=aligned.y;output[6]=aligned.z;output[7]=aligned.w;
+    sqtBuffer[4]=aligned.x;sqtBuffer[5]=aligned.y;sqtBuffer[6]=aligned.z;sqtBuffer[7]=aligned.w;
     return true;
 }
 }

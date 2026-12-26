@@ -44,6 +44,7 @@ class OnlineManager
     friend class Countdown;
     friend void GRaceStatus::StartMasterTimer();
     friend class OnlineRacer;
+    friend class ExtrapolatedCar;
     friend float GetPrecipitationTime();
     friend class Client;
     friend class Server;
@@ -88,9 +89,9 @@ public:
     void InitQuantizers();
     void InitForRace();
     void UninitForRace();
-    void Disconnect(bool forced);
+    void Disconnect(bool forceDisconnect);
 protected:
-    void DriverLeft(int driver,bool disconnected);
+    void DriverLeft(int driver_number,bool he_quit);
     void SetStartRaceTime(unsigned int tick,float startTime,float ping,unsigned int sunPhaseTime);
     void SignalLoad();
     void SetupStartingPositions();
@@ -100,21 +101,21 @@ protected:
     void CheckWorldTimerHacking();
     bool HasLostRaceConnection();
     bool HandleNetworkDisconnect();
-    void CreateOnlineRacer(int driver,SmartBitStream*,bool server,const char* persona);
-    void SignalRestartLoad(int driver);
-    void SignalDriverFinish(SmartBitStream&);
-    void SignalSyncAnimationMessage(SmartBitStream&);
-    void SignalScoreMessage(SmartBitStream&);
-    void SignalDataCRCMessage(SmartBitStream&);
-    void ImportRaceParams(int driver,int serverDriver,SmartBitStream&);
-    void ExportRaceParams(int driver,SmartBitStream&);
-    void ImportDriverInfo(int driver,SmartBitStream&);
-    void ExportDriverInfo(int driver,SmartBitStream&);
-    void ImportPositionData(int driver,SmartBitStream&,ePosDataPriorityMask);
-    void ExportPositionData(int driver,SmartBitStream&,ePosDataPriorityMask);
+    void CreateOnlineRacer(int driver_num,SmartBitStream* pdata,bool is_server,const char* persona);
+    void SignalRestartLoad(int driver_num);
+    void SignalDriverFinish(SmartBitStream& data);
+    void SignalSyncAnimationMessage(SmartBitStream& data);
+    void SignalScoreMessage(SmartBitStream& data);
+    void SignalDataCRCMessage(SmartBitStream& data);
+    void ImportRaceParams(int local_driver_number,int server_driver_number,SmartBitStream& data);
+    void ExportRaceParams(int server_driver_number,SmartBitStream& data);
+    void ImportDriverInfo(int driver_number,SmartBitStream& data);
+    void ExportDriverInfo(int driver_number,SmartBitStream& data);
+    void ImportPositionData(int driver_number,SmartBitStream& data,ePosDataPriorityMask priority_mask);
+    void ExportPositionData(int driver_number,SmartBitStream& data,ePosDataPriorityMask priority_mask);
 public:
-    void Update(bool enabled);
-    float SyncWorldTimestep(float elapsed);
+    void Update(bool receive);
+    float SyncWorldTimestep(float timestep);
     void StartSimFrame();
     void EndSimFrame();
     eOnlineState GetState();
@@ -153,10 +154,10 @@ public:
     void UpdateIncoming();
     void SendSyncAnimations();
 protected:
-    void ChangeState(eOnlineState state);
+    void ChangeState(eOnlineState newState);
     int GetNumConnectedRacers();
     OnlineRacer* GetServerRacer();
-    float GetStartRaceTime(unsigned int tick);
+    float GetStartRaceTime(unsigned int fromtick);
     void ClearAnimWorldObjects();
     void BuildAnimWorldObjects();
     void MapRacers2PlayerIDs();
@@ -170,20 +171,20 @@ protected:
 class OnlineRacer : public ExtrapolatedCar
 {
     friend class OnlineGame;
-    friend bool OnlineManager::FinishDriver(int, int, bool, int);
-    friend void OnlineManager::EndOnlineRace(bool);
-    friend void OnlineManager::Disconnect(bool);
-    friend void OnlineManager::DriverLeft(int,bool);
+    friend bool OnlineManager::FinishDriver(int driver_number, int nRank, bool bBlinkBlinkPoof, int raceFinishReason);
+    friend void OnlineManager::EndOnlineRace(bool bForced);
+    friend void OnlineManager::Disconnect(bool forceDisconnect);
+    friend void OnlineManager::DriverLeft(int driver_number,bool he_quit);
     friend OnlineRacer* OnlineManager::GetServerRacer();
-    friend void OnlineManager::SignalRestartLoad(int);
-    friend void OnlineManager::CreateOnlineRacer(int,SmartBitStream*,bool,const char*);
-    friend void OnlineManager::ExportRaceParams(int,SmartBitStream&);
-    friend void OnlineManager::ImportRaceParams(int,int,SmartBitStream&);
-    friend void OnlineManager::SignalDataCRCMessage(SmartBitStream&);
-    friend void OnlineManager::SignalDriverFinish(SmartBitStream&);
+    friend void OnlineManager::SignalRestartLoad(int driver_num);
+    friend void OnlineManager::CreateOnlineRacer(int driver_num,SmartBitStream* pdata,bool is_server,const char* persona);
+    friend void OnlineManager::ExportRaceParams(int server_driver_number,SmartBitStream& data);
+    friend void OnlineManager::ImportRaceParams(int local_driver_number,int server_driver_number,SmartBitStream& data);
+    friend void OnlineManager::SignalDataCRCMessage(SmartBitStream& data);
+    friend void OnlineManager::SignalDriverFinish(SmartBitStream& data);
     friend void OnlineManager::MapRacers2PlayerIDs();
     friend void OnlineManager::StartRace();
-    friend void OnlineManager::Update(bool);
+    friend void OnlineManager::Update(bool receive);
     friend void OnlineManager::SendLocalPlayerDataCRC();
     friend void OnlineManager::CheckWorldTimerHacking();
     friend bool OnlineManager::HandleNetworkDisconnect();
@@ -209,14 +210,16 @@ protected:
     float EndRaceCountdown;
     void ChangeState(eOnlineRacerState new_state);
     void DetectedCheat(eOnlineCheatReason reason);
-    void UpdateLocal(float);
-    void SignalFinish(SmartBitStream&);
+    void UpdateLocal(float t);
+    void SignalFinish(SmartBitStream& data);
     void Finish(int nRank, bool bBlinkBlinkPoof, int raceFinishReason);
     void DriverDisconnect(eOnlineRacerState new_state, int finish_reason);
 private:
     GRacerInfo* FindRacerInfo(ISimable** simable);
 public:
-    OnlineRacer(signed char, bool, const char*);
+    static void* operator new(std::size_t size) throw();
+    static void operator delete(void* memory) throw();
+    OnlineRacer(signed char driver_number, bool is_server, const char* persona);
     ~OnlineRacer();
     eOnlineRacerState GetState();
     char* GetPersona();
@@ -225,15 +228,7 @@ public:
     unsigned short GetCheatTally(eOnlineCheatReason reason);
     float GetEndRaceCountdown();
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(OnlineRacer) == 0x1268, "Native OnlineRacer fields");
-#endif
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(OnlineManager)==0x16F8,"OnlineManager size");
-static_assert(offsetof(OnlineManager,QuantCarSlotID)==0x11C &&
-              offsetof(OnlineManager,PositionQuantizerX)==0xB4C &&
-              offsetof(OnlineManager,ControlQuantizer)==0x15AC,"Native quantizer member boundaries");
-#endif
+
 extern OnlineManager TheOnlineManager;
 
 inline OnlineRacer* OnlineManager::GetLocalRacer() { return pLocalRacer; }

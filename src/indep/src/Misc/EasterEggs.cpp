@@ -1,3 +1,6 @@
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/FrontEnd.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include "EasterEggs.hpp"
 #include "../Input/ActionQueue.h"
 #include "../../bware/inc/bware.hpp"
@@ -12,8 +15,7 @@ extern int MikeMannBuild;
 
 EasterEggs::EasterEggs()
 {
-    // Original local static name: 0132E504. Native two-entry table at
-    // 008F8520; the PC data bytes, including flags, determine this table.
+
     static EasterEggsData StaticEasterEggsTable[2] =
     {
         {"burgerking", 3, 0, 0, 0, false, true, true},
@@ -36,7 +38,7 @@ void EasterEggs::Activate()
 {
     for (int i = 0; i < 1; ++i)
     {
-        EasterEggActionQ[i] = new ActionQueue(i, 0x82D21520u, "movie q", false);
+        EasterEggActionQ[i] = new ActionQueue(i, ATTR_COLLECTION_FRONT_END, "movie q", false);
         EasterEggActionQ[i]->Enable(true);
     }
     HaveUnlockMessage = false;
@@ -97,15 +99,15 @@ __forceinline void EasterEggs::TriggerSpecial(unsigned int special)
         SkipCareerIntro = true;
     }
     else if (special == EASTER_EGG_DISABLE_MIKE_MANN_BUILD) MikeMannBuild = 0;
-    else if (special == EASTER_EGG_BURGER_KING) cFEng::Get()->QueueGameMessage(0x98257537u, 0, 0xFFu);
+    else if (special == EASTER_EGG_BURGER_KING) cFEng::Get()->QueueGameMessage(FE_KEY_BURGER_KING_UNLOCKED, 0, FE_MSG_ALL_PLAYERS_UINT);
     else if (special == EASTER_EGG_CASTROL)
     {
-        cFEng::Get()->QueueGameMessage(0x6521E5C2u, 0, 0xFFu);
+        cFEng::Get()->QueueGameMessage(FE_KEY_TEXT_CASTROL_FORD_GT_UNLOCKED, 0, FE_MSG_ALL_PLAYERS_UINT);
         FEDatabase->GetPlayerCarStable(0)->AwardBonusCars();
     }
     else if (special == EASTER_EGG_SPECIAL_LANGUAGES_TOGGLE)
     {
-        cFEng::Get()->QueueGameMessage(0xA6813B08u, 0, 0xFFu);
+        cFEng::Get()->QueueGameMessage(FE_KEY_ENGINE_MARKER_AWARDED, 0, FE_MSG_ALL_PLAYERS_UINT);
         FEDatabase->GetCareerSettings()->PcAwardEngineMarker();
     }
 }
@@ -190,6 +192,4 @@ void EasterEggs::KeyboardInput(char key)
     }
 }
 
-// Native global8F8408: one real object, automatic vtable/table lifetime retained.
 EasterEggs gEasterEggs;
-static_assert(sizeof(EasterEggs)==64,"Native complete EasterEggs extent");

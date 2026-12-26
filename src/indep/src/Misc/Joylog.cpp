@@ -1,3 +1,4 @@
+#include "../Identifiers/CommonValues.hpp"
 #include "Joylog.hpp"
 #include "JoylogInline.hpp"
 #include "bFileInternal.hpp"
@@ -66,7 +67,6 @@ long Joylog::ReadAheadBufferPos = 0;
 unsigned char* Joylog::ReadAheadBuffer;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-// Original dependencies; their definitions retain their separate source owners.
 static char changelistText[] = "193669 193671 193675 193772...";
 #pragma data_seg(".data$072")
 char* BuildVersionChangelistName = changelistText;
@@ -75,19 +75,19 @@ void LoadConfigItems();
 void SaveConfigItems();
 void bRefreshTweaker();
 
-char* GetJoylogChannelName(int channel)
+char* GetJoylogChannelName(int channel_number)
 {
-    return NFSJoylogChannelInfoTable[channel].Name;
+    return NFSJoylogChannelInfoTable[channel_number].Name;
 }
 
-int GetJoylogChannelRepeatCount(int channel)
+int GetJoylogChannelRepeatCount(int channel_number)
 {
-    return NFSJoylogChannelInfoTable[channel].YieldRepeatCount;
+    return NFSJoylogChannelInfoTable[channel_number].YieldRepeatCount;
 }
 
-JoylogBuffer::JoylogBuffer(const char* filename, int size)
+JoylogBuffer::JoylogBuffer(const char* filename, int top_position)
 {
-    TopPosition = size;
+    TopPosition = top_position;
     bStrCpy(Filename, filename);
     CurrentPosition = 0;
     NumBytesInBuffer = 0;
@@ -126,12 +126,12 @@ void JoylogBuffer::LoadBuffer(int position)
 
 void THREAD_yield(int ticks);
 
-void JoylogBuffer::AddData(int data, int bits, int channel)
+void JoylogBuffer::AddData(int data, int data_size, int channel_number)
 {
     JoylogBufferEntry entry;
     entry.Data = data;
-    entry.DataSize = (bits + 7) >> 3;
-    entry.ChannelNumber = channel;
+    entry.DataSize = (data_size + 7) >> 3;
+    entry.ChannelNumber = channel_number;
     JoylogThrottleCounter[CurrentJoylogThrottleBuffer] += entry.DataSize;
     if (JoylogThrottleCounter[CurrentJoylogThrottleBuffer] > 2048)
     {
@@ -151,7 +151,7 @@ void JoylogBuffer::AddData(int data, int bits, int channel)
         SaveBuffer();
 }
 
-unsigned long JoylogBuffer::GetData(int, int channel)
+unsigned long JoylogBuffer::GetData(int data_size, int channel_number)
 {
     int original_position = CurrentPosition;
     JoylogBufferEntry entry;
@@ -173,7 +173,7 @@ unsigned long JoylogBuffer::GetData(int, int channel)
             break;
         CurrentPosition = next_position;
     }
-    if (entry.ChannelNumber != channel)
+    if (entry.ChannelNumber != channel_number)
     {
         PrintNearbyJoylogEntries(original_position);
         bBreak();
@@ -213,7 +213,7 @@ int JoylogBuffer::GetEntry(JoylogBufferEntry* entry, unsigned char* buffer)
     return entry->DataSize + 1;
 }
 
-void JoylogBuffer::PrintNearbyJoylogEntries(int)
+void JoylogBuffer::PrintNearbyJoylogEntries(int error_pos)
 {
     int position = BufferStartPosition;
     while (position < TopPosition && position < CurrentPosition + 40 &&
@@ -233,12 +233,12 @@ void Joylog::StopReplaying()
     }
 }
 
-void Joylog::PrintNearbyJoylogEntries(int position)
+void Joylog::PrintNearbyJoylogEntries(int error_pos)
 {
     if (pReplayingBuffer)
-        pReplayingBuffer->PrintNearbyJoylogEntries(position);
+        pReplayingBuffer->PrintNearbyJoylogEntries(error_pos);
     if (pCapturingBuffer)
-        pCapturingBuffer->PrintNearbyJoylogEntries(position);
+        pCapturingBuffer->PrintNearbyJoylogEntries(error_pos);
 }
 
 int Joylog::GetPosition()
@@ -252,14 +252,14 @@ void Joylog::LoadReadAheadBuffer()
         reinterpret_cast<int*>(&ReadAheadBufferSize), 64));
 }
 
-int Joylog::ReadAheadFromChannel(void* destination, int bytes, int channel)
+int Joylog::ReadAheadFromChannel(void* destination, int size, int channel_number)
 {
     int count = 0;
-    while (count < bytes && ReadAheadBufferPos < ReadAheadBufferSize)
+    while (count < size && ReadAheadBufferPos < ReadAheadBufferSize)
     {
         JoylogBufferEntry entry;
         ReadAheadBufferPos += JoylogBuffer::GetEntry(&entry, ReadAheadBuffer + ReadAheadBufferPos);
-        if (entry.ChannelNumber == channel)
+        if (entry.ChannelNumber == channel_number)
         {
             for (int i = 0; i < entry.DataSize; ++i)
                 static_cast<unsigned char*>(destination)[count++] =
@@ -276,29 +276,27 @@ void Joylog::FreeReadAheadBuffer()
     ReadAheadBufferSize = 0;
 }
 
-unsigned long Joylog::GetData(int bits, JoylogChannel channel)
+unsigned long Joylog::GetData(int data_size, JoylogChannel channel_number)
 {
     if (!ReplayingFlag)
         return 0;
-    unsigned long data = pReplayingBuffer->GetData(bits, channel);
+    unsigned long data = pReplayingBuffer->GetData(data_size, channel_number);
     if (!pReplayingBuffer->IsMoreData())
         StopReplaying();
     return data;
 }
 
-long Joylog::GetSignedData(int bits, JoylogChannel channel)
+long Joylog::GetSignedData(int data_size, JoylogChannel channel_number)
 {
-    unsigned int shift = 32 - bits;
-    return static_cast<long>(GetData(bits, channel) << shift) >> shift;
+    unsigned int shift = 32 - data_size;
+    return static_cast<long>(GetData(data_size, channel_number) << shift) >> shift;
 }
 
-void Joylog::GetData(void* destination, int bytes, JoylogChannel channel)
+void Joylog::GetData(void* destination, int data_size_bytes, JoylogChannel channel_number)
 {
-    for (int i = 0; i < bytes; ++i)
-        static_cast<unsigned char*>(destination)[i] = static_cast<unsigned char>(GetData(8, channel));
+    for (int i = 0; i < data_size_bytes; ++i)
+        static_cast<unsigned char*>(destination)[i] = static_cast<unsigned char>(GetData(8, channel_number));
 }
-
-
 
 void Joylog::AddData(const void* data, int bytes, JoylogChannel channel)
 {
@@ -306,19 +304,19 @@ void Joylog::AddData(const void* data, int bytes, JoylogChannel channel)
         AddData(static_cast<const signed char*>(data)[i], 8, channel);
 }
 
-unsigned long Joylog::AddOrGetData(unsigned int data, int bits, JoylogChannel channel)
+unsigned long Joylog::AddOrGetData(unsigned int data, int data_size, JoylogChannel channel_number)
 {
     if (ReplayingFlag)
-        data = GetData(bits, channel);
-    AddData(data, bits, channel);
+        data = GetData(data_size, channel_number);
+    AddData(data, data_size, channel_number);
     return data;
 }
 
-long Joylog::AddOrGetSignedData(int data, int bits, JoylogChannel channel)
+long Joylog::AddOrGetSignedData(int data, int data_size, JoylogChannel channel_number)
 {
     if (ReplayingFlag)
-        data = GetSignedData(bits, channel);
-    AddData(data, bits, channel);
+        data = GetSignedData(data_size, channel_number);
+    AddData(data, data_size, channel_number);
     return data;
 }
 
@@ -373,11 +371,11 @@ void Joylog::AddOrGetData(unsigned short* text, JoylogChannel channel)
     }
 }
 
-void Joylog::VerifyData(int data, int bits, JoylogChannel channel)
+void Joylog::VerifyData(int data, int data_size, JoylogChannel channel_number)
 {
     if (CapturingFlag)
-        AddData(data, bits, channel);
-    else if (ReplayingFlag && GetData(32, channel) != static_cast<unsigned long>(data))
+        AddData(data, data_size, channel_number);
+    else if (ReplayingFlag && GetData(32, channel_number) != static_cast<unsigned long>(data))
         bBreak();
 }
 
@@ -389,7 +387,7 @@ void Joylog::Init()
     bStrCpy(replay_filename, "ReplayJoylog.jlg");
     if (replay_filename[0] && bFileExists(replay_filename))
     {
-        // The PC opens this handle without closing it in this branch.
+
         bOpen(replay_filename, BOPEN_MODE_READONLY, 1);
         int size = bFileSize(replay_filename);
         pReplayingBuffer = new ("JoylogBuffer (Replaying)", 0) JoylogBuffer(replay_filename, size);
@@ -416,12 +414,10 @@ void Joylog::Save()
 void Joylog::Suspend() { ReplayingFlag = 0; }
 void Joylog::Resume() { ReplayingFlag = 1; }
 
-
-
 struct THREAD;
 bool THREAD_iscurrent(THREAD* thread);
 
-bool JoylogPutStringFunction(int, const char* text)
+bool JoylogPutStringFunction(int terminal_channel, const char* text)
 {
     if (!THREAD_iscurrent(0))
         goto done;
@@ -429,7 +425,7 @@ bool JoylogPutStringFunction(int, const char* text)
         const int length = bStrLen(text);
         static int total_captured = 0;
         total_captured += length;
-        if (length < 0x40000)
+        if (length < JOYLOG_PRINTF_LENGTH_LIMIT)
             Joylog::AddData(text, length + 1, JOYLOG_CHANNEL_PRINTF);
     }
 done:

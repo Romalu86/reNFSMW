@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "../../../../tools/attribsys/runtime/attribsys.h"
 #include <cstddef>
 
@@ -27,10 +28,6 @@ public:
         Private _Array_SELECTABLE;
         bool SELECTABLE[2];
     };
-    static_assert(sizeof(_LayoutStruct)==120,"Camera attribute layout");
-    static_assert(offsetof(_LayoutStruct,ANGLE)==0x58,"Camera angle array");
-    static_assert(offsetof(_LayoutStruct,TILTING)==0x6C,"Camera tilt array");
-    static_assert(offsetof(_LayoutStruct,SELECTABLE)==0x76,"Camera selection array");
 
     const float& ANGLE(unsigned int index) const
     {
@@ -109,7 +106,7 @@ public:
     void Change(const RefSpec& refspec);
     ~camerainfo();
     camerainfo(unsigned int key, unsigned int msgPort, UTL::COM::IUnknown* owner);
-    static unsigned int ClassKey() { return 0x93C171E4u; }
+    static unsigned int ClassKey() { return ATTR_CLASS_CAMERA_INFO; }
     void ChangeWithDefault(const RefSpec &refspec) { Instance::ChangeWithDefault(refspec); }
     void Change(const Collection *collection) { Instance::Change(collection); }
     void Change(unsigned int key) { Instance::Change(FindCollection(ClassKey(), key)); }

@@ -1,21 +1,20 @@
 #pragma once
 #include <stddef.h>
 namespace EA { namespace Allocator { class IAllocator; } }
-// Original Realmc interfaces. Native vtables retain CreateInstance as slot0;
-// no destructor is inserted into either SDK base interface.
+
 namespace Realmc {
-void SetMemAllocator(EA::Allocator::IAllocator*);
-void* DefaultSizeAlloc(const char*,int,int,int,int);
-void DefaultSizeFree(void*,int);
-void* AllocateMem(const char*,int,int,int,int);
-void* AllocateMemSize(const char*,int,int,int,int);
-void FreeMem(void*);
-void FreeMemSize(void*,int);
+void SetMemAllocator(EA::Allocator::IAllocator* allocator);
+void* DefaultSizeAlloc(const char* blockName,int size,int align,int alignmentOffset,int flags);
+void DefaultSizeFree(void* pBlock,int size);
+void* AllocateMem(const char* blockName,int size,int align,int alignmentOffset,int flags);
+void* AllocateMemSize(const char* blockName,int size,int align,int alignmentOffset,int flags);
+void FreeMem(void* pBlock);
+void FreeMemSize(void* pBlock,int size);
 namespace Locale {
-void SetLocaleGetStrCallback(const char* (*)(int));
-const wchar_t* GetString(int,const char*,...);
-int GetWstrLength(const wchar_t*);
-void ConvertAsciiToUnicode(const char*,unsigned short*);
+void SetLocaleGetStrCallback(const char* (*callback)(int));
+const wchar_t* GetString(int strID,const char* parameterTypes,...);
+int GetWstrLength(const wchar_t* text);
+void ConvertAsciiToUnicode(const char* source,unsigned short* destination);
 }
 typedef int (*ThreadEntryFunc)(void*);
 class IMutex {
@@ -28,9 +27,9 @@ class IThread {
 public:
     virtual IThread* CreateInstance()=0;
     virtual int AddRef()=0;virtual int Release()=0;
-    virtual void SetStackSize(unsigned int)=0;
-    virtual void Begin(ThreadEntryFunc)=0;
-    virtual void WaitForEnd(int)=0;virtual void Sleep(int)=0;virtual void SetPriority(int)=0;
+    virtual void SetStackSize(unsigned int stackSize)=0;
+    virtual void Begin(ThreadEntryFunc threadEntryFunc)=0;
+    virtual void WaitForEnd(int timeout)=0;virtual void Sleep(int ticks)=0;virtual void SetPriority(int priority)=0;
 };
 struct SystemInterface
 {

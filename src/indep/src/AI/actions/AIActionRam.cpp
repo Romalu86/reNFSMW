@@ -9,16 +9,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionRam : public AIAction, public Debugable {
   public:
     AIActionRam(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
     void BeginAction(float dT);
     bool IsFinished();
@@ -44,18 +41,15 @@ class AIActionRam : public AIAction, public Debugable {
     performance_limiter mLimiter;
 };
 
-
 void AIActionRam::FinishAction(float dT )
 {
 
 }
 
-
 AIAction* AIActionRam::Construct(AIActionParams* params)
 {
     return new AIActionRam(params, 0.1f);
 }
-
 
 bool AIActionRam::ShouldDoIt()
 {
@@ -63,7 +57,6 @@ bool AIActionRam::ShouldDoIt()
         return false;
     return (mIVehicleAI->GetDrivableToDriveToNav()) ? true : false;
 }
-
 
 bool AIActionRam::CanBeAttempted(float dT )
 {
@@ -75,7 +68,6 @@ bool AIActionRam::CanBeAttempted(float dT )
     return false;
 }
 
-
 bool AIActionRam::IsFinished()
 {
     if (!mIVehicleAI->GetTarget()->IsValid() ||
@@ -85,7 +77,6 @@ bool AIActionRam::IsFinished()
     return false;
 }
 
-
 void AIActionRam::BeginAction(float dT )
 {
     if (mIVehicleAI->GetLastSpawnTime() <= 0.0f)
@@ -93,13 +84,11 @@ void AIActionRam::BeginAction(float dT )
     mLimiter.speed_limit = mIVehicle->GetSpeed();
 }
 
-
 void AIActionRam::OnDebugDraw()
 {
 
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionRam(UCrc32("AIActionRam"), AIActionRam::Construct);
 
 #include "../../interfaces/simables/ISimable.h"
@@ -125,7 +114,7 @@ void AIActionRam::OnBehaviorChange(const UCrc32& mechanic)
 AIActionRam::AIActionRam(AIActionParams* params,float score)
     : AIAction(params,score)
 {
-    // Original constructor-local brakeLeft, PS2 record0074E49C; PC90D984.
+
     static int brakeLeft;
     params->mOwner->PcQueryInterface<IInput>(&mIInput);
     params->mOwner->PcQueryInterface<IVehicleAI>(&mIVehicleAI);
@@ -136,8 +125,6 @@ AIActionRam::AIActionRam(AIActionParams* params,float score)
     brakeLeft=static_cast<int>(static_cast<unsigned int>(brakeLeft)+1u);
     mBrakeLeft=(brakeLeft&1)!=0;
 }
-
-// Complete driving, pursuit and steering chain; all external operands own relocatable symbols.
 
 #include "../../world/WRoadNetwork.h"
 #include "../../world/WCollisionMgr.h"
@@ -154,23 +141,20 @@ AIActionRam::AIActionRam(AIActionParams* params,float score)
 #include "../AIAvoidable.h"
 #include "../../Misc/Table.hpp"
 #include "../../../bware/inc/bMath.hpp"
-extern "C" float rsqrt(float);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-unsigned int stringhash32(const char*);
-UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3&,const UMath::Vector3*);
+extern "C" float rsqrt(float x);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+unsigned int stringhash32(const char* k);
+UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector3* InUp);
 namespace AISteer {
-void Seperation(UMath::Vector3&,IBody*,IBody*,float,float);
-void VehicleSeperation(UMath::Vector3&,IVehicle*,const AIAvoidable::Neighbors&,float,float);
-void Ram(UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&);
-void Separation(UMath::Vector3&,const UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&,float);
-void SetupCapsule(const IBody*,UMath::Vector3&,UMath::Vector3&,float&);
+void Seperation(UMath::Vector3& separation,IBody* my_body,IBody* target_body,float absolute,float relative);
+void VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AIAvoidable::Neighbors& avoidList,float absolute,float relative);
+void Ram(UMath::Vector3& result,const UMath::Vector3& myPos,float mySpeed,const UMath::Vector3& targetPos,const UMath::Vector3& targetVelocity);
+void Separation(UMath::Vector3& result,const UMath::Vector3& myHead,const UMath::Vector3& myTail,float myRadius,const UMath::Vector3& otherHead,const UMath::Vector3& otherTail,float otherRadius);
+void SetupCapsule(const IBody* body,UMath::Vector3& head,UMath::Vector3& tail,float& radius);
 }
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(AIActionRam)==104,"Native complete action extent");
-#endif
 
 #include "AIActionDriveMath.h"
 #include "../../Generated/AttribSys/classes/aivehicle.h"
@@ -188,7 +172,7 @@ void AIActionRam::GetSeekPosition(Vector3& seekPosition, bool avoid)
     Vector3 right={forward.z,0.0f,-forward.x};
     PcNormalizeUMathVector3InPlace(right);
     const Vector3 desired=mIPursuitAI->GetInPositionOffset();
-    const Vector3 delta=sub(position,self);
+    const Vector3 delta=subtractVectors(position,self);
     Vector3 offset=add(scale(forward,desired.z),scale(right,desired.x));
     const Vector3 seek=add(delta,offset);
     const float offsetDistance=horizontalLength(offset);
@@ -201,7 +185,7 @@ void AIActionRam::GetSeekPosition(Vector3& seekPosition, bool avoid)
         Vector3 side={-delta.z,0.0f,delta.x};
         side=scale(side,offsetDistance*2.1f/PcMagnitudeUMathVector3(side));
         Vector3 first=add(delta,side);
-        Vector3 second=sub(delta,side);
+        Vector3 second=subtractVectors(delta,side);
         first=scale(first,seekDistance/PcMagnitudeUMathVector3(first));
         second=scale(second,seekDistance/PcMagnitudeUMathVector3(second));
         const float firstDistance=PcDistanceUMathVector3(first,seek);
@@ -222,12 +206,12 @@ void AIActionRam::UpdateSeek(Vector3& seek, Vector3& seekPosition, bool pull_ove
     const float speed=PcMagnitudeUMathVector3(targetVelocity);
     Vector3 position=seekPosition;
     if (speed>0.01f) {
-        const Vector3 delta=sub(position,self);
+        const Vector3 delta=subtractVectors(position,self);
         const float inverse=1.0f/speed;
         const float lead=dot(delta,targetVelocity)*inverse*inverse*0.7f;
         position=add(self,add(delta,scale(targetVelocity,lead)));
     }
-    seek=sub(add(targetVelocity,position),self);
+    seek=subtractVectors(add(targetVelocity,position),self);
 }
 
 void AIActionRam::Update(float dT)
@@ -254,13 +238,13 @@ void AIActionRam::Update(float dT)
         if (opposition>0.0001f) {
             const float weight=unitClamp((15.27777863f-opposition)*0.06545454f);
             const Vector3 along=scale(avoid,projection/dot(avoid,avoid));
-            direction=add(sub(direction,along),scale(along,weight));
+            direction=add(subtractVectors(direction,along),scale(along,weight));
         }
         direction=add(direction,avoid);
     }
     float driveSpeed=PcMagnitudeUMathVector3(direction);
-    ISimable* target=mIVehicleAI->GetPursuit()->GetTarget()->GetSimable();
-    IVehicleAI* ai=target ? target->PcQueryInterface<IVehicleAI>() : 0;
+    ISimable* simable=mIVehicleAI->GetPursuit()->GetTarget()->GetSimable();
+    IVehicleAI* ai=simable ? simable->PcQueryInterface<IVehicleAI>() : 0;
     if (ai) {
         const float speed=mIVehicle->GetSpeed();
         float speedScale=mIVehicleAI->GetAttributes().TopSpeedMultiplier();

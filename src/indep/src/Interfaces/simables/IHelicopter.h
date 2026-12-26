@@ -6,11 +6,11 @@ class IAIHelicopter : public UTL::COM::IUnknown {
 public:
     static void* _IHandle();
 protected:
-    IAIHelicopter(UTL::COM::Object*);
+    IAIHelicopter(UTL::COM::Object* object);
     virtual ~IAIHelicopter();
 private:
-    IAIHelicopter(const IAIHelicopter&);
-    IAIHelicopter& operator=(const IAIHelicopter&);
+    IAIHelicopter(const IAIHelicopter& iaiHelicopter);
+    IAIHelicopter& operator=(const IAIHelicopter& other);
 public:
     virtual float GetDesiredHeightOverDest() const = 0;
     virtual void SetDesiredHeightOverDest(float height) = 0;
@@ -34,34 +34,28 @@ public:
 class ISimpleChopper : public UTL::COM::IUnknown {
 public:
     static void* _IHandle();
-    virtual void SetDesiredVelocity(const UMath::Vector3&)=0;
-    virtual void GetDesiredVelocity(UMath::Vector3&)=0;
-    virtual void MaxDeceleration(bool)=0;
-    virtual void SetDesiredFacingVector(const UMath::Vector3&)=0;
-    virtual void GetDesiredFacingVector(UMath::Vector3&)=0;
+    virtual void SetDesiredVelocity(const UMath::Vector3& vel)=0;
+    virtual void GetDesiredVelocity(UMath::Vector3& vel)=0;
+    virtual void MaxDeceleration(bool t)=0;
+    virtual void SetDesiredFacingVector(const UMath::Vector3& facingDir)=0;
+    virtual void GetDesiredFacingVector(UMath::Vector3& facingDir)=0;
 protected:
-    ISimpleChopper(UTL::COM::Object*);
+    ISimpleChopper(UTL::COM::Object* object);
     virtual ~ISimpleChopper();
 private:
-    ISimpleChopper(const ISimpleChopper&);
-    ISimpleChopper& operator=(const ISimpleChopper&);
+    ISimpleChopper(const ISimpleChopper& simpleChopper);
+    ISimpleChopper& operator=(const ISimpleChopper& other);
 };
-
 
 inline void* ISimpleChopper::_IHandle() { return reinterpret_cast<void*>(&ISimpleChopper::_IHandle); }
 
-// Native base construction006B420E..006B422B and automatic cleanup; no authored
-// operation beyond the original IUnknown registration/lifetime contract.
 inline ISimpleChopper::ISimpleChopper(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
 inline ISimpleChopper::~ISimpleChopper() {}
 
-
 inline void* IAIHelicopter::_IHandle() { return reinterpret_cast<void*>(&IAIHelicopter::_IHandle); }
-
 
 inline IAIHelicopter::IAIHelicopter(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline IAIHelicopter::~IAIHelicopter() {}

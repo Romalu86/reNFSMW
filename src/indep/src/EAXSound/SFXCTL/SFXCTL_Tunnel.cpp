@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../../world/TrackPath.hpp"
 #include "../../world/ParameterMaps.hpp"
 #include "../Data/SND_REVERBFXPARAMS.hpp"
@@ -12,7 +13,7 @@
 #include "../States/STATE_DriveBy.hpp"
 #include "../../EAXSound/SndCamera.hpp"
 #include "../../world/WCollisionMgr.h"
-// Original12-entry table008EFC90..008EFCC0; actual consumers index DWORDs.
+
 #pragma data_seg(push, ".data$W82")
 eREVERBFX ReverbZoneCrossMap[12] = {
     static_cast<eREVERBFX>(0),static_cast<eREVERBFX>(1),static_cast<eREVERBFX>(2),
@@ -22,7 +23,6 @@ eREVERBFX ReverbZoneCrossMap[12] = {
 };
 #pragma data_seg(pop)
 
-// Original24-byte records008F2140..008F2260, static DATA rather than a CRT callback.
 stREVERB_PARAMS g_REVERBFXMODULES[12] = {
     {-300,0,-300,0,120,120},{-300,0,-300,0,120,120},{-300,0,-300,0,120,120},
     {-300,0,-300,0,120,120},{-300,0,-300,0,120,120},{0,-200,0,-200,300,120},
@@ -31,50 +31,41 @@ stREVERB_PARAMS g_REVERBFXMODULES[12] = {
 };
 extern Slope g_WooshVol_vs_Vel;
 
-// Original static field FDR9/0x00B18C24; native zero-filled storage 0x00912120.
 eTrackPathZoneType SFXCTL_Tunnel::m_PlayerZoneType = static_cast<eTrackPathZoneType>(0);
 
-// PC TypeInfo 0x8ee754; all four original fields traced.
 #pragma data_seg(push, ".data$459")
-SndBase::TypeInfo SFXCTL_Tunnel::s_TypeInfo = {static_cast<int>(0x20060u), const_cast<char*>("SFXCTL_Tunnel"), &SFXCTL::s_TypeInfo, &SFXCTL_Tunnel::CreateObject};
+SndBase::TypeInfo SFXCTL_Tunnel::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_TUNNEL), const_cast<char*>("SFXCTL_Tunnel"), &SFXCTL::s_TypeInfo, &SFXCTL_Tunnel::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXCTL_Tunnel::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_Tunnel::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_Tunnel::GetController(int index )
 {
     return -1;
 }
 
-
-void SFXCTL_Tunnel::AttachController(SFXCTL* control )
+void SFXCTL_Tunnel::AttachController(SFXCTL* psfxctl )
 {
 
 }
-
 
 void SFXCTL_Tunnel::SetupSFX(CSTATE_Base* state)
 {
     SndBase::SetupSFX(state);
 }
 
-
 void SFXCTL_Tunnel::Destroy()
 {
 
 }
-
 
 void SFXCTL_Tunnel::InitSFX()
 {
@@ -86,7 +77,6 @@ void SFXCTL_Tunnel::InitSFX()
         m_IsLeadCar = false;
     IsOccluded = false;
 }
-
 
 void SFXCTL_Tunnel::UpdateParams(float t)
 {
@@ -100,7 +90,6 @@ void SFXCTL_Tunnel::UpdateParams(float t)
     if (context == Sound::CONTEXT_AIRACER || context == Sound::CONTEXT_COP)
         UpdateOcclusion(t);
 }
-
 
 void SFXCTL_Tunnel::UpdateMixerOutputs()
 {
@@ -126,7 +115,6 @@ void SFXCTL_Tunnel::UpdateMixerOutputs()
 
 unsigned int TickerTimeStart=0;
 unsigned int TickerTimeAccum=0;
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
@@ -168,19 +156,16 @@ SFXCTL_Tunnel::SFXCTL_Tunnel()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 SFXCTL_Tunnel::~SFXCTL_Tunnel()
 {
 
 }
-
 
 SndBase* SFXCTL_Tunnel::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_Tunnel;
 }
 
-// PC 004BEB20; R24 independent native audit in evidence.
 void SFXCTL_Tunnel::EndTunnelVerb()
 {
     eREVERBFX currentverb=ReverbZoneCrossMap[m_CurReverbZone];
@@ -188,7 +173,6 @@ void SFXCTL_Tunnel::EndTunnelVerb()
     SetCurrentReverbType(currentverb,0);
 }
 
-// PC 004B57E0; R24 independent native audit in evidence.
 void SFXCTL_Tunnel::SetCurrentReverbType(eREVERBFX ereverbtype, int reverboffset)
 {
     m_TargetType=ereverbtype;
@@ -201,7 +185,6 @@ void SFXCTL_Tunnel::SetCurrentReverbType(eREVERBFX ereverbtype, int reverboffset
     m_CurDryAemsTarget=1.0f;
 }
 
-// PC 004B5750; R24 independent native audit in evidence.
 void SFXCTL_Tunnel::AdjustReverbOffset(int reverboffset)
 {
     if (bFadingOut || bFadingIn) return;
@@ -216,11 +199,8 @@ void SFXCTL_Tunnel::AdjustReverbOffset(int reverboffset)
     m_CurWetAemsTarget=NFSMixShape::GetFloatFromHundredthsdB(nQAemsWetTarget);
 }
 
-// Original global declaration00BD680C, native accessor914A84.
-// C-init00885CE0 and destructor0088E2A0: exact original layer string.
-ParameterAccessor ReverbAccessor("Reverb"); // native00914A84
+ParameterAccessor ReverbAccessor("Reverb");
 
-// PC 004B5620; R24 independent native audit in evidence.
 TrackPathZone* SFXCTL_Tunnel::GetTunnelType(bVector3& pos, eTrackPathZoneType zonetype)
 {
     TrackPathZone* zone=TheTrackPathManager.FindZone(reinterpret_cast<const bVector2*>(&pos),zonetype,0);
@@ -231,7 +211,6 @@ TrackPathZone* SFXCTL_Tunnel::GetTunnelType(bVector3& pos, eTrackPathZoneType zo
     return 0;
 }
 
-// PC 004BEA70; R24 independent native audit in evidence.
 void SFXCTL_Tunnel::UpdateCityVerb(float t )
 {
     m_PrevReverbZone=m_CurReverbZone;
@@ -251,7 +230,6 @@ void SFXCTL_Tunnel::UpdateCityVerb(float t )
     else AdjustReverbOffset(ncurrentoffset);
 }
 
-// PC 004BEB40; R24 independent native audit in evidence.
 void SFXCTL_Tunnel::UpdateReflectionParams(float t)
 {
     bIsReadyForSwitch=false;
@@ -328,7 +306,6 @@ void SFXCTL_Tunnel::UpdateReflectionParams(float t)
     bIsTunnelRamping=!ReflRamp.IsFinished();
 }
 
-// PC 004C5C00; R24 independent native audit in evidence.
 void SFXCTL_Tunnel::UpdateIsInTunnel(float t )
 {
     CurZoneType = static_cast<eTrackPathZoneType>(3);
@@ -379,7 +356,6 @@ void SFXCTL_Tunnel::UpdateIsInTunnel(float t )
     if (GetPhysCar()->GetContext() == Sound::CONTEXT_PLAYER) m_PlayerZoneType = CurZoneType;
 }
 
-// PC 004BE4A0; R24 independent native audit in evidence.
 void SFXCTL_Tunnel::UpdateDriveBySnds(float t)
 {
     const long double nativeDriveByWait = static_cast<long double>(tTimeToWaitBeforeAnotherDriveBy) - t;
@@ -474,11 +450,9 @@ void SFXCTL_Tunnel::UpdateDriveBySnds(float t)
     }
 }
 
-// Native initialized tune storage; original symbol binding is not claimed.
 float gPcOcclusionTestInterval = 0.5f;
 float gPcOcclusionMaxTestDistance = 100.0f;
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SFXCTL_Tunnel::UpdateOcclusion(float t)
 {
     if (SndCamera::NumPlayers > 1) return;

@@ -1,26 +1,22 @@
+#include "../../Identifiers/Sound.hpp"
 #include "STATE_DriveBy.hpp"
 
-// PC StateInfo 0x8ef9e4; all four original fields traced.
-CSTATE_Base::StateInfo CSTATE_DriveBy::s_StateInfo = {static_cast<int>(0x80000u), "CSTATE_DriveBy", &CSTATE_Base::s_StateInfo, &CSTATE_DriveBy::CreateState};
-
+CSTATE_Base::StateInfo CSTATE_DriveBy::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_DRIVE_BY), "CSTATE_DriveBy", &CSTATE_Base::s_StateInfo, &CSTATE_DriveBy::CreateState};
 
 CSTATE_Base::StateInfo* CSTATE_DriveBy::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* CSTATE_DriveBy::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
 
-
 CSTATE_DriveBy::~CSTATE_DriveBy()
 {
 
 }
-
 
 void CSTATE_DriveBy::Attach(void* pAttachment)
 {
@@ -37,14 +33,12 @@ void CSTATE_DriveBy::Attach(void* pAttachment)
     CSTATE_Base::Attach(pAttachment);
 }
 
-
 #pragma optimize("s", on)
 bool CSTATE_DriveBy::Detach()
 {
     return CSTATE_Base::Detach() ? true : false;
 }
 #pragma optimize("", on)
-
 
 CSTATE_DriveBy::CSTATE_DriveBy()
 {
@@ -56,7 +50,6 @@ CSTATE_DriveBy::CSTATE_DriveBy()
     m_DriveByInfo.vLocation.z = 0.0f;
     m_DriveByInfo.UniqueID = 0;
 }
-
 
 CSTATE_Base* CSTATE_DriveBy::CreateState(unsigned int allocator)
 {

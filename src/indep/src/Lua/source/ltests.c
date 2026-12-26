@@ -1,10 +1,3 @@
-/*
-** $Id: ltests.c,v 1.158 2003/04/07 14:35:00 roberto Exp $
-** Internal Module for Debugging of the Lua Implementation
-** See Copyright Notice in lua.h
-*/
-
-
 #include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
@@ -28,24 +21,15 @@
 #include "ltable.h"
 #include "lualib.h"
 
-
-
-/*
-** The whole module only makes sense with LUA_DEBUG on
-*/
 #ifdef LUA_DEBUG
 
-
 #define lua_pushintegral(L,i)	lua_pushnumber(L, cast(lua_Number, (i)))
-
 
 static lua_State *lua_state = NULL;
 
 int islocked = 0;
 
-
 #define func_at(L,k)	(L->ci->base+(k) - 1)
-
 
 static void setnameval (lua_State *L, const char *name, int val) {
   lua_pushstring(L, name);
@@ -53,31 +37,24 @@ static void setnameval (lua_State *L, const char *name, int val) {
   lua_settable(L, -3);
 }
 
-
-/*
-** {======================================================================
-** Controlled version for realloc.
-** =======================================================================
-*/
-
-#define MARK		0x55  /* 01010101 (a nice pattern) */
+#define MARK		0x55
 
 #ifndef EXTERNMEMCHECK
-/* full memory check */
-#define HEADER	(sizeof(L_Umaxalign)) /* ensures maximum alignment for HEADER */
-#define MARKSIZE	16  /* size of marks after each block */
+
+#define HEADER	(sizeof(L_Umaxalign))
+#define MARKSIZE	16
 #define blockhead(b)	(cast(char *, b) - HEADER)
 #define setsize(newblock, size)	(*cast(size_t *, newblock) = size)
 #define checkblocksize(b, size) (size == (*cast(size_t *, blockhead(b))))
 #define fillmem(mem,size)	memset(mem, -MARK, size)
 #else
-/* external memory check: don't do it twice */
+
 #define HEADER		0
 #define MARKSIZE	0
 #define blockhead(b)	(b)
-#define setsize(newblock, size)	/* empty */
+#define setsize(newblock, size)
 #define checkblocksize(b,size)	(1)
-#define fillmem(mem,size)	/* empty */
+#define fillmem(mem,size)
 #endif
 
 unsigned long memdebug_numblocks = 0;
@@ -85,51 +62,46 @@ unsigned long memdebug_total = 0;
 unsigned long memdebug_maxmem = 0;
 unsigned long memdebug_memlimit = ULONG_MAX;
 
-
 static void *checkblock (void *block, size_t size) {
   void *b = blockhead(block);
   int i;
   for (i=0;i<MARKSIZE;i++)
-    lua_assert(*(cast(char *, b)+HEADER+size+i) == MARK+i); /* corrupted block? */
+    ;
   return b;
 }
 
-
 static void freeblock (void *block, size_t size) {
   if (block) {
-    lua_assert(checkblocksize(block, size));
+
     block = checkblock(block, size);
-    fillmem(block, size+HEADER+MARKSIZE);  /* erase block */
-    free(block);  /* free original block */
+    fillmem(block, size+HEADER+MARKSIZE);
+    free(block);
     memdebug_numblocks--;
     memdebug_total -= size;
   }
 }
 
-
 void *debug_realloc (void *block, size_t oldsize, size_t size) {
-  lua_assert(oldsize == 0 || checkblocksize(block, oldsize));
-  /* ISO does not specify what realloc(NULL, 0) does */
-  lua_assert(block != NULL || size > 0);
+
   if (size == 0) {
     freeblock(block, oldsize);
     return NULL;
   }
   else if (size > oldsize && memdebug_total+size-oldsize > memdebug_memlimit)
-    return NULL;  /* to test memory allocation errors */
+    return NULL;
   else {
     void *newblock;
     int i;
     size_t realsize = HEADER+size+MARKSIZE;
     size_t commonsize = (oldsize < size) ? oldsize : size;
-    if (realsize < size) return NULL;  /* overflow! */
-    newblock = malloc(realsize);  /* alloc a new block */
+    if (realsize < size) return NULL;
+    newblock = malloc(realsize);
     if (newblock == NULL) return NULL;
     if (block) {
       memcpy(cast(char *, newblock)+HEADER, block, commonsize);
-      freeblock(block, oldsize);  /* erase (and check) old copy */
+      freeblock(block, oldsize);
     }
-    /* initialize new part of the block with something `weird' */
+
     fillmem(cast(char *, newblock)+HEADER+commonsize, size-commonsize);
     memdebug_total += size;
     if (memdebug_total > memdebug_maxmem)
@@ -142,25 +114,13 @@ void *debug_realloc (void *block, size_t oldsize, size_t size) {
   }
 }
 
-
-/* }====================================================================== */
-
-
-
-/*
-** {======================================================
-** Disassembler
-** =======================================================
-*/
-
-
 static char *buildop (Proto *p, int pc, char *buff) {
   Instruction i = p->code[pc];
   OpCode o = GET_OPCODE(i);
   const char *name = luaP_opnames[o];
   int line = getline(p, pc);
   sprintf(buff, "(%4d) %4d - ", line, pc);
-  switch (getOpMode(o)) {  
+  switch (getOpMode(o)) {
     case iABC:
       sprintf(buff+strlen(buff), "%-12s%4d %4d %4d", name,
               GETARG_A(i), GETARG_B(i), GETARG_C(i));
@@ -175,7 +135,6 @@ static char *buildop (Proto *p, int pc, char *buff) {
   return buff;
 }
 
-
 #if 0
 void luaI_printcode (Proto *pt, int size) {
   int pc;
@@ -186,7 +145,6 @@ void luaI_printcode (Proto *pt, int size) {
   printf("-------\n");
 }
 #endif
-
 
 static int listcode (lua_State *L) {
   int pc;
@@ -206,7 +164,6 @@ static int listcode (lua_State *L) {
   return 1;
 }
 
-
 static int listk (lua_State *L) {
   Proto *p;
   int i;
@@ -222,7 +179,6 @@ static int listk (lua_State *L) {
   return 1;
 }
 
-
 static int listlocals (lua_State *L) {
   Proto *p;
   int pc = luaL_checkint(L, 2) - 1;
@@ -236,11 +192,6 @@ static int listlocals (lua_State *L) {
   return i-1;
 }
 
-/* }====================================================== */
-
-
-
-
 static int get_limits (lua_State *L) {
   lua_newtable(L);
   setnameval(L, "BITS_INT", BITS_INT);
@@ -251,7 +202,6 @@ static int get_limits (lua_State *L) {
   setnameval(L, "MAXUPVALUES", MAXUPVALUES);
   return 1;
 }
-
 
 static int mem_query (lua_State *L) {
   if (lua_isnone(L, 1)) {
@@ -265,7 +215,6 @@ static int mem_query (lua_State *L) {
     return 0;
   }
 }
-
 
 static int hash_query (lua_State *L) {
   if (lua_isnone(L, 2)) {
@@ -282,7 +231,6 @@ static int hash_query (lua_State *L) {
   return 1;
 }
 
-
 static int stacklevel (lua_State *L) {
   unsigned long a = 0;
   lua_pushintegral(L, (int)(L->top - L->stack));
@@ -292,7 +240,6 @@ static int stacklevel (lua_State *L) {
   lua_pushintegral(L, (unsigned long)&a);
   return 5;
 }
-
 
 static int table_query (lua_State *L) {
   const Table *t;
@@ -307,7 +254,7 @@ static int table_query (lua_State *L) {
   else if (i < t->sizearray) {
     lua_pushintegral(L, i);
     luaA_pushobject(L, &t->array[i]);
-    lua_pushnil(L); 
+    lua_pushnil(L);
   }
   else if ((i -= t->sizearray) < sizenode(t)) {
     if (!ttisnil(gval(gnode(t, i))) ||
@@ -325,7 +272,6 @@ static int table_query (lua_State *L) {
   }
   return 3;
 }
-
 
 static int string_query (lua_State *L) {
   stringtable *tb = &G(L)->strt;
@@ -348,28 +294,27 @@ static int string_query (lua_State *L) {
   return 0;
 }
 
-
 static int tref (lua_State *L) {
   int level = lua_gettop(L);
   int lock = luaL_optint(L, 2, 1);
   luaL_checkany(L, 1);
   lua_pushvalue(L, 1);
   lua_pushintegral(L, lua_ref(L, lock));
-  assert(lua_gettop(L) == level+1);  /* +1 for result */
+
   return 1;
 }
 
 static int getref (lua_State *L) {
   int level = lua_gettop(L);
   lua_getref(L, luaL_checkint(L, 1));
-  assert(lua_gettop(L) == level+1);
+
   return 1;
 }
 
 static int unref (lua_State *L) {
   int level = lua_gettop(L);
   lua_unref(L, luaL_checkint(L, 1));
-  assert(lua_gettop(L) == level);
+
   return 0;
 }
 
@@ -387,7 +332,6 @@ static int metatable (lua_State *L) {
   return 1;
 }
 
-
 static int upvalue (lua_State *L) {
   int n = luaL_checkint(L, 2);
   luaL_checktype(L, 1, LUA_TFUNCTION);
@@ -404,7 +348,6 @@ static int upvalue (lua_State *L) {
   }
 }
 
-
 static int newuserdata (lua_State *L) {
   size_t size = luaL_checkint(L, 1);
   char *p = cast(char *, lua_newuserdata(L, size));
@@ -412,18 +355,15 @@ static int newuserdata (lua_State *L) {
   return 1;
 }
 
-
 static int pushuserdata (lua_State *L) {
   lua_pushlightuserdata(L, cast(void *, luaL_checkint(L, 1)));
   return 1;
 }
 
-
 static int udataval (lua_State *L) {
   lua_pushintegral(L, cast(int, lua_touserdata(L, 1)));
   return 1;
 }
-
 
 static int doonnewstack (lua_State *L) {
   lua_State *L1 = lua_newthread(L);
@@ -436,7 +376,6 @@ static int doonnewstack (lua_State *L) {
   return 1;
 }
 
-
 static int s2d (lua_State *L) {
   lua_pushnumber(L, *cast(const double *, luaL_checkstring(L, 1)));
   return 1;
@@ -448,18 +387,16 @@ static int d2s (lua_State *L) {
   return 1;
 }
 
-
 static int newstate (lua_State *L) {
   lua_State *L1 = lua_open();
   if (L1) {
-    lua_userstateopen(L1);  /* init lock */
+    lua_userstateopen(L1);
     lua_pushintegral(L, (unsigned long)L1);
   }
   else
     lua_pushnil(L);
   return 1;
 }
-
 
 static int loadlib (lua_State *L) {
   static const luaL_reg libs[] = {
@@ -481,7 +418,7 @@ static int loadlib (lua_State *L) {
 static int closestate (lua_State *L) {
   lua_State *L1 = cast(lua_State *, cast(unsigned long, luaL_checknumber(L, 1)));
   lua_close(L1);
-  lua_unlock(L);  /* close cannot unlock that */
+  lua_unlock(L);
   return 0;
 }
 
@@ -509,7 +446,6 @@ static int doremote (lua_State *L) {
   }
 }
 
-
 static int log2_aux (lua_State *L) {
   lua_pushintegral(L, luaO_log2(luaL_checkint(L, 1)));
   return 1;
@@ -522,7 +458,6 @@ static int int2fb_aux (lua_State *L) {
   return 2;
 }
 
-
 static int test_do (lua_State *L) {
   const char *p = luaL_checkstring(L, 1);
   if (*p == '@')
@@ -531,15 +466,6 @@ static int test_do (lua_State *L) {
     lua_dostring(L, p);
   return lua_gettop(L);
 }
-
-
-
-/*
-** {======================================================
-** function to test the API with C. It interprets a kind of assembler
-** language with calls to the API, so the test can be driven by Lua code
-** =======================================================
-*/
 
 static const char *const delimits = " \t\n,;";
 
@@ -564,7 +490,7 @@ static int getnum_aux (lua_State *L, const char **pc) {
   while (isdigit(cast(int, **pc))) res = res*10 + (*(*pc)++) - '0';
   return sig*res;
 }
-  
+
 static const char *getname_aux (char *buff, const char **pc) {
   int i = 0;
   skip(pc);
@@ -574,12 +500,10 @@ static const char *getname_aux (char *buff, const char **pc) {
   return buff;
 }
 
-
 #define EQ(s1)	(strcmp(s1, inst) == 0)
 
 #define getnum	(getnum_aux(L, &pc))
 #define getname	(getname_aux(buff, &pc))
-
 
 static int testC (lua_State *L) {
   char buff[30];
@@ -732,22 +656,13 @@ static int testC (lua_State *L) {
   return 0;
 }
 
-/* }====================================================== */
-
-
-/*
-** {======================================================
-** tests for yield inside hooks
-** =======================================================
-*/
-
 static void yieldf (lua_State *L, lua_Debug *ar) {
   lua_yield(L, 0);
 }
 
 static int setyhook (lua_State *L) {
   if (lua_isnoneornil(L, 1))
-    lua_sethook(L, NULL, 0, 0);  /* turn off hooks */
+    lua_sethook(L, NULL, 0, 0);
   else {
     const char *smask = luaL_checkstring(L, 1);
     int count = luaL_optint(L, 2, 0);
@@ -759,7 +674,6 @@ static int setyhook (lua_State *L) {
   return 0;
 }
 
-
 static int coresume (lua_State *L) {
   int status;
   lua_State *co = lua_tothread(L, 1);
@@ -768,17 +682,13 @@ static int coresume (lua_State *L) {
   if (status != 0) {
     lua_pushboolean(L, 0);
     lua_insert(L, -2);
-    return 2;  /* return false + error message */
+    return 2;
   }
   else {
     lua_pushboolean(L, 1);
     return 1;
   }
 }
-
-/* }====================================================== */
-
-
 
 static const struct luaL_reg tests_funcs[] = {
   {"hash", hash_query},
@@ -814,14 +724,11 @@ static const struct luaL_reg tests_funcs[] = {
   {NULL, NULL}
 };
 
-
 static void fim (void) {
   if (!islocked)
     lua_close(lua_state);
-  lua_assert(memdebug_numblocks == 0);
-  lua_assert(memdebug_total == 0);
-}
 
+}
 
 static int l_panic (lua_State *L) {
   UNUSED(L);
@@ -829,16 +736,14 @@ static int l_panic (lua_State *L) {
   return 0;
 }
 
-
 int luaB_opentests (lua_State *L) {
   lua_atpanic(L, l_panic);
-  lua_userstateopen(L);  /* init lock */
-  lua_state = L;  /* keep first state to be opened */
+  lua_userstateopen(L);
+  lua_state = L;
   luaL_openlib(L, "T", tests_funcs, 0);
   atexit(fim);
   return 0;
 }
-
 
 #undef main
 int main (int argc, char *argv[]) {

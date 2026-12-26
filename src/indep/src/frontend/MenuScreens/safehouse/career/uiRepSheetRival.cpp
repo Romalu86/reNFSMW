@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/Events.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../../FECarViewer.hpp"
 #include "uiRepSheetRival.hpp"
 #include "../../../database/FEDatabase.hpp"
@@ -6,20 +8,20 @@
 #include "../../../../Main/Event.h"
 #include "../../../../../bware/inc/bware.hpp"
 extern int iCurrentViewBin;
-char* GetLocalizedString(unsigned int);
-void FEngSetTextureHash(FEImage*,unsigned int);
-FEImage* FEngFindImage(const char*,int);
+char* GetLocalizedString(unsigned int string_label);
+void FEngSetTextureHash(FEImage* image,unsigned int texture_hash);
+FEImage* FEngFindImage(const char* pkg_name,int name_hash);
 class EFadeScreenOff : public Event
 {
 public:
     struct StaticData : public Event::StaticData { int fDurationScript; };
-    EFadeScreenOff(int);virtual ~EFadeScreenOff();virtual const char* GetEventName() const;
+    EFadeScreenOff(int pDurationScript);virtual ~EFadeScreenOff();virtual const char* GetEventName() const;
 private:int fDurationScript;
 };
 
 uiRepSheetRival::uiRepSheetRival(ScreenConstructorData* sd) : MenuScreen(sd),bIsInGame(sd->Arg!=0),launch_race(0),RivalStreamer(sd->PackageFilename,bIsInGame)
 {
-    new EFadeScreenOff(0x0161A918);
+    new EFadeScreenOff(FE_REP_SHEET_RIVAL_FADE_OFF);
     bMidRivalFlow=false;bOneOff=false;
     if(bIsInGame) { bMidRivalFlow=sd->Arg==2;bOneOff=sd->Arg==3; }
     Setup();
@@ -27,7 +29,7 @@ uiRepSheetRival::uiRepSheetRival(ScreenConstructorData* sd) : MenuScreen(sd),bIs
 
 eMenuSoundTriggers uiRepSheetRival::NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe)
 {
-    return bMidRivalFlow && msg==0x911AB364u?static_cast<eMenuSoundTriggers>(-1):maybe;
+    return bMidRivalFlow && msg==FE_KEY_PAD_BACK?static_cast<eMenuSoundTriggers>(-1):maybe;
 }
 
 void uiRepSheetRival::SetupRace(unsigned int index,GRaceParameters* race)
@@ -49,7 +51,7 @@ void uiRepSheetRival::RefreshHeader()
 {
     GRaceBin* bin=GRaceDatabase::Get().GetBinNumber(iCurrentViewBin);
     unsigned int count=bin->GetBossRaceCount();
-    unsigned int message=count>=5?0xE7177701:count==4?0x9A1D3A40:count==3?0x4D22FD7F:0x0028C0BE;
+    unsigned int message=count>=5?FE_REP_SHEET_FIVE_RACES:count==4?FE_REP_SHEET_FOUR_RACES:count==3?FE_REP_SHEET_THREE_RACES:FE_REP_SHEET_TWO_RACES;
     cFEng::Get()->SendPackageNotification(message,GetPackageName(),0);
     for(unsigned int i=0;i<bin->GetBossRaceCount();++i)
     {
@@ -64,10 +66,10 @@ void uiRepSheetRival::RefreshHeader()
     }
     const char* package=GetPackageName();
     unsigned int bounty=FEDatabase->GetPlayerCarStable(0)->GetTotalBounty();
-    FEPrintf(package,static_cast<int>(0xB514E2D8u),"%s %$d",GetLocalizedString(0xCE6B99B1),bounty);
+    FEPrintf(package,static_cast<int>(FE_REP_SHEET_BOUNTY_VALUE),"%s %$d",GetLocalizedString(FE_TEXT_REP_SHEET_BOUNTY_BOUNTY_NATIVE),bounty);
     unsigned int cash=FEDatabase->GetCareerSettings()->CurrentCash;
     package=GetPackageName();
-    FEPrintf(package,static_cast<int>(0xF91A59F6u),"%s %$d",GetLocalizedString(0x073B79E0),cash);
+    FEPrintf(package,static_cast<int>(FE_REP_SHEET_CASH_VALUE),"%s %$d",GetLocalizedString(FE_TEXT_CASH_INT),cash);
 }
 
 #include "uiRepSheetRivalFlow.hpp"
@@ -83,22 +85,22 @@ eLanguages GetCurrentLanguage();
 #include "../../../RaceStarter.hpp"
 class ERaceSheetOff : public Event { public: struct StaticData : public Event::StaticData {}; ERaceSheetOff();virtual ~ERaceSheetOff();virtual const char* GetEventName() const; };
 
-class EEnterBin : public Event { public: struct StaticData : public Event::StaticData { int fBinIndex; }; EEnterBin(int);virtual ~EEnterBin();virtual const char* GetEventName() const;private:int fBinIndex; };
+class EEnterBin : public Event { public: struct StaticData : public Event::StaticData { int fBinIndex; }; EEnterBin(int pBinIndex);virtual ~EEnterBin();virtual const char* GetEventName() const;private:int fBinIndex; };
 
 unsigned int uiRepSheetRival::PcGetDefeatedTextureHash()
 {
     switch (static_cast<int>(GetCurrentLanguage()))
     {
-    case 1:return 0x087B81CDu;
-    case 2:return 0x087B846Eu;
-    case 3:return 0x087B8ECEu;
-    case 4:return 0x087BB8D4u;
-    case 5:return 0x087B79BDu;
-    case 6:return 0x087BB9BFu;
-    case 7:return 0x087B7723u;
-    case 12:return 0x087BABFBu;
-    case 13:return 0x087B80ADu;
-    default:return 0x087B7D0Au;
+    case 1:return FE_TEXTURE_DEFEATED_FRENCH;
+    case 2:return FE_TEXTURE_DEFEATED_GERMAN;
+    case 3:return FE_TEXTURE_DEFEATED_ITALIAN;
+    case 4:return FE_TEXTURE_DEFEATED_SPANISH;
+    case 5:return FE_TEXTURE_DEFEATED_DUTCH;
+    case 6:return FE_TEXTURE_DEFEATED_SWEDISH;
+    case 7:return FE_TEXTURE_DEFEATED_DANISH;
+    case 12:return FE_TEXTURE_DEFEATED_POLISH;
+    case 13:return FE_TEXTURE_DEFEATED_FINNISH;
+    default:return FE_TEXTURE_DEFEATED_ENGLISH;
     }
 }
 
@@ -111,11 +113,11 @@ void uiRepSheetRival::PcDefeatedLoaded(unsigned int parameter)
 
 void uiRepSheetRival::Setup()
 {
-    pRivalImg=FEngResolvePackageImage(GetPackageName(),0xC1F62308u);
-    defeatedImage_=FEngResolvePackageImage(GetPackageName(),0x7FE4020Fu);
-    defeatedBackground_=FEngResolvePackageImage(GetPackageName(),0x26869897u);
-    pTagImg=FEngResolvePackageImage(GetPackageName(),0xF5A2A087u);
-    pBGImg=FEngResolvePackageImage(GetPackageName(),0x2CBE1DD0u);
+    pRivalImg=FEngResolvePackageImage(GetPackageName(),FE_KEY_RIVAL_IMAGE);
+    defeatedImage_=FEngResolvePackageImage(GetPackageName(),FE_REP_SHEET_RIVAL_PANEL);
+    defeatedBackground_=FEngResolvePackageImage(GetPackageName(),FE_REP_SHEET_RIVAL_BACKGROUND);
+    pTagImg=FEngResolvePackageImage(GetPackageName(),FE_KEY_RIVAL_TAG);
+    pBGImg=FEngResolvePackageImage(GetPackageName(),FE_KEY_RIVAL_BACKGROUND);
     RivalStreamer.Init(static_cast<unsigned int>(iCurrentViewBin),pRivalImg,pTagImg,pBGImg);
     FEngSetInvisible(defeatedImage_);
     FEngSetInvisible(defeatedBackground_);
@@ -124,21 +126,21 @@ void uiRepSheetRival::Setup()
     FEngSetTextureHash(defeatedBackground_,hash);
     eLoadStreamingTexture(&hash,1,PcDefeatedLoaded,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
     if (bIsInGame && bMidRivalFlow)
-        cFEng::Get()->SendPackageNotification(0x34297CB0u,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_INTRO,GetPackageName(),0);
     else if (FEDatabase->IsPostRivalMode())
     {
         CarViewer::HideAllCars();
         iCurrentViewBin=FEDatabase->GetCareerSettings()->CurrentBin;
-        cFEng::Get()->SendPackageNotification(0x0B21A45Fu,GetPackageName(),0);
-        cFEng::Get()->SendPackageNotification(0xB4C144B1u,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_POST_RACE,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_DEFEATED,GetPackageName(),0);
     }
-    else cFEng::Get()->SendPackageNotification(0xAF922178u,GetPackageName(),0);
+    else cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_DEFAULT,GetPackageName(),0);
     RefreshHeader();
 }
 
-void uiRepSheetRival::NotificationMessage(unsigned int msg,FEObject*,unsigned int,unsigned int)
+void uiRepSheetRival::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
 {
-    if (msg==0x911AB364u)
+    if (msg==FE_KEY_PAD_BACK)
     {
         if (bMidRivalFlow) return;
         if (bOneOff) { new EUnPause();return; }
@@ -146,11 +148,11 @@ void uiRepSheetRival::NotificationMessage(unsigned int msg,FEObject*,unsigned in
         cFEng::Get()->QueuePackageSwitch(bIsInGame?"InGameReputationOverview.fng":"SafeHouseReputationOverview.fng",bIsInGame?1:0,0,false);
         return;
     }
-    if (msg!=0x406415E3u) return;
+    if (msg!=FE_MSG_PAD_ACCEPT) return;
     if (bMidRivalFlow)
     {
         new ERaceSheetOff();
-        MFlowReadyForOutro().Post(UCrc32(0x20D60DBFu));
+        MFlowReadyForOutro().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     }
     else if (FEDatabase->IsPostRivalMode())
     {

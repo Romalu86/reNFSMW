@@ -1,8 +1,6 @@
 #pragma once
 #include <cstdlib>
 
-// PC channel values: the executable contains QUEUEDFILENAME at index 7.
-// The corresponding PS2 enum has no such entry; raw aliases remain in evidence.
 enum JoylogChannel
 {
     JOYLOG_CHANNEL_NONE = 0,
@@ -43,17 +41,17 @@ class JoylogBuffer
 public:
     static void* operator new(std::size_t size) throw() { return std::malloc(size); }
     static void operator delete(void* storage) throw() { std::free(storage); }
-    static void* operator new(std::size_t size, const char*, int) throw() { return std::malloc(size); }
-    static void operator delete(void* storage, const char*, int) throw() { std::free(storage); }
+    static void* operator new(std::size_t size, const char* sourceFile, int sourceLine) throw() { return std::malloc(size); }
+    static void operator delete(void* storage, const char* sourceFile, int sourceLine) throw() { std::free(storage); }
     JoylogBuffer(const char* filename, int size);
     char* GetFilename() { return Filename; }
     void AddData(int data, int bits, int channel);
-    unsigned long GetData(int bits, int channel);
+    unsigned long GetData(int data_size, int channel_number);
     int GetTotalSize() { return TopPosition; }
     void SaveBuffer();
     void LoadBuffer(int position);
     int IsMoreData() { return CurrentPosition < TopPosition; }
-    void PrintNearbyJoylogEntries(int position);
+    void PrintNearbyJoylogEntries(int error_pos);
     int GetPosition() { return CurrentPosition; }
     void SetPosition(int position);
     static int GetEntry(JoylogBufferEntry* entry, unsigned char* buffer);
@@ -78,8 +76,8 @@ public:
             pCapturingBuffer->AddData(data, bits, channel);
     }
     static unsigned long IsCapturing();
-    static unsigned long GetData(int bits, JoylogChannel channel);
-    static long GetSignedData(int bits, JoylogChannel channel);
+    static unsigned long GetData(int data_size, JoylogChannel channel_number);
+    static long GetSignedData(int data_size, JoylogChannel channel_number);
     static float GetData(JoylogChannel channel)
     {
         unsigned long data = GetData(32, channel);
@@ -93,16 +91,16 @@ public:
     }
     static void AddData(const void* data, int bytes, JoylogChannel channel);
     static unsigned long AddOrGetData(unsigned int data, int bits, JoylogChannel channel);
-    static long AddOrGetSignedData(int data, int bits, JoylogChannel channel);
+    static long AddOrGetSignedData(int data, int data_size, JoylogChannel channel_number);
     static float AddOrGetData(float data, JoylogChannel channel);
     static void AddOrGetData(char* text, JoylogChannel channel);
     static void AddOrGetData(unsigned short* text, JoylogChannel channel);
-    static void VerifyData(int data, int bits, JoylogChannel channel);
+    static void VerifyData(int data, int data_size, JoylogChannel channel_number);
     static void Init();
     static void Save();
     static void StopReplaying();
     static void SetChecksumError();
-    static void PrintNearbyJoylogEntries(int position);
+    static void PrintNearbyJoylogEntries(int error_pos);
     static void Suspend();
     static void Resume();
     static int GetPosition();

@@ -1,7 +1,7 @@
 #include "../../interfaces/simables/ISimable.h"
 #include "../../interfaces/simables/IDamageable.h"
 #include "../../../bware/inc/bware.hpp"
-namespace VehicleFX { ID LookupID(UCrc32); }
+namespace VehicleFX { ID LookupID(UCrc32 name); }
 extern "C" {
 #include <lua.h>
 }
@@ -54,7 +54,7 @@ const char* EDamageLights::GetEventName() const
     return "EDamageLights";
 }
 
-void EDamageLights_ResolveEvent_Callback(void* data , const UGroup* context )
+void EDamageLights_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -67,16 +67,14 @@ void EDamageLights_MakeEvent_Callback(const void* staticData)
         ::new (memory) EDamageLights(data->fName, gEventDynamicData.fhSimable);
 }
 
-int EDamageLights_MakeEvent_LuaBinding(lua_State* L)
+int EDamageLights_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (static_cast<int>(sizeof(EDamageLights))) EDamageLights(UCrc32(lua_tostring(L, 1)), gEventDynamicData.fhSimable);
+        new (static_cast<int>(sizeof(EDamageLights))) EDamageLights(UCrc32(lua_tostring(luaState, 1)), gEventDynamicData.fhSimable);
     }
     return 0;
 }
-
-
 
 EDamageLights::~EDamageLights()
 {

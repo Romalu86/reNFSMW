@@ -40,7 +40,7 @@ enum RAP_CTS_ITEM
 class FinishedRaceStatsEntry
 {
 public:
-    void Construct(RacingCar*, bool);
+    void Construct(RacingCar* racing_car, bool ignore_online_info);
     Timer& GetLapTime(int lap);
     Timer& GetLapRunningTime(int lap);
     int FinishPosition, DriverNumber, FinishReason;
@@ -59,9 +59,9 @@ public:
 class cFinishedRaceStats
 {
 public:
-    void Construct(Race*);
+    void Construct(Race* race);
     void CalculatePositionsForEachLap();
-    FinishedRaceStatsEntry* GetStatsForDriver(int driver);
+    FinishedRaceStatsEntry* GetStatsForDriver(int driver_number);
     FinishedRaceStatsEntry* GetFinisher(int position);
     FinishedRaceStatsEntry* GetIndex(int index);
     int GetNumStats();
@@ -110,17 +110,17 @@ class HighScoresDatabase
     friend class GameCompletionScreen;
 public:
     HighScoresDatabase() throw();
-    explicit HighScoresDatabase(PrimaryPlayer) throw();
+    explicit HighScoresDatabase(PrimaryPlayer primaryPlayer) throw();
     void Default();
     void DebugPrint();
     float GetWinPercentage();
     TrackHighScore* FindHighScore(int track, int direction, int laps);
-    bool IsAHighScore(eHighScoresRaceTypes type, int track, int direction, int laps, FinishedRaceStatsEntry* stats);
-    void CommitHighScoresPreRace(eHighScoresRaceTypes type, bool splitScreen);
-    void CommitHighScoresPostRace(eHighScoresRaceTypes type, int track, int direction, int laps, int splitScreen, FinishedRaceStatsEntry* stats);
+    bool IsAHighScore(eHighScoresRaceTypes race_type, int track, int direction, int laps, FinishedRaceStatsEntry* stats);
+    void CommitHighScoresPreRace(eHighScoresRaceTypes race_type, bool is_splPD_screen);
+    void CommitHighScoresPostRace(eHighScoresRaceTypes race_type, int track, int direction, int laps, int is_splPD_screen, FinishedRaceStatsEntry* stats);
     void CommitHighScoresPauseQuit();
-    void CommitPursuitInfo(IPursuit* pursuit, unsigned int car, int bounty, unsigned int infractions);
-    int CalcPursuitRank(ePursuitDetailTypes type, bool careerRank);
+    void CommitPursuitInfo(IPursuit* iPursuit, unsigned int car_name_hash, int bounty, unsigned int num_infractions);
+    int CalcPursuitRank(ePursuitDetailTypes type, bool career_rank);
     const TopEvadedPursuitDetail& GetTopEvadedPursuitScores(unsigned short index) const;
     int GetCareerPursuitScore(ePursuitDetailTypes type) const;
     const PursuitScore& GetBestPursuitScore(ePursuitDetailTypes type) const;
@@ -133,8 +133,8 @@ public:
     int TotalDragTotalled;
 private:
     TrackHighScore* GetEmptyHighScore();
-    bool DidPlayerBreakRecord(eHighScoresRaceTypes type, TrackHighScore* highScore, FinishedRaceStatsEntry* stats);
-    bool MaybeAddTrackHighScore(eHighScoresRaceTypes type, int track, int direction, int laps, FinishedRaceStatsEntry* stats);
+    bool DidPlayerBreakRecord(eHighScoresRaceTypes race_type, TrackHighScore* highScore, FinishedRaceStatsEntry* stats);
+    bool MaybeAddTrackHighScore(eHighScoresRaceTypes race_type, int track, int direction, int laps, FinishedRaceStatsEntry* stats);
     TopEvadedPursuitDetail TopEvadedPursuitScores[5];
     CareerPursuitScores CareerPursuitDetails;
     PursuitScore BestPursuitRankings[10];
@@ -173,7 +173,6 @@ inline RaceSettings::RaceSettings()
     std::memset(SelectedCar, 0, sizeof(SelectedCar));
     RegionFilterBits = 3;
 }
-
 
 class OnlineRaceParameters
 {

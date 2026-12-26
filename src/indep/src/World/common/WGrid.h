@@ -1,4 +1,5 @@
 #pragma once
+#include "../../Identifiers/WorldFlags.hpp"
 #include "WGridNode.h"
 #include "../../../libs/support/utility/UMath.h"
 #include "../../../libs/support/utility/UGroup.h"
@@ -9,12 +10,12 @@ class WGrid
 public:
     static bool Initialized();
     static WGrid& Get() { return *fgGrid; }
-    static void Init(const UGroup*);
+    static void Init(const UGroup* mapGroup);
     static void Shutdown();
     static void Restart();
-    bool IsValidNode(unsigned short);
-    WGridNode* FindNode(const UMath::Vector3&) const;
-    WGridNode* FindNode(const UMath::Vector4&) const;
+    bool IsValidNode(unsigned short nodeIndex);
+    WGridNode* FindNode(const UMath::Vector3& vector) const;
+    WGridNode* FindNode(const UMath::Vector4& vector) const;
     WGridNode* GetNode(unsigned int row,unsigned int col) const
     { return fNodes[GetNodeInd(row,col)]; }
     WGridNode* GetNode(unsigned int index) const
@@ -29,23 +30,23 @@ public:
         row=static_cast<unsigned int>(static_cast<int>((point.z-fMin.z)*fInvEdgeSize));
         RangeCheckROWCOL(row,col);
     }
-    void GetRowCol(const UMath::Vector4&,unsigned int&,unsigned int&) const;
-    void FindNodes(const UMath::Vector4&,const UMath::Vector4&,UTL::Vector<unsigned int,16>&) const;
-    void FindNodes(const UMath::Vector4*,UTL::Vector<unsigned int,16>&) const;
-    void FindNodes(const UMath::Vector3&,float,UTL::Vector<unsigned int,16>&) const;
-    void FindNodes(OBB*,UTL::Vector<unsigned int,16>&) const;
-    void FindNodes(const UMath::Vector3&,float,float,UTL::Vector<unsigned int,16>&) const;
-    bool RangeCheck(const UMath::Vector3*) const;
+    void GetRowCol(const UMath::Vector4& vector,unsigned int& row,unsigned int& column) const;
+    void FindNodes(const UMath::Vector4& minBounds,const UMath::Vector4& maxBounds,UTL::Vector<unsigned int,16>& nodeIndices) const;
+    void FindNodes(const UMath::Vector4* seg,UTL::Vector<unsigned int,16>& nodeIndList) const;
+    void FindNodes(const UMath::Vector3& position,float radius,UTL::Vector<unsigned int,16>& nodes) const;
+    void FindNodes(OBB* seg,UTL::Vector<unsigned int,16>& nodeIndList) const;
+    void FindNodes(const UMath::Vector3& pt,float radiusInner,float radiusOuter,UTL::Vector<unsigned int,16>& nodeIndList) const;
+    bool RangeCheck(const UMath::Vector3* pts) const;
     void RangeCheckROWCOL(unsigned int& row,unsigned int& col) const
     {
         if(col>=fNumCols)
         {
-            if(col>=0x7FFFFFFFU) col=0;
+            if(col>=WORLD_GRID_NEGATIVE_INDEX_THRESHOLD) col=0;
             else col=fNumCols-1;
         }
         if(row>=fNumRows)
         {
-            if(row>=0x7FFFFFFFU) row=0;
+            if(row>=WORLD_GRID_NEGATIVE_INDEX_THRESHOLD) row=0;
             else row=fNumRows-1;
         }
 }
@@ -55,15 +56,14 @@ public:
     WGridNode** fNodes;
 private:
     friend struct VehicleNavigationBindings;
-    WGrid(const UMath::Vector4&,unsigned int,unsigned int,float);
+    WGrid(const UMath::Vector4& vector,unsigned int rows,unsigned int cols,float edgeSize);
     ~WGrid();
-    void FindNodesBox(const UMath::Vector4*,UTL::Vector<unsigned int,16>&) const;
+    void FindNodesBox(const UMath::Vector4* pts,UTL::Vector<unsigned int,16>& nodeIndList) const;
     static WGrid* fgGrid;
     static const UGroup* fgMapGroup;
     static unsigned int fNumGrids;
 };
 
-// R24 native effect and original own header definition scope.
 inline bool WGrid::Initialized()
 {
     return fgGrid != 0;

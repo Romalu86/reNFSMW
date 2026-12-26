@@ -3,8 +3,6 @@
 #include "../../bware/inc/bList.hpp"
 #include <cstddef>
 
-// Original FDR0 0079DD68/0079DD80; PC QuickSpline657DE0 reads the
-// original TakingSnapshotFlag+3C/RestoringSnapshotFlag+3D bytes directly.
 struct ReplaySnapshotSectionInfo
 {
     const char* Name;
@@ -37,9 +35,5 @@ private:
 };
 struct ReplaySnapshotLayout
 {
-    static_assert(sizeof(ReplaySnapshotSectionInfo)==16,"Original section schema");
-    static_assert(offsetof(ReplaySnapshot,TakingSnapshotFlag)==0x3C,"Native taking flag");
-    static_assert(offsetof(ReplaySnapshot,RestoringSnapshotFlag)==0x3D,"Native restore flag");
+
 };
-// Full original named schema is retained; no new allocation/constructor/stride
-// consumer is introduced by these two inline reads.

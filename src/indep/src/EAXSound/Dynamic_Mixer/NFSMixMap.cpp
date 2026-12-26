@@ -1,24 +1,23 @@
+#include "../../Identifiers/AudioValues.hpp"
+#include "../../Identifiers/EngineLimits.hpp"
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include "../EAXSndUtil.h"
 #include "../Dynamic_Mixer/NFSMixMap.hpp"
 
-// Fallback blocks are64 bytes apart (004D9017/1C); PS2 G17547
-// resolves to ar1;0;15;1. SafeConnectOrphanObjects writes input slot15.
 #pragma bss_seg(".bss$066")
-int g_DMIX_DummyOutputBlock[16]; // PC00914380
+int g_DMIX_DummyOutputBlock[16];
 #pragma bss_seg(MW_ZERO_SECTION)
 #pragma bss_seg(".bss$067")
-int g_DMIX_DummyInputBlock[16];  // PC009143C0
+int g_DMIX_DummyInputBlock[16];
 #pragma bss_seg(MW_ZERO_SECTION)
 #include <new>
 #include <cstdint>
-
-
 
 NFSMixMap::~NFSMixMap()
 {
 
 }
-
 
 void NFSMixMap::AssignSFXCallbacks(int* (*getptrcb)(int), void (*setsfxoutcb)(int, int*), bool (*setsfxincb)(int, int*), int (*getstaterefcnt)(int), void (*mapreadycb)())
 {
@@ -29,13 +28,11 @@ mGetStateRefCnt = getstaterefcnt;
 mMapReadyCB = mapreadycb;
 }
 
-
 int* (*NFSMixMap::mGetOutPtrCB)(int) = 0;
 void (*NFSMixMap::mSetSFXOutCB)(int, int*) = 0;
 bool (*NFSMixMap::mSetSFXInCB)(int, int*) = 0;
 int (*NFSMixMap::mGetStateRefCnt)(int) = 0;
 void (*NFSMixMap::mMapReadyCB)() = 0;
-
 
 void NFSMixMap::ResetMapData()
 {
@@ -117,7 +114,6 @@ m_pSubChannelInputs = 0;
 m_pMasterChannelOutputArrayBlock = 0;
 }
 
-
 void NFSMixMap::DestroyMainMixMap()
 {
 FreeMemory(m_pStateProcs);
@@ -168,7 +164,6 @@ FreeMemory(m_pDynMixInputBlocks);
 m_pDynMixInputBlocks = 0;
 }
 
-
 void NFSMixMap::SetupStateRefCount()
 {
 int* table = reinterpret_cast<int*>(reinterpret_cast<char*>(m_pMMHdr) + m_pMMHdr->StateTableOffset);
@@ -178,7 +173,6 @@ for (int state = 0; state < m_pMMHdr->NumStates; ++table, ++state)
     if (*table != -1) m_StateRefCount[state] = mGetStateRefCnt(state);
 }
 }
-
 
 void NFSMixMap::InitMixMap(int* pmixmap, NFSMixMap* pMasterMixMap)
 {
@@ -190,20 +184,6 @@ for (int state = 0; state < m_pMMHdr->NumStates; ++state) m_StateRefCount[state]
 PreProcessMixMap();
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 int* NFSMixMap::GetNextInputBlock(bool bincrement)
 {
 int* result = reinterpret_cast<int*>(m_pDynMixInputBlocks) + m_nAssignedInputBlocks * 16;
@@ -212,15 +192,12 @@ for (int n = 0; n < 16; ++n) result[n] = 0;
 return result;
 }
 
-
 NFSMixMapState* NFSMixMap::GetNextMapState(bool bincrement)
 {
 NFSMixMapState* result = reinterpret_cast<NFSMixMapState*>(reinterpret_cast<char*>(m_pStateProcMemBlock) + m_CurrentStateProcBlockOffset);
 if (bincrement) m_CurrentStateProcBlockOffset += sizeof(NFSMixMapState);
 return result;
 }
-
-
 
 int* NFSMixMap::GetMasterChannelInputPtr(int nsize)
 {
@@ -229,19 +206,15 @@ m_CurrentMasterInputBlockOffset += nsize;
 return result;
 }
 
-
-
 int NFSMixMap::GetMapStateCopies(int nstate)
 {
 return nstate < m_pMMHdr->NumStates ? m_StateRefCount[nstate] : 0;
 }
 
-
 void NFSMixMap::SetupStateRefCountFromGame(int nstate, int ncopy)
 {
 m_StateRefCount[nstate] = ncopy;
 }
-
 
 NFSMixMap* NFSMixMap::GetMasterMixMap()
 {
@@ -249,8 +222,6 @@ NFSMixMap* NFSMixMap::GetMasterMixMap()
     if (m_pMasterMixMap->GetMasterMixMap()) return m_pMasterMixMap->GetMasterMixMap();
     return m_pMasterMixMap;
 }
-
-
 
 stCurveDataProc* NFSMixMap::GetCurveDataPtr(stMixCtlParams* pparams)
 {
@@ -265,10 +236,9 @@ for (int n = 0; n < m_CurveProcsTotal[curve][1]; ++result, ++n)
 result->nINPUTID = pparams->nINPUTID;
 result->pInputParam = 0;
 result->dBOutput = 0;
-result->Q15Output = 0x7fff;
+result->Q15Output = AUDIO_Q15_FULL_LEVEL;
 return result;
 }
-
 
 void NFSMixMap::AssignMixCtlDataPtrs(stMixCtlProc* pmixctl, stMixCtlParams* pparms, int nstateindex, int ctlcount)
 {
@@ -277,9 +247,9 @@ if (nstateindex == 0)
 else
 {
     const int ncurveid = pparms->nINPUTID;
-    const int nOBJIDType = (ncurveid >> 16) & 0xE000;
+    const int nOBJIDType = (ncurveid >> 16) & MIXER_OBJECT_TYPE_HIGH_MASK;
     const int nstateid = m_MapType << 8;
-    const int MIXCTLOBJID = nOBJIDType | nstateid | (ncurveid & 0x0FFF0000) | ctlcount;
+    const int MIXCTLOBJID = nOBJIDType | nstateid | (ncurveid & MIXER_OBJECT_MASK_CURVE_AND_STATE) | ctlcount;
     for (int n = 0; n < m_AssignedMixCtlsShared; ++n) {
         stMixCtlSharedData* ps = m_pMixCtlData_S + n;
         if (ps->MIXCTLOBJID == MIXCTLOBJID) pmixctl->psdata = ps;
@@ -287,7 +257,6 @@ else
 }
 pmixctl->pudata = m_pMixCtlData_U + m_AssignedMixCtlsUnique++;
 }
-
 
 void NFSMixMap::UpdateSubChannels()
 {
@@ -301,14 +270,13 @@ for (int n = 0; n < m_SubMixChannelsAdded; ++n, ++proc)
         data->Output = 0;
         int** inputs = reinterpret_cast<int**>(data->pInputs);
         for (int k = 0; k < (shared->NumInputs & 255); ++k) data->Output += *inputs[k];
-        int upper = (shared->pMapParams->UpperLowerSwing >> 16) & 0x7fff;
-        int lower = shared->pMapParams->UpperLowerSwing | static_cast<int>(0xffff0000u);
+        int upper = (shared->pMapParams->UpperLowerSwing >> 16) & MIXER_SWING_MAGNITUDE_MASK;
+        int lower = shared->pMapParams->UpperLowerSwing | static_cast<int>(MIXER_SWING_NEGATIVE_EXTENSION);
         if (data->Output > upper) data->Output = upper;
         if (data->Output < lower) data->Output = lower;
     }
 }
 }
-
 
 void NFSMixMap::UpdateMasterChannels()
 {
@@ -330,8 +298,6 @@ for (int n = 0; n < m_MasterChannelsAdded; ++n, ++proc)
 }
 }
 
-
-
 void NFSMixMap::SetupStateProcArrays()
 {
 for (int n = 0; n < m_pMMHdr->NumStates; ++n)
@@ -344,7 +310,6 @@ for (int n = 0; n < m_pMMHdr->NumStates; ++n)
         }
 }
 }
-
 
 void NFSMixMap::CreateMainMapState(eMAINMAPSTATES estate, int numstates, int objnum)
 {
@@ -363,7 +328,6 @@ state->Create3DMixCtls();
 state->CreateEvtMixCtls();
 }
 
-// PC 004F1780; original NFSMixMap.cpp AddMapState own scope.
 void NFSMixMap::AddMapState(eMAINMAPSTATES estate, int numdups)
 {
     m_StateRefCount[estate] = 0;
@@ -376,7 +340,6 @@ void NFSMixMap::AddMapState(eMAINMAPSTATES estate, int numdups)
         m_pStateProcs[estate]->GetMixMapProc(n)->InitializeMasterChannels();
     }
 }
-
 
 void NFSMixMap::AllocateMixerMemory()
 {
@@ -410,7 +373,6 @@ int DUMMYINPUT = 0;
 
 float F_DT_FRAME_LOCK = 0.033366698771715164f;
 
-
 int* NFSMixMap::AddScaleIDs(stMixCtlParams* pmixctl, int instance)
 {
     const int numscale = (static_cast<unsigned int>(pmixctl->nUScaleCntSwing) >> 16) & 31;
@@ -435,11 +397,10 @@ int* NFSMixMap::AddScaleIDs(stMixCtlParams* pmixctl, int instance)
         }
     }
     pmixctl->nUScaleCntSwing = static_cast<int>((static_cast<unsigned int>(pmixctl->nUScaleCntSwing) &
-                                            0x00ffffffu) | (static_cast<unsigned int>(total) << 24));
+                                            MIXER_CLEAR_SCALE_COUNT) | (static_cast<unsigned int>(total) << 24));
     m_ScaleParamsIDCount += total;
     return result;
 }
-
 
 int* NFSMixMap::AddScaleIDs(stMixEvtParams* pevtmixctl, int instance)
 {
@@ -466,30 +427,29 @@ int* NFSMixMap::AddScaleIDs(stMixEvtParams* pevtmixctl, int instance)
         }
     }
     pevtmixctl->nUScaleCntSwing = static_cast<int>((static_cast<unsigned int>(pevtmixctl->nUScaleCntSwing) &
-                                            0x00ffffffu) | (static_cast<unsigned int>(total) << 24));
+                                            MIXER_CLEAR_SCALE_COUNT) | (static_cast<unsigned int>(total) << 24));
     m_ScaleParamsIDCount += total;
     return result;
 }
 
-
 int* NFSMixMap::GetObjectPtr(int sfxid, bool busedB, bool bHACKINIT)
 {
-    const unsigned int type = static_cast<unsigned int>(sfxid) & 0xe0000000u;
+    const unsigned int type = static_cast<unsigned int>(sfxid) & MIX_OBJ_TYPE_MASK;
     switch (type) {
     case 0: {
         stMixCtlProc* control = m_pStateProcs[(static_cast<unsigned int>(sfxid) >> 16) & 255]->
             GetMixCtlProc(sfxid & 255, (static_cast<unsigned int>(sfxid) >> 11) & 31);
         return busedB ? &control->pudata->CmpdBOut : &control->pudata->pstCurveData->Q15Output;
     }
-    case 0x20000000u: {
+    case MIX_OBJ_TYPE_MIXCH_UINT: {
         const int state = (static_cast<unsigned int>(sfxid) >> 16) & 255;
         const int instance = (static_cast<unsigned int>(sfxid) >> 11) & 31;
-        if ((sfxid & 0x10000000) == 0)
+        if ((sfxid & MIXER_OBJECT_MASK_CHANNEL_TYPE) == 0)
             return &m_pStateProcs[state]->GetMasterMixChProc(sfxid & 255, instance)->pMixChData_U->Output;
         return &m_pStateProcs[state]->GetSubMixChProc(sfxid & 255, instance)->pMixChData_U->Output;
     }
-    case 0x40000000u:
-    case 0x60000000u: {
+    case MIX_OBJ_TYPE_SFX:
+    case MIX_OBJ_TYPE_SFXCTL: {
         int* input = mGetOutPtrCB(sfxid);
         if (!input) {
             input = GetNextInputBlock(true);
@@ -497,13 +457,13 @@ int* NFSMixMap::GetObjectPtr(int sfxid, bool busedB, bool bHACKINIT)
         }
         return input + (sfxid & 15);
     }
-    case 0x80000000u: {
+    case MIX_OBJ_TYPE_3DMIXCTL: {
         st3DMixCtlProc* control = m_pStateProcs[(static_cast<unsigned int>(sfxid) >> 16) & 255]->
             Get3DMixCtlProc(sfxid & 255, (static_cast<unsigned int>(sfxid) >> 11) & 31);
         if (bHACKINIT) return reinterpret_cast<int*>(control);
         return busedB ? &control->p3DMixCtlData_U->dBRolloff : &control->p3DMixCtlData_U->q15Rolloff;
     }
-    case 0xa0000000u: {
+    case MIX_OBJ_TYPE_EVT: {
         stEvtMixCtlProc* control = m_pStateProcs[(static_cast<unsigned int>(sfxid) >> 16) & 255]->
             GetEvtMixCtlProc(sfxid & 255, (static_cast<unsigned int>(sfxid) >> 11) & 31);
         return busedB ? &control->pData_U->output : &control->pData_U->qoutput;
@@ -511,7 +471,6 @@ int* NFSMixMap::GetObjectPtr(int sfxid, bool busedB, bool bHACKINIT)
     default: return &DUMMYINPUT;
     }
 }
-
 
 void NFSMixMap::ConnectMixMap()
 {
@@ -541,7 +500,6 @@ void NFSMixMap::ConnectMixMap()
         *destination = reinterpret_cast<int>(GetObjectPtr(*destination, true, true));
     }
 }
-
 
 void NFSMixMap::ProcessMixMap(float dt, eCamStates camstate)
 {
@@ -581,7 +539,6 @@ void NFSMixMap::ProcessMixMap(float dt, eCamStates camstate)
     MixMasterChannels();
 }
 
-
 void NFSMixMap::UpdateEvtMixCtls()
 {
     stEvtMixCtlProc* process = m_pEvtMixCtlProc;
@@ -614,7 +571,6 @@ void NFSMixMap::UpdateEvtMixCtls()
     }
 }
 
-
 void NFSMixMap::UpdateAREvent(stEvtMixCtlProc* pProc)
 {
     const stMixEvtParams* params = pProc->pData_S->pMapParms;
@@ -643,7 +599,6 @@ void NFSMixMap::UpdateAREvent(stEvtMixCtlProc* pProc)
     pProc->pData_U->output = static_cast<int>((static_cast<float>(32767.0f) -
                             pProc->pData_U->qoutput) * 0.000030518509447574615f * nSwing);
 }
-
 
 void NFSMixMap::UpdateASREvent(stEvtMixCtlProc* pProc)
 {
@@ -676,7 +631,6 @@ void NFSMixMap::UpdateASREvent(stEvtMixCtlProc* pProc)
     pProc->pData_U->output = static_cast<int>((static_cast<float>(32767.0f) -
                             pProc->pData_U->qoutput) * 0.000030518509447574615f * nSwing);
 }
-
 
 void NFSMixMap::UpdateATREvent(stEvtMixCtlProc* pProc)
 {
@@ -743,9 +697,7 @@ void NFSMixMap::UpdateATREvent(stEvtMixCtlProc* pProc)
                                     0.000030517578125f * nSwing);
 }
 
-// PC storage 008F03E0; temporary spelling recorded in TEMPORARY_NAMES.
 float g_PcDopplerSmoothingFactor = 0.2f;
-
 
 void NFSMixMap::PreProcessMixMap()
 {
@@ -857,40 +809,39 @@ void NFSMixMap::PreProcessMixMap()
     for (int curve = 0; curve < 10; ++curve) m_CurveProcsAdded += m_CurveProcsTotal[curve][0];
 }
 
-
 void NFSMixMap::AllocateInputArrays()
 {
     int uniqueCurves = 0;
     for (int curve = 0; curve < m_CurveProcsAdded; ++curve) {
-        const unsigned int id = static_cast<unsigned int>(m_pCurveDataArray[curve].nINPUTID) & 0xe0fffff0u;
-        const unsigned int type = id & 0xe0000000u;
+        const unsigned int id = static_cast<unsigned int>(m_pCurveDataArray[curve].nINPUTID) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT;
+        const unsigned int type = id & MIX_OBJ_TYPE_MASK;
         bool unique = true;
-        if (type == 0x40000000u || type == 0x60000000u || type == 0x80000000u) {
+        if (type == MIX_OBJ_TYPE_SFX || type == MIX_OBJ_TYPE_SFXCTL || type == MIX_OBJ_TYPE_3DMIXCTL) {
             for (int prior = 0; prior < curve; ++prior)
-                if ((static_cast<unsigned int>(m_pCurveDataArray[prior].nINPUTID) & 0xe0fffff0u) == id) unique = false;
+                if ((static_cast<unsigned int>(m_pCurveDataArray[prior].nINPUTID) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT) == id) unique = false;
         } else unique = false;
         if (unique) ++uniqueCurves;
     }
     int uniqueScales = 0;
     for (int scale = 0; scale < m_ScaleParamsAdded; ++scale) {
-        const unsigned int id = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[scale])) & 0xe0fffff0u;
-        const unsigned int type = id & 0xe0000000u;
+        const unsigned int id = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[scale])) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT;
+        const unsigned int type = id & MIX_OBJ_TYPE_MASK;
         bool unique = true;
-        if (type == 0x40000000u || type == 0x60000000u || type == 0x80000000u) {
+        if (type == MIX_OBJ_TYPE_SFX || type == MIX_OBJ_TYPE_SFXCTL || type == MIX_OBJ_TYPE_3DMIXCTL) {
             for (int prior = 0; prior < scale; ++prior)
-                if ((static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[prior])) & 0xe0fffff0u) == id) unique = false;
+                if ((static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[prior])) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT) == id) unique = false;
             if (unique) ++uniqueScales;
         }
     }
     int unique3D = 0;
     for (int ctl = 0; ctl < m_3DMixCtlsAdded; ++ctl) {
-        const unsigned int id = static_cast<unsigned int>(m_p3DMixCtlProc[ctl].p3DMixCtlData_U->nINPUTID) & 0xe0fffff0u;
+        const unsigned int id = static_cast<unsigned int>(m_p3DMixCtlProc[ctl].p3DMixCtlData_U->nINPUTID) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT;
         bool unique = true;
         for (int prior = 0; prior < ctl; ++prior)
-            if ((static_cast<unsigned int>(m_p3DMixCtlProc[prior].p3DMixCtlData_U->nINPUTID) & 0xe0fffff0u) == id) unique = false;
+            if ((static_cast<unsigned int>(m_p3DMixCtlProc[prior].p3DMixCtlData_U->nINPUTID) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT) == id) unique = false;
         if (unique) {
             for (int scale = 0; scale < m_ScaleParamsAdded; ++scale)
-                if ((static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[scale])) & 0xe0fffff0u) == id) unique = false;
+                if ((static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[scale])) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT) == id) unique = false;
         }
         if (unique) ++unique3D;
     }
@@ -900,13 +851,13 @@ void NFSMixMap::AllocateInputArrays()
         if (!process) continue;
         const int count = process->m_EvtMixCtlsAdded;
         for (int event = 0; event < count; ++event) {
-            const unsigned int id = static_cast<unsigned int>(process->GetEvtMixCtlProc(event, 0)->pData_S->pMapParms->nTriggerID) & 0xe0fffff0u;
+            const unsigned int id = static_cast<unsigned int>(process->GetEvtMixCtlProc(event, 0)->pData_S->pMapParms->nTriggerID) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT;
             bool unique = true;
             for (int prior = 0; prior < event; ++prior)
-                if ((static_cast<unsigned int>(process->GetEvtMixCtlProc(prior, 0)->pData_S->pMapParms->nTriggerID) & 0xe0fffff0u) == id) unique = false;
+                if ((static_cast<unsigned int>(process->GetEvtMixCtlProc(prior, 0)->pData_S->pMapParms->nTriggerID) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT) == id) unique = false;
             if (unique) {
                 for (int scale = 0; scale < m_ScaleParamsAdded; ++scale)
-                    if ((static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[scale])) & 0xe0fffff0u) == id) unique = false;
+                    if ((static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(m_pScalePtrArray[scale])) & MIXER_OBJECT_MASK_GROUP_AND_OBJECT) == id) unique = false;
             }
             if (unique) {
                 for (int ctl = 0; ctl < m_3DMixCtlsAdded; ++ctl)
@@ -919,7 +870,6 @@ void NFSMixMap::AllocateInputArrays()
         static_cast<unsigned int>(uniqueScales) + static_cast<unsigned int>(uniqueCurves);
     m_pDynMixInputBlocks = static_cast<int**>(AllocateMemory(static_cast<int>(total << 6), "DMIX SFXOBJ, SFXCTL Input Block"));
 }
-
 
 void NFSMixMap::MixMasterChannels()
 {
@@ -936,14 +886,14 @@ void NFSMixMap::MixMasterChannels()
                 const int positionalCount = (static_cast<unsigned int>(process->pMixChData_S->NumInputs) >> 16) & 31;
                 const unsigned int index = (value >> 26) & 31;
                 const unsigned int shift = (index & 1) << 4;
-                const unsigned int mask = 0xffffu << (((index - 1u) & 1u) << 4);
+                const unsigned int mask = MIXER_OUTPUT_SLOT_MASK << (((index - 1u) & 1u) << 4);
                 int* slot = process->pMixChData_U->pOutputs + (index >> 1);
                 const int positionalIndex = (value >> 21) & 31;
                 const int volume = static_cast<short>(value);
                 int output;
                 if (positionalCount > 0 && positionalIndex < positionalCount) {
                     st3DMixCtlProc* positional = process->pMixChData_U->p3DData[positionalIndex];
-                    if (static_cast<int>(value) < 0) output = positional->p3DMixCtlData_U->azimuth & 0xffff;
+                    if (static_cast<int>(value) < 0) output = positional->p3DMixCtlData_U->azimuth & MIXER_AZIMUTH_MASK;
                     else switch (type) {
                         case 0:
                         case 4:
@@ -993,20 +943,19 @@ void NFSMixMap::MixMasterChannels()
                     }
                 }
                 *slot = static_cast<int>((static_cast<unsigned int>(*slot) & mask) |
-                    ((static_cast<unsigned int>(output) & 0xffffu) << shift));
+                    ((static_cast<unsigned int>(output) & MIXER_OUTPUT_SLOT_MASK) << shift));
             }
         } else {
             const int output = type == 1 ? 0 : type == 2 ? 25000 : -10000;
             const unsigned int index = (static_cast<unsigned int>(*presets) >> 26) & 31;
             const unsigned int shift = (index & 1) << 4;
-            const unsigned int mask = 0xffffu << (((index - 1u) & 1u) << 4);
+            const unsigned int mask = MIXER_OUTPUT_SLOT_MASK << (((index - 1u) & 1u) << 4);
             int* slot = outputs + (index >> 1);
             *slot = static_cast<int>((static_cast<unsigned int>(*slot) & mask) |
-                ((static_cast<unsigned int>(output) & 0xffffu) << shift));
+                ((static_cast<unsigned int>(output) & MIXER_OUTPUT_SLOT_MASK) << shift));
         }
     }
 }
-
 
 void NFSMixMap::Update3DMixCtls()
 {
@@ -1070,25 +1019,25 @@ void NFSMixMap::Update3DMixCtls()
                 firstLimits = static_cast<unsigned int>(params->nQ1MinMax);
                 secondLimits = static_cast<unsigned int>(params->nQ2MinMax);
                 table = static_cast<eMIXTABLEID>((tables >> 16) & 15);
-                average = static_cast<int>(static_cast<unsigned int>(azimuth) - 0x4000u);
+                average = static_cast<int>(static_cast<unsigned int>(azimuth) - B_ANGLE_QUARTER_TURN_UINT);
                 break;
             case 2:
                 firstLimits = static_cast<unsigned int>(params->nQ2MinMax);
                 secondLimits = static_cast<unsigned int>(params->nQ3MinMax);
                 table = static_cast<eMIXTABLEID>((tables >> 24) & 15);
-                average = static_cast<int>(static_cast<unsigned int>(azimuth) - 0x8000u);
+                average = static_cast<int>(static_cast<unsigned int>(azimuth) - B_ANGLE_HALF_TURN);
                 break;
             default:
                 firstLimits = static_cast<unsigned int>(params->nQ3MinMax);
                 secondLimits = static_cast<unsigned int>(params->nQ0MinMax);
                 table = static_cast<eMIXTABLEID>((tables >> 20) & 15);
-                average = static_cast<int>(static_cast<unsigned int>(azimuth) - 0xc000u);
+                average = static_cast<int>(static_cast<unsigned int>(azimuth) - B_ANGLE_THREE_QUARTER_TURN_UINT);
                 break;
         }
-        const float firstMin = static_cast<float>(firstLimits & 0x7fff);
-        const float firstMax = static_cast<float>((firstLimits >> 16) & 0x7fff);
-        const float secondMin = static_cast<float>(secondLimits & 0x7fff);
-        const float secondMax = static_cast<float>((secondLimits >> 16) & 0x7fff);
+        const float firstMin = static_cast<float>(firstLimits & MIXER_ROLLOFF_DISTANCE_MASK);
+        const float firstMax = static_cast<float>((firstLimits >> 16) & MIXER_ROLLOFF_DISTANCE_MASK);
+        const float secondMin = static_cast<float>(secondLimits & MIXER_ROLLOFF_DISTANCE_MASK);
+        const float secondMax = static_cast<float>((secondLimits >> 16) & MIXER_ROLLOFF_DISTANCE_MASK);
         if (firstDistance > firstMax && firstDistance > secondMax) {
             process->p3DMixCtlData_U->dBRolloff = -10000;
             process->p3DMixCtlData_U->q15Rolloff = 0;
@@ -1107,7 +1056,7 @@ void NFSMixMap::Update3DMixCtls()
         distances[1] = static_cast<int>(static_cast<float>(secondRatio) * 32767.0f);
         process->p3DMixCtlData_U->q15Rolloff = NFSMixShape::GetAzimShapeOutput(table, table, distances, average);
         process->p3DMixCtlData_U->dBRolloff = NFSMixShape::GetdBFromQ15(process->p3DMixCtlData_U->q15Rolloff);
-        const unsigned int soundSpeed = static_cast<unsigned int>(params->nCURVEID_DOPPLER) & 0xffffu;
+        const unsigned int soundSpeed = static_cast<unsigned int>(params->nCURVEID_DOPPLER) & MIXER_DOPPLER_SOUND_SPEED_MASK;
         if (soundSpeed) {
             const float velocityOfSound = static_cast<float>(soundSpeed);
             float currentDistance;
@@ -1115,7 +1064,7 @@ void NFSMixMap::Update3DMixCtls()
             if (m_CurCamState <= DMIX_NFS_INCAR_CAM || m_CurCamState == DMIX_NFS_NIS_CAM) {
                 currentDistance = static_cast<float>(static_cast<float>(process->p3DMixCtlData_U->pInputs[0]) * 0.01f);
                 if (process->p3DMixCtlData_U->pInputs[15] < 0)
-                    process->p3DMixCtlData_U->pInputs[15] &= 0x7fffffff;
+                    process->p3DMixCtlData_U->pInputs[15] &= MIXER_CLEAR_CAR_VELOCITY_CHANGE;
                 else {
                     long double divisor = static_cast<long double>(process->p3DMixCtlData_U->pInputs[13]) * 0.01f + velocityOfSound;
                     if (divisor <= 0.0f) divisor = velocityOfSound;
@@ -1123,8 +1072,8 @@ void NFSMixMap::Update3DMixCtls()
                 }
             } else {
                 currentDistance = static_cast<float>(static_cast<float>(process->p3DMixCtlData_U->pInputs[1]) * 0.01f);
-                if (process->p3DMixCtlData_U->pInputs[15] & 0x40000000)
-                    process->p3DMixCtlData_U->pInputs[15] &= static_cast<int>(0xbfffffffu);
+                if (process->p3DMixCtlData_U->pInputs[15] & MIX_OBJ_TYPE_SFX_INT)
+                    process->p3DMixCtlData_U->pInputs[15] &= static_cast<int>(MIXER_CLEAR_CAMERA_VELOCITY_CHANGE);
                 else {
                     long double divisor = static_cast<long double>(process->p3DMixCtlData_U->pInputs[14]) * 0.01f + velocityOfSound;
                     if (divisor <= 0.0f) divisor = velocityOfSound;

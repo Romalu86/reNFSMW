@@ -17,15 +17,15 @@ public:
     FETypeNode* CreateBaseObjectType(const char* name);
     FETypeNode* FindType(const char* name);
     FETypeNode* FindType(unsigned int id);
-    void AddType(FETypeNode* node) { List.AddTail(node); }
+    void AddType(FETypeNode* pNode) { List.AddTail(pNode); }
     void RemoveType(FETypeNode* node);
     FETypeNode* GetFirstType() { return static_cast<FETypeNode*>(List.GetHead()); }
-    FEObject* CreateFEObject(FETypeNode*, bool initScript);
+    FEObject* CreateFEObject(FETypeNode* feTypeNode, bool initScript);
     FEObject* CreateFEObject(unsigned int id, bool initScript);
-    FEScript* CreateObjectScript(FETypeNode*);
+    FEScript* CreateObjectScript(FETypeNode* pType);
     FEScript* CreateObjectScript(unsigned int id);
     FEList* GetList();
 private:
-    FETypeNode* CreateImageObjectType(const char*);
-    FETypeNode* CreateMultiImageObjectType(const char*);
+    FETypeNode* CreateImageObjectType(const char* pName);
+    FETypeNode* CreateMultiImageObjectType(const char* pName);
 };

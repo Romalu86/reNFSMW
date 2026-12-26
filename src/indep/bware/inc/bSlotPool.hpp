@@ -13,37 +13,35 @@ struct SlotPoolEntry
     SlotPoolEntry* Next;
 };
 
-// PC accesses prove a 0x30-byte header followed by slot data. No PS2 layout is used.
 class SlotPool : public bTNode<SlotPool>
 {
 public:
-    SlotPool* NextSlotPool;               // PC +08
-    const char* DebugName;                 // PC +0C
-    SlotPoolEntry* FreeSlots;              // PC +10
-    unsigned int Flags;                   // PC +14
-    int NumAllocatedSlots;                 // PC +18
-    int MostNumAllocatedSlots;             // PC +1C
-    int MemoryPool;                        // PC +20
-    int NumSlots;                          // PC +24
-    int SlotSize;                          // PC +28
-    int TotalNumSlots;                     // PC +2C
-    SlotPoolEntry Slots[1];                // PC +30, variable extent
+    SlotPool* NextSlotPool;
+    const char* DebugName;
+    SlotPoolEntry* FreeSlots;
+    unsigned int Flags;
+    int NumAllocatedSlots;
+    int MostNumAllocatedSlots;
+    int MemoryPool;
+    int NumSlots;
+    int SlotSize;
+    int TotalNumSlots;
+    SlotPoolEntry Slots[1];
 
-    // Original bSlotPool.hpp:45/46; native slot-pool allocation policy stores.
     void SetFlag(SlotPoolFlags flag) { Flags |= static_cast<unsigned int>(flag); }
     void ClearFlag(SlotPoolFlags flag) { Flags &= ~static_cast<unsigned int>(flag); }
     static SlotPool* NewSlotPool(int slotSize, int numSlots, const char* name, int memoryPool);
-    static void DeleteSlotPool(SlotPool* pool);
+    static void DeleteSlotPool(SlotPool* slot_pool);
     void FlushSlotPool();
-    void ExpandSlotPool(int numSlots);
+    void ExpandSlotPool(int num_extra_slots);
     int GetSlotNumber(void* slot);
     bool IsInPool(void* p) { return GetSlotNumber(p) >= 0; }
-    void* GetSlot(int number);
+    void* GetSlot(int slot_number);
     void* GetAllocatedSlot(int number);
     const char* GetName();
     int IsFull();
     int IsEmpty();
-    // Original bSlotPool.hpp line84; complete PC004FA660..004FA672.
+
     int HasOverflowed() { return TotalNumSlots != NumSlots; }
     int CountFreeSlots();
     int CountAllocatedSlots();
@@ -61,13 +59,13 @@ public:
 class SlotPoolManager
 {
 public:
-    int Initialized;                      // PC +00
-    bTList<SlotPool> SlotPoolList;          // PC +04
+    int Initialized;
+    bTList<SlotPool> SlotPoolList;
 
     SlotPoolManager();
     ~SlotPoolManager();
     SlotPool* NewSlotPool(int slotSize, int numSlots, const char* name, int memoryPool);
-    void DeleteSlotPool(SlotPool* pool);
+    void DeleteSlotPool(SlotPool* slot_pool);
     void CleanupExpandedSlotPools();
     void TraverseSlotPoolsForDiagnostics();
 };

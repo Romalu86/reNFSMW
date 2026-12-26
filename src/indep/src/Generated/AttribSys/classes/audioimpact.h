@@ -1,9 +1,9 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 #include "../../../EAXSound/CARSFX/SFXObj_EnumAttributes.hpp"
 struct StitchCollisionVol;
 
-// Original enum values; declaration-owner placement remains pending.
 enum STICH_COLLISION_TYPE
 {
     CRSH_CAR_2_CAR_FRNT_HRD1 = 0,
@@ -623,72 +623,62 @@ public:
     audioimpact(unsigned int nativeCollectionKey, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner);
     ~audioimpact();
     audioimpact(const Instance& nativeInstance);
-    // PC 004D1EF0.
-    static unsigned int ClassKey() { return 0xFBFFB107u; }
-    // PC 004AAC20.
-    unsigned int Num_STITCH_LEVEL_0() const { return Get(0xC15856DFu).GetLength(); }
 
-    // PC 004AACA0.
-    unsigned int Num_STITCH_LEVEL_1() const { return Get(0xDADB5580u).GetLength(); }
+    static unsigned int ClassKey() { return ATTR_CLASS_AUDIO_IMPACT; }
 
-    // PC 004AAD20.
-    unsigned int Num_STITCH_LEVEL_2() const { return Get(0xC9218F8Cu).GetLength(); }
+    unsigned int Num_STITCH_LEVEL_0() const { return Get(ATTR_KEY_STITCH_LEVEL0).GetLength(); }
 
-    // PC 004AADA0.
-    unsigned int Num_STITCH_LEVEL_3() const { return Get(0xEFBCA3C9u).GetLength(); }
+    unsigned int Num_STITCH_LEVEL_1() const { return Get(ATTR_KEY_STITCH_LEVEL1).GetLength(); }
 
-    // PC 004D1F20.
-    unsigned int Num_StreamSweetner() const { return Get(0xA311C644u).GetLength(); }
+    unsigned int Num_STITCH_LEVEL_2() const { return Get(ATTR_KEY_STITCH_LEVEL2).GetLength(); }
 
-    // PC 004AAC00; original own-header definition scope retained.
+    unsigned int Num_STITCH_LEVEL_3() const { return Get(ATTR_KEY_STITCH_LEVEL3).GetLength(); }
+
+    unsigned int Num_StreamSweetner() const { return Get(ATTR_KEY_STREAM_SWEETNER).GetLength(); }
+
     STICH_COLLISION_TYPE& STITCH_LEVEL_0(unsigned int index) const
     {
-        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(0xC15856DFu, index));
+        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(ATTR_KEY_STITCH_LEVEL0, index));
         if (!value)
             value = static_cast<STICH_COLLISION_TYPE*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004AAC80; original own-header definition scope retained.
     STICH_COLLISION_TYPE& STITCH_LEVEL_1(unsigned int index) const
     {
-        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(0xDADB5580u, index));
+        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(ATTR_KEY_STITCH_LEVEL1, index));
         if (!value)
             value = static_cast<STICH_COLLISION_TYPE*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004AAD00; original own-header definition scope retained.
     STICH_COLLISION_TYPE& STITCH_LEVEL_2(unsigned int index) const
     {
-        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(0xC9218F8Cu, index));
+        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(ATTR_KEY_STITCH_LEVEL2, index));
         if (!value)
             value = static_cast<STICH_COLLISION_TYPE*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004AAD80; original own-header definition scope retained.
     STICH_COLLISION_TYPE& STITCH_LEVEL_3(unsigned int index) const
     {
-        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(0xEFBCA3C9u, index));
+        STICH_COLLISION_TYPE* value = static_cast<STICH_COLLISION_TYPE*>(GetAttributePointer(ATTR_KEY_STITCH_LEVEL3, index));
         if (!value)
             value = static_cast<STICH_COLLISION_TYPE*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004D1F00; original own-header definition scope retained.
     CollisionStream& StreamSweetner(unsigned int index) const
     {
-        CollisionStream* value = static_cast<CollisionStream*>(GetAttributePointer(0xA311C644u, index));
+        CollisionStream* value = static_cast<CollisionStream*>(GetAttributePointer(ATTR_KEY_STREAM_SWEETNER, index));
         if (!value)
             value = static_cast<CollisionStream*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004AAE00; original own-header definition scope retained.
     StitchCollisionVol& Volumes() const
     {
-        StitchCollisionVol* value = static_cast<StitchCollisionVol*>(GetAttributePointer(0xFCC8E754u, 0));
+        StitchCollisionVol* value = static_cast<StitchCollisionVol*>(GetAttributePointer(ATTR_KEY_VOLUMES, 0));
         if (!value)
             value = static_cast<StitchCollisionVol*>(DefaultDataArea(8));
         return *value;
@@ -698,20 +688,17 @@ public:
 
 } }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::audioimpact::audioimpact(const Instance& nativeInstance)
     : Instance(nativeInstance)
 {
 
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::audioimpact::~audioimpact()
 {
 
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::audioimpact::audioimpact(unsigned int nativeCollectionKey, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(FindCollection(ClassKey(), nativeCollectionKey), nativeMsgPort, nativeOwner)
 {

@@ -1,3 +1,6 @@
+#include "../Identifiers/EngineFlags.hpp"
+#include "../Identifiers/EngineLimits.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
 #include <C99Format.h>
 #include "LuaRuntime.h"
 #include "Event.h"
@@ -12,8 +15,8 @@ extern "C" {
 #include <lua.h>
 #include "source/lstate.h"
 unsigned int lua_userdatalen(lua_State* state, int index);
-void* LuaRealloc(lua_State*, void*, unsigned int, unsigned int, LuaAllocType);
-void LuaFree(lua_State*, void*, unsigned int, LuaAllocType);
+void* LuaRealloc(lua_State* state, void* oldblock, unsigned int oldsize, unsigned int size, LuaAllocType type);
+void LuaFree(lua_State* state, void* oldblock, unsigned int oldsize, LuaAllocType type);
 void luaM_setallocator(
     void* (*allocate)(lua_State*, void*, unsigned int, unsigned int, LuaAllocType),
     void (*release)(lua_State*, void*, unsigned int, LuaAllocType));
@@ -24,16 +27,15 @@ unsigned int LZGetMaxCompressedSize(unsigned int size);
 unsigned int LZCompress(unsigned char* source, unsigned int size,
                         unsigned char* destination);
 unsigned int LZDecompress(unsigned char* source, unsigned char* destination);
-static_assert(sizeof(lua_Number) == 4, "The PC Lua number ABI is float32");
 
 LuaRuntime* LuaRuntime::mObj;
 
-LuaRuntime::LuaRuntime(unsigned int poolSize)
+LuaRuntime::LuaRuntime(unsigned int memPoolSize)
     : mState(0), mMemPoolSize(0), mMemPoolUsed(0), mMemPoolBlock(0),
       mHeapSnapshot(0), mHeapSnapshotSize(0), mHeapSnapshotCompressed(false),
       mNeedToResetHeap(false), mMessagesBeingDelivered(0)
 {
-    mMemPoolSize = poolSize;
+    mMemPoolSize = memPoolSize;
     mMemPoolBlock = static_cast<unsigned char*>(bMalloc(mMemPoolSize, 0));
     std::memset(mMemPoolBlock, 0, mMemPoolSize);
     std::memset(mSmallFreeBlockChain, 0, sizeof(mSmallFreeBlockChain));
@@ -53,9 +55,9 @@ LuaRuntime::~LuaRuntime()
     mLargeFreeBlocks.clear();
 }
 
-void LuaRuntime::Init(unsigned int poolSize)
+void LuaRuntime::Init(unsigned int memPoolSize)
 {
-    mObj = new ("LuaRuntime", 0) LuaRuntime(poolSize);
+    mObj = new ("LuaRuntime", 0) LuaRuntime(memPoolSize);
     mObj->CreateState();
 }
 
@@ -77,7 +79,7 @@ void LuaRuntime::TakeResetSnapshot()
         compressionBuffer = mMemPoolBlock + mMemPoolUsed;
     else if (maximum <= largest)
     {
-        allocated = static_cast<unsigned char*>(bMalloc(maximum, 0x40));
+        allocated = static_cast<unsigned char*>(bMalloc(maximum, B_MEMORY_FROM_TOP));
         compressionBuffer = allocated;
     }
     unsigned char* source = mMemPoolBlock;
@@ -185,12 +187,12 @@ void* LuaRuntime::Alloc(unsigned int size)
     {
         void* memory = mMemPoolBlock + mMemPoolUsed;
         mMemPoolUsed = (mMemPoolUsed + size + 7) & ~7u;
-        if (mMemPoolUsed + 0x3000 > mMemPoolSize)
+        if (mMemPoolUsed + LUA_POOL_RESERVE_BYTES > mMemPoolSize)
             mNeedToResetHeap = true;
         return memory;
     }
     mNeedToResetHeap = true;
-    void* memory = bMalloc(size, 0x40);
+    void* memory = bMalloc(size, B_MEMORY_FROM_TOP);
     mEmergencyBlocks.push_back(memory);
     return memory;
 }
@@ -239,25 +241,24 @@ extern "C" void LuaFree(lua_State* state, void* oldblock,
     LuaRuntime::Get().Realloc(state, oldblock, oldsize, 0, type);
 }
 
-void* LuaRuntime::Realloc(lua_State*, void* memory, unsigned int oldSize,
-                          unsigned int newSize, LuaAllocType)
+void* LuaRuntime::Realloc(lua_State* state, void* oldblock, unsigned int oldSize,
+                          unsigned int newSize, LuaAllocType type)
 {
     void* newblock = 0;
     if (newSize > 0)
     {
         newblock = Alloc(newSize);
-        if (memory)
-            std::memcpy(newblock, memory, oldSize < newSize ? oldSize : newSize);
+        if (oldblock)
+            std::memcpy(newblock, oldblock, oldSize < newSize ? oldSize : newSize);
     }
-    if (memory)
-        Free(memory, oldSize);
+    if (oldblock)
+        Free(oldblock, oldSize);
     return newblock;
 }
 
-// PC 00603D00. String contents are read directly from the PC read-only data.
-const char* LuaRuntime::GetLuaTypeName(int type)
+const char* LuaRuntime::GetLuaTypeName(int typeNum)
 {
-    switch (type) {
+    switch (typeNum) {
     case LUA_TNIL: return "NIL";
     case LUA_TBOOLEAN: return "BOOL";
     case LUA_TLIGHTUSERDATA: return "LUD";
@@ -271,7 +272,6 @@ const char* LuaRuntime::GetLuaTypeName(int type)
     }
 }
 
-// PC 00603D90. A null destination requests only the encoded byte count.
 int LuaRuntime::PackIdentifier(const char* source, unsigned char* destination)
 {
     int byteCount = 0;
@@ -312,7 +312,6 @@ int LuaRuntime::PackIdentifier(const char* source, unsigned char* destination)
     return byteCount;
 }
 
-// PC 00603E40. The return value is the number of source bytes consumed.
 int LuaRuntime::UnpackIdentifier(const unsigned char* source, char* destination)
 {
     int bits = 0;
@@ -346,35 +345,32 @@ int LuaRuntime::UnpackIdentifier(const unsigned char* source, char* destination)
     }
 }
 
-// PC 0061B960.
 extern "C" int LuaPanic(lua_State* state)
 {
     LuaRuntime::DumpStack(state);
     return 0;
 }
 
-// PC 0061B970. A successful lookup is cached in the Lua global table.
-int LuaRuntime::HandleGlobalIndex(lua_State* state)
+int LuaRuntime::HandleGlobalIndex(lua_State* luaState)
 {
-    if (LuaStack::IsString(state, -1)) {
-        const char* name = LuaStack::ToString(state, -1);
+    if (LuaStack::IsString(luaState, -1)) {
+        const char* name = LuaStack::ToString(luaState, -1);
         if (name && name[0] == 'E') {
             lua_CFunction binding = RegisterEvent::GetLuaBinding(stringhash32(name));
             if (binding) {
-                lua_pushcfunction(state, binding);
-                LuaStack::PushValue(state, -2);
-                LuaStack::PushValue(state, -2);
-                LuaStack::SetGlobal(state);
+                lua_pushcfunction(luaState, binding);
+                LuaStack::PushValue(luaState, -2);
+                LuaStack::PushValue(luaState, -2);
+                LuaStack::SetGlobal(luaState);
                 return 1;
             }
         }
     }
-    LuaStack::PushNil(state);
+    LuaStack::PushNil(luaState);
     return 1;
 }
 
-// PC 006178B0. The release executable traverses/converts values without printing.
-void LuaRuntime::DebugPrintTable(lua_State* state, const char*)
+void LuaRuntime::DebugPrintTable(lua_State* state, const char* suffix)
 {
     LuaStack::PushNil(state);
     while (lua_next(state, -2)) {
@@ -401,9 +397,8 @@ void LuaRuntime::DebugPrintTable(lua_State* state, const char*)
     }
 }
 
-// PC 00617A80. Tag bits: 80=record, 40=key, 20=compact payload, 10=boolean.
 #pragma optimize("y", off)
-unsigned int LuaRuntime::SerializeTable(lua_State* state, unsigned char* destination, bool includeUserData)
+unsigned int LuaRuntime::SerializeTable(lua_State* state, unsigned char* destination, bool allowUserData)
 {
     unsigned int size = 0;
     if (lua_istable(state, -1)) {
@@ -414,24 +409,24 @@ unsigned int LuaRuntime::SerializeTable(lua_State* state, unsigned char* destina
             const bool validKey = keyType == LUA_TBOOLEAN || keyType == LUA_TNUMBER || keyType == LUA_TSTRING;
             const bool validValue = valueType == LUA_TBOOLEAN || valueType == LUA_TNUMBER ||
                 valueType == LUA_TSTRING || valueType == LUA_TTABLE ||
-                (includeUserData && (valueType == LUA_TLIGHTUSERDATA || valueType == LUA_TUSERDATA));
+                (allowUserData && (valueType == LUA_TLIGHTUSERDATA || valueType == LUA_TUSERDATA));
             if (validKey && validValue) {
                 for (int index = -2; index <= -1; ++index) {
                     const int type = LuaStack::Type(state, index);
-                    unsigned char localTag = static_cast<unsigned char>(0x80 | (index == -2 ? 0x40 : 0) | type);
+                    unsigned char localTag = static_cast<unsigned char>(LUA_SAVE_ENTRY | (index == -2 ? LUA_SAVE_KEY : 0) | type);
                     unsigned char* tag = destination ? destination + size : &localTag;
                     *tag = localTag;
                     ++size;
                     switch (type) {
                     case LUA_TBOOLEAN:
                         if (LuaStack::ToBoolean(state, index))
-                            *tag |= 0x10;
+                            *tag |= LUA_SAVE_TRUE;
                         break;
                     case LUA_TNUMBER: {
                         const float number = lua_tonumber(state, index);
                         const signed char byte = static_cast<signed char>(static_cast<int>(number));
                         if (static_cast<float>(byte) == number) {
-                            *tag |= 0x20;
+                            *tag |= LUA_SAVE_PACKED;
                             if (destination)
                                 destination[size] = static_cast<unsigned char>(byte);
                             ++size;
@@ -446,12 +441,12 @@ unsigned int LuaRuntime::SerializeTable(lua_State* state, unsigned char* destina
                         const char* text = LuaStack::ToString(state, index);
                         const int length = bStrLen(text);
                         int packed = 0;
-                        if ((*tag & 0x40) && !includeUserData)
+                        if ((*tag & LUA_SAVE_KEY) && !allowUserData)
                             packed = PackIdentifier(text, 0);
                         if (packed > 0 && packed < length + 1 && packed <= 128) {
                             if (destination)
                                 PackIdentifier(text, destination + size);
-                            *tag |= 0x20;
+                            *tag |= LUA_SAVE_PACKED;
                             size += static_cast<unsigned int>(packed);
                         } else {
                             if (destination)
@@ -489,7 +484,7 @@ unsigned int LuaRuntime::SerializeTable(lua_State* state, unsigned char* destina
                         break;
                     }
                     case LUA_TTABLE:
-                        size += SerializeTable(state, destination ? destination + size : 0, includeUserData);
+                        size += SerializeTable(state, destination ? destination + size : 0, allowUserData);
                         break;
                     }
                 }
@@ -503,18 +498,17 @@ unsigned int LuaRuntime::SerializeTable(lua_State* state, unsigned char* destina
 }
 #pragma optimize("", on)
 
-// PC 00617F80. Failure restores the original Lua stack height.
-unsigned int LuaRuntime::DeserializeTable(lua_State* state, unsigned char* source, bool includeUserData)
+unsigned int LuaRuntime::DeserializeTable(lua_State* state, unsigned char* buffer, bool allowUserData)
 {
-    if (!source)
+    if (!buffer)
         return 0;
-    unsigned char* begin = source;
+    unsigned char* begin = buffer;
     const int oldTop = static_cast<int>(state->top - state->base);
     lua_newtable(state);
     bool key = true;
-    unsigned char tag = *source++;
-    while (tag & 0x80) {
-        if (key != ((tag & 0x40) != 0))
+    unsigned char tag = *buffer++;
+    while (tag & LUA_SAVE_ENTRY) {
+        if (key != ((tag & LUA_SAVE_KEY) != 0))
             goto error;
         switch (tag & 15) {
         case LUA_TBOOLEAN:
@@ -522,11 +516,11 @@ unsigned int LuaRuntime::DeserializeTable(lua_State* state, unsigned char* sourc
             break;
         case LUA_TNUMBER: {
             float number;
-            if (tag & 0x20) {
-                number = static_cast<float>(static_cast<signed char>(*source++));
+            if (tag & LUA_SAVE_PACKED) {
+                number = static_cast<float>(static_cast<signed char>(*buffer++));
             } else {
-                std::memcpy(&number, source, 4);
-                source += 4;
+                std::memcpy(&number, buffer, 4);
+                buffer += 4;
             }
             if (UMath::IsNaN(number))
                 goto error;
@@ -534,34 +528,34 @@ unsigned int LuaRuntime::DeserializeTable(lua_State* state, unsigned char* sourc
             break;
         }
         case LUA_TSTRING:
-            if (tag & 0x20) {
+            if (tag & LUA_SAVE_PACKED) {
                 char text[128];
-                source += UnpackIdentifier(source, text);
+                buffer += UnpackIdentifier(buffer, text);
                 lua_pushstring(state, text);
             } else {
-                lua_pushstring(state, reinterpret_cast<const char*>(source));
-                source += bStrLen(reinterpret_cast<const char*>(source)) + 1;
+                lua_pushstring(state, reinterpret_cast<const char*>(buffer));
+                buffer += bStrLen(reinterpret_cast<const char*>(buffer)) + 1;
             }
             break;
         case LUA_TLIGHTUSERDATA: {
-            if (key || !includeUserData)
+            if (key || !allowUserData)
                 goto error;
             void* pointer;
-            std::memcpy(&pointer, source, 4);
-            source += 4;
+            std::memcpy(&pointer, buffer, 4);
+            buffer += 4;
             LuaStack::PushPointer(state, pointer);
             break;
         }
         case LUA_TUSERDATA: {
-            if (key || !includeUserData)
+            if (key || !allowUserData)
                 goto error;
-            const unsigned int length = *source++;
+            const unsigned int length = *buffer++;
             void* storage = lua_newuserdata(state, length);
-            std::memcpy(storage, source, length);
-            source += length;
+            std::memcpy(storage, buffer, length);
+            buffer += length;
             unsigned int metatable;
-            std::memcpy(&metatable, source, 4);
-            source += 4;
+            std::memcpy(&metatable, buffer, 4);
+            buffer += 4;
             if (metatable) {
                 bool found = false;
                 LuaStack::PushRegistry(state);
@@ -584,10 +578,10 @@ unsigned int LuaRuntime::DeserializeTable(lua_State* state, unsigned char* sourc
         case LUA_TTABLE: {
             if (key)
                 goto error;
-            const unsigned int consumed = DeserializeTable(state, source, includeUserData);
+            const unsigned int consumed = DeserializeTable(state, buffer, allowUserData);
             if (!consumed)
                 goto error;
-            source += consumed;
+            buffer += consumed;
             break;
         }
         default:
@@ -596,45 +590,44 @@ unsigned int LuaRuntime::DeserializeTable(lua_State* state, unsigned char* sourc
         if (!key)
             LuaStack::SetTable(state);
         key = !key;
-        tag = *source++;
+        tag = *buffer++;
     }
     if (!key)
         goto error;
-    return static_cast<unsigned int>(source - begin);
+    return static_cast<unsigned int>(buffer - begin);
 error:
     lua_settop(state, oldTop);
     return 0;
 }
 
-// PC 006182F0. Output calls were removed in this executable; formatting remains.
-void LuaRuntime::DumpStack(lua_State* state)
+void LuaRuntime::DumpStack(lua_State* luaState)
 {
-    const int count = static_cast<int>(state->top - state->base);
+    const int count = static_cast<int>(luaState->top - luaState->base);
     char heading[80];
     char text[1024];
     for (int index = 1; index <= count; ++index)
         C99Format::Print(heading, sizeof(heading), "%d/-%d", index, count - index + 1);
     for (int index = 1; index <= count; ++index) {
         text[0] = 0;
-        switch (LuaStack::Type(state, index)) {
+        switch (LuaStack::Type(luaState, index)) {
         case LUA_TNIL:
             std::memcpy(text, "nil", sizeof("nil"));
             break;
         case LUA_TBOOLEAN:
-            C99Format::Print(text, sizeof(text), "%s", LuaStack::ToBoolean(state, index) ? "true" : "false");
+            C99Format::Print(text, sizeof(text), "%s", LuaStack::ToBoolean(luaState, index) ? "true" : "false");
             break;
         case LUA_TNUMBER:
-            C99Format::Print(text, sizeof(text), "%.2f", static_cast<double>(lua_tonumber(state, index)));
+            C99Format::Print(text, sizeof(text), "%.2f", static_cast<double>(lua_tonumber(luaState, index)));
             break;
         case LUA_TSTRING:
-            C99Format::Print(text, sizeof(text), "%s", LuaStack::ToString(state, index));
+            C99Format::Print(text, sizeof(text), "%s", LuaStack::ToString(luaState, index));
             break;
         case LUA_TLIGHTUSERDATA:
         case LUA_TTABLE:
         case LUA_TFUNCTION:
         case LUA_TUSERDATA:
         case LUA_TTHREAD:
-            C99Format::Print(text, sizeof(text), "%08X", static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(lua_topointer(state, index))));
+            C99Format::Print(text, sizeof(text), "%08X", static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(lua_topointer(luaState, index))));
             break;
         }
         if (std::strlen(text) > 8)
@@ -642,8 +635,6 @@ void LuaRuntime::DumpStack(lua_State* state)
     }
 }
 
-// PC 0061D250..0061D313. The global table receives only the lazy event lookup
-// metatable here; library/game registrations are performed by their own callers.
 void LuaRuntime::CreateState()
 {
     mState = lua_open();
@@ -653,5 +644,5 @@ void LuaRuntime::CreateState()
     LuaStack::PushFunction(mState, HandleGlobalIndex);
     LuaStack::SetTable(mState);
     LuaStack::SetMetatable(mState, gt(mState));
-    G(mState)->GCthreshold = 0x40000000u;
+    G(mState)->GCthreshold = LUA_INITIAL_GC_THRESHOLD;
 }

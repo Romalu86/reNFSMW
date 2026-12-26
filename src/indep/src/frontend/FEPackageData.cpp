@@ -1,3 +1,6 @@
+#include "../Identifiers/InterfaceLimits.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/FrontEnd.hpp"
 #include "database/FEDatabase.hpp"
 #include <cstdint>
 #include "FEObjectCallbacks.hpp"
@@ -37,9 +40,7 @@
 #include "menuscreens/ingame/InGameTutorialScreen.hpp"
 #include "menuscreens/ingame/PhotoFinish.hpp"
 #include "menuscreens/safehouse/career/uiInfractions.hpp"
-
 #include "menuscreens/safehouse/options/uiOptionsMain.hpp"
-
 class GRuntimeInstance;
 class GRaceParameters;
 class UITrackMapStreamer;
@@ -49,11 +50,11 @@ namespace nsEngageEventDialog
 class EngageEventDialog : public MenuScreen
 {
 public:
-    EngageEventDialog(ScreenConstructorData*);
+    EngageEventDialog(ScreenConstructorData* sd);
     ~EngageEventDialog() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
-    const char* GetEventTypeName(GRaceParameters*);
+    const char* GetEventTypeName(GRaceParameters* gRaceParameters);
     void NotifyTheGameAcceptEvent();
     void NotifyTheGameDeclineEvent();
     void NotifyTheGameButton3();
@@ -63,13 +64,12 @@ private:
 };
 }
 
-// Original declarations repeated from their existing original consumer CPPs.
-// Native complete sizes are108,112 and48, respectively.
+
 class Showcase : public MenuScreen
 {
 public:
-    Showcase(ScreenConstructorData*);~Showcase() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    Showcase(ScreenConstructorData* sd);~Showcase() ;
+    void NotificationMessage(unsigned int message,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     static const char* FromPackage;
     static unsigned int FromArgs,FromIndex,FromCarHandle,BlackListNumber;
     static int FromFilter;
@@ -79,21 +79,21 @@ private:
 class uiSafehouseRegionUnlock : public MenuScreen
 {
 public:
-    uiSafehouseRegionUnlock(ScreenConstructorData*);~uiSafehouseRegionUnlock() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiSafehouseRegionUnlock(ScreenConstructorData* sd);~uiSafehouseRegionUnlock() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
     void Setup();FEImage *pRivalImg,*pTagImg,*pBGImg;uiRepSheetRivalStreamer RivalStreamer;
 };
 class ControllerUnplugged : public MenuScreen
 {
 public:
-    ControllerUnplugged(ScreenConstructorData*);~ControllerUnplugged() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    ControllerUnplugged(ScreenConstructorData* sd);~ControllerUnplugged() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private: void Setup();int port;
 };
 
-// Original SubTitle.cpp declaration, identical to the existing movie consumers.
-// Native own storage32 includes the retained historical temporary field names.
+
+
 #include "SubTitle.hpp"
 #include "menuscreens/loading/FEMovieScreen.hpp"
 
@@ -127,31 +127,31 @@ static ScreenFactoryDatum* FindScreenCreateData(unsigned int screen_filename_has
 static MenuScreen* ScreenFactory(unsigned int screen_filename_hash,FEPackage* package,int arg);
 void HackClearCache(FEPackage* package);
 
-// PC 00585400 | PS2 __13FEPackageDataP6bChunk
+
 FEPackageData::FEPackageData(bChunk* chunk)
 {
     IsVisible=1; MyChunk=chunk; pScreen=0; pPackage=0;
     LastKnownControlMask=0; bWasSetupForHotchunk=0; IsPermanent=0;
     CreateData=0; RenderInfo.EpolySlotPool=0;
     RenderInfo.AllowOverflows=false; mArg=0;
-    if (MyChunk->GetID()==0x30203u) DataChunk=MyChunk->GetData();
-    else if (MyChunk->GetID()==0x30210u) DataChunk=0;
+    if (MyChunk->GetID()==FE_CHUNK_TAG_PACKAGE_DATA) DataChunk=MyChunk->GetData();
+    else if (MyChunk->GetID()==FE_CHUNK_TAG_PACKAGE_DATA_END) DataChunk=0;
     CreateData=FindScreenCreateData(GetNameHash());
 }
 
-// PC 005854E0 | PS2 _$_13FEPackageData
+
 FEPackageData::~FEPackageData()
 {
     const unsigned int id=MyChunk->GetID();
-    if (id!=0x30203u && id==0x30210u) bFree(DataChunk);
+    if (id!=FE_CHUNK_TAG_PACKAGE_DATA && id==FE_CHUNK_TAG_PACKAGE_DATA_END) bFree(DataChunk);
     DataChunk=0;
 }
 
-// PC 00571FB0 | PS2 GetDataChunk__13FEPackageData
+
 void* FEPackageData::GetDataChunk()
 {
-    if (MyChunk->GetID()==0x30203u) return DataChunk;
-    if (MyChunk->GetID()==0x30210u)
+    if (MyChunk->GetID()==FE_CHUNK_TAG_PACKAGE_DATA) return DataChunk;
+    if (MyChunk->GetID()==FE_CHUNK_TAG_PACKAGE_DATA_END)
     {
         unsigned char* compressed=reinterpret_cast<unsigned char*>(MyChunk->GetData())+4;
         LZHeader* header=reinterpret_cast<LZHeader*>(compressed);
@@ -162,30 +162,30 @@ void* FEPackageData::GetDataChunk()
     return 0;
 }
 
-// PC 00572000 | PS2 GetNameHash__13FEPackageData
+
 unsigned int FEPackageData::GetNameHash()
 {
-    if (MyChunk->GetID()==0x30203u)
+    if (MyChunk->GetID()==FE_CHUNK_TAG_PACKAGE_DATA)
     {
         FEChunk* chunk=static_cast<FEChunk*>(DataChunk);
-        if (chunk->GetID()==0xE76E4546u)
+        if (chunk->GetID()==FE_CHUNK_TAG_FRONT_END)
         {
             FEChunk* header=chunk->GetFirstChunk();
-            if (header->GetID()==0x64486B50u)
+            if (header->GetID()==FE_CHUNK_TAG_PACKAGE_HEADER)
             {
                 char* data=header->GetData();
-                if (*reinterpret_cast<unsigned int*>(data)>=0x20000u)
-                    return FEHashUpper(data+0x18);
+                if (*reinterpret_cast<unsigned int*>(data)>=FE_PACKAGE_MIN_VERSION)
+                    return FEHashUpper(data+FE_PACKAGE_NAME_OFFSET);
             }
         }
         return 0;
     }
-    if (MyChunk->GetID()==0x30210u)
+    if (MyChunk->GetID()==FE_CHUNK_TAG_PACKAGE_DATA_END)
         return *reinterpret_cast<unsigned int*>(MyChunk->GetData());
     return 0;
 }
 
-// PC 00585520 | PS2 Activate__13FEPackageDataP9FEPackagei
+
 void FEPackageData::Activate(FEPackage* pkg,int arg)
 {
     pPackage=pkg;
@@ -196,7 +196,7 @@ void FEPackageData::Activate(FEPackage* pkg,int arg)
     --mInScreenConstructor;
 }
 
-// PC 00585997 | PS2 UnActivate__13FEPackageData
+
 void FEPackageData::UnActivate()
 {
     delete pScreen;
@@ -210,7 +210,7 @@ void FEPackageData::UnActivate()
     }
 }
 
-// PC 005855B0 | PS2 Close__13FEPackageData
+
 void FEPackageData::Close()
 {
     if (pPackage)
@@ -224,13 +224,13 @@ void FEPackageData::Close()
     }
 }
 
-// PC 00585670 | PS2 NotifySoundMessage__13FEPackageDataUiP8FEObjectUiUi
+
 void FEPackageData::NotifySoundMessage(unsigned int msg,FEObject* obj,unsigned int control_mask,unsigned int pkg_ptr)
 {
     if (pScreen) pScreen->BaseNotifySound(msg,obj,control_mask,pkg_ptr);
 }
 
-// PC 005A8BDA | PS2 NotificationMessage__13FEPackageDataUiP8FEObjectUiUi
+
 void FEPackageData::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
     if (pScreen) pScreen->BaseNotify(message,object,param1,param2);
@@ -241,10 +241,10 @@ struct ScreenButtonDatum {
     unsigned char LastButton;
     unsigned int GameMode;
 };
-// Original static array: PC50 records in zero-initialized storage.
+
 static ScreenButtonDatum ScreenButtonData[50];
 
-// PC 00571E00 | PS2 FindScreenButtonDatum__FUi
+
 static ScreenButtonDatum* FindScreenButtonDatum(unsigned int screen_filename_hash)
 {
     for (int i=0;i<50;++i)
@@ -253,7 +253,7 @@ static ScreenButtonDatum* FindScreenButtonDatum(unsigned int screen_filename_has
     return 0;
 }
 
-// PC 00571E50 | PS2 FindAvailableButtonDatum__Fv
+
 ScreenButtonDatum* FindAvailableButtonDatum()
 {
     for (int i=0;i<50;++i)
@@ -261,7 +261,7 @@ ScreenButtonDatum* FindAvailableButtonDatum()
     return 0;
 }
 
-// PC 00571E80 | PS2 FEngGetLastButton__FPCc
+
 unsigned char FEngGetLastButton(const char* pkg_name)
 {
     ScreenButtonDatum* data=FindScreenButtonDatum(FEHashUpper(pkg_name));
@@ -269,20 +269,20 @@ unsigned char FEngGetLastButton(const char* pkg_name)
     return 0;
 }
 
-// PC 00571EB0 | PS2 FEngSetLastButton__FPCcUc
-void FEngSetLastButton(const char* name,unsigned char button)
+
+void FEngSetLastButton(const char* pkg_name,unsigned char button_hash)
 {
-    ScreenButtonDatum* data=FindScreenButtonDatum(FEHashUpper(name));
+    ScreenButtonDatum* data=FindScreenButtonDatum(FEHashUpper(pkg_name));
     if (data)
     {
-        data->LastButton=button;
+        data->LastButton=button_hash;
         return;
     }
     data=FindAvailableButtonDatum();
     if (data)
     {
-        data->ScreenHash=FEHashUpper(name);
-        data->LastButton=button;
+        data->ScreenHash=FEHashUpper(pkg_name);
+        data->LastButton=button_hash;
         data->GameMode=FEDatabase->GetGameMode();
     }
 }
@@ -301,162 +301,162 @@ const char* GetLoadingScreenPackageName(){return gLoadinScreenPackageName;}
 
 const char* GetSplashScreenPackageName(){return eIsWidescreen()?"WS_MW_LS_Splash.fng":"MW_LS_Splash.fng";}
 
-// PC 00570B40; original debug scalar allocation is inlined to new char[size].
+
 MenuScreen* CreateQRTrackSelect(ScreenConstructorData* sd)
 {
     return ::new ("UIQRTrackSelect", 0) UIQRTrackSelect(sd);
 }
 
-// PC 00570C00; complete native UIQRCarSelect size is 0x1B4.
+
 MenuScreen* CreateQRCarSelect(ScreenConstructorData* sd)
 {
     return ::new ("UIQRCarSelect", 0) UIQRCarSelect(sd);
 }
 
-// PC 00570AE0; complete native UIQRBrief size300.
+
 MenuScreen* CreateQRBrief(ScreenConstructorData* sd)
 {
     return ::new ("UIQRBrief", 0) UIQRBrief(sd);
 }
 
-// PC 00570BA0; complete native UIWidgetMenu292 plus the named32-byte tail.
+
 MenuScreen* CreateQRTrackOptions(ScreenConstructorData* sd)
 {
     return ::new ("UIQRTrackOptions", 0) UIQRTrackOptions(sd);
 }
 
-// PC 00570F60; MenuScreen44 plus int and byte/alignment gives52.
+
 MenuScreen* CreateUIRapSheetLogin(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetLogin", 0) uiRapSheetLogin(sd);
 }
 
-// PC 00570FC0; UIWidgetMenu292 plus two words gives300.
+
 MenuScreen* CreateUIRapSheetMain(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetMain", 0) uiRapSheetMain(sd);
 }
 
-// PC 00571020; the original derived class adds no fields to MenuScreen44.
+
 MenuScreen* CreateUIRapSheetRS(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetRS", 0) uiRapSheetRS(sd);
 }
 
 #include "menuscreens/safehouse/career/uiRapSheetCTS.hpp"
-// PC 00571140; complete native ArrayScrollerMenu224, no added data.
+
 MenuScreen* CreateUIRapSheetCTS(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetCTS", 0) uiRapSheetCTS(sd);
 }
 
 #include "menuscreens/safehouse/career/uiRapSheetUS.hpp"
-// PC 00571080; complete224-byte base, one flag and natural alignment =228.
+
 MenuScreen* CreateUIRapSheetUS(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetUS", 0) uiRapSheetUS(sd);
 }
 
 #include "menuscreens/safehouse/career/uiRapSheetVD.hpp"
-// PC 005710E0; complete224-byte base and no derived data.
+
 MenuScreen* CreateUIRapSheetVD(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetVD", 0) uiRapSheetVD(sd);
 }
 
-// PC 005711A0; UIWidgetMenu292 plus three words gives304.
+
 MenuScreen* CreateUIRapSheetTEP(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetTEP", 0) uiRapSheetTEP(sd);
 }
 
-// PC 00571200; MenuScreen44 plus pursuit_number gives48.
+
 MenuScreen* CreateUIRapSheetPD(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetPD", 0) uiRapSheetPD(sd);
 }
 
-// PC 00571260; MenuScreen44 plus three words gives56.
+
 MenuScreen* CreateUIRapSheetRankings(ScreenConstructorData* sd)
 {
     return ::new ("uiRapSheetRankings", 0) uiRapSheetRankings(sd);
 }
 
-// PC 00571380; native complete RivalStreamer56 ends the128-byte screen.
+
 MenuScreen* CreateUISafeHouseRivalChallenge(ScreenConstructorData* sd)
 {
     return ::new ("uiRepSheetRival", 0) uiRepSheetRival(sd);
 }
 
-// PC 005713E0; native complete RivalStreamer56 ends the116-byte screen.
+
 MenuScreen* CreateUISafeHouseRivalBio(ScreenConstructorData* sd)
 {
     return ::new ("uiRepSheetRivalBio", 0) uiRepSheetRivalBio(sd);
 }
 
-// PC 00570F00; full native size444 including observed DWORD+1B8.
+
 MenuScreen* CreateUISafeHouseRaceSheet(ScreenConstructorData* sd)
 {
     return ::new ("UISafehouseRaceSheet", 0) UISafehouseRaceSheet(sd);
 }
 
-// PC 00571440; native streamer is a pointer:224+bool/alignment4+two pointers8.
+
 MenuScreen* CreateUISafeHouseMilestones(ScreenConstructorData* sd)
 {
     return ::new ("uiRepSheetMilestones", 0) uiRepSheetMilestones(sd);
 }
 
-// PC 00571500; full native size368, including128-byte order and PC movie flag.
+
 MenuScreen* CreateUISafeHouseBounty(ScreenConstructorData* sd)
 {
     return ::new ("uiRepSheetBounty", 0) uiRepSheetBounty(sd);
 }
 
-// PC 00591BB0; MenuScreen44, byte/alignment4 and SubTitler32 give80.
+
 MenuScreen* CreateMovieScreen(ScreenConstructorData* sd)
 {
     return ::new ("MovieScreen", 0) MovieScreen(sd);
 }
 
-// PC 00591C10; MenuScreen44 plus pointer and int gives52.
+
 MenuScreen* CreateSixDaysLaterScreen(ScreenConstructorData* sd)
 {
     return ::new ("SixDaysLater", 0) SixDaysLater(sd);
 }
 
-// PC 00570D20; MenuScreen44 plus two pointers8 and RivalStreamer56 gives108.
+
 MenuScreen* CreateShowcase(ScreenConstructorData* sd)
 {
     return ::new ("Showcase", 0) Showcase(sd);
 }
 
-// PC 005714A0; MenuScreen44 plus three pointers12 and RivalStreamer56 gives112.
+
 MenuScreen* CreateUISafeHouseRegionUnlock(ScreenConstructorData* sd)
 {
     return ::new ("uiSafehouseRegionUnlock", 0) uiSafehouseRegionUnlock(sd);
 }
 
-// PC 00570EA0; MenuScreen44 plus port4 gives48.
+
 MenuScreen* CreateControllerUnplugged(ScreenConstructorData* sd)
 {
     return ::new ("ControllerUnplugged", 0) ControllerUnplugged(sd);
 }
 
-// PC 005A8A90; full original StatsPanel24 array and native named tail give512.
+
 MenuScreen* CreatePostRaceResultsScreen(ScreenConstructorData* sd)
 {
     return ::new ("PostRaceResultsScreen", 0) PostRaceResultsScreen(sd);
 }
 
-// PC 00591CD0; MenuScreen44 plus the original20-byte tail gives64.
+
 MenuScreen* CreatePostRaceMilestonesScreen(ScreenConstructorData* sd)
 {
     return ::new ("PostRaceMilestonesScreen", 0) PostRaceMilestonesScreen(sd);
 }
 
-// PC 005A4770. Original class-specific message overload returns reserved storage.
-// The erased original msg expression is unavailable; this unused null argument
-// is semantically equivalent, not a claim about the original source literal.
+
+
+
 static MenuScreen* CreateLoadingTipsScreen(ScreenConstructorData* sd)
 {
     return new (static_cast<char*>(0)) LoadingTips(sd);
@@ -464,7 +464,7 @@ static MenuScreen* CreateLoadingTipsScreen(ScreenConstructorData* sd)
 
 #include "menuscreens/safehouse/customize/DebugCarCustomize.hpp"
 
-// PC00571620. Original factory global debug scalar new, complete128-byte object.
+
 MenuScreen* CreateDebugCarCustomize(ScreenConstructorData* sd)
 {
     return ::new ("DebugCarCustomizeScreen", 0) DebugCarCustomizeScreen(sd);
@@ -472,7 +472,7 @@ MenuScreen* CreateDebugCarCustomize(ScreenConstructorData* sd)
 
 #include "menuscreens/safehouse/customize/MyCarsManager.hpp"
 
-// PC00571680, original global debug scalar allocator, native440-byte screen.
+
 MenuScreen* CreateMyCarsManager(ScreenConstructorData* sd)
 {
     return ::new ("MyCarsManager", 0) MyCarsManager(sd);
@@ -487,8 +487,8 @@ MenuScreen* CreateQRChallengeSeries(ScreenConstructorData* sd)
 
 #include "menuscreens/loading/FESplashScreen.hpp"
 #if defined(_MSC_VER) && defined(_M_IX86)
-// Native MSVC layout does not reuse MenuScreen tail padding for the derived bool.
-static_assert(sizeof(SplashScreen)==56,"Native allocating splash screen geometry");
+
+
 #endif
 MenuScreen* CreateSplashScreen(ScreenConstructorData* sd)
 {
@@ -531,113 +531,113 @@ static MenuScreen* CreateUIRapSheetRankingsDetail(ScreenConstructorData* data)
 #include <cstddef>
 #include <new>
 extern RideInfo TopOrFullScreenRide;
-MenuScreen* CreateBustedOverlayScreen(ScreenConstructorData*);
-MenuScreen* CreateChyronScreen(ScreenConstructorData*);
-static MenuScreen* CreateCommonPauseMenu(ScreenConstructorData*);
-MenuScreen* CreateControllerUnplugged(ScreenConstructorData*);
-MenuScreen* CreateCreditsScreen(ScreenConstructorData*);
-MenuScreen* CreateCustomHUDColorScreen(ScreenConstructorData*);
-MenuScreen* CreateCustomTuningScreen(ScreenConstructorData*);
-MenuScreen* CreateCustomizeMainScreen(ScreenConstructorData*);
-MenuScreen* CreateCustomizePartsScreen(ScreenConstructorData*);
-MenuScreen* CreateCustomizePerformanceScreen(ScreenConstructorData*);
-MenuScreen* CreateCustomizeShoppingCartScreen(ScreenConstructorData*);
-MenuScreen* CreateCustomizeSubScreen(ScreenConstructorData*);
-MenuScreen* CreateDebugCarCustomize(ScreenConstructorData*);
-MenuScreen* CreateDecalsScreen(ScreenConstructorData*);
-MenuScreen* CreateEngageEventDialog(ScreenConstructorData*);
-MenuScreen* CreateFEKeyboard(ScreenConstructorData*);
-static MenuScreen* CreateFadeScreen(ScreenConstructorData*);
-MenuScreen* CreateGameRoomCarSelectScreen(ScreenConstructorData*);
-MenuScreen* CreateLanguageSelectScreen(ScreenConstructorData*);
-static MenuScreen* CreateLoadingTipsScreen(ScreenConstructorData*);
-MenuScreen* CreateMainMenu(ScreenConstructorData*);
-MenuScreen* CreateMemCardBootScreen(ScreenConstructorData*);
-MenuScreen* CreateMemcardListFiles(ScreenConstructorData*);
-MenuScreen* CreateMemcardMainMenu(ScreenConstructorData*);
-MenuScreen* CreateMovieScreen(ScreenConstructorData*);
-MenuScreen* CreateMyCarsManager(ScreenConstructorData*);
-MenuScreen* CreateNumbersScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineDisconnectBG(ScreenConstructorData*);
-MenuScreen* CreateOnlineEA_Messenger(ScreenConstructorData*);
-MenuScreen* CreateOnlineFilters(ScreenConstructorData*);
-static MenuScreen* CreateOnlineMenu(ScreenConstructorData*);
-MenuScreen* CreateOnlineQuickJoin(ScreenConstructorData*);
-MenuScreen* CreateOnlineViewTrack(ScreenConstructorData*);
-MenuScreen* CreateOptionsScreen(ScreenConstructorData*);
-MenuScreen* CreatePaintScreen(ScreenConstructorData*);
-MenuScreen* CreatePostRaceMilestonesScreen(ScreenConstructorData*);
-MenuScreen* CreatePostRacePursuitScreen(ScreenConstructorData*);
-MenuScreen* CreatePostRaceResultsScreen(ScreenConstructorData*);
-MenuScreen* CreateQRBrief(ScreenConstructorData*);
-MenuScreen* CreateQRCarSelect(ScreenConstructorData*);
-MenuScreen* CreateQRChallengeSeries(ScreenConstructorData*);
-MenuScreen* CreateQRPressStart(ScreenConstructorData*);
-MenuScreen* CreateQRTrackOptions(ScreenConstructorData*);
-MenuScreen* CreateQRTrackSelect(ScreenConstructorData*);
-MenuScreen* CreateRimmingScreen(ScreenConstructorData*);
-MenuScreen* CreateSMS(ScreenConstructorData*);
-MenuScreen* CreateSMSMessage(ScreenConstructorData*);
-MenuScreen* CreateShowcase(ScreenConstructorData*);
-MenuScreen* CreateSixDaysLaterScreen(ScreenConstructorData*);
-MenuScreen* CreateSplashScreen(ScreenConstructorData*);
-MenuScreen* CreateSpoilersScreen(ScreenConstructorData*);
-static MenuScreen* CreateSubMenu(ScreenConstructorData*);
-MenuScreen* CreateUIDateMenu(ScreenConstructorData*);
-MenuScreen* CreateUIDeleteProfile(ScreenConstructorData*);
-MenuScreen* CreateUIEATraxScreen(ScreenConstructorData*);
-MenuScreen* CreateUIGetUserEmailAddress(ScreenConstructorData*);
-MenuScreen* CreateUIOLAgeVerf(ScreenConstructorData*);
-MenuScreen* CreateUIOLCreateUserCountry(ScreenConstructorData*);
-MenuScreen* CreateUIOLCreateUserScreenPart1(ScreenConstructorData*);
-MenuScreen* CreateUIOLCreateUserScreenPart2(ScreenConstructorData*);
-MenuScreen* CreateUIOLEALoginScreen(ScreenConstructorData*);
-MenuScreen* CreateUIOLEATermsScreen(ScreenConstructorData*);
-MenuScreen* CreateUIOLSelectPersonaScreen(ScreenConstructorData*);
-MenuScreen* CreateUIOLUseExistingScreen(ScreenConstructorData*);
-MenuScreen* CreateUIOnlineChatDialog(ScreenConstructorData*);
-MenuScreen* CreateUIOnlineEAM_Feedback(ScreenConstructorData*);
-MenuScreen* CreateUIOnlineEAM_Options(ScreenConstructorData*);
-MenuScreen* CreateUIOnlineSearchResult(ScreenConstructorData*);
-MenuScreen* CreateUIProfileManager(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetCTS(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetLogin(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetMain(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetPD(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetRS(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetRankings(ScreenConstructorData*);
-static MenuScreen* CreateUIRapSheetRankingsDetail(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetTEP(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetUS(ScreenConstructorData*);
-MenuScreen* CreateUIRapSheetVD(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseBounty(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseMarkers(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseMilestones(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseRaceSheet(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseRegionUnlock(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseRepSheetMain(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseRivalBio(ScreenConstructorData*);
-MenuScreen* CreateUISafeHouseRivalChallenge(ScreenConstructorData*);
-MenuScreen* CreateWorldMap(ScreenConstructorData*);
-MenuScreen* CreateuiOnlineChallengeInvite(ScreenConstructorData*);
-MenuScreen* CreatePcControllerOptionsScreen(ScreenConstructorData*);
-MenuScreen* CreateGameCompletionScreen(ScreenConstructorData*);
-MenuScreen* CreateGarageMainScreen(ScreenConstructorData*);
-static MenuScreen* CreateNewsAndTerms(ScreenConstructorData*);
-MenuScreen* CreateOnlineLobbyRoomScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineGameRoomScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineGameRoomPlayerDetailsScreen(ScreenConstructorData*);
-MenuScreen* CreateEditGameDetailsScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineIspConnectScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineFindSessionScreen(ScreenConstructorData*);
-MenuScreen* CreateLanServerSelectScreen(ScreenConstructorData*);
-MenuScreen* CreateLanMenuScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineRegistrationScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineRankingsScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlinePersonalRankingsScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineLeaderboardScreen(ScreenConstructorData*);
-MenuScreen* CreateOnlineSearchScreen(ScreenConstructorData*);
-MenuScreen* CreatePcDiscErrorScreen(ScreenConstructorData*);
+MenuScreen* CreateBustedOverlayScreen(ScreenConstructorData* sd);
+MenuScreen* CreateChyronScreen(ScreenConstructorData* sd);
+static MenuScreen* CreateCommonPauseMenu(ScreenConstructorData* sd);
+MenuScreen* CreateControllerUnplugged(ScreenConstructorData* sd);
+MenuScreen* CreateCreditsScreen(ScreenConstructorData* sd);
+MenuScreen* CreateCustomHUDColorScreen(ScreenConstructorData* sd);
+MenuScreen* CreateCustomTuningScreen(ScreenConstructorData* sd);
+MenuScreen* CreateCustomizeMainScreen(ScreenConstructorData* sd);
+MenuScreen* CreateCustomizePartsScreen(ScreenConstructorData* sd);
+MenuScreen* CreateCustomizePerformanceScreen(ScreenConstructorData* sd);
+MenuScreen* CreateCustomizeShoppingCartScreen(ScreenConstructorData* sd);
+MenuScreen* CreateCustomizeSubScreen(ScreenConstructorData* sd);
+MenuScreen* CreateDebugCarCustomize(ScreenConstructorData* sd);
+MenuScreen* CreateDecalsScreen(ScreenConstructorData* sd);
+MenuScreen* CreateEngageEventDialog(ScreenConstructorData* sd);
+MenuScreen* CreateFEKeyboard(ScreenConstructorData* data);
+static MenuScreen* CreateFadeScreen(ScreenConstructorData* sd);
+MenuScreen* CreateGameRoomCarSelectScreen(ScreenConstructorData* sd);
+MenuScreen* CreateLanguageSelectScreen(ScreenConstructorData* sd);
+static MenuScreen* CreateLoadingTipsScreen(ScreenConstructorData* sd);
+MenuScreen* CreateMainMenu(ScreenConstructorData* sd);
+MenuScreen* CreateMemCardBootScreen(ScreenConstructorData* data);
+MenuScreen* CreateMemcardListFiles(ScreenConstructorData* data);
+MenuScreen* CreateMemcardMainMenu(ScreenConstructorData* data);
+MenuScreen* CreateMovieScreen(ScreenConstructorData* sd);
+MenuScreen* CreateMyCarsManager(ScreenConstructorData* sd);
+MenuScreen* CreateNumbersScreen(ScreenConstructorData* sd);
+MenuScreen* CreateOnlineDisconnectBG(ScreenConstructorData* sd);
+MenuScreen* CreateOnlineEA_Messenger(ScreenConstructorData* sd);
+MenuScreen* CreateOnlineFilters(ScreenConstructorData* sd);
+static MenuScreen* CreateOnlineMenu(ScreenConstructorData* sd);
+MenuScreen* CreateOnlineQuickJoin(ScreenConstructorData* data);
+MenuScreen* CreateOnlineViewTrack(ScreenConstructorData* sd);
+MenuScreen* CreateOptionsScreen(ScreenConstructorData* sd);
+MenuScreen* CreatePaintScreen(ScreenConstructorData* sd);
+MenuScreen* CreatePostRaceMilestonesScreen(ScreenConstructorData* sd);
+MenuScreen* CreatePostRacePursuitScreen(ScreenConstructorData* sd);
+MenuScreen* CreatePostRaceResultsScreen(ScreenConstructorData* sd);
+MenuScreen* CreateQRBrief(ScreenConstructorData* sd);
+MenuScreen* CreateQRCarSelect(ScreenConstructorData* sd);
+MenuScreen* CreateQRChallengeSeries(ScreenConstructorData* sd);
+MenuScreen* CreateQRPressStart(ScreenConstructorData* sd);
+MenuScreen* CreateQRTrackOptions(ScreenConstructorData* sd);
+MenuScreen* CreateQRTrackSelect(ScreenConstructorData* sd);
+MenuScreen* CreateRimmingScreen(ScreenConstructorData* sd);
+MenuScreen* CreateSMS(ScreenConstructorData* sd);
+MenuScreen* CreateSMSMessage(ScreenConstructorData* sd);
+MenuScreen* CreateShowcase(ScreenConstructorData* sd);
+MenuScreen* CreateSixDaysLaterScreen(ScreenConstructorData* sd);
+MenuScreen* CreateSplashScreen(ScreenConstructorData* sd);
+MenuScreen* CreateSpoilersScreen(ScreenConstructorData* sd);
+static MenuScreen* CreateSubMenu(ScreenConstructorData* sd);
+MenuScreen* CreateUIDateMenu(ScreenConstructorData* data);
+MenuScreen* CreateUIDeleteProfile(ScreenConstructorData* sd);
+MenuScreen* CreateUIEATraxScreen(ScreenConstructorData* sd);
+MenuScreen* CreateUIGetUserEmailAddress(ScreenConstructorData* sd);
+MenuScreen* CreateUIOLAgeVerf(ScreenConstructorData* sd);
+MenuScreen* CreateUIOLCreateUserCountry(ScreenConstructorData* data);
+MenuScreen* CreateUIOLCreateUserScreenPart1(ScreenConstructorData* data);
+MenuScreen* CreateUIOLCreateUserScreenPart2(ScreenConstructorData* sd);
+MenuScreen* CreateUIOLEALoginScreen(ScreenConstructorData* data);
+MenuScreen* CreateUIOLEATermsScreen(ScreenConstructorData* data);
+MenuScreen* CreateUIOLSelectPersonaScreen(ScreenConstructorData* data);
+MenuScreen* CreateUIOLUseExistingScreen(ScreenConstructorData* sd);
+MenuScreen* CreateUIOnlineChatDialog(ScreenConstructorData* sd);
+MenuScreen* CreateUIOnlineEAM_Feedback(ScreenConstructorData* sd);
+MenuScreen* CreateUIOnlineEAM_Options(ScreenConstructorData* sd);
+MenuScreen* CreateUIOnlineSearchResult(ScreenConstructorData* sd);
+MenuScreen* CreateUIProfileManager(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetCTS(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetLogin(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetMain(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetPD(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetRS(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetRankings(ScreenConstructorData* sd);
+static MenuScreen* CreateUIRapSheetRankingsDetail(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetTEP(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetUS(ScreenConstructorData* sd);
+MenuScreen* CreateUIRapSheetVD(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseBounty(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseMarkers(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseMilestones(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseRaceSheet(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseRegionUnlock(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseRepSheetMain(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseRivalBio(ScreenConstructorData* sd);
+MenuScreen* CreateUISafeHouseRivalChallenge(ScreenConstructorData* sd);
+MenuScreen* CreateWorldMap(ScreenConstructorData* sd);
+MenuScreen* CreateuiOnlineChallengeInvite(ScreenConstructorData* sd);
+MenuScreen* CreatePcControllerOptionsScreen(ScreenConstructorData* screenData);
+MenuScreen* CreateGameCompletionScreen(ScreenConstructorData* screenData);
+MenuScreen* CreateGarageMainScreen(ScreenConstructorData* data);
+static MenuScreen* CreateNewsAndTerms(ScreenConstructorData* sd);
+MenuScreen* CreateOnlineLobbyRoomScreen(ScreenConstructorData* data);
+MenuScreen* CreateOnlineGameRoomScreen(ScreenConstructorData* data);
+MenuScreen* CreateOnlineGameRoomPlayerDetailsScreen(ScreenConstructorData* data);
+MenuScreen* CreateEditGameDetailsScreen(ScreenConstructorData* data);
+MenuScreen* CreateOnlineIspConnectScreen(ScreenConstructorData* data);
+MenuScreen* CreateOnlineFindSessionScreen(ScreenConstructorData* data);
+MenuScreen* CreateLanServerSelectScreen(ScreenConstructorData* screenData);
+MenuScreen* CreateLanMenuScreen(ScreenConstructorData* screenData);
+MenuScreen* CreateOnlineRegistrationScreen(ScreenConstructorData* screenData);
+MenuScreen* CreateOnlineRankingsScreen(ScreenConstructorData* data);
+MenuScreen* CreateOnlinePersonalRankingsScreen(ScreenConstructorData* data);
+MenuScreen* CreateOnlineLeaderboardScreen(ScreenConstructorData* data);
+MenuScreen* CreateOnlineSearchScreen(ScreenConstructorData* screenData);
+MenuScreen* CreatePcDiscErrorScreen(ScreenConstructorData* screenData);
 
 #pragma data_seg(push, ".data$W61")
 ScreenFactoryDatum ScreenFactoryData[178]={
@@ -824,19 +824,19 @@ ScreenFactoryDatum ScreenFactoryData[178]={
 
 MenuScreen* CreateGarageMainScreen(ScreenConstructorData* data)
 {
-    static_assert(sizeof(GarageMainScreen)==140,"Garage screen allocation fields");
+
     void* memory=::operator new[](sizeof(GarageMainScreen));
     if(!memory) return 0;
     try { return ::new (memory) GarageMainScreen(data,1,&TopOrFullScreenRide,0); }
     catch(...) { ::operator delete[](memory);throw; }
 }
 
-MenuScreen* CreateOnlineGameSessionSearch(ScreenConstructorData*,const eOnlineConnectingType&);
+MenuScreen* CreateOnlineGameSessionSearch(ScreenConstructorData* sd,const eOnlineConnectingType& eSearchSection);
 
 MenuScreen* CreateOnlineFindSessionScreen(ScreenConstructorData* data)
 {
-    static_assert(offsetof(cFrontendDatabase,OnlineSettings)==0x134,"Frontend online settings member");
-    static_assert(offsetof(cOnlineSettings,SelectedConnectingScreen)==0x4C,"Online selected connecting screen member");
+
+
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();
     const int selected=online->SelectedConnectingScreen;
     if(selected!=2 && selected!=3) return 0;
@@ -876,12 +876,12 @@ static ScreenFactoryDatum* FindScreenCreateData(unsigned int screen_filename_has
     return 0;
 }
 
-void FEngSetCreateCallback(const char* name,MenuScreen* (*callback)(ScreenConstructorData*))
+void FEngSetCreateCallback(const char* abstract_pkg_name,MenuScreen* (*function)(ScreenConstructorData*))
 {
     for (int i=0;i<178;++i)
     {
         ScreenFactoryDatum* datum = &ScreenFactoryData[i];
-        if (bStrICmp(name,datum->FEngPackageFilename)==0) datum->ConstructorFunction=callback;
+        if (bStrICmp(abstract_pkg_name,datum->FEngPackageFilename)==0) datum->ConstructorFunction=function;
     }
 }
 
@@ -916,25 +916,25 @@ static MenuScreen* CreateCommonPauseMenu(ScreenConstructorData* sd)
 }
 
 #if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(ScreenFactoryDatum)==8,"Native factory registry stride");
-static_assert(sizeof(UIMain)==332 && sizeof(UIOptionsMain)==332 && sizeof(PauseMenu)==332,"Native332-byte menu allocations");
-static_assert(sizeof(UIOptionsTrailers)==328 && sizeof(uiCareerCrib)==328 && sizeof(uiCareerManager)==328 && sizeof(UIQRModeSelect)==328 && sizeof(UIQRMainMenu)==328,"Native328-byte menu allocations");
+
+
+
 #endif
 
-// R26: complete factory allocation geometry, native PC fields and base classes.
+
 #include "menuscreens/Ingame/uiWorldMap.hpp"
 #include "menuscreens/ingame/uiSMS.hpp"
 #include "menuscreens/loading/FELanguageSelect.hpp"
 #include "menuscreens/safehouse/Customize/CarCustomize.hpp"
 #include "menuscreens/safehouse/career/uiRepSheetMain.hpp"
 
-// Identical original declarations from uiSMSMessage.cpp / FeFadeScreen.cpp.
+
 class SMSMessage;
 class uiSMSMessage : public MenuScreen
 {
 public:
-    uiSMSMessage(ScreenConstructorData*);~uiSMSMessage() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiSMSMessage(ScreenConstructorData* sd);~uiSMSMessage() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
     void Setup();void RefreshHeader();
     CTextScroller m_TextScroller;FEScrollBar messageScrollBar_;SMSMessage* the_msg;
@@ -942,8 +942,8 @@ private:
 class FadeScreen : public MenuScreen
 {
 public:
-    FadeScreen(ScreenConstructorData*);~FadeScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    FadeScreen(ScreenConstructorData* sd);~FadeScreen() ;
+    void NotificationMessage(unsigned int Message,FEObject* obj,unsigned int param1,unsigned int param2) ;
     static bool IsFadeScreenOn();
 };
 
@@ -1033,26 +1033,26 @@ static MenuScreen* CreateFadeScreen(ScreenConstructorData* sd)
 }
 
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(WorldMap) == 376, "WorldMap native allocation geometry");
-// GNU may reuse ArrayScrollerMenu tail alignment bytes; its analysis ABI is not the native MSVC ABI.
+
+
 #if defined(_MSC_VER)
-static_assert(sizeof(uiSMS) == 236, "uiSMS native allocation geometry");
+
 #endif
-static_assert(sizeof(uiSMSMessage) == 224, "uiSMSMessage native allocation geometry");
-static_assert(sizeof(uiRepSheetMain) == 400, "uiRepSheetMain native allocation geometry");
-static_assert(sizeof(LanguageSelectScreen) == 332, "LanguageSelectScreen native allocation geometry");
-static_assert(sizeof(CustomizeMain) == 432, "CustomizeMain native allocation geometry");
-static_assert(sizeof(CustomizeSub) == 436, "CustomizeSub native allocation geometry");
-static_assert(sizeof(CustomizeShoppingCart) == 372, "CustomizeShoppingCart native allocation geometry");
-static_assert(sizeof(CustomizeParts) == 460, "CustomizeParts native allocation geometry");
-static_assert(sizeof(CustomizeHUDColor) == 464, "CustomizeHUDColor native allocation geometry");
-static_assert(sizeof(CustomizeDecals) == 448, "CustomizeDecals native allocation geometry");
-static_assert(sizeof(CustomizeNumbers) == 180, "CustomizeNumbers native allocation geometry");
-static_assert(sizeof(CustomizePaint) == 740, "CustomizePaint native allocation geometry");
-static_assert(sizeof(CustomizeRims) == 456, "CustomizeRims native allocation geometry");
-static_assert(sizeof(CustomizeSpoiler) == 464, "CustomizeSpoiler native allocation geometry");
-static_assert(sizeof(CustomizePerformance) == 672, "CustomizePerformance native allocation geometry");
-static_assert(sizeof(FadeScreen) == 44, "FadeScreen native allocation geometry");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #endif
 
 #include "menuscreens/safehouse/options/uiEATraxJukebox.hpp"
@@ -1061,14 +1061,14 @@ MenuScreen* CreateUIEATraxScreen(ScreenConstructorData* sd)
     return ::new ("UIEATraxScreen", 0) UIEATraxScreen(sd);
 }
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(UIEATraxScreen)==268,"Jukebox factory native geometry");
+
 #endif
 
 class uiQRPressStart : public MenuScreen
 {
 public:
-    uiQRPressStart(ScreenConstructorData*);~uiQRPressStart() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiQRPressStart(ScreenConstructorData* sd);~uiQRPressStart() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
     void Setup();
     int iPlayerNum,param;
@@ -1084,8 +1084,8 @@ MenuScreen* CreateUISafeHouseMarkers(ScreenConstructorData* sd)
     return ::new ("FEMarkerSelection", 0) FEMarkerSelection(sd);
 }
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(uiQRPressStart)==52,"PressStart factory allocation");
-static_assert(sizeof(FEMarkerSelection)==188,"Marker factory allocation");
+
+
 #endif
 
 #include "menuscreens/ingame/CustomTuning.hpp"

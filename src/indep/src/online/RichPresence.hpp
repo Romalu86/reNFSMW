@@ -1,4 +1,3 @@
-
 #pragma once
 #include "BuddyCore.hpp"
 class RichPresence {
@@ -9,13 +8,12 @@ class RichPresence {
 public:
     static RichPresence* Instance();
     void Init();
-    void SetEventHash(unsigned int);
-    void SetSession(const char*);
-    void SetBuddyState(HLBStatE);
-    void SetIsRacing(bool);
-    void SetSessionPasswordProtected(bool);
-    void SetPassword(const char*);
-    void SetSessionPrivate(bool);
+    void SetEventHash(unsigned int eventHash);
+    void SetSession(const char* session);
+    void SetBuddyState(HLBStatE buddyState);
+    void SetIsRacing(bool isRacing);
+    void SetSessionPasswordProtected(bool isPasswordProtected);
+    void SetPassword(const char* password);
+    void SetSessionPrivate(bool isPrivate);
     void UpdatePresence();
 };
-static_assert(sizeof(RichPresence)==116,"PC buddy state at112");

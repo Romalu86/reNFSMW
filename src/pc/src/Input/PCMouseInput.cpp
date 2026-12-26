@@ -72,7 +72,6 @@ void PcFrontendMouse::UpdatePosition()
 }
 #pragma optimize("", on)
 
-
 int PcFrontendMouse::Update()
 {
     UpdatePosition();

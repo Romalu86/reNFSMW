@@ -1,8 +1,9 @@
 #pragma once
+#include "../../Identifiers/Attributes.hpp"
 #include "../../../tools/attribsys/runtime/attribsys.h"
 
 namespace Attrib { namespace Gen {
-// Original partial class, raw GenericAccessor type; no storage beyond Instance.
+
 class GenericAccessor : private Instance
 {
 public:
@@ -17,46 +18,40 @@ private:
 };
 } }
 
-// R24 native effect and original own header definition scope.
 inline unsigned int Attrib::Gen::GenericAccessor::Num_BEHAVIOR_ORDER() const
 {
-    return Get(0x104E9D16u).GetLength();
+    return Get(ATTR_KEY_BEHAVIOR_ORDER).GetLength();
 }
 
-// R24 native effect and original own header definition scope.
 inline unsigned int Attrib::Gen::GenericAccessor::Num_DESCRIPTION() const
 {
-    return Get(0x09925106u).GetLength();
+    return Get(ATTR_KEY_DESCRIPTION).GetLength();
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::StringKey& Attrib::Gen::GenericAccessor::BEHAVIOR_ORDER(unsigned int nativeIndex) const
 {
-    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(0x104E9D16u, nativeIndex));
+    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_BEHAVIOR_ORDER, nativeIndex));
     if (!nativeValue) nativeValue = static_cast<StringKey*>(DefaultDataArea(sizeof(*nativeValue)));
     return *nativeValue;
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::StringKey& Attrib::Gen::GenericAccessor::DESCRIPTION(unsigned int nativeIndex) const
 {
-    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(0x09925106u, nativeIndex));
+    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_DESCRIPTION, nativeIndex));
     if (!nativeValue) nativeValue = static_cast<StringKey*>(DefaultDataArea(16));
     return *nativeValue;
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::StringKey& Attrib::Gen::GenericAccessor::MODEL(unsigned int nativeIndex) const
 {
-    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(0x9047C9E0u, nativeIndex));
+    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_MODEL, nativeIndex));
     if (!nativeValue) nativeValue = static_cast<StringKey*>(DefaultDataArea(16));
     return *nativeValue;
 }
 
-// R24 native effect and original own header definition scope.
 inline bool Attrib::Gen::GenericAccessor::NO_CAR_EFFECT(bool& nativeResult, unsigned int nativeIndex) const
 {
-    TAttrib<bool> attr(Get(0x1F989F01u));
+    TAttrib<bool> attr(Get(ATTR_KEY_NO_CAR_EFFECT));
     if (attr.IsValid())
     {
         nativeResult = attr.Get(nativeIndex);

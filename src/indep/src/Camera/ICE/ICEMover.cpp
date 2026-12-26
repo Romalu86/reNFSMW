@@ -10,13 +10,13 @@
 #include "../../Misc/GameFlow.hpp"
 #include <cmath>
 
-namespace ICE { void HideOverlay();void ShowOverlay(unsigned char);ICEScene* FindAnimScene(); }
+namespace ICE { void HideOverlay();void ShowOverlay(unsigned char overlay);ICEScene* FindAnimScene(); }
 extern bool bMirrorICEData;
 
-unsigned short ConvertLensLengthToFovAngle(float);
-float ConvertFovAngleToLensLength(unsigned short);
-float ConvertLensDeltaToFovDelta(float,float);
-float ConvertApertureNumberToFStop(float);
+unsigned short ConvertLensLengthToFovAngle(float f_lens_mm);
+float ConvertFovAngleToLensLength(unsigned short a_fov);
+float ConvertLensDeltaToFovDelta(float f_lens_mm,float f_lens_slope);
+float ConvertApertureNumberToFStop(float aperture);
 
 namespace {
 bMatrix4 ToCameraMatrix(const ICE::Matrix4& matrix)
@@ -39,8 +39,8 @@ ICE::Matrix4 ToICEMatrix(const bMatrix4& matrix)
 }
 }
 
-ICEMover::ICEMover(int view,ICEAnchor* car)
-    : CameraMover(view,CM_ICE),pCar(car),fParameter0(0.0f),fParameter1(0.0f),
+ICEMover::ICEMover(int nView,ICEAnchor* car)
+    : CameraMover(nView,CM_ICE),pCar(car),fParameter0(0.0f),fParameter1(0.0f),
       nSpaceEye(0),nSpaceLook(0),pICEData(0),bViolatesTopology(false)
 {
     pCamera->ClearVelocity();
@@ -80,81 +80,81 @@ ICEMover::~ICEMover()
 }
 
 #pragma inline_depth(0)
-void ICEMover::EyeCubicInit(ICE::Cubic3D* cubic,ICE::Matrix4* space,ICE::Vector3* motion)
+void ICEMover::EyeCubicInit(ICE::Cubic3D* pEye,ICE::Matrix4* pMatrix,ICE::Vector3* pVelocity)
 {
     bVector3 position;
     PcScaleAddVector3(&position,pCamera->GetPosition(),pCamera->GetVelocityPosition(),0.03333333507180214f);
-    if(space) bMulMatrix(&position,reinterpret_cast<const bMatrix4*>(space),&position);
-    cubic->SetVal(position.x,position.y,position.z);
+    if(pMatrix) bMulMatrix(&position,reinterpret_cast<const bMatrix4*>(pMatrix),&position);
+    pEye->SetVal(position.x,position.y,position.z);
     const bVector3& source=*pCamera->GetVelocityPosition();
     bVector4 velocity={source.x,source.y,source.z,0.0f};
-    if(motion) { velocity.x-=motion->x;velocity.y-=motion->y;velocity.z-=motion->z; }
-    const float duration=cubic->x.duration;
+    if(pVelocity) { velocity.x-=pVelocity->x;velocity.y-=pVelocity->y;velocity.z-=pVelocity->z; }
+    const float duration=pEye->x.duration;
     velocity.x*=duration;velocity.y*=duration;velocity.z*=duration;
-    if(space) bMulMatrix(&velocity,reinterpret_cast<const bMatrix4*>(space),&velocity);
-    cubic->SetdVal(velocity.x,velocity.y,velocity.z);
+    if(pMatrix) bMulMatrix(&velocity,reinterpret_cast<const bMatrix4*>(pMatrix),&velocity);
+    pEye->SetdVal(velocity.x,velocity.y,velocity.z);
 }
 #pragma inline_depth()
 
 #pragma inline_depth(0)
-void ICEMover::LookCubicInit(ICE::Cubic3D* cubic,ICE::Matrix4* space,ICE::Vector3* motion)
+void ICEMover::LookCubicInit(ICE::Cubic3D* pLook,ICE::Matrix4* pMatrix,ICE::Vector3* pVelocity)
 {
     bVector3 position;
     PcScaleAddVector3(&position,pCamera->GetTarget(),pCamera->GetVelocityTarget(),0.03333333507180214f);
-    if(space) bMulMatrix(&position,reinterpret_cast<const bMatrix4*>(space),&position);
-    cubic->SetVal(position.x,position.y,position.z);
+    if(pMatrix) bMulMatrix(&position,reinterpret_cast<const bMatrix4*>(pMatrix),&position);
+    pLook->SetVal(position.x,position.y,position.z);
     const bVector3& source=*pCamera->GetVelocityTarget();
     bVector4 velocity={source.x,source.y,source.z,0.0f};
-    if(motion) { velocity.x-=motion->x;velocity.y-=motion->y;velocity.z-=motion->z; }
-    const float duration=cubic->x.duration;
+    if(pVelocity) { velocity.x-=pVelocity->x;velocity.y-=pVelocity->y;velocity.z-=pVelocity->z; }
+    const float duration=pLook->x.duration;
     velocity.x*=duration;velocity.y*=duration;velocity.z*=duration;
-    if(space) bMulMatrix(&velocity,reinterpret_cast<const bMatrix4*>(space),&velocity);
-    cubic->SetdVal(velocity.x,velocity.y,velocity.z);
+    if(pMatrix) bMulMatrix(&velocity,reinterpret_cast<const bMatrix4*>(pMatrix),&velocity);
+    pLook->SetdVal(velocity.x,velocity.y,velocity.z);
 }
 #pragma inline_depth()
 
 #pragma inline_depth(0)
-void ICEMover::GetEye(ICE::Vector3* value,float parameter)
+void ICEMover::GetEye(ICE::Vector3* vEye,float f_param)
 {
     if (pICEData && pICEData->bCubicEye) {
-        pEye->GetVal(value,parameter);
+        pEye->GetVal(vEye,f_param);
         return;
     }
     const bVector3 desired(pEye->x.ValDesired, pEye->y.ValDesired, pEye->z.ValDesired, 0.0f);
-    const float first=1.0f-parameter;
-    value->x=pEye->x.Val*first;
-    value->y=pEye->y.Val*first;
-    value->z=pEye->z.Val*first;
-    bVector3* position=reinterpret_cast<bVector3*>(value);
-    PcScaleAddVector3(position,position,&desired,parameter);
+    const float first=1.0f-f_param;
+    vEye->x=pEye->x.Val*first;
+    vEye->y=pEye->y.Val*first;
+    vEye->z=pEye->z.Val*first;
+    bVector3* position=reinterpret_cast<bVector3*>(vEye);
+    PcScaleAddVector3(position,position,&desired,f_param);
 }
 #pragma inline_depth()
 
 #pragma inline_depth(0)
-void ICEMover::GetLook(ICE::Vector3* value,float parameter)
+void ICEMover::GetLook(ICE::Vector3* vLook,float f_param)
 {
     if (pICEData && pICEData->bCubicLook) {
-        pLook->GetVal(value,parameter);
+        pLook->GetVal(vLook,f_param);
         return;
     }
     const bVector3 desired(pLook->x.ValDesired, pLook->y.ValDesired, pLook->z.ValDesired, 0.0f);
-    const float first=1.0f-parameter;
-    value->x=pLook->x.Val*first;
-    value->y=pLook->y.Val*first;
-    value->z=pLook->z.Val*first;
-    bVector3* position=reinterpret_cast<bVector3*>(value);
-    PcScaleAddVector3(position,position,&desired,parameter);
+    const float first=1.0f-f_param;
+    vLook->x=pLook->x.Val*first;
+    vLook->y=pLook->y.Val*first;
+    vLook->z=pLook->z.Val*first;
+    bVector3* position=reinterpret_cast<bVector3*>(vLook);
+    PcScaleAddVector3(position,position,&desired,f_param);
 }
 #pragma inline_depth()
 
 #pragma inline_depth(2)
-void ICEMover::SetDesired(bool,bool refresh)
+void ICEMover::SetDesired(bool b_snap,bool b_refresh)
 {
     ICETrack* track=TheICEManager.GetPlaybackTrack();
     ICEData* previous=pICEData;
     ICEData* data=track?track->GetCameraData(&fParameter0,&fParameter1,0):0;
     const bool newCamera=data!=previous;
-    if(!refresh && !newCamera) return;
+    if(!b_refresh && !newCamera) return;
     bool hardCut=newCamera && data && previous && !ICE::KeysShared(previous,1,data,0);
     hardCut=hardCut || (data && !previous && !(data->bSmooth&1));
     hardCut=hardCut || (previous && !data && !(previous->bSmooth&1));
@@ -265,7 +265,7 @@ void ICEMover::SetDesired(bool,bool refresh)
 #pragma inline_depth()
 
 #pragma inline_depth(0)
-void CreateLookAtMatrix(ICE::Matrix4* matrix,ICE::Vector3& eye,ICE::Vector3& center,unsigned short dutch)
+void CreateLookAtMatrix(ICE::Matrix4* mat,ICE::Vector3& eye,ICE::Vector3& center,unsigned short dutch)
 {
     bVector3 forward(center.x-eye.x, center.y-eye.y, center.z-eye.z, 0.0f);
     PcNormalizeVector3(&forward,&forward);
@@ -280,12 +280,12 @@ void CreateLookAtMatrix(ICE::Matrix4* matrix,ICE::Vector3& eye,ICE::Vector3& cen
     const bMatrix4 translation={{1.0f,0.0f,0.0f,0.0f},{0.0f,1.0f,0.0f,0.0f},
         {0.0f,0.0f,1.0f,0.0f},{-eye.x,-eye.y,-eye.z,1.0f}};
     bMulMatrix(&view,&view,&translation);
-    *matrix=ToICEMatrix(view);
+    *mat=ToICEMatrix(view);
 }
 #pragma inline_depth()
 
-// Native mutable bounds 008EE2F0/008EE300 and scale 008EE310.
-// The original names are unavailable; retained provisional names identify storage.
+
+
 static bVector3 PcIceAccelOffsetMinimum(-1.0f,-1.0f,-0.20000000298023224f,0.0f);
 static bVector3 PcIceAccelOffsetMaximum(1.0f,1.0f,1.0f,0.0f);
 static bVector3 PcIceAccelOffsetScale(0.05000000074505806f,0.05000000074505806f,0.019999999552965164f,0.0f);

@@ -1,28 +1,28 @@
 #pragma once
+#include "../../Identifiers/MediaLimits.hpp"
 struct TextureInfo;
-char* bStrNCpy(char*,const char*,int);
+char* bStrNCpy(char* destination,const char* source,int count);
 namespace RCMP { class AV_PLAYER; class FRAME; }
 namespace RealShape { class Shape; }
-// Complete named PC layout: Settings0x118, MoviePlayer0x148. The 16KiB
-// StackCopy field in the PS2 build is platform-specific and absent in PC.
+
 class MoviePlayer
 {
 public:
     class Settings
     {
     public:
-        Settings(); ~Settings(); void operator=(const Settings&);
+        Settings(); ~Settings(); void operator=(const Settings& settings);
         unsigned int volume, bufferSize, activeController;
         int type, movieId;
         bool preload, sound, loop, pal;
         char filename[256];
     };
     MoviePlayer(int memClass); ~MoviePlayer();
-    void Init(Settings&); void Play(); void Stop(); void Pause(); void UnPause(); void Update();
+    void Init(Settings& newSettings); void Play(); void Stop(); void Pause(); void UnPause(); void Update();
     TextureInfo* GetTexture();
-    void SetMoviePause(bool); void ResetTimer(); RCMP::AV_PLAYER* GetPlayer();
+    void SetMoviePause(bool moviePause); void ResetTimer(); RCMP::AV_PLAYER* GetPlayer();
     void PauseMovie(); void UnPauseMovie(); void DisplayTime(); bool IsMoviePaused();
-    void FillInTextureInfo(unsigned int*, TextureInfo*, RealShape::Shape*);
+    void FillInTextureInfo(unsigned int* frame_address, TextureInfo* info, RealShape::Shape* shape);
     Settings GetSettings(); int GetStatus(); int GetLiveStatus(); bool IsMoviePlaying();
     const char* GetMovieFilename();
 protected:
@@ -30,7 +30,7 @@ protected:
     void UpdateFunction(); void GetFirstFrame();
 private:
     unsigned int GetMillisecondsPerFrame(); void HandleFatalError();
-    void GetInShape(RealShape::Shape*,RealShape::Shape*,int); int GetMovieCategoryVolume();
+    void GetInShape(RealShape::Shape* source,RealShape::Shape* destination,int format); int GetMovieCategoryVolume();
     Settings mSettings;
     unsigned int fCurFrameNum; int fStatus,fLiveStatus; unsigned int mTicker;
     bool mTickerFirstTime,mMoviePaused;
@@ -43,7 +43,7 @@ extern int IsSoundEnabled;
 
 inline MoviePlayer::Settings::Settings()
 {
-    activeController = 0; bufferSize = 0xA0000; preload = false; volume = 0;
+    activeController = 0; bufferSize = MOVIE_PLAYER_DEFAULT_BUFFER_SIZE; preload = false; volume = 0;
     filename[0] = 0; sound = IsSoundEnabled != 0; loop = false; pal = false; type = 0; movieId = 0;
 }
 

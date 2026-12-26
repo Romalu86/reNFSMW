@@ -54,8 +54,6 @@ void EPlayerAirborne_MakeEvent_Callback(const void* staticData)
         ::new (memory) EPlayerAirborne(data->fhSimable);
 }
 
-
-
 EPlayerAirborne::~EPlayerAirborne()
 {
     if (fhSimable)

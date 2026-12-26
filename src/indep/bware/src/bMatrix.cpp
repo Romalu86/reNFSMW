@@ -1,11 +1,9 @@
 #include "bMath.hpp"
 #include "eMath.hpp"
 
-// Use the DirectX 9 import thunk for the Win32 call at 0x0045ED3B.
 struct D3DXMATRIX;
-extern "C" D3DXMATRIX* __stdcall D3DXMatrixTranspose(D3DXMATRIX*, const D3DXMATRIX*);
+extern "C" D3DXMATRIX* __stdcall D3DXMatrixTranspose(D3DXMATRIX* result, const D3DXMATRIX* matrix);
 
-// PC 0x0045E300; bInvertMatrix__FP8bMatrix4PC8bMatrix4
 void bInvertMatrix(bMatrix4* dest, const bMatrix4* src)
 {
     const float m11 = src->v0.x, m12 = src->v0.y, m13 = src->v0.z;
@@ -42,7 +40,6 @@ void bInvertMatrix(bMatrix4* dest, const bMatrix4* src)
     dest->v3.z = static_cast<float>(-(r22 * m43 + (r12) * m42 + (r02) * m41));
 }
 
-// PC 0x0045E4D0; fDeterminant__FP8bMatrix4
 #if defined(_MSC_VER) && defined(_M_IX86)
 #if _MSC_VER >= 1400
 #pragma float_control(precise, off, push)
@@ -80,7 +77,6 @@ float fDeterminant(bMatrix4* m)
 #endif
 #endif
 
-// PC 0x0045E610; fInvertMatrix__FP8bMatrix4T0
 void fInvertMatrix(bMatrix4* d, bMatrix4* s)
 {
     const float scale = 1.0f / (fDeterminant(s));
@@ -215,7 +211,6 @@ void fInvertMatrix(bMatrix4* d, bMatrix4* s)
     ) * scale);
 }
 
-// PC 0x0045EA70; hermite_basis__FP8bMatrix4T0ffff
 #pragma optimize("y", off)
 void hermite_basis(bMatrix4* b, bMatrix4* p, float u1, float u2, float u3, float u4)
 {
@@ -249,7 +244,6 @@ void hermite_basis(bMatrix4* b, bMatrix4* p, float u1, float u2, float u3, float
 }
 #pragma optimize("", on)
 
-// PC 0x0045ECA0; hermite_parameter__FP8bVector4PC8bMatrix4f
 void hermite_parameter(bVector4* dest, const bMatrix4* b, float t)
 {
     const float squared = t * t;
@@ -257,25 +251,21 @@ void hermite_parameter(bVector4* dest, const bMatrix4* b, float t)
     eMulVector(dest, b, &parameter);
 }
 
-// PC 0x0045ECF0; bMulMatrix__FP8bMatrix4PC8bMatrix4T1
 void bMulMatrix(bMatrix4* dest, const bMatrix4* a, const bMatrix4* b)
 {
     eMulMatrix(dest, const_cast<bMatrix4*>(b), const_cast<bMatrix4*>(a));
 }
 
-// PC 0x0045ED10; bMulMatrix__FP8bVector4PC8bMatrix4PC8bVector4
 void bMulMatrix(bVector4* dest, const bMatrix4* m, const bVector4* v)
 {
     eMulVector(dest, m, v);
 }
 
-// PC 0x0045ED20; bMulMatrix__FP8bVector3PC8bMatrix4PC8bVector3
 void bMulMatrix(bVector3* dest, const bMatrix4* m, const bVector3* v)
 {
     eMulVector(dest, m, v);
 }
 
-// PC 0x0045ED30; bTransposeMatrix__FP8bMatrix4PC8bMatrix4
 bMatrix4* bTransposeMatrix(bMatrix4* dest, const bMatrix4* m)
 {
     D3DXMatrixTranspose(reinterpret_cast<D3DXMATRIX*>(dest), reinterpret_cast<const D3DXMATRIX*>(m));

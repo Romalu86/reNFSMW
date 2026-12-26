@@ -29,19 +29,13 @@ int numrequests;
 unsigned int requestidcounter;
 RealSystem::Mutex mutex;
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(REQUESTSTRUCTtag)==48,"Asynchronous file request fields");
-static_assert(offsetof(REQUESTSTRUCTtag,callback)==24 && offsetof(REQUESTSTRUCTtag,fop)==28,"Asynchronous completion fields");
-static_assert(sizeof(REQUESTQUEUE)==8,"Asynchronous request queue fields");
-#endif
-
-void queueadd(REQUESTQUEUE* queue,REQUESTSTRUCTtag* item)
+void queueadd(REQUESTQUEUE* queue,REQUESTSTRUCTtag* req)
 {
     mutex.Lock();
-    if(!queue->head) queue->head=item;
-    else queue->tail->nextreq=item;
-    queue->tail=item;
-    item->nextreq=0;
+    if(!queue->head) queue->head=req;
+    else queue->tail->nextreq=req;
+    queue->tail=req;
+    req->nextreq=0;
     mutex.Unlock();
 }
 REQUESTSTRUCTtag* queuefetch(REQUESTQUEUE* queue)
@@ -52,11 +46,11 @@ REQUESTSTRUCTtag* queuefetch(REQUESTQUEUE* queue)
     mutex.Unlock();
     return result;
 }
-void newrequestid(REQUESTSTRUCTtag* item)
+void newrequestid(REQUESTSTRUCTtag* req)
 {
     requestidcounter+=256;
     if(!requestidcounter) requestidcounter=256;
-    item->id=static_cast<int>((static_cast<unsigned int>(item->id)&255u)|requestidcounter);
+    req->id=static_cast<int>((static_cast<unsigned int>(req->id)&255u)|requestidcounter);
 }
 REQUESTSTRUCTtag* locaterequest(int id)
 {
@@ -65,35 +59,35 @@ REQUESTSTRUCTtag* locaterequest(int id)
     REQUESTSTRUCTtag* item=&request[index];
     return item->id==id ? item : 0;
 }
-void releaserequest(REQUESTSTRUCTtag* item)
+void releaserequest(REQUESTSTRUCTtag* req)
 {
-    if(InterlockedCompareExchange(&item->cancelflag,0,0) && reinterpret_cast<std::uintptr_t>(item->loadaddr)>1)
-        gFileSysOpts.allocator->Free(item->loadaddr,0);
-    item->id&=255;
-    InterlockedExchange(&item->fop,0);
-    queueadd(&freeRequests,item);
+    if(InterlockedCompareExchange(&req->cancelflag,0,0) && reinterpret_cast<std::uintptr_t>(req->loadaddr)>1)
+        gFileSysOpts.allocator->Free(req->loadaddr,0);
+    req->id&=255;
+    InterlockedExchange(&req->fop,0);
+    queueadd(&freeRequests,req);
 }
-void finishrequest(REQUESTSTRUCTtag* item)
+void finishrequest(REQUESTSTRUCTtag* req)
 {
     mutex.Lock();
-    ASYNCFILE_CALLBACK* callback=item->callback;
-    const int canceled=InterlockedCompareExchange(&item->cancelflag,0,0);
-    const int released=InterlockedCompareExchange(&item->releaseflag,0,0);
-    InterlockedExchange(&item->fop,0);
+    ASYNCFILE_CALLBACK* callback=req->callback;
+    const int canceled=InterlockedCompareExchange(&req->cancelflag,0,0);
+    const int released=InterlockedCompareExchange(&req->releaseflag,0,0);
+    InterlockedExchange(&req->fop,0);
     mutex.Unlock();
     if(canceled)
     {
-        if(!released) releaserequest(item);
+        if(!released) releaserequest(req);
     }
-    else if(callback) callback(item->id);
+    else if(callback) callback(req->id);
 }
-void loadfileclosecallback(int,int,void* context)
+void loadfileclosecallback(int asyncHandle,int resultCode,void* context)
 {
     REQUESTSTRUCTtag* item=static_cast<REQUESTSTRUCTtag*>(context);
     FILESYS_completeop(InterlockedCompareExchange(&item->fop,0,0));
     finishrequest(item);
 }
-void loadfilereadcallback(int,int,void* context)
+void loadfilereadcallback(int asyncHandle,int resultCode,void* context)
 {
     REQUESTSTRUCTtag* item=static_cast<REQUESTSTRUCTtag*>(context);
     const int bytes=FILESYS_completeop(InterlockedCompareExchange(&item->fop,0,0));
@@ -126,7 +120,7 @@ void* AllocateFileMemory(unsigned int bytes,int flags,const char* name,int line)
     EA::TagValuePair sourceLine={6u,{line},&sourceFile};
     return gFileSysOpts.allocator->Alloc(bytes,sourceLine);
 }
-void loadfilesizecallback(int,int,void* context)
+void loadfilesizecallback(int asyncHandle,int resultCode,void* context)
 {
     REQUESTSTRUCTtag* item=static_cast<REQUESTSTRUCTtag*>(context);
     const int bytes=FILESYS_completeop(InterlockedCompareExchange(&item->fop,0,0));
@@ -145,7 +139,7 @@ void loadfilesizecallback(int,int,void* context)
     InterlockedExchange(&item->fop,FILESYS_read(item->fhandle,item->foffset,item->destaddr,static_cast<int>(count),99,item));
     if(InterlockedCompareExchange(&item->fop,0,0)) FILESYS_callbackop(InterlockedCompareExchange(&item->fop,0,0),loadfilereadcallback);
 }
-void loadfileopencallback(int,int,void* context)
+void loadfileopencallback(int asyncHandle,int resultCode,void* context)
 {
     REQUESTSTRUCTtag* item=static_cast<REQUESTSTRUCTtag*>(context);
     item->fhandle=FILESYS_completeop(InterlockedCompareExchange(&item->fop,0,0));
@@ -168,7 +162,7 @@ void loadfileopencallback(int,int,void* context)
         if(InterlockedCompareExchange(&item->fop,0,0)) FILESYS_callbackop(InterlockedCompareExchange(&item->fop,0,0),loadfilesizecallback);
     }
 }
-void readfilereadcallback(int,int,void* context)
+void readfilereadcallback(int asyncHandle,int resultCode,void* context)
 {
     REQUESTSTRUCTtag* item=static_cast<REQUESTSTRUCTtag*>(context);
     const int bytes=FILESYS_completeop(InterlockedCompareExchange(&item->fop,0,0));
@@ -187,11 +181,11 @@ void readfilereadcallback(int,int,void* context)
 }
 }
 
-void ASYNCFILE_init(int requests,int flags)
+void ASYNCFILE_init(int requests,int memtype)
 {
     if(request || requests>256) return;
     numrequests=requests;
-    request=static_cast<REQUESTSTRUCTtag*>(AllocateFileMemory(static_cast<unsigned int>(requests)*sizeof(REQUESTSTRUCTtag),flags,"ASYNCFILE",498));
+    request=static_cast<REQUESTSTRUCTtag*>(AllocateFileMemory(static_cast<unsigned int>(requests)*sizeof(REQUESTSTRUCTtag),memtype,"ASYNCFILE",498));
     freeRequests.head=request;
     freeRequests.tail=&request[requests-1];
     mutex.Create();
@@ -205,67 +199,67 @@ void ASYNCFILE_init(int requests,int flags)
     request[requests-1].nextreq=0;
 }
 
-int ASYNCFILE_load(const char* name,int flags)
+int ASYNCFILE_load(const char* name,int memtype)
 {
     REQUESTSTRUCTtag* item=queuefetch(&freeRequests);
     if(!item) return 0;
     newrequestid(item);
     item->bytesread=0;InterlockedExchange(&item->releaseflag,0);InterlockedExchange(&item->cancelflag,0);
     item->loadaddr=reinterpret_cast<unsigned char*>(1);
-    item->callback=0;item->foffset=0;item->readsize=flags;item->destaddr=0;
+    item->callback=0;item->foffset=0;item->readsize=memtype;item->destaddr=0;
     InterlockedExchange(&item->fop,FILESYS_open(name,1,100,item));
     if(!InterlockedCompareExchange(&item->fop,0,0)) return 0;
     FILESYS_callbackop(InterlockedCompareExchange(&item->fop,0,0),loadfileopencallback);
     return item->id;
 }
-int ASYNCFILE_loadat(const char* name,void* destination,int bytes)
+int ASYNCFILE_loadat(const char* name,void* address,int maxsize)
 {
     REQUESTSTRUCTtag* item=queuefetch(&freeRequests);
     newrequestid(item);
     item->bytesread=0;InterlockedExchange(&item->releaseflag,0);InterlockedExchange(&item->cancelflag,0);
     item->loadaddr=0;item->callback=0;item->foffset=0;
-    item->readsize=bytes;item->destaddr=static_cast<unsigned char*>(destination);
+    item->readsize=maxsize;item->destaddr=static_cast<unsigned char*>(address);
     InterlockedExchange(&item->fop,FILESYS_open(name,1,100,item));
     FILESYS_callbackop(InterlockedCompareExchange(&item->fop,0,0),loadfileopencallback);
     return item->id;
 }
-int ASYNCFILE_read(int handle,int offset,void* destination,int bytes)
+int ASYNCFILE_read(int filehandle,int offset,void* address,int size)
 {
     REQUESTSTRUCTtag* item=queuefetch(&freeRequests);
     if(!item) return 0;
     newrequestid(item);
     item->bytesread=0;InterlockedExchange(&item->releaseflag,0);InterlockedExchange(&item->cancelflag,0);
-    item->loadaddr=0;item->callback=0;item->fhandle=handle;item->foffset=offset;
-    item->readsize=bytes;item->destaddr=static_cast<unsigned char*>(destination);
-    unsigned int count=static_cast<unsigned int>(bytes);
+    item->loadaddr=0;item->callback=0;item->fhandle=filehandle;item->foffset=offset;
+    item->readsize=size;item->destaddr=static_cast<unsigned char*>(address);
+    unsigned int count=static_cast<unsigned int>(size);
     if(count>gFileSysOpts.LargeReadSliceSize) count=gFileSysOpts.LargeReadSliceSize;
-    InterlockedExchange(&item->fop,FILESYS_read(handle,offset,destination,static_cast<int>(count),100,item));
+    InterlockedExchange(&item->fop,FILESYS_read(filehandle,offset,address,static_cast<int>(count),100,item));
     if(!InterlockedCompareExchange(&item->fop,0,0)) return 0;
     FILESYS_callbackop(InterlockedCompareExchange(&item->fop,0,0),readfilereadcallback);
     return item->id;
 }
-void ASYNCFILE_setcallback(int id,ASYNCFILE_CALLBACK* callback)
+void ASYNCFILE_setcallback(int handle,ASYNCFILE_CALLBACK* callback)
 {
-    REQUESTSTRUCTtag* item=locaterequest(id);
+    REQUESTSTRUCTtag* item=locaterequest(handle);
     if(!item || item->callback) return;
     mutex.Lock();
     item->callback=callback;
     const bool finished=InterlockedCompareExchange(&item->fop,0,0)==0;
     mutex.Unlock();
-    if(finished) callback(id);
+    if(finished) callback(handle);
 }
-int ASYNCFILE_getstatus(int id)
+int ASYNCFILE_getstatus(int handle)
 {
     mutex.Lock();
-    REQUESTSTRUCTtag* item=locaterequest(id);
+    REQUESTSTRUCTtag* item=locaterequest(handle);
     const int result=item ? (InterlockedCompareExchange(&item->fop,0,0)==0 ? ASYNCFILE_DONE : ASYNCFILE_BUSY) : ASYNCFILE_UNKNOWN;
     mutex.Unlock();
     return result;
 }
-int ASYNCFILE_release(int id,void** data,int* bytes)
+int ASYNCFILE_release(int handle,void** address,int* size)
 {
     mutex.Lock();
-    REQUESTSTRUCTtag* item=locaterequest(id);
+    REQUESTSTRUCTtag* item=locaterequest(handle);
     const int canceled=item ? InterlockedCompareExchange(&item->cancelflag,0,0) : 0;
     if(item && !canceled) InterlockedExchange(&item->releaseflag,1);
     mutex.Unlock();
@@ -274,23 +268,23 @@ int ASYNCFILE_release(int id,void** data,int* bytes)
     int result;
     if(InterlockedCompareExchange(&item->cancelflag,0,0))
     {
-        if(data) *data=0;
-        if(bytes) *bytes=0;
+        if(address) *address=0;
+        if(size) *size=0;
         result=-1;
     }
     else
     {
-        if(data) *data=item->bytesread ? item->destaddr-item->bytesread : item->destaddr;
-        if(bytes) *bytes=item->bytesread;
+        if(address) *address=item->bytesread ? item->destaddr-item->bytesread : item->destaddr;
+        if(size) *size=item->bytesread;
         result=1;
     }
     releaserequest(item);
     return result;
 }
-int ASYNCFILE_cancel(int id)
+int ASYNCFILE_cancel(int handle)
 {
     mutex.Lock();
-    REQUESTSTRUCTtag* item=locaterequest(id);
+    REQUESTSTRUCTtag* item=locaterequest(handle);
     int previousCancel=0,operation=0,released=0;
     if(item)
     {

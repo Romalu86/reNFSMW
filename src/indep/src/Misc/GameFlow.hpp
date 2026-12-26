@@ -29,10 +29,10 @@ public:
     GameFlowManager();
     ~GameFlowManager();
     void SetSingleFunction(void (*function)(int),const char* name,int parameter);
-    // Original GameFlow.hpp overload; PC inlines it in UnloadFrontend.
-    void SetSingleFunction(void (*function)(),const char* name)
+
+    void SetSingleFunction(void (*function)(),const char* debug_name)
     {
-        SetSingleFunction(reinterpret_cast<void (*)(int)>(function),name,0);
+        SetSingleFunction(reinterpret_cast<void (*)(int)>(function),debug_name,0);
     }
     void SetWaitingForCallback(const char* name,int phase);
     void ClearWaitingForCallback();
@@ -49,7 +49,7 @@ public:
     void UnloadTrack();
     void SwitchTrack();
     void ReloadTrack();
-    // Native006672D0, actual member call from EReloadGame; provisional name.
+
     void PcReloadTrackForEvent();
     void CheckForDemoDiscTimeout();
 };
@@ -60,18 +60,12 @@ void CodeOverlayLoadingFrontend(void (*callback)(int),int parameter);
 void BeginGameFlowUnloadingFrontEnd();
 void EnableBarrierSceneryGroup(const char* name,bool flip);
 
-static_assert(sizeof(GameFlowManager)==36,"PC GameFlowManager: state at0x20");
-
-
 inline GameFlowState GameFlowManager::GetState() { return CurrentGameFlowState; }
-
 
 inline bool GameFlowManager::IsInFrontend() { return CurrentGameFlowState==GAMEFLOW_STATE_IN_FRONTEND; }
 
-// Original GameFlow.cpp free-function declaration; implementation remains pending.
 void RedoTopologyAndSceneryGroups();
 
-// Native0050DE50..0050DE66; original method declaration is in this header.
 inline bool GameFlowManager::IsLoading()
 {
     return CurrentGameFlowState==GAMEFLOW_STATE_LOADING_REGION

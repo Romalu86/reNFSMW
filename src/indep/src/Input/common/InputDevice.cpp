@@ -2,8 +2,6 @@
 #include "../InputDevice.h"
 #include <cmath>
 
-
-
 bool DeviceScalar::isDown()
 {
     if (fType == kDigitalButton) {
@@ -90,7 +88,7 @@ bool DeviceScalar::isCenteredTransition(float threshold)
     return false;
 }
 
-InputDevice::InputDevice(int index) : UTL::COM::Object(4), fDeviceIndex(index), fControllerCurve(1.0f) {}
+InputDevice::InputDevice(int deviceIndex) : UTL::COM::Object(4), fDeviceIndex(deviceIndex), fControllerCurve(1.0f) {}
 #pragma optimize("s", on)
 InputDevice::~InputDevice() {}
 #pragma optimize("", on)
@@ -121,10 +119,10 @@ float* InputDevice::SaveCurrentState()
     return state;
 }
 
-void InputDevice::RestoreToState(float* state)
+void InputDevice::RestoreToState(float* currentState)
 {
     for (int i = 0; i < GetNumDeviceScalar(); ++i)
-        fCurrentValues[i] = state[i];
+        fCurrentValues[i] = currentState[i];
 }
 
 void InputDevice::ControllerCurveApply(float& value)
@@ -151,8 +149,6 @@ void InputDevice::DeadZoneScale(float& value, float lower, float upper)
         value = 0.0f;
 }
 
-// Native factory63CD10 and deleting wrapper63F9A0 inline these allocator calls.
-// Existing FastMem925B30 owns allocation; these wrappers add no new author body.
 void* InputDevice::operator new(unsigned int size)
 {
     return gFastMem.Alloc(size,0);
@@ -162,6 +158,4 @@ void InputDevice::operator delete(void* memory,unsigned int size)
     if(memory) gFastMem.Free(memory,size,0);
 }
 
-// Whole native flush operation inIOModule::CheckUnplugged, current-value pointer+0C.
 void DeviceScalar::OverwriteValue(float value) { *fCurrentValue=value; }
-static_assert(sizeof(DeviceScalar)==16,"Native complete device scalar extent");

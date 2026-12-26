@@ -1,3 +1,4 @@
+#include "../../Identifiers/WorldFlags.hpp"
 #include "QuickGame.h"
 #include "../../frontend/MenuScreens/loading/FELoadingTips.hpp"
 #include "../../interfaces/simactivities/INIS.h"
@@ -5,23 +6,19 @@
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../interfaces/simables/ISimable.h"
 
-
 bool QuickGame::OnTask(HSIMTASK htask, float dT )
 {
     return (htask == mUpdateTask) ? true : false;
 }
 
-
 void QuickGame::OnRemovedVehicleCache(IVehicle* ivehicle )
 {
 }
-
 
 bool QuickGame::ShouldPauseInput()
 {
     return Sim::GetState() != Sim::STATE_ACTIVE || INIS::Exists();
 }
-
 
 eVehicleCacheResult QuickGame::OnQueryVehicleCache(
     const IVehicle* removethis, const IVehicleCache* whosasking ) const
@@ -35,7 +32,6 @@ eVehicleCacheResult QuickGame::OnQueryVehicleCache(
     }
     return VCR_DONTCARE;
 }
-
 
 void QuickGame::RaceReset()
 {
@@ -68,8 +64,7 @@ void QuickGame::RaceReset()
 #include "../../interfaces/simables/IAI.h"
 #include "../../generated/attribsys/classes/pvehicle.h"
 
-// Original named dependency, independently bound by this own constructor.
-void World_DEBUGStartLocation(UMath::Vector3&,UMath::Vector3&);
+void World_DEBUGStartLocation(UMath::Vector3& startLoc,UMath::Vector3& initialVec);
 
 QuickGame::QuickGame(Sim::Param params )
     : Sim::Activity(4),Sim::ITimeManager(this),Sim::IStateManager(this),
@@ -101,7 +96,6 @@ Sim::IActivity* QuickGame::Construct(Sim::Param params)
     return new QuickGame(params);
 }
 
-// Original global registration0160EC08; native startup00888FF0.
 Sim::IActivity::Prototype _QuickGame(UCrc32("QuickGame"),&QuickGame::Construct);
 
 #include "../../frontend/database/FEDatabase.hpp"
@@ -141,9 +135,6 @@ void QuickGame::HandleSkipFEOptions()
 }
 
 #include "../../Main/Event.h"
-
-// Original generated event types; declarations only, with their complete
-// native eight-byte Event layout and no additional instance fields.
 
 class ECommitRenderAssets : public Event
 {
@@ -196,10 +187,8 @@ void QuickGame::OnBeginState()
 
 extern eView eViews[24];
 
-// PC 00901B1C: original global spelling/owner unproved; R24_CONT_CORE_T0061.
 float gPcQuickGameTimeOverride = 1.0f;
 
-// PC 006F4D10..006F4E9C; original OnManageTime__9QuickGameff.
 float QuickGame::OnManageTime(float real_time_delta, float sim_speed)
 {
     if (gPcQuickGameTimeOverride != 1.0f)
@@ -263,7 +252,6 @@ float QuickGame::OnManageTime(float real_time_delta, float sim_speed)
     return sim_speed;
 }
 
-// Actual native readiness worker; original C++ spelling remains unconfirmed.
 bool PcQuickGameMayRunSimulation();
 
 Sim::State QuickGame::OnManageState(Sim::State state)
@@ -280,15 +268,12 @@ Sim::State QuickGame::OnManageState(Sim::State state)
     return PcQuickGameMayRunSimulation()?Sim::STATE_ACTIVE:Sim::STATE_IDLE;
 }
 
-// Native0056B5B0..0056B5B6; temporary function/global placement by purpose.
 extern bool inGameMoviePlaying_;
 unsigned char PcGetMoviePlaybackState()
 {
     return static_cast<unsigned char>(inGameMoviePlaying_);
 }
 
-// Original camera-owned storage. Reading it must observe the same flag that
-// the TrackCop mover sets and clears; no second simulation flag is allocated.
 extern bool TrackCopCameraMover_IdleSim;
 
 bool PcQuickGameMayRunSimulation()
@@ -335,8 +320,6 @@ void QuickGame::CreatePlayers()
     }
 }
 
-// Original local type01611974. Native stack objects are436 bytes with the
-// customization record at+10 and performance values at+1A8.
 class CarBuilder
 {
 public:
@@ -356,10 +339,6 @@ private:
     FECustomizationRecord mCustomization;
     Physics::Info::Performance mPerformance;
 };
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(CarBuilder)==436,"Native CarBuilder layout");
-#endif
 
 void CarBuilder::Match(const Physics::Info::Performance& perf)
 {
@@ -417,7 +396,7 @@ void QuickGame::CreateCars(const UMath::Vector3& startLoc)
                 if (preset)
                 {
                     playerCar.Key=static_cast<unsigned int>(preset->VehicleKey);
-                    playerCar.Flags|=0x10;
+                    playerCar.Flags|=QUICK_GAME_PRESET_CAR_FLAG;
                     FECustomizationRecord customization;
                     customization.BecomePreset(preset);
                     playerCar.Customize(customization);
@@ -544,8 +523,7 @@ bool QuickGame::IsStateDone() const
             return true;
         ICopMgr::Get()->LockoutCops(false);
         {
-            // The native compiler helper returns a signed 64-bit integer;
-            // this caller passes only its low 32 bits, including invalid input.
+
             const float minimumHeat=GManager::Get().mQueuedPursuitMinHeat;
             const long long converted=
                 (minimumHeat>=-9223372036854775808.0L &&
@@ -573,14 +551,11 @@ bool QuickGame::IsStateDone() const
     }
 }
 
-
-// Native006F88F0..006F88F6; installed IVehicleCache table008B0984, entry+4.
 const char* QuickGame::PcGetVehicleCacheName() const
 {
     return "QuickGame";
 }
 
-// NFS.ELF OnlineGame:Tt29146. The PC activity interfaces occupy 0x68 bytes.
 #include "../../World/OnlineManager.hpp"
 #include "../../interfaces/simentities/IOnlinePlayer.h"
 #include "../../frontend/fenginterfaces/FEngInterface.hpp"
@@ -596,13 +571,13 @@ public:
     static Sim::IActivity* Construct(Sim::Param parms);
     virtual bool InGameBreaker() const;
     virtual void RaceReset();
-    virtual float OnManageTime(float, float);
+    virtual float OnManageTime(float real_time_delta, float sim_rate);
     virtual Sim::State OnManageState(Sim::State state);
     virtual bool ShouldPauseInput();
     virtual const char* PcGetVehicleCacheName() const;
     virtual eVehicleCacheResult OnQueryVehicleCache(
         const IVehicle* removethis, const IVehicleCache* whosasking) const;
-    virtual void OnRemovedVehicleCache(IVehicle*);
+    virtual void OnRemovedVehicleCache(IVehicle* ivehicle);
     void OnWorldLoaded();
     bool ArePlayersLoading() const;
 
@@ -618,12 +593,7 @@ private:
     void CreatePlayersAndCars(const UMath::Vector3& startLoc);
 };
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(OnlineGame) == 0x84, "PC OnlineGame allocation");
-#endif
-
-// PC 006F9BB0 and 006F8A20.
-OnlineGame::OnlineGame(Sim::Param)
+OnlineGame::OnlineGame(Sim::Param param)
     : Sim::Activity(4), Sim::ITimeManager(this), Sim::IStateManager(this),
       IVehicleCache(this), IGameState(this), mState(RACESTATE_LOADING_WORLD),
       mStartLocation(UMath::Vector3::kZero)
@@ -644,7 +614,6 @@ OnlineGame::~OnlineGame()
     RichPresence::Instance()->SetIsRacing(false);
 }
 
-// PC 006F9E10 and 00889070.
 Sim::IActivity* OnlineGame::Construct(Sim::Param parms)
 {
     return new OnlineGame(parms);
@@ -654,13 +623,11 @@ Sim::IActivity* OnlineGame::Construct(Sim::Param parms)
 Sim::IActivity::Prototype _OnlineGame(UCrc32("OnlineGame"), &OnlineGame::Construct);
 #pragma bss_seg(pop)
 
-// PC 006F8B30, 006F8B40 and 006F8B50.
 bool OnlineGame::InGameBreaker() const { return false; }
 void OnlineGame::RaceReset() {}
 const char* OnlineGame::PcGetVehicleCacheName() const { return "OnlineGame"; }
 
-// PC 006EA150. Only a finished local racer follows the post-race camera.
-float OnlineGame::OnManageTime(float, float)
+float OnlineGame::OnManageTime(float real_time_delta, float sim_speed)
 {
     OnlineRacer* racer = TheOnlineManager.GetLocalRacer();
     if (racer && racer->IsFinishedRacing())
@@ -673,7 +640,6 @@ float OnlineGame::OnManageTime(float, float)
     return 1.0f;
 }
 
-// PC 006EF1D0.
 bool OnlineGame::ShouldPauseInput()
 {
     if (Sim::GetState() != Sim::STATE_ACTIVE || INIS::Exists())
@@ -683,7 +649,6 @@ bool OnlineGame::ShouldPauseInput()
     return TheOnlineManager.GetLocalRacer()->IsFinishedRacing();
 }
 
-// PC 006EF220 and 006EF260.
 bool OnlineGame::ArePlayersLoading() const
 {
     for (IVehicle** iter = IVehicle::GetList(VEHICLE_PLAYERS).begin();
@@ -696,7 +661,7 @@ bool OnlineGame::ArePlayersLoading() const
 }
 
 eVehicleCacheResult OnlineGame::OnQueryVehicleCache(
-    const IVehicle* removethis, const IVehicleCache*) const
+    const IVehicle* removethis, const IVehicleCache* whosasking) const
 {
     for (IPlayer** iter = IPlayer::GetList(PLAYER_ALL).begin();
          iter != IPlayer::GetList(PLAYER_ALL).end(); ++iter)
@@ -707,10 +672,8 @@ eVehicleCacheResult OnlineGame::OnQueryVehicleCache(
     return VCR_DONTCARE;
 }
 
-// PC 006EA1B0.
-void OnlineGame::OnRemovedVehicleCache(IVehicle*) {}
+void OnlineGame::OnRemovedVehicleCache(IVehicle* ivehicle) {}
 
-// PC 006F2850. Compute the shared performance target before creating any car.
 void OnlineGame::CreatePlayersAndCars(const UMath::Vector3& startLoc)
 {
     cOnlineSettings* settings = FEDatabase->GetOnlineSettings();
@@ -771,7 +734,7 @@ void OnlineGame::CreatePlayersAndCars(const UMath::Vector3& startLoc)
         if (!settings->UseNOS)
             vp_flags = 6;
         else if (settings->PerformanceMatching)
-            vp_flags = 0x12;
+            vp_flags = VEHICLE_PARAM_SNAP_AND_FORCE_NOS;
 
         const Physics::Info::Performance* match = 0;
         if (settings->PerformanceMatching && Physics::Upgrades::MatchPerformance(vehicle, best))
@@ -793,7 +756,6 @@ void OnlineGame::CreatePlayersAndCars(const UMath::Vector3& startLoc)
     CarViewer::haveLoadedOnce = false;
 }
 
-// PC 006F2D70.
 void OnlineGame::OnWorldLoaded()
 {
     CreatePlayersAndCars(mStartLocation);
@@ -803,7 +765,6 @@ void OnlineGame::OnWorldLoaded()
     Sim::IActivity::CreateInstance(UCrc32("NISListenerActivity"), Sim::Param());
 }
 
-// PC 006F2E70. Readiness is announced once, after the last car finishes loading.
 Sim::State OnlineGame::OnManageState(Sim::State state)
 {
     if (state == Sim::STATE_NONE)

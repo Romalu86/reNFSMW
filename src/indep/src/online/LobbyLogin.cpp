@@ -2,31 +2,29 @@
 #include "../../bware/inc/bware.hpp"
 #include <cstring>
 #include "../../libs/realcore/6.24.00/include/common/realcore/system.h"
-// Native88D990 constructs this28-byte mutex; zero-initialized owner at9B4234.
+
 RealSystem::Mutex lobbyLoginMutex;
-extern const LobbyLoginAlertT defaultLoginAlerts[]; // Temporary global name, PC008B5E98.
+extern const LobbyLoginAlertT defaultLoginAlerts[];
 extern "C" {
-    LobbyLoginRefT* LobbyLoginCreate(const LobbyApiRefT*,const LobbyLoginAlertT*);
-    void LobbyLoginDestroy(LobbyLoginRefT*);
-    void LobbyLoginAbort(LobbyLoginRefT*,LobbyLoginContextE);
-    void LobbyLoginAutomaticCB(LobbyLoginRefT*,LobbyLoginNameListT*,int,void (*)(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*),void*);
-    void LobbyLoginSetContextCB(LobbyLoginRefT*,LobbyLoginContextE,void (*)(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*),void*);
-    int LobbyLoginSubmitCB(LobbyLoginRefT*,LobbyLoginContextE,char*,void (*)(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*),void*);
-    LobbyLoginContextE LobbyLoginGetContext(LobbyLoginRefT*);
-    LobbyLoginStatusE LobbyLoginGetStatus(LobbyLoginRefT*,LobbyLoginContextE);
-    LobbyLoginNameListT* LobbyLoginGetNameList(LobbyLoginRefT*,int);
-    LobbyLoginAlertT* LobbyLoginAlert(LobbyLoginRefT*,LobbyLoginContextE);
-    LobbyLoginAlertE LobbyLoginGetAlertEnum(LobbyLoginRefT*,LobbyLoginAlertT*);
-    int TagFieldSetString(char*,int,const char*,const char*);
-    int TagFieldSetNumber(char*,int,const char*,int);
+    LobbyLoginRefT* LobbyLoginCreate(const LobbyApiRefT* lobby,const LobbyLoginAlertT* alerts);
+    void LobbyLoginDestroy(LobbyLoginRefT* login);
+    int LobbyLoginAbort(LobbyLoginRefT* login,LobbyLoginContextE context);
+    void LobbyLoginAutomaticCB(LobbyLoginRefT* login,LobbyLoginNameListT* names,int automatic,void (*callback)(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*),void* context);
+    void LobbyLoginSetContextCB(LobbyLoginRefT* login,LobbyLoginContextE context,void (*callback)(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*),void* callbackData);
+    int LobbyLoginSubmitCB(LobbyLoginRefT* login,LobbyLoginContextE context,char* parameters,void (*callback)(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*),void* callbackData);
+    LobbyLoginContextE LobbyLoginGetContext(LobbyLoginRefT* login);
+    LobbyLoginStatusE LobbyLoginGetStatus(LobbyLoginRefT* login,LobbyLoginContextE context);
+    LobbyLoginNameListT* LobbyLoginGetNameList(LobbyLoginRefT* login,int type);
+    LobbyLoginAlertT* LobbyLoginAlert(LobbyLoginRefT* login,LobbyLoginContextE context);
+    LobbyLoginAlertE LobbyLoginGetAlertEnum(LobbyLoginRefT* login,LobbyLoginAlertT* alert);
+    int TagFieldSetString(char* record,int length,const char* name,const char* value);
+    int TagFieldSetNumber(char* record,int length,const char* name,int value);
 }
 
-
-void _LoginSubmitCallback(LobbyLoginRefT* login ,LobbyLoginContextE context ,LobbyLoginStatusE status ,void* data )
+void _LoginSubmitCallback(LobbyLoginRefT* pLogin ,LobbyLoginContextE eContext ,LobbyLoginStatusE eStatus ,void* pCallbackData )
 {
-    
-}
 
+}
 
 LobbyLogin::LobbyLogin()
 {
@@ -39,25 +37,21 @@ LobbyLogin::LobbyLogin()
     std::memset(&personas,0,sizeof(personas));
 }
 
-
 LobbyLogin& LobbyLogin::Instance()
 {
     static LobbyLogin instance;
     return instance;
 }
 
-
 bool LobbyLogin::IsStarted()
 {
     return lobbylogin!=0;
 }
 
-
 bool LobbyLogin::IsFinished()
 {
     return LobbyLoginGetContext(lobbylogin)==LOBBYLOGIN_CONTEXT_DONE;
 }
-
 
 LobbyLoginContextE LobbyLogin::GetContext()
 {
@@ -65,32 +59,27 @@ LobbyLoginContextE LobbyLogin::GetContext()
     return LobbyLoginGetContext(lobbylogin);
 }
 
-
 LobbyLoginStatusE LobbyLogin::GetStatus()
 {
     const LobbyLoginContextE context=GetContext();
     return LobbyLoginGetStatus(lobbylogin,context);
 }
 
-
 LobbyLoginNameListT& LobbyLogin::GetPersonaList()
 {
     return personas;
 }
 
-// PC 0078B3F0
 void LobbyLogin::RefreshPersonaList()
 {
     LobbyLoginNameListT* names=LobbyLoginGetNameList(lobbylogin,0);
     if (names) personas=*names;
 }
 
-
 bool LobbyLogin::IsAlertSet()
 {
     return GetStatus()==LOBBYLOGIN_STATUS_ALERT;
 }
-
 
 LobbyLoginAlertT* LobbyLogin::GetAlert(LobbyLoginContextE context)
 {
@@ -98,28 +87,25 @@ LobbyLoginAlertT* LobbyLogin::GetAlert(LobbyLoginContextE context)
     return LobbyLoginAlert(lobbylogin,context);
 }
 
-
 LobbyLoginAlertE LobbyLogin::GetAlertEnum(LobbyLoginContextE context)
 {
     LobbyLoginAlertT* alert=GetAlert(context);
     return LobbyLoginGetAlertEnum(lobbylogin,alert);
 }
 
-
-void LobbyLogin::AddPersona(char* name)
+void LobbyLogin::AddPersona(char* persona)
 {
-    if(lobbylogin && name && name[0] && personas.iNumNames<4) {
-        bStrCpy(personas.strNames[personas.iNumNames],name);
+    if(lobbylogin && persona && persona[0] && personas.iNumNames<4) {
+        bStrCpy(personas.strNames[personas.iNumNames],persona);
         ++personas.iNumNames;
     }
 }
 
-
-void LobbyLogin::DeletePersona(char* name)
+void LobbyLogin::DeletePersona(char* persona)
 {
-    if(!lobbylogin || !name || !name[0] || personas.iNumNames<=0)return;
+    if(!lobbylogin || !persona || !persona[0] || personas.iNumNames<=0)return;
     for(int i=0;i<personas.iNumNames;++i) {
-        if(!bStrCmp(personas.strNames[i],name)) {
+        if(!bStrCmp(personas.strNames[i],persona)) {
             personas.strNames[i][0]=0;
             for(++i;i<personas.iNumNames;++i) {
                 bStrCpy(personas.strNames[i-1],personas.strNames[i]);
@@ -131,15 +117,13 @@ void LobbyLogin::DeletePersona(char* name)
     }
 }
 
-
-void LobbyLogin::ContextLoginCB(LobbyLoginRefT* login,LobbyLoginContextE context ,LobbyLoginStatusE status,void* data)
+void LobbyLogin::ContextLoginCB(LobbyLoginRefT* pLogin,LobbyLoginContextE eContext ,LobbyLoginStatusE eStatus,void* pCallbackData)
 {
-    if(status==LOBBYLOGIN_STATUS_GOTO) {
-        LobbyLoginNameListT* list=LobbyLoginGetNameList(login,0);
-        if(list)static_cast<LobbyLogin*>(data)->personas=*list;
+    if(eStatus==LOBBYLOGIN_STATUS_GOTO) {
+        LobbyLoginNameListT* list=LobbyLoginGetNameList(pLogin,0);
+        if(list)static_cast<LobbyLogin*>(pCallbackData)->personas=*list;
     }
 }
-
 
 bool LobbyLogin::DoContext(LobbyLoginContextE context,char* params)
 {
@@ -152,7 +136,6 @@ bool LobbyLogin::DoContext(LobbyLoginContextE context,char* params)
     if(LobbyLoginSubmitCB(lobbylogin,context,params?params:&empty,_LoginSubmitCallback,this))return false;
     return true;
 }
-
 
 void LobbyLogin::Finish()
 {
@@ -167,10 +150,9 @@ void LobbyLogin::Finish()
     }
 }
 
-
-bool LobbyLogin::Start(const LobbyApiRefT* lobby,const LobbyLoginAlertT* alerts,LobbyLoginContextE context,LobbyLoginNameListT* names,char* params)
+bool LobbyLogin::Start(const LobbyApiRefT* lobbyRef,const LobbyLoginAlertT* alertTable,LobbyLoginContextE startContext,LobbyLoginNameListT* autoLoginName,char* autoLoginParams)
 {
-    if(!alerts)alerts=defaultLoginAlerts;
+    if(!alertTable)alertTable=defaultLoginAlerts;
     if(lobbylogin) {
         lobbyLoginMutex.Lock();
         const LobbyLoginContextE currentContext=GetContext();
@@ -178,67 +160,61 @@ bool LobbyLogin::Start(const LobbyApiRefT* lobby,const LobbyLoginAlertT* alerts,
     } else {
         lobbyLoginMutex.Create();
         lobbyLoginMutex.Lock();
-        lobbylogin=LobbyLoginCreate(lobby,alerts);
+        lobbylogin=LobbyLoginCreate(lobbyRef,alertTable);
         if(!lobbylogin) { lobbyLoginMutex.Unlock(); return false; }
     }
     std::memset(&personas,0,sizeof(personas));
     bool result=true;
-    if(names) {
-        LobbyLoginAutomaticCB(lobbylogin,names,1,0,0);
-        result=DoContext(context,params);
-    } else LobbyLoginSetContextCB(lobbylogin,context,0,0);
+    if(autoLoginName) {
+        LobbyLoginAutomaticCB(lobbylogin,autoLoginName,1,0,0);
+        result=DoContext(startContext,autoLoginParams);
+    } else LobbyLoginSetContextCB(lobbylogin,startContext,0,0);
     lobbyLoginMutex.Unlock();
     return result;
 }
 
-
-bool LobbyLogin::DoContextConnect(const char* name,unsigned short port,int timeout)
+bool LobbyLogin::DoContextConnect(const char* ipaddr,unsigned short port,int timeoutMsec)
 {
     lobbyLoginMutex.Lock();
-    TagFieldSetString(pcConnectParams,72,"NAME",name);
+    TagFieldSetString(pcConnectParams,72,"NAME",ipaddr);
     TagFieldSetNumber(pcConnectParams,72,"PORT",port);
-    TagFieldSetNumber(pcConnectParams,72,"TIME",timeout);
+    TagFieldSetNumber(pcConnectParams,72,"TIME",timeoutMsec);
     const bool result=DoContext(LOBBYLOGIN_CONTEXT_CONNECT,pcConnectParams);
     lobbyLoginMutex.Unlock();
     return result;
 }
 
-
-bool LobbyLogin::DoContextTOS(bool accepted)
+bool LobbyLogin::DoContextTOS(bool acceptedTOS)
 {
     lobbyLoginMutex.Lock();
-    TagFieldSetNumber(pcTosParams,8,"TOS",accepted==true?1:0);
+    TagFieldSetNumber(pcTosParams,8,"TOS",acceptedTOS==true?1:0);
     const bool result=DoContext(LOBBYLOGIN_CONTEXT_TOS,pcTosParams);
     lobbyLoginMutex.Unlock();
     return result;
 }
 
-
-bool LobbyLogin::DoContextShare(bool first,bool second)
+bool LobbyLogin::DoContextShare(bool wantsEASpam,bool wantsEmailShared)
 {
     lobbyLoginMutex.Lock();
-    char share[4]={0};
-    bSPrintf(share,"%c%c",first?'Y':'N',second?'Y':'N');
-    TagFieldSetString(pcShareParams,12,"SPAM",share);
+    char spamString[4]={0};
+    bSPrintf(spamString,"%c%c",wantsEASpam?'Y':'N',wantsEmailShared?'Y':'N');
+    TagFieldSetString(pcShareParams,12,"SPAM",spamString);
     const bool result=DoContext(LOBBYLOGIN_CONTEXT_SHARE,pcShareParams);
     lobbyLoginMutex.Unlock();
     return result;
 }
 
-
-bool LobbyLogin::DoContextSelPers(const char* name)
+bool LobbyLogin::DoContextSelPers(const char* persona)
 {
     lobbyLoginMutex.Lock();
-    TagFieldSetString(pcPersonaParams,48,"PERS",name);
+    TagFieldSetString(pcPersonaParams,48,"PERS",persona);
     const bool result=DoContext(LOBBYLOGIN_CONTEXT_SELPERS,pcPersonaParams);
     lobbyLoginMutex.Unlock();
     return result;
 }
 
-// Current Instance exit thunk88F000 tail-calls the already restored Finish
-// body78FDD0. This source identity adds no second authored implementation.
 LobbyLogin::~LobbyLogin() { Finish(); }
-// Native default alert table8B5E98, complete16 indexed records.
+
 const LobbyLoginAlertT defaultLoginAlerts[LOBBYLOGIN_NUMALERTS]={
     {1,"Unknown Error","An unknown error occurred.","Please retry again later."},
     {1,"Error","We are currently experiencing network difficulty.","Please try again later."},
@@ -259,18 +235,17 @@ const LobbyLoginAlertT defaultLoginAlerts[LOBBYLOGIN_NUMALERTS]={
 };
 
 #include "../frontend/database/FEDatabase.hpp"
-extern "C" LobbyApiMsgT* LobbyLoginGetLastResponse(LobbyLoginRefT*,LobbyApiMsgT*);
+extern "C" LobbyApiMsgT* LobbyLoginGetLastResponse(LobbyLoginRefT* login,LobbyApiMsgT* response);
 
 void LobbyLogin::GetLastResponse(LobbyApiMsgT* message)
 {
     LobbyLoginGetLastResponse(lobbylogin,message);
 }
 
-// PC 00792CA0
-bool LobbyLogin::DoContextLogin(const char* name,const char* password)
+bool LobbyLogin::DoContextLogin(const char* username,const char* password)
 {
     lobbyLoginMutex.Lock();
-    TagFieldSetString(pcLoginParams,sizeof(pcLoginParams),"NAME",name);
+    TagFieldSetString(pcLoginParams,sizeof(pcLoginParams),"NAME",username);
     TagFieldSetString(pcLoginParams,sizeof(pcLoginParams),"PASS",password);
     TagFieldSetNumber(pcLoginParams,sizeof(pcLoginParams),"MULTIPERS",1);
     TagFieldSetString(pcLoginParams,sizeof(pcLoginParams),"REGKEY",FEDatabase->GetOnlineSettings()->GetUppercaseTextPC());

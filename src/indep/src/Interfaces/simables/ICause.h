@@ -8,24 +8,20 @@ class ICause : public UTL::COM::IUnknown, public UTL::Collections::Instanceable<
   public:
     static void* _IHandle();
 protected:
-    ICause(UTL::COM::Object*);
+    ICause(UTL::COM::Object* object);
     virtual ~ICause();
 private:
-    ICause(const ICause&);
-    ICause& operator=(const ICause&);
+    ICause(const ICause& cause);
+    ICause& operator=(const ICause& other);
 public:
-
 
     virtual void OnCausedCollision(const Sim::Collision::Info &cinfo, ISimable *from, ISimable *to) = 0;
     virtual void OnCausedExplosion(IExplosion *explosion, ISimable *to) = 0;
 };
 
-
 inline void* ICause::_IHandle() { return reinterpret_cast<void*>(&ICause::_IHandle); }
-
 
 inline ICause::ICause(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline ICause::~ICause() {}

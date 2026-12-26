@@ -8,8 +8,7 @@ extern "C" void* __cdecl _AddressOfReturnAddress(void);
 
 namespace CpuInstructions
 {
-    // Keep POPFD and PUSHFD adjacent. A caller cleaning its argument stack
-    // between the two would change arithmetic flags before the comparison.
+
     inline bool ToggleIdFlag()
     {
         unsigned int changed;
@@ -29,7 +28,6 @@ namespace CpuInstructions
         return changed ? true : false;
     }
 
-    // Audio probes support without leaving the ID bit changed.
     inline unsigned int TestAndRestoreIdFlag()
     {
         unsigned int changed;
@@ -51,7 +49,6 @@ namespace CpuInstructions
         return changed;
     }
 
-    // Match the register order expected by the C++ callers of __cpuid.
     inline void Identify(int registers[4], int leaf)
     {
         __asm

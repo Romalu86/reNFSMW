@@ -10,8 +10,6 @@ class WCollider;
 class FECustomizationRecord;
 enum CAR_PART_ID;
 
-// Original complete named members. The native Win32 layout probe verifies
-// mAttributes+14/mState+28/mWorldRef+30/modelOffset+50 without filler.
 class VehicleRenderConn : public Sim::Connection,
     public UTL::Collections::Listable<VehicleRenderConn, 20>
 {
@@ -29,9 +27,9 @@ public:
         ~Effect();
         void Stop();
         void Fire(const bMatrix4* worldmatrix, unsigned int emitterkey,
-            float intensity, const bVector3* velocity) const;
+            float emitter_intensity, const bVector3* inherit_velocity) const;
         void Update(const bMatrix4* worldmatrix, unsigned int emitterkey,
-            float dT, float intensity, const bVector3* velocity);
+            float dT, float emitter_intensity, const bVector3* inherit_velocity);
         bool Exists();
         EmitterGroup* GetEmitterGroup();
         void ResetEmitterGroup() { mEmitterGroup=0; mKey=0; }
@@ -57,7 +55,7 @@ public:
     void HandleEvent(EventID id);
     static void FetchData(float dT);
     static void RenderAll(eView* view, int reflection);
-    static void RenderFlares(eView* view, int reflection, int flags);
+    static void RenderFlares(eView* view, int reflection, int renderFlareFlags);
     static void UpdateLoading();
     void Render(eView* view, int reflection) { OnRender(view, reflection); }
     unsigned int FindPart(CAR_PART_ID slot);
@@ -94,9 +92,9 @@ protected:
     const bVector4& GetModelOffset() const { return mModelOffset; }
     virtual void OnRender(eView* view, int reflection) = 0;
     virtual void OnFetch(float dT) = 0;
-    virtual void OnLoaded(CarRenderInfo* info);
+    virtual void OnLoaded(CarRenderInfo* render_info);
     virtual void GetRenderMatrix(bMatrix4* matrix);
-    virtual void OnEvent(EventID) {}
+    virtual void OnEvent(EventID id) {}
     const Attrib::Gen::ecar& GetAttributes() const { return mAttributes; }
 private:
     void SetupLoading(bool commit);
@@ -121,7 +119,7 @@ inline bool VehicleRenderConn::CanUpdate() const { return mState>=S_Loaded; }
 
 inline bool VehicleRenderConn::CanRender() const { return !mHide && mState==S_Updated; }
 
-inline void VehicleRenderConn::Update(float)
+inline void VehicleRenderConn::Update(float deltaTime)
 {
     if (mState>=S_Loaded)
     {

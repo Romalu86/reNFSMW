@@ -1,3 +1,6 @@
+#include "../Identifiers/AnimationFlags.hpp"
+#include "../Identifiers/EngineLimits.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "AnimEntity_WorldEntity.hpp"
 #include "WorldAnimInstanceDirectory.hpp"
 #include "../world/WorldModel.hpp"
@@ -20,7 +23,7 @@ int GetMaxWorldAnimEntities()
     return MaxNumWorldAnimEntities;
 }
 
-void* CWorldAnimEntity::operator new(std::size_t,const char*)
+void* CWorldAnimEntity::operator new(std::size_t size,const char* allocationName)
 {
     ++NumWorldAnimEntities;
     if (NumWorldAnimEntities>MaxNumWorldAnimEntities) MaxNumWorldAnimEntities=NumWorldAnimEntities;
@@ -38,7 +41,7 @@ int GetMaxNumWorldAnimEntityTrees()
     return MaxNumWorldAnimEntityTrees;
 }
 
-void* CWorldAnimEntityTree::operator new(std::size_t,const char*)
+void* CWorldAnimEntityTree::operator new(std::size_t size,const char* allocationName)
 {
     ++NumWorldAnimEntityTrees;
     if (NumWorldAnimEntityTrees>MaxNumWorldAnimEntityTrees) MaxNumWorldAnimEntityTrees=NumWorldAnimEntityTrees;
@@ -56,7 +59,7 @@ int GetMaxNumWorldAnimEntityTreeInfos()
     return MaxNumWorldAnimEntityTreeInfos;
 }
 
-void* WorldAnimEntityTreeInfo::operator new(std::size_t,const char*)
+void* WorldAnimEntityTreeInfo::operator new(std::size_t size,const char* allocationName)
 {
     ++NumWorldAnimEntityTreeInfos;
     if (NumWorldAnimEntityTreeInfos>MaxNumWorldAnimEntityTreeInfos) MaxNumWorldAnimEntityTreeInfos=NumWorldAnimEntityTreeInfos;
@@ -79,23 +82,23 @@ CWorldAnimEntity::~CWorldAnimEntity()
     Purge();
 }
 
-unsigned int GetAnimChannelHash(unsigned int hash,unsigned int dof)
+unsigned int GetAnimChannelHash(unsigned int anim_hash,unsigned int dof)
 {
-    if (dof==0) return bStringHash("_t",static_cast<int>(hash));
-    if (dof==1) return bStringHash("_q",static_cast<int>(hash));
-    if (dof==2) return bStringHash("_s",static_cast<int>(hash));
+    if (dof==0) return bStringHash("_t",static_cast<int>(anim_hash));
+    if (dof==1) return bStringHash("_q",static_cast<int>(anim_hash));
+    if (dof==2) return bStringHash("_s",static_cast<int>(anim_hash));
     return 0;
 }
 
-bool CWorldAnimEntity::Init(void* data,SpaceNode* parent)
+bool CWorldAnimEntity::Init(void* init_data,SpaceNode* parent_space_node)
 {
     Purge();
-    WorldAnimEntityInfo* info=static_cast<WorldAnimEntityInfo*>(data);
+    WorldAnimEntityInfo* info=static_cast<WorldAnimEntityInfo*>(init_data);
     mEntityInfo=info; mTypeID=info->mTypeID;
     mThisInstanceNameHash=info->mThisInstanceNameHash;
     mParentInstanceNameHash=info->mParentInstanceNameHash;
     mSpaceNode=CreateSpaceNode(0);
-    mSpaceNode->SetParent(parent);
+    mSpaceNode->SetParent(parent_space_node);
     mSpaceNode->SetNameHash(mThisInstanceNameHash);
     mSpaceNode->SetLocalMatrix(&info->mLocalMatrix);
     if (info->mModelHash && info->mAnimTreeHash!=info->mThisInstanceNameHash) {
@@ -112,7 +115,7 @@ bool CWorldAnimEntity::Init(void* data,SpaceNode* parent)
     CAnimSkeleton* skeleton=GetSkeletonFromList(bStringHash("ROOT"));
     unsigned int flags=info->instance_data->play_flags;
     part->Init(skeleton);
-    mAnimCtrl->SetFlags(flags?flags:0x28);
+    mAnimCtrl->SetFlags(flags?flags:WAC_DEFAULT_LOOP_LINEAR);
     if (info->mAnimContentFlags&1) mAnimCtrl->CreateFnAnimFromNamehash(GetAnimChannelHash(info->mAnimNameHash,0),0);
     if (info->mAnimContentFlags&2) mAnimCtrl->CreateFnAnimFromNamehash(GetAnimChannelHash(info->mAnimNameHash,1),1);
     if (info->mAnimContentFlags&4) mAnimCtrl->CreateFnAnimFromNamehash(GetAnimChannelHash(info->mAnimNameHash,2),2);
@@ -123,20 +126,20 @@ bool CWorldAnimEntity::Init(void* data,SpaceNode* parent)
         mAnimCtrl=0;
     }
     if (mAnimCtrl) {
-        if (info->instance_data->play_flags&0x40) mAnimCtrl->SetLoopRange(info->instance_data->begin_range,info->instance_data->end_range);
-        if (info->instance_data->play_flags&0x200) {
-            unsigned int seed=0x69BABE69;
+        if (info->instance_data->play_flags&WAC_PLAY_FLAG_RANGE) mAnimCtrl->SetLoopRange(info->instance_data->begin_range,info->instance_data->end_range);
+        if (info->instance_data->play_flags&WAC_START_FLAG_RANDOM_DELAY) {
+            unsigned int seed=WORLD_ENTITY_ANIMATION_SEED;
             float delay=bRandom(mAnimCtrl->GetAnimLengthInSeconds()*0.5f,&seed);
             mAnimCtrl->SetLocalDelayTime(delay);
         }
-        if (info->instance_data->play_flags&0x400) {
-            unsigned int seed=0x69BABE69;
+        if (info->instance_data->play_flags&WAC_START_FLAG_RANDOM_START_FRAME) {
+            unsigned int seed=WORLD_ENTITY_ANIMATION_SEED;
             float start=bRandom(mAnimCtrl->GetAnimLength(),&seed);
             mAnimCtrl->SetEvalTime(start);
         }
         if (info->instance_data->start_trigger_hash || info->instance_data->stop_trigger_hash) {
             mAnimCtrl->ClearFlags(8);
-            mAnimCtrl->SetFlags(0x810);
+            mAnimCtrl->SetFlags(WAC_TRIGGER_PINGPONG);
         }
     }
     return true;
@@ -175,13 +178,11 @@ bool CWorldAnimEntity::IsPlaying()
     return false;
 }
 
-// PC 0044BAB0 stays out of line in this translation unit. VC7 can
-// preserve EDX across the call at 0044C9EB and tail-call UpdateTimeStep.
 __declspec(noinline) void CWorldAnimCtrl::SetEvalTime(float time)
 {
     m_evalTime=time; PlayDirection=eACPD_FWD; LocalDelayElapsed=0.0f;
-    if (m_flags&0x10) {
-        float end=(m_flags&0x40)?((static_cast<float>(m_loop_range_end)*m_timeScale)*m_f_speed_modifier):m_animLength;
+    if (m_flags&WAC_PLAY_TYPE_FLAG_PINGPONG) {
+        float end=(m_flags&WAC_PLAY_FLAG_RANGE)?((static_cast<float>(m_loop_range_end)*m_timeScale)*m_f_speed_modifier):m_animLength;
         if (time>end) { PlayDirection=eACPD_REV; m_evalTime=end-(time-end); }
     }
 }
@@ -208,32 +209,32 @@ float CWorldAnimEntity::GetCurrentEvalTime(bool in_seconds)
     return 0.0f;
 }
 
-float CWorldAnimEntity::GetNumSecondsUntilThisFrame(float frame)
+float CWorldAnimEntity::GetNumSecondsUntilThisFrame(float frame_number)
 {
     float seconds=1.0e13f;
     if (IsPlaying())
-        seconds=GetNumSecondsBetweenFrames(mAnimCtrl->GetEvalTime(),frame);
+        seconds=GetNumSecondsBetweenFrames(mAnimCtrl->GetEvalTime(),frame_number);
     return seconds;
 }
 
-__declspec(noinline) float CWorldAnimEntity::GetNumSecondsBetweenFrames(float start,float end)
+__declspec(noinline) float CWorldAnimEntity::GetNumSecondsBetweenFrames(float start_frame,float end_frame)
 {
     float seconds=9999999.0f;
     if (mAnimCtrl) {
-        if (start>mAnimCtrl->GetAnimLength() || end>mAnimCtrl->GetAnimLength()) return 9999999.0f;
-        seconds=((end-start)/mAnimCtrl->GetTimeScale())*0.0333333350718021392822265625f;
+        if (start_frame>mAnimCtrl->GetAnimLength() || end_frame>mAnimCtrl->GetAnimLength()) return 9999999.0f;
+        seconds=((end_frame-start_frame)/mAnimCtrl->GetTimeScale())*0.0333333350718021392822265625f;
     }
     return seconds;
 }
 
-int CompareParentIndex(bPNode* before,bPNode* after)
+int CompareParentIndex(bPNode* node_before,bPNode* node_after)
 {
-    return static_cast<WorldAnimEntityInfo*>(before->GetObject())->mParentIndex>=static_cast<WorldAnimEntityInfo*>(after->GetObject())->mParentIndex;
+    return static_cast<WorldAnimEntityInfo*>(node_before->GetObject())->mParentIndex>=static_cast<WorldAnimEntityInfo*>(node_after->GetObject())->mParentIndex;
 }
 
-WorldAnimEntityTreeInfo::WorldAnimEntityTreeInfo(unsigned int hash,bPList<WorldAnimEntityInfo>& temporary,WorldAnimNamedRange* ranges)
+WorldAnimEntityTreeInfo::WorldAnimEntityTreeInfo(unsigned int treenamehash,bPList<WorldAnimEntityInfo>& temporary,WorldAnimNamedRange* ranges)
 {
-    tree_name_hash=hash;
+    tree_name_hash=treenamehash;
     while (!temporary.IsEmpty()) {
         bPNode* node=temporary.GetTail();
         WorldAnimEntityInfo* info=static_cast<WorldAnimEntityInfo*>(node->GetObject());
@@ -265,11 +266,11 @@ WorldAnimEntityTreeInfo::~WorldAnimEntityTreeInfo()
         loaded_world_anim_entity_chunks.Remove(loaded_world_anim_entity_chunks.GetTail());
 }
 
-CWorldAnimEntity* CWorldAnimEntityTree::GetEntityByNameHash(unsigned int hash)
+CWorldAnimEntity* CWorldAnimEntityTree::GetEntityByNameHash(unsigned int namehash)
 {
     for (bPNode* node=instantiated_world_anim_entities.GetHead();node!=instantiated_world_anim_entities.EndOfList();node=node->GetNext()) {
         CWorldAnimEntity* entity=static_cast<CWorldAnimEntity*>(node->GetObject());
-        if (entity->GetInstanceNameHash()==hash) return entity;
+        if (entity->GetInstanceNameHash()==namehash) return entity;
     }
     return 0;
 }
@@ -320,11 +321,9 @@ float CWorldAnimEntityTree::GetAnimLengthInSeconds()
     return longest<0.0f?0.0f:longest;
 }
 
-// PC 0044F730..0044F941. The constructor consumes the temporary list; the
-// following native traversal and cleanup still re-read it after that call.
 int LoaderWorldAnimTreeMarker(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x37110u) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_WORLD_ANIMATION_TREE_MARKER) return 0;
     if (!TheWorldAnimInstanceDirectory.IsInitialized())
     {
         DisableWorldAnimations=true;
@@ -366,7 +365,7 @@ int LoaderWorldAnimTreeMarker(bChunk* chunk)
 
 int UnloaderWorldAnimTreeMarker(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x37110) {
+    if (chunk->GetID() == WORLD_CHUNK_WORLD_ANIMATION_TREE_MARKER_INT) {
         if (!DisableWorldAnimations && !AnimCfg_DisableWorldAnimations)
             TheWorldAnimInstanceDirectory.RemoveAndDeleteAnimTreeInfo(reinterpret_cast<WorldAnimEntityTreeMarker*>(chunk->GetAlignedData(16))->anim_tree_name_hash);
         return 1;
@@ -376,7 +375,7 @@ int UnloaderWorldAnimTreeMarker(bChunk* chunk)
 
 int LoaderWorldAnimEntityData(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x37080) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_WORLD_ANIMATION_ENTITIES) return 0;
     WorldAnimEntityInfo* items=reinterpret_cast<WorldAnimEntityInfo*>(chunk->GetAlignedData(16));
     int count=static_cast<int>(static_cast<unsigned int>(chunk->GetAlignedSize(16))/sizeof(WorldAnimEntityInfo));
     for (int i=0;i<count;++i) {
@@ -389,7 +388,7 @@ int LoaderWorldAnimEntityData(bChunk* chunk)
 
 int UnloaderWorldAnimEntityData(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x37080) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_WORLD_ANIMATION_ENTITIES) return 0;
     WorldAnimEntityInfo* items=reinterpret_cast<WorldAnimEntityInfo*>(chunk->GetAlignedData(16));
     int count=static_cast<int>(static_cast<unsigned int>(chunk->GetAlignedSize(16))/sizeof(WorldAnimEntityInfo));
     for (int i=0;i<count;++i) {
@@ -402,7 +401,7 @@ int UnloaderWorldAnimEntityData(bChunk* chunk)
 
 int LoaderWorldAnimDirectoryData(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x37090) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_WORLD_ANIMATION_DIRECTORY) return 0;
     WorldAnimInstance* items=reinterpret_cast<WorldAnimInstance*>(chunk->GetAlignedData(16));
     int count=static_cast<int>(static_cast<unsigned int>(chunk->GetAlignedSize(16))/sizeof(WorldAnimInstance));
     for (int i=0;i<count;++i) {
@@ -415,7 +414,7 @@ int LoaderWorldAnimDirectoryData(bChunk* chunk)
 
 int UnloaderWorldAnimDirectoryData(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x37090) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_WORLD_ANIMATION_DIRECTORY) return 0;
     WorldAnimInstance* items=reinterpret_cast<WorldAnimInstance*>(chunk->GetAlignedData(16));
     int count=static_cast<int>(static_cast<unsigned int>(chunk->GetAlignedSize(16))/sizeof(WorldAnimInstance));
     for (int i=0;i<count;++i) {
@@ -426,8 +425,6 @@ int UnloaderWorldAnimDirectoryData(bChunk* chunk)
     return 1;
 }
 
-
-// Complete native scene and character providers
 #include "AnimationSceneBindings.hpp"
 #include "../world/TrackStreamer.hpp"
 #include "../world/VisibleSection.hpp"
@@ -435,8 +432,7 @@ int UnloaderWorldAnimDirectoryData(bChunk* chunk)
 #include "AnimPlayer.hpp"
 using namespace EAGL4Internal;
 
-
-void CWorldAnimEntity::UpdateTimeStep(float delta)
+void CWorldAnimEntity::UpdateTimeStep(float time_step)
 {
     bool visible=true;
     if(mAnimTree && mAnimTree->mInstanceData)
@@ -447,7 +443,7 @@ void CWorldAnimEntity::UpdateTimeStep(float delta)
     }
     if(mWorldModel && mAnimCtrl->PlayState!=CWorldAnimCtrl::eACPS_STOPPED) mWorldModel->SetEnabledFlag(true);
     if(!mAnimCtrl) return;
-    mAnimCtrl->AdvanceAnimTime(delta);
+    mAnimCtrl->AdvanceAnimTime(time_step);
     if(mAnimTree && mAnimTree->mInstanceData) {
         mAnimCtrl->UpdateAnimPose();
         EAGL4::Transform* pose=mAnimCtrl->GetAnimPart()->GetGlobalMatrices();

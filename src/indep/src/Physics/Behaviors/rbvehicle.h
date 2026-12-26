@@ -5,37 +5,37 @@
 #include "../../interfaces/simables/ISuspension.h"
 #include "../../Sim/Simulation.h"
 struct RBComplexParams;
-// Original named members; complete inherited/base ABI remains partial.
+
 class RBVehicle : public RigidBody,public IRBVehicle {
 public:
-    RBVehicle(const BehaviorParams&,const RBComplexParams&);
+    RBVehicle(const BehaviorParams& bp,const RBComplexParams& params);
     ~RBVehicle() ;
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
     unsigned int GetTriggerFlags() const ;
-    void PlaceObject(const UMath::Matrix4&,const UMath::Vector3&) ;
+    void PlaceObject(const UMath::Matrix4& orientMat,const UMath::Vector3& initPos) ;
     bool IsInGroundContact() const ;
     unsigned int GetNumContactPoints() const ;
-    void SetCollisionMass(float) ;
-    void SetCollisionCOG(const UMath::Vector3&) ;
-    void SetPlayerReactions(const Attrib::Gen::collisionreactions&) ;
+    void SetCollisionMass(float mass) ;
+    void SetCollisionCOG(const UMath::Vector3& cog) ;
+    void SetPlayerReactions(const Attrib::Gen::collisionreactions& reactions) ;
     const Attrib::Gen::collisionreactions& GetPlayerReactions() const ;
-    void EnableObjectCollisions(bool) ;
+    void EnableObjectCollisions(bool enable) ;
 protected:
-    void ModifyCollision(const RigidBody&,const Dynamics::Collision::Plane&,Dynamics::Collision::Moment&) ;
-    void ModifyCollision(const SimSurface&,const Dynamics::Collision::Plane&,Dynamics::Collision::Moment&) ;
+    void ModifyCollision(const RigidBody& other,const Dynamics::Collision::Plane& plane,Dynamics::Collision::Moment& myMoment) ;
+    void ModifyCollision(const SimSurface& other,const Dynamics::Collision::Plane& plane,Dynamics::Collision::Moment& myMoment) ;
     bool ShouldSleep() const ;
     bool CanCollideWithWorld() const ;
-    bool CanCollideWith(const RigidBody&) const ;
+    bool CanCollideWith(const RigidBody& other) const ;
     bool CanCollideWithGround() const ;
-    void OnBeginFrame(float) ;
-    void SetInvulnerability(eInvulnerablitiy,float) ;
+    void OnBeginFrame(float dT) ;
+    void SetInvulnerability(eInvulnerablitiy state,float timeValue) ;
     eInvulnerablitiy GetInvulnerability() const ;
-    bool DoPenetration(const RigidBody&) ;
-    void OnTaskSimulate(float) ;
-    void OnBehaviorChange(const UCrc32&) ;
+    bool DoPenetration(const RigidBody& other) ;
+    void OnTaskSimulate(float dT) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
     IVehicle* GetVehicle() const;
 private:
-    const CollisionReactionRecord& ChooseReaction(const Dynamics::Collision::Plane&) const;
+    const CollisionReactionRecord& ChooseReaction(const Dynamics::Collision::Plane& plane) const;
     IVehicle* mVehicle;
     ISuspension* mSuspension;
     BehaviorSpecsPtr<Attrib::Gen::rigidbodyspecs> mSpecs;
@@ -50,30 +50,25 @@ private:
     Attrib::Gen::collisionreactions mPlayerReactions;
 };
 
-
 inline void RBVehicle::SetCollisionMass(float mass)
 {
     mCollisionMass=mass;
 }
-
 
 inline void RBVehicle::SetCollisionCOG(const UMath::Vector3& cog)
 {
     mCollisionCOG=cog;
 }
 
-
 inline const Attrib::Gen::collisionreactions& RBVehicle::GetPlayerReactions() const
 {
     return mPlayerReactions;
 }
 
-
 inline void RBVehicle::EnableObjectCollisions(bool enable)
 {
     mObjectCollisionsEnabled=enable;
 }
-
 
 inline void RBVehicle::SetInvulnerability(eInvulnerablitiy state,float time)
 {
@@ -81,12 +76,10 @@ inline void RBVehicle::SetInvulnerability(eInvulnerablitiy state,float time)
     mInvulnerableTimer=time;
 }
 
-
 inline eInvulnerablitiy RBVehicle::GetInvulnerability() const
 {
     return mInvulnerableState;
 }
-
 
 inline bool RBVehicle::DoPenetration(const RigidBody& other )
 {
@@ -94,18 +87,15 @@ inline bool RBVehicle::DoPenetration(const RigidBody& other )
     return true;
 }
 
-
 inline void RBVehicle::SetPlayerReactions(const Attrib::Gen::collisionreactions& reactions)
 {
     mPlayerReactions=reactions;
 }
 
-
 inline IVehicle* RBVehicle::GetVehicle() const
 {
     return mVehicle;
 }
-
 
 inline void RBVehicle::PlaceObject(const UMath::Matrix4& orientMat,const UMath::Vector3& initPos)
 {

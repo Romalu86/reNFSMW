@@ -3,8 +3,8 @@
 #include "GRaceStatus.h"
 #include "../Main/Event.h"
 
-// Original declaration also owned by Generated/Events/EReportInfraction.cpp.
-// Its constructor is already restored; this declaration adds no source credit.
+
+
 class EReportInfraction : public Event
 {
 public:
@@ -16,7 +16,7 @@ private:
     GInfractionManager::InfractionType fInfraction;
 };
 
-// PC005FDDA0; pursuit-race evaluation occurs even when already roaming.
+
 void GInfractionManager::ReportInfraction(InfractionType infraction)
 {
     if (!GRaceStatus::Exists()) return;

@@ -3,23 +3,21 @@
 #include "ICEPoint.hpp"
 #include "ICEData.hpp"
 #include "ICEAnchor.hpp"
-// Original type FDR4 009357C8. Named members below correspond to PC80..12F.
-// CameraMover now has its named native128-byte data layout; one original PC
-// virtual slot remains unresolved. Complete target virtual ABI stays open.
+
 class ICEMover : public CameraMover
 {
 public:
-    ICEMover(int,ICEAnchor*); virtual ~ICEMover(); void Update(float) ;
-    void EyeCubicInit(ICE::Cubic3D*,ICE::Matrix4*,ICE::Vector3*);
-    void LookCubicInit(ICE::Cubic3D*,ICE::Matrix4*,ICE::Vector3*);
-    void DutchCubicInit(ICE::Cubic1D*); void FovCubicInit(ICE::Cubic1D*);
-    void GetEye(ICE::Vector3*,float); void GetLook(ICE::Vector3*,float);
-    float GetDutch(float); unsigned short GetFOV(float);
-    float GetNearClip(float); float GetNoiseAmplitude(float); float GetNoiseFrequency(float);
-    float GetFocalDistance(float); float GetAperture(float); float GetLetterbox(float); float GetSimSpeed(float);
+    ICEMover(int nView,ICEAnchor* pCar); virtual ~ICEMover(); void Update(float dT) ;
+    void EyeCubicInit(ICE::Cubic3D* pEye,ICE::Matrix4* pMatrix,ICE::Vector3* pVelocity);
+    void LookCubicInit(ICE::Cubic3D* pLook,ICE::Matrix4* pMatrix,ICE::Vector3* pVelocity);
+    void DutchCubicInit(ICE::Cubic1D* pDutch); void FovCubicInit(ICE::Cubic1D* pFov);
+    void GetEye(ICE::Vector3* vEye,float f_param); void GetLook(ICE::Vector3* vLook,float f_param);
+    float GetDutch(float f_param); unsigned short GetFOV(float f_param);
+    float GetNearClip(float f_param); float GetNoiseAmplitude(float f_param); float GetNoiseFrequency(float f_param);
+    float GetFocalDistance(float f_param); float GetAperture(float f_param); float GetLetterbox(float f_param); float GetSimSpeed(float f_param);
     bool IsViolatingTopology(); bool IsSmooth(); ICEAnchor* GetICEAnchor();
 private:
-    void SetDesired(bool,bool);
+    void SetDesired(bool b_snap,bool b_refresh);
     ICEAnchor* pCar;
     ICE::Cubic3D *pEye,*pLook;
     ICE::Cubic1D *pDutch,*pFov,*pNearClip,*pNoiseAmplitude,*pNoiseFrequency;

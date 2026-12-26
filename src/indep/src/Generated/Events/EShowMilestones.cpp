@@ -18,27 +18,22 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// PC 0x00625110; PS2 procedure 0x0122BF64.
 #pragma optimize("w", on)
 EShowMilestones::~EShowMilestones()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x00625120; PS2 procedure 0x0122BFDC.
 const char* EShowMilestones::GetEventName() const
 {
     return "EShowMilestones";
 }
 
-
-// PC 0x006420F0; PS2 procedure 0x0122C054.
 void EShowMilestones_MakeEvent_Callback(const void* staticData)
 {
     const EShowMilestones::StaticData* data = static_cast<const EShowMilestones::StaticData*>(staticData);
     new (static_cast<int>(sizeof(EShowMilestones))) EShowMilestones(data->fEnterSafehouseOnExit);
 }
-
 
 EShowMilestones::EShowMilestones(int pEnterSafehouseOnExit)
 : Event(16),fEnterSafehouseOnExit(pEnterSafehouseOnExit)

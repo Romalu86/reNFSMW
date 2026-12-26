@@ -6,13 +6,13 @@ CPropAnimEntity::~CPropAnimEntity()
     Purge();
 }
 
-bool CPropAnimEntity::Init(void* data,SpaceNode* parent)
+bool CPropAnimEntity::Init(void* init_data,SpaceNode* parent_space_node)
 {
     Purge();
-    PropAnimEntityInfo* info=static_cast<PropAnimEntityInfo*>(data);
+    PropAnimEntityInfo* info=static_cast<PropAnimEntityInfo*>(init_data);
     mTypeID=info->mTypeID; mThisInstanceNameHash=info->mThisInstanceNameHash;
     mSpaceNode=CreateSpaceNode(0);
-    mSpaceNode->SetParent(parent);
+    mSpaceNode->SetParent(parent_space_node);
     mSpaceNode->SetNameHash(mThisInstanceNameHash);
     mSpaceNode->SetLocalMatrix(&info->mLocalMatrix);
     mWorldModel=new WorldModel(mSpaceNode,info->mLODNameHash,true);
@@ -25,12 +25,12 @@ void CPropAnimEntity::Purge()
     if (mSpaceNode) DeleteSpaceNode(mSpaceNode);
 }
 
-void CPropAnimEntity::SetTime(float)
+void CPropAnimEntity::SetTime(float timeValue)
 {
 
 }
 
-void CPropAnimEntity::UpdateTimeStep(float)
+void CPropAnimEntity::UpdateTimeStep(float time_step)
 {
 
 }

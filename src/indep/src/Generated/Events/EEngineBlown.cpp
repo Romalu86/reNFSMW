@@ -1,3 +1,4 @@
+#include "../../Identifiers/Events.hpp"
 #include "../../interfaces/simables/ISimable.h"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../Gameplay/GRaceStatus.h"
@@ -59,8 +60,6 @@ void EEngineBlown_MakeEvent_Callback(const void* staticData)
         ::new (memory) EEngineBlown(data->fhSimable);
 }
 
-
-
 EEngineBlown::~EEngineBlown()
 {
     if (fhSimable)
@@ -68,7 +67,7 @@ EEngineBlown::~EEngineBlown()
         {
             GRacerInfo* racer=GRaceStatus::Get().GetRacerInfo(simable);
             if (racer) racer->BlowEngine();
-            MNotifyEngineBlown(simable->GetInstanceHandle()).Post(UCrc32(0x20D60DBFu));
+            MNotifyEngineBlown(simable->GetInstanceHandle()).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
             if (IPlayer* player=simable->GetPlayer())
                 if (player->InGameBreaker()) player->ToggleGameBreaker();
             if (IInputPlayer* input=simable->PcQueryInterface<IInputPlayer>()) input->BlockInput(true);

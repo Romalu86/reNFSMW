@@ -14,13 +14,12 @@ unsigned int GetSceneHash(unsigned int slot)
     TheAnimDirectory->GetSceneLoadInfo(slot,anim_scene_load_info);
     return anim_scene_load_info.mAnimSceneHash;
 }
-void GetNameOfSceneHash(unsigned int hash,char* buffer)
+void GetNameOfSceneHash(unsigned int hash,char* name)
 {
-    buffer[0]=0;
-    if (TheAnimDirectory) TheAnimDirectory->GetNameOfSceneHash(hash,buffer);
+    name[0]=0;
+    if (TheAnimDirectory) TheAnimDirectory->GetNameOfSceneHash(hash,name);
 }
 }
-
 
 namespace ICE {
 ICEScene* FindAnimScene()

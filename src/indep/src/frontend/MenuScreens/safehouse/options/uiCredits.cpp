@@ -1,3 +1,6 @@
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/FrontEnd.hpp"
+#include "../../../../Identifiers/MenuObjects.hpp"
 #include "uiCredits.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
@@ -8,27 +11,24 @@
 #include "../../../../misc/BuildRegion.hpp"
 enum eLanguages;
 eLanguages GetCurrentLanguage();
-char* GetLanguageName(eLanguages);
+char* GetLanguageName(eLanguages language);
 void PcAdvanceEndGameScreens();
 
 uiCredits::uiCredits(ScreenConstructorData* sd)
     : MenuScreen(sd), initComplete_(false), prototypeStr_(0), pendingDelete_(0)
 {
-    if ((FEDatabase->GetGameMode() & 0x40000u) == 0)
+    if ((FEDatabase->GetGameMode() & FE_GAME_MODE_END_GAME) == 0)
     {
-        FEngSetInvisible(GetPackageName(),0xEB4CF244u);
-        cFEng::Get()->SendPackageNotification(0x8CB81F09u,GetPackageName(),0);
+        FEngSetInvisible(GetPackageName(),FE_KEY_CREDITS_PRIMARY);
+        cFEng::Get()->SendPackageNotification(FE_MSG_EMPTY_KEYBOARD_TEXT,GetPackageName(),0);
     }
     else
     {
-        FEngSetInvisible(GetPackageName(),0x0BF41045u);
-        cFEng::Get()->SendPackageNotification(0x3111B806u,GetPackageName(),0);
+        FEngSetInvisible(GetPackageName(),FE_KEY_CREDITS_SECONDARY);
+        cFEng::Get()->SendPackageNotification(FE_KEY_CREDITS_FINISHED,GetPackageName(),0);
     }
 }
 
-// Existing PC end-game sequence boundary00532DD0. The variable's original
-// spelling remains unproved; its binding is0091CA54.
-// Native91CA54 is a single zero-filled32-bit end-game sequence index.
 unsigned int pcEndGameScreenIndex;
 void PcAdvanceEndGameScreens()
 {
@@ -43,21 +43,20 @@ void PcAdvanceEndGameScreens()
     }
 }
 
-void uiCredits::NotificationMessage(unsigned int message, FEObject*, unsigned int param1, unsigned int)
+void uiCredits::NotificationMessage(unsigned int message, FEObject* pobj, unsigned int param1, unsigned int param2)
 {
     switch (message)
     {
-    case 0x406415E3u:
-        if (!(FEDatabase->GetGameMode() & 0x40000u)) break;
-        // The accept and back messages enqueue the same package broadcast.
-        
-    case 0x911AB364u:
+    case FE_MSG_PAD_ACCEPT:
+        if (!(FEDatabase->GetGameMode() & FE_GAME_MODE_END_GAME)) break;
+
+    case FE_KEY_PAD_BACK:
         for (FEPackage* package = cFEng::Get()->GetEngine()->GetPackageList()->GetFirstPackage();
              package; package = package->GetNext())
-            cFEng::Get()->GetEngine()->QueueMessage(0x587C018Bu, 0, package,
+            cFEng::Get()->GetEngine()->QueueMessage(FE_KEY_LEAVE_SCREEN, 0, package,
                 reinterpret_cast<FEObject*>(-4), 0);
         break;
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
     {
         const char* language = GetLanguageName(GetCurrentLanguage());
         const char* prefix = "";
@@ -75,8 +74,8 @@ void uiCredits::NotificationMessage(unsigned int message, FEObject*, unsigned in
         initComplete_ = true;
         break;
     }
-    case 0x29161540u: pendingDelete_ = reinterpret_cast<FEObject*>(param1); break;
-    case 0xE6E946B8u:
+    case FE_KEY_CREDITS_DELETE: pendingDelete_ = reinterpret_cast<FEObject*>(param1); break;
+    case FE_KEY_CREDITS_CLOSING:
         if (initComplete_)
         {
             short* line = uf_.Next();
@@ -87,19 +86,19 @@ void uiCredits::NotificationMessage(unsigned int message, FEObject*, unsigned in
                 string->Cached = 0;
                 *string->GetObjData() = *prototypeStr_->GetObjData();
                 string->SetString(line);
-                string->SetScript(FEHashUpper((FEDatabase->GetGameMode() & 0x40000u)
+                string->SetScript(FEHashUpper((FEDatabase->GetGameMode() & FE_GAME_MODE_END_GAME)
                     ? "RollCredit_ENDGAME" : "RollCredit"), false);
                 GetPackage()->AddObject(string);
             }
         }
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         uf_.Unload();
         initComplete_ = false;
-        if (FEDatabase->GetGameMode() & 0x40000u) PcAdvanceEndGameScreens();
+        if (FEDatabase->GetGameMode() & FE_GAME_MODE_END_GAME) PcAdvanceEndGameScreens();
         else cFEng::Get()->QueuePackageSwitch("MainMenu_Sub.fng", 0, 0, false);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (pendingDelete_)
         {
             GetPackage()->RemoveObject(pendingDelete_);

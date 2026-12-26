@@ -4,7 +4,7 @@ class FEString;
 class SixDaysLater : public MenuScreen
 {
 public:
-    SixDaysLater(ScreenConstructorData*);~SixDaysLater() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    SixDaysLater(ScreenConstructorData* sd);~SixDaysLater() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private: FEString* mpDataMainString;int mStringMode;
 };

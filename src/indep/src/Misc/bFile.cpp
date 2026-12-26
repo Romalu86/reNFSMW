@@ -1,3 +1,6 @@
+#include "../Identifiers/AsciiCodes.hpp"
+#include "../Identifiers/CommonValues.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
 #include "bFile.hpp"
 #include "../../bware/inc/bList.hpp"
 #include "../../bware/inc/bSlotPool.hpp"
@@ -11,7 +14,6 @@
 #include <new>
 #include <cstdlib>
 
-// Real original dependencies. These declarations do not supply implementations.
 void SYNCTASK_run();
 void THREAD_yield(int ticks);
 struct THREAD;
@@ -29,7 +31,7 @@ struct MemoryFileEntry
 class MemoryFile : public bTNode<MemoryFile>
 {
 public:
-    unsigned char padding_08[4];
+    unsigned int Magic;
     int NumFileEntries;
     MemoryFileEntry FileEntries[1];
 };
@@ -49,13 +51,13 @@ public:
     void (*Callback)(int);
     int CallbackParam;
     int FileHandleToClose;
-    bFileCallbackEntry(bFile*, void*, int, int, void (*)(int), int);
-    static void* operator new(std::size_t);
+    bFileCallbackEntry(bFile* file, void* buf, int position, int num_bytes, void (*callback)(int), int callback_param);
+    static void* operator new(std::size_t size);
     static void operator delete(void* memory);
 };
 
 #pragma bss_seg(".bss$335")
-SlotPool* bFileSlotPool; // PC 00925914
+SlotPool* bFileSlotPool;
 #pragma bss_seg()
 #pragma bss_seg(push, ".bss$W16")
 bTList<MemoryFile> MemoryFileList;
@@ -81,38 +83,29 @@ bTList<bFileCallbackEntry> bFile::PendingCallbackList;
 #pragma bss_seg(push, ".bss$W19")
 bTList<bFileCallbackEntry> bFile::CompletedCallbackList;
 #pragma bss_seg(pop)
-// Original RealSystem::Mutex bFileMutex, native009257BC. Its28-byte
-// SDK storage includes the live prefix and Windows critical-section payload.
+
 RealSystem::Mutex bFileMutex;
 
-// PC 0064CF90..0064CF97. PS2 bFileGetDebugTime__Fv.
 float bFileGetDebugTime() { return 0.0f; }
 
-// PC 0064CFA0..0064CFB3. PS2 bFileGetDeltaDebugTime__Fv.
 float bFileGetDeltaDebugTime()
 {
-    static float last_debug_time=0.0f; // PC 00925F38; original local 0x013143D4.
+    static float last_debug_time=0.0f;
     float previous=last_debug_time;
     last_debug_time=0.0f;
     return -previous;
 }
 
-// PC 0064CEF0..0064CEF5. PS2 bSyncTaskRun__Fv.
 void bSyncTaskRun()
 {
     SYNCTASK_run();
 }
 
-// PC 0064CF00..0064CF05. PS2 bThreadYield__Fi.
-
-
-// PC 0064CF10..0064CF1B. PS2 bIsMainThread__Fv.
 bool bIsMainThread()
 {
     return THREAD_iscurrent(0);
 }
 
-// PC 0064CF20..0064CF81. PS2 bFileGetFilenameHash__FPCc.
 unsigned int bFileGetFilenameHash(const char* filename)
 {
     char normalized[160];
@@ -122,7 +115,7 @@ unsigned int bFileGetFilenameHash(const char* filename)
     {
         char c = filename[i];
         if (c >= 'a' && c <= 'z')
-            c &= 0x5F;
+            c &= ASCII_UPPERCASE_MASK;
         if (c == '/')
             c = '\\';
         normalized[i++] = c;
@@ -131,7 +124,6 @@ unsigned int bFileGetFilenameHash(const char* filename)
     return bStringHash(normalized);
 }
 
-// PC 0064CFF0..0064D00C. PS2 GetRealFileOpenFlags__F13bFileOpenMode.
 int GetRealFileOpenFlags(bFileOpenMode open_mode)
 {
     if (open_mode == BOPEN_MODE_READONLY) return open_mode;
@@ -140,7 +132,6 @@ int GetRealFileOpenFlags(bFileOpenMode open_mode)
     return 1;
 }
 
-// PC 0065AA00..0065AA3B. PS2 AddMemoryFile__FPv.
 void AddMemoryFile(void* pmemory_file)
 {
     MemoryFile* file = static_cast<MemoryFile*>(pmemory_file);
@@ -153,20 +144,18 @@ void AddMemoryFile(void* pmemory_file)
         file->FileEntries[i].Data = static_cast<unsigned char*>(pmemory_file) + file->FileEntries[i].Offset;
 }
 
-// PC 0065AA40..0065AA4F. PS2 RemoveMemoryFile__FPv.
-void RemoveMemoryFile(void* memory)
+void RemoveMemoryFile(void* pmemory_file)
 {
-    MemoryFile* file = static_cast<MemoryFile*>(memory);
+    MemoryFile* file = static_cast<MemoryFile*>(pmemory_file);
     file->Remove();
 }
 
-// PC 0065AA50..0065AA9B. PS2 FindMemoryFileEntry__FPCc.
 MemoryFileEntry* FindMemoryFileEntry(const char* filename)
 {
     unsigned int hash = bFileGetFilenameHash(filename);
-    for (bNode* node = MemoryFileList.HeadNode.Next; node != &MemoryFileList.HeadNode; node = node->Next)
+    for (bNode* listNode = MemoryFileList.HeadNode.Next; listNode != &MemoryFileList.HeadNode; listNode = listNode->Next)
     {
-        MemoryFile* file = static_cast<MemoryFile*>(node);
+        MemoryFile* file = static_cast<MemoryFile*>(listNode);
         const int count = file->NumFileEntries;
         for (int i = 0; i < count; ++i)
         {
@@ -177,20 +166,18 @@ MemoryFileEntry* FindMemoryFileEntry(const char* filename)
     return 0;
 }
 
-// PC 0064D060..0064D06C. PS2 AsyncCloseFileCallback__FiiPv.
-void AsyncCloseFileCallback(int operation, int, void*)
+void AsyncCloseFileCallback(int operation, int status, void* userdata)
 {
     FILESYS_completeop(operation);
 }
 
-inline void* bFileCallbackEntry::operator new(std::size_t) { return bOMalloc(bFileSlotPool); }
+inline void* bFileCallbackEntry::operator new(std::size_t size) { return bOMalloc(bFileSlotPool); }
 
-// PC 0065AB60..0065ABB9. PS2 FindHandle__20CachedRealFileHandlePCc.
 CachedRealFileHandle* CachedRealFileHandle::FindHandle(const char* filename)
 {
-    for (bNode* node = HandleList.HeadNode.Next; node != &HandleList.HeadNode; node = node->Next)
+    for (bNode* listNode = HandleList.HeadNode.Next; listNode != &HandleList.HeadNode; listNode = listNode->Next)
     {
-        CachedRealFileHandle* entry = static_cast<CachedRealFileHandle*>(node);
+        CachedRealFileHandle* entry = static_cast<CachedRealFileHandle*>(listNode);
         if (bStrCmp(entry->Filename, filename) == 0)
         {
             entry->Remove();
@@ -205,7 +192,6 @@ CachedRealFileHandle* CachedRealFileHandle::FindHandle(const char* filename)
     return 0;
 }
 
-// PC 0065ABF0..0065AC27. PS2 FlushUnusedHandle__20CachedRealFileHandlePCc.
 void CachedRealFileHandle::FlushUnusedHandle(const char* filename)
 {
     CachedRealFileHandle* entry = FindHandle(filename);
@@ -216,21 +202,17 @@ void CachedRealFileHandle::FlushUnusedHandle(const char* filename)
     }
 }
 
-// PC 0065D860..0065D8A5. PS2 FlushUnusedHandles__20CachedRealFileHandleb.
-void CachedRealFileHandle::FlushUnusedHandles(bool)
+void CachedRealFileHandle::FlushUnusedHandles(bool print_warning)
 {
     while (RemoveUnusedHandle()) {}
 }
 #pragma optimize("", on)
 
-
-// PC 0065D8B0..0065D8B9. PS2 bFileFlushCachedFiles__Fv.
 void bFileFlushCachedFiles()
 {
     CachedRealFileHandle::FlushUnusedHandles(false);
 }
 
-// PC 0065AC30..0065AC67. PS2 bFileFlushCacheFile__FPCc.
 void bFileFlushCacheFile(const char* filename)
 {
     CachedRealFileHandle* entry = CachedRealFileHandle::FindHandle(filename);
@@ -241,21 +223,16 @@ void bFileFlushCacheFile(const char* filename)
     }
 }
 
-void* bFile::operator new(std::size_t)
+void* bFile::operator new(std::size_t size)
 {
     return bOMalloc(bFileSlotPool);
 }
 
-// PC 0064D550..0064D565. PS2 __dl__5bFilePv.
-
-
-// PC 0064D040..0064D055. PS2 __dl__18bFileCallbackEntryPv.
 void bFileCallbackEntry::operator delete(void* ptr)
 {
     bFree(bFileSlotPool, ptr);
 }
 
-// PC 0064D780..0064D7B5. PS2 Seek__5bFileii.
 void bFile::Seek(int pos, int mode)
 {
     switch (mode)
@@ -266,7 +243,6 @@ void bFile::Seek(int pos, int mode)
     }
 }
 
-// PC 0064D7C0..0064D7F0. PS2 FlushWriteBuffer__5bFile.
 void bFile::FlushWriteBuffer()
 {
     if (WriteBufferNumBytes)
@@ -277,7 +253,6 @@ void bFile::FlushWriteBuffer()
     }
 }
 
-// PC 0064D7F0..0064D8BB. PS2 Write__5bFilePCvi.
 void bFile::Write(const void* buf, int num_bytes)
 {
     if (WriteBufferPos + WriteBufferNumBytes != Position && WriteBufferNumBytes)
@@ -306,7 +281,6 @@ void bFile::Write(const void* buf, int num_bytes)
         FileSize = Position;
 }
 
-// PC 0065AD80..0065AE1C. PS2 _$_5bFile.
 bFile::~bFile()
 {
     if (WriteBuffer)
@@ -333,13 +307,6 @@ bFile::~bFile()
     bFreeSharedString(Filename);
 }
 
-// PC 0065AED0..0065AF01. PS2 bClose__FP5bFile.
-
-
-// PC 0064D8F0..0064D902. PS2 bFileSize__FP5bFile.
-
-
-// PC 0064D910..0064D926. PS2 bFilePosition__FP5bFile.
 int bFilePosition(bFile* f)
 {
     if (f && f->FileSize >= 0)
@@ -347,23 +314,17 @@ int bFilePosition(bFile* f)
     return 0;
 }
 
-// PC 0064D930..0064D950. PS2 bGetFilename__FP5bFilePci.
 void bGetFilename(bFile* f, char* filename, int max_size)
 {
     if (f)
         bStrNCpy(filename, f->Filename, max_size - 1);
 }
 
-// PC 0064D950..0064D987. PS2 bSeek__FP5bFileii.
-
-
-// PC 0064D990..0064D9A4. PS2 bWrite__FP5bFilePCvi.
 void bWrite(bFile* f, const void* buf, int numbytes)
 {
     f->Write(buf, numbytes);
 }
 
-// PC 0064D8C0..0064D8EC. PS2 bInitFileSystem__Fv.
 void bInitFileSystem()
 {
     if (!bFileSlotPool)
@@ -373,18 +334,14 @@ void bInitFileSystem()
     }
 }
 
-// PC00661210..0066127A; original bCloseFileSystem__Fv.
-
-
-// PC 0065F680..0065F73B. PS2 bOpen__FPCcii.
-bFile* bOpen(const char* filename, int mode, int)
+bFile* bOpen(const char* filename, int open_mode, int warn_if_cant_open)
 {
     if (!bFileSlotPool)
     {
         bFileMutex.Create();
         bFileSlotPool = bNewSlotPool(64, 68, "bFile System", 0);
     }
-    bFile* file = new bFile(filename, static_cast<bFileOpenMode>(mode));
+    bFile* file = new bFile(filename, static_cast<bFileOpenMode>(open_mode));
     if (file->FileSize < 0)
     {
         delete file;
@@ -393,8 +350,6 @@ bFile* bOpen(const char* filename, int mode, int)
     return file;
 }
 
-
-// PC 0065F740..0065F79C. PS2 bFileSize__FPCc.
 int bFileSize(const char* filename)
 {
     bFile* file = bOpen(filename, 1, 1);
@@ -407,7 +362,6 @@ int bFileSize(const char* filename)
     return -1;
 }
 
-// PC 0065F7A0..0065F7F6. PS2 bFileExists__FPCc.
 int bFileExists(const char* filename)
 {
     bGetTicker();
@@ -421,10 +375,6 @@ int bFileExists(const char* filename)
     return 0;
 }
 
-// PC 0065F800..0065F829. PS2 bReadAsync__FP5bFilePviPFi_vi.
-
-
-// PC 0065F830..0065F860. PS2 bRead__FP5bFilePvi.
 void bRead(bFile* f, void* buf, int numbytes)
 {
     if (f && f->FileSize >= 0)
@@ -432,7 +382,6 @@ void bRead(bFile* f, void* buf, int numbytes)
     bWaitUntilAsyncDone(f);
 }
 
-// PC 0065F940..0065F991. PS2 bWriteToFile__FPCcPvi.
 void bWriteToFile(const char* filename, void* buf, int num_bytes)
 {
     bFile* file = bOpen(filename, 6, 1);
@@ -446,7 +395,6 @@ void bWriteToFile(const char* filename, void* buf, int num_bytes)
     }
 }
 
-// PC 0065F9A0..0065F9F1. PS2 bAppendToFile__FPCcPvi.
 void bAppendToFile(const char* filename, void* buf, int num_bytes)
 {
     bFile* file = bOpen(filename, 2, 1);
@@ -460,7 +408,6 @@ void bAppendToFile(const char* filename, void* buf, int num_bytes)
     }
 }
 
-// PC 0065E930..0065EA16. PS2 HandleCompletedCallbacks__5bFile.
 void bFile::HandleCompletedCallbacks()
 {
     bFileMutex.Lock();
@@ -470,7 +417,7 @@ void bFile::HandleCompletedCallbacks()
         bFile* file = entry->File;
         --file->NumPendingCallbacks;
         --TotalNumPendingCallbacks;
-        // This cache block is inline in this PC body; there is no 65E720 call.
+
         if (file->FileHandle && !file->pCachedRealFileHandle && file->OpenMode == BOPEN_MODE_READONLY)
         {
             CachedRealFileHandle* handle = CachedRealFileHandle::AddHandle(file->Filename, file->FileHandle, file->FileSize);
@@ -493,10 +440,6 @@ void bFile::HandleCompletedCallbacks()
     bFileMutex.Unlock();
 }
 
-// PC 0065EA20..0065EA34. PS2 bServiceFileSystem__Fv.
-
-
-// PC 0065EA40..0065EA76. PS2 bIsAsyncDone__FP5bFile.
 int bIsAsyncDone(bFile* f)
 {
     if (bFile::TotalNumPendingCallbacks)
@@ -507,7 +450,6 @@ int bIsAsyncDone(bFile* f)
     return f ? f->NumPendingCallbacks == 0 : bFile::TotalNumPendingCallbacks == 0;
 }
 
-// PC 0065F640..0065F680. PS2 bWaitUntilAsyncDone__FP5bFile.
 void bWaitUntilAsyncDone(bFile* f)
 {
     while (!bIsAsyncDone(f))
@@ -527,7 +469,6 @@ void bCloseFileSystem()
     }
 }
 
-// PC 0065F860..0065F93F. PS2 bGetFile__FPCcPii.
 void* bGetFile(const char* filename, int* size, int allocation_params)
 {
     bFile* file = bOpen(filename, 1, 1);
@@ -535,9 +476,9 @@ void* bGetFile(const char* filename, int* size, int allocation_params)
         return 0;
     if (size)
         *size = bFileSize(file);
-    int alignment = (allocation_params >> 6) & 0x1FFC;
+    int alignment = (allocation_params >> 6) & B_MEMORY_ALIGNMENT_MASK;
     if (alignment == 0 || alignment == 16)
-        allocation_params |= 0x2000;
+        allocation_params |= B_MEMORY_ALIGN_128;
     void* memory = bMalloc(bFileSize(file), allocation_params);
     bReadAsync(file, memory, bFileSize(file), 0, 0);
     while (!bIsAsyncDone(file))
@@ -546,19 +487,18 @@ void* bGetFile(const char* filename, int* size, int allocation_params)
     return memory;
 }
 
-// PC 0065AF10..0065AF68. PS2 bFPrintf__FP5bFilePCce.
-int bFPrintf(bFile* file, const char* format, ...)
+int bFPrintf(bFile* file, const char* fmt, ...)
 {
     va_list arguments;
-    va_start(arguments, format);
+    va_start(arguments, fmt);
     if (!file)
     {
-        int result = bVPrintf(format, arguments);
+        int result = bVPrintf(fmt, arguments);
         va_end(arguments);
         return result;
     }
     char* buffer = static_cast<char*>(std::malloc(8192));
-    int bytes = bVSPrintf(buffer, format, arguments);
+    int bytes = bVSPrintf(buffer, fmt, arguments);
     va_end(arguments);
     file->Write(buffer, bytes);
     std::free(buffer);
@@ -587,9 +527,9 @@ public:
     unsigned char UnusedAlignment[4];
     unsigned long long size;
     unsigned long long seekPos;
-    OpenDisculatorFile(bFileDirectoryEntry&, const char*);
+    OpenDisculatorFile(bFileDirectoryEntry& entry, const char* fileName);
     ~OpenDisculatorFile();
-    static void* operator new(std::size_t);
+    static void* operator new(std::size_t size);
     static void operator delete(void* memory);
 };
 class DisculatorDriver : public RealFile::DeviceDriver
@@ -608,37 +548,35 @@ public:
     static void operator delete(void* pointer) { std::free(pointer); }
     bool Init() ;
     void Restore() ;
-    int Open(const char* filename, int flags, int* subhandle) ;
+    int Open(const char* filename, int oflags, int* pParentFileHandle) ;
     void Close(int handle) ;
-    int Read(int handle, void* buffer, unsigned int bytes, RealFile::DeviceDriver* driver, int subhandle) ;
-    int Write(int, const void*, unsigned int, RealFile::DeviceDriver*, int) ;
-    unsigned long long Seek(int handle, unsigned long long position, int mode, RealFile::DeviceDriver* driver, int subhandle) ;
+    int Read(int handle, void* buffer, unsigned int bufsize, RealFile::DeviceDriver* ddParent, int ddFileHandle) ;
+    int Write(int h, const void* buf, unsigned int bufsize, RealFile::DeviceDriver* ddParent, int ddFileHandle) ;
+    unsigned long long Seek(int handle, unsigned long long offset, int whence, RealFile::DeviceDriver* ddParent, int ddFileHandle) ;
     unsigned long long Getsize(int handle) ;
     unsigned long long QueryLocation(int handle) ;
-    bool Remove(const char*) ;
+    bool Remove(const char* name) ;
     unsigned long long Getspace() ;
     static DisculatorDriver* Get();
-    static DisculatorDriver* Create(const char* directoryFilename, const char* giantDataFilename);
-    const char* GetDirectoryFileOffset(int* offset, const char* filename);
-    bool LoadGiantFiles(const char* directoryFilename, const char* giantDataFilename);
+    static DisculatorDriver* Create(const char* dir_filename, const char* data_filename);
+    const char* GetDirectoryFileOffset(int* poffset, const char* filename);
+    bool LoadGiantFiles(const char* giant_dir_filename, const char* giant_data_filename_base);
     bFileDirectoryEntry* FindDirectoryEntry(const char* filename);
-    char* GetGiantDataFileName(int fileNumber);
+    char* GetGiantDataFileName(int file_number);
 };
 #pragma bss_seg(".bss$337")
-SlotPool* OpenDisculatorFileSlotPool; // PC 0092591C; original string 008A8A64
+SlotPool* OpenDisculatorFileSlotPool;
 #pragma bss_seg()
 #pragma bss_seg(".bss$338")
 DisculatorDriver* DisculatorDriver::sDisculatorDriver;
 #pragma bss_seg()
 
-// PC 0064D160..0064D16A. PS2 _$_18OpenDisculatorFile.
 OpenDisculatorFile::~OpenDisculatorFile()
 {
     bFreeSharedString(filename);
 }
 
-// PC 0064D180..0064D195. PS2 __dl__18OpenDisculatorFilePv.
-inline void* OpenDisculatorFile::operator new(std::size_t)
+inline void* OpenDisculatorFile::operator new(std::size_t size)
 {
     return bOMalloc(OpenDisculatorFileSlotPool);
 }
@@ -648,17 +586,14 @@ void OpenDisculatorFile::operator delete(void* ptr)
     bFree(OpenDisculatorFileSlotPool, ptr);
 }
 
-// PC 0064D1A0..0064D1B7. PS2 __16DisculatorDriver.
 DisculatorDriver::DisculatorDriver() : RealFile::DeviceDriver("discu:")
 {
 }
 
-// PC 0065AC90..0065AC97. PS2 _$_16DisculatorDriver.
 DisculatorDriver::~DisculatorDriver()
 {
 }
 
-// PC 0064D200..0064D233. PS2 Init__16DisculatorDriver.
 bool DisculatorDriver::Init()
 {
     OpenDisculatorFileSlotPool = bNewSlotPool(40, 68, "OpenDisculatorFileSlotPool", 0);
@@ -667,37 +602,31 @@ bool DisculatorDriver::Init()
     return true;
 }
 
-// PC 0064D240..0064D241. PS2 Restore__16DisculatorDriver.
 void DisculatorDriver::Restore()
 {
 }
 
-// PC 0064D1C0..0064D1C5. PS2 Remove__16DisculatorDriverPCc.
-bool DisculatorDriver::Remove(const char*)
+bool DisculatorDriver::Remove(const char* name)
 {
     return false;
 }
 
-// PC 0064D1D0..0064D1D5. PS2 Getspace__16DisculatorDriver.
 unsigned long long DisculatorDriver::Getspace()
 {
     return 0;
 }
 
-// PC 0064D1E0..0064D1EE. PS2 GetGiantDataFileName__16DisculatorDriveri.
 char* DisculatorDriver::GetGiantDataFileName(int file_number)
 {
     return GiantDataFileName[file_number];
 }
 
-// PC 0064D1F0..0064D1F6. PS2 Get__16DisculatorDriver.
 DisculatorDriver* DisculatorDriver::Get()
 {
     return sDisculatorDriver;
 }
 
-// PC 0065ACA0..0065AD4F. PS2 Open__16DisculatorDriverPCciPi.
-int DisculatorDriver::Open(const char* filename, int, int* subhandle)
+int DisculatorDriver::Open(const char* filename, int oflags, int* pParentFileHandle)
 {
     if (bStrNCmp(filename, "discu:", 6) == 0)
         filename += 6;
@@ -707,11 +636,10 @@ int DisculatorDriver::Open(const char* filename, int, int* subhandle)
     if (!directoryEntry || GiantDataFileHandle[directoryEntry->FileNumber] == -1)
         return -1;
     OpenDisculatorFile* file = new OpenDisculatorFile(*directoryEntry, filename);
-    *subhandle = GiantDataFileHandle[directoryEntry->FileNumber];
+    *pParentFileHandle = GiantDataFileHandle[directoryEntry->FileNumber];
     return reinterpret_cast<int>(file);
 }
 
-// PC 0065AD50..0065AD75. PS2 Close__16DisculatorDriveri.
 void DisculatorDriver::Close(int h)
 {
     OpenDisculatorFile* file = reinterpret_cast<OpenDisculatorFile*>(h);
@@ -722,7 +650,6 @@ void DisculatorDriver::Close(int h)
     }
 }
 
-// PC 0064D280..0064D34A. PS2 Read__16DisculatorDriveriPvUiPQ28RealFile12DeviceDriveri.
 int DisculatorDriver::Read(int h, void* buf, unsigned int bufsize, RealFile::DeviceDriver* ddParent, int ddFileHandle)
 {
     OpenDisculatorFile* file = reinterpret_cast<OpenDisculatorFile*>(h);
@@ -733,7 +660,7 @@ int DisculatorDriver::Read(int h, void* buf, unsigned int bufsize, RealFile::Dev
     int delta = (file->seekPos >> 11) + baseSector - CurrentSector;
     TotalDeltaSector += delta < 0 ? -delta : delta;
     CurrentSector = endSector;
-    // The local sector offset is shifted as signed 32-bit and sign-extended.
+
     long long offset = static_cast<int>(static_cast<unsigned int>(file->localSectorOffset) << 11);
     ddParent->Seek(ddFileHandle, file->seekPos + offset, 0, 0, 0);
     int result = ddParent->Read(ddFileHandle, buf, bufsize, 0, 0);
@@ -741,34 +668,29 @@ int DisculatorDriver::Read(int h, void* buf, unsigned int bufsize, RealFile::Dev
     return result;
 }
 
-// PC 0064D350..0064D355. PS2 Write__16DisculatorDriveriPCvUiPQ28RealFile12DeviceDriveri.
-int DisculatorDriver::Write(int, const void*, unsigned int, RealFile::DeviceDriver*, int)
+int DisculatorDriver::Write(int h, const void* buf, unsigned int bufsize, RealFile::DeviceDriver* ddParent, int ddFileHandle)
 {
     return 0;
 }
 
-// PC 0064D360..0064D387. PS2 Seek__16DisculatorDriveriUliPQ28RealFile12DeviceDriveri.
-unsigned long long DisculatorDriver::Seek(int handle, unsigned long long position, int, RealFile::DeviceDriver*, int)
+unsigned long long DisculatorDriver::Seek(int handle, unsigned long long offset, int whence, RealFile::DeviceDriver* ddParent, int ddFileHandle)
 {
     OpenDisculatorFile* file = reinterpret_cast<OpenDisculatorFile*>(handle);
-    if (position <= file->size)
-        file->seekPos = position;
+    if (offset <= file->size)
+        file->seekPos = offset;
     return file->seekPos;
 }
 
-// PC 0064D390..0064D39D. PS2 Getsize__16DisculatorDriveri.
 unsigned long long DisculatorDriver::Getsize(int handle)
 {
     return reinterpret_cast<OpenDisculatorFile*>(handle)->size;
 }
 
-// PC 0064D3A0..0064D3AD. PS2 QueryLocation__16DisculatorDriveri.
 unsigned long long DisculatorDriver::QueryLocation(int handle)
 {
     return reinterpret_cast<OpenDisculatorFile*>(handle)->seekPos;
 }
 
-// PC 0064D3B0..0064D483. PS2 FindDirectoryEntry__16DisculatorDriverPCc.
 bFileDirectoryEntry* DisculatorDriver::FindDirectoryEntry(const char* filename)
 {
     if (!NumDirectoryEntries)
@@ -797,7 +719,7 @@ bFileDirectoryEntry* DisculatorDriver::FindDirectoryEntry(const char* filename)
     if (match < 0)
         return 0;
     int best = match;
-    int closest = 0x7FFFFFFF;
+    int closest = B_FILE_MAX_SECTOR_DISTANCE;
     while (pDirectoryEntryTable[match].Hash == hash)
     {
         int distance = pDirectoryEntryTable[match].TotalSectorOffset - CurrentSector;
@@ -813,7 +735,6 @@ bFileDirectoryEntry* DisculatorDriver::FindDirectoryEntry(const char* filename)
     return &pDirectoryEntryTable[best];
 }
 
-// PC 0064D490..0064D4CD. PS2 GetDirectoryFileOffset__16DisculatorDriverPiPCc.
 const char* DisculatorDriver::GetDirectoryFileOffset(int* poffset, const char* filename)
 {
     *poffset = 0;
@@ -826,7 +747,6 @@ const char* DisculatorDriver::GetDirectoryFileOffset(int* poffset, const char* f
     return filename;
 }
 
-// PC 0064D4F0..0064D53F. PS2 bFileGetDisculatorOffset__FPiPCc.
 const char* bFileGetDisculatorOffset(int* poffset, const char* filename)
 {
     DisculatorDriver* driver = DisculatorDriver::sDisculatorDriver;
@@ -840,7 +760,6 @@ const char* bFileGetDisculatorOffset(int* poffset, const char* filename)
 
 bool FILESYS_existssync(const char* filename, int priority);
 
-// PC 006610B0..00661206. PS2 LoadGiantFiles__16DisculatorDriverPCcT1.
 bool DisculatorDriver::LoadGiantFiles(const char* giant_dir_filename, const char* giant_data_filename_base)
 {
     if (bFileExists(giant_dir_filename))
@@ -877,7 +796,6 @@ bool DisculatorDriver::LoadGiantFiles(const char* giant_dir_filename, const char
     return false;
 }
 
-// PC 00661CC0..00661D7C. PS2 Create__16DisculatorDriverPCcT1.
 DisculatorDriver* DisculatorDriver::Create(const char* dir_filename, const char* data_filename)
 {
     if (!sDisculatorDriver)
@@ -893,22 +811,16 @@ DisculatorDriver* DisculatorDriver::Create(const char* dir_filename, const char*
     return 0;
 }
 
-
-// R26: complete RealCore ABI boundary, SDK implementation has no source credit.
-// PC 007EE073; two 64-bit outputs are location and size, respectively.
 namespace RealFile
 {
 bool GetInfoFastByName(const char* filename, unsigned int flags,
                        unsigned long long& location, unsigned long long& size);
 }
 
-// PC storage 008F945C, initialized to 'A'. Original spelling is unconfirmed.
 char gPcFileFallbackDriveLetter = 'A';
 
-// PC 006CBA50..006CBA53. Real called boundary; original name/owner unconfirmed.
 int PcFileOpenFailureResult(int status );
 
-// R26 PC 0065AAA0..0065AAD6; the node links remain uninitialized here.
 bFileCallbackEntry::bFileCallbackEntry(bFile* file, void* buf, int position,
                                      int num_bytes, void (*callback)(int), int callback_param)
 {
@@ -921,15 +833,11 @@ bFileCallbackEntry::bFileCallbackEntry(bFile* file, void* buf, int position,
     FileHandleToClose = 0;
 }
 
-// R26 PC 0065AAE0..0065AB14; list insertion belongs to the caller.
-
-
 int CachedRealFileHandle::GetFileHandle() { return FileHandle; }
 int CachedRealFileHandle::GetFileSize() { return FileSize; }
 void CachedRealFileHandle::AddReference() { ++NumReferences; }
 void CachedRealFileHandle::RemoveReference() { --NumReferences; }
 
-// R26 PC 0064D110..0064D155. Size is sign-extended from the 32-bit entry.
 OpenDisculatorFile::OpenDisculatorFile(bFileDirectoryEntry& entry, const char* fileName)
 {
     filename = bAllocateSharedString(fileName);
@@ -941,7 +849,6 @@ OpenDisculatorFile::OpenDisculatorFile(bFileDirectoryEntry& entry, const char* f
     seekPos = 0;
 }
 
-// R26 complete standalone bFile state operations.
 bool bFile::IsOpen() { return FileSize >= 0; }
 const char* bFile::GetFilename() { return Filename; }
 int bFile::GetFileSize() { return FileSize; }
@@ -950,7 +857,6 @@ int bFile::GetNumPendingCallbacks() { return NumPendingCallbacks; }
 void bFile::SetCloseAfterCallbacks() { CloseAfterCallbacks = 1; }
 int bFile::GetTotalNumPendingCallbacks() { return TotalNumPendingCallbacks; }
 
-// R26 PC 0065E720..0065E754. Provisional name for an actual called method.
 void bFile::PcCacheReadHandle()
 {
     if (FileHandle && !pCachedRealFileHandle && OpenMode == BOPEN_MODE_READONLY)
@@ -961,7 +867,6 @@ void bFile::PcCacheReadHandle()
     }
 }
 
-// R26 PC 0065F510..0065F63C.
 bFile::bFile(const char* filename, bFileOpenMode open_mode)
 {
     bNode* new_prev = bFileList.HeadNode.Prev;
@@ -1016,7 +921,6 @@ bFile::bFile(const char* filename, bFileOpenMode open_mode)
     }
 }
 
-// R26 PC 0064D600..0064D780; preserve all retry, wait and complete operations.
 void bFile::OpenLowLevel()
 {
     int open_flags = GetRealFileOpenFlags(OpenMode);
@@ -1079,7 +983,6 @@ void bFile::OpenLowLevel()
     }
 }
 
-// R26 PC 0065E760..0065E923.
 void bFile::ReadAsync(void* buf, int num_bytes, void (*callback)(int), int callback_param)
 {
     bGetTicker();
@@ -1130,7 +1033,6 @@ void bFile::ReadAsync(void* buf, int num_bytes, void (*callback)(int), int callb
     Position = static_cast<int>(static_cast<unsigned int>(Position) + static_cast<unsigned int>(num_bytes));
 }
 
-// R26 PC 0065D8C0..0065D94A. Existing-handle and returned-handle differ.
 void bFile::CallbackFunctionOpen(int fop, int status , void* userdata)
 {
     bGetTicker();
@@ -1158,7 +1060,6 @@ void bFile::CallbackFunctionOpen(int fop, int status , void* userdata)
     bFileMutex.Unlock();
 }
 
-// R26 PC 0065AE20..0065AE89; completion and close scheduling stay inside the lock.
 void bFile::CallbackFunctionRead(int fop, int status , void* userdata)
 {
     bGetTicker();
@@ -1182,14 +1083,10 @@ void bFile::CallbackFunctionRead(int fop, int status , void* userdata)
     bFileMutex.Unlock();
 }
 
-
 namespace RealFile { void AddSearchLocation(const char* location, bool first); }
 
-// R26 PC 0065FA00..0065FA01. Actual no-argument post-setup call, no effects.
-// Its original spelling and definition owner remain unconfirmed.
 void PcFileSearchPathChanged();
 
-// R26 PC 00662CA0..00662CD6.
 bool bInitDisculatorDriver(const char* dir_filename, const char* data_filename)
 {
     DisculatorDriver* driver = DisculatorDriver::Create(dir_filename, data_filename);
@@ -1203,7 +1100,6 @@ bool bInitDisculatorDriver(const char* dir_filename, const char* data_filename)
     return false;
 }
 
-// R26 PC 00663C40..00663C82. Provisional name for actual default installation.
 void PcInstallDefaultDisculator()
 {
     if (bFileExists("NFS\\ZDIR.BIN"))
@@ -1217,4 +1113,3 @@ void PcInstallDefaultDisculator()
         }
     }
 }
-

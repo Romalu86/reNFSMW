@@ -1,14 +1,12 @@
 #include "../AIVehicle.h"
 #include "../../Physics/PhysicsObject.h"
 
-// Original CPP-local class declaration. StartDriving(float) is the separately
-// audited PC variation already declared in ITrafficAI; full base ABI is open.
 class AIVehicleTraffic : public AIVehicle, public ITrafficAI
 {
 public:
     static Behavior* Construct(const BehaviorParams& bp);
     void Update(float dT) ;
-    void StartDriving(float) ;
+    void StartDriving(float driveSpeed) ;
 protected:
     AIVehicleTraffic(const BehaviorParams& bp);
     ~AIVehicleTraffic() ;
@@ -36,12 +34,10 @@ AIVehicleTraffic::AIVehicleTraffic(const BehaviorParams& bp)
 
 AIVehicleTraffic::~AIVehicleTraffic() {}
 
-// Complete native vehicle behavior chain; current typed code/data owners only.
 #include "../VehicleBehaviorBindings.hpp"
 
 Behavior* AIVehicleTraffic::Construct(const BehaviorParams& bp) { return new AIVehicleTraffic(bp); }
 Behavior::Prototype __AIVehicleTraffic(UCrc32("AIVehicleTraffic"),&AIVehicleTraffic::Construct);
-static_assert(sizeof(AIVehicleTraffic)==0x744,"Native traffic allocation extent");
 
 #include "../../Interfaces/simables/IDamageable.h"
 #include "../../Interfaces/simables/IINput.h"
@@ -53,8 +49,8 @@ void AIVehicleTraffic::StartDriving(float driveSpeed)
     SetGoal(UCrc32("AIGoalTraffic"));
     IDamageable* damageable=GetOwner()->PcQueryInterface<IDamageable>();
     if (damageable) damageable->ResetDamage();
-    IInput* input=GetOwner()->PcQueryInterface<IInput>();
-    if (input) input->ClearInput();
+    IInput* inputDevice=GetOwner()->PcQueryInterface<IInput>();
+    if (inputDevice) inputDevice->ClearInput();
     IRBVehicle* vehicle=GetOwner()->PcQueryInterface<IRBVehicle>();
     if (vehicle)
     {

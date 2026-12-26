@@ -1,24 +1,23 @@
+#include "../../Identifiers/Menus.hpp"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeCostToState.hpp"
 
-// PC 0059D0C0 | PS2 __11CostToStatePQ33UTL3COM6ObjectPCci
-CostToState::CostToState(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,0x1000ULL), ICostToState(owner), mCostToStateOn(false), mCostToState(0), mInPursuit(false), mNumFramesLeftToShow(0) {
+CostToState::CostToState(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+: HudElement(pkg_name,HUD_FEATURE_COST_AND_REPUTATION), ICostToState(owner), mCostToStateOn(false), mCostToState(0), mInPursuit(false), mNumFramesLeftToShow(0) {
     RegisterGroup(FEHashUpper("CTS_GROUP"));
     FEngSetScript(GetPackageName(),FEHashUpper("CTS_GROUP"),FEHashUpper("HIDE"),true);
-    mDataCostToState=FEngFindString(GetPackageName(),0x3FF5F33Cu);
-    mDataTitle=FEngFindString(GetPackageName(),0x64247241u);
+    mDataCostToState=FEngFindString(GetPackageName(),FE_KEY_COSTTOSTATE);
+    mDataTitle=FEngFindString(GetPackageName(),FE_KEY_COST_TO_STATE_TITLE);
 }
 
-// PC 005668F0 | PS2 Update__11CostToStateP7IPlayer
 void CostToState::Update(IPlayer* player )
 {
     if (!mDataCostToState) return;
     if (mNumFramesLeftToShow>0) {
         --mNumFramesLeftToShow;
-        FEngSetLanguageHash(mDataTitle,0x3DD874C5u);
+        FEngSetLanguageHash(mDataTitle,FE_TEXT_PURSUIT_CTS);
         FEPrintf(mDataCostToState,"%$d",mCostToState);
         if (mCostToStateOn) return;
         mCostToStateOn=true;
@@ -29,11 +28,10 @@ void CostToState::Update(IPlayer* player )
     }
 }
 
-// PC 00566980 | PS2 SetCostToState__11CostToStatei
-void CostToState::SetCostToState(int cost)
+void CostToState::SetCostToState(int cts)
 {
     if (mInPursuit) {
-        if (cost>mCostToState) { mCostToState=cost; mNumFramesLeftToShow=120; }
-        else if (cost==0) mCostToState=0;
+        if (cts>mCostToState) { mCostToState=cts; mNumFramesLeftToShow=120; }
+        else if (cts==0) mCostToState=0;
     }
 }

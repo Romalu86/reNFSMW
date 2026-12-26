@@ -19,7 +19,6 @@ enum ResourceFileType
 };
 extern SlotPool* ResourceFileSlotPool;
 
-// Layout independently established by PC constructor and field accesses (80 bytes).
 class ResourceFile : public bTNode<ResourceFile>
 {
 public:
@@ -44,7 +43,7 @@ public:
 
     ResourceFile(const char* filename, ResourceFileType type, int flags, int fileOffset, int fileSize);
     ~ResourceFile();
-    // PC 0064A420..0064A435. PS2 __dl__12ResourceFilePv.
+
     static void operator delete(void* memory) { bFree(ResourceFileSlotPool, memory); }
     static void* operator new(std::size_t size);
     int IsFinishedLoading();
@@ -53,22 +52,21 @@ public:
     ResourceFileType GetType();
     void ChangeFilenameForHotChunking(const char* filename);
     void SetAllocationParams(int params, const char* name);
-    // Original own ResourceLoader.hpp definition, PS2 FDR 1:008885C0.
-    // Native inline body 0044A551..0044A563 retains SetAllocationParams.
+
     void AssignMemory(void* mem, int allocation_params, const char* debug_name)
     {
         pFirstChunk = static_cast<bChunk*>(mem);
         SetAllocationParams(allocation_params, debug_name);
     }
-    void AllocateMemory(bool temporary);
+    void AllocateMemory(bool loading_compressed_file);
     bool IsFreeMemoryEnabled();
-    void SetFreeMemoryEnabled(bool enabled);
+    void SetFreeMemoryEnabled(bool enable);
     void FreeMemory();
     void BeginLoading(void (*callback)(int), int parameter);
     void ManualUnload();
-    void ManualReload(bChunk* chunks);
+    void ManualReload(bChunk* new_chunks);
     void LoadResourceIfFileTransferFinished();
-    static void FileTransferCallback(int parameter, int status);
+    static void FileTransferCallback(int parameter, int error_status);
     int GetSize(int id, int* count);
 };
 

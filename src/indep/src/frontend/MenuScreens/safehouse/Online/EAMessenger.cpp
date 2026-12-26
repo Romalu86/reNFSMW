@@ -1,7 +1,9 @@
+#include "../../../../Identifiers/FrontEnd.hpp"
+#include "../../../../Identifiers/MenuText.hpp"
 #include "../../../../online/BuddyCore.hpp"
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstdarg>
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 
 int gVOIP_InviteState=0;
 int gBuddyListHasChanged=0;
@@ -40,47 +42,46 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-
 void DisplayHLBerrorType(const char* pkgName,int errorNum)
 {
     char* msg=0;
     switch (errorNum) {
     case -108:
         if (BuddyCore::instance()->GetConnectedState()==disconnected) return;
-        msg=GetLocalizedString(0x501CDF6Fu);
+        msg=GetLocalizedString(FE_TEXT_ACTION_CANCELLED);
         break;
     case -5:
-        msg=GetLocalizedString(0x9A58E01Cu);
+        msg=GetLocalizedString(FE_TEXT_PLAYER_FULL_FRIENDS_LIST);
         break;
     }
-    if (!msg) msg=GetLocalizedString(0x906B132Au);
-    DialogInterface::ShowOneButton(pkgName,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,msg);
+    if (!msg) msg=GetLocalizedString(FE_TEXT_SERVER_COMMUNICATION_ERROR);
+    DialogInterface::ShowOneButton(pkgName,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,msg);
 }
 
 #include "../../../../online/LobbyChat.hpp"
 extern "C" {
-    const char* HLBBudGetName(HLBBudT*);
-    unsigned int HLBBudGetGameInviteFlags(HLBBudT*);
-    int HLBBudGetVOIPState(HLBBudT*);
-    int HLBBudCanVoiceChat(HLBBudT*);
-    int HLBBudTempBuddyIs(HLBBudT*,int);
-    int HLBBudIsTemporary(HLBBudT*);
-    int HLBBudIsIWannaBeHisBuddy(HLBBudT*);
-    int HLBBudIsWannaBeMyBuddy(HLBBudT*);
-    int HLBBudIsBlocked(HLBBudT*);
-    int HLBBudIsRealBuddy(HLBBudT*);
-    char* HLBBudGetTitle(HLBBudT*);
-    int HLBBudIsInGroup(HLBBudT*);
-    int HLBBudGetState(HLBBudT*);
-    int HLBBudIsPassive(HLBBudT*);
-    int HLBBudIsAvailableForChat(HLBBudT*);
-    int HLBBudIsSameProduct(HLBBudT*);
-    int HLBBudIsJoinable(HLBBudT*);
-    int HLBBudIsNoReplyBud(HLBBudT*);
-    void HLBBudGetPresence(HLBBudT*,char*);
-    int HLBBudGetPresenceExtra(HLBBudT*,char*,int);
-    int HLBMsgListGetUnreadCount(HLBBudT*);
-    int HLBMsgListGetTotalCount(HLBBudT*);
+    const char* HLBBudGetName(HLBBudT* buddy);
+    unsigned int HLBBudGetGameInviteFlags(HLBBudT* buddy);
+    int HLBBudGetVOIPState(HLBBudT* buddy);
+    int HLBBudCanVoiceChat(HLBBudT* buddy);
+    int HLBBudTempBuddyIs(HLBBudT* buddy,int flags);
+    int HLBBudIsTemporary(HLBBudT* buddy);
+    int HLBBudIsIWannaBeHisBuddy(HLBBudT* buddy);
+    int HLBBudIsWannaBeMyBuddy(HLBBudT* buddy);
+    int HLBBudIsBlocked(HLBBudT* buddy);
+    int HLBBudIsRealBuddy(HLBBudT* buddy);
+    char* HLBBudGetTitle(HLBBudT* buddy);
+    int HLBBudIsInGroup(HLBBudT* buddy);
+    int HLBBudGetState(HLBBudT* buddy);
+    int HLBBudIsPassive(HLBBudT* buddy);
+    int HLBBudIsAvailableForChat(HLBBudT* buddy);
+    int HLBBudIsSameProduct(HLBBudT* buddy);
+    int HLBBudIsJoinable(HLBBudT* buddy);
+    int HLBBudIsNoReplyBud(HLBBudT* buddy);
+    void HLBBudGetPresence(HLBBudT* buddy,char* destination);
+    int HLBBudGetPresenceExtra(HLBBudT* buddy,char* destination,int capacity);
+    int HLBMsgListGetUnreadCount(HLBBudT* buddy);
+    int HLBMsgListGetTotalCount(HLBBudT* buddy);
 }
 
 BuddySettings EA_Messenger_GetBuddySettings(HLBBudT* pBuddy)
@@ -139,12 +140,10 @@ BuddySettings EA_Messenger_GetBuddySettingsByName(const char* name)
 }
 
 BuddySettings gBuddySettings;
-// Selected result: native540695 stores datum+18 into pointer91C2F8;
-// ctor54D1B0 clears this pointer and5406F8 tests it. It is not a name copy.
+
 #pragma bss_seg(push, ".bss$X21")
 const char* gNewBuddyName;
 #pragma bss_seg(pop)
-char pcBuddySearchName[16];
 
 #include "../../../../online/OnlineMenuRuntime.hpp"
 

@@ -1,18 +1,17 @@
 #pragma once
 #include "FeHudElement.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original named members; PC layout and operations govern platform differences.
+
 class TurboMeter : public HudElement, public ITurbometer {
     bool mUpdated; float mInductionPsi;
     FEGroup* pTurboGroup; FEObject* pTurboDialLines; FEObject* pTurboNeedle;
-    float CalcNeedleAngle(float,float,float);
+    float CalcNeedleAngle(float psi,float min_angle,float max_angle);
 public:
-    TurboMeter(UTL::COM::Object*, const char*, int);
+    TurboMeter(UTL::COM::Object* pOutter, const char* pkg_name, int player_number);
     virtual ~TurboMeter();
-    void Update(IPlayer*) ;
-    void SetInductionPsi(float) ;
+    void Update(IPlayer* player) ;
+    void SetInductionPsi(float psi) ;
 };
 
-// PC 005A04A0 | PS2 _$_10TurboMeter
 inline TurboMeter::~TurboMeter()
 {}

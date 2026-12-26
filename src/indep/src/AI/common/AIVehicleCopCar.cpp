@@ -1,6 +1,5 @@
 #include "../AIVehicleCopCar.h"
 
-// Original authored lifecycle; native base boundaries remain original declarations.
 AIVehicleCopCar::AIVehicleCopCar(const BehaviorParams& bp)
     : AIVehiclePursuit(bp),mLOSAngleFront(-0.3f),mPerpHiddenFromMe(false)
 {}
@@ -31,8 +30,8 @@ void AIVehicleCopCar::WatchForPerps()
 bool AIVehicleCopCar::IsTetheredToTarget(UTL::COM::IUnknown* object)
 {
     if(!GetTarget()->IsValid()) return false;
-    ISimable* target=GetTarget()->GetSimable();
-    if(target && object && PcCompareCOMIdentity(target,object)) return false;
+    ISimable* simable=GetTarget()->GetSimable();
+    if(simable && object && PcCompareCOMIdentity(simable,object)) return false;
     if(!GetInPursuit()) return false;
     if(GetSimable()->GetRigidBody()->GetSpeedXZ()<22.351499557495117f) return false;
     if(GetTarget()->GetDistTo()>50.0f) return false;
@@ -43,7 +42,6 @@ bool AIVehicleCopCar::IsTetheredToTarget(UTL::COM::IUnknown* object)
     return dot<-0.20000000298023224f;
 }
 
-// Complete native vehicle behavior chain; current typed code/data owners only.
 #include "../VehicleBehaviorBindings.hpp"
 
 Behavior* AIVehicleCopCar::Construct(const BehaviorParams& bp) { return new AIVehicleCopCar(bp); }
@@ -104,21 +102,21 @@ bool AIVehicleCopCar::CanSeeTarget(AITarget* target)
 
 #include "../../Sim/Simulation.h"
 
-bool AIVehicleCopCar::CheckForPursuit(IVehicle* vehicle)
+bool AIVehicleCopCar::CheckForPursuit(IVehicle* itargetVehicle)
 {
-    ISimable* targetSimable=vehicle->GetSimable();
-    IPerpetrator* perpetrator=vehicle->PcQueryInterface<IPerpetrator>();
+    ISimable* targetSimable=itargetVehicle->GetSimable();
+    IPerpetrator* perpetrator=itargetVehicle->PcQueryInterface<IPerpetrator>();
     if (!perpetrator) return false;
     AITarget candidate(GetSimable());
     candidate.Aquire(targetSimable);
     if (!CanSeeTarget(&candidate)) return false;
-    IVehicleAI* vehicleAI=vehicle->PcQueryInterface<IVehicleAI>();
+    IVehicleAI* vehicleAI=itargetVehicle->PcQueryInterface<IVehicleAI>();
     const float trafficHitTime=perpetrator->GetLastTrafficHitTime();
     const bool recentTrafficCollision=trafficHitTime>0.0f && Sim::GetTime()-trafficHitTime<1.0f;
     const bool call911=perpetrator->Get911CallTime()>0.0f;
     const bool pursued=vehicleAI && vehicleAI->GetPursuit();
     const int heat=static_cast<int>(perpetrator->GetHeat());
-    if (!pursued && !call911 && !recentTrafficCollision && heat<4 && vehicle->GetSpeed()<29.056772232055664f)
+    if (!pursued && !call911 && !recentTrafficCollision && heat<4 && itargetVehicle->GetSpeed()<29.056772232055664f)
         return false;
     GetTarget()->Aquire(targetSimable);
     return true;

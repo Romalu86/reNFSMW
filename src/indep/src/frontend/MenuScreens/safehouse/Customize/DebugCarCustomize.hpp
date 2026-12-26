@@ -4,7 +4,6 @@
 #include "../../../../../bware/inc/bList.hpp"
 #include "../../../../../bware/inc/bware.hpp"
 
-// Original header types; complete native sizes12,76 and128 respectively.
 class DebugCar : public bTNode<DebugCar>
 {
 public:
@@ -61,7 +60,5 @@ private:
     int iFastScroll;
 };
 
-// Original header lifetimes01AC7A7C/01AC7A1C. Both types contain only the
-// existing nonowning node and scalar/inline-character members.
 inline DebugCar::~DebugCar() {}
 inline DebugCarCustomizeScreen::DebugCarOption::~DebugCarOption() {}

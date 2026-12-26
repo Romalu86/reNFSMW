@@ -1,5 +1,3 @@
-// These original named definitions use their own /Oa compiler context.
-// Other translation units keep their original options and inline contexts.
 #include <new>
 #include "../../indep/src/EAGL4Anim/FnCycle.h"
 

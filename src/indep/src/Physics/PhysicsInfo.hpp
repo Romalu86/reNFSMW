@@ -4,21 +4,21 @@ class IVehicle;
 namespace Physics { namespace Info {
 void Init();
 enum eInductionType { INDUCTION_NONE, INDUCTION_TURBO_CHARGER, INDUCTION_SUPER_CHARGER };
-// Original named payload; methods without PC evidence remain declarations.
+
 struct Performance {
     float TopSpeed, Handling, Acceleration;
     Performance() { Default(); }
-    Performance(float, float, float);
-    void Scale(float);
-    void Grow(float);
-    void Set(float);
+    Performance(float topSpeed, float handling, float acceleration);
+    void Scale(float factor);
+    void Grow(float amount);
+    void Set(float value);
     void Clamp();
-    void Maximize(const Performance&);
+    void Maximize(const Performance& other);
     void Default() { TopSpeed=0.0f; Handling=0.0f; Acceleration=0.0f; }
 };
-// Original named declaration boundaries; implementations remain pending.
-bool HasNos(const Attrib::Gen::pvehicle&);
-eInductionType InductionType(const Attrib::Gen::pvehicle&);
+
+bool HasNos(const Attrib::Gen::pvehicle& vehicle);
+eInductionType InductionType(const Attrib::Gen::pvehicle& vehicle);
 } }
 
 struct _type_list;
@@ -31,50 +31,50 @@ void FindPerformanceCandidates(const Performance& minimum, const Performance& ma
 #include "../Physics/PhysicsTypes.h"
 namespace Attrib { namespace Gen { class engine; class transmission; class induction; class tires; } }
 namespace Physics { struct Tunings; namespace Info {
-float Torque(const Attrib::Gen::engine&,float);
-float InductionBoost(const Attrib::Gen::engine&,const Attrib::Gen::induction&,float,float,const Physics::Tunings*,float*);
-eInductionType InductionType(const Attrib::Gen::induction&);
-float Speedometer(const Attrib::Gen::transmission&,const Attrib::Gen::engine&,const Attrib::Gen::tires&,float,GearID,const Physics::Tunings*);
-bool ShiftPoints(const Attrib::Gen::transmission&,const Attrib::Gen::engine&,const Attrib::Gen::induction&,float*,float*,unsigned int);
+float Torque(const Attrib::Gen::engine& engineSpecs,float rpm);
+float InductionBoost(const Attrib::Gen::engine& engineSpecs,const Attrib::Gen::induction& inductionSpecs,float rpm,float spool,const Physics::Tunings* tunings,float* psi);
+eInductionType InductionType(const Attrib::Gen::induction& inductionSpecs);
+float Speedometer(const Attrib::Gen::transmission& transmissionSpecs,const Attrib::Gen::engine& engineSpecs,const Attrib::Gen::tires& tireSpecs,float rpm,GearID gear,const Physics::Tunings* tunings);
+bool ShiftPoints(const Attrib::Gen::transmission& transmissionSpecs,const Attrib::Gen::engine& engineSpecs,const Attrib::Gen::induction& inductionSpecs,float* shift_up,float* shift_down,unsigned int numpts);
 } }
 
 namespace Physics { namespace Info {
-float MaxInductedTorque(const Attrib::Gen::pvehicle&,float&,const Physics::Tunings*);
-float MaxInductedPower(const Attrib::Gen::pvehicle&,const Physics::Tunings*);
+float MaxInductedTorque(const Attrib::Gen::pvehicle& vehicle,float& atrpm,const Physics::Tunings* tunings);
+float MaxInductedPower(const Attrib::Gen::pvehicle& vehicleSpecs,const Physics::Tunings* tunings);
 } }
 
-namespace Physics { namespace Info { bool HasRunflatTires(const Attrib::Gen::pvehicle&); } }
+namespace Physics { namespace Info { bool HasRunflatTires(const Attrib::Gen::pvehicle& vehicle); } }
 
 namespace Attrib { namespace Gen { class chassis; class nos; } }
 namespace Physics { namespace Info {
-float AerodynamicDownforce(const Attrib::Gen::chassis&,float);
-float EngineInertia(const Attrib::Gen::engine&,bool);
-float NosBoost(const Attrib::Gen::nos&,const Physics::Tunings*);
-float NosCapacity(const Attrib::Gen::nos&,const Physics::Tunings*);
-float InductionRPM(const Attrib::Gen::engine&,const Attrib::Gen::induction&,const Physics::Tunings*);
-float WheelDiameter(const Attrib::Gen::tires&,bool);
-float WheelDiameter(const Attrib::Gen::pvehicle&,bool);
-float MaxInductedTorque(const Attrib::Gen::engine&,const Attrib::Gen::induction&,float&,const Physics::Tunings*);
-float MaxTorque(const Attrib::Gen::engine&,float&);
-float MaxTorque(const Attrib::Gen::pvehicle&,float&);
-float Redline(const Attrib::Gen::engine&);
-float Redline(const Attrib::Gen::pvehicle&);
-float Idle(const Attrib::Gen::engine&);
-float Idle(const Attrib::Gen::pvehicle&);
-float MaximumSpeed(const Attrib::Gen::pvehicle&,GearID,const Physics::Tunings*);
-unsigned int NumFowardGears(const Attrib::Gen::transmission&);
-unsigned int NumFowardGears(const Attrib::Gen::pvehicle&);
-bool HasPerformanceRatings(const Attrib::Gen::pvehicle&);
-bool EstimatePerformance(const Attrib::Gen::pvehicle&,Performance&);
+float AerodynamicDownforce(const Attrib::Gen::chassis& chassisSpecs,float speed);
+float EngineInertia(const Attrib::Gen::engine& engineSpecs,bool loaded);
+float NosBoost(const Attrib::Gen::nos& nosSpecs,const Physics::Tunings* tunings);
+float NosCapacity(const Attrib::Gen::nos& nosSpecs,const Physics::Tunings* tunings);
+float InductionRPM(const Attrib::Gen::engine& engineSpecs,const Attrib::Gen::induction& inductionSpecs,const Physics::Tunings* tunings);
+float WheelDiameter(const Attrib::Gen::tires& tireSpecs,bool front);
+float WheelDiameter(const Attrib::Gen::pvehicle& vehicle,bool front);
+float MaxInductedTorque(const Attrib::Gen::engine& engineSpecs,const Attrib::Gen::induction& inductionSpecs,float& atrpm,const Physics::Tunings* tunings);
+float MaxTorque(const Attrib::Gen::engine& engineSpecs,float& atrpm);
+float MaxTorque(const Attrib::Gen::pvehicle& vehicle,float& rpm);
+float Redline(const Attrib::Gen::engine& engineSpecs);
+float Redline(const Attrib::Gen::pvehicle& vehicle);
+float Idle(const Attrib::Gen::engine& engineSpecs);
+float Idle(const Attrib::Gen::pvehicle& vehicle);
+float MaximumSpeed(const Attrib::Gen::pvehicle& vehicle,GearID gear,const Physics::Tunings* tunings);
+unsigned int NumFowardGears(const Attrib::Gen::transmission& transmissionSpecs);
+unsigned int NumFowardGears(const Attrib::Gen::pvehicle& vehicle);
+bool HasPerformanceRatings(const Attrib::Gen::pvehicle& vehicle);
+bool EstimatePerformance(const Attrib::Gen::pvehicle& vehicleSpecs,Performance& perf);
 } }
 
 namespace Physics { namespace Info {
-bool GetStockPerformance(const Attrib::Gen::pvehicle&,Performance&);
-bool GetMaximumPerformance(const Attrib::Gen::pvehicle&,Performance&);
-bool ComputePerformance(const Attrib::Gen::pvehicle&,Performance&);
+bool GetStockPerformance(const Attrib::Gen::pvehicle& vehicleSpecs,Performance& perf);
+bool GetMaximumPerformance(const Attrib::Gen::pvehicle& vehicleSpecs,Performance& perf);
+bool ComputePerformance(const Attrib::Gen::pvehicle& vehicleSpecs,Performance& perf);
 } }
 
 namespace Physics { namespace Info {
-float AvgInductedTorque(const Attrib::Gen::engine&,const Attrib::Gen::induction&,const Attrib::Gen::transmission&,bool,const Physics::Tunings*);
-bool ComputeAccelerationTable(const Attrib::Gen::pvehicle&,float&,float*,int);
+float AvgInductedTorque(const Attrib::Gen::engine& engineSpecs,const Attrib::Gen::induction& inductionSpecs,const Attrib::Gen::transmission& transmissionSpecs,bool from_peak,const Physics::Tunings* tunings);
+bool ComputeAccelerationTable(const Attrib::Gen::pvehicle& vehicle,float& top_speed,float* accelerations,int num_entries);
 } }

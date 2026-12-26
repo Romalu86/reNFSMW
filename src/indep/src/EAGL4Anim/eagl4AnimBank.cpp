@@ -8,18 +8,18 @@
 #include "../eagl4anim/StatelessF3.h"
 #include "../eagl4anim/PoseAnim.h"
 #include <cstring>
-// PC 004A0842. Allocate by animation type through the manager.
-inline void* operator new(std::size_t,EAGL4Anim::AnimTypeId::Type type)
+
+inline void* operator new(std::size_t size,EAGL4Anim::AnimTypeId::Type type)
 {
     return EAGL4Anim::MemoryPoolManager::NewBlockByIdx(type);
 }
 namespace EAGL4Anim {
-void AnimBank::Constructor(void* ptr,EAGL4::DynamicLoader*,const char*)
+void AnimBank::Constructor(void* ptr,EAGL4::DynamicLoader* loader,const char* pSymbolName)
 {
     AnimBank* bank=static_cast<AnimBank*>(ptr);
     for(int i=bank->GetNumAnims()-1;i>=0;--i) MemoryPoolManager::InitAnimMemoryMap(bank->GetAnim(i));
 }
-void AnimBank::Destructor(void*) {}
+void AnimBank::Destructor(void* ptr) {}
 int AnimBank::GetAnimIndex(const char* name)
 {
     int s=0;

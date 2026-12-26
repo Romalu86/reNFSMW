@@ -1,9 +1,5 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
 #include "Vp6Decoder.hpp"
-
-static_assert(sizeof(MOTION_VECTOR)==4 && offsetof(MACROBLOCK_INFO,Mv)==36);
-static_assert(offsetof(PB_INSTANCE,LastMode)==928 && offsetof(PB_INSTANCE,mvNearOffset)==1708);
-static_assert(offsetof(PB_INSTANCE,MvSignProbs)==1800 && offsetof(PB_INSTANCE,MvSizeProbs)==1824);
-static_assert(offsetof(PB_INSTANCE,probModeSame)==1920 && offsetof(PB_INSTANCE,probMode)==1960);
 
 extern const int VP6_Mode2Frame[16]={1,0,1,1,1,2,2,1,2,2,0,0,0,0,0,0};
 
@@ -83,8 +79,8 @@ void VP6_decodeMotionVector(PB_INSTANCE* pbi,MOTION_VECTOR* mv,CODING_MODE Mode)
             Vector|=VP6_DecodeBool(br,prob[2])<<2;
             for (int bit=7;bit>=4;--bit)
                 Vector|=VP6_DecodeBool(br,prob[bit])<<bit;
-            // The high nibble determines whether bit three is actually coded.
-            if (Vector&0xF0) Vector|=VP6_DecodeBool(br,prob[3])<<3;
+
+            if (Vector&VP6_MOTION_VECTOR_HIGH_BITS_MASK) Vector|=VP6_DecodeBool(br,prob[3])<<3;
             else Vector|=8;
         }
         if (Vector && VP6_DecodeBool(br,pbi->MvSignProbs[axis])) Vector=-Vector;

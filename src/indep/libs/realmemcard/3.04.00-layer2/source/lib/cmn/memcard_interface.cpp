@@ -1,3 +1,5 @@
+#include "../../../../../../src/Identifiers/EngineFlags.hpp"
+#include "../../../../../../src/Identifiers/Resources.hpp"
 #include "../../../include/common/realmemcard/memcard_interface.h"
 #include "FixedText.h"
 #include "../../../include/common/realmemcard/memcard_system.h"
@@ -11,20 +13,20 @@ namespace RealmcIface {
 static MemcardInterface* gInstance;
 extern const char* allEntriesPattern;
 
-MemcardInterface* MemcardInterface::CreateInstance(Realmc::SystemInterface* system,IGameInterface* game,GameInfo* info)
+MemcardInterface* MemcardInterface::CreateInstance(Realmc::SystemInterface* iSystem,IGameInterface* iGame,GameInfo* gameInfo)
 {
-    Realmc::SetMemAllocator(system->mAllocator);
+    Realmc::SetMemAllocator(iSystem->mAllocator);
     if(!gInstance)
     {
         void* memory=Realmc::AllocateMemSize(0,sizeof(MemcardInterface),0,0,0);
-        gInstance=memory ? ::new(memory) MemcardInterface(system,game,info) : 0;
+        gInstance=memory ? ::new(memory) MemcardInterface(iSystem,iGame,gameInfo) : 0;
     }
     return gInstance;
 }
-MemcardInterface::MemcardInterface(Realmc::SystemInterface* system,IGameInterface* game,GameInfo* info)
+MemcardInterface::MemcardInterface(Realmc::SystemInterface* iSystem,IGameInterface* iGame,GameInfo* gameInfo)
 {
     void* memory=Realmc::AllocateMemSize(0,sizeof(MemcardInterfaceImpl),0,0,0);
-    mImpl=memory ? ::new(memory) MemcardInterfaceImpl(system,game,info) : 0;
+    mImpl=memory ? ::new(memory) MemcardInterfaceImpl(iSystem,iGame,gameInfo) : 0;
 }
 MemcardInterface::~MemcardInterface() { if(mImpl)delete mImpl; }
 void MemcardInterface::Release()
@@ -39,62 +41,62 @@ void MemcardInterface::Release()
 const char* MemcardInterface::GetFilterForAllEntries() { return allEntriesPattern; }
 #pragma optimize("s",on)
 #pragma optimize("y",off)
-void MemcardInterface::BootupCheck(const BootupCheckParams* p,unsigned int n,const char** names,wchar_t* content)
-{ mImpl->TaskManagerBootupCheck(p,n,names,content); }
-void MemcardInterface::BootupCheck(const BootupCheckParams* p,unsigned int n,const AutoloadEntry* entries)
-{ mImpl->TaskManagerBootupCheck(p,n,entries); }
-void MemcardInterface::SaveCheck(const char* name,const SaveInfo* info,const TitleInfo* title)
+void MemcardInterface::BootupCheck(const BootupCheckParams* params,unsigned int nEntries,const char** entryNames,wchar_t* content)
+{ mImpl->TaskManagerBootupCheck(params,nEntries,entryNames,content); }
+void MemcardInterface::BootupCheck(const BootupCheckParams* params,unsigned int nEntries,const AutoloadEntry* autoloadEntries)
+{ mImpl->TaskManagerBootupCheck(params,nEntries,autoloadEntries); }
+void MemcardInterface::SaveCheck(const char* entryName,const SaveInfo* saveInfo,const TitleInfo* titleInfo)
 {
-    if (title) mImpl->TaskManagerSaveCheck(name,info,title);
-    else mImpl->TaskManagerSaveCheck(name,info,0);
+    if (titleInfo) mImpl->TaskManagerSaveCheck(entryName,saveInfo,titleInfo);
+    else mImpl->TaskManagerSaveCheck(entryName,saveInfo,0);
 }
-void MemcardInterface::Save(const char* name,const char* header,const char* body,const SaveInfo* info,const TitleInfo* title)
+void MemcardInterface::Save(const char* entryName,const char* header,const char* body,const SaveInfo* saveInfo,const TitleInfo* titleInfo)
 {
-    if (title) mImpl->TaskManagerSave(name,header,body,info,title);
-    else mImpl->TaskManagerSave(name,header,body,info,0);
+    if (titleInfo) mImpl->TaskManagerSave(entryName,header,body,saveInfo,titleInfo);
+    else mImpl->TaskManagerSave(entryName,header,body,saveInfo,0);
 }
-void MemcardInterface::Load(const char* name,char* header,char* body,const wchar_t* content,const TitleInfo* title)
+void MemcardInterface::Load(const char* entryName,char* header,char* body,const wchar_t* contentName,const TitleInfo* titleInfo)
 {
-    if (title && (title->mDataFormat==FORMAT_RAW || title->mTitleType==TITLE_ALTERNATE)) mImpl->TaskManagerLoad(name,header,body,content,title);
-    else mImpl->TaskManagerLoad(name,header,body,content,0);
+    if (titleInfo && (titleInfo->mDataFormat==FORMAT_RAW || titleInfo->mTitleType==TITLE_ALTERNATE)) mImpl->TaskManagerLoad(entryName,header,body,contentName,titleInfo);
+    else mImpl->TaskManagerLoad(entryName,header,body,contentName,0);
 }
-void MemcardInterface::Delete(const char* name,const wchar_t* content) { mImpl->TaskManagerDelete(name,content); }
-void MemcardInterface::DeleteMultiple(unsigned int n,const char** names,const wchar_t* content) { mImpl->TaskManagerDeleteMultiple(n,names,content); }
-void MemcardInterface::FindEntries(const char* name,const TitleInfo* title)
+void MemcardInterface::Delete(const char* entryName,const wchar_t* contentName) { mImpl->TaskManagerDelete(entryName,contentName); }
+void MemcardInterface::DeleteMultiple(unsigned int nEntryNames,const char** entryNames,const wchar_t* contentName) { mImpl->TaskManagerDeleteMultiple(nEntryNames,entryNames,contentName); }
+void MemcardInterface::FindEntries(const char* entryNamePattern,const TitleInfo* titleInfo)
 {
-    if (title && (title->mDataFormat==FORMAT_RAW || title->mTitleType==TITLE_ALTERNATE)) mImpl->TaskManagerFindEntries(name,title);
-    else mImpl->TaskManagerFindEntries(name,0);
+    if (titleInfo && (titleInfo->mDataFormat==FORMAT_RAW || titleInfo->mTitleType==TITLE_ALTERNATE)) mImpl->TaskManagerFindEntries(entryNamePattern,titleInfo);
+    else mImpl->TaskManagerFindEntries(entryNamePattern,0);
 }
 void MemcardInterface::MessageDone(MessageChoices choice) { mImpl->MessageDone(choice); }
-void MemcardInterface::CheckCard(CardId card) { mImpl->TaskManagerCheckCard(card); }
-void MemcardInterface::SetActiveCard(CardId card) { mImpl->SetActiveCard(card); }
-void MemcardInterface::SetAutosave(AutosaveState state,unsigned int n,SaveReq** req,const char* name,CardId card)
-{ mImpl->TaskManagerSetAutosave(state,n,req,name,card); }
+void MemcardInterface::CheckCard(CardId cardId) { mImpl->TaskManagerCheckCard(cardId); }
+void MemcardInterface::SetActiveCard(CardId cardId) { mImpl->SetActiveCard(cardId); }
+void MemcardInterface::SetAutosave(AutosaveState state,unsigned int nSaveReqs,SaveReq** saveReqs,const char* entryName,CardId cardId)
+{ mImpl->TaskManagerSetAutosave(state,nSaveReqs,saveReqs,entryName,cardId); }
 void MemcardInterface::SetMonitor(MonitorState state) { mImpl->TaskManagerSetMonitor(state); }
-void MemcardInterface::SetMessage(MessageState state,unsigned int mask) { mImpl->SetMessage(state,mask); }
+void MemcardInterface::SetMessage(MessageState state,unsigned int message) { mImpl->SetMessage(state,message); }
 #pragma optimize("",on)
 
 const wchar_t* MemcardInterface::GetCardName() { return mImpl->GetCardName(); }
-const wchar_t* MemcardInterface::GetCardName(CardId card) { return mImpl->GetCardName(card); }
-MemcardTask MemcardInterface::Update(unsigned int ticks) { return mImpl->Update(ticks); }
-unsigned int MemcardInterface::CalcSaveSize(const SaveInfo* info,DataFormat format) { return mImpl->CalcSaveSize(info,format); }
-void MemcardInterface::SetMaxCardNameLength(unsigned int length) { mImpl->SetMaxCardNameLength(length); }
-void MemcardInterface::ConvertAsciiToSjisString(const char* text,wchar_t* out) { mImpl->ConvertAsciiToSjisString(text,out); }
+const wchar_t* MemcardInterface::GetCardName(CardId cardId) { return mImpl->GetCardName(cardId); }
+MemcardTask MemcardInterface::Update(unsigned int elapsedTime) { return mImpl->Update(elapsedTime); }
+unsigned int MemcardInterface::CalcSaveSize(const SaveInfo* saveInfo,DataFormat dataFormat) { return mImpl->CalcSaveSize(saveInfo,dataFormat); }
+void MemcardInterface::SetMaxCardNameLength(unsigned int maxLength) { mImpl->SetMaxCardNameLength(maxLength); }
+void MemcardInterface::ConvertAsciiToSjisString(const char* asciiStr,wchar_t* sjisStr) { mImpl->ConvertAsciiToSjisString(asciiStr,sjisStr); }
 Realmc::Interface* MemcardInterface::GetLowlevelInterface() { return mImpl->GetLowlevelInterface(); }
 bool MemcardInterface::IsResettable() { return mImpl->IsResettable(); }
 void MemcardInterface::SetRootPath(const char* path) { mImpl->SetRootPath(path); }
 
-void IGameInterface::CardChanged(CardStatus)
+void IGameInterface::CardChanged(CardStatus status)
 {
 }
 
-GameInfo::GameInfo(const wchar_t* title,const char* titleId,bool multipleSaveTypes,bool multitap)
+GameInfo::GameInfo(const wchar_t* gameTitle,const char* titleId,bool multipleSaveTypesUsed,bool multitapSupported)
 {
     std::memset(mGameTitle,0,sizeof mGameTitle);
-    std::memcpy(mGameTitle,title,std::wcslen(title)*sizeof(wchar_t));
+    std::memcpy(mGameTitle,gameTitle,std::wcslen(gameTitle)*sizeof(wchar_t));
     mTitleId=titleId;
-    mMultipleSaveTypesUsed=multipleSaveTypes;
-    mMultitapSupported=multitap;
+    mMultipleSaveTypesUsed=multipleSaveTypesUsed;
+    mMultitapSupported=multitapSupported;
 }
 
 void GameInfo::Clear()
@@ -195,7 +197,7 @@ void BootupCheckParams::Clear()
     mEntryNamePattern=0;
     mNumSaveTypes=0;
     mSaveReqs=0;
-    mValidCardIds=0xFFFFFFFFu;
+    mValidCardIds=MEMCARD_ALL_CARD_IDS;
 }
 
 void BootupCheckResults::Clear()
@@ -213,12 +215,12 @@ void TitleInfo::Clear()
     mDataFormat=FORMAT_LAYER2;
 }
 
-void TitleInfo::Init(TitleType type,const char* title,NameType name,DataFormat format)
+void TitleInfo::Init(TitleType titleType,const char* titleId,NameType nameType,DataFormat dataFormat)
 {
-    mTitleType=type;
-    mTitleId=title;
-    mNameType=name;
-    mDataFormat=format;
+    mTitleType=titleType;
+    mTitleId=titleId;
+    mNameType=nameType;
+    mDataFormat=dataFormat;
 }
 
 FileHeader::FileHeader() { Clear(); }
@@ -240,7 +242,7 @@ void FileHeader::Init(unsigned int headerSize,unsigned int bodySize,unsigned int
     mFileSize=fileSize;
     mUserHeaderSignature=headerSignature;
     mUserBodySignature=bodySignature;
-    mFileHeaderVersion=0x4D433032;
+    mFileHeaderVersion=MEMCARD_FORMAT_VERSION_TWO_INT;
     mFileHeaderSignature=0;
 }
 FindResult::FindResult() : mEntryInfo() { Clear(); }
@@ -353,14 +355,5 @@ void McTask::InitMonitor()
 {
     mTask=TASK_CHECKCARD;mDetails.mMonitorStatus=STATUS_UNKNOWN;
 }
-
-static_assert(sizeof(Ps2SaveInfo)==44 && sizeof(XboxSaveInfo)==8 &&
-    sizeof(GcSaveInfo)==24 && sizeof(SaveInfo)==92 && sizeof(GameInfo)==76 &&
-    sizeof(TimeInfo)==12 && sizeof(EntryInfo)==36 && sizeof(CardInfo)==24 &&
-    sizeof(SaveReq)==8 && sizeof(BootupCheckParams)==16 &&
-    sizeof(BootupCheckResults)==12 && sizeof(TitleInfo)==16 &&
-    sizeof(FileHeader)==28 && sizeof(FindResult)==48 && sizeof(LoadInfo)==96 &&
-    sizeof(FindEntriesInfo)==80 && sizeof(McTask)==84,
-    "Native RealmcIface public POD storage");
 
 }

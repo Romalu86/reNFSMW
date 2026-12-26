@@ -12,17 +12,14 @@ static void (*gEditNotifier)(const Collection *, unsigned int);
 static void (*gMessageSender)(const char *);
 #pragma bss_seg(pop)
 
-// PC 00452970.
 void SetEditNotifier(void (*notifier)(const Collection *, unsigned int)) {
     gEditNotifier = notifier;
 }
 
-// PC 00452980.
-void SetMessageSender(void (*sender)(const char *)) {
-    gMessageSender = sender;
+void SetMessageSender(void (*func)(const char *)) {
+    gMessageSender = func;
 }
 
-// PC 00452990; the PC's internal convention carries the argument in AL.
 static char TextToHex(char text) {
     if (text >= '0' && text <= '9')
         return text - '0';
@@ -33,23 +30,20 @@ static char TextToHex(char text) {
     return 0;
 }
 
-// PC 004529C0.
 static char NibbleChar(unsigned char b) {
     return b > 9u ? b + 'a' - 10u : b + '0';
 }
 
-// PC 004529D0. The size argument is unused in the PC body.
-static void ModifyMemory(unsigned char *memory, unsigned int, const char *text) {
+static void ModifyMemory(unsigned char *dataptr, unsigned int size, const char *text) {
     unsigned int length = static_cast<unsigned int>(strlen(text)) >> 1;
     while (length > 0u) {
         const char high = *text++;
         const char low = *text++;
-        *memory++ = static_cast<unsigned char>((TextToHex(high) << 4) | TextToHex(low));
+        *dataptr++ = static_cast<unsigned char>((TextToHex(high) << 4) | TextToHex(low));
         --length;
     }
 }
 
-// PC 00452A60. Byte order is the PC's original memory order.
 static void KeyToText(const void *data, char *output) {
     const unsigned char *bytes = static_cast<const unsigned char *>(data);
     for (unsigned int index = 0; index < 4u; ++index) {
@@ -60,8 +54,6 @@ static void KeyToText(const void *data, char *output) {
     *output = 0;
 }
 
-
-// Original local class: FDR2 raw008B63AC, public Attribute base, no extra storage.
 class TweakableAttribute : public Attribute {
 public:
     TweakableAttribute(Attribute& a);
@@ -69,18 +61,15 @@ public:
     using Attribute::GetElementPointer;
 };
 
-// PC 00454A30..00454A59. The implicit destructor only performs Attribute cleanup.
 TweakableAttribute::TweakableAttribute(Attribute& a) : Attribute(a)
 {
 }
 
-// PC 00456160..0045617D. This pointer operation has no default-data fallback.
 void* TweakableAttribute::GetPointer(unsigned int index) const
 {
     return GetElementPointer(index);
 }
 
-// PC 00454A70..00454B29. Native EBX carries a; all other operands are stack arguments.
 static unsigned int EncodeTweakPacketPrefix(Attribute& a, unsigned int index,
                                     const char* fieldName, char* buffer)
 {
@@ -100,7 +89,6 @@ static unsigned int EncodeTweakPacketPrefix(Attribute& a, unsigned int index,
                    className, collectionName, attributeName, index, fieldName);
 }
 
-// PC 00454B30..00454B88. The original fixed buffer has no native bounds check.
 void TweakAttribute(Attribute& a, unsigned int index,
                     const char* fieldName, const char* value)
 {
@@ -111,7 +99,6 @@ void TweakAttribute(Attribute& a, unsigned int index,
         gMessageSender(buffer);
 }
 
-// PC 00454B90..00454C22.
 void TweakAttribute(Attribute& a, unsigned int index,
                     const char* fieldName, const void* data, unsigned int bytes)
 {
@@ -131,7 +118,6 @@ void TweakAttribute(Attribute& a, unsigned int index,
         pcMessageSender(buffer);
 }
 
-// PC 0045A8F0..0045AC4C. Incoming separators deliberately differ from the encoder.
 bool DecodeLiveLinkMessage(const char* data)
 {
     const char* classname = data;
@@ -173,13 +159,13 @@ bool DecodeLiveLinkMessage(const char* data)
             const Definition* d = c->GetDefinition(attribKey);
             t = d->GetType();
             if (d->InLayout()) {
-                unsigned char* ptr = static_cast<unsigned char*>(collection->GetLayout()) + d->GetOffset();
+                unsigned char* attributeAddress = static_cast<unsigned char*>(collection->GetLayout()) + d->GetOffset();
                 if (d->IsArray()) {
-                    if (reinterpret_cast<Array*>(ptr)->GetCount() > 0u &&
-                        reinterpret_cast<Array*>(ptr)->GetCount() > index)
-                        dataptr = static_cast<unsigned char*>(reinterpret_cast<Array*>(ptr)->GetData(index));
+                    if (reinterpret_cast<Array*>(attributeAddress)->GetCount() > 0u &&
+                        reinterpret_cast<Array*>(attributeAddress)->GetCount() > index)
+                        dataptr = static_cast<unsigned char*>(reinterpret_cast<Array*>(attributeAddress)->GetData(index));
                 } else {
-                    dataptr = ptr;
+                    dataptr = attributeAddress;
                 }
             }
         }

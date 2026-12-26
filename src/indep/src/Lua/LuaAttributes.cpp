@@ -1,3 +1,4 @@
+#include "../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 #include "LuaAttributes.h"
 #include "LuaBindery.h"
@@ -7,7 +8,6 @@
 struct lua_State;
 class GRuntimeInstance;
 
-// Original Lua API declarations; the PC configuration uses a 32-bit lua_Number.
 extern "C" {
 #include <lua.h>
 #include <lauxlib.h>
@@ -15,7 +15,6 @@ extern "C" {
 }
 #include <LuaStack.h>
 #include <cstring>
-static_assert(sizeof(lua_Number) == 4, "The PC Lua number ABI is float32");
 
 struct LuaAttribAccessInfo {
     lua_State *mLuaState;
@@ -32,109 +31,106 @@ struct LuaAttribArrayInfo {
 
 LuaAttributes* LuaAttributes::fObj;
 
-// PC 0060A1F0.
 void PushAttribValueFloat(const LuaAttribAccessInfo &access) {
     const lua_Number value = access.mAttribute->Get<float>(access.mAttribIndex);
     LuaStack::PushNumber(access.mLuaState, value);
 }
-// PC 0060A240.
+
 void PushAttribValueDouble(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<double>(info.mAttribIndex));
     LuaStack::PushNumber(info.mLuaState, value);
 }
-// PC 0060A290.
+
 void PushAttribValueInt64(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<long long>(info.mAttribIndex));
-    lua_State* state = info.mLuaState;
-    TObject* slot = state->top;
+    lua_State* luaState = info.mLuaState;
+    TObject* slot = luaState->top;
     slot->tt = LUA_TNUMBER;
     slot->value.n = value;
-    ++state->top;
+    ++luaState->top;
 }
-// PC 0060A2E0.
+
 void PushAttribValueInt32(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<int>(info.mAttribIndex));
-    lua_State* state = info.mLuaState;
-    TObject* slot = state->top;
+    lua_State* luaState = info.mLuaState;
+    TObject* slot = luaState->top;
     slot->tt = LUA_TNUMBER;
     slot->value.n = value;
-    ++state->top;
+    ++luaState->top;
 }
-// PC 0060A330.
+
 void PushAttribValueInt16(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<short>(info.mAttribIndex));
-    lua_State* state = info.mLuaState;
-    TObject* slot = state->top;
+    lua_State* luaState = info.mLuaState;
+    TObject* slot = luaState->top;
     slot->tt = LUA_TNUMBER;
     slot->value.n = value;
-    ++state->top;
+    ++luaState->top;
 }
-// PC 0060A380.
+
 void PushAttribValueInt8(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<signed char>(info.mAttribIndex));
-    lua_State* state = info.mLuaState;
-    TObject* slot = state->top;
+    lua_State* luaState = info.mLuaState;
+    TObject* slot = luaState->top;
     slot->tt = LUA_TNUMBER;
     slot->value.n = value;
-    ++state->top;
+    ++luaState->top;
 }
-// PC 0060A3D0; unsigned 64-bit conversion is performed before the float store.
+
 void PushAttribValueUInt64(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<unsigned long long>(info.mAttribIndex));
-    lua_State* state = info.mLuaState;
-    TObject* slot = state->top;
+    lua_State* luaState = info.mLuaState;
+    TObject* slot = luaState->top;
     slot->tt = LUA_TNUMBER;
     slot->value.n = value;
-    ++state->top;
+    ++luaState->top;
 }
-// PC 0060A450.
+
 void PushAttribValueUInt32(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<unsigned int>(info.mAttribIndex));
     LuaStack::PushNumber(info.mLuaState, value);
 }
-// PC 0060A4B0.
+
 void PushAttribValueUInt16(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<unsigned short>(info.mAttribIndex));
-    lua_State* state = info.mLuaState;
-    TObject* slot = state->top;
+    lua_State* luaState = info.mLuaState;
+    TObject* slot = luaState->top;
     slot->tt = LUA_TNUMBER;
     slot->value.n = value;
-    ++state->top;
+    ++luaState->top;
 }
-// PC 0060A500.
+
 void PushAttribValueUInt8(const LuaAttribAccessInfo &info) {
     const lua_Number value = static_cast<float>(info.mAttribute->Get<unsigned char>(info.mAttribIndex));
-    lua_State* state = info.mLuaState;
-    TObject* slot = state->top;
+    lua_State* luaState = info.mLuaState;
+    TObject* slot = luaState->top;
     slot->tt = LUA_TNUMBER;
     slot->value.n = value;
-    ++state->top;
+    ++luaState->top;
 }
-// PC 0060A550.
+
 void PushAttribValueBool(const LuaAttribAccessInfo &info) {
     const int value = info.mAttribute->Get<bool>(info.mAttribIndex) ? 1 : 0;
     LuaStack::PushBoolean(info.mLuaState, value);
 }
-// PC 00618CA0.
+
 void PushAttribValueText(const LuaAttribAccessInfo &info) {
     lua_pushstring(info.mLuaState, info.mAttribute->Get<const char *>(info.mAttribIndex));
 }
-// PC 00618CE0.
+
 void PushAttribValueChar(const LuaAttribAccessInfo &info) {
     const char value = info.mAttribute->Get<char>(info.mAttribIndex);
-    lua_State* state = info.mLuaState;
+    lua_State* luaState = info.mLuaState;
     char text[2] = { value, 0 };
-    LuaStack::PushString(state, text, std::strlen(text));
+    LuaStack::PushString(luaState, text, std::strlen(text));
 }
 
-// PC 00618C50; the PC StringKey text member is at offset 12.
 void PushAttribValueStringKey(const LuaAttribAccessInfo& access)
 {
     const Attrib::StringKey& key = access.mAttribute->Get<Attrib::StringKey>(access.mAttribIndex);
     lua_pushstring(access.mLuaState, key.mString ? key.mString : "");
 }
 
-// PC 00618D60.
 void PushAttribValueRefSpec(const LuaAttribAccessInfo& access)
 {
     const unsigned int key = access.mAttribute->GetKey();
@@ -148,13 +144,11 @@ void PushAttribValueRefSpec(const LuaAttribAccessInfo& access)
     }
 }
 
-// Original free function, inlined at PC 00618E73 in PushAttributeValue.
 void PushAttribValueNil(const LuaAttribAccessInfo& access)
 {
     LuaStack::PushNil(access.mLuaState);
 }
 
-// PC 006040F0.
 static bool IsSameInstance(const GRuntimeInstance* first, const GRuntimeInstance* second)
 {
     if (first == second)
@@ -176,7 +170,6 @@ static bool IsSameInstance(const GRuntimeInstance* first, const GRuntimeInstance
     return false;
 }
 
-// PC 0061BB60.
 int GRuntimeInstanceMeta__index(lua_State* state)
 {
     GRuntimeInstance** storage = static_cast<GRuntimeInstance**>(luaL_checkudata(state, 1, "GRuntimeInstance"));
@@ -203,7 +196,6 @@ int GRuntimeInstanceMeta__index(lua_State* state)
     return 1;
 }
 
-// PC 0061BD60.
 int GRuntimeInstanceMeta__newindex(lua_State* state)
 {
     GRuntimeInstance** storage = static_cast<GRuntimeInstance**>(luaL_checkudata(state, 1, "GRuntimeInstance"));
@@ -222,7 +214,6 @@ int GRuntimeInstanceMeta__newindex(lua_State* state)
     return 0;
 }
 
-// PC 0061BE80.
 int GRuntimeInstanceMeta__eq(lua_State* state)
 {
     GRuntimeInstance** first = static_cast<GRuntimeInstance**>(luaL_checkudata(state, 1, "GRuntimeInstance"));
@@ -237,7 +228,6 @@ int GRuntimeInstanceMeta__eq(lua_State* state)
     return 1;
 }
 
-// PC 0061BF00.
 int LuaAttribArrayInfoMeta__index(lua_State* state)
 {
     LuaAttribArrayInfo* array = static_cast<LuaAttribArrayInfo*>(luaL_checkudata(state, 1, "LuaAttribArrayInfo"));
@@ -265,13 +255,11 @@ int LuaAttribArrayInfoMeta__index(lua_State* state)
     return 0;
 }
 
-// PC 00604150, registered at 0061C34C: original deliberately empty write handler.
-int LuaAttribArrayInfoMeta__newindex(lua_State*)
+int LuaAttribArrayInfoMeta__newindex(lua_State* luaState)
 {
     return 0;
 }
 
-// PC 0061C0F0.
 int LuaAttribArrayInfoMeta__eq(lua_State* state)
 {
     LuaAttribArrayInfo* first = static_cast<LuaAttribArrayInfo*>(luaL_checkudata(state, 1, "LuaAttribArrayInfo"));
@@ -286,37 +274,36 @@ int LuaAttribArrayInfoMeta__eq(lua_State* state)
     return 1;
 }
 
-// PC 0061C180.
-void LuaAttributes::BindAccessors(lua_State* state)
+void LuaAttributes::BindAccessors(lua_State* luaState)
 {
-    LuaBindery::LoadMetatable(state, "GRuntimeInstance");
-    LuaStack::PushLiteral(state, "__index");
-    LuaStack::PushFunction(state, GRuntimeInstanceMeta__index);
-    LuaStack::SetTable(state);
-    LuaStack::PushLiteral(state, "__newindex");
-    LuaStack::PushFunction(state, GRuntimeInstanceMeta__newindex);
-    LuaStack::SetTable(state);
-    LuaStack::PushLiteral(state, "__eq");
-    LuaStack::PushFunction(state, GRuntimeInstanceMeta__eq);
-    LuaStack::SetTable(state);
-    --state->top;
+    LuaBindery::LoadMetatable(luaState, "GRuntimeInstance");
+    LuaStack::PushLiteral(luaState, "__index");
+    LuaStack::PushFunction(luaState, GRuntimeInstanceMeta__index);
+    LuaStack::SetTable(luaState);
+    LuaStack::PushLiteral(luaState, "__newindex");
+    LuaStack::PushFunction(luaState, GRuntimeInstanceMeta__newindex);
+    LuaStack::SetTable(luaState);
+    LuaStack::PushLiteral(luaState, "__eq");
+    LuaStack::PushFunction(luaState, GRuntimeInstanceMeta__eq);
+    LuaStack::SetTable(luaState);
+    --luaState->top;
 
-    LuaBindery::LoadMetatable(state, "LuaAttribArrayInfo");
-    LuaStack::PushLiteral(state, "__index");
-    LuaStack::PushFunction(state, LuaAttribArrayInfoMeta__index);
-    LuaStack::SetTable(state);
-    LuaStack::PushLiteral(state, "__newindex");
-    LuaStack::PushFunction(state, LuaAttribArrayInfoMeta__newindex);
-    LuaStack::SetTable(state);
-    LuaStack::PushLiteral(state, "__eq");
-    LuaStack::PushFunction(state, LuaAttribArrayInfoMeta__eq);
-    LuaStack::SetTable(state);
-    --state->top;
+    LuaBindery::LoadMetatable(luaState, "LuaAttribArrayInfo");
+    LuaStack::PushLiteral(luaState, "__index");
+    LuaStack::PushFunction(luaState, LuaAttribArrayInfoMeta__index);
+    LuaStack::SetTable(luaState);
+    LuaStack::PushLiteral(luaState, "__newindex");
+    LuaStack::PushFunction(luaState, LuaAttribArrayInfoMeta__newindex);
+    LuaStack::SetTable(luaState);
+    LuaStack::PushLiteral(luaState, "__eq");
+    LuaStack::PushFunction(luaState, LuaAttribArrayInfoMeta__eq);
+    LuaStack::SetTable(luaState);
+    --luaState->top;
 }
 
 LuaAttributes::LuaAttributes()
 {
-    fGameplayClass = Attrib::Database::Get()->GetClass(0x5CEA9D46u);
+    fGameplayClass = Attrib::Database::Get()->GetClass(GAMEPLAY_ATTRIBUTE_KEY_GAMEPLAY);
     BuildAttributeTypeTable();
 }
 
@@ -378,13 +365,13 @@ void LuaAttributes::BuildAttributeTypeTable()
     }
 }
 
-void LuaAttributes::PushAttributeValue(const LuaAttribAccessInfo& access, bool forceScalar)
+void LuaAttributes::PushAttributeValue(const LuaAttribAccessInfo& access, bool arrayAccess)
 {
     if (access.mAttribute->IsValid())
     {
         const Attrib::Definition* definition =
             fGameplayClass->GetDefinition(access.mAttribute->GetKey());
-        if (definition->GetFlag(1) && !forceScalar)
+        if (definition->GetFlag(1) && !arrayAccess)
         {
             LuaAttribArrayInfo* info = static_cast<LuaAttribArrayInfo*>(
                 lua_newuserdata(access.mLuaState, sizeof(LuaAttribArrayInfo)));

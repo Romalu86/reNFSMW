@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "../../../../tools/attribsys/runtime/attribhash.h"
 #include "../../../../libs/support/utility/UMath.h"
 
@@ -16,7 +17,7 @@ public:
         unsigned char PunchThroughAlphaRef;
     };
 
-    static unsigned int ClassKey() { return 0xD32A743Fu; }
+    static unsigned int ClassKey() { return ATTR_CLASS_LIGHT_MATERIALS; }
 
     lightmaterials(unsigned int key,unsigned int msgPort,UTL::COM::IUnknown* owner)
         : Instance(FindCollection(ClassKey(),key),msgPort,owner)

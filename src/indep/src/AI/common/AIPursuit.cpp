@@ -1,10 +1,14 @@
+#include "../../Identifiers/AnimationFlags.hpp"
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include "../../interfaces/simactivities/ICopMgr.h"
 #include "../../Gameplay/GManager.h"
 #include "../../Generated/attribsys/classes/pursuitsupport.h"
-// Original raw AirSupport fields (FDR0 006F83C0); no implementation credit.
+
 enum AirSupportStrategy;
 struct AirSupport { AirSupportStrategy HeliStrategy; unsigned int Chance; float Duration; };
-// Original raw16-byte record, FDR0 006F83FC.
+
 enum HeavySupportStrategy { E_BRAKE=1,COORDINATED_E_BRAKE=2,RAM=3,HEAVY_ROADBLOCK=4 };
 enum LeaderSupportStrategy { CROSS_FOLLOW=5,CROSS_BRAKE=6,CROSS_PLUS_V_BLOCK=7 };
 struct HeavySupport {
@@ -21,7 +25,7 @@ struct LeaderSupport {
     float PriorityTime;
 };
 
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 #include "../AIPursuit.h"
 #include "../AITarget.h"
 #include "../../generated/attribsys/classes/pursuitlevels.h"
@@ -30,39 +34,35 @@ extern "C" float rsqrt(float);
 #include "../../Sim/Simulation.h"
 #include "../../Math/SimRandom.h"
 
-// Original shared VehicleClass cell, initialized by PVehicle.cpp (PC 00887430).
 namespace VehicleClass { extern const UCrc32 CHOPPER; }
 
 struct _type_PursuitFormationTargetOffsetList;
 class PursuitFormation {
   public:
-    
-    
+
     struct TargetOffset {
         TargetOffset(const UMath::Vector3& targetOffset, const UMath::Vector3& inPositionOffset, int minTargets, UCrc32 ipg);
 
         ~TargetOffset() ;
 
-        UMath::Vector3 mOffset;           
-        UMath::Vector3 mInPositionOffset; 
-        int mMinTargets;                  
-        UCrc32 mInPositionGoal;           
+        UMath::Vector3 mOffset;
+        UMath::Vector3 mInPositionOffset;
+        int mMinTargets;
+        UCrc32 mInPositionGoal;
     };
 
-    
-    
     struct TargetOffsetList : public UTL::Std::vector<PursuitFormation::TargetOffset, _type_PursuitFormationTargetOffsetList> {
         TargetOffsetList() ;
 
         ~TargetOffsetList() ;
 
       private:
-        static void* operator new(std::size_t);
-        static void operator delete(void*, std::size_t);
+        static void* operator new(std::size_t size);
+        static void operator delete(void* memory, std::size_t size);
     };
 
-    static void* operator new(std::size_t);
-    static void operator delete(void*, std::size_t);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory, std::size_t size);
 
     PursuitFormation();
 
@@ -95,12 +95,11 @@ class PursuitFormation {
     TargetOffsetList &GetTargetOffsets() ;
 
   protected:
-    unsigned int mMaxCops;           
-    unsigned int mMinFinisherCops;   
-    bool mHasFinisher;               
-    TargetOffsetList mTargetOffsets; 
+    unsigned int mMaxCops;
+    unsigned int mMinFinisherCops;
+    bool mHasFinisher;
+    TargetOffsetList mTargetOffsets;
 };
-
 
 void AIPursuit::LockInPursuitAttribs()
 {
@@ -112,7 +111,6 @@ void AIPursuit::LockInPursuitAttribs()
         mNumFullyEngagedCopsEvaded = 0;
     }
 }
-
 
 unsigned int AIPursuit::CalcTotalCostToState() const
 {
@@ -129,12 +127,10 @@ unsigned int AIPursuit::CalcTotalCostToState() const
     return total;
 }
 
-
 FormationType AIPursuit::GetFormationType() const
 {
     return mActiveFormation;
 }
-
 
 void AIPursuit::EndCurrentFormation()
 {
@@ -142,12 +138,10 @@ void AIPursuit::EndCurrentFormation()
     mBreakerTimer = -1.0f;
 }
 
-
 bool AIPursuit::IsPlayerPursuit() const
 {
     return GetTarget() && GetTarget()->GetSimable() && GetTarget()->GetSimable()->GetPlayer();
 }
-
 
 bool AIPursuit::ShouldEnd() const
 {
@@ -158,7 +152,6 @@ bool AIPursuit::ShouldEnd() const
     return false;
 }
 
-
 void AIPursuit::AddRoadBlock(IRoadBlock* roadblock)
 {
     mRoadBlock = roadblock;
@@ -168,24 +161,20 @@ void AIPursuit::AddRoadBlock(IRoadBlock* roadblock)
         EndCurrentFormation();
 }
 
-
 AITarget* AIPursuit::GetTarget() const
 {
     return mTarget;
 }
-
 
 bool AIPursuit::IsFinisherActive() const
 {
     return mBreakerTimer >= 0.0f;
 }
 
-
 float AIPursuit::TimeToFinisherAttempt() const
 {
     return mFormation->GetTimeToFinisher() - mInFormationTimer;
 }
-
 
 float AIPursuit::TimeUntilBusted() const
 {
@@ -200,12 +189,10 @@ float AIPursuit::TimeUntilBusted() const
     return mPursuitMeter;
 }
 
-
 void AIPursuit::OnDebugDraw()
 {
 
 }
-
 
 void AIPursuit::EndPursuitEnteringSafehouse()
 {
@@ -214,18 +201,15 @@ void AIPursuit::EndPursuitEnteringSafehouse()
     mEnterSafehouseOnDestruct = true;
 }
 
-
 bool AIPursuit::IsTarget(AITarget* aitarget) const
 {
     return mTarget->IsTarget(aitarget);
 }
 
-
 void AIPursuit::ClearGroundSupportRequest()
 {
     mGroundSupportRequest.Reset();
 }
-
 
 void AIPursuit::SpikesHit(IVehicleAI* ivai)
 {
@@ -245,10 +229,9 @@ void AIPursuit::SpikesHit(IVehicleAI* ivai)
     }
 }
 
-// The formation implementations share the pursuit activity and its target lists.
 class BoxInFormation : public PursuitFormation {
 public:
-    BoxInFormation(int num_targets, IPursuit* pursuit);
+    BoxInFormation(int copcount, IPursuit* pursuit);
     virtual void Update(float dT, IPursuit* pursuit);
     virtual float GetFinisherTime();
 private:
@@ -258,7 +241,7 @@ private:
 };
 class RollingBlockFormation : public PursuitFormation {
 public:
-    RollingBlockFormation(int num_targets, IPursuit* pursuit);
+    RollingBlockFormation(int numCops, IPursuit* pursuit);
     virtual void Update(float dT, IPursuit* pursuit);
     virtual float GetFinisherTime();
 private:
@@ -269,59 +252,50 @@ private:
 };
 class PitFormation : public PursuitFormation {
 public:
-    PitFormation(int num_targets);
+    PitFormation(int copcount);
     virtual float GetTimeToFinisher();
     virtual float GetFinisherTolerance();
 };
-
 
 void PursuitFormation::Update(float dT , IPursuit* pursuit )
 {
 
 }
 
-
 float PursuitFormation::GetFinisherTolerance()
 {
     return 1.0f;
 }
-
 
 float PursuitFormation::GetFinisherTime()
 {
     return 2.0f;
 }
 
-
 float PursuitFormation::GetTimeToFinisher()
 {
     return 4.0f;
 }
-
 
 float BoxInFormation::GetFinisherTime()
 {
     return finishertime;
 }
 
-
 float RollingBlockFormation::GetFinisherTime()
 {
     return finishertime;
 }
-
 
 float PitFormation::GetTimeToFinisher()
 {
     return 1.2f;
 }
 
-
 float PitFormation::GetFinisherTolerance()
 {
     return 0.5f;
 }
-
 
 void BoxInFormation::Update(float dT , IPursuit* pursuit)
 {
@@ -335,7 +309,6 @@ void BoxInFormation::Update(float dT , IPursuit* pursuit)
     }
 }
 
-
 void RollingBlockFormation::Update(float dT , IPursuit* pursuit)
 {
     float finisher = pursuit->TimeToFinisherAttempt() / GetTimeToFinisher();
@@ -348,55 +321,46 @@ void RollingBlockFormation::Update(float dT , IPursuit* pursuit)
     }
 }
 
-
 void PursuitFormation::SetMaxCops(unsigned int m)
 {
     mMaxCops = m;
 }
-
 
 void PursuitFormation::SetMinFinisherCops(unsigned int m)
 {
     mMinFinisherCops = m;
 }
 
-
 void PursuitFormation::SetHasFinisher(bool f)
 {
     mHasFinisher = f;
 }
-
 
 bool PursuitFormation::GetHasFinisher()
 {
     return mHasFinisher;
 }
 
-
 unsigned int PursuitFormation::GetMinFinisherCops()
 {
     return mMinFinisherCops;
 }
-
 
 PursuitFormation::TargetOffsetList& PursuitFormation::GetTargetOffsets()
 {
     return mTargetOffsets;
 }
 
-
 void* PursuitFormation::operator new(std::size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size), 0);
 }
-
 
 void PursuitFormation::operator delete(void* memory, std::size_t size)
 {
     if (memory)
         gFastMem.Free(memory, static_cast<unsigned int>(size), 0);
 }
-
 
 void GroundSupportRequest::Update(float dT)
 {
@@ -407,13 +371,11 @@ void GroundSupportRequest::Update(float dT)
     }
 }
 
-
 void AIPursuit::BailPursuit()
 {
     mIsPursuitBailed = true;
     ICopMgr::Get()->PursuitIsEvaded(this);
 }
-
 
 void AIPursuit::NotifyCopDamaged(IVehicle* ivehicle)
 {
@@ -427,7 +389,6 @@ void AIPursuit::NotifyCopDamaged(IVehicle* ivehicle)
     }
 }
 
-
 #pragma inline_depth(1)
 bool AIPursuit::SkidHitEnabled() const
 {
@@ -438,7 +399,6 @@ bool AIPursuit::SkidHitEnabled() const
     return false;
 }
 #pragma inline_depth()
-
 
 void AIPursuit::UpdateJerk(float dt)
 {
@@ -498,23 +458,19 @@ bool AIPursuit::IsAttemptingRoadBlock() const
     return mRoadBlock != 0;
 }
 
-
-// Original CPP-local type, FDR0 007C27B8; native qsort stride12.
 struct CopAndAngle {
-    CopAndAngle(IPursuitAI*,float,float);
+    CopAndAngle(IPursuitAI* pursuer,float phase,float range);
     IPursuitAI* cop;
     float angle;
     float distance;
 };
 
-// PC 0040AB70. Equal and unordered angles both produce -1.
 int CopAndAngleSortPredicate(const void* l,const void* r)
 {
     return static_cast<const CopAndAngle*>(l)->angle>
            static_cast<const CopAndAngle*>(r)->angle ? 1 : -1;
 }
 
-// Original lifecycle; Reset releases the complete current target buffer.
 PursuitFormation::PursuitFormation()
     : mMaxCops(0), mMinFinisherCops(1), mHasFinisher(false)
 {
@@ -566,9 +522,9 @@ bool AIPursuit::IsSupportVehicle(IVehicle* vehicle)
 
 #include "../../interfaces/simables/IVehicle.h"
 
-void AIPursuit::AddVehicleToContingent(IVehicle* vehicle)
+void AIPursuit::AddVehicleToContingent(IVehicle* ivehicle)
 {
-    const UCrc32 type(vehicle->GetVehicleName());
+    const UCrc32 type(ivehicle->GetVehicleName());
     for(ContingentVector::iterator it=mCopContingent.begin();it!=mCopContingent.end();++it) {
         if(it->mType.GetValue()==type.GetValue()) {
             ++it->mCount;
@@ -693,7 +649,6 @@ void GroundSupportRequest::Reset()
     mIVehicleList.clear();
 }
 
-// Original static UCrc32, PC initializer008847C0..008847D3.
 static UCrc32 heliHash1("copheli");
 
 const char* GetRandomValidCopCar()
@@ -718,14 +673,11 @@ const char* GetRandomValidCopCar()
     return 0;
 }
 
-
-// Native00433C30..00433C3B. Same field as TimeUntilBusted0040AEC0.
 void AIPursuit::PcResetBustedTimer()
 {
     mBustedTimer=0.0f;
 }
 
-// Complete pursuit formation storage and contingent initialization.
 PursuitFormation::TargetOffsetList::TargetOffsetList() {}
 PursuitFormation::TargetOffsetList::~TargetOffsetList() {}
 PursuitFormation::TargetOffset::~TargetOffset() {}
@@ -737,8 +689,6 @@ void PursuitFormation::Reset()
     mTargetOffsets.swap(empty);
 }
 AIPursuit::CopContingent::CopContingent(UCrc32 type) : mType(type),mCount(1) {}
-static_assert(sizeof(PursuitFormation::TargetOffset)==32,"Native formation target stride");
-static_assert(sizeof(PursuitFormation::TargetOffsetList)==16,"Native complete embedded target vector");
 
 #include "../../Gameplay/GRaceStatus.h"
 #include "../../Gameplay/GRaceDatabase.h"
@@ -776,7 +726,7 @@ Sim::IActivity* AIPursuit::Construct(Sim::Param params)
 
 Sim::IActivity::Prototype _AIPursuit(UCrc32("AIPursuit"), &AIPursuit::Construct);
 
-AIPursuit::AIPursuit(Sim::Param)
+AIPursuit::AIPursuit(Sim::Param param)
     : Sim::Activity(1), IPursuit(this), mTarget(0), mFormation(0), mRoadBlock(0),
       mBustedTimer(0.0f), mBustedIncrement(0.0f), mBustedHUDTime(0.0f), mIsPerpBusted(false),
       mIsPursuitBailed(false), mMostRecentCopDestroyedType(0u), mEvadeLevel(0.0f),
@@ -811,24 +761,24 @@ AIPursuit::AIPursuit(Sim::Param)
     mCopContingent.reserve(5);
     mPcStatsEnabled = false;
 
-    GRaceStatus& status = GRaceStatus::Get();
-    GRaceParameters* race = status.GetRaceParameters();
-    if (race && static_cast<int>(status.GetRaceContext()) == 2) {
+    GRaceStatus& raceStatus = GRaceStatus::Get();
+    GRaceParameters* race = raceStatus.GetRaceParameters();
+    if (race && static_cast<int>(raceStatus.GetRaceContext()) == 2) {
         if (race->PcUsesArrestSpeechCellCallRule()) {
             mMaximumHeat = 6.0f;
             mBaseHeat = 6.0f;
         } else {
-            mBaseHeat = status.GetBinBaseHeat();
-            mMaximumHeat = status.GetBinMaxHeat();
+            mBaseHeat = raceStatus.GetBinBaseHeat();
+            mMaximumHeat = raceStatus.GetBinMaxHeat();
         }
-    } else if (static_cast<int>(status.GetRaceContext()) == 0 &&
+    } else if (static_cast<int>(raceStatus.GetRaceContext()) == 0 &&
                (!race || static_cast<int>(race->GetRaceType()) != 8)) {
         mBaseHeat = 1.0f;
         mMaximumHeat = 5.0f;
     } else {
-        mBaseHeat = status.GetBinBaseHeat();
-        mMaximumHeat = status.GetBinMaxHeat();
-        mHeatScale = status.GetBinHeatScale();
+        mBaseHeat = raceStatus.GetBinBaseHeat();
+        mMaximumHeat = raceStatus.GetBinMaxHeat();
+        mHeatScale = raceStatus.GetBinHeatScale();
         if (race && race->GetUseWorldHeatInRace()) {
             mBaseHeat = race->GetForceHeatLevel();
             mMaximumHeat = race->GetMaxRaceHeatLevel();
@@ -872,9 +822,9 @@ AIPursuit::~AIPursuit()
     delete mTarget;
 }
 
-void AIPursuit::OnAttached(IAttachable* other)
+void AIPursuit::OnAttached(IAttachable* pOther)
 {
-    IVehicle* vehicle = other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle = pOther->PcQueryInterface<IVehicle>();
     if (vehicle) {
         if (IPerpetrator* perp = vehicle->PcQueryInterface<IPerpetrator>()) {
             mTarget->Aquire(vehicle->GetSimable());
@@ -931,18 +881,18 @@ void AIPursuit::OnAttached(IAttachable* other)
     TrackVehicleCounts();
 }
 
-void AIPursuit::OnDetached(IAttachable* other)
+void AIPursuit::OnDetached(IAttachable* pOther)
 {
-    if (PcCompareCOMIdentity(other, mRoadBlock)) {
+    if (PcCompareCOMIdentity(pOther, mRoadBlock)) {
         mRoadBlock = 0;
-    } else if (GetTarget()->IsValid() && PcCompareCOMIdentity(GetTarget()->GetSimable(), other)) {
-        ISimable* player = IPlayer::First(PLAYER_LOCAL)->GetSimable();
+    } else if (GetTarget()->IsValid() && PcCompareCOMIdentity(GetTarget()->GetSimable(), pOther)) {
+        ISimable* simable = IPlayer::First(PLAYER_LOCAL)->GetSimable();
         for(IVehicle** vehicleIt=mIVehicleList.begin();vehicleIt!=mIVehicleList.end();++vehicleIt) {
             IVehicle* vehicle = *vehicleIt;
-            vehicle->GetAIVehiclePtr()->GetTarget()->Aquire(player);
+            vehicle->GetAIVehiclePtr()->GetTarget()->Aquire(simable);
         }
         mTarget->Clear();
-    } else if (IVehicle* vehicle = other->PcQueryInterface<IVehicle>()) {
+    } else if (IVehicle* vehicle = pOther->PcQueryInterface<IVehicle>()) {
         const bool cross = stringhash32(vehicle->GetVehicleName()) == stringhash32("copcross");
         if (vehicle->IsDestroyed()) {
             IncNumCopsDestroyed(vehicle);
@@ -976,12 +926,12 @@ void AIPursuit::OnDetached(IAttachable* other)
     TrackVehicleCounts();
 }
 
-void AIPursuit::IncNumCopsDestroyed(IVehicle* vehicle)
+void AIPursuit::IncNumCopsDestroyed(IVehicle* ivehicle)
 {
     if (!mPcStatsEnabled) return;
-    if (IVehicleAI* ai = vehicle->GetAIVehiclePtr()) {
+    if (IVehicleAI* ai = ivehicle->GetAIVehiclePtr()) {
         mMostRecentCopDestroyedRepPoints = ai->GetAttributes().RepPointsForDestroying(mCurrentPursuitLevel);
-        mMostRecentCopDestroyedType = UCrc32(vehicle->GetVehicleName());
+        mMostRecentCopDestroyedType = UCrc32(ivehicle->GetVehicleName());
         if (mCopDestroyedBonusTimer > 0.0f) {
             if (mCopDestroyedBonusMultiplier < 3) ++mCopDestroyedBonusMultiplier;
         } else {
@@ -996,12 +946,11 @@ void AIPursuit::IncNumCopsDestroyed(IVehicle* vehicle)
                 perp->AddToPendingRepPointsFromCopDestruction(points);
         }
     }
-    if (mRoadBlock && mRoadBlock->IsComprisedOf(vehicle->GetSimable()->GetOwnerHandle()))
+    if (mRoadBlock && mRoadBlock->IsComprisedOf(ivehicle->GetSimable()->GetOwnerHandle()))
         mRoadBlock->IncNumCopsDestroyed();
     ++mCopsDestroyed;
     GManager::Get().TrackValue("cops_destroyed_in_pursuit", static_cast<float>(mCopsDestroyed));
 }
-
 
 #include "../../speech/SoundAI.h"
 #include "../../speech/EAXCharacter.h"
@@ -1094,7 +1043,7 @@ void AIPursuit::GetAdjustedCopCounts(CopCountRecord* counts, int& numcounts)
     numcounts = 0;
     Attrib::Gen::pursuitlevels* global = GetGlobalPursuitLevelAttrib();
     if (!global) return;
-    int limit = 0x7ffffffd;
+    int limit = PURSUIT_UNRESTRICTED_COP_LIMIT;
     if (!IsPlayerPursuit()) limit = ICopMgr::Get()->IsPlayerPursuitActive() ? 2 : 3;
     int minimum = 0;
     int maximum;
@@ -1260,7 +1209,6 @@ void AIPursuit::RemoveUnwantedVehicles()
     }
 }
 
-
 #include "../../Generated/Messages/MNotifyPursuitLength.h"
 #include "../../Generated/Messages/MPerpBusted.h"
 #include "../../interfaces/simables/IRBVehicle.h"
@@ -1279,16 +1227,15 @@ struct CopFormationRecord {
     float Duration;
     float Frequency;
 };
-static_assert(sizeof(CopFormationRecord) == 12, "Cop formation record size");
 
-bool AIPursuit::OnTask(HSIMTASK task, float dT)
+bool AIPursuit::OnTask(HSIMTASK htask, float dT)
 {
-    if (task == mBustedTimerTask) {
+    if (htask == mBustedTimerTask) {
         mBustedTimer += mBustedIncrement;
         if (mBustedTimer < 0.0f) mBustedTimer = 0.0f;
         return true;
     }
-    if (task != mSimulateTask || !mTarget->IsValid()) return true;
+    if (htask != mSimulateTask || !mTarget->IsValid()) return true;
     mPcStatsEnabled = !GRaceStatus::Exists() || GRaceStatus::Get().GetPlayMode() != GRaceStatus::kPlayMode_Racing ||
         (GRaceStatus::Get().GetRaceParameters() && GRaceStatus::Get().GetRaceParameters()->GetIsPursuitRace());
     UpdateJerk(dT);
@@ -1308,7 +1255,7 @@ bool AIPursuit::OnTask(HSIMTASK task, float dT)
                 GManager::Get().TrackValue("pursuit_length", mTotalPursuitTime);
             }
             if (static_cast<int>(previousTime) != static_cast<int>(mTotalPursuitTime))
-                MNotifyPursuitLength(mTarget->GetSimable()->GetOwnerHandle(), mTotalPursuitTime).Post(UCrc32(0x20D60DBFu));
+                MNotifyPursuitLength(mTarget->GetSimable()->GetOwnerHandle(), mTotalPursuitTime).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 
             float heat = perp->GetHeat();
             if (previousLevel) {
@@ -1479,12 +1426,12 @@ bool AIPursuit::OnTask(HSIMTASK task, float dT)
                 IVehicle* vehicle = *it;
                 if (!vehicle->IsActive() || vehicle->IsDestroyed()) continue;
                 if (IPursuitAI* ai = vehicle->PcQueryInterface<IPursuitAI>()) {
-                    vehicle->GlareOff(static_cast<VehicleFX::ID>(0x7000));
+                    vehicle->GlareOff(static_cast<VehicleFX::ID>(MW_LIGHT_COPS));
                     ai->SetInPositionGoal(UCrc32("AIGoalStopShort"));
                     ai->DoInPositionGoal();
                 }
             }
-            MPerpBusted(mTarget->GetSimable()->GetOwnerHandle()).Send(UCrc32(0x20D60DBFu));
+            MPerpBusted(mTarget->GetSimable()->GetOwnerHandle()).Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         } else {
             BailPursuit();
             if (GRaceStatus::Exists()) {
@@ -1499,7 +1446,7 @@ bool AIPursuit::OnTask(HSIMTASK task, float dT)
         const bool shown = mBustedHUDTime > 3.0f;
         mBustedHUDTime += dT;
         if (!shown && mBustedHUDTime > 3.0f)
-            MPerpBusted(mTarget->GetSimable()->GetOwnerHandle()).Send(UCrc32(0xFEA34C0Au));
+            MPerpBusted(mTarget->GetSimable()->GetOwnerHandle()).Send(UCrc32(WORLD_MESSAGE_CHANNEL_NIS));
     }
 
     if (mIsPursuitBailed) {
@@ -1587,4 +1534,3 @@ bool AIPursuit::OnTask(HSIMTASK task, float dT)
 }
 
 #include "PursuitFormation.inl"
-

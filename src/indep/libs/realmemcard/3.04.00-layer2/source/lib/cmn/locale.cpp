@@ -12,22 +12,22 @@ void SetLocaleGetStrCallback(const char* (*callback)(int))
 {
     gLocaleCallback=callback;
 }
-const wchar_t* GetString(int id,const char* signature,...)
+const wchar_t* GetString(int strID,const char* parameterTypes,...)
 {
-    const int count=signature ? static_cast<int>(std::strlen(signature)) : 0;
+    const int count=parameterTypes ? static_cast<int>(std::strlen(parameterTypes)) : 0;
     std::uintptr_t arguments[15];
     va_list values;
-    va_start(values,signature);
+    va_start(values,parameterTypes);
     for(int i=0;i<count;++i)
     {
-        switch(signature[i])
+        switch(parameterTypes[i])
         {
         case 'c': arguments[i]=static_cast<signed char>(va_arg(values,int));break;
         case 'd':case 'p':case 's': arguments[i]=va_arg(values,std::uintptr_t);break;
         }
     }
     va_end(values);
-    const wchar_t* format=reinterpret_cast<const wchar_t*>(gLocaleCallback(id));
+    const wchar_t* format=reinterpret_cast<const wchar_t*>(gLocaleCallback(strID));
     if(!format)return 0;
     wchar_t* const result=gTrcMsgBuffer[gTrcMsgBufferIndex];
     wchar_t* destination=result;
@@ -39,7 +39,7 @@ const wchar_t* GetString(int id,const char* signature,...)
         if(placeholder)
         {
             const int argument=static_cast<short>(ch)-'1';
-            const char type=signature[argument];
+            const char type=parameterTypes[argument];
             if(type=='s')
             {
                 const wchar_t* text=reinterpret_cast<const wchar_t*>(arguments[argument]);
@@ -61,8 +61,8 @@ const wchar_t* GetString(int id,const char* signature,...)
                     text[--digits]=static_cast<char>('0'+number%10);
                     number/=10;
                 } while(digits!=0);
-                for(const char* p=text;*p;++p)
-                    *destination++=static_cast<wchar_t>(static_cast<signed char>(*p));
+                for(const char* textCursor=text;*textCursor;++textCursor)
+                    *destination++=static_cast<wchar_t>(static_cast<signed char>(*textCursor));
             }
             placeholder=false;
         }

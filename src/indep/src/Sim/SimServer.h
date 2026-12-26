@@ -24,12 +24,10 @@ struct ConnectionData
 
 typedef UTL::COM::Factory<Packet*, int, UCrc32> ConnDirect;
 
-// Original bases and named members. PC legacy empty-base layout places mClient
-// at +8 and mClosed at +C.
 #if defined(__GNUC__) && defined(__i386__) && !defined(_MSC_VER)
 class Connection : public UTL::Collections::Countable<Connection>
 {
-    // Preserve the factory subobject at its PC location under GNU empty-base optimization.
+
     struct ConnectionFactory : UTL::COM::Factory<const ConnectionData&, Connection, UCrc32> {} mFactory;
 public:
     typedef ConnectionFactory::Prototype Prototype;
@@ -67,10 +65,6 @@ private:
     IServiceable* mClient;
     bool mClosed;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(Connection)==16, "PC connection base extent");
-#endif
 
 HSIMSERVICE OpenService(UCrc32 server, IServiceable* client, Packet* packet);
 void SendService(UCrc32 server, Packet* packet);

@@ -1,5 +1,5 @@
 #include <C99Format.h>
-// R26 provisional PC file placement: exact original owner is not established.
+
 #include "../../indep/bware/inc/bware.hpp"
 #include "../../indep/src/misc/bFile.hpp"
 #include <cstdio>
@@ -17,7 +17,7 @@ extern char gPcFileFallbackDriveLetter;
 extern int gPcBootDiscRescan;
 extern int gPcBootDiscOverride;
 extern char gPcDiscFileRoot[];
-// Real no-argument backend boundary. Its SDK parameter geometry remains pending.
+
 void PcApplyDiscFileRoot();
 
 void PcSetDiscFileRoot(char drive)

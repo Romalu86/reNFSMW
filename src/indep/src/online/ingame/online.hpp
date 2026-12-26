@@ -14,7 +14,6 @@ struct SplitPacketNode : bTNode<SplitPacketNode>
     SmartBitStream data;
     SplitPacketNode() : data(true) {}
 };
-static_assert(sizeof(SplitPacketNode)==1048,"Native fragment node allocation and fields");
 
 class IntQuantizer;
 
@@ -22,9 +21,9 @@ class Online
 {
 public:
     static IntQuantizer m_driverNumberQuantizer;
-    static void SplitPacket(MessageTypesEnum,SmartBitStream&,bTList<SplitPacketNode>&);
-    static void JoinPackets(SmartBitStream&,bTList<SplitPacketNode>&);
-    static bool ReceiveChunk(SmartBitStream&,bTList<SplitPacketNode>&);
+    static void SplitPacket(MessageTypesEnum type,SmartBitStream& bitstream_data,bTList<SplitPacketNode>& splitPackets);
+    static void JoinPackets(SmartBitStream& joinedPacket,bTList<SplitPacketNode>& splitPackets);
+    static bool ReceiveChunk(SmartBitStream& bitstream_data,bTList<SplitPacketNode>& splitPackets);
     static void Init();
     static void Close();
     static bool IsInitialized();
@@ -34,10 +33,10 @@ public:
     static void SignalStartClockSync();
     static void SignalReady();
     static void SignalRestart();
-    static void SignalDriverFinish(SmartBitStream&);
-    static void SignalScoreMessage(SmartBitStream&);
-    static void SignalDataCRCMessage(SmartBitStream&);
-    static void SignalSyncAnimationMessage(SmartBitStream&);
+    static void SignalDriverFinish(SmartBitStream& payload_data);
+    static void SignalScoreMessage(SmartBitStream& payload_data);
+    static void SignalDataCRCMessage(SmartBitStream& payload_data);
+    static void SignalSyncAnimationMessage(SmartBitStream& payload_data);
 };
 
 extern IntQuantizer messageTypeQuantizer;

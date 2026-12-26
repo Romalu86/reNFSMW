@@ -6,7 +6,7 @@ class BootFlowScreen : public bTNode<BootFlowScreen>
 {
 public:
     const char* Name;
-    BootFlowScreen(const char*);
+    BootFlowScreen(const char* name);
     virtual ~BootFlowScreen();
 };
 class BootFlowManager
@@ -16,29 +16,24 @@ class BootFlowManager
     BootFlowScreen* CurrentScreen;
     BootFlowManager();
     virtual ~BootFlowManager();
-    BootFlowScreen* FindScreen(const char*);
-    BootFlowScreen* FindScreenSubStr(const char*);
+    BootFlowScreen* FindScreen(const char* name);
+    BootFlowScreen* FindScreenSubStr(const char* name);
 public:
     static void Init();
     static void Destroy();
     static BootFlowManager* Get();
-    static MenuScreen* CreateDemoClickThroughScreen(ScreenConstructorData*);
-    void ChangeToNextBootFlowScreen(int);
-    bool JumpToScreen(const char*);
+    static MenuScreen* CreateDemoClickThroughScreen(ScreenConstructorData* screenData);
+    void ChangeToNextBootFlowScreen(int port);
+    bool JumpToScreen(const char* screen_name);
     void JumpToHead();
     bool DoAttract();
 };
 
-// Non-deleting source destructors. Native deleting wrappers are not credited.
 inline BootFlowScreen::~BootFlowScreen() {}
 inline BootFlowManager::~BootFlowManager() {}
 
-// R26: complete inlined16-byte source constructor; list links are not initialized here.
 inline BootFlowScreen::BootFlowScreen(const char* name) : Name(name) {}
-static_assert(sizeof(BootFlowScreen)==16,"BootFlowScreen native geometry");
-static_assert(sizeof(BootFlowManager)==16,"BootFlowManager native geometry");
 
-// PC 0056AD60.
 inline BootFlowManager* BootFlowManager::Get()
 {
     return mInstance;

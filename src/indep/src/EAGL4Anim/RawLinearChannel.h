@@ -4,10 +4,10 @@
 namespace EAGL4Anim {
 class RawLinearChannel : public AnimMemoryMap {
 public:
-    void SetNumDOFs(int);
+    void SetNumDOFs(int numDOFs);
     int GetNumDOFs() const;
     int GetNumFrames() const { return mNumFrames; }
-    void SetNumFrames(int);
+    void SetNumFrames(int numFrames);
     unsigned short* GetDOFIndex() { return reinterpret_cast<unsigned short*>(this+1); }
     const unsigned short* GetDOFIndex() const;
     int GetDOFIndexSize() const;
@@ -17,9 +17,9 @@ public:
     }
     const float* GetAnimData() const;
     float* GetFrame(int i) { return GetAnimData()+mNumDOFs*i; }
-    const float* GetFrame(int) const;
+    const float* GetFrame(int i) const;
     int GetSize() const;
-    static int ComputeSize(int,int);
+    static int ComputeSize(int frameCount,int dofCount);
     void EvalInterpFrame(float t,int frame0,int frame1,float* output)
     {
         float* frameData0=GetFrame(frame0);

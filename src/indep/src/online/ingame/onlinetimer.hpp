@@ -1,7 +1,6 @@
 #pragma once
 #include "../../misc/Timer.hpp"
 
-// Original static class declaration, FDR32 0x01A074D0.
 class OnlineTimer
 {
     static bool bIsDirty;
@@ -16,5 +15,4 @@ public:
     static float GetRealTime();
 };
 
-// PC 00734F60..00734F66; original onlinetimer.hpp line35.
 inline Timer& OnlineTimer::GetTimer() { return ServerTimer; }

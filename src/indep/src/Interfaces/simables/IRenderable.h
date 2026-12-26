@@ -1,6 +1,6 @@
 #pragma once
 #include "../simmodels/IModel.h"
-// Original interface declaration; PC vtable/lifecycle implementation remains external.
+
 class IRenderable : public UTL::COM::IUnknown
 {
 public:
@@ -16,8 +16,8 @@ protected:
         : UTL::COM::IUnknown(object, _IHandle()) {}
     virtual ~IRenderable() {}
 private:
-    IRenderable(const IRenderable&);
-    IRenderable& operator=(const IRenderable&);
+    IRenderable(const IRenderable& renderable);
+    IRenderable& operator=(const IRenderable& other);
 };
-// PC00404FF0 returns its own original interface-token function address.
+
 inline void* IRenderable::_IHandle() { return reinterpret_cast<void*>(&IRenderable::_IHandle); }

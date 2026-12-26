@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 #include "../../misc/mwattribusertypes.h"
 #include "../../EAXSound/CARSFX/SFXObj_EnumAttributes.hpp"
@@ -49,7 +50,6 @@ namespace Attrib {
 __declspec(align(32)) unsigned char gDefaultDataArea[2048];
 #pragma bss_seg()
 
-// The default accessor and generated fallbacks share this zero-initialized area.
 void* DefaultDataArea(unsigned int bytes ) {
     return gDefaultDataArea;
 }
@@ -62,22 +62,18 @@ public:
     void Release(void *obj);
 };
 
-// PC 00626A00.
 void *Attrib_RefSpec_TypeHandler::Retain(void *obj) {
     return obj;
 }
 
-// PC 00626A10.
 void *Attrib_RefSpec_TypeHandler::Clone(void *obj) {
     return new RefSpec(*static_cast<RefSpec *>(obj));
 }
 
-// PC 00626AD0.
 void Attrib_RefSpec_TypeHandler::Clean(void *obj) {
     static_cast<RefSpec *>(obj)->Clean();
 }
 
-// PC 00626AE0.
 void Attrib_RefSpec_TypeHandler::Release(void *obj) {
     static_cast<RefSpec *>(obj)->Clean();
 }
@@ -90,22 +86,18 @@ public:
     void Release(void *obj);
 };
 
-// PC 00626B00.
 void *CollisionStream_TypeHandler::Retain(void *obj) {
     return obj;
 }
 
-// PC 00633940.
 void *CollisionStream_TypeHandler::Clone(void *obj) {
     return new ::CollisionStream(*static_cast<::CollisionStream *>(obj));
 }
 
-// PC 00626B10.
 void CollisionStream_TypeHandler::Clean(void *obj) {
     static_cast<::CollisionStream *>(obj)->StreamMoment.Clean();
 }
 
-// PC 00626B20.
 void CollisionStream_TypeHandler::Release(void *obj) {
     static_cast<::CollisionStream *>(obj)->StreamMoment.Clean();
 }
@@ -118,23 +110,19 @@ public:
     void Release(void *obj);
 };
 
-// PC 00626B40.
 void *EffectLinkageRecord_TypeHandler::Retain(void *obj) {
     return obj;
 }
 
-// PC 006339A0.
 void *EffectLinkageRecord_TypeHandler::Clone(void *obj) {
     return new ::EffectLinkageRecord(*static_cast<::EffectLinkageRecord *>(obj));
 }
 
-// PC 00626B50.
 void EffectLinkageRecord_TypeHandler::Clean(void *obj) {
     static_cast<::EffectLinkageRecord *>(obj)->mSurface.Clean();
     static_cast<::EffectLinkageRecord *>(obj)->mEffect.Clean();
 }
 
-// PC 00626B70.
 void EffectLinkageRecord_TypeHandler::Release(void *obj) {
     static_cast<::EffectLinkageRecord *>(obj)->mSurface.Clean();
     static_cast<::EffectLinkageRecord *>(obj)->mEffect.Clean();
@@ -148,22 +136,18 @@ public:
     void Release(void *obj);
 };
 
-// PC 00626BA0.
 void *TireEffectRecord_TypeHandler::Retain(void *obj) {
     return obj;
 }
 
-// PC 00633A60.
 void *TireEffectRecord_TypeHandler::Clone(void *obj) {
     return new ::TireEffectRecord(*static_cast<::TireEffectRecord *>(obj));
 }
 
-// PC 00626BB0.
 void TireEffectRecord_TypeHandler::Clean(void *obj) {
     static_cast<::TireEffectRecord *>(obj)->mEmitter.Clean();
 }
 
-// PC 00626BC0.
 void TireEffectRecord_TypeHandler::Release(void *obj) {
     static_cast<::TireEffectRecord *>(obj)->mEmitter.Clean();
 }
@@ -176,22 +160,18 @@ public:
     void Release(void *obj);
 };
 
-// PC 00626BE0.
 void *TrafficPatternRecord_TypeHandler::Retain(void *obj) {
     return obj;
 }
 
-// PC 00633AC0.
 void *TrafficPatternRecord_TypeHandler::Clone(void *obj) {
     return new ::TrafficPatternRecord(*static_cast<::TrafficPatternRecord *>(obj));
 }
 
-// PC 00626BF0.
 void TrafficPatternRecord_TypeHandler::Clean(void *obj) {
     static_cast<::TrafficPatternRecord *>(obj)->Vehicle.Clean();
 }
 
-// PC 00626C00.
 void TrafficPatternRecord_TypeHandler::Release(void *obj) {
     static_cast<::TrafficPatternRecord *>(obj)->Vehicle.Clean();
 }
@@ -204,22 +184,18 @@ public:
     void Release(void *obj);
 };
 
-// PC 00626C20.
 void *UpgradeSpecs_TypeHandler::Retain(void *obj) {
     return obj;
 }
 
-// PC 00633B30.
 void *UpgradeSpecs_TypeHandler::Clone(void *obj) {
     return new ::UpgradeSpecs(*static_cast<::UpgradeSpecs *>(obj));
 }
 
-// PC 00626C30.
 void UpgradeSpecs_TypeHandler::Clean(void *obj) {
     static_cast<::UpgradeSpecs *>(obj)->Item.Clean();
 }
 
-// PC 00626C40.
 void UpgradeSpecs_TypeHandler::Release(void *obj) {
     static_cast<::UpgradeSpecs *>(obj)->Item.Clean();
 }
@@ -232,28 +208,22 @@ public:
     void Release(void *obj);
 };
 
-// PC 00633BA0.
 void *AICollisionReactionRecord_TypeHandler::Retain(void *obj) {
     return obj;
 }
 
-// PC 00633BD0.
 void *AICollisionReactionRecord_TypeHandler::Clone(void *obj) {
     return new ::AICollisionReactionRecord(*static_cast<::AICollisionReactionRecord *>(obj));
 }
 
-// PC 00633BB0.
 void AICollisionReactionRecord_TypeHandler::Clean(void *obj) {
     static_cast<::AICollisionReactionRecord *>(obj)->Reaction.Clean();
 }
 
-// PC 00633BC0.
 void AICollisionReactionRecord_TypeHandler::Release(void *obj) {
     static_cast<::AICollisionReactionRecord *>(obj)->Reaction.Clean();
 }
 
-// PC objects 008F7D28..008F7D40. Their installed four-slot tables point to
-// the corresponding methods above. Instance spellings remain provisional.
 static AICollisionReactionRecord_TypeHandler CollisionReactionTypeHandler;
 static Attrib_RefSpec_TypeHandler ReferenceTypeHandler;
 static CollisionStream_TypeHandler CollisionStreamTypeHandler;
@@ -262,13 +232,12 @@ static TireEffectRecord_TypeHandler TireEffectTypeHandler;
 static TrafficPatternRecord_TypeHandler TrafficPatternTypeHandler;
 static UpgradeSpecs_TypeHandler UpgradeSpecsTypeHandler;
 
-// PC 008F66E0 /008F66E4 /008F6704. Preserve the observed table order.
 #pragma data_seg(".data$043")
 unsigned int kTypeHandlerCount = 7u;
 #pragma data_seg()
 unsigned int kTypeHandlerIds[] = {
-    0x2B936EB7u, 0xAA229CD7u, 0x341F03A0u, 0x600994C4u,
-    0x681D219Cu, 0x5FDE6463u, 0x57D382C9u
+    ATTRIBUTE_TYPE_KEY_REFERENCE, ATTRIBUTE_TYPE_KEY_AI_COLLISION_REACTION_RECORD, ATTRIBUTE_TYPE_KEY_EFFECT_LINKAGE_RECORD, ATTRIBUTE_TYPE_KEY_TRAFFIC_PATTERN_RECORD,
+    ATTRIBUTE_TYPE_KEY_TIRE_EFFECT_RECORD, ATTRIBUTE_TYPE_KEY_UPGRADE_SPECS, ATTRIBUTE_TYPE_KEY_COLLISION_STREAM
 };
 ITypeHandler* kTypeHandlers[] = {
     &ReferenceTypeHandler, &CollisionReactionTypeHandler,
@@ -276,7 +245,6 @@ ITypeHandler* kTypeHandlers[] = {
     &TireEffectTypeHandler, &UpgradeSpecsTypeHandler, &CollisionStreamTypeHandler
 };
 
-// PC 00626C50.
 ITypeHandler *TypeDesc::Lookup(unsigned int t) {
     unsigned int index = 0;
     while (index < kTypeHandlerCount) {
@@ -288,7 +256,6 @@ ITypeHandler *TypeDesc::Lookup(unsigned int t) {
     return index < kTypeHandlerCount ? kTypeHandlers[index] : 0;
 }
 
-// Type names use the public key-conversion operation.
 unsigned int TypeDesc::NameToType(const char *name) {
     return StringToKey(name);
 }

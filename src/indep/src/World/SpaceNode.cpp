@@ -80,8 +80,6 @@ void CloseSpaceNodes()
     SpaceNodeSlotPool=0;
 }
 
-// PC007477F0..00747946. Parent getters deliberately retain their dirty
-// checks at each native use. Angular velocities and timestamps are untouched.
 void SpaceNode::Update()
 {
     if (Parent)
@@ -114,8 +112,6 @@ void SpaceNode::Update()
     static_cast<volatile SpaceNode*>(this)->Dirty=0;
 }
 
-// Whole PC007592E0..007593D7. Do not initialize fields untouched by the
-// original constructor (name/hash/timestamp/pad/world matrix/velocity).
 SpaceNode::SpaceNode(SpaceNode* parent)
 {
     ReferenceCount=0;
@@ -133,8 +129,6 @@ SpaceNode::SpaceNode(SpaceNode* parent)
     BlendingMatrices=0;
 }
 
-// Whole PC00759410..00759468. Native null allocation still reaches Lock;
-// retain that original failure behavior rather than adding a fallback.
 SpaceNode* CreateSpaceNode(SpaceNode* parent)
 {
     SpaceNode* node=new SpaceNode(parent);

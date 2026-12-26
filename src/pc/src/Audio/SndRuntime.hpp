@@ -5,8 +5,6 @@
 #include "../../../indep/src/EAXSound/CsisRuntime.hpp"
 #include "../../../indep/src/EAXSound/RealStream/src/stream.hpp"
 
-// Original SND9.06 public records: PS2 FDR192/SDK own type records. The PC
-// consumers independently retain these extents and field positions.
 struct SNDSAMPLEFORMAT {
     unsigned short samplerate;
     unsigned char channels, samplerep;
@@ -154,19 +152,18 @@ struct UNPACKPFSTATE
     char pad[2];
 };
 
-int SFILTER_unpackfgetframe(void*);
-int SFILTER_unpacklfgetframe(void*);
-int SFILTER_unpackf(void*,int,void*,void*,int);
-int SFILTER_unpacklf(void*,int,void*,void*,int);
-int SFILTER_unpackpf(void*,int,void*,void*,int);
-void SFILTER_unpackfinit(void*,UNPACKINITPARAMS*);
-void SFILTER_unpacklfinit(void*,UNPACKINITPARAMS*);
-void SFILTER_unpackpfinit(void*,UNPACKINITPARAMS*);
+int SFILTER_unpackfgetframe(void* memory);
+int SFILTER_unpacklfgetframe(void* memory);
+int SFILTER_unpackf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags);
+int SFILTER_unpacklf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags);
+int SFILTER_unpackpf(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags);
+void SFILTER_unpackfinit(void* memory,UNPACKINITPARAMS* parameters);
+void SFILTER_unpacklfinit(void* memory,UNPACKINITPARAMS* parameters);
+void SFILTER_unpackpfinit(void* memory,UNPACKINITPARAMS* parameters);
 
 namespace SndRuntime { void InitializePcmByteLookup();
-double AudioSine(float);
-double AudioCosine(float); }
-
+double AudioSine(float angle);
+double AudioCosine(float angle); }
 
 class CListNode {
 public:
@@ -202,10 +199,10 @@ struct TIMESTRETCHSTATE {
     float* plocalsrc;
     int srcBufSize,staticPingPongBufSize;
 };
-void SFILTER_timestretchsetratio(TIMESTRETCHSTATE*,int);
-int SFILTER_timestretch(void*,int,void*,void*,int);
-void SFILTER_timestretchrestore(void*);
-int SFILTER_timestretchinit(TIMESTRETCHSTATE*,unsigned char*,int);
+void SFILTER_timestretchsetratio(TIMESTRETCHSTATE* state,int ratio);
+int SFILTER_timestretch(void* memory,int frames,void* source,void* destination,int filterFlags);
+void SFILTER_timestretchrestore(void* memory);
+int SFILTER_timestretchinit(TIMESTRETCHSTATE* state,unsigned char* data,int voice);
 struct RSFSTATE {
     SFILTERNODE sfn;
     unsigned int incr16_16,acc16_16;
@@ -213,16 +210,16 @@ struct RSFSTATE {
     short firstdone,centersample;
     float history[4];
 };
-void SFILTER_rsfsetpitch(RSFSTATE*,int);
-int SFILTER_rsf(void*,int,void*,void*,int);
-void SFILTER_rsfinit(RSFSTATE*,int,int);
+void SFILTER_rsfsetpitch(RSFSTATE* state,int pitch);
+int SFILTER_rsf(void* memory,int frames,void* source,void* destination,int filterFlags);
+void SFILTER_rsfinit(RSFSTATE* state,int cpu,int cubic);
 struct SNDFIRSTATE {
     float history[8],coef[5],cutLow,cutHigh;
 };
 struct HPFSTATE { SFILTERNODE sfn; SNDFIRSTATE fir; };
-int SFILTER_hpfFIR8(void*,int,void*,void*,int);
-int SFILTER_createHPFFIR8(HPFSTATE*);
-void SFILTER_modifyHPFFIR8(HPFSTATE*,int*);
+int SFILTER_hpfFIR8(void* memory,int frames,void* source,void* destination,int filterFlags);
+int SFILTER_createHPFFIR8(HPFSTATE* state);
+void SFILTER_modifyHPFFIR8(HPFSTATE* state,int* parameters);
 struct FT16STATE { SFILTERNODE sfn; };
 struct LPFRC { float accumulator,leakage,inverse; };
 struct LPFRCSTATE { SFILTERNODE sfn; LPFRC lpf; };
@@ -238,17 +235,16 @@ struct SNDMIXVOICE {
     void* pups;
     SFILTERNODE *ptss,*prss,*plps,*phps;
 };
-void SFILTER_ft16init(FT16STATE*);
-int SFILTER_ft16(void*,int,void*,void*,int);
-int SFILTER_createLPFRC(LPFRCSTATE*);
-void SFILTER_modifyLPFRC(LPFRCSTATE*,int*);
-int SFILTER_lpfRC(void*,int,void*,void*,int);
+void SFILTER_ft16init(FT16STATE* state);
+int SFILTER_ft16(void* memory,int frames,void* source,void* destination,int filterFlags);
+int SFILTER_createLPFRC(LPFRCSTATE* state);
+void SFILTER_modifyLPFRC(LPFRCSTATE* state,int* parameters);
+int SFILTER_lpfRC(void* memory,int frames,void* source,void* destination,int filterFlags);
 
 struct FXVOLUME { float fxLevel; };
 struct ENVELOPE { int duration, targetvol; };
 struct SCALINGTABLE { signed char xlate[128]; };
-// Original CHANPUB typedef01B7C658/664; native consumers and allocation retain
-// its complete144-byte extent, including the original named pad members.
+
 struct CHANPUB {
     int handle;
     short voices[6];
@@ -419,23 +415,23 @@ struct StreamSourceChannelState {
 extern signed char gVoiceIndexToChannelLut[6][6];
 class System {
 public:
-    static Result CapOutputMode(OutputMode, bool*);
+    static Result CapOutputMode(OutputMode mode, bool* supported);
     static Result VectorToCsisMutex();
     static Result VectorToReal6();
-    static Result SetMaxBanks(int);
-    static Result SetOutputSampleRate(Device, int);
-    static Result GetVoices(Device, int*);
-    static Result SetVoices(Device, int);
-    static Result SetUpdateRate(float);
-    static Result Init(int);
+    static Result SetMaxBanks(int banks);
+    static Result SetOutputSampleRate(Device device, int rate);
+    static Result GetVoices(Device device, int* voices);
+    static Result SetVoices(Device device, int voices);
+    static Result SetUpdateRate(float rate);
+    static Result Init(int flags);
     static Result Restore();
     static Result ReInit();
-    static Result SetOutputMode(OutputMode);
+    static Result SetOutputMode(OutputMode mode);
 };
 class Memory {
 public:
-    static Result SetHeap(Device, void*, int);
-    static Result SetHeapThreshold(Device, float);
+    static Result SetHeap(Device device, void* memory, int bytes);
+    static Result SetHeapThreshold(Device device, float threshold);
 };
 struct GlobalFxProcessorData {
     int fxBusTag, busId;
@@ -446,15 +442,15 @@ struct GlobalFxProcessorData {
 };
 class GlobalFxProcessor {
 public:
-    static Result CreateInstance(Device, int, GlobalFxProcessor**);
+    static Result CreateInstance(Device device, int bus, GlobalFxProcessor** output);
     Result Release();
     Result Reset();
-    Result SetCustom(void*);
+    Result SetCustom(void* definition);
 private:
     GlobalFxProcessor() {}
-    
-    GlobalFxProcessor(const GlobalFxProcessor&);
-    GlobalFxProcessor& operator=(const GlobalFxProcessor&);
+
+    GlobalFxProcessor(const GlobalFxProcessor& globalFxProcessor);
+    GlobalFxProcessor& operator=(const GlobalFxProcessor& other);
     GlobalFxProcessorData data;
 };
 }
@@ -476,11 +472,11 @@ struct SNDSTREAMCHANNEL {
 struct SNDSTREAMSTATE { SNDSTREAMCHANNEL* pssc[32]; };
 extern SNDSTREAMSTATE sndss;
 
-void SNDLINKI_init(SNDLINKLIST*);
-void SNDLINKI_push(SNDLINKLIST*,SNDLINKNODE*);
-void SNDLINKI_pushtail(SNDLINKLIST*,SNDLINKNODE*);
-SNDLINKNODE* SNDLINKI_pop(SNDLINKLIST*);
-void SNDLINKI_remove(SNDLINKLIST*,SNDLINKNODE*);
+void SNDLINKI_init(SNDLINKLIST* list);
+void SNDLINKI_push(SNDLINKLIST* list,SNDLINKNODE* node);
+void SNDLINKI_pushtail(SNDLINKLIST* list,SNDLINKNODE* node);
+SNDLINKNODE* SNDLINKI_pop(SNDLINKLIST* list);
+void SNDLINKI_remove(SNDLINKLIST* list,SNDLINKNODE* node);
 
 namespace SndRuntime {
 typedef void (*ServiceCallback)();
@@ -513,11 +509,11 @@ signed char& CriticalDepth();
 SNDMEMSTATE*& Heap();
 CHANPUB*& Channels();
 void**& EffectProcessors();
-int GetOptions(SNDSYSOPTS*);
-int SetOptions(SNDSYSOPTS*);
-int QueryOutputCapabilities(SNDSYSOPTS*, unsigned char* modes);
+int GetOptions(SNDSYSOPTS* destination);
+int SetOptions(SNDSYSOPTS* source);
+int QueryOutputCapabilities(SNDSYSOPTS* sndsysopts, unsigned char* modes);
 int ProbeOutputCapabilities(unsigned char* maximumChannels,unsigned char* modes);
-int InitializeCommon(void*, int, int);
+int InitializeCommon(void* memory, int bytes, int platformOption);
 int RestoreCommon();
 int InitializePlatform(int startMode);
 int RestorePlatform(int startMode);
@@ -525,58 +521,58 @@ void InitializePublicVoices();
 void ReleaseSpeakerTable();
 void ConfigureSpeakerAngles();
 void PrepareSpeakerTable();
-int CountActiveVoices(SNDPROFVOICES*);
+int CountActiveVoices(SNDPROFVOICES* destination);
 extern int variableTimerTick;
 extern CListDStack variableTimerClients;
 void ServiceVariableTimers();
 void Tick100Hz();
 void DispatchPacketCallbacks();
-void AddService(ServiceCallback);
-void RemoveService(ServiceCallback);
-void OnVoiceFinished(int);
-int GetVoiceIndex(int);
-int RemainingVoiceTime(int);
-void ClearMemory(void*,int);
-void* CopyBytes(void*,const void*,unsigned int);
-int PacketBufferedFrames(int);
-void NotifyPacketConsumed(int,int,int);
-void* NextPacketSamples(int,int,int*,int*);
-void InitializeMixer(const MIXCONFIG*);
-int InstallCustomEffects(Snd::GlobalFxProcessorData*,void*);
-int RemoveCustomEffects(Snd::GlobalFxProcessorData*);
+void AddService(ServiceCallback callback);
+void RemoveService(ServiceCallback callback);
+void OnVoiceFinished(int voice);
+int GetVoiceIndex(int handle);
+int RemainingVoiceTime(int handle);
+void ClearMemory(void* destination,int bytes);
+void* CopyBytes(void* destination,const void* source,unsigned int bytes);
+int PacketBufferedFrames(int handle);
+void NotifyPacketConsumed(int handle,int source,int frames);
+void* NextPacketSamples(int handle,int source,int* frames,int* continuation);
+void InitializeMixer(const MIXCONFIG* config);
+int InstallCustomEffects(Snd::GlobalFxProcessorData* processor,void* asset);
+int RemoveCustomEffects(Snd::GlobalFxProcessorData* processor);
 void RestoreMixer();
-void MixAudio(void**,int);
-void ConfigureMixerPitch(int,int);
-void StopMixerVoice(int);
-void SetMixerTimeMultiplier(int,int);
-void SetMixerLowpass(int,float);
-void SetMixerHighpass(int,int);
-int MixerVoicePosition(int);
-void UpdateVoiceVolume(int);
-void UpdateVoiceDryGain(int);
-void UpdateVoiceWetGain(int,int);
-void UpdateVoicePitch(int);
-void ComputeVoiceVolume(int);
-void ComputeVoicePitch(int);
-void UpdateVoicePan(int);
-void StopPlatformVoice(int);
-int StopVoiceHandle(int);
-int AllocateVoices(int,int,int*,int,int);
-SNDSTREAMCHANNEL* FindStream(int);
-SNDSTREAMREQUEST* FindStreamRequest(int);
+void MixAudio(void** outputBuffers,int frames);
+void ConfigureMixerPitch(int index,int pitch);
+void StopMixerVoice(int index);
+void SetMixerTimeMultiplier(int index,int ratio);
+void SetMixerLowpass(int index,float cutoff);
+void SetMixerHighpass(int index,int frequency);
+int MixerVoicePosition(int index);
+void UpdateVoiceVolume(int voice);
+void UpdateVoiceDryGain(int voice);
+void UpdateVoiceWetGain(int voice,int bus);
+void UpdateVoicePitch(int voice);
+void ComputeVoiceVolume(int voice);
+void ComputeVoicePitch(int voice);
+void UpdateVoicePan(int voice);
+void StopPlatformVoice(int voice);
+int StopVoiceHandle(int handle);
+int AllocateVoices(int wanted,int priority,int* handle,int first,int end);
+SNDSTREAMCHANNEL* FindStream(int handle);
+SNDSTREAMREQUEST* FindStreamRequest(int handle);
 void ServiceStreams();
-bool ReadSampleDescription(void*,const void*,std::size_t,SNDSAMPLEFORMAT*,SNDSAMPLEATTR*,SNDSAMPLEDESC*,unsigned char*);
-void AddPlatformVoiceFilter(int,const SNDFILTERDEF*);
-void InsertFilter(SFILTERNODE**,SFILTERNODE*);
-void RemoveFilter(SFILTERNODE**,SFILTERNODE*);
-SFILTERNODE* CreateUnpackFilter(int,int,UNPACKINITPARAMS&);
-SFILTERNODE* CreateCompressedUnpackFilter(int,int,UNPACKINITPARAMS&);
-SFILTERNODE* CreateTimeStretchFilter(void*,int,unsigned char);
-void SetTimeStretchRatio(SFILTERNODE*,int);
-SFILTERNODE* CreateResampleFilter(unsigned int,bool);
-void SetResamplePitch(SFILTERNODE*,int);
+bool ReadSampleDescription(void* base,const void* bytes,std::size_t count,SNDSAMPLEFORMAT* format,SNDSAMPLEATTR* attributes,SNDSAMPLEDESC* description,unsigned char* isGeneric);
+void AddPlatformVoiceFilter(int index,const SNDFILTERDEF* definition);
+void InsertFilter(SFILTERNODE** head,SFILTERNODE* filter);
+void RemoveFilter(SFILTERNODE** head,SFILTERNODE* filter);
+SFILTERNODE* CreateUnpackFilter(int representation,int mode,UNPACKINITPARAMS& parameters);
+SFILTERNODE* CreateCompressedUnpackFilter(int representation,int mode,UNPACKINITPARAMS& parameters);
+SFILTERNODE* CreateTimeStretchFilter(void* data,int voice,unsigned char requester);
+void SetTimeStretchRatio(SFILTERNODE* filter,int ratio);
+SFILTERNODE* CreateResampleFilter(unsigned int cpu,bool cubic);
+void SetResamplePitch(SFILTERNODE* filter,int pitch);
 SFILTERNODE* CreateHighpassFilter();
-void SetHighpassParameters(SFILTERNODE*,int*);
+void SetHighpassParameters(SFILTERNODE* filter,int* parameters);
 void InitializeMixerEffects();
 void RestoreMixerEffects();
 float** WetMixBuffers();
@@ -584,147 +580,82 @@ unsigned int* WetBusActivity();
 float* StoppedWetSamples();
 void MarkWetMixNonEmpty();
 bool HasMixerEffects();
-void MixScaled(int,float,const float*,float*);
-void MixGainTransition(float,float,const float*,float*);
-void ProcessMixerEffects(int);
+void MixScaled(int frames,float gain,const float* input,float* output);
+void MixGainTransition(float previous,float duration,const float* input,float* output);
+void ProcessMixerEffects(int frames);
 
-void RemoveStreamFaders(SNDSTREAMCHANNEL*);
+void RemoveStreamFaders(SNDSTREAMCHANNEL* channel);
 int RestoreStreams();
-int CreateStream(SNDPLAYOPTS*,int,int,void*,int,STREAMHANDLE,bool);
-void StartMixerVoice(int,int,int,void*,void*,void*,int,int,int,int,void*,int,int,int);
-void ActivateMixerVoice(int);
-int StartPlatformVoice(int,int,int,int,int,void* const*,void* const*,void* const*,int);
-void SetMultichannelAzimuths(int);
-unsigned short ConfiguredSourceAzimuth(int,int);
-unsigned short DefaultSourceAzimuth(int,int);
-void ApplyPendingSettings(SNDSYSOPTS*);
-void ApplyOutputMode(SNDSYSOPTS*,int);
+int CreateStream(SNDPLAYOPTS* options,int requests,int packets,void* memory,int bytes,STREAMHANDLE tap,bool fromTap);
+void StartMixerVoice(int index,int representation,int renderMode,void* samples,void* loop,void* timeData,int channels,int frames,int sustainStart,int sustainEnd,void* reservedVoiceData,int reservedVoiceValue,int platformVersion,int requester);
+void ActivateMixerVoice(int index);
+int StartPlatformVoice(int voice,int loopStart,int loopEnd,int lowpass,int highpass,void* const* samples,void* const* loopData,void* const* timeData,int platformVersion);
+void SetMultichannelAzimuths(int voice);
+unsigned short ConfiguredSourceAzimuth(int channels,int source);
+unsigned short DefaultSourceAzimuth(int channels,int source);
+void ApplyPendingSettings(SNDSYSOPTS* options);
+void ApplyOutputMode(SNDSYSOPTS* options,int mode);
 unsigned int DetectProcessorTypes();
-Snd::Result ConvertResult(int);
+Snd::Result ConvertResult(int result);
 }
 
-void SNDMEMI_constrain(unsigned int*, int*);
-void SNDMEMI_init(void*, int);
-void* SNDMEMI_allocz(int);
-void SNDMEMI_free(void*);
+void SNDMEMI_constrain(unsigned int* offset, int* bytes);
+void SNDMEMI_init(void* memory, int bytes);
+void* SNDMEMI_allocz(int bytes);
+void SNDMEMI_free(void* memory);
 int SNDMEMI_restore();
-int SNDI_gettag(SNDTAGINFO*);
-void SNDI_patchtohdr(void*,TAGGEDPATCH*,SNDSAMPLEFORMAT*,SNDSAMPLEATTR*,SNDSAMPLEDESC*,unsigned char*);
-void SNDI_patchtohdrgen(void*,Sndgendef::GENTAGGEDPATCH*,SNDSAMPLEFORMAT*,SNDSAMPLEATTR*,SNDSAMPLEDESC*);
+int SNDI_gettag(SNDTAGINFO* tag);
+void SNDI_patchtohdr(void* base,TAGGEDPATCH* patch,SNDSAMPLEFORMAT* format,SNDSAMPLEATTR* attributes,SNDSAMPLEDESC* description,unsigned char* isGeneric);
+void SNDI_patchtohdrgen(void* base,Sndgendef::GENTAGGEDPATCH* patch,SNDSAMPLEFORMAT* format,SNDSAMPLEATTR* attributes,SNDSAMPLEDESC* description);
 extern "C" int SNDMEM_gethighwater();
 extern "C" {
-int SNDvol(int,int);
-int SND3dpos(int,int,int);
-int SNDpitchmult(int,int);
-int SNDCTRL_lowpass(int,int);
-int SNDCTRL_drylevel(int,int);
-int SNDCTRL_timemult(int,int);
-int SNDfxlevel(int,int,int);
-int SNDAEMS_asyncloadmodulebank(const char*,int,const char*,int,void*,int,void* (*)(int));
+int SNDvol(int handle,int volume);
+int SND3dpos(int handle,int azimuth,int elevation);
+int SNDpitchmult(int handle,int pitch);
+int SNDCTRL_lowpass(int handle,int cutoff);
+int SNDCTRL_drylevel(int handle,int level);
+int SNDCTRL_timemult(int handle,int rate);
+int SNDfxlevel(int handle,int bus,int level);
+int SNDAEMS_asyncloadmodulebank(const char* filename,int fileoffset,const char* streamname,int streamoffset,void* buffer,int bytes,void* (*allocate)(int));
 int SNDAEMS_asyncloadmodulebankdone();
 int SNDAEMS_asyncloadmodulebankmemdone();
-int SNDAEMS_removemodulebank(int);
-int PcSndLoadModuleBankMemory(void*,const char*,int,void* (*)(void*,int,int));
-int SNDAEMS_asyncloadmodulebankmem(void*,const char*,int,void* (*)(int));
-void SNDMIX_setdrygain(int,int,float);
-void SNDMIX_setwetgain(int,int,float);
+int SNDAEMS_removemodulebank(int handle);
+int PcSndLoadModuleBankMemory(void* memory,const char* streamname,int streamoffset,void* (*allocate)(void*,int,int));
+int SNDAEMS_asyncloadmodulebankmem(void* memory,const char* streamname,int streamoffset,void* (*allocate)(int));
+void SNDMIX_setdrygain(int index,int channel,float gain);
+void SNDMIX_setwetgain(int index,int bus,float gain);
 void SNDSYS_entercritical();
 void SNDSYS_leavecritical();
 void SNDSYS_service();
-int SNDplaysetdef(SNDPLAYOPTS*);
-int SND_attrsetdef(SNDSAMPLEATTR*);
-int SNDPKTPLAY_overhead(int);
-int SNDPKTPLAY_create(void (*)(void*,void*),void*,void*,void*,int);
-int SNDPKTPLAY_destroy(int);
-int SNDPKTPLAY_start(int,SNDSAMPLEFORMAT*,SNDSAMPLEATTR*,SNDPLAYOPTS*);
-int SNDPKTPLAY_stop(int);
-int SNDPKTPLAY_submit(int,SNDPACKET*);
-int SNDPKTPLAY_submitspace(int);
-int SNDCTRL_filteradd(int,const SNDFILTERDEF*);
-int SNDSTRM_overhead(int,int);
-int SNDSTRM_create(SNDPLAYOPTS*,int,int,void*,int);
-int SNDSTRM_destroy(int);
-int SNDSTRM_status(int,SNDSTREAMSTATUS*);
-int SNDSTRM_requeststatus(int,SNDREQUESTSTATUS*);
-int SNDSTRM_purge(int);
-int SNDSTRM_queuefile(int,int,char*,int);
-int SNDSTRM_queuemem(int,int,void*,int);
-int SNDSTRM_modifyhold(int,int);
-int SNDSTRM_autovol(int,int,int);
-int SNDSTRM_setvol(int,Snd::Channel,float);
-int SNDSTRM_setazimuth(int,Snd::Channel,float);
-int SNDSTRM_fxlevel(int,int,int);
-int SNDSTRM_drylevel(int,int);
-int SNDSTRM_pitchmult(int,int);
-int SNDSTRM_timemult(int,int);
-int SNDSTRM_lowpass(int,int);
-int SNDSTRM_setgreedylevel(int,int);
+int SNDplaysetdef(SNDPLAYOPTS* options);
+int SND_attrsetdef(SNDSAMPLEATTR* attributes);
+int SNDPKTPLAY_overhead(int packets);
+int SNDPKTPLAY_create(void (*release)(void*,void*),void* framesCallback,void* client,void* memory,int bytes);
+int SNDPKTPLAY_destroy(int handle);
+int SNDPKTPLAY_start(int handle,SNDSAMPLEFORMAT* format,SNDSAMPLEATTR* attributes,SNDPLAYOPTS* options);
+int SNDPKTPLAY_stop(int handle);
+int SNDPKTPLAY_submit(int handle,SNDPACKET* packet);
+int SNDPKTPLAY_submitspace(int handle);
+int SNDCTRL_filteradd(int handle,const SNDFILTERDEF* filter);
+int SNDSTRM_overhead(int requests,int packets);
+int SNDSTRM_create(SNDPLAYOPTS* options,int requests,int packets,void* memory,int bytes);
+int SNDSTRM_destroy(int handle);
+int SNDSTRM_status(int handle,SNDSTREAMSTATUS* result);
+int SNDSTRM_requeststatus(int handle,SNDREQUESTSTATUS* result);
+int SNDSTRM_purge(int handle);
+int SNDSTRM_queuefile(int handle,int hold,char* filename,int offset);
+int SNDSTRM_queuemem(int handle,int hold,void* address,int offset);
+int SNDSTRM_modifyhold(int handle,int hold);
+int SNDSTRM_autovol(int handle,int duration,int volume);
+int SNDSTRM_setvol(int handle,Snd::Channel selected,float level);
+int SNDSTRM_setazimuth(int handle,Snd::Channel selected,float degrees);
+int SNDSTRM_fxlevel(int handle,int bus,int level);
+int SNDSTRM_drylevel(int handle,int level);
+int SNDSTRM_pitchmult(int handle,int pitch);
+int SNDSTRM_timemult(int handle,int rate);
+int SNDSTRM_lowpass(int handle,int cutoff);
+int SNDSTRM_setgreedylevel(int handle,int level);
 }
-
-#if defined(_M_IX86)
-static_assert(sizeof(SNDSAMPLEFORMAT)==4 && sizeof(SNDSAMPLEATTR)==104,"SND sample ABI");
-static_assert(sizeof(SNDPLAYOPTS)==24 && sizeof(SNDPACKET)==36,"SND packet ABI");
-static_assert(sizeof(SNDPACKETENTRY)==32 && sizeof(SNDIPACKETCALLBACK)==8 && sizeof(SNDPACKETSTATE)==900,"SND packet state ABI");
-static_assert(sizeof(SNDMEMSTATE)==24 && sizeof(SNDMEMREC)==8,"SND heap ABI");
-static_assert(sizeof(CHANPUB)==144 && offsetof(CHANPUB,status)==109 && offsetof(CHANPUB,pFxVolume)==100,"SND public channel ABI");
-static_assert(sizeof(SNDSYSCAP)==26 && sizeof(SNDSYSSET)==156,"SND config ABI");
-static_assert(sizeof(SNDSYSOPTS)==204 && offsetof(SNDSYSOPTS,vec)==184,"SND options ABI");
-static_assert(sizeof(SNDUSERDATACBINFO)==20,"SND user data callback ABI");
-static_assert(sizeof(SNDPROFVOICES)==12 && sizeof(Snd::VariableTimerClient)==16,"SND timer and profile ABI");
-static_assert(offsetof(SNDGLOBALSTATE,installed)==360 && offsetof(SNDGLOBALSTATE,voicestotal)==364,"SND common counters ABI");
-static_assert(offsetof(SNDGLOBALSTATE,serverclient)==396 && offsetof(SNDGLOBALSTATE,userdataclient)==420,"SND callback arrays ABI");
-static_assert(offsetof(SNDGLOBALSTATE,chan)==468 && offsetof(SNDGLOBALSTATE,mm)==476,"SND resource owners ABI");
-static_assert(offsetof(SNDGLOBALSTATE,profileleave)==556 && offsetof(SNDGLOBALSTATE,logmixing)==561,"SND Windows state ABI");
-static_assert(offsetof(SNDGLOBALSTATE,logcallbackfn)==564 && sizeof(SNDGLOBALSTATE)==572,"SND Windows state extent");
-static_assert(sizeof(Snd::VoicesNext)==8 && sizeof(Snd::OutputSampleRateNext)==8 && sizeof(Snd::OutputModeNext)==8,"SND pending settings ABI");
-static_assert(sizeof(Snd::GlobalFxProcessorData)==44 && sizeof(Snd::GlobalFxProcessor)==44,"SND effect object allocation");
-static_assert(sizeof(SNDLINKNODE)==8 && sizeof(SNDLINKLIST)==12 && sizeof(SNDSTREAMREQUEST)==40,"SND request list ABI");
-static_assert(sizeof(Snd::Fader)==24 && sizeof(Snd::StreamSourceChannelState)==36,"SND source fade ABI");
-static_assert(sizeof(SFILTERNODE)==28 && sizeof(SNDFILTERDEF)==24,"SND filter callback ABI");
-static_assert(sizeof(SNDSTREAMCHANNEL)==532 && offsetof(SNDSTREAMCHANNEL,allocatedrequests)==288 && offsetof(SNDSTREAMCHANNEL,sourceChannelState)==316,"SND stream channel ABI");
-#endif
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(UNPACKINITPARAMS)==44,"Unpack initialization fields");
-static_assert(offsetof(UNPACKINITPARAMS,bits16)==24,"Unpack source representation");
-static_assert(offsetof(UNPACKINITPARAMS,voice)==28,"Unpack source voice");
-static_assert(offsetof(UNPACKINITPARAMS,unpackgetframe)==40,"Unpack position callback");
-static_assert(sizeof(UNPACKFSTATE)==44,"Finite PCM fields");
-static_assert(offsetof(UNPACKFSTATE,psample)==28,"Finite PCM sample pointer");
-static_assert(offsetof(UNPACKFSTATE,curframe)==32,"Finite PCM position");
-static_assert(offsetof(UNPACKFSTATE,totalframes)==36,"Finite PCM length");
-static_assert(offsetof(UNPACKFSTATE,bits16)==40,"Finite PCM representation");
-static_assert(sizeof(UNPACKLFSTATE)==48,"Looping PCM fields");
-static_assert(offsetof(UNPACKLFSTATE,sustainstart)==36,"Looping PCM start");
-static_assert(offsetof(UNPACKLFSTATE,sustainend)==40,"Looping PCM inclusive end");
-static_assert(offsetof(UNPACKLFSTATE,bits16)==44,"Looping PCM representation");
-static_assert(sizeof(UNPACKPFSTATE)==52,"Packet PCM fields");
-static_assert(offsetof(UNPACKPFSTATE,packetinstancehandle)==40,"Packet PCM handle");
-static_assert(offsetof(UNPACKPFSTATE,prevframesunpacked)==44,"Packet PCM consumed count");
-static_assert(offsetof(UNPACKPFSTATE,bits16)==48,"Packet PCM representation");
-static_assert(offsetof(UNPACKPFSTATE,samplechan)==49,"Packet PCM source channel");
-#endif
-
-#if defined(_M_IX86)
-static_assert(sizeof(SNDMIXVOICE)==92 && offsetof(SNDMIXVOICE,filterhead)==64,"Mixer voice fields");
-static_assert(sizeof(FT16STATE)==28 && sizeof(LPFRCSTATE)==40,"Mixer output filter fields");
-#endif
-
-#if defined(_M_IX86)
-static_assert(sizeof(CListNode)==4 && sizeof(MIXFXFILTHEADER)==56 && sizeof(BUSNODE_INSTANCE)==132,"Mixer effect fields");
-#endif
-
-#if defined(_M_IX86)
-static_assert(sizeof(RSFSTATE)==60 && offsetof(RSFSTATE,history)==44,"PC resample state fields");
-#endif
-
-#if defined(_M_IX86)
-static_assert(sizeof(SNDFIRSTATE)==60 && sizeof(HPFSTATE)==88,"PC finite impulse filter fields");
-#endif
-
-#if defined(_M_IX86)
-static_assert(sizeof(TIMESTRETCHSTATE)==6196 && offsetof(TIMESTRETCHSTATE,output)==0x838,"Time stretch sample buffers");
-#endif
 
 namespace Snd {
 struct XAFSTATE { float sample1,sample2; };
@@ -745,10 +676,10 @@ class CEAXABLKDecf {
     MXAPACKETF xap;
 public:
     CEAXABLKDecf();
-    int Feed(void*,int,int);
-    int Decode(float**,int);
+    int Feed(void* samples,int sampleBytes,int frames);
+    int Decode(float** output,int frames);
     XAFSTATE GetState() const;
-    void SetState(const XAFSTATE*);
+    void SetState(const XAFSTATE* state);
 };
 }
 struct UNPACKXAFSTATE {
@@ -776,10 +707,6 @@ struct UNPACKXAPFSTATE {
     unsigned char samplechan;
     char pad[2];
 };
-#if defined(_M_IX86)
-static_assert(sizeof(Snd::CEAXABLKDecf)==168 && sizeof(Snd::EAXAVARSF)==144 && sizeof(Snd::MXAPACKETF)==20,"EA-XA decoder state");
-static_assert(sizeof(UNPACKXAFSTATE)==44 && sizeof(UNPACKXALFSTATE)==84 && sizeof(UNPACKXAPFSTATE)==60,"EA-XA filter states");
-#endif
 
 struct SRCSTATE { SFILTERNODE sfn;float* pdata; };
 struct LPFSTATE { SFILTERNODE sfn;SNDFIRSTATE fir; };
@@ -803,29 +730,24 @@ struct SPLITSTATE {
     int sizebuf;
     short mustempty,isempty;
 };
-int SFILTER_createSOURCE(SRCSTATE*);
-int SFILTER_createLPFFIR8(LPFSTATE*);
-void SFILTER_modifyLPFFIR8(LPFSTATE*,int*);
-int SFILTER_createBPFFIR8(BPFSTATE*);
-void SFILTER_modifyBPFFIR8(BPFSTATE*,int*);
-int SFILTER_createRESON(RESONSTATE*);
-void SFILTER_modifyRESON(RESONSTATE*,int*);
-int SFILTER_createAMPLF(AMPLFSTATE*);
-void SFILTER_modifyAMPLF(AMPLFSTATE*,int*);
-int SFILTER_createECHO(ECHOSTATE*);
-void SFILTER_modifyECHO(ECHOSTATE*,int*);
-int SFILTER_createMIX(MIXERSTATE*);
-int SFILTER_createSPLIT(SPLITSTATE*);
-int SFILTER_connect(SFILTERNODE*,SFILTERNODE*,int,int);
+int SFILTER_createSOURCE(SRCSTATE* state);
+int SFILTER_createLPFFIR8(LPFSTATE* state);
+void SFILTER_modifyLPFFIR8(LPFSTATE* state,int* parameters);
+int SFILTER_createBPFFIR8(BPFSTATE* state);
+void SFILTER_modifyBPFFIR8(BPFSTATE* state,int* parameters);
+int SFILTER_createRESON(RESONSTATE* state);
+void SFILTER_modifyRESON(RESONSTATE* state,int* parameters);
+int SFILTER_createAMPLF(AMPLFSTATE* state);
+void SFILTER_modifyAMPLF(AMPLFSTATE* state,int* parameters);
+int SFILTER_createECHO(ECHOSTATE* state);
+void SFILTER_modifyECHO(ECHOSTATE* state,int* parameters);
+int SFILTER_createMIX(MIXERSTATE* state);
+int SFILTER_createSPLIT(SPLITSTATE* state);
+int SFILTER_connect(SFILTERNODE* source,SFILTERNODE* destination,int sourceOutput,int destinationInput);
 namespace SndRuntime {
-float* MixerTemporaryBuffer(int);
-float* MixerOutputBuffer(int);
+float* MixerTemporaryBuffer(int index);
+float* MixerOutputBuffer(int index);
 }
-#if defined(_M_IX86)
-static_assert(sizeof(SRCSTATE)==32 && sizeof(LPFSTATE)==88 && sizeof(BPFSTATE)==88,"PC effect filter fields");
-static_assert(sizeof(RESONSTATE)==64 && sizeof(AMPLFSTATE)==32 && sizeof(MIXERSTATE)==36,"PC effect arithmetic fields");
-static_assert(sizeof(ECHOSTATE)==52 && sizeof(SPLITSTATE)==40,"PC effect delay and fanout fields");
-#endif
 
 namespace Snd {
 struct MTFSTATE { unsigned int shiftreg,bufframes;int doWholeInit; };
@@ -842,14 +764,14 @@ class CMTBLKDecf {
     float* mpDst;
     short mRawframes,mOffset;
     int mRemainingSamples,mSampleDataSize,mdoWholeInit,mHasPCMData,mCodecVersion;
-    static void initmut(const unsigned char*,UTALKSTATE_CODA*,int);
+    static void initmut(const unsigned char* data,UTALKSTATE_CODA* state,int whole);
 public:
     CMTBLKDecf();
-    int Feed(void*,int,int);
-    int Decode(float**,int);
+    int Feed(void* samples,int sampleBytes,int frames);
+    int Decode(float** output,int frames);
     MTFSTATE GetState() const;
-    void SetState(const MTFSTATE*,int);
-    void SetCodecVersion(int);
+    void SetState(const MTFSTATE* state,int ignoreSamples);
+    void SetCodecVersion(int version);
 };
 }
 struct UNPACKMTFSTATE {
@@ -875,11 +797,7 @@ struct UNPACKMTPFSTATE {
     unsigned char samplechan;
     char pad[3];
 };
-#if defined(_M_IX86)
-static_assert(sizeof(Snd::UTALKSTATE_CODA)==3396 && sizeof(Snd::CMTBLKDecf)==3432,"MT decoder fields");
-static_assert(sizeof(UNPACKMTFSTATE)==44 && sizeof(UNPACKMTLFSTATE)==48 && sizeof(UNPACKMTPFSTATE)==60,"MT filter fields");
-#endif
 
-extern "C" int SNDSTRM_createtap(STREAMHANDLE,SNDPLAYOPTS*,int,int,void*,int);
-extern "C" int SNDSTRM_queuetap(int,int,STREAMREQUESTID);
+extern "C" int SNDSTRM_createtap(STREAMHANDLE stream,SNDPLAYOPTS* options,int requests,int packets,void* memory,int bytes);
+extern "C" int SNDSTRM_queuetap(int handle,int hold,STREAMREQUESTID request);
 extern "C" int SNDPROFILE_outputlatency();

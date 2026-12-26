@@ -1,3 +1,5 @@
+#include "../../../Identifiers/InterfaceValues.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "../../../../../pc/src/Input/PCMouseInput.hpp"
 #include "../../../../bware/inc/bware.hpp"
 #include "../../../misc/Timer.hpp"
@@ -9,8 +11,6 @@
 #include "../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "FEIconScrollerMenu.hpp"
 #include "../../FEPackageData.hpp"
-
-// Original file-static symbols 00F9C0F8/00F9C104; PC pointers 008F50FC/008F5100.
 #pragma data_seg(push, ".data$531")
 static const char* gTUTORIAL_MOVIE_DRAG="drag_tutorial";
 #pragma data_seg(pop)
@@ -18,7 +18,7 @@ static const char* gTUTORIAL_MOVIE_DRAG="drag_tutorial";
 static const char* gTUTORIAL_MOVIE_SPEEDTRAP="speedtrap_tutorial";
 #pragma data_seg(pop)
 
-// PC 00586FA0 | PS2 __10IconOptionUiUiUi
+
 IconOption::IconOption(unsigned int tex_hash, unsigned int name_hash, unsigned int desc_hash)
 :
     Item(tex_hash), FEngObject(0), XPos(0.0f), YPos(0.0f), IsGreyOut(false), IsFlashable(true),
@@ -26,11 +26,11 @@ IconOption::IconOption(unsigned int tex_hash, unsigned int name_hash, unsigned i
     fScaleDurSecs(1.0f), fScaleAtStart(1.0f), bAnimComplete(true), bReactImmediately(false),
     bIsTutorialAvailable(false), pTutorialMovieName(0)
 {
-    if (tex_hash==0xAAAB31E9u) SetTutorialMovieName(gTUTORIAL_MOVIE_DRAG);
-    else if (tex_hash==0x66C9A7B6u) SetTutorialMovieName(gTUTORIAL_MOVIE_SPEEDTRAP);
+    if (tex_hash==FE_ICON_DRAG) SetTutorialMovieName(gTUTORIAL_MOVIE_DRAG);
+    else if (tex_hash==FE_ICON_SPEED_TRAP) SetTutorialMovieName(gTUTORIAL_MOVIE_SPEEDTRAP);
 }
 
-// PC 00573270 | PS2 SetFEngObject__10IconOptionP8FEObject
+
 void IconOption::SetFEngObject(FEObject* obj)
 {
     if (obj) {
@@ -39,7 +39,7 @@ void IconOption::SetFEngObject(FEObject* obj)
     }
 }
 
-// PC 005732B0 | PS2 StartScale__10IconOptionff
+
 void IconOption::StartScale(float scale_to, float duration)
 {
     fScaleToPcnt=scale_to; fScaleDurSecs=duration;
@@ -47,7 +47,7 @@ void IconOption::StartScale(float scale_to, float duration)
     bAnimComplete=false;
 }
 
-// PC 00592AE0 | PS2 __9IconPanelPCcT1T1T1b
+
 IconPanel::IconPanel(const char* pkg_name, const char* master, const char* fe_button, const char* scroll_region, bool wrap)
 :
     Options(),pCurrentNode(0),pMaster(0),pPackageName(pkg_name),pButtonName(fe_button),
@@ -57,7 +57,7 @@ IconPanel::IconPanel(const char* pkg_name, const char* master, const char* fe_bu
     pScrollRegion=FEngFindObject(pPackageName,FEHash(scroll_region));
 }
 
-// PC 00587030 | PS2 AddOption__9IconPanelP10IconOption
+
 FEImage* IconPanel::AddOption(IconOption* option)
 {
     char sztemp2[32],sztemp[32];
@@ -73,13 +73,13 @@ FEImage* IconPanel::AddOption(IconOption* option)
     return obj;
 }
 
-// PC 005732F0 | PS2 Act__9IconPanelUiP8FEObjectUiUi
+
 void IconPanel::Act(unsigned int data, FEObject* obj, unsigned int param1, unsigned int param2)
 {
     if (pCurrentNode && obj==pCurrentNode->FEngObject) pCurrentNode->React(pPackageName,data,obj,param1,param2);
 }
 
-// PC 005870F0 | PS2 GetOption__9IconPaneli
+
 IconOption* IconPanel::GetOption(int to_find)
 {
     if (to_find<1) return 0;
@@ -89,7 +89,7 @@ IconOption* IconPanel::GetOption(int to_find)
     return 0;
 }
 
-// PC 00587140 | PS2 GetOptionIndex__9IconPanelP10IconOption
+
 int IconPanel::GetOptionIndex(IconOption* to_find)
 {
     if (!to_find) return -1;
@@ -99,7 +99,7 @@ int IconPanel::GetOptionIndex(IconOption* to_find)
     return -1;
 }
 
-// PC 00573330 | PS2 SetSelection__9IconPanelP10IconOption
+
 bool IconPanel::SetSelection(IconOption* option)
 {
     if (!option->IsGreyOut) {
@@ -110,15 +110,15 @@ bool IconPanel::SetSelection(IconOption* option)
     return false;
 }
 
-// PC 00592B90 | PS2 AnimateList__9IconPanel
+
 void IconPanel::AnimateList()
 { float width=0.0f,height=0.0f; AnimateSelected(width,height); }
 
-// PC 0059B870 | PS2 Update__9IconPanel
+
 void IconPanel::Update()
 { float width=0.0f,height=0.0f; AnimateSelected(width,height); }
 
-// PC 00587980 | PS2 GetOptionIndex__12IconScrollerP10IconOption
+
 int IconScroller::GetOptionIndex(IconOption* to_find)
 {
     if (!to_find) return -1;
@@ -128,7 +128,7 @@ int IconScroller::GetOptionIndex(IconOption* to_find)
     return -1;
 }
 
-// PC 005878C0 | PS2 SetSelection__12IconScrollerP10IconOption
+
 bool IconScroller::SetSelection(IconOption* option)
 {
     int index=GetOptionIndex(option);
@@ -141,7 +141,7 @@ bool IconScroller::SetSelection(IconOption* option)
     iCurSelectedIndex=GetOptionIndex(option); return true;
 }
 
-// PC 00592E70 | PS2 RemoveAll__12IconScroller
+
 void IconScroller::RemoveAll()
 {
     for (IconOption* option=Options.GetHead(); option!=Options.EndOfList(); option=option->GetNext()) {
@@ -151,7 +151,7 @@ void IconScroller::RemoveAll()
     Options.DeleteAllElements(); iIndexToAdd=1; fCurrentAddPos=0.0f;
 }
 
-// PC 00587390 | PS2 Scroll__9IconPanel10eScrollDir
+
 void IconPanel::Scroll(eScrollDir dir)
 {
     if (Options.TraversebList(0)==0) return;
@@ -166,7 +166,7 @@ void IconPanel::Scroll(eScrollDir dir)
     if (!option->IsGreyOut && option!=pCurrentNode) { SetSelection(option); bJustScrolled=true; }
 }
 
-// PC 00587450 | PS2 ScrollWrapped__9IconPanel10eScrollDir
+
 void IconPanel::ScrollWrapped(eScrollDir dir)
 {
     if (Options.TraversebList(0)==0) return;
@@ -181,7 +181,7 @@ void IconPanel::ScrollWrapped(eScrollDir dir)
     if (!option->IsGreyOut && option!=pCurrentNode) { SetSelection(option); bJustScrolled=true; }
 }
 
-// PC 005879F0 | PS2 Scroll__12IconScroller10eScrollDir
+
 void IconScroller::Scroll(eScrollDir dir)
 {
     if (Options.TraversebList(0)-iNumBookEnds<1) return;
@@ -196,7 +196,7 @@ void IconScroller::Scroll(eScrollDir dir)
     if (!option->IsGreyOut && option!=pCurrentNode) { SetSelection(option); bJustScrolled=true; }
 }
 
-// PC 00587AB0 | PS2 ScrollWrapped__12IconScroller10eScrollDir
+
 void IconScroller::ScrollWrapped(eScrollDir dir)
 {
     if (Options.TraversebList(0)-iNumBookEnds<1) return;
@@ -211,66 +211,66 @@ void IconScroller::ScrollWrapped(eScrollDir dir)
     if (!option->IsGreyOut && option!=pCurrentNode) { SetSelection(option); bJustScrolled=true; }
 }
 
-// PC 0059B8A0 | PS2 __12IconScrollerPCcT1T1T1f
+
 IconScroller::IconScroller(const char* pkg_name, const char* master, const char* fe_button, const char* scroll_region, float width)
 :
     IconPanel(pkg_name,master,fe_button,scroll_region,false),HeadBookEnd(0),TailBookEnd(0),
     ScrollBar(pkg_name,"ScrollBar",false,false,true),AnimateCubic(1,1.0f),AlignmentToSelected(eSA_MIDDLE),
     iNumBookEnds(4),iCurSelectedIndex(1),fWidth(width),fHeight(0.0f),fXCenter(0.0f),fYCenter(0.0f),
     fCurrentAddPos(0.0f),fCurFadeTime(0.0f),fMaxFadeTime(9.0f),bAllowColorAnim(true),bFadingIn(false),
-    bFadingOut(false),bInitialized(false),bDelayUpdate(false),IdleColor(0xFFFFFFFFu),FadeColor(0x00FFFFFFu)
+    bFadingOut(false),bInitialized(false),bDelayUpdate(false),IdleColor(FE_OPTIONS_WHITE_IDLE_COLOR),FadeColor(FE_OPTIONS_WHITE_FADE_COLOR)
 {
     fIconSpacing=-5.0f;
-    FEObject* object=FEngFindObject(pkg_name,FEHashUpper(master));
-    if (object) { FEngGetCenter(object,fXCenter,fYCenter); FEngSetInvisible(object); }
+    FEObject* feObject=FEngFindObject(pkg_name,FEHashUpper(master));
+    if (feObject) { FEngGetCenter(feObject,fXCenter,fYCenter); FEngSetInvisible(feObject); }
     AddInitialBookEnds(); AnimateCubic.SetFlags(0); AnimateCubic.SetDuration(0.2f);
 }
 
-// PC 0059BC40 | PS2 __16IconScrollerMenuP21ScreenConstructorData
+
 IconScrollerMenu::IconScrollerMenu(ScreenConstructorData* sd)
 :
     MenuScreen(sd),Options(GetPackageName(),"OPTION_MASTER","option_","ICON_SCROLL_REGION",350.0f),
     bWasLeftMouseDown(false),bFadeInIconsImmediately(true),pOptionName(0),pOptionNameShadow(0),
     pOptionDesc(0),PrevButtonMessage(0),PrevButtonObj(0),PrevParam1(0),PrevParam2(0)
 {
-    pOptionName=FEngFindString(GetPackageName(),0x5E7B09C9u);
-    pOptionNameShadow=FEngFindString(GetPackageName(),0x0DFB7A2Eu);
+    pOptionName=FEngFindString(GetPackageName(),FE_KEY_ICON_TITLE);
+    pOptionNameShadow=FEngFindString(GetPackageName(),FE_KEY_OPTION_NAME_SHADOW);
     pOptionDesc=FEngFindString(GetPackageName(),0);
     mPlaySound=false;
 }
 
-// PC 00573810 | PS2 NotifySoundMessage__16IconScrollerMenuUi18eMenuSoundTriggers
+
 eMenuSoundTriggers IconScrollerMenu::NotifySoundMessage(unsigned int msg, eMenuSoundTriggers maybe)
 {
-    if ((msg==0x48122792u || msg==0x4AC5E165u) && !Options.JustScrolled()) return static_cast<eMenuSoundTriggers>(-1);
+    if ((msg==FE_SOUND_LEFT || msg==FE_SOUND_RIGHT) && !Options.JustScrolled()) return static_cast<eMenuSoundTriggers>(-1);
     return maybe;
 }
 
-// PC 00573840 | PS2 StorePrevNotification__16IconScrollerMenuUiP8FEObjectUiUi
+
 void IconScrollerMenu::StorePrevNotification(unsigned int msg, FEObject* obj, unsigned int param1, unsigned int param2)
 { PrevButtonMessage=msg; PrevButtonObj=obj; PrevParam1=param1; PrevParam2=param2; }
 
-// PC 00573870 | PS2 RefreshHeader__16IconScrollerMenu
+
 void IconScrollerMenu::RefreshHeader()
 {
     FEngSetLanguageHash(pOptionName,Options.GetCurrentName());
     FEngSetLanguageHash(pOptionNameShadow,Options.GetCurrentName());
     FEngSetLanguageHash(pOptionDesc,Options.GetCurrentDesc());
-    if (Options.AtHead()) cFEng::Get()->QueuePackageMessage(0xD7118934u,GetPackageName(),0);
-    if (Options.AtTail()) cFEng::Get()->QueuePackageMessage(0xB9B17747u,GetPackageName(),0);
+    if (Options.AtHead()) cFEng::Get()->QueuePackageMessage(FE_MSG_SCROLLER_AT_HEAD,GetPackageName(),0);
+    if (Options.AtTail()) cFEng::Get()->QueuePackageMessage(FE_MSG_SCROLLER_AT_TAIL,GetPackageName(),0);
     if (Options.GetCurrentOption()->IsTutorialAvailable())
-        FEngSetScript(GetPackageName(),0x9C7D33FFu,0x001CA7C0u,true);
+        FEngSetScript(GetPackageName(),FE_KEY_SCROLLER_DECORATION,FE_KEY_SHOW,true);
     else
-        FEngSetScript(GetPackageName(),0x9C7D33FFu,0x0016A259u,true);
+        FEngSetScript(GetPackageName(),FE_KEY_SCROLLER_DECORATION,FE_KEY_HIDE,true);
 }
 
-// PC 00573960 | PS2 AddOption__16IconScrollerMenuP10IconOption
+
 void IconScrollerMenu::AddOption(IconOption* option)
 {
     FEImage* image=Options.AddOption(option); FEngSetTextureHash(image,option->Item);
 }
 
-// PC 00587500 | PS2 AnimateSelected__9IconPanelRfT1
+
 void IconPanel::AnimateSelected(float& list_width, float& list_height)
 {
     bJustScrolled=false; list_width=0.0f; list_height=0.0f;
@@ -292,7 +292,7 @@ void IconPanel::AnimateSelected(float& list_width, float& list_height)
     }
 }
 
-// PC 00587210 | PS2 SetInitialPos__9IconPanel
+
 void IconPanel::SetInitialPos()
 {
     float count=static_cast<float>(Options.TraversebList(0));
@@ -310,21 +310,21 @@ void IconPanel::SetInitialPos()
     SetSelection(pCurrentNode);
 }
 
-// PC 00587660 | PS2 ResizeList__9IconPanelff
+
 void IconPanel::ResizeList(float list_width, float list_height)
 {
     if (!bJustScrolled) return;
     float x=0.0f,y=0.0f; FEngGetCenter(pMaster,x,y);
     float left=x-list_width*0.5f,top=y-list_height*0.5f;
     for (IconOption* option=Options.GetHead(); option!=Options.EndOfList(); option=option->GetNext()) {
-        FEObject* object=option->FEngObject;
+        FEObject* feObject=option->FEngObject;
         float old_x,old_y,width,height;
         float otherX,otherY,otherWidth,otherHeight;
         if (bHorizontal) {
-            FEngGetTopLeft(object,old_x,old_y); FEngSetTopLeft(object,left,old_y);
+            FEngGetTopLeft(feObject,old_x,old_y); FEngSetTopLeft(feObject,left,old_y);
             FEngGetSize(option->FEngObject,width,height); left=width+fIconSpacing+left;
         } else {
-            FEngGetTopLeft(object,otherX,otherY); FEngSetTopLeft(object,otherX,top);
+            FEngGetTopLeft(feObject,otherX,otherY); FEngSetTopLeft(feObject,otherX,top);
             FEngGetSize(option->FEngObject,otherWidth,otherHeight); top=otherHeight+fIconSpacing+top;
         }
     }
@@ -465,7 +465,7 @@ void IconScroller::Update()
 }
 
 
-// R26: native virtual slot+0x2C, original method spelling unconfirmed.
+
 bool IconPanel::PcUpdateMouse()
 {
     for (IconOption* option=Options.GetHead(); option!=Options.EndOfList(); option=option->GetNext()) {
@@ -491,10 +491,10 @@ bool IconScroller::PcUpdateMouse()
         float delta;
         FEngGetMouseWheelPC(delta);
         if (delta<0.0f) {
-            cFEng::Get()->QueuePackageMessage(0x039FEFFDu,pPackageName,0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_RIGHT,pPackageName,0);
             if (bWrap) ScrollWrapped(eSD_NEXT); else Scroll(eSD_NEXT);
         } else if (delta>0.0f) {
-            cFEng::Get()->QueuePackageMessage(0x0018C32Au,pPackageName,0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_LEFT,pPackageName,0);
             if (bWrap) ScrollWrapped(eSD_PREV); else Scroll(eSD_PREV);
         }
         return true;
@@ -505,7 +505,7 @@ bool IconScroller::PcUpdateMouse()
 void IconScroller::AddInitialBookEnds()
 {
     for (int i=0; i<iNumBookEnds/2; ++i) {
-        FEScrollyBookEnd* option=::new (__FILE__,__LINE__) FEScrollyBookEnd(0x43B6310Fu);
+        FEScrollyBookEnd* option=::new (__FILE__,__LINE__) FEScrollyBookEnd(FE_KEY_SCROLLER_BOOK_END);
         FEImage* img=AddOption(option);
         if (img) FEngSetTextureHash(img,option->Item);
     }
@@ -516,7 +516,7 @@ void IconScroller::SetInitialPos(int index)
 {
     TailBookEnd=Options.GetTail();
     for (int i=0; i<iNumBookEnds/2; ++i) {
-        FEScrollyBookEnd* option=::new (__FILE__,__LINE__) FEScrollyBookEnd(0x43B6310Fu);
+        FEScrollyBookEnd* option=::new (__FILE__,__LINE__) FEScrollyBookEnd(FE_KEY_SCROLLER_BOOK_END);
         FEImage* img=AddOption(option);
         if (img) FEngSetTextureHash(img,option->Item);
     }
@@ -524,7 +524,7 @@ void IconScroller::SetInitialPos(int index)
     if (index>0) index+=iNumBookEnds/2;
     IconOption* option=static_cast<IconOption*>(Options.GetNode(index-1));
     if (index==0 || !option) option=HeadBookEnd->GetNext();
-    else if (option->Item==0x43B6310Fu) option=static_cast<IconOption*>(TailBookEnd->Prev);
+    else if (option->Item==FE_KEY_SCROLLER_BOOK_END) option=static_cast<IconOption*>(TailBookEnd->Prev);
     SetSelection(option);
     AnimateCubic.SetValDesired(-(bHorizontal?pCurrentNode->XPos:pCurrentNode->YPos));
     AnimateCubic.Snap();
@@ -538,7 +538,7 @@ void IconScroller::SetInitialPos(int index)
 
 #include "../../database/FEDatabase.hpp"
 #include "../../../eaxsound/EAXSound.hpp"
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
+
 #include "../../SubTitle.hpp"
 #include "FEAnyTutorialScreen.hpp"
 
@@ -547,69 +547,73 @@ void IconScroller::SetInitialPos(int index)
 void IconScrollerMenu::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2)
 {
     switch (msg) {
-    case 0x72619778u:
+    case FE_KEY_INIT_COMPLETE: Options.SetAllowFade(true); return;
+    case FE_KEY_BUTTON_PRESSED:
+        if (Options.ReactsToInput() && !Options.GetCurrentOption()->IsGreyOut && pobj==Options.GetCurrentOption()->FEngObject) {
+            IconPanel& panel = Options;
+            const char* package = GetPackageName();
+            FEngSetLastButton(package,static_cast<unsigned char>(panel.GetCurrentIndex()));
+            IconOption* selected=panel.GetCurrentOption();
+            if (selected && selected->ReactsImmediately()) panel.Act(msg,pobj,param1,param2);
+            else {
+                StorePrevNotification(msg,pobj,param1,param2);
+                StopInput();
+                cFEng::Get()->QueuePackageMessage(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
+            }
+        }
+        return;
+    case FE_MSG_START_OPTIONS_FADE: Options.StartFadeOut(); return;
+    case FE_KEY_PAD_BACK:
+        StorePrevNotification(msg,pobj,param1,param2);
+        StopInput();
+        FEngSetLastButton(GetPackageName(),0);
+        return;
+    case FE_MSG_PAD_LEFT:
+        if (Options.IsHorizontal() && Options.ReactsToInput()) { Options.ScrollPrev(); RefreshHeader(); }
+        return;
+    case FE_MSG_PAD_RIGHT:
+        if (Options.IsHorizontal() && Options.ReactsToInput()) { Options.ScrollNext(); RefreshHeader(); }
+        return;
+    case FE_KEY_PAD_DOWN:
+        if (!Options.IsHorizontal() && Options.ReactsToInput()) { Options.ScrollNext(); RefreshHeader(); }
+        return;
+    case FE_KEY_PAD_UP:
         if (!Options.IsHorizontal() && Options.ReactsToInput()) {
             if (!Options.AtHead()) Options.ScrollPrev();
             RefreshHeader();
         }
         return;
-    case 0x35F8620Bu: Options.SetAllowFade(true); return;
-    case 0x0C407210u:
-        if (Options.ReactsToInput() && !Options.GetCurrentOption()->IsGreyOut && pobj==Options.GetCurrentOption()->FEngObject) {
-            FEngSetLastButton(GetPackageName(),static_cast<unsigned char>(Options.GetCurrentIndex()));
-            if (Options.CurrentReactsImmediately()) Options.Act(msg,pobj,param1,param2);
-            else {
-                StorePrevNotification(msg,pobj,param1,param2);
-                StopInput();
-                cFEng::Get()->QueuePackageMessage(0x587C018Bu,GetPackageName(),0);
-            }
-        }
-        return;
-    case 0x84378BEFu: Options.StartFadeOut(); return;
-    case 0x911AB364u:
-        StorePrevNotification(msg,pobj,param1,param2);
-        StopInput();
-        FEngSetLastButton(GetPackageName(),0);
-        return;
-    case 0x911C0A4Bu:
-        if (!Options.IsHorizontal() && Options.ReactsToInput()) { Options.ScrollNext(); RefreshHeader(); }
-        return;
-    case 0x9120409Eu:
-        if (Options.IsHorizontal() && Options.ReactsToInput()) { Options.ScrollPrev(); RefreshHeader(); }
-        return;
-    case 0xB5971BF1u:
-        if (Options.IsHorizontal() && Options.ReactsToInput()) { Options.ScrollNext(); RefreshHeader(); }
-        return;
-    case 0xC3960EB9u: FEngSetScript(GetPackageName(),0x99344537u,0x001744B3u,true); return;
-    case 0x9803F6E2u: {
+    case FE_KEY_MOVIE_PLAYBACK_FINISHED: FEngSetScript(GetPackageName(),FE_KEY_MOVIE_FINISHED_SCRIPT,FE_KEY_INIT,true); return;
+    case FE_KEY_UPDATE_MOUSE_SELECTION: {
         float x,y;
         FEngGetMousePositionPC(x,y);
         if (FEngTestForIntersection(x,y,Options.GetMaster())) {
             if (pcFrontendMouse.GetPrimaryButton()) {
-                cFEng::Get()->QueuePackageMessage(0x0C407210u,GetPackageName(),Options.GetCurrentOption()->FEngObject);
+                cFEng::Get()->QueuePackageMessage(FE_KEY_BUTTON_PRESSED,GetPackageName(),Options.GetCurrentOption()->FEngObject);
                 bWasLeftMouseDown=true;
             } else if (bWasLeftMouseDown) {
-                cFEng::Get()->QueuePackageMessage(0x936A6A7Fu,GetPackageName(),Options.GetCurrentOption()->FEngObject);
+                cFEng::Get()->QueuePackageMessage(FE_KEY_BUTTON_RELEASED,GetPackageName(),Options.GetCurrentOption()->FEngObject);
             }
         }
         if (Options.PcUpdateMouse()) RefreshHeader();
         return;
     }
-    case 0xC519BFC3u: {
+    case FE_MSG_PAD_BUTTON4: {
         IconOption* option=Options.GetCurrentOption();
         if (!option->IsTutorialAvailable()) return;
-        FEngSetScript(GetPackageName(),0x99344537u,0x0016A259u,true);
+        FEngSetScript(GetPackageName(),FE_KEY_MOVIE_FINISHED_SCRIPT,FE_KEY_HIDE,true);
         g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(4));
         FEAnyTutorialScreen::LaunchMovie(option->GetTutorialMovieName(),GetPackageName());
         CareerSettings* career=FEDatabase->GetCareerSettings();
-        const unsigned int name=option->GetName();
-        if (name==0x6F547E4Cu) career->SetHasDoneDragTutorial();
-        else if (name==0xA15E4505u) career->SetHasDoneTollBoothTutorial();
-        else if (name==0xEE1EDC76u) career->SetHasDoneSpeedTrapTutorial();
+        switch (option->GetName()) {
+        case FE_TEXT_SPEEDTRAP: career->SetHasDoneSpeedTrapTutorial(); break;
+        case FE_TEXT_TOLLBOOTH: career->SetHasDoneTollBoothTutorial(); break;
+        case FE_TEXT_DRAG: career->SetHasDoneDragTutorial(); break;
+        }
         return;
     }
-    case 0xE1FDE1D1u: Options.Act(PrevButtonMessage,PrevButtonObj,PrevParam1,PrevParam2); return;
-    case 0xC98356BAu: Options.Update(); return;
+    case FE_KEY_EXIT_COMPLETE: Options.Act(PrevButtonMessage,PrevButtonObj,PrevParam1,PrevParam2); return;
+    case FE_KEY_INPUT_NOTIFICATION: Options.Update(); return;
     default: return;
     }
 }

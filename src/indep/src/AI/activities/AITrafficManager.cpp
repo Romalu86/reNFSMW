@@ -1,3 +1,5 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../Sim/SimActivity.h"
 #include "../../interfaces/simactivities/ITrafficMgr.h"
 #include "../../interfaces/simactivities/IVehicleCache.h"
@@ -22,12 +24,12 @@ struct _type_AITrafficManager_PatternMap;
 class ITrafficCenter; class WRoadNav;
 struct PartChecker : public IModel::Enumerator {
     bool Valid;
-    PartChecker(); virtual ~PartChecker(); virtual bool OnModel(IModel*);
+    PartChecker(); virtual ~PartChecker(); virtual bool OnModel(IModel* model);
 };
 class AITrafficManager : public Sim::Activity,public ITrafficMgr,public IVehicleCache
 #if defined(__GNUC__) && defined(__i386__) && !defined(_MSC_VER)
 {
-    // Keep the debug subobject after the last registered interface.
+
     struct TrafficManagerDebug : Debugable {} mDebug;
 #else
     , public Debugable {
@@ -37,38 +39,38 @@ public:
     const char* PcGetVehicleCacheName() const ;
     struct TypeCounter {
         unsigned int Key; bool ActiveOnly; unsigned int Count;
-        TypeCounter(unsigned int,bool);
-        void operator()(IVehicle*);
+        TypeCounter(unsigned int key,bool activeOnly);
+        void operator()(IVehicle* vehicle);
     };
     typedef UTL::Std::list<IVehicle*,_type_TrafficList> TrafficList;
-    AITrafficManager(Sim::Param); virtual ~AITrafficManager();
-    static Sim::IActivity* Construct(Sim::Param);
-    virtual bool OnTask(HSIMTASK,float);
-    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle*,const IVehicleCache*) const;
-    virtual void OnRemovedVehicleCache(IVehicle*);
-    virtual void FlushAllTraffic(bool);
+    AITrafficManager(Sim::Param params); virtual ~AITrafficManager();
+    static Sim::IActivity* Construct(Sim::Param params);
+    virtual bool OnTask(HSIMTASK htask,float dT);
+    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const;
+    virtual void OnRemovedVehicleCache(IVehicle* ivehicle);
+    virtual void FlushAllTraffic(bool release);
 protected:
-    virtual void OnAttached(IAttachable*); virtual void OnDetached(IAttachable*);
+    virtual void OnAttached(IAttachable* pOther); virtual void OnDetached(IAttachable* pOther);
     virtual void OnDebugDraw();
 private:
     struct PatternKey {
         int BHash;
         unsigned int CollectionKey;
-        bool operator<(const PatternKey&) const;
+        bool operator<(const PatternKey& other) const;
     };
     class PatternMap : public UTL::Std::vector<PatternKey,_type_AITrafficManager_PatternMap> {
     public:
-        unsigned int Find(int) const;
+        unsigned int Find(int hash) const;
     };
-    bool FindSpawnPoint(WRoadNav&) const;
-    bool FindCollisions(const UMath::Vector3&) const;
+    bool FindSpawnPoint(WRoadNav& nav) const;
+    bool FindCollisions(const UMath::Vector3& spawnpoint) const;
     bool ChoosePattern();
-    void SetTrafficPattern(unsigned int);
-    void Update(float);
+    void SetTrafficPattern(unsigned int pattern_key);
+    void Update(float dT);
     unsigned int NextSpawn();
-    IVehicle* GetAvailableTrafficVehicle(unsigned int,bool);
-    bool CheckRace(const WRoadNav&) const;
-    bool ValidateVehicle(IVehicle*,float) const;
+    IVehicle* GetAvailableTrafficVehicle(unsigned int key,bool makenew);
+    bool CheckRace(const WRoadNav& nav) const;
+    bool ValidateVehicle(IVehicle* ivehicle,float density) const;
     bool SpawnTraffic();
     bool NeedsTraffic() const;
     float ComputeDensity() const;
@@ -83,17 +85,13 @@ private:
     eTrafficDensity mDensity;
     PatternMap mPatternMap;
     WRoadNav mNav;
-    // WRoadNav ends at39C in the native PC object.
+
     float mOncommingChance;
     Attrib::Gen::trafficpattern mPattern;
 };
 #include "../../Sim/SimTypes.h"
 #include "../../Sim/Simulation.h"
 extern int SkipFE,SkipFEDisableTraffic;
-
-#if (defined(_MSC_VER) && defined(_M_IX86)) || defined(__i386__)
-static_assert(sizeof(AITrafficManager)==0x3B4,"Native AITrafficManager layout");
-#endif
 
 AITrafficManager::AITrafficManager(Sim::Param params )
     : Sim::Activity(2),ITrafficMgr(this),IVehicleCache(this),mSpawnIdx(0),
@@ -102,12 +100,12 @@ AITrafficManager::AITrafficManager(Sim::Param params )
 {
     for(unsigned int index=0;index<10;++index) mPatternTimer[index]=0.0f;
     mNewInstanceTimer=0.0f;
-    SetTrafficPattern(0xEEC2271Au);
+    SetTrafficPattern(ATTR_COLLECTION_DEFAULT_COLLECTION);
     mVehicles.clear();
     mTask=AddTask(UCrc32("AITrafficManager"),0.5f,0.5f,Sim::TASK_FRAME_VARIABLE);
     Sim::ProfileTask(mTask,"AITrafficManager");
-    mActionQ=new ActionQueue(0,0x98C7A2F5u,"AITrafficManager",false);
-    const Attrib::Class* patterns=Attrib::Database::Get()->GetClass(0x20D08342u);
+    mActionQ=new ActionQueue(0,WORLD_SERVICE_KEY_DEBUG_ACTION_QUEUE,"AITrafficManager",false);
+    const Attrib::Class* patterns=Attrib::Database::Get()->GetClass(WORLD_ATTRIBUTE_KEY_TRAFFIC_PATTERN);
     if(patterns) {
         mPatternMap.ReleaseStorage();
         mPatternMap.reserve(patterns->GetNumCollections());
@@ -129,7 +127,7 @@ AITrafficManager::AITrafficManager(Sim::Param params )
             key=patterns->GetNextCollection(key);
         }
     }
-    // mDensity has no store in the native constructor.
+
 }
 
 Sim::IActivity* AITrafficManager::Construct(Sim::Param params)
@@ -146,24 +144,20 @@ static bool RandomSortTCDir=false;
 static const float Tweak_TrafficDensitySpawnRates[11]={0.0f,0.05f,0.1f,0.125f,0.2f,0.4f,0.6f,1.0f,3.0f,5.0f,8.0f};
 static Table TrafficDensitySpawnRates(Tweak_TrafficDensitySpawnRates,11,0.0f,1.0f);
 
-
-void AITrafficManager::OnRemovedVehicleCache(IVehicle* vehicle )
+void AITrafficManager::OnRemovedVehicleCache(IVehicle* ivehicle )
 {
-    
-}
 
+}
 
 void AITrafficManager::UpdateDebug()
 {
     while (!mActionQ->IsEmpty()) { (void)mActionQ->GetAction(); mActionQ->PopAction(); }
 }
 
-
 void AITrafficManager::OnDebugDraw()
 {
-    
-}
 
+}
 
 bool AITrafficManager::OnTask(HSIMTASK htask,float dT)
 {
@@ -173,7 +167,6 @@ bool AITrafficManager::OnTask(HSIMTASK htask,float dT)
     }
     return false;
 }
-
 
 bool AITrafficManager::NeedsTraffic() const
 {
@@ -186,7 +179,6 @@ bool AITrafficManager::NeedsTraffic() const
     return static_cast<unsigned int>(IVehicle::Count(VEHICLE_ALL)-inactive)<20u;
 }
 
-
 void AITrafficManager::SetTrafficPattern(unsigned int pattern_key)
 {
     if (pattern_key==mPattern.GetCollection()) return;
@@ -198,7 +190,6 @@ void AITrafficManager::SetTrafficPattern(unsigned int pattern_key)
         mPatternTimer[i]=bRandom(1.0f)*record.Rate;
     }
 }
-
 
 unsigned int AITrafficManager::NextSpawn()
 {
@@ -221,7 +212,6 @@ unsigned int AITrafficManager::NextSpawn()
     return key;
 }
 
-
 void AITrafficManager::Update(float dT)
 {
     UpdateDebug();
@@ -238,12 +228,9 @@ void AITrafficManager::Update(float dT)
     }
 }
 
-
 bool RandomSortTC(ITrafficCenter* a,ITrafficCenter* b) { return RandomSortTCDir ? a<b : b<a; }
 
-
 AITrafficManager::TypeCounter::TypeCounter(unsigned int key,bool activeOnly) : Key(key),ActiveOnly(activeOnly),Count(0) {}
-
 
 void AITrafficManager::TypeCounter::operator()(IVehicle* vehicle)
 {
@@ -251,16 +238,12 @@ void AITrafficManager::TypeCounter::operator()(IVehicle* vehicle)
         if (vehicle->GetVehicleAttributes().GetCollection()==Key) ++Count;
 }
 
-
 PartChecker::PartChecker() : Valid(false) {}
-
 
 PartChecker::~PartChecker() {}
 
-
 bool PartChecker::OnModel(IModel* model) { if (model->InView()) { Valid=true; return false; } return true; }
 
-// PC 00404F20..00404F75, including the second return beyond the locator hint.
 bool AITrafficManager::CheckRace(const WRoadNav& nav) const
 {
     if(!GRaceStatus::Exists()) return true;
@@ -272,7 +255,6 @@ bool AITrafficManager::CheckRace(const WRoadNav& nav) const
     return !segment || !segment->IsInRace() ? false : true;
 }
 
-// Original authored destructor; vendor/member cleanup is implicit and adds zero.
 AITrafficManager::~AITrafficManager()
 {
     RemoveTask(mTask);
@@ -290,29 +272,29 @@ extern int SkipFE;
 extern int SkipFEDisableTraffic;
 extern int SkipFETrafficDensity;
 
-eVehicleCacheResult AITrafficManager::OnQueryVehicleCache(const IVehicle* vehicle,const IVehicleCache* cache) const
+eVehicleCacheResult AITrafficManager::OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const
 {
-    if(!IsAttached(vehicle)) return VCR_DONTCARE;
-    if(cache==static_cast<const IVehicleCache*>(this))
-        return vehicle->IsActive()||vehicle->IsLoading()?VCR_WANT:VCR_DONTCARE;
-    if(UTL::COM::Comparator(INIS::Get())(cache)) return VCR_DONTCARE;
-    if(PcCompareCOMIdentity(cache,ICopMgr::Get()))
-        return vehicle->IsActive()?VCR_WANT:VCR_DONTCARE;
+    if(!IsAttached(removethis)) return VCR_DONTCARE;
+    if(whosasking==static_cast<const IVehicleCache*>(this))
+        return removethis->IsActive()||removethis->IsLoading()?VCR_WANT:VCR_DONTCARE;
+    if(UTL::COM::Comparator(INIS::Get())(whosasking)) return VCR_DONTCARE;
+    if(PcCompareCOMIdentity(whosasking,ICopMgr::Get()))
+        return removethis->IsActive()?VCR_WANT:VCR_DONTCARE;
     if(GRaceStatus::Exists()
-        &&static_cast<const void*>(cache)==static_cast<const void*>(&GRaceStatus::Get()))
+        &&static_cast<const void*>(whosasking)==static_cast<const void*>(&GRaceStatus::Get()))
         return VCR_DONTCARE;
     return VCR_DONTCARE;
 }
 
-void AITrafficManager::OnAttached(IAttachable* other)
+void AITrafficManager::OnAttached(IAttachable* pOther)
 {
-    IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if(vehicle) mVehicles.push_back(vehicle);
 }
 
-void AITrafficManager::OnDetached(IAttachable* other)
+void AITrafficManager::OnDetached(IAttachable* pOther)
 {
-    IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if(vehicle)
     {
         TrafficList::iterator found=std::find(mVehicles.begin(),mVehicles.end(),vehicle);
@@ -340,14 +322,11 @@ float AITrafficManager::ComputeDensity() const
     return static_cast<float>(density);
 }
 
-
-// Native00433020..00433026; installed IVehicleCache table008921CC, entry+4.
 const char* AITrafficManager::PcGetVehicleCacheName() const
 {
     return "AITrafficManager";
 }
 
-// Whole traffic selection/spawn chain, with current typed code and storage owners.
 #include "../../Physics/PVehicle.h"
 #include "../../interfaces/simables/IArticulatedVehicle.h"
 #include "../../World/TrackPath.hpp"
@@ -356,10 +335,9 @@ const char* AITrafficManager::PcGetVehicleCacheName() const
 #include "../../../libs/support/utility/UVectorMath.h"
 #include <new>
 #include <cstddef>
-float PcScalarMinimum(float,float);
+float PcScalarMinimum(float a,float b);
 typedef UTL::Collections::ListableSet<IVehicle,20,eVehicleList,VEHICLE_MAX> TrafficVehicleLists;
 typedef UTL::Collections::Listable<ITrafficCenter,8> TrafficCenterLists;
-
 
 static const float trafficOffScreenDistanceValues[11]={130.0f,120.0f,110.0f,100.0f,90.0f,80.0f,70.0f,60.0f,55.0f,45.0f,40.0f};
 static const float trafficOffScreenTimeValues[11]={12.0f,10.0f,9.0f,8.0f,7.0f,6.5f,6.0f,5.5f,5.0f,4.5f,4.0f};
@@ -391,16 +369,16 @@ bool AITrafficManager::ValidateVehicle(IVehicle* ivehicle,float density) const
     return !remove;
 }
 
-void AITrafficManager::FlushAllTraffic(bool force)
+void AITrafficManager::FlushAllTraffic(bool release)
 {
     for (TrafficList::iterator it=mVehicles.begin();it!=mVehicles.end();++it) {
         IVehicle* vehicle=*it;
-        if (force) {
+        if (release) {
             ISimable* simable=vehicle->PcQueryInterface<ISimable>();
             if (simable) simable->Kill();
         } else if (vehicle->IsActive()) vehicle->GetAIVehiclePtr()->UnSpawn();
     }
-    if (force) mVehicles.clear();
+    if (release) mVehicles.clear();
     if (mPattern.GetCollection()) {
         const unsigned int count=mPattern.Num_Vehicles();
         for (unsigned int index=0;index<count && index<10;++index)

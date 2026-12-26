@@ -1,6 +1,3 @@
-// Resources extracted from the original PC speed.exe.
-// Resource names and payloads are preserved.
-
 LANGUAGE 9, 1
 IDI_ICON1 ICON "speed.ico"
 

@@ -2,40 +2,34 @@
 #include "../../misc/Timer.hpp"
 #include "../../../bware/inc/bware.hpp"
 
-
 ICETrack* ICEGroup::GetTrack(int n)
 {
-    bNode* node=TrackList.GetNode(n);
-    if (node==&TrackList.HeadNode) node=0;
-    return static_cast<ICETrack*>(node);
+    bNode* listNode=TrackList.GetNode(n);
+    if (listNode==&TrackList.HeadNode) listNode=0;
+    return static_cast<ICETrack*>(listNode);
 }
-
 
 ICETrack* ICEGroup::GetTrack(char* s)
 {
-    for (bNode* node=TrackList.HeadNode.Next;node!=&TrackList.HeadNode;node=node->Next)
+    for (bNode* listNode=TrackList.HeadNode.Next;listNode!=&TrackList.HeadNode;listNode=listNode->Next)
     {
-        ICETrack* track=static_cast<ICETrack*>(node);
+        ICETrack* track=static_cast<ICETrack*>(listNode);
         if (bStrCmp(s,track->GetName())==0) return track;
     }
     return 0;
 }
-
-
 
 int ICETrack::GetContext()
 {
     return Group ? Group->GetContext() : eDCE_NOCONTEXT;
 }
 
-
-int ICETrack::GetKeyNumber(float parameter)
+int ICETrack::GetKeyNumber(float f_param)
 {
     int n=NumKeys-1;
-    while (n>0 && !(Keys[n].fParameter<=parameter)) --n;
+    while (n>0 && !(Keys[n].fParameter<=f_param)) --n;
     return n;
 }
-
 
 ICEData* ICETrack::GetCameraData(float* p_start,float* p_end,float* p_current)
 {
@@ -48,7 +42,6 @@ ICEData* ICETrack::GetCameraData(float* p_start,float* p_end,float* p_current)
     return GetKey(key);
 }
 
-// Original globals FDR4 00990D34/009DA864. Constants are PC8EE430.
 bool bMirrorICEData;
 static ICEData DefaultICEData={
     0,0,1,1,0,0,0,0,0,0,0, 0,
@@ -60,13 +53,11 @@ static ICEData DefaultICEData={
     {0.0f,0.0f},{0.0f,0.0f},{0.0f,0.0f},{37,37},{0,0},{100,100}
 };
 
-
 void ICEData::InitData()
 {
     *this=DefaultICEData;
     bMirrorICEData=false;
 }
-
 
 bool ICE::DataEqual(ICEData* p1,ICEData* p2)
 {
@@ -75,7 +66,6 @@ bool ICE::DataEqual(ICEData* p1,ICEData* p2)
     for (unsigned int i=0;i<132;++i) if (a[i]!=b[i]) return false;
     return true;
 }
-
 
 bool ICE::KeysShared(ICEData* p1,int n1,ICEData* p2,int n2)
 {
@@ -90,7 +80,6 @@ bool ICE::KeysShared(ICEData* p1,int n1,ICEData* p2,int n2)
     if (difference>0.0010000000474974513f) return false;
     return KeysSharedSpace(p1,n1,p2,n2);
 }
-
 
 bool ICE::KeysSharedSpace(ICEData* p1,int n1,ICEData* p2,int n2)
 {
@@ -109,7 +98,6 @@ bool ICE::KeysSharedSpace(ICEData* p1,int n1,ICEData* p2,int n2)
     return true;
 }
 
-
 bool ICE::KeysSharedDOF(ICEData* p1,int n1,ICEData* p2,int n2)
 {
     float difference=p1->fDutch[n1]-p2->fDutch[n2];
@@ -125,7 +113,6 @@ bool ICE::KeysSharedDOF(ICEData* p1,int n1,ICEData* p2,int n2)
     return false;
 }
 
-
 bool ICE::KeysSharedShake(ICEData* p1,int n1,ICEData* p2,int n2)
 {
     float difference=p1->fNoiseAmplitude[n1]-p2->fNoiseAmplitude[n2];
@@ -137,46 +124,43 @@ bool ICE::KeysSharedShake(ICEData* p1,int n1,ICEData* p2,int n2)
     return true;
 }
 
-
 bool ICE::KeysSharedFX(ICEData* p1,int n1,ICEData* p2,int n2)
 {
     if (!(p1->fLetterbox[n1]==p2->fLetterbox[n2])) return false;
     return static_cast<bool>(p1->fSimSpeed[n1]==p2->fSimSpeed[n2]);
 }
 
-
 void ICEGroup::FlushAllocatedTracks()
 {
-    bNode* node=TrackList.HeadNode.Next;
-    while (node!=&TrackList.HeadNode)
+    bNode* listNode=TrackList.HeadNode.Next;
+    while (listNode!=&TrackList.HeadNode)
     {
-        bNode* next=node->Next;
-        ICETrack* track=static_cast<ICETrack*>(node);
+        bNode* next=listNode->Next;
+        ICETrack* track=static_cast<ICETrack*>(listNode);
         if (track->IsAllocated())
         {
-            node->Remove();
+            listNode->Remove();
             delete track;
             --NumTracks;
         }
-        node=next;
+        listNode=next;
     }
 }
 
-
 void ICEShakeGroup::FlushAllocatedTracks()
 {
-    bNode* node=TrackList.HeadNode.Next;
-    while (node!=&TrackList.HeadNode)
+    bNode* listNode=TrackList.HeadNode.Next;
+    while (listNode!=&TrackList.HeadNode)
     {
-        bNode* next=node->Next;
-        ICEShakeTrack* track=static_cast<ICEShakeTrack*>(node);
+        bNode* next=listNode->Next;
+        ICEShakeTrack* track=static_cast<ICEShakeTrack*>(listNode);
         if (track->IsAllocated())
         {
-            node->Remove();
+            listNode->Remove();
             delete track;
             --NumTracks;
         }
-        node=next;
+        listNode=next;
     }
 }
 
@@ -184,7 +168,6 @@ void ICEShakeGroup::FlushAllocatedTracks()
 #include "ICEMath.hpp"
 #include "../../animation/AnimScene.hpp"
 namespace ICE { ICEScene* FindAnimScene(); }
-
 
 #pragma inline_depth(0)
 float ICETrack::GetParameter()
@@ -216,7 +199,6 @@ float ICETrack::GetParameter()
 }
 #pragma inline_depth()
 
-
 void ICEData::GetEye(int i,ICE::Vector3* p)
 {
     p->x=vEye[i][0];
@@ -225,7 +207,6 @@ void ICEData::GetEye(int i,ICE::Vector3* p)
     if (bMirrorICEData) p->y=-p->y;
     if (nSpaceEye==3) TheICEManager.FixAnimElevation(p);
 }
-
 
 void ICEData::GetLook(int i,ICE::Vector3* p)
 {

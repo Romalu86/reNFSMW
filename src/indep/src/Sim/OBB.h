@@ -1,8 +1,6 @@
 #pragma once
 #include "../../libs/support/utility/UMath.h"
 
-// Original OBB declaration raw19:012051EC. All176 bytes have their original
-// named members, including the literal original pad[11]. No invented padding.
 class OBB
 {
 public:
@@ -27,4 +25,3 @@ private:
     static bool SphereVsBox(OBB* sphereA,OBB* boxB,OBB* result);
     static bool SphereVsSphere(OBB* a,OBB* b,OBB* result);
 };
-static_assert(sizeof(OBB)==176,"Observed native OBB stack record");

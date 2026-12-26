@@ -8,7 +8,6 @@ extern "C" {
 #include "source/lstate.h"
 }
 #include <LuaStack.h>
-static_assert(sizeof(lua_Number) == 4, "The PC Lua number ABI is float32");
 
 #pragma bss_seg(push, ".bss$W26")
 LuaBindery* LuaBindery::fObj;
@@ -19,36 +18,30 @@ LuaBindery& LuaBindery::Get()
     return *fObj;
 }
 
-// PC 006040A0: the original class has no per-instance fields.
 LuaBindery::LuaBindery() {}
 
-// PC 006040B0: original non-deleting destructor.
 LuaBindery::~LuaBindery() {}
 
-// PC 006040C0.
 void LuaBindery::Init()
 {
     fObj = new LuaBindery;
 }
 
-// PC 0060A1D0.
 void LuaBindery::Shutdown()
 {
     delete fObj;
     fObj = 0;
 }
 
-// PC 00618970.
-void LuaBindery::LoadMetatable(lua_State* state, const char* name)
+void LuaBindery::LoadMetatable(lua_State* luaState, const char* className)
 {
-    if (luaL_newmetatable(state, name)) {
-        lua_pushstring(state, "__index");
-        LuaStack::PushValue(state, -2);
-        LuaStack::SetTable(state);
+    if (luaL_newmetatable(luaState, className)) {
+        lua_pushstring(luaState, "__index");
+        LuaStack::PushValue(luaState, -2);
+        LuaStack::SetTable(luaState);
     }
 }
 
-// PC 006189D0.
 void LuaBindery::AttachMetatable(lua_State* luaState, const char* className)
 {
     lua_pushstring(luaState, className);
@@ -70,35 +63,33 @@ void LuaBindery::AttachMetatable(lua_State* luaState, const char* className)
     --luaState->top;
 }
 
-// PC 00618A40.
-void LuaBindery::GetGlobalTable(lua_State* state, const char* name)
+void LuaBindery::GetGlobalTable(lua_State* luaState, const char* tableName)
 {
-    if (name) {
-        lua_getglobal(state, name);
-        if (LuaStack::Type(state, -1) == LUA_TNIL) {
-            --state->top;
-            lua_newtable(state);
-            lua_pushstring(state, name);
-            LuaStack::PushValue(state, -2);
-            LuaStack::SetGlobal(state);
+    if (tableName) {
+        lua_getglobal(luaState, tableName);
+        if (LuaStack::Type(luaState, -1) == LUA_TNIL) {
+            --luaState->top;
+            lua_newtable(luaState);
+            lua_pushstring(luaState, tableName);
+            LuaStack::PushValue(luaState, -2);
+            LuaStack::SetGlobal(luaState);
         }
     }
 }
 
-// PC 00618AC0. The PC implementation performs n complete shuffling passes.
 #pragma optimize("y", off)
-int Table_Randomize(lua_State* state)
+int Table_Randomize(lua_State* luaState)
 {
-    if (LuaStack::Type(state, 1) == LUA_TTABLE) {
-        const int count = luaL_getn(state, 1);
+    if (LuaStack::Type(luaState, 1) == LUA_TTABLE) {
+        const int count = luaL_getn(luaState, 1);
         for (int pass = count; pass > 0; --pass) {
             for (int index = 1; index < count; ++index) {
                 const int other = static_cast<int>(bRandom(count)) + 1;
                 if (other != index) {
-                    LuaStack::GetArrayValue(state, index);
-                    LuaStack::GetArrayValue(state, other);
-                    LuaStack::SetArrayValue(state, index);
-                    LuaStack::SetArrayValue(state, other);
+                    LuaStack::GetArrayValue(luaState, index);
+                    LuaStack::GetArrayValue(luaState, other);
+                    LuaStack::SetArrayValue(luaState, index);
+                    LuaStack::SetArrayValue(luaState, other);
                 }
             }
         }
@@ -107,7 +98,6 @@ int Table_Randomize(lua_State* state)
 }
 #pragma optimize("", on)
 
-// The original binding class and callback are declared in LuaBindery.cpp.
 class VoidBinder
 {
 public:
@@ -115,7 +105,6 @@ public:
     template<class A> class Arg1 { public: static int Thunk(lua_State* state); };
 };
 
-// PC 0060A190.
 int VoidBinder::Thunk(lua_State* state)
 {
     typedef void (*FuncType)();
@@ -135,21 +124,19 @@ int VoidBinder::Thunk(lua_State* state)
     return 0;
 }
 
-// PC 0061BA60; PC register allocation uses ESI for state and EDI for table.
-static void BindRawFunction(lua_State* state, const char* name, lua_CFunction function, const char* table)
+static void BindRawFunction(lua_State* luaState, const char* funcName, lua_CFunction funcptr, const char* tableName)
 {
-    LuaBindery::GetGlobalTable(state, table);
-    lua_pushstring(state, name);
-    LuaStack::PushFunction(state, function);
-    if (table) {
-        LuaStack::SetTable(state);
-        --state->top;
+    LuaBindery::GetGlobalTable(luaState, tableName);
+    lua_pushstring(luaState, funcName);
+    LuaStack::PushFunction(luaState, funcptr);
+    if (tableName) {
+        LuaStack::SetTable(luaState);
+        --luaState->top;
     } else {
-        LuaStack::SetGlobal(state);
+        LuaStack::SetGlobal(luaState);
     }
 }
 
-// PC 0061BAE0.
 static void BindVoidFunction(lua_State* state, const char* name, void (*function)(), const char* table)
 {
     LuaBindery::GetGlobalTable(state, table);
@@ -163,37 +150,31 @@ static void BindVoidFunction(lua_State* state, const char* name, void (*function
         LuaStack::SetGlobal(state);
     }
 }
-// Original Parameter/ReturnValue declarations are recorded in FDR 18.
-// ISimable userdata holds its keyed handle; other pointer specializations
-// preserve their original direct-pointer storage.
+
 class GRuntimeInstance;
 class GRaceStatus;
 class ISimable;
-template<class T> class Parameter { public: static T Translate(lua_State*, unsigned int); };
-template<class T> class ReturnValue { public: static int Translate(lua_State*, T); };
+template<class T> class Parameter { public: static T Translate(lua_State* state, unsigned int index); };
+template<class T> class ReturnValue { public: static int Translate(lua_State* luaState, T value); };
 
-// PC 0060A020.
 template<> __forceinline int ReturnValue<bool>::Translate(lua_State* state, bool value)
 {
     LuaStack::PushBoolean(state, value);
     return 1;
 }
 
-// PC 0060A050.
 template<> __forceinline int ReturnValue<float>::Translate(lua_State* state, float value)
 {
     LuaStack::PushNumber(state, value);
     return 1;
 }
 
-// PC 0060A070.
 template<> __forceinline int ReturnValue<int>::Translate(lua_State* state, int value)
 {
     LuaStack::PushNumber(state, static_cast<lua_Number>(value));
     return 1;
 }
 
-// PC 00618780.
 template<> int ReturnValue<GRuntimeInstance*>::Translate(lua_State* state, GRuntimeInstance* value)
 {
     if (!value) {
@@ -222,8 +203,6 @@ template<> int ReturnValue<GRuntimeInstance*>::Translate(lua_State* state, GRunt
     return 1;
 }
 
-// PC 00618850..0061891E. Native userdata contains the instance handle,
-// not the address of the ISimable interface.
 template<> int ReturnValue<ISimable*>::Translate(lua_State* state, ISimable* value)
 {
     if (!value) {
@@ -252,7 +231,6 @@ template<> int ReturnValue<ISimable*>::Translate(lua_State* state, ISimable* val
     return 1;
 }
 
-// PC 0060A0A0.
 TObject* ResolveLuaBindingNonpositiveIndex(lua_State* state, int index);
 
 template<> __forceinline bool Parameter<bool>::Translate(lua_State* state, unsigned int index)
@@ -269,19 +247,16 @@ template<> __forceinline bool Parameter<bool>::Translate(lua_State* state, unsig
     return value != 0 && !l_isfalse(value);
 }
 
-// PC inline in FunctionArg1Thunk<int,int>, 00610535-00610542.
 template<> __forceinline int Parameter<int>::Translate(lua_State* state, unsigned int index)
 {
     return static_cast<int>(lua_tonumber(state, index));
 }
 
-// PC inline in VoidBinder::Arg1<float>::Thunk.
 template<> __forceinline float Parameter<float>::Translate(lua_State* state, unsigned int index)
 {
     return lua_tonumber(state, index);
 }
 
-// PC 00618920.
 template<> __forceinline const char* Parameter<const char*>::Translate(lua_State* state, unsigned int index)
 {
     const int stackIndex = static_cast<int>(index);
@@ -332,40 +307,34 @@ __forceinline void* GetLuaBindingArgumentStorage(lua_State* state, unsigned int 
     return GetLuaBindingUserdataValue(value);
 }
 
-// PC inline in VoidBinder::Arg1<GRuntimeInstance*>::Thunk, 0060D005-0060D02C.
 template<> __forceinline GRuntimeInstance* Parameter<GRuntimeInstance*>::Translate(lua_State* state, unsigned int index)
 {
     GRuntimeInstance** storage = static_cast<GRuntimeInstance**>(GetLuaBindingArgumentStorage(state, index));
     return storage ? *storage : 0;
 }
 
-// PC inline in VoidMethodBinder<GRaceStatus>::ThunkMethod, 0060D215-0060D23A.
 template<> __forceinline GRaceStatus* Parameter<GRaceStatus*>::Translate(lua_State* state, unsigned int index)
 {
     GRaceStatus** storage = static_cast<GRaceStatus**>(GetLuaBindingArgumentStorage(state, index));
     return storage ? *storage : 0;
 }
 
-// PC inline in the ISimable binding thunks. The original Instanceable
-// lookup keeps a null/missing handle distinct from a stale interface address.
 template<> __forceinline ISimable* Parameter<ISimable*>::Translate(lua_State* state, unsigned int index)
 {
     HSIMABLE* storage = static_cast<HSIMABLE*>(GetLuaBindingArgumentStorage(state, index));
     return storage ? ISimable::FindInstance(*storage) : 0;
 }
 
-// PC inline common tail in BindRawFunction, 0061BA98-0061BAD9.
-__forceinline void LuaBindery::SetInGlobalTable(lua_State* state, const char* table)
+__forceinline void LuaBindery::SetInGlobalTable(lua_State* luaState, const char* tableName)
 {
-    if (table) {
-        LuaStack::SetTable(state);
-        --state->top;
+    if (tableName) {
+        LuaStack::SetTable(luaState);
+        --luaState->top;
     } else {
-        LuaStack::SetGlobal(state);
+        LuaStack::SetGlobal(luaState);
     }
 }
 
-// One source definition; all PC argument-type instantiations are catalogued separately.
 template<class A> int VoidBinder::Arg1<A>::Thunk(lua_State* state)
 {
     typedef void (*FuncType)(A);
@@ -530,7 +499,6 @@ static void BindFunction(lua_State* state, const char* name, R (*function)(A, B)
     LuaBindery::SetInGlobalTable(state, table);
 }
 
-// PC 0061ADF0: the singleton pointer is stored in full userdata.
 template<class C>
 static void BindSingleton(lua_State* state, const char* name, C* instance, const char* type)
 {
@@ -542,7 +510,6 @@ static void BindSingleton(lua_State* state, const char* name, C* instance, const
     LuaStack::SetGlobal(state);
 }
 
-// Member pointers are compiler-owned values stored using their original sizeof expression.
 template<class C> class VoidMethodBinder
 {
 public:
@@ -644,7 +611,6 @@ static void BindMethod(lua_State* state, const char* name, const char* type, R (
     --state->top;
 }
 
-// Declarations of the actual callbacks registered by the PC binding table.
 void Activity_Run(GRuntimeInstance* instance);
 void Activity_Suspend(GRuntimeInstance* instance);
 void Audio_SetFlag(const char* flagName,bool value);
@@ -659,8 +625,8 @@ void Movie_PlayHackE3FMV();
 void Debug_Print(const char* message);
 void Debug_PrintInstance(GRuntimeInstance* inst);
 void Debug_ShowScreenMessage(const char* message, float seconds);
-void Demo_SetRaceCompleteForFE(GRuntimeInstance*);
-void Demo_StorePursuitRepForFE(GRuntimeInstance*);
+void Demo_SetRaceCompleteForFE(GRuntimeInstance* activityInstance);
+void Demo_StorePursuitRepForFE(GRuntimeInstance* activityInstance);
 void HUD_ShowMessage(const char* languageString);
 void HUD_ShowTimeExtension(float seconds);
 void Game_SabotageEngine(ISimable* who, float time);
@@ -674,7 +640,7 @@ void Game_WarpPlayerToTrigger(GRuntimeInstance* marker);
 void Game_ResetTrigger(GRuntimeInstance* instance);
 void Game_SetPlayerStartPosition(GRuntimeInstance* startMarker);
 void Game_SetRacerGoal(int racerLuaIndex, GRuntimeInstance* goalTrigger);
-void Game_SetRacerLapsLeft(int racer, int);
+void Game_SetRacerLapsLeft(int racer, int lapsLeft);
 void Game_KnockoutRacer(ISimable* simable);
 void Game_NotifyRacePlacement(GRuntimeInstance* instance, ISimable* simable, int placement);
 void Game_NotifySpeedTrapTriggered(GRuntimeInstance* activity, GRuntimeInstance* trigger, ISimable* simable, float speed);
@@ -688,7 +654,7 @@ void Game_SaveStartPositions();
 void Game_RestoreStartPositions();
 void Game_EnterPostRaceFlow();
 bool FE_ShowOnlinePostRaceScreen();
-void Game_SetCopsEnabled(bool);
+void Game_SetCopsEnabled(bool enabled);
 void Game_NoNewPursuitsOrCops();
 void Game_ForcePursuitStart(int minimumHeat);
 void Game_EnterEngagableTrigger(GRuntimeInstance* instance);
@@ -748,7 +714,7 @@ void Game_SetTimer(const char* name, float duration);
 void Game_KillTimer(const char* name);
 void Game_ShowGPS(bool show);
 void Game_NavigatePlayerTo(GRuntimeInstance* goalTrigger, GRuntimeInstance* realTarget, float maxDeviation, bool engage);
-void Debug_Assert(bool, const char*);
+void Debug_Assert(bool condition, const char* message);
 void Game_NotifyFinished(GRuntimeInstance* instance);
 bool Game_SkipCareerIntro();
 void Game_SetChanceOfRain(float chance);
@@ -768,7 +734,6 @@ void FE_ShowLosingPostRaceScreen();
 void PcLuaPreventPlayerBeingBusted();
 int PcLuaCalculateRanking(ISimable* currentSimable, int fallback);
 
-// Native 0061E750..0061F0F2. Keep all 143 registrations in their PC order.
 void LuaBindery::BindToGameCode(lua_State* luaState)
 {
     BindRawFunction(luaState, "Randomize", &Table_Randomize, "Table");

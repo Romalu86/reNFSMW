@@ -13,8 +13,6 @@ LuaPostOffice::LuaPostOffice()
         Hermes::Handler::SetIDFilter(mBindingHandlers[i], false);
 }
 
-// Native 0061F590..0061F6AD. Re-read the live handler-vector extent after
-// each destruction, then release its allocation before clearing subscribers.
 LuaPostOffice::~LuaPostOffice()
 {
     for (unsigned int index = 0; index < mBindingHandlers.size(); ++index)
@@ -57,20 +55,20 @@ void LuaPostOffice::RouteMessage(LuaMessageDeliveryInfo* deliveryInfo)
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
-void LuaPostOffice::RegisterHandler(unsigned int kind, GActivity* activity)
+void LuaPostOffice::RegisterHandler(unsigned int messageID, GActivity* activity)
 {
     UTL::Std::vector<GActivity*, _type_ID_LuaActivityList>& subscribers =
-        mSubscribers[kind];
+        mSubscribers[messageID];
     if (std::find(subscribers.begin(), subscribers.end(), activity) == subscribers.end())
         subscribers.push_back(activity);
 }
 #pragma inline_depth()
 #pragma optimize("", on)
 
-void LuaPostOffice::UnregisterHandler(unsigned int kind, GActivity* activity)
+void LuaPostOffice::UnregisterHandler(unsigned int messageID, GActivity* activity)
 {
     UTL::Std::vector<GActivity*, _type_ID_LuaActivityList>& subscribers =
-        mSubscribers[kind];
+        mSubscribers[messageID];
     subscribers.erase(std::remove(subscribers.begin(), subscribers.end(), activity),
                       subscribers.end());
 }

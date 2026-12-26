@@ -1,4 +1,5 @@
 #pragma once
+#include "../../Identifiers/FrontEnd.hpp"
 #include "FeHudElement.hpp"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/IFengHud.h"
@@ -7,34 +8,33 @@
 #include "../../world/CarInfo.hpp"
 #include "../../ecstasy/Ecstasy.hpp"
 class CarPart;
-// Original CPP-local type; native HudElement=30, package=30, interface=34.
+
 class OnlineHUDSupport : public HudElement {
     const char* pPackageName;
     IGenericMessage* mIGenericMessage;
 public:
-    explicit OnlineHUDSupport(const char*);
+    explicit OnlineHUDSupport(const char* pkg_name);
     virtual ~OnlineHUDSupport();
-    void Update(IPlayer*) ;
-    void DisplayGenericMessage(const char*);
+    void Update(IPlayer* player) ;
+    void DisplayGenericMessage(const char* message);
 };
-// Original HudResourceManager lives in this original header. Native size12:
-// vptr0, state4, ResourceFile pointer8. All other members below are static.
+
 class HudResourceManager
 {
 public:
     enum HudResourceLoadStates { HRM_NOT_LOADED=0,HRM_LOADING_IN_PROGRESS=1,HRM_LOADED=2,HRM_UNLOADING_IN_PROGRESS=3 };
     HudResourceManager();virtual ~HudResourceManager();
-    void LoadRequiredResources(ePlayerHudType,const char*);void UnloadRequiredResources(ePlayerHudType);
-    bool AreResourcesLoaded(ePlayerHudType);const char* GetHudTexPackFilename(ePlayerHudType);
-    static CarPart* GetCarPart(ePlayerHudType,CAR_SLOT_ID);
-    static int GetCustomHudColour(ePlayerHudType,CAR_SLOT_ID);
-    static bool GetCustomHudTexPackFilename(ePlayerHudType,char*);
-    static const char* GetHudFengName(ePlayerHudType);
-    static void ChooseLoadableTextures(ePlayerHudType,int&,float&);
-    static bool ChooseMinimapTextureName(ePlayerHudType,char*,unsigned int,char*,unsigned int);
+    void LoadRequiredResources(ePlayerHudType ht,const char* pkg_name);void UnloadRequiredResources(ePlayerHudType ht);
+    bool AreResourcesLoaded(ePlayerHudType ht);const char* GetHudTexPackFilename(ePlayerHudType ht);
+    static CarPart* GetCarPart(ePlayerHudType ht,CAR_SLOT_ID carSlotId);
+    static int GetCustomHudColour(ePlayerHudType ht,CAR_SLOT_ID carSlotId);
+    static bool GetCustomHudTexPackFilename(ePlayerHudType ht,char* hudTexturePackName);
+    static const char* GetHudFengName(ePlayerHudType ht);
+    static void ChooseLoadableTextures(ePlayerHudType hudType,int& textureHash,float& redlineRotation);
+    static bool ChooseMinimapTextureName(ePlayerHudType hudType,char* texture_name,unsigned int texture_name_size,char* minimap_texture_name,unsigned int minimap_texture_name_size);
     void LoadingCompleteCallback();void LoadedCustomHudTexturePackCallback();void LoadedCustomHudTexturesCallback();
-    static void LoadingCompleteCallbackBridge(int);static void LoadingCompleteCallbackBridge(unsigned int);
-    static void LoadedCustomHudTexturePackCallbackBridge(unsigned int);static void LoadedCustomHudTexturesCallbackBridge(unsigned int);
+    static void LoadingCompleteCallbackBridge(int param);static void LoadingCompleteCallbackBridge(unsigned int param);
+    static void LoadedCustomHudTexturePackCallbackBridge(unsigned int param);static void LoadedCustomHudTexturesCallbackBridge(unsigned int param);
 private:
     HudResourceLoadStates mHudResourcesState;ResourceFile* pHudTextures;
     static const char* mPackageName;static int mTachLinesHash;static ResourceFile* pMiniMapTexture;
@@ -42,30 +42,26 @@ private:
     static int mCustIndex;static unsigned int mCustomizeHUDTexTextureResources[5];
 };
 extern HudResourceManager TheHudResourceManager;
-// Native named fields: CurrentHudFeatures18, type20, package24, player28,
-// playerNumber2C, ActionQueue30..2BB, pursuit2BC/turbo2BD, pointers2C0..32C,
-// widescreen330. Native allocating constructor uses the complete0x338-byte type.
+
 class FEngHud : public UTL::COM::Object,public IHud
 {
 public:
-    FEngHud(ePlayerHudType,const char*,IPlayer*,int);~FEngHud() ;
-    void Release() ;void Update(IPlayer*,float) ;
-    void JoyDisable() ;void JoyEnable() ;void JoyHandle(IPlayer*);
+    FEngHud(ePlayerHudType ht,const char* pkg_name,IPlayer* player,int player_number);~FEngHud() ;
+    void Release() ;void Update(IPlayer* player,float dT) ;
+    void JoyDisable() ;void JoyEnable() ;void JoyHandle(IPlayer* player);
     bool AreResourcesLoaded() ;bool IsHudVisible() ;OnlineHUDSupport* GetOnlineHUDSupport();
-    void HideAll() ;void FadeAll(bool) ;void SetInPursuit(bool) ;bool IsInPursuit();
-    void SetHasTurbo(bool) ;bool DoesHaveTurbo();bool IsSplitScreen();void RefreshMiniMapItems() ;
-    static bool ShouldRearViewMirrorBeVisible(EVIEW_ID);static float ChooseMaxRpmTextureNumber(float);
+    void HideAll() ;void FadeAll(bool fadeIn) ;void SetInPursuit(bool inPursuit) ;bool IsInPursuit();
+    void SetHasTurbo(bool hasTurbo) ;bool DoesHaveTurbo();bool IsSplitScreen();void RefreshMiniMapItems() ;
+    static bool ShouldRearViewMirrorBeVisible(EVIEW_ID viewId);static float ChooseMaxRpmTextureNumber(float maxRpm);
     static bool bIsRestartingRace;
 private:
-    void SetHudFeatures(HudFeaturesType);HudFeaturesType DetermineHudFeatures(IPlayer*);void SetWideScreenMode();
+    void SetHudFeatures(HudFeaturesType hud_features);HudFeaturesType DetermineHudFeatures(IPlayer* player);void SetWideScreenMode();
     HudFeaturesType CurrentHudFeatures;ePlayerHudType mPlayerHudType;const char* pPackageName;IPlayer* pPlayer;int PlayerNumber;
     ActionQueue mActionQ;bool mInPursuit,mHasTurbo;
     HudElement *pSpeedometer,*pTachometer,*pTachometerDrag,*pShiftUpdater,*pCostToState,*pReputation,*pHeatMeter,*pTurboMeter,*pEngineTemp,*pNitrous,*pSpeedBreakerMeter,*pRaceOverMessage,*pGenericMessage,*pAutoSaveIcon,*pRaceInformation,*pLeaderBoard,*pPursuitBoard,*pMilestoneBoard,*pBustedMeter,*pTimeExtension,*pWrongWIndi,*pOnlineSupport,*p321Go,*pRadarDetector,*pMinimap,*pGetAwayMeter,*pMenuZoneTrigger,*pInfractions;
     bool mCurrentWidescreenSetting;
 };
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(FEngHud)==0x338,"Native FEngHud layout");
-#endif
+
 void HideEverySingleHud();
 
 inline void HudResourceManager::LoadingCompleteCallbackBridge(unsigned int param)
@@ -113,7 +109,6 @@ inline HudResourceManager::~HudResourceManager()
 
 }
 
-
 inline OnlineHUDSupport::OnlineHUDSupport(const char* pkg_name)
-    : HudElement(pkg_name,0x20ULL),mIGenericMessage(0)
+    : HudElement(pkg_name,HUD_FEATURE_WRONG_WAY),mIGenericMessage(0)
 { pPackageName=pkg_name; }

@@ -8,7 +8,6 @@ struct FEEvent
     unsigned int tTime;
 };
 
-// PC event array has an integer count and a pointer.
 class FEEventList
 {
     int Count;
@@ -20,9 +19,9 @@ public:
     ~FEEventList() { delete[] pEvent; pEvent=0; }
     FEEvent& operator[](int index) { return pEvent[index]; }
     void operator=(FEEventList& list);
-    void SetCount(int count);
+    void SetCount(int NewCount);
     int AddEvent(unsigned int id, unsigned int target, unsigned int time);
-    int FindEvent(unsigned int id);
+    int FindEvent(unsigned int EventID);
     void Delete(int index);
     unsigned int GetCount() { return Count; }
     void SortEvents();

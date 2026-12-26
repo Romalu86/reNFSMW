@@ -7,7 +7,7 @@ extern "C" {
 extern char* gCreationPoint;
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../../bware/inc/bMath.hpp"
-void ForceCameraShake(int,bVector3*);
+void ForceCameraShake(int nPlayer,bVector3* pShake);
 
 class WTrigger;
 struct HSIMABLE__;
@@ -21,11 +21,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F3E40.
 class ECameraShake : public Event
 {
 public:
-    // Original nested type record 0x011F3E34.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -34,7 +33,6 @@ public:
     virtual const char* GetEventName() const;
 };
 
-// PC 006404C0; list guards and shake constants are the PC values.
 #pragma optimize("w", on)
 ECameraShake::~ECameraShake()
 {
@@ -48,24 +46,20 @@ ECameraShake::~ECameraShake()
 }
 #pragma optimize("", on)
 
-// PC 0x00620F50; PS2 procedure 0x011F3E70.
 ECameraShake::ECameraShake()
     : Event(16)
 {
 }
 
-// PC 0x00620F60; PS2 procedure 0x011F4110.
 const char* ECameraShake::GetEventName() const
 {
     return "ECameraShake";
 }
 
-// PC 0x00620F70; PS2 procedure 0x011F429C.
-void ECameraShake_ResolveEvent_Callback(void* data , const UGroup* context )
+void ECameraShake_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062B110; PS2 procedure 0x011F4188.
 void ECameraShake_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -74,7 +68,6 @@ void ECameraShake_MakeEvent_Callback(const void* staticData )
         ::new (memory) ECameraShake();
 }
 
-// PC 0x0062B140; PS2 procedure 0x011F4200.
 int ECameraShake_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)

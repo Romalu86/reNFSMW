@@ -17,14 +17,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x0121ACCC.
 #include "EPlayRaceMovie.h"
 #include "../../frontend/menuscreens/ingame/InGameMovieScreen.hpp"
 #include "../../frontend/menuscreens/ingame/InGameTutorialScreen.hpp"
 #include "../../../bware/inc/bware.hpp"
-
-
-
 
 #pragma optimize("w", on)
 EPlayRaceMovie::EPlayRaceMovie(const char* pMovieName) : Event(16)
@@ -42,36 +38,30 @@ EPlayRaceMovie::EPlayRaceMovie(const char* pMovieName) : Event(16)
 }
 #pragma optimize("", on)
 
-// PC 0x00623D20; PS2 procedure 0x0121AE64.
 EPlayRaceMovie::~EPlayRaceMovie()
 {
 }
 
-// PC 0x00623D30; PS2 procedure 0x0121AEDC.
 const char* EPlayRaceMovie::GetEventName() const
 {
     return "EPlayRaceMovie";
 }
 
-
-// PC 0x0062F970; PS2 procedure 0x0121AF54.
 void EPlayRaceMovie_MakeEvent_Callback(const void* staticData)
 {
     const EPlayRaceMovie::StaticData* data = static_cast<const EPlayRaceMovie::StaticData*>(staticData);
     new (static_cast<int>(sizeof(EPlayRaceMovie))) EPlayRaceMovie(data->fMovieName);
 }
 
-// PC 0x0062F9C0; PS2 procedure 0x0121AFCC.
-int EPlayRaceMovie_MakeEvent_LuaBinding(lua_State* L)
+int EPlayRaceMovie_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (static_cast<int>(sizeof(EPlayRaceMovie))) EPlayRaceMovie(lua_tostring(L, 1));
+        new (static_cast<int>(sizeof(EPlayRaceMovie))) EPlayRaceMovie(lua_tostring(luaState, 1));
     }
     return 0;
 }
 
-// PC 0x00623D40; PS2 procedure 0x0121B068.
 void EPlayRaceMovie_ResolveEvent_Callback(void* staticData, const UGroup* context)
 {
     EPlayRaceMovie::StaticData* data = static_cast<EPlayRaceMovie::StaticData*>(staticData);

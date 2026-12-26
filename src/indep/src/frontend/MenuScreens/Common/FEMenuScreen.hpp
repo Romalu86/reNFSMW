@@ -13,31 +13,29 @@ public:
     int Arg;
 };
 
-// Original named fields form the PC 0x2C layout, including compiler-leading
-// virtual pointer and byte-sized bool members. Native lifecycle is recovered.
 class MenuScreen
 {
 public:
     MenuScreen(ScreenConstructorData* data);
     virtual ~MenuScreen();
     int GetActiveButtons();
-    virtual void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int) = 0;
+    virtual void NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2) = 0;
     virtual eMenuSoundTriggers NotifySoundMessage(unsigned int message, eMenuSoundTriggers maybe);
-    void BaseNotify(unsigned int, FEObject*, unsigned int, unsigned int);
-    void BaseNotifySound(unsigned int, FEObject*, unsigned int, unsigned int);
+    void BaseNotify(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2);
+    void BaseNotifySound(unsigned int message, FEObject* obj, unsigned int controller_mask, unsigned int pkg_ptr);
     const char* GetPackageName();
     FEPackage* GetPackage();
     void SetAsGarageScreen();
-    void FEngBeginTextInput(unsigned int, unsigned int, const char*, const char*, unsigned int);
+    void FEngBeginTextInput(unsigned int object_hash, unsigned int edit_mode, const char* initial_string, const char* title_string, unsigned int max_text_length);
     const char* FEngGetEditedString();
-    bool CheckKeyboard(unsigned int);
+    bool CheckKeyboard(unsigned int msg);
     void FEngEndTextInput();
     void FEngAbortTextInput();
     static void UpdateStatusIcons(int iconType, bool on);
     void UpdateEAMIcons();
     static void MaybeShutdownVoIPChat();
-    void HandleGameSessionJoinDialog(int);
-    static void ChallengeAcceptGameCB(LobbyApiMsgT*, void*);
+    void HandleGameSessionJoinDialog(int rc);
+    static void ChallengeAcceptGameCB(LobbyApiMsgT* msg, void* context);
 protected:
     bool mPlaySound;
     unsigned int mDirectionForNextSound;
@@ -52,16 +50,12 @@ private:
     static int gEAMIconState;
 };
 
-// PC 005759B0 | PS2 GetPackageName__10MenuScreen
 inline const char* MenuScreen::GetPackageName()
 { return PackageFilename; }
 
-// PC 0050DE70 | PS2 NotifySoundMessage__10MenuScreenUi18eMenuSoundTriggers
 inline eMenuSoundTriggers MenuScreen::NotifySoundMessage(unsigned int message , eMenuSoundTriggers maybe)
 { return maybe; }
 
-
 inline void MenuScreen::SetAsGarageScreen() { IsGarageScreen=true; }
-
 
 inline FEPackage* MenuScreen::GetPackage() { return ConstructData.pPackage; }

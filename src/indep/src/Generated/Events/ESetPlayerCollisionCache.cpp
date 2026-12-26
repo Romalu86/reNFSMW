@@ -19,11 +19,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x012299C0.
 class ESetPlayerCollisionCache : public Event
 {
 public:
-    // Original nested type record 0x012299B4.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -34,7 +33,6 @@ private:
     int fTriggerStimulus;
 };
 
-// PC 0x00624E70; PS2 procedure 0x012299F0.
 #pragma optimize("w", on)
 ESetPlayerCollisionCache::ESetPlayerCollisionCache(int pTriggerStimulus)
     : Event(16),
@@ -43,23 +41,19 @@ ESetPlayerCollisionCache::ESetPlayerCollisionCache(int pTriggerStimulus)
 }
 #pragma optimize("", on)
 
-// PC 0x00624E90; PS2 procedure 0x01229B04.
 ESetPlayerCollisionCache::~ESetPlayerCollisionCache()
 {
 }
 
-// PC 0x00624EA0; PS2 procedure 0x01229B7C.
 const char* ESetPlayerCollisionCache::GetEventName() const
 {
     return "ESetPlayerCollisionCache";
 }
 
-// PC 0x00624EB0; PS2 procedure 0x01229D08.
-void ESetPlayerCollisionCache_ResolveEvent_Callback(void* data , const UGroup* context )
+void ESetPlayerCollisionCache_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00630CF0; PS2 procedure 0x01229BF4.
 void ESetPlayerCollisionCache_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -68,7 +62,6 @@ void ESetPlayerCollisionCache_MakeEvent_Callback(const void* staticData )
         ::new (memory) ESetPlayerCollisionCache(gEventDynamicData.fTriggerStimulus);
 }
 
-// PC 0x00630D20; PS2 procedure 0x01229C6C.
 int ESetPlayerCollisionCache_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)

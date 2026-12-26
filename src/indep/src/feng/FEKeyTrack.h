@@ -11,8 +11,8 @@ class FEKeyNode : public FEMinNode
 public:
     FEKeyNode() {}
     virtual ~FEKeyNode() {}
-    static void* operator new(std::size_t);
-    static void operator delete(void*);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* pointer);
     int tTime;
     FEGenericVal Val;
     FEKeyData* GetKeyData() { return reinterpret_cast<FEKeyData*>(&tTime); }
@@ -33,14 +33,14 @@ public:
     unsigned int ComputeSize();
     FEKeyNode* GetBaseKey() { return &BaseKey; }
     FEKeyNode* GetFirstDeltaKey() { return static_cast<FEKeyNode*>(DeltaKeys.GetHead()); }
-    FEKeyNode* GetKeyNumber(unsigned int);
-    FEKeyNode* GetKeyAt(int time);
-    FEKeyNode* GetDeltaKeyAt(int time);
-    bool CanDeleteKeyAt(int time);
-    void InsertKey(FEKeyNode* key);
-    FEKeyNode* CreateKeyAt(int time);
-    bool GenerateNewKeyAt(int time);
-    // PC005C08B4..005C08BB, typed BreakReference guard.
+    FEKeyNode* GetKeyNumber(unsigned int f_param);
+    FEKeyNode* GetKeyAt(int tTime);
+    FEKeyNode* GetDeltaKeyAt(int tTime);
+    bool CanDeleteKeyAt(int tTime);
+    void InsertKey(FEKeyNode* pNewKey);
+    FEKeyNode* CreateKeyAt(int tTime);
+    bool GenerateNewKeyAt(int tTime);
+
     bool IsReference() const { return DeltaKeys.IsReference(); }
     void BreakReference();
     bool SetKeyValueAt(int time,int& value);
@@ -48,9 +48,9 @@ public:
     bool SetKeyValueAt(int time,FEVector2& value);
     bool SetKeyValueAt(int time,FEColor& value);
     bool SetKeyValueAt(int time,FEQuaternion& value);
-    void SetBaseValueAt(int, int&);
-    void SetBaseValueAt(int, FEVector3&);
-    void SetBaseValueAt(int, FEVector2&);
-    void SetBaseValueAt(int, FEColor&);
-    void SetBaseValueAt(int, FEQuaternion&);
+    void SetBaseValueAt(int tTime, int& Val);
+    void SetBaseValueAt(int tTime, FEVector3& Val);
+    void SetBaseValueAt(int tTime, FEVector2& Val);
+    void SetBaseValueAt(int tTime, FEColor& Val);
+    void SetBaseValueAt(int tTime, FEQuaternion& Val);
 };

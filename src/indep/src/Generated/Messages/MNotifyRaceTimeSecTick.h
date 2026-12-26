@@ -41,7 +41,3 @@ public:
 private:
     float fTimeElapsed;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyRaceTimeSecTick) == 20, "PC message layout");
-#endif

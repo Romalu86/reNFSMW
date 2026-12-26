@@ -3,14 +3,11 @@
 #include <cmath>
 #include <cstring>
 
-
 OBB::OBB()
 {}
 
-
 OBB::~OBB()
 {}
-
 
 void OBB::Reset(const UMath::Matrix4& orientation, const UMath::Vector3& pos, const UMath::Vector3& dimensions)
 {
@@ -39,7 +36,6 @@ void OBB::Reset(const UMath::Matrix4& orientation, const UMath::Vector3& pos, co
     extent[2].z=static_cast<float>(static_cast<float>(dimension.z)*normal[2].z);
 }
 
-
 void OBB::Reset(const UMath::Vector3& pos, float radius)
 {
     shape=SPHERE;
@@ -55,7 +51,6 @@ void OBB::Reset(const UMath::Vector3& pos, float radius)
     collision_normal.w=0.0f;collision_point.w=0.0f;
     best_projected_interval=-100000.0f;
 }
-
 
 bool OBB::CheckOBBOverlap(OBB* other)
 {
@@ -84,7 +79,6 @@ bool OBB::CheckOBBOverlap(OBB* other)
     return true;
 }
 
-
 bool OBB::CheckOBBOverlapAndFindIntersection(OBB* other)
 {
     const char firstShape=shape;
@@ -106,7 +100,6 @@ bool OBB::CheckOBBOverlapAndFindIntersection(OBB* other)
     return false;
 }
 
-
 bool OBB::BoxVsBox(OBB* obbA, OBB* obbB, OBB* result)
 {
     for (int cycle=0;cycle<2;++cycle)
@@ -124,7 +117,7 @@ bool OBB::BoxVsBox(OBB* obbA, OBB* obbB, OBB* result)
             long double projected=(dz*n.z+dx*n.x)+dy*n.y;
             UMath::Vector4 point;
             point.x=b->position.x;point.y=b->position.y;point.z=b->position.z;
-            // Native MOV copies an otherwise possibly uninitialized w as bits.
+
             std::memcpy(&point.w,&b->position.w,sizeof(float));
             if (projected<0.0f)
                 projected=-projected;
@@ -138,7 +131,7 @@ bool OBB::BoxVsBox(OBB* obbA, OBB* obbB, OBB* result)
                 const UMath::Vector4& e=b->extent[side];
                 const long double dot=(static_cast<long double>(n.y)*e.y+static_cast<long double>(n.z)*e.z)+static_cast<long double>(n.x)*e.x;
                 interval=static_cast<float>((side==0?projected:static_cast<long double>(interval))-std::fabs(dot));
-                // The first sign test reloads the explicitly rounded native store.
+
                 const long double signValue=side==0?static_cast<long double>(static_cast<float>(dot)):dot;
                 if (signValue>0.0f)
                 {
@@ -169,7 +162,6 @@ bool OBB::BoxVsBox(OBB* obbA, OBB* obbB, OBB* result)
     }
     return true;
 }
-
 
 bool OBB::SphereVsBox(OBB* sphereA, OBB* boxB, OBB* result)
 {
@@ -245,7 +237,6 @@ bool OBB::SphereVsBox(OBB* sphereA, OBB* boxB, OBB* result)
     return true;
 }
 
-
 #pragma optimize("s", on)
 bool OBB::SphereVsSphere(OBB* a, OBB* b, OBB* result)
 {
@@ -259,7 +250,7 @@ bool OBB::SphereVsSphere(OBB* a, OBB* b, OBB* result)
     if (length==0.0f)
     {
         result->collision_normal.x=0.0f;result->collision_normal.y=-1.0f;result->collision_normal.z=0.0f;
-        // These three native stores all target+70. Preserve the observed PC bug.
+
         result->collision_point.x=a->position.x;
         result->collision_point.x=static_cast<float>(static_cast<float>(a->dimension.x)+a->position.y);
         result->collision_point.x=a->position.z;
@@ -285,8 +276,7 @@ bool OBB::SphereVsSphere(OBB* a, OBB* b, OBB* result)
         result->collision_normal.y=static_cast<float>(static_cast<float>(result->collision_normal.y)*-1.0f);
         result->collision_normal.z=static_cast<float>(static_cast<float>(result->collision_normal.z)*-1.0f);
     }
-    // Native006ECAA8 unconditionally XORs AL after the contact writes.
+
     return false;
 }
 #pragma optimize("", on)
-

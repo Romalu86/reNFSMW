@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/Menus.hpp"
+#include "../../../../Identifiers/Network.hpp"
 #include "../../common/FEMenuScreen.hpp"
 #include "../../common/feScrollerina.hpp"
 #include "../../../database/FEDatabase.hpp"
@@ -13,8 +15,8 @@
 #include "../../../../online/LobbyGameSessions.hpp"
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstdarg>
-char* GetLocalizedString(unsigned int);
-char* GetTranslatedString(int);
+char* GetLocalizedString(unsigned int string_label);
+char* GetTranslatedString(int label_hash);
 BuddySettings EA_Messenger_GetBuddySettings(HLBBudT* pBuddy);
 extern BuddySettings gBuddySettings;
 extern const char* const g_GameRoomName;
@@ -25,14 +27,14 @@ extern int gBuddyListHasChanged;
 void DisplayHLBerrorType(const char* pkgName,int errorNum);
 struct BuddyApiUserT { char name[17],domain[5],product[17]; };
 extern "C" {
-    int HLBListClearGroup(HLBApiRefT*);
-    int HLBListSort(HLBApiRefT*);
-    int HLBApiFindUsers(HLBApiRefT*,const char*,void (*)(HLBApiRefT*,int,int,void*),void*);
-    int HLBListFlagTempBuddy(HLBApiRefT*,const char*,int);
-    int HLBListAddToGroup(HLBApiRefT*,const char*);
-    int HLBListRemoveFromGroup(HLBApiRefT*,const char*);
-    BuddyApiUserT* HLBApiUserFound(HLBApiRefT*,int);
-    char* HLBBudGetTitle(HLBBudT*);
+    int HLBListClearGroup(HLBApiRefT* api);
+    int HLBListSort(HLBApiRefT* api);
+    int HLBApiFindUsers(HLBApiRefT* api,const char* name,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+    int HLBListFlagTempBuddy(HLBApiRefT* api,const char* name,int flags);
+    int HLBListAddToGroup(HLBApiRefT* api,const char* name);
+    int HLBListRemoveFromGroup(HLBApiRefT* api,const char* name);
+    BuddyApiUserT* HLBApiUserFound(HLBApiRefT* api,int index);
+    char* HLBBudGetTitle(HLBBudT* buddy);
 }
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
@@ -68,7 +70,6 @@ public:
     static bool SetButtonText(int ButtonNum,const char* pText,bool bTextIsUTF8);
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
-
 class UIOnlineEA_Messenger : public MenuScreen
 {
 public:
@@ -91,25 +92,25 @@ private:
         bool m_isOnline;
     };
     void Setup();
-    unsigned int PopulateFriendList(bool);
+    unsigned int PopulateFriendList(bool init);
     void InititalizeBuddyList();
-    void SearchForUser(const char*);
-    void SearchForUserCB(int,int);
+    void SearchForUser(const char* name);
+    void SearchForUserCB(int op,int status);
     void UpdateBuddyCount();
     void ScrollBuddys(int direction);
     BuddySettings getThisBuddysSettings(int index);
     BuddySettings getThisBuddysSettings(const char* name);
-    void ShowBuddyOptions(bool);
+    void ShowBuddyOptions(bool isNewBuddy);
     void AddBuddyToGroup();
     void RemoveBuddyFromGroup();
-    void BuddyListChangeCB(int,int);
+    void BuddyListChangeCB(int op,int status);
     void SetBuddyIconState(int index,BuddySettings buddySettings);
     BuddySettings GetNextBuddyFromList();
     void SetHeading();
     bool TestSearchStringLength();
     void UpdateAllBuddyIcons();
     void UpdateMousePC();
-    void UpdateBuddyPresenceDisplay(BuddySettings);
+    void UpdateBuddyPresenceDisplay(BuddySettings buddySettings);
     int msgHandle;
     bool m_complete,m_exitToParent;
     int m_buddyCount;
@@ -127,11 +128,10 @@ private:
     Timer m_iconUpdateTimer;
     int m_totalUnreadMsgs;
 };
-
 bool UIOnlineEA_Messenger::TestSearchStringLength()
 {
     if(bStrLen(FEngGetEditedString())>=3 && FEngGetEditedString()[0]!=' ')return true;
-    DialogInterface::ShowOneButton("","",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0xD1F8F281u));
+    DialogInterface::ShowOneButton("","",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_MINIMUM_SEARCH_LENGTH));
     return false;
 }
 
@@ -155,7 +155,7 @@ UIOnlineEA_Messenger::UIOnlineEA_Messenger(ScreenConstructorData* sd)
 
 eMenuSoundTriggers UIOnlineEA_Messenger::NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe)
 {
-    if (msg!=0x7B6B89D7u) return maybe;
+    if (msg!=FE_SOUND_ACCEPT) return maybe;
     if (m_usedCount>0) return maybe;
     return static_cast<eMenuSoundTriggers>(-1);
 }
@@ -172,7 +172,7 @@ void UIOnlineEA_Messenger::InititalizeBuddyList()
         const char* currentPackageName=GetPackageName();
         FEPrintf(currentPackageName,static_cast<int>(FEngHashString("OPTION_NAME_%d",i)),"%s","");
         currentPackageName=GetPackageName();
-        FEngApplyScript(FEngLookupObject(currentPackageName,FEngHashString("STATUS_%d",i)),0x0016A259u,true);
+        FEngApplyScript(FEngLookupObject(currentPackageName,FEngHashString("STATUS_%d",i)),FE_KEY_HIDE,true);
     }
 }
 
@@ -195,24 +195,24 @@ void UIOnlineEA_Messenger::Setup()
         BuddySlot* slot=::new (__FILE__,__LINE__) BuddySlot;
         FEngSNPrintf(sztemp,32,"OPTION_NAME_%d",i+1);
         currentPackageName=GetPackageName();
-        FEString* str=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
-        slot->AddData(str);
+        FEString* feString=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
+        slot->AddData(feString);
         FEngSNPrintf(sztemp,32,"option_mouse_%d",i+1);
         currentPackageName=GetPackageName();
         slot->SetBacking(FEngLookupObject(currentPackageName,FEHashUpper(sztemp)));
         m_buddyScroller.AddSlot(slot);
         slot->m_slotIndex=i;
     }
-    actionImage2=FEngLookupImage(GetPackageName(),static_cast<int>(0xCF6F0439u));
-    actionImage3=FEngLookupImage(GetPackageName(),static_cast<int>(0xABA93D3Fu));
-    actionImage4=FEngLookupImage(GetPackageName(),static_cast<int>(0xFA2CA290u));
-    actionImage5=FEngLookupImage(GetPackageName(),static_cast<int>(0x69BA0836u));
-    actionImage6=FEngLookupImage(GetPackageName(),static_cast<int>(0x69BA0837u));
-    actionImage7=FEngLookupImage(GetPackageName(),static_cast<int>(0x69BA0838u));
-    actionImage0=FEngLookupImage(GetPackageName(),static_cast<int>(0x444969FDu));
-    actionImage1=FEngLookupImage(GetPackageName(),static_cast<int>(0x444969FEu));
-    FEngHideObject(FEngLookupObject(GetPackageName(),0xB8A7C6CCu));
-    FEngHideObject(FEngLookupObject(GetPackageName(),0x15A0BCAFu));
+    actionImage2=FEngLookupImage(GetPackageName(),static_cast<int>(FE_MESSENGER_ACTION_IMAGE2));
+    actionImage3=FEngLookupImage(GetPackageName(),static_cast<int>(FE_MESSENGER_ACTION_IMAGE3));
+    actionImage4=FEngLookupImage(GetPackageName(),static_cast<int>(FE_MESSENGER_ACTION_IMAGE4));
+    actionImage5=FEngLookupImage(GetPackageName(),static_cast<int>(FE_KEY_UI_PC_GENERIC_BUTTON_SM2));
+    actionImage6=FEngLookupImage(GetPackageName(),static_cast<int>(FE_KEY_UI_PC_GENERIC_BUTTON_SM3));
+    actionImage7=FEngLookupImage(GetPackageName(),static_cast<int>(FE_KEY_UI_PC_GENERIC_BUTTON_SM4));
+    actionImage0=FEngLookupImage(GetPackageName(),static_cast<int>(FE_GAME_ROOM_MATCH_PRIMARY));
+    actionImage1=FEngLookupImage(GetPackageName(),static_cast<int>(FE_GAME_ROOM_MATCH_SECONDARY));
+    FEngHideObject(FEngLookupObject(GetPackageName(),FE_KEY_BUTTON1));
+    FEngHideObject(FEngLookupObject(GetPackageName(),FE_MESSENGER_ACTION_GROUP));
 }
 
 void UIOnlineEA_Messenger::ScrollBuddys(int direction)
@@ -230,31 +230,31 @@ void UIOnlineEA_Messenger::SetHeading()
     switch (m_currentBuddyListView) {
     case 1: {
         const char* currentPackageName=GetPackageName();
-        const char* text=GetTranslatedString(static_cast<int>(0xB204477Cu));
+        const char* text=GetTranslatedString(static_cast<int>(FE_TEXT_FRIENDS_LIST));
         FEPrintf(currentPackageName,static_cast<int>(FEngHashString("OPTION_HEADER")),"%s",text);
         break;
     }
     case 0: {
         const char* currentPackageName=GetPackageName();
-        const char* text=GetTranslatedString(static_cast<int>(0x8CAC9D6Au));
+        const char* text=GetTranslatedString(static_cast<int>(FE_TEXT_ALL));
         FEPrintf(currentPackageName,static_cast<int>(FEngHashString("OPTION_HEADER")),"%s",text);
         break;
     }
     case 3: {
         const char* currentPackageName=GetPackageName();
-        const char* text=GetTranslatedString(static_cast<int>(0x7087CE45u));
+        const char* text=GetTranslatedString(static_cast<int>(FE_TEXT_BLOCKED));
         FEPrintf(currentPackageName,static_cast<int>(FEngHashString("OPTION_HEADER")),"%s",text);
         break;
     }
     case 2: {
         const char* currentPackageName=GetPackageName();
-        const char* text=GetTranslatedString(static_cast<int>(0x0B1B1FC4u));
+        const char* text=GetTranslatedString(static_cast<int>(FE_TEXT_FRIEND_REQUESTS));
         FEPrintf(currentPackageName,static_cast<int>(FEngHashString("OPTION_HEADER")),"%s",text);
         break;
     }
     case 4: {
         const char* currentPackageName=GetPackageName();
-        const char* text=GetTranslatedString(static_cast<int>(0xF155AB34u));
+        const char* text=GetTranslatedString(static_cast<int>(FE_TEXT_PLAYERS_LIST));
         FEPrintf(currentPackageName,static_cast<int>(FEngHashString("OPTION_HEADER")),"%s",text);
         break;
     }
@@ -266,13 +266,13 @@ void UIOnlineEA_Messenger::SetBuddyIconState(int index,BuddySettings buddySettin
     unsigned int voipImageHash=FEngHashString("STATUS_%dA",index+1);
     unsigned int statusImageHash=FEngHashString("STATUS_%d",index+1);
     unsigned int flagHash=FEngHashString("GROUP_FLAG_%d",index+1);
-    FEngApplyScript(GetPackageName(),voipImageHash,0x0016A259u,true);
-    FEngApplyScript(GetPackageName(),statusImageHash,0x0016A259u,true);
-    FEngApplyScript(GetPackageName(),flagHash,0x0016A259u,true);
+    FEngApplyScript(GetPackageName(),voipImageHash,FE_KEY_HIDE,true);
+    FEngApplyScript(GetPackageName(),statusImageHash,FE_KEY_HIDE,true);
+    FEngApplyScript(GetPackageName(),flagHash,FE_KEY_HIDE,true);
     bool showVoipImage=false;
     bool showStatusImage=false;
     if (!buddySettings.buddyName[0]) return;
-    if (buddySettings.isInGroup) FEngApplyScript(GetPackageName(),flagHash,0x001CA7C0u,true);
+    if (buddySettings.isInGroup) FEngApplyScript(GetPackageName(),flagHash,FE_KEY_SHOW,true);
     const char* currentPackageName;
     if (buddySettings.IsIWannaBeHisBuddy) {
         currentPackageName=GetPackageName();
@@ -289,7 +289,7 @@ void UIOnlineEA_Messenger::SetBuddyIconState(int index,BuddySettings buddySettin
         FEngSetTextureHash(currentPackageName,statusImageHash,FEHashUpper("OL_FRIEND"));
         showStatusImage=true;
     }
-    if (buddySettings.isRealBuddy && (buddySettings.IWannaPlayBuddy || (buddySettings.gameInviteFlags&0x00020000u))) {
+    if (buddySettings.isRealBuddy && (buddySettings.IWannaPlayBuddy || (buddySettings.gameInviteFlags&ROSTER_FLAG_GAME_INVITE_SENT))) {
         currentPackageName=GetPackageName();
         FEngSetTextureHash(currentPackageName,statusImageHash,FEHashUpper("OL_CHALLENGE_SENT"));
         showStatusImage=true;
@@ -300,7 +300,7 @@ void UIOnlineEA_Messenger::SetBuddyIconState(int index,BuddySettings buddySettin
             FEngSetTextureHash(currentPackageName,statusImageHash,FEHashUpper("OL_CHALLENGE"));
             showStatusImage=true;m_haveGameInvites=true;
         }
-        if (buddySettings.gameInviteFlags&0x00400000u) {
+        if (buddySettings.gameInviteFlags&BUDDY_NOTICE_RECEIVED) {
             currentPackageName=GetPackageName();
             FEngSetTextureHash(currentPackageName,statusImageHash,FEHashUpper("OL_CHALLENGE"));
             showStatusImage=true;m_haveGameInvites=true;
@@ -310,7 +310,7 @@ void UIOnlineEA_Messenger::SetBuddyIconState(int index,BuddySettings buddySettin
             FEngSetTextureHash(currentPackageName,voipImageHash,FEHashUpper("OL_VOICE_REQUEST"));
             showVoipImage=true;m_haveGameInvites=true;
         }
-    } else if ((buddySettings.BuddyWantsToPlay || (buddySettings.gameInviteFlags&0x00400000u)) && gBuddySettings.isRealBuddy) {
+    } else if ((buddySettings.BuddyWantsToPlay || (buddySettings.gameInviteFlags&BUDDY_NOTICE_RECEIVED)) && gBuddySettings.isRealBuddy) {
         currentPackageName=GetPackageName();
         FEngSetTextureHash(currentPackageName,statusImageHash,FEHashUpper("OL_CHALLENGE"));
         showStatusImage=true;m_haveGameInvites=true;
@@ -321,8 +321,8 @@ void UIOnlineEA_Messenger::SetBuddyIconState(int index,BuddySettings buddySettin
         showStatusImage=true;
     }
     if (showVoipImage && buddySettings.IsSameProduct)
-        FEngSetScript(GetPackageName(),voipImageHash,0x001CA7C0u,true);
-    if (showStatusImage) FEngApplyScript(GetPackageName(),statusImageHash,0x001CA7C0u,true);
+        FEngSetScript(GetPackageName(),voipImageHash,FE_KEY_SHOW,true);
+    if (showStatusImage) FEngApplyScript(GetPackageName(),statusImageHash,FE_KEY_SHOW,true);
 }
 
 void UIOnlineEA_Messenger::UpdateAllBuddyIcons()
@@ -339,17 +339,17 @@ void UIOnlineEA_Messenger::UpdateAllBuddyIcons()
             if (selectedEntry!=data) {
                 if (data->m_isOnline) {
                     currentPackageName=GetPackageName();
-                    FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("OPTION_NAME_%d",i+1)), 0x001CA7C0u, true);
+                    FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("OPTION_NAME_%d",i+1)), FE_KEY_SHOW, true);
                 } else {
                     currentPackageName=GetPackageName();
-                    FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("OPTION_NAME_%d",i+1)), 0x00163C76u, true);
+                    FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("OPTION_NAME_%d",i+1)), FE_KEY_GREY, true);
                 }
             }
         } else {
             currentPackageName=GetPackageName();
-            FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("GROUP_FLAG_%d",i+1)), 0x0016A259u, true);
+            FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("GROUP_FLAG_%d",i+1)), FE_KEY_HIDE, true);
             currentPackageName=GetPackageName();
-            FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("STATUS_%d",i+1)), 0x0016A259u, true);
+            FEngApplyScript(FEngResolvePackageObject(currentPackageName, FEngHashString("STATUS_%d",i+1)), FE_KEY_HIDE, true);
         }
     }
 }
@@ -473,7 +473,7 @@ void UIOnlineEA_Messenger::SearchForUserCB(int op ,int status)
             cFEng::Get()->QueuePackagePush("OLX_FindResults.fng",0,0,false);
         } else {
             const char* currentPackageName=GetPackageName();
-            DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x8B207E1Au));
+            DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_PLAYER_SEARCH_EMPTY));
         }
     } else DisplayHLBerrorType(GetPackageName(),status);
 }
@@ -483,7 +483,7 @@ void UIOnlineEA_Messenger::UpdateBuddyPresenceDisplay(BuddySettings buddySetting
     const char* pTitle=HLBBudGetTitle(buddySettings.pBuddy);
     if (!buddySettings.buddyState) {
         const char* currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0xA0ED7306u),GetLocalizedString(0x221E85B4u));
+        FEPrintf(currentPackageName,static_cast<int>(FE_KEY_OPTION_FOOTER),GetLocalizedString(FE_TEXT_OFFLINE));
         return;
     }
     RichPresenceMsg rpMsg;
@@ -495,20 +495,20 @@ void UIOnlineEA_Messenger::UpdateBuddyPresenceDisplay(BuddySettings buddySetting
             GRaceParameters* buddysRace=GRaceDatabase::Get().GetRaceFromHash(rpMsg.eventHash);
             if (buddysRace) {
                 const char* raceText=GetLocalizedString(CalcLanguageHash("TRACKNAME_",buddysRace));
-                bSPrintf(richPresStr,GetLocalizedString(0x36915B3Eu),raceText);
+                bSPrintf(richPresStr,GetLocalizedString(FE_TEXT_RACING_IN_LOWER),raceText);
             } else bSPrintf(richPresStr," ");
-        } else bSPrintf(richPresStr,GetLocalizedString(0x56A46B33u));
+        } else bSPrintf(richPresStr,GetLocalizedString(FE_TEXT_GAME_ROOM_WAITING_RACE));
     } else bSPrintf(richPresStr," ");
-    if (buddySettings.isPassive) bSPrintf(presStr,GetLocalizedString(0x679FD4E9u),pTitle);
-    else if (pTitle) bSPrintf(presStr,GetLocalizedString(0x8D3EE1AFu),pTitle);
-    else bSPrintf(presStr,GetLocalizedString(0x02D32A79u));
-    FEPrintf(GetPackageName(),static_cast<int>(0xA0ED7306u),"%s %s",presStr,richPresStr);
+    if (buddySettings.isPassive) bSPrintf(presStr,GetLocalizedString(FE_TEXT_PLAYING),pTitle);
+    else if (pTitle) bSPrintf(presStr,GetLocalizedString(FE_TEXT_IS_ONLINE_IN_LOWER),pTitle);
+    else bSPrintf(presStr,GetLocalizedString(FE_KEY_OL_IS_ONLINE));
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_OPTION_FOOTER),"%s %s",presStr,richPresStr);
 }
 
 template<void (UIOnlineEA_Messenger::*method)(int,int)>
 class hlb_op_callback {
 public:
-    static void call(HLBApiRefT*,int op,int status,void* context)
+    static void call(HLBApiRefT* buddyRef,int op,int status,void* context)
     { (static_cast<UIOnlineEA_Messenger*>(context)->*method)(op,status); }
 };
 
@@ -518,7 +518,7 @@ void UIOnlineEA_Messenger::SearchForUser(const char* name)
     bStrCpy(nameToUse,name);
     if (FEngPackageIsPushed(cFEng::Get(), "ControllerUnplugged.fng")) return;
     const char* currentPackageName=GetPackageName();
-    msgHandle=DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,0x1A294DADu,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x2F0CFB04u));
+    msgHandle=DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,text_hash_cancel,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_SEARCHING));
     int result=HLBApiFindUsers(BuddyCore::instance()->getApiRef(),nameToUse,
         &hlb_op_callback<&UIOnlineEA_Messenger::SearchForUserCB>::call,this);
     if (result) DisplayHLBerrorType(GetPackageName(),result);
@@ -551,13 +551,13 @@ unsigned int UIOnlineEA_Messenger::PopulateFriendList(bool init)
     }
     for (int i=m_usedCount;i<=8;++i) {
         const char* currentPackageName=GetPackageName();
-        FEngApplyScript(FEngLookupObject(currentPackageName, FEngHashString("STATUS_%dA",i+1)), 0x0016A259u, true);
+        FEngApplyScript(FEngLookupObject(currentPackageName, FEngHashString("STATUS_%dA",i+1)), FE_KEY_HIDE, true);
         currentPackageName=GetPackageName();
-        FEngApplyScript(FEngLookupObject(currentPackageName, FEngHashString("STATUS_%d",i+1)), 0x0016A259u, true);
+        FEngApplyScript(FEngLookupObject(currentPackageName, FEngHashString("STATUS_%d",i+1)), FE_KEY_HIDE, true);
         currentPackageName=GetPackageName();
-        FEngApplyScript(FEngLookupObject(currentPackageName, FEngHashString("GROUP_FLAG_%d",i+1)), 0x0016A259u, true);
+        FEngApplyScript(FEngLookupObject(currentPackageName, FEngHashString("GROUP_FLAG_%d",i+1)), FE_KEY_HIDE, true);
     }
-    FEPrintf(GetPackageName(),static_cast<int>(0xA0ED7306u),"");
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_OPTION_FOOTER),"");
     if (init) {
         m_buddyScroller.Reset(true);
         if (m_usedCount) {
@@ -570,7 +570,7 @@ unsigned int UIOnlineEA_Messenger::PopulateFriendList(bool init)
             }
         }
     }
-    if (!m_usedCount) FEngApplyScript(FEngLookupObject(GetPackageName(), 0x06745352u), 0x0016A259u, true);
+    if (!m_usedCount) FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SCROLLER_PARENT_ITEM), FE_KEY_HIDE, true);
     if (m_usedCount>0 && lastSelectedBuddyName[0]) {
         thisDatum=static_cast<BuddyScrollerData*>(m_buddyScroller.GetFirstDatum());
         for (unsigned int x=0;x<m_buddyScroller.GetNumData();++x) {
@@ -581,7 +581,7 @@ unsigned int UIOnlineEA_Messenger::PopulateFriendList(bool init)
             thisDatum=static_cast<BuddyScrollerData*>(thisDatum->GetNext());
         }
     }
-    FEPrintf(GetPackageName(),static_cast<int>(0xB2037BDCu),"%d",m_usedCount);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_MAXIMUM),"%d",m_usedCount);
     ScrollBuddys(0);
     return m_buddyCount;
 }
@@ -598,16 +598,16 @@ UIOnlineEA_Messenger::BuddyScrollerData::~BuddyScrollerData() {}
 extern Timer KBCreationTimer;
 extern float g_KBDelaySeconds;
 extern unsigned char uIOnlineByte;
-extern char pcBuddySearchName[16];
+extern char PCSearchName[16];
 
-void UIOnlineEA_Messenger::NotificationMessage(unsigned int msg, FEObject*, unsigned int, unsigned int)
+void UIOnlineEA_Messenger::NotificationMessage(unsigned int msg, FEObject* obj, unsigned int param1, unsigned int param2)
 {
-    if (msg == 0xD15C04ECu)
+    if (msg == FE_MSG_CANCEL_KEYBOARD_ENTRY)
     {
         cFEng::Get()->QueuePackagePop(1);
         return;
     }
-    if (uIOnlineByte && msg != 0xC98356BAu && msg != 0xE1FDE1D1u && msg != 0x4FBEE42Au)
+    if (uIOnlineByte && msg != FE_KEY_INPUT_NOTIFICATION && msg != FE_KEY_EXIT_COMPLETE && msg != FE_CHALLENGE_INVITE_RESULT)
         return;
 
     switch (msg)
@@ -615,54 +615,59 @@ void UIOnlineEA_Messenger::NotificationMessage(unsigned int msg, FEObject*, unsi
     case 100:
         ShowBuddyOptions(true);
         break;
-    case 0x0C407210u:
-    case 0x406415E3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
         if (!FEngFindScreen("OL_FriendDialogue.fng"))
             ShowBuddyOptions(false);
         break;
-    case 0x1C6D9C35u:
-        SearchForUser(pcBuddySearchName);
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
+        if (TestSearchStringLength())
+            SearchForUser(FEngGetEditedString());
         m_inKeyboardMode = false;
         break;
-    case 0x35F8620Bu:
+    case FE_MESSENGER_START_USER_SEARCH:
+        SearchForUser(PCSearchName);
+        m_inKeyboardMode = false;
+        break;
+    case FE_KEY_INIT_COMPLETE:
         PopulateFriendList(true);
         UpdateEAMIcons();
         break;
-    case 0x4FBEE42Au:
+    case FE_CHALLENGE_INVITE_RESULT:
         m_enteringChallenge = true;
         m_exitToParent = true;
         break;
-    case 0x5073EF13u:
+    case FE_KEY_PAD_LTRIGGER:
         if (--m_currentBuddyListView < 0)
             m_currentBuddyListView = 4;
         PopulateFriendList(true);
         break;
-    case 0xD9FEEC59u:
+    case FE_KEY_PAD_RTRIGGER:
         if (++m_currentBuddyListView > 4)
             m_currentBuddyListView = 0;
         PopulateFriendList(true);
         break;
-    case 0x72619778u:
+    case FE_KEY_PAD_UP:
         ScrollBuddys(-1);
         break;
-    case 0x911C0A4Bu:
+    case FE_KEY_PAD_DOWN:
         ScrollBuddys(1);
         break;
-    case 0x7A548B3Fu:
+    case FE_MESSENGER_USER_SELECTED:
         if (m_usedCount)
             UpdateAllBuddyIcons();
         break;
-    case 0x911AB364u:
-        FEngSetScript(GetPackageName(), 0x47FF4E7Cu, 0xDE6EFF34u, true);
+    case FE_KEY_PAD_BACK:
+        FEngSetScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
         m_exitToParent = true;
         break;
-    case 0x9803F6E2u:
+    case FE_KEY_UPDATE_MOUSE_SELECTION:
         UpdateMousePC();
         break;
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
     {
-        long double elapsed = static_cast<long double>(RealTimer.GetPackedTime()) * 0.00025f
-            - static_cast<long double>(KBCreationTimer.GetPackedTime()) * 0.00025f;
+        float elapsed = static_cast<float>(RealTimer.GetPackedTime()) * 0.00025f
+            - static_cast<float>(KBCreationTimer.GetPackedTime()) * 0.00025f;
         if (!(elapsed < g_KBDelaySeconds) && !m_inKeyboardMode)
         {
             m_inKeyboardMode = true;
@@ -670,12 +675,12 @@ void UIOnlineEA_Messenger::NotificationMessage(unsigned int msg, FEObject*, unsi
         }
         break;
     }
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
     {
         UpdateBuddyCount();
         int ticks = static_cast<int>(static_cast<unsigned int>(RealTimer.GetPackedTime()) -
             static_cast<unsigned int>(m_iconUpdateTimer.GetPackedTime()));
-        if (static_cast<long double>(ticks) * 0.00025f > 0.5f && BuddyCore::instance()->GetConnectedState() == connected)
+        if (static_cast<float>(ticks) * 0.00025f > 0.5f && BuddyCore::instance()->GetConnectedState() == connected)
         {
             m_iconUpdateTimer = RealTimer;
             UpdateAllBuddyIcons();
@@ -696,27 +701,26 @@ void UIOnlineEA_Messenger::NotificationMessage(unsigned int msg, FEObject*, unsi
         cFEng* engine = cFEng::Get();
         if (m_enteringChallenge)
         {
-            engine->QueueChildPackagePops(engine->FindPackageAtBase()->GetName());
+            FEPackageList* list=engine->GetEngine()->GetPackageList();
+            FEPackage* base=list ? list->GetFirstPackage() : 0;
+            engine->QueueChildPackagePops(base->GetName());
+            list=cFEng::Get()->GetEngine()->GetPackageList();
             engine = cFEng::Get();
-            for (FEPackage* pkg = engine->FindPackageAtBase(); pkg; pkg = pkg->GetNext())
-                engine->QueueGameMessagePkg(0xF764CBE7u, pkg);
+            for (FEPackage* pkg = list ? list->GetFirstPackage() : 0; pkg; pkg = pkg->GetNext())
+                engine->QueueGameMessagePkg(FE_MSG_CHALLENGE_ENTRY_UINT, pkg);
         }
         else
         {
             engine->QueuePackagePop(1);
-            cFEng::Get()->SendGameNotification(0x0B1FB0B6u, "OL_LobbyRoom.fng", 0xFFu);
+            cFEng::Get()->SendGameNotification(FE_MSG_DISMISS_MATCH_ERROR, "OL_LobbyRoom.fng", FE_MSG_ALL_PLAYERS_UINT);
         }
-        engine = cFEng::Get();
-        for (FEPackage* pkg = engine->FindPackageAtBase(); pkg; pkg = pkg->GetNext())
-            engine->QueueGameMessagePkg(0x5D1A570Fu, pkg);
+        cFEng* frontend = cFEng::Get();
+        FEPackageList* list=cFEng::Get()->GetEngine()->GetPackageList();
+        for (FEPackage* pkg = list ? list->GetFirstPackage() : 0; pkg; pkg = pkg->GetNext())
+            frontend->QueueGameMessagePkg(FE_MESSENGER_REFRESH_MESSENGER, pkg);
         break;
     }
-    case 0xDA5B8712u:
-        if (TestSearchStringLength())
-            SearchForUser(FEngGetEditedString());
-        m_inKeyboardMode = false;
-        break;
-    case 0xC9D30688u:
+    case FE_KEY_CANCEL_TEXT_ENTRY:
         m_inKeyboardMode = false;
         break;
     }
@@ -726,28 +730,66 @@ void UIOnlineEA_Messenger::NotificationMessage(unsigned int msg, FEObject*, unsi
 
 void UIOnlineEA_Messenger::UpdateMousePC()
 {
-    struct Action { FEImage* target; unsigned int message,scriptTarget; };
-    const Action actions[] = {
-        {actionImage4,0xC519BFC0u,0xB7F74A4Cu},
-        {actionImage5,0xB5971BF1u,0x22501365u},
-        {actionImage6,0x911AB364u,0x001335F0u},
-        {actionImage7,0x406415E3u,0xDE02CF84u},
-        {actionImage2,0x5073EF13u,0xCF6F0439u},
-        {actionImage3,0xD9FEEC59u,0xABA93D3Fu},
-        {actionImage0,0x72619778u,0x444969FDu},
-        {actionImage1,0x911C0A4Bu,0x444969FEu}
-    };
-    for (unsigned int index=0;index<sizeof(actions)/sizeof(actions[0]);++index)
+    FEImage* feImage=actionImage4;
+    if (pcFrontendMouse.GetPrimaryPressed() && FEngTestForIntersection(
+        static_cast<float>(pcFrontendMouse.GetXPosition())-320.0f,
+        static_cast<float>(pcFrontendMouse.GetYPosition())-240.0f,feImage))
     {
-        const Action& action=actions[index];
-        if (!FEngIsPrimaryPressedOverObjectPC(action.target)) continue;
-        cFEng::Get()->QueueGameMessage(action.message,GetPackageName(),255);
-        FEngSetScript(GetPackageName(),action.scriptTarget,0x0280164Fu,true);
+        cFEng::Get()->SendGameNotification(FE_MSG_PAD_BUTTON1,GetPackageName(),255);
+        FEngApplyScript(GetPackageName(),FE_TEXT_SEARCH,FE_KEY_BLINK,true);
+        return;
+    }
+    feImage=actionImage5;
+    if (pcFrontendMouse.GetPrimaryPressed() && FEngTestForIntersection(
+        static_cast<float>(pcFrontendMouse.GetXPosition())-320.0f,
+        static_cast<float>(pcFrontendMouse.GetYPosition())-240.0f,feImage))
+    {
+        cFEng::Get()->SendGameNotification(FE_MSG_PAD_RIGHT,GetPackageName(),255);
+        FEngApplyScript(GetPackageName(),FE_KEY_GROUP_FLAG,FE_KEY_BLINK,true);
+        return;
+    }
+    if (FEngIsPrimaryPressedOverObjectPC(actionImage6))
+    {
+        cFEng::Get()->SendGameNotification(FE_KEY_PAD_BACK,GetPackageName(),255);
+        FEngApplyScript(GetPackageName(),FE_KEY_BACK,FE_KEY_BLINK,true);
+        return;
+    }
+    if (FEngIsPrimaryPressedOverObjectPC(actionImage7))
+    {
+        cFEng::Get()->SendGameNotification(FE_MSG_PAD_ACCEPT,GetPackageName(),255);
+        FEngSetScript(GetPackageName(),FE_KEY_CONTINUE,FE_KEY_BLINK,true);
+        return;
+    }
+    if (FEngIsPrimaryPressedOverObjectPC(actionImage2))
+    {
+        cFEng::Get()->SendGameNotification(FE_KEY_PAD_LTRIGGER,GetPackageName(),255);
+        FEngSetScript(GetPackageName(),FE_MESSENGER_ACTION_IMAGE2,FE_KEY_BLINK,true);
+        return;
+    }
+    if (FEngIsPrimaryPressedOverObjectPC(actionImage3))
+    {
+        cFEng::Get()->SendGameNotification(FE_KEY_PAD_RTRIGGER,GetPackageName(),255);
+        FEngSetScript(GetPackageName(),FE_MESSENGER_ACTION_IMAGE3,FE_KEY_BLINK,true);
+        return;
+    }
+    if (FEngIsPrimaryPressedOverObjectPC(actionImage0))
+    {
+        cFEng::Get()->SendGameNotification(FE_KEY_PAD_UP,GetPackageName(),255);
+        FEngSetScript(GetPackageName(),FE_GAME_ROOM_MATCH_PRIMARY,FE_KEY_BLINK,true);
+        return;
+    }
+    if (FEngIsPrimaryPressedOverObjectPC(actionImage1))
+    {
+        cFEng::Get()->SendGameNotification(FE_KEY_PAD_DOWN,GetPackageName(),255);
+        FEngSetScript(GetPackageName(),FE_GAME_ROOM_MATCH_SECONDARY,FE_KEY_BLINK,true);
         return;
     }
     if (!m_usedCount) return;
-    ScrollerDatum* previous=m_buddyScroller.GetSelectedDatum();
+    const char* previous=static_cast<BuddyScrollerData*>(m_buddyScroller.GetSelectedDatum())->buddyName;
     m_buddyScroller.UpdateMousePC();
-    BuddyScrollerData* current=static_cast<BuddyScrollerData*>(m_buddyScroller.GetSelectedDatum());
-    if (previous!=current) UpdateBuddyPresenceDisplay(getThisBuddysSettings(current->buddyName));
+    const char* current=static_cast<BuddyScrollerData*>(m_buddyScroller.GetSelectedDatum())->buddyName;
+    if (current!=previous) {
+        BuddySettings buddySettings=getThisBuddysSettings(current);
+        UpdateBuddyPresenceDisplay(buddySettings);
+    }
 }

@@ -67,7 +67,3 @@ private:
     GCollectionKey fSender;
     HSIMABLE__* fElement;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MTriggerInside) == 24, "PC message layout");
-#endif

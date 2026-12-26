@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationFlags.hpp"
 #include "AnimCtrl.hpp"
 #include "../eagl4anim/MemoryPoolManager.h"
 #include "../../bware/inc/bSlotPool.hpp"
@@ -18,7 +19,7 @@ CAnimCtrl::CAnimCtrl() { Clear(); }
 CAnimCtrl::~CAnimCtrl() { Purge(); }
 void InitAnimCtrls() { AnimCtrlSlotPool=bNewSlotPool(128,64,"AnimCtrlSlotPool",0); }
 void CloseAnimCtrls() { bDeleteSlotPool(AnimCtrlSlotPool); AnimCtrlSlotPool=0; }
-void* CAnimCtrl::operator new(std::size_t,const char*) { return bOMalloc(AnimCtrlSlotPool); }
+void* CAnimCtrl::operator new(std::size_t size,const char* allocationName) { return bOMalloc(AnimCtrlSlotPool); }
 void CAnimCtrl::operator delete(void* ptr) { bFree(AnimCtrlSlotPool,ptr); }
 void CAnimCtrl::Purge() { Cleanup(); Clear(); }
 void CAnimCtrl::Clear()
@@ -43,17 +44,17 @@ void CAnimCtrl::Cleanup()
         }
     }
 }
-void CAnimCtrl::SetLoopRange(unsigned int start,unsigned int end)
+void CAnimCtrl::SetLoopRange(unsigned int loop_range_start,unsigned int loop_range_end)
 {
-    m_flags |= 0x40;
-    m_loop_range_start = start;
+    m_flags |= AC_PLAY_FLAG_RANGE;
+    m_loop_range_start = loop_range_start;
     m_f_loop_start = static_cast<float>(m_loop_range_start)*m_timeScale;
-    m_loop_range_end = end;
+    m_loop_range_end = loop_range_end;
     m_f_loop_end = static_cast<float>(m_loop_range_end)*m_timeScale;
 }
-int CAnimCtrl::CreateFnAnim(EAGL4Anim::AnimMemoryMap* map,int dof)
+int CAnimCtrl::CreateFnAnim(EAGL4Anim::AnimMemoryMap* memMap,int dof)
 {
-    m_pFnAnim[dof]=EAGL4Anim::MemoryPoolManager::NewFnAnim(map);
+    m_pFnAnim[dof]=EAGL4Anim::MemoryPoolManager::NewFnAnim(memMap);
     m_pFnAnim[dof]->GetLength(m_animLength);
     if (m_pFnAnim[dof]) {
         SetAllocated();
@@ -61,9 +62,9 @@ int CAnimCtrl::CreateFnAnim(EAGL4Anim::AnimMemoryMap* map,int dof)
     }
     return 0;
 }
-int CAnimCtrl::CreateFnAnimFromBank(EAGL4Anim::AnimBank* bank,int index,int dof)
+int CAnimCtrl::CreateFnAnimFromBank(EAGL4Anim::AnimBank* animBank,int animIndex,int dof)
 {
-    m_pFnAnim[dof]=bank->NewFnAnim(index);
+    m_pFnAnim[dof]=animBank->NewFnAnim(animIndex);
     m_pFnAnim[dof]->GetLength(m_animLength);
     if (m_pFnAnim[dof]) {
         SetAllocated();
@@ -71,11 +72,11 @@ int CAnimCtrl::CreateFnAnimFromBank(EAGL4Anim::AnimBank* bank,int index,int dof)
     }
     return 0;
 }
-int CAnimCtrl::CreateFnAnimFromNamehash(unsigned int hash,int dof)
+int CAnimCtrl::CreateFnAnimFromNamehash(unsigned int namehash,int dof)
 {
     EAGL4Anim::AnimBank* bank=0;
     int index=0;
-    if (GetAnimFromBankByNamehash(hash,&bank,&index)) {
+    if (GetAnimFromBankByNamehash(namehash,&bank,&index)) {
         CreateFnAnimFromBank(bank,index,dof);
         SetAllocated();
         return 1;
@@ -87,17 +88,17 @@ void CAnimCtrl::AdvanceAnim()
     m_evalTime += world_anim_advance_time*m_timeScale;
     if (m_evalTime>m_animLength) m_evalTime=0.0f;
 }
-void CAnimCtrl::GetFlagString(unsigned int flags,char* buffer,int size)
+void CAnimCtrl::GetFlagString(unsigned int flag,char* buffer,int size)
 {
     std::memset(buffer,0,size);
-    if (flags&8) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_TYPE_FLAG_LINEAR");
-    if (flags&0x10) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_TYPE_FLAG_PINGPONG");
-    if (flags&0x20) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_FLAG_LOOP");
-    if (flags&0x40) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_FLAG_RANGE");
-    if (flags&0x80) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_DELAY_MASTER");
-    if (flags&0x100) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_DELAY_LOCAL");
-    if (flags&0x200) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_RANDOM_DELAY");
-    if (flags&0x400) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_RANDOM_START_FRAME");
+    if (flag&8) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_TYPE_FLAG_LINEAR");
+    if (flag&AC_PLAY_TYPE_FLAG_PINGPONG) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_TYPE_FLAG_PINGPONG");
+    if (flag&AC_PLAY_FLAG_LOOP) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_FLAG_LOOP");
+    if (flag&AC_PLAY_FLAG_RANGE) bSPrintf(buffer,"%s%s,",buffer,"AC_PLAY_FLAG_RANGE");
+    if (flag&AC_START_FLAG_DELAY_MASTER) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_DELAY_MASTER");
+    if (flag&AC_START_FLAG_DELAY_LOCAL) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_DELAY_LOCAL");
+    if (flag&AC_START_FLAG_RANDOM_DELAY) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_RANDOM_DELAY");
+    if (flag&AC_START_FLAG_RANDOM_START_FRAME) bSPrintf(buffer,"%s%s,",buffer,"AC_START_FLAG_RANDOM_START_FRAME");
     bSPrintf(buffer,"%s%s,",buffer,")");
 }
 int CAnimCtrl::AdvanceAnimTime(float timestep)
@@ -108,17 +109,17 @@ int CAnimCtrl::AdvanceAnimTime(float timestep)
     float masterLength=m_masterDelayTime*30.0f;
     float localElapsed=static_cast<float>(static_cast<double>(LocalDelayElapsed)*m_timeScale)*30.0f;
     float localLength=m_localDelayTime*30.0f;
-    float range=(m_flags&0x40)?m_f_loop_end-m_f_loop_start:m_animLength;
-    float begin=(m_flags&0x40)?m_f_loop_start:0.0f;
-    float end=(m_flags&0x40)?m_f_loop_end:m_animLength;
+    float range=(m_flags&AC_PLAY_FLAG_RANGE)?m_f_loop_end-m_f_loop_start:m_animLength;
+    float begin=(m_flags&AC_PLAY_FLAG_RANGE)?m_f_loop_start:0.0f;
+    float end=(m_flags&AC_PLAY_FLAG_RANGE)?m_f_loop_end:m_animLength;
     bool linear=(m_flags&8)!=0;
-    bool loop=(m_flags&0x20)!=0;
-    bool pingpong=(m_flags&0x10)!=0;
+    bool loop=(m_flags&AC_PLAY_FLAG_LOOP)!=0;
+    bool pingpong=(m_flags&AC_PLAY_TYPE_FLAG_PINGPONG)!=0;
     if (linear) {
-        if (pingpong) { m_flags&=~0x10u; pingpong=false; }
+        if (pingpong) { m_flags&=~AC_PLAY_TYPE_FLAG_PINGPONG_UINT; pingpong=false; }
     } else if (!pingpong) { m_flags|=8; linear=true; }
-    bool masterDelay=(m_flags&0x80) && masterElapsed<masterLength && m_evalTime<end;
-    bool localDelay=(m_flags&0x100) && localElapsed<localLength && m_evalTime<end;
+    bool masterDelay=(m_flags&AC_START_FLAG_DELAY_MASTER) && masterElapsed<masterLength && m_evalTime<end;
+    bool localDelay=(m_flags&AC_START_FLAG_DELAY_LOCAL) && localElapsed<localLength && m_evalTime<end;
     float eval=m_evalTime;
     if (masterDelay) {
         masterElapsed+=step;
@@ -162,9 +163,9 @@ void CAnimCtrl::UpdateAnim()
     if (GetFnAnim(0)) GetFnAnim(0)->EvalSQT(time,sqt,0);
     skeleton->PoseSQTToGlobal(sqt,matrices,0);
 }
-int CAnimCtrl::UpdateAnimPose(bool force)
+int CAnimCtrl::UpdateAnimPose(bool force_calc)
 {
-    if (!force && m_eFrameCounterTimeStamp==eFrameCounter) return 1;
+    if (!force_calc && m_eFrameCounterTimeStamp==eFrameCounter) return 1;
     m_eFrameCounterTimeStamp=eFrameCounter;
     m_evalTimeStamp=m_evalTime;
     EAGL4Anim::Skeleton* skeleton=m_animPart.GetSkeleton()->GetEAGLSkeleton();

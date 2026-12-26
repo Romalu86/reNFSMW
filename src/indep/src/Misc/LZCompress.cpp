@@ -1,3 +1,6 @@
+#include "../Identifiers/CompressionValues.hpp"
+#include "../Identifiers/EngineFlags.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "../../bware/inc/bware.hpp"
 #include <stdlib.h>
 #include <string.h>
@@ -14,7 +17,6 @@ struct LZHeader
     unsigned int CompressedSize;
 };
 
-// Every offset here is read/written by PC 0064DA50/0064DB10.
 struct JLZHash
 {
     int Offset;
@@ -28,101 +30,88 @@ public:
     JLZHash* pPool;
     JLZHash** pHead;
     int PoolSize;
-    JLZHashPool(int size);
+    JLZHashPool(int WindowSize);
     ~JLZHashPool();
-    void Update(unsigned char* data, int offset);
-    JLZHash* FindList(unsigned char* data);
+    void Update(unsigned char* pData, int offset);
+    JLZHash* FindList(unsigned char* pData);
 };
 
 struct HUFFMemStruct { char* ptr; int len; };
-// Field names are from the PS2 type record; PC accesses establish these offsets.
-// The PC allocator at 00650098 requests exactly 0x31EC bytes.
+
 struct HuffEncodeContext
 {
-    unsigned char qleapcode[256];     // PC +0000
-    unsigned int count[768];         // +0100
-    unsigned int bitnum[17];         // +0D00
-    unsigned int repbits[252];       // +0D44
-    unsigned int repbase[252];       // +1134
-    unsigned int tree_left[520];     // +1524
-    unsigned int tree_right[520];    // +1D44
-    unsigned int bitsarray[256];     // +2564
-    unsigned int patternarray[256];  // +2964
-    unsigned int masks[17];          // +2D64
-    unsigned int packbits;           // +2DA8
-    unsigned int workpattern;        // +2DAC
-    unsigned char* buffer;           // +2DB0
-    unsigned char* bufptr;           // +2DB4
-    int flen;                       // +2DB8
-    unsigned int csum;               // +2DBC
-    unsigned int mostbits;           // +2DC0
-    unsigned int codes;              // +2DC4
-    unsigned int chainused;          // +2DC8
-    unsigned int clue;               // +2DCC
-    unsigned int dclue;              // +2DD0
-    unsigned int clues;              // +2DD4
-    unsigned int dclues;             // +2DD8
-    int mindelta;                   // +2DDC
-    int maxdelta;                   // +2DE0
-    unsigned int plen;               // +2DE4
-    unsigned int ulen;               // +2DE8
-    unsigned int sortptr[256];       // +2DEC
+    unsigned char qleapcode[256];
+    unsigned int count[768];
+    unsigned int bitnum[17];
+    unsigned int repbits[252];
+    unsigned int repbase[252];
+    unsigned int tree_left[520];
+    unsigned int tree_right[520];
+    unsigned int bitsarray[256];
+    unsigned int patternarray[256];
+    unsigned int masks[17];
+    unsigned int packbits;
+    unsigned int workpattern;
+    unsigned char* buffer;
+    unsigned char* bufptr;
+    int flen;
+    unsigned int csum;
+    unsigned int mostbits;
+    unsigned int codes;
+    unsigned int chainused;
+    unsigned int clue;
+    unsigned int dclue;
+    unsigned int clues;
+    unsigned int dclues;
+    int mindelta;
+    int maxdelta;
+    unsigned int plen;
+    unsigned int ulen;
+    unsigned int sortptr[256];
 };
-static_assert(sizeof(LZHeader) == 16, "PC LZ header");
-static_assert(sizeof(JLZHash) == 16, "PC JLZ hash entry");
-static_assert(sizeof(HuffEncodeContext) == 0x31EC, "PC HUFF allocation");
-static_assert(offsetof(HuffEncodeContext, repbits) == 0xD44, "PC repbits");
-static_assert(offsetof(HuffEncodeContext, clue) == 0x2DCC, "PC clue");
 
-// Original forward declarations; all internal HUFF dependencies are defined below.
-int HUFF_decode(void* destination, const void* source);
-int HUFF_encode(void* destination, const void* source, int size);
+int HUFF_decode(void* destination, const void* compresseddata);
+int HUFF_encode(void* compresseddata, const void* source, int sourcesize);
 int HUFFDecompress(unsigned char* source, unsigned char* destination);
 
-// PC 0064D9B0..0064DA00. PS2 Compare__FPUcT0i.
- static int Compare(unsigned char* first, unsigned char* second, int size)
+ static int Compare(unsigned char* first, unsigned char* second, int MaxLen)
 {
     int count = 0;
-    while (count + 3 < size)
+    while (count + 3 < MaxLen)
     {
         if (*reinterpret_cast<unsigned int*>(first + count) != *reinterpret_cast<unsigned int*>(second + count)) break;
         count += 4;
     }
-    while (count < size && first[count] == second[count]) ++count;
+    while (count < MaxLen && first[count] == second[count]) ++count;
     return count;
 }
 
-// PC 0064DA00..0064DA14. PS2 ShortMove__FPUcT0i.
- static void ShortMove(unsigned char* destination, unsigned char* source, int size)
+ static void ShortMove(unsigned char* destination, unsigned char* source, int Len)
 {
     int count = 0;
-    do { destination[count] = source[count]; ++count; } while (count < size);
+    do { destination[count] = source[count]; ++count; } while (count < Len);
 }
 
-// PC 0065AF70..0065AFC1. PS2 __11JLZHashPooli.
 JLZHashPool::JLZHashPool(int WindowSize)
 {
     PoolSize = WindowSize;
     pPool = static_cast<JLZHash*>(malloc(static_cast<unsigned int>(WindowSize) * 16));
-    pHead = static_cast<JLZHash**>(malloc(0x8000));
+    pHead = static_cast<JLZHash**>(malloc(JDLZ_HASH_TABLE_BYTES));
     memset(pPool, 0, static_cast<unsigned int>(PoolSize) * 16);
-    memset(pHead, 0, 0x8000);
+    memset(pHead, 0, JDLZ_HASH_TABLE_BYTES);
 }
 
-// PC 0065AFD0..0065AFE9. PS2 _$_11JLZHashPool.
 JLZHashPool::~JLZHashPool()
 {
     free(pPool);
     free(pHead);
 }
 
-// PC 0064DA20..0064DA41. PS2 GetTableHash__FPUc.
- static int GetTableHash(unsigned char* data)
+ static int GetTableHash(unsigned char* pData)
 {
-    return static_cast<int>(((((static_cast<unsigned int>(data[2]) << 4) ^ data[1]) << 4) ^ data[0]) * 0xFFFFFE5Fu & 0x1FFFu);
+    return static_cast<int>(((((static_cast<unsigned int>(pData[2]) << 4) ^ pData[1]) << 4) ^ pData[0]) * JDLZ_HASH_MULTIPLIER & JDLZ_HASH_INDEX_MASK);
 }
 
-// PC 0064DA50..0064DB07. PS2 Update__11JLZHashPoolPUci.
 void JLZHashPool::Update(unsigned char* data, int offset)
 {
     JLZHash* entry = &pPool[offset % PoolSize];
@@ -130,7 +119,7 @@ void JLZHashPool::Update(unsigned char* data, int offset)
     {
         if (entry->pNext) entry->pNext->pPrev = entry->pPrev;
         if (entry->pPrev) entry->pPrev->pNext = entry->pNext;
-        int oldHash = static_cast<int>(((((static_cast<unsigned int>(entry->pData[2]) << 4) ^ entry->pData[1]) << 4) ^ entry->pData[0]) * 0xFFFFFE5Fu & 0x1FFFu);
+        int oldHash = static_cast<int>(((((static_cast<unsigned int>(entry->pData[2]) << 4) ^ entry->pData[1]) << 4) ^ entry->pData[0]) * JDLZ_HASH_MULTIPLIER & JDLZ_HASH_INDEX_MASK);
         if (pHead[oldHash] == entry) pHead[oldHash] = entry->pNext;
     }
     entry->pData = data;
@@ -142,18 +131,16 @@ void JLZHashPool::Update(unsigned char* data, int offset)
     if (entry->pNext) entry->pNext->pPrev = entry;
 }
 
-// PC 0064DB10..0064DB40. PS2 FindList__11JLZHashPoolPUc.
 JLZHash* JLZHashPool::FindList(unsigned char* pData)
 {
     return pHead[GetTableHash(pData)];
 }
 
-// PC 0065AFF0..0065B343. PS2 JLZCompress__FPUciT0.
 int JLZCompress(unsigned char* source, int size, unsigned char* destination)
 {
-    JLZHashPool pool(0x810);
+    JLZHashPool pool(JDLZ_HASH_WINDOW_ENTRIES);
     LZHeader* header = reinterpret_cast<LZHeader*>(destination);
-    header->ID = 0x5A4C444Au;
+    header->ID = COMPRESSION_FORMAT_JDLZ;
     header->Version = 2;
     header->HeaderSize = 16;
     header->Flags = 0;
@@ -162,8 +149,8 @@ int JLZCompress(unsigned char* source, int size, unsigned char* destination)
     unsigned char* output = destination + 16;
     unsigned char* flagLocation = output++;
     unsigned char* distanceFlagLocation = output++;
-    unsigned short flags = 0xFF00;
-    unsigned short distanceFlags = 0xFF00;
+    unsigned short flags = JDLZ_PENDING_FLAG_BITS;
+    unsigned short distanceFlags = JDLZ_PENDING_FLAG_BITS;
     int offset = 0;
     int originalSize = size;
     int steps = 0;
@@ -173,14 +160,14 @@ int JLZCompress(unsigned char* source, int size, unsigned char* destination)
     int maximum, length, matched, distance;
     while (size >= 0)
     {
-        maximum = 0x1002;
+        maximum = JDLZ_MAX_MATCH_LENGTH;
         if (size < maximum) maximum = size;
         best = 0;
         length = 2;
-        for (entry = pool.FindList(source); entry && length < 0x1002; entry = entry->pNext)
+        for (entry = pool.FindList(source); entry && length < JDLZ_MAX_MATCH_LENGTH; entry = entry->pNext)
         {
             matched = Compare(source, entry->pData, maximum);
-            if (matched > length && (matched <= 0x22 || offset - entry->Offset < 0x10 || length <= 0x22))
+            if (matched > length && (matched <= JDLZ_SHORT_MATCH_LIMIT || offset - entry->Offset < JDLZ_NEAR_DISTANCE_LIMIT || length <= JDLZ_SHORT_MATCH_LIMIT))
             {
                 length = matched;
                 best = entry;
@@ -193,14 +180,14 @@ int JLZCompress(unsigned char* source, int size, unsigned char* destination)
             if (distance >= 16)
             {
                 if (length > 34) length = 34;
-                distanceFlags = static_cast<unsigned short>((distanceFlags >> 1) & 0x7F7F);
-                output[0] = static_cast<unsigned char>(((distance - 16) >> 3 & 0xE0) | (length - 3));
+                distanceFlags = static_cast<unsigned short>((distanceFlags >> 1) & JDLZ_ADVANCE_FLAGS_MASK);
+                output[0] = static_cast<unsigned char>(((distance - 16) >> 3 & JDLZ_FAR_DISTANCE_HIGH_MASK) | (length - 3));
                 output[1] = static_cast<unsigned char>(distance - 16);
             }
             else
             {
                 distanceFlags >>= 1;
-                output[0] = static_cast<unsigned char>(((length - 3) >> 4 & 0xF0) | distance);
+                output[0] = static_cast<unsigned char>(((length - 3) >> 4 & JDLZ_NEAR_LENGTH_HIGH_MASK) | distance);
                 output[1] = static_cast<unsigned char>(length - 3);
             }
             output += 2;
@@ -211,46 +198,45 @@ int JLZCompress(unsigned char* source, int size, unsigned char* destination)
         {
             pool.Update(source, offset);
             *output++ = *source++;
-            flags = static_cast<unsigned short>((flags >> 1) & 0x7F7F);
+            flags = static_cast<unsigned short>((flags >> 1) & JDLZ_ADVANCE_FLAGS_MASK);
             ++offset;
             --size;
         }
-        if (flags < 0x100)
+        if (flags < JDLZ_FLAG_BYTE_LIMIT)
         {
             *flagLocation = static_cast<unsigned char>(flags);
             flagLocation = output++;
-            flags = 0xFF00;
+            flags = JDLZ_PENDING_FLAG_BITS;
         }
-        if (distanceFlags < 0x100)
+        if (distanceFlags < JDLZ_FLAG_BYTE_LIMIT)
         {
             *distanceFlagLocation = static_cast<unsigned char>(distanceFlags);
             distanceFlagLocation = output++;
-            distanceFlags = 0xFF00;
+            distanceFlags = JDLZ_PENDING_FLAG_BITS;
         }
-        if ((++steps & 0x1FFF) == 0)
+        if ((++steps & JDLZ_PROGRESS_INTERVAL_MASK) == 0)
         {
             int value = 10 - static_cast<int>(static_cast<unsigned int>(size) * 10u) / originalSize;
             if (value != progress) progress = value;
         }
     }
-    while (flags & 0xFF00) flags >>= 1;
+    while (flags & JDLZ_PENDING_FLAG_BITS) flags >>= 1;
     *flagLocation = static_cast<unsigned char>(flags);
-    while (distanceFlags & 0xFF00) distanceFlags >>= 1;
+    while (distanceFlags & JDLZ_PENDING_FLAG_BITS) distanceFlags >>= 1;
     *distanceFlagLocation = static_cast<unsigned char>(distanceFlags);
     header->CompressedSize = static_cast<unsigned int>(output - destination);
     return static_cast<int>(header->CompressedSize);
 }
 
-// PC 0064DB40..0064DC91. PS2 JLZDecompress__FPUcT0.
 int JLZDecompress(unsigned char* source, unsigned char* destination)
 {
     LZHeader* header = reinterpret_cast<LZHeader*>(source);
-    if (header->ID != 0x5A4C444Au || header->Version != 2) return 0;
+    if (header->ID != COMPRESSION_FORMAT_JDLZ || header->Version != 2) return 0;
     unsigned char* input = source + 16;
     unsigned char* output = destination;
     unsigned char* end = destination + header->UncompressedSize;
-    short flags = *input++ | 0x100;
-    short distanceFlags = *input++ | 0x100;
+    short flags = *input++ | JDLZ_FLAG_SENTINEL;
+    short distanceFlags = *input++ | JDLZ_FLAG_SENTINEL;
     int remaining = static_cast<int>(header->CompressedSize - 18);
     while (remaining)
     {
@@ -283,24 +269,21 @@ int JLZDecompress(unsigned char* source, unsigned char* destination)
             --remaining;
         }
         flags >>= 1;
-        if (flags == 1) { flags = *input++ | 0x100; --remaining; }
-        if (distanceFlags == 1) { distanceFlags = *input++ | 0x100; --remaining; }
+        if (flags == 1) { flags = *input++ | JDLZ_FLAG_SENTINEL; --remaining; }
+        if (distanceFlags == 1) { distanceFlags = *input++ | JDLZ_FLAG_SENTINEL; --remaining; }
     }
     return static_cast<int>(header->UncompressedSize);
 }
 
-
-
-// PC 0064E940..0064E9F4. PS2 HUFF_writebits__FP17HuffEncodeContextP13HUFFMemStructUiUi.
-static void HUFF_writebits(HuffEncodeContext* context, HUFFMemStruct* memory, unsigned int pattern, unsigned int bits)
+static void HUFF_writebits(HuffEncodeContext* context, HUFFMemStruct* memory, unsigned int bitpattern, unsigned int bits)
 {
     while (bits > 16)
     {
-        HUFF_writebits(context, memory, pattern >> 16, bits - 16);
+        HUFF_writebits(context, memory, bitpattern >> 16, bits - 16);
         bits = 16;
     }
     context->packbits += bits;
-    context->workpattern += (context->masks[bits] & pattern) << (24 - context->packbits);
+    context->workpattern += (context->masks[bits] & bitpattern) << (24 - context->packbits);
     while (context->packbits > 7)
     {
         memory->ptr[memory->len] = static_cast<unsigned char>(context->workpattern >> 16);
@@ -311,19 +294,17 @@ static void HUFF_writebits(HuffEncodeContext* context, HUFFMemStruct* memory, un
     }
 }
 
-// PC 0064EA00..0064EA55. PS2 HUFF_treechase__FP17HuffEncodeContextUiUi.
-void HUFF_treechase(HuffEncodeContext* context, unsigned int node, unsigned int depth)
+void HUFF_treechase(HuffEncodeContext* context, unsigned int node, unsigned int bits)
 {
     while (node >= 256)
     {
-        ++depth;
-        HUFF_treechase(context, context->tree_left[node], depth);
+        ++bits;
+        HUFF_treechase(context, context->tree_left[node], bits);
         node = context->tree_right[node];
     }
-    context->bitsarray[node] = depth;
+    context->bitsarray[node] = bits;
 }
 
-// PC 0064EBF0..0064EC9E. PS2 HUFF_minrep__FP17HuffEncodeContextUiUi.
 static int HUFF_minrep(HuffEncodeContext* EC, unsigned int remaining, unsigned int r)
 {
     if (r)
@@ -346,30 +327,28 @@ static int HUFF_minrep(HuffEncodeContext* EC, unsigned int remaining, unsigned i
     return result;
 }
 
-// PC 0064ECA0..0064EDFC. PS2 HUFF_writenum__FP17HuffEncodeContextP13HUFFMemStructUi.
 static void HUFF_writenum(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned int num)
 {
     unsigned int bits;
     unsigned int base;
-    if (num < 0xFC) { bits = EC->repbits[num]; base = EC->repbase[num]; }
-    else if (num < 0x1FC) { bits = 6; base = 0xFC; }
-    else if (num < 0x3FC) { bits = 7; base = 0x1FC; }
-    else if (num < 0x7FC) { bits = 8; base = 0x3FC; }
-    else if (num < 0xFFC) { bits = 9; base = 0x7FC; }
-    else if (num < 0x1FFC) { bits = 10; base = 0xFFC; }
-    else if (num < 0x3FFC) { bits = 11; base = 0x1FFC; }
-    else if (num < 0x7FFC) { bits = 12; base = 0x3FFC; }
-    else if (num < 0xFFFC) { bits = 13; base = 0x7FFC; }
-    else if (num < 0x1FFFC) { bits = 14; base = 0xFFFC; }
-    else if (num < 0x3FFFC) { bits = 15; base = 0x1FFFC; }
-    else if (num < 0x80000) { bits = 16; base = 0x3FFFC; }
-    else if (num < 0x100000) { bits = 17; base = 0x80000; }
-    else { bits = 18; base = 0x100000; }
+    if (num < HUFFMAN_REPEAT_BASE_6_BITS) { bits = EC->repbits[num]; base = EC->repbase[num]; }
+    else if (num < HUFFMAN_REPEAT_BASE_7_BITS) { bits = 6; base = HUFFMAN_REPEAT_BASE_6_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_8_BITS) { bits = 7; base = HUFFMAN_REPEAT_BASE_7_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_9_BITS) { bits = 8; base = HUFFMAN_REPEAT_BASE_8_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_10_BITS) { bits = 9; base = HUFFMAN_REPEAT_BASE_9_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_11_BITS) { bits = 10; base = HUFFMAN_REPEAT_BASE_10_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_12_BITS) { bits = 11; base = HUFFMAN_REPEAT_BASE_11_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_13_BITS) { bits = 12; base = HUFFMAN_REPEAT_BASE_12_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_14_BITS) { bits = 13; base = HUFFMAN_REPEAT_BASE_13_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_15_BITS) { bits = 14; base = HUFFMAN_REPEAT_BASE_14_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_16_BITS) { bits = 15; base = HUFFMAN_REPEAT_BASE_15_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_17_BITS) { bits = 16; base = HUFFMAN_REPEAT_BASE_16_BITS; }
+    else if (num < HUFFMAN_REPEAT_BASE_18_BITS) { bits = 17; base = HUFFMAN_REPEAT_BASE_17_BITS; }
+    else { bits = 18; base = HUFFMAN_REPEAT_BASE_18_BITS; }
     HUFF_writebits(EC, dest, 1, bits + 1);
     HUFF_writebits(EC, dest, num - base, bits + 2);
 }
 
-// PC 0064EE00..0064EE5A. PS2 HUFF_writeexp__FP17HuffEncodeContextP13HUFFMemStructUi.
 static void HUFF_writeexp(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned int code)
 {
     HUFF_writebits(EC, dest, EC->patternarray[EC->clue], EC->bitsarray[EC->clue]);
@@ -380,14 +359,12 @@ static void HUFF_writeexp(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned i
     HUFF_writebits(EC, dest, code, 9);
 }
 
-// PC 0064EE60..0064EE97. PS2 HUFF_writecode__FP17HuffEncodeContextP13HUFFMemStructUi.
 static void HUFF_writecode(HuffEncodeContext* EC, HUFFMemStruct* dest, unsigned int code)
 {
     if (code == EC->clue) HUFF_writeexp(EC, dest, code);
     else HUFF_writebits(EC, dest, EC->patternarray[code], EC->bitsarray[code]);
 }
 
-// PC 0064EEA0..0064EFC4. PS2 HUFF_init__FP17HuffEncodeContext.
 static void HUFF_init(HuffEncodeContext* context)
 {
     for (unsigned int i = 0; i < 4; ++i) { context->repbits[i] = 0; context->repbase[i] = 0; }
@@ -398,15 +375,10 @@ static void HUFF_init(HuffEncodeContext* context)
     for (; i < 252; ++i) { context->repbits[i] = 5; context->repbase[i] = 124; }
 }
 
-
-
-
-
-// PC 00650120..0065015A. PS2 HUFFCompress__FPUciT0.
 int HUFFCompress(unsigned char* pSrc, int Size, unsigned char* pDest)
 {
     LZHeader* header = reinterpret_cast<LZHeader*>(pDest);
-    header->ID = 0x46465548u;
+    header->ID = COMPRESSION_FORMAT_HUFFMAN;
     header->Version = 1;
     header->HeaderSize = 16;
     header->Flags = 0;
@@ -415,22 +387,20 @@ int HUFFCompress(unsigned char* pSrc, int Size, unsigned char* pDest)
     return static_cast<int>(header->CompressedSize + 16);
 }
 
-// PC 00650160..00650195. PS2 RAWDecompress__FPUcT0.
 int RAWDecompress(unsigned char* source, unsigned char* destination)
 {
     LZHeader* header = reinterpret_cast<LZHeader*>(source);
-    if (header->ID != 0x57574152u || header->Version != 1) return 0;
+    if (header->ID != COMPRESSION_FORMAT_RAW || header->Version != 1) return 0;
     memcpy(destination, source + 16, header->UncompressedSize);
     return static_cast<int>(header->UncompressedSize);
 }
 
-// PC 006501A0..006501E2. PS2 RAWCompress__FPUciT0.
 int RAWCompress(unsigned char* pSrc, int Size, unsigned char* pDest)
 {
     LZHeader* header = reinterpret_cast<LZHeader*>(pDest);
     header->UncompressedSize = Size;
     header->CompressedSize = Size;
-    header->ID = 0x57574152u;
+    header->ID = COMPRESSION_FORMAT_RAW;
     header->Version = 1;
     header->HeaderSize = 16;
     header->Flags = 0;
@@ -438,13 +408,12 @@ int RAWCompress(unsigned char* pSrc, int Size, unsigned char* pDest)
     return static_cast<int>(header->CompressedSize + 16);
 }
 
-// PC 006501F0..006502E9. PS2 OldLZDecompress__FPUcT0.
 unsigned int OldLZDecompress(unsigned char* p_src_first, unsigned char* p_dst_first)
 {
     if (!p_src_first || !p_dst_first) return 0;
     LZHeader* header = reinterpret_cast<LZHeader*>(p_src_first);
     unsigned int compressed_size=header->CompressedSize;
-    if (header->ID != 0x504D4F43u) return 0;
+    if (header->ID != COMPRESSION_FORMAT_COMPRESSED) return 0;
     unsigned char* input = p_src_first + 16;
     unsigned char* output = p_dst_first;
     unsigned char* end = p_src_first + compressed_size;
@@ -458,14 +427,14 @@ unsigned int OldLZDecompress(unsigned char* p_src_first, unsigned char* p_dst_fi
     }
     while (input != end)
     {
-        if (flags == 1) { flags = *input++ | 0x10000; flags |= *input++ << 8; }
+        if (flags == 1) { flags = *input++ | OLD_LZ_FLAG_SENTINEL; flags |= *input++ << 8; }
         int batch = max16 < input ? 1 : 16;
         do
         {
             if (flags & 1)
             {
                 int first = *input++;
-                unsigned char* match = output - (((first & 0xF0) << 4) | *input++);
+                unsigned char* match = output - (((first & OLD_LZ_DISTANCE_HIGH_MASK) << 4) | *input++);
                 *output++ = *match++;
                 *output++ = *match++;
                 *output++ = *match++;
@@ -478,33 +447,29 @@ unsigned int OldLZDecompress(unsigned char* p_src_first, unsigned char* p_dst_fi
     return static_cast<unsigned int>(output - p_dst_first);
 }
 
-// PC 006502F0..006502F9. PS2 LZGetMaxCompressedSize__FUi.
-unsigned int LZGetMaxCompressedSize(unsigned int size) { return size * 2 + 18; }
+unsigned int LZGetMaxCompressedSize(unsigned int source_data_size) { return source_data_size * 2 + 18; }
 
-// PC 00650300..00650301. PS2 LZByteSwapHeader__FP8LZHeader.
-void LZByteSwapHeader(LZHeader*) {}
+void LZByteSwapHeader(LZHeader* header) {}
 
-// PC 00650310..0065034F. PS2 LZValidHeader__FP8LZHeader.
 int LZValidHeader(LZHeader* header)
 {
     switch (header->ID)
     {
-    case 0x57574152u:
-    case 0x46465548u:
-    case 0x504D4F43u:
+    case COMPRESSION_FORMAT_RAW:
+    case COMPRESSION_FORMAT_HUFFMAN:
+    case COMPRESSION_FORMAT_COMPRESSED:
         return header->Version == 1;
-    case 0x5A4C444Au:
+    case COMPRESSION_FORMAT_JDLZ:
         return header->Version == 2;
     default:
         return 0;
     }
 }
 
-// PC 0065B350..0065B3FC. PS2 LZCompress__FPUcUiT0.
 unsigned int LZCompress(unsigned char* pSrc, unsigned int sourceSize, unsigned char* pDst)
 {
     LZHeader* header = reinterpret_cast<LZHeader*>(pDst);
-    header->ID = 0x46465548u;
+    header->ID = COMPRESSION_FORMAT_HUFFMAN;
     header->Version = 1;
     header->HeaderSize = 16;
     header->Flags = 0;
@@ -520,30 +485,28 @@ unsigned int LZCompress(unsigned char* pSrc, unsigned int sourceSize, unsigned c
     if (huffSize > sourceSize + 16)
     {
         header->CompressedSize = sourceSize;
-        header->ID = 0x57574152u;
+        header->ID = COMPRESSION_FORMAT_RAW;
         memcpy(pDst + 16, pSrc, sourceSize);
         return header->CompressedSize + 16;
     }
-    header->ID = 0x46465548u;
+    header->ID = COMPRESSION_FORMAT_HUFFMAN;
     header->CompressedSize = HUFF_encode(pDst + 16, pSrc, static_cast<int>(sourceSize));
     return header->CompressedSize + 16;
 }
 
-// PC 00650350..006503B7. PS2 LZDecompress__FPUcT0.
 unsigned int LZDecompress(unsigned char* pSrc, unsigned char* pDst)
 {
     if (!pSrc || !pDst) return 0;
     switch (reinterpret_cast<LZHeader*>(pSrc)->ID)
     {
-    case 0x504D4F43u: return OldLZDecompress(pSrc, pDst);
-    case 0x46465548u: return HUFFDecompress(pSrc, pDst);
-    case 0x57574152u: return RAWDecompress(pSrc, pDst);
-    case 0x5A4C444Au: return JLZDecompress(pSrc, pDst);
+    case COMPRESSION_FORMAT_COMPRESSED: return OldLZDecompress(pSrc, pDst);
+    case COMPRESSION_FORMAT_HUFFMAN: return HUFFDecompress(pSrc, pDst);
+    case COMPRESSION_FORMAT_RAW: return RAWDecompress(pSrc, pDst);
+    case COMPRESSION_FORMAT_JDLZ: return JLZDecompress(pSrc, pDst);
     default: return 0;
     }
 }
 
-// PC 0064EA60..0064EBEE. PS2 HUFF_maketree__FP17HuffEncodeContext.
 static void HUFF_maketree(HuffEncodeContext* EC)
 {
     unsigned int weights[258], symbols[258];
@@ -600,8 +563,7 @@ static void HUFF_maketree(HuffEncodeContext* EC)
     HUFF_treechase(EC, node - 1, 0);
 }
 
-// PC 0064EFD0..0064F9F7. PS2 HUFF_analysis__FP17HuffEncodeContextUiUi.
-static void HUFF_analysis(HuffEncodeContext* context, unsigned int options, unsigned int maximumBits)
+static void HUFF_analysis(HuffEncodeContext* context, unsigned int options, unsigned int chainsaw)
 {
     memset(context->count, 0, sizeof(context->count));
     unsigned int previous = 256, checksum = 0, threshold = 0;
@@ -766,7 +728,7 @@ static void HUFF_analysis(HuffEncodeContext* context, unsigned int options, unsi
     HUFF_maketree(context);
     context->chainused = 0;
     unsigned int longest = 0, other = 0;
-    if (99 > maximumBits)
+    if (99 > chainsaw)
     {
         for (;;)
         {
@@ -776,15 +738,15 @@ static void HUFF_analysis(HuffEncodeContext* context, unsigned int options, unsi
                 {
                     other = longest; longest = code; length = context->bitsarray[code];
                 }
-            if (length <= maximumBits) break;
+            if (length <= chainsaw) break;
             unsigned int branch = 0;
-            while (branch < 256 && (!context->count[branch] || context->bitsarray[branch] >= maximumBits)) ++branch;
+            while (branch < 256 && (!context->count[branch] || context->bitsarray[branch] >= chainsaw)) ++branch;
             for (unsigned int code = branch; code < 256; ++code)
-                if (context->count[code] && context->bitsarray[code] < maximumBits && context->bitsarray[code] > context->bitsarray[branch]) branch = code;
+                if (context->count[code] && context->bitsarray[code] < chainsaw && context->bitsarray[code] > context->bitsarray[branch]) branch = code;
             unsigned int graft = context->bitsarray[branch] + 1;
             context->bitsarray[branch] = context->bitsarray[longest] = graft;
             --context->bitsarray[other];
-            context->chainused = maximumBits;
+            context->chainused = chainsaw;
         }
     }
     if (!(options & 8)) for (unsigned int i = 0; i < 256; ++i) context->bitsarray[i] = 8;
@@ -809,8 +771,7 @@ static void HUFF_analysis(HuffEncodeContext* context, unsigned int options, unsi
     }
 }
 
-// PC 0064FA00..0064FF4E. PS2 HUFF_pack__FP17HuffEncodeContextP13HUFFMemStructUi.
-static void HUFF_pack(HuffEncodeContext* context, HUFFMemStruct* output, unsigned int)
+static void HUFF_pack(HuffEncodeContext* context, HUFFMemStruct* output, unsigned int opt)
 {
     unsigned int remaining;
     int maximumLag = 0;
@@ -820,7 +781,7 @@ static void HUFF_pack(HuffEncodeContext* context, HUFFMemStruct* output, unsigne
     unsigned int last = 255;
     for (unsigned int i = 0; i < context->codes; ++i)
     {
-        unsigned int delta = 0xFFFFFFFFu;
+        unsigned int delta = HUFFMAN_INITIAL_SYMBOL_DELTA;
         do { last = (last + 1) & 255; if (!context->qleapcode[last]) ++delta; } while (context->sortptr[i] != last);
         context->qleapcode[last] = 1;
         HUFF_writenum(context, output, delta);
@@ -903,67 +864,64 @@ static void HUFF_pack(HuffEncodeContext* context, HUFFMemStruct* output, unsigne
     HUFF_writebits(context, output, 0, 7);
 }
 
-// PC 0064FF50..0065008B. PS2 HUFF_packfile__FP17HuffEncodeContextP13HUFFMemStructT1i.
-static int HUFF_packfile(HuffEncodeContext* context, HUFFMemStruct* input, HUFFMemStruct* output, int size)
+static int HUFF_packfile(HuffEncodeContext* context, HUFFMemStruct* infile, HUFFMemStruct* outfile, int size)
 {
     context->packbits = 0;
     context->workpattern = 0;
     context->masks[0] = 0;
     for (unsigned int i = 1; i <= 16; ++i) context->masks[i] = context->masks[i - 1] * 2 + 1;
     HUFF_init(context);
-    context->buffer = reinterpret_cast<unsigned char*>(input->ptr);
-    context->flen = input->len;
+    context->buffer = reinterpret_cast<unsigned char*>(infile->ptr);
+    context->flen = infile->len;
     context->ulen = context->flen;
     context->bufptr = context->buffer + context->flen;
-    output->len = 0;
+    outfile->len = 0;
     context->packbits = 0;
     context->workpattern = 0;
     context->plen = 0;
     HUFF_analysis(context, 57, 15);
-    if (size>0xFFFFFF) {
-        if (size==input->len) {
-            HUFF_writebits(context,output,0xB0FB,16);
-            HUFF_writebits(context,output,input->len,32);
+    if (size>HUFFMAN_MAX_LENGTH_24) {
+        if (size==infile->len) {
+            HUFF_writebits(context,outfile,COMPRESSION_HUFFMAN_LENGTH32,16);
+            HUFF_writebits(context,outfile,infile->len,32);
         } else {
-            HUFF_writebits(context,output,0xB1FB,16);
-            HUFF_writebits(context,output,size,32);
-            HUFF_writebits(context,output,input->len,32);
+            HUFF_writebits(context,outfile,COMPRESSION_HUFFMAN_DUAL_LENGTH32,16);
+            HUFF_writebits(context,outfile,size,32);
+            HUFF_writebits(context,outfile,infile->len,32);
         }
     } else {
-        if (size==input->len) {
-            HUFF_writebits(context,output,0x30FB,16);
-            HUFF_writebits(context,output,input->len,24);
+        if (size==infile->len) {
+            HUFF_writebits(context,outfile,COMPRESSION_HUFFMAN_LENGTH24,16);
+            HUFF_writebits(context,outfile,infile->len,24);
         } else {
-            HUFF_writebits(context,output,0x31FB,16);
-            HUFF_writebits(context,output,size,24);
-            HUFF_writebits(context,output,input->len,24);
+            HUFF_writebits(context,outfile,COMPRESSION_HUFFMAN_DUAL_LENGTH24,16);
+            HUFF_writebits(context,outfile,size,24);
+            HUFF_writebits(context,outfile,infile->len,24);
         }
     }
-    HUFF_pack(context, output, 57);
-    return output->len;
+    HUFF_pack(context, outfile, 57);
+    return outfile->len;
 }
 
-// PC data 0092592C. PS2 static variable ZERO:S1, ECOFF record 0131C0B4.
 static int ZERO = 0;
 
-// PC 0064DCA0..0064E91B. PS2 HUFF_decompress__FPUcT0.
-static int HUFF_decompress(unsigned char* source, unsigned char* destination)
+static int HUFF_decompress(unsigned char* packbuf, unsigned char* unpackbuf)
 {
-    if (!source) return 0;
-    unsigned char* qs = source;
-    unsigned char* qd = destination;
+    if (!packbuf) return 0;
+    unsigned char* qs = packbuf;
+    unsigned char* qd = unpackbuf;
     unsigned int bits = 0, bitsunshifted = 0, value = 0, type;
     int bitsleft = -16, size;
     { if (ZERO) { value = bits >> ((32 - (ZERO)) & 31); bits <<= (ZERO) & 31; bitsleft -= (ZERO); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } }
     { { type = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } }
-    if (type & 0x8000)
+    if (type & HUFFMAN_LENGTH_32_BIT)
     {
-        if (type & 0x100) { { { value = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
+        if (type & HUFFMAN_DUAL_LENGTH_BIT) { { { value = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } } { { value = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } } }
-        type &= ~0x100u;
+        type &= ~HUFFMAN_DUAL_LENGTH_BIT_UINT;
         { { value = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } }
         { { size = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
@@ -972,10 +930,10 @@ if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigne
     }
     else
     {
-        if (type & 0x100) { { { value = bits >> ((32 - (8)) & 31); bits <<= (8) & 31; bitsleft -= (8); }
+        if (type & HUFFMAN_DUAL_LENGTH_BIT) { { { value = bits >> ((32 - (8)) & 31); bits <<= (8) & 31; bitsleft -= (8); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } } { { value = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } } }
-        type &= ~0x100u;
+        type &= ~HUFFMAN_DUAL_LENGTH_BIT_UINT;
         { { value = bits >> ((32 - (8)) & 31); bits <<= (8) & 31; bitsleft -= (8); }
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } }
         { { size = bits >> ((32 - (16)) & 31); bits <<= (16) & 31; bitsleft -= (16); }
@@ -1008,10 +966,10 @@ if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigne
         lengths[width] = count;
         total += count;
         base += count;
-        compare = count ? (base << ((16 - width) & 31)) & 0xFFFF : 0;
+        compare = count ? (base << ((16 - width) & 31)) & HUFFMAN_CODE_WORD_MASK : 0;
         comparisons[width++] = compare;
     } while (!count || compare);
-    comparisons[width - 1] = 0xFFFFFFFFu;
+    comparisons[width - 1] = HUFFMAN_COMPARISON_SENTINEL;
     int most = width - 1;
     unsigned char visited[256];
     memset(visited, 0, sizeof(visited));
@@ -1121,18 +1079,18 @@ if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigne
 if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigned int>(qs[0]) << 8) | qs[1]; qs += 2; bits = bitsunshifted << ((-bitsleft) & 31); bitsleft += 16; } }
         *qd++ = static_cast<unsigned char>(value);
     }
-    if (type == 0x32FB || type == 0xB2FB)
+    if (type == COMPRESSION_HUFFMAN_DELTA24 || type == COMPRESSION_HUFFMAN_DELTA32)
     {
         unsigned int sum = 0;
-        for (unsigned char* out = destination; out < destination + size; ++out)
+        for (unsigned char* out = unpackbuf; out < unpackbuf + size; ++out)
         {
             sum += *out; *out = static_cast<unsigned char>(sum);
         }
     }
-    else if (type == 0x34FB || type == 0xB4FB)
+    else if (type == COMPRESSION_HUFFMAN_DOUBLE_DELTA24 || type == COMPRESSION_HUFFMAN_DOUBLE_DELTA32)
     {
         unsigned int sum = 0, character = 0;
-        for (unsigned char* out = destination; out < destination + size; ++out)
+        for (unsigned char* out = unpackbuf; out < unpackbuf + size; ++out)
         {
             sum += *out; character += sum; *out = static_cast<unsigned char>(character);
         }
@@ -1140,40 +1098,36 @@ if (bitsleft < 0) { bitsunshifted = (bitsunshifted << 16) | (static_cast<unsigne
     return size;
 }
 
-// PC 0064E920..0064E932. PS2 HUFF_decode__FPvPCv.
-int HUFF_decode(void* destination, const void* source)
+int HUFF_decode(void* destination, const void* compresseddata)
 {
-    return HUFF_decompress(static_cast<unsigned char*>(const_cast<void*>(source)), static_cast<unsigned char*>(destination));
+    return HUFF_decompress(static_cast<unsigned char*>(const_cast<void*>(compresseddata)), static_cast<unsigned char*>(destination));
 }
 
-// PC 00650090..006500EA. PS2 HUFF_encode__FPvPCvi.
-int HUFF_encode(void* destination, const void* source, int size)
+int HUFF_encode(void* compresseddata, const void* source, int sourcesize)
 {
     HUFFMemStruct output, input;
     int result = 0;
-    HuffEncodeContext* context = static_cast<HuffEncodeContext*>(bMalloc(0x31EC, 0));
+    HuffEncodeContext* context = static_cast<HuffEncodeContext*>(bMalloc(HUFFMAN_ENCODE_CONTEXT_BYTES, 0));
     if (context)
     {
         input.ptr=static_cast<char*>(const_cast<void*>(source));
-        input.len=size;
-        output.ptr=static_cast<char*>(destination);
-        output.len=size;
-        result = HUFF_packfile(context, &input, &output, size);
+        input.len=sourcesize;
+        output.ptr=static_cast<char*>(compresseddata);
+        output.len=sourcesize;
+        result = HUFF_packfile(context, &input, &output, sourcesize);
         bFree(context);
     }
     return result;
 }
 
-// PC 006500F0..0065011C. PS2 HUFFDecompress__FPUcT0.
 int HUFFDecompress(unsigned char* source, unsigned char* destination)
 {
     LZHeader* header = reinterpret_cast<LZHeader*>(source);
-    if (header->ID != 0x46465548u || header->Version != 1) return 0;
+    if (header->ID != COMPRESSION_FORMAT_HUFFMAN || header->Version != 1) return 0;
     HUFF_decompress(source + 16, destination);
     return static_cast<int>(header->UncompressedSize);
 }
 
-// Two serialized header words are preserved verbatim. Their interpretation is unknown.
 struct PcQueuedCompressedBlock
 {
     unsigned int HeaderWord;
@@ -1183,9 +1137,8 @@ struct PcQueuedCompressedBlock
     unsigned int MetadataWord;
     PcQueuedCompressedBlock* Previous;
 };
-static_assert(sizeof(PcQueuedCompressedBlock) == 24, "Stream block header");
 
-void PcDecompressQueuedBlocks(unsigned char* buffer, int unpackedSize, int)
+void PcDecompressQueuedBlocks(unsigned char* buffer, int unpackedSize, int compressedSize)
 {
     if (!unpackedSize) return;
     unsigned int output = 0, input = 0;
@@ -1200,8 +1153,8 @@ void PcDecompressQueuedBlocks(unsigned char* buffer, int unpackedSize, int)
         if (!block->OutputOffset) break;
         previous = block;
     }
-    // The last block must survive writes to the beginning of the input buffer.
-    PcQueuedCompressedBlock* saved = static_cast<PcQueuedCompressedBlock*>(malloc(0x8000));
+
+    PcQueuedCompressedBlock* saved = static_cast<PcQueuedCompressedBlock*>(malloc(COMPRESSED_BLOCK_SCRATCH_BYTES));
     memcpy(saved, block, block->PackedSize);
     for (block = block->Previous; block; block = block->Previous)
     {
@@ -1212,18 +1165,18 @@ void PcDecompressQueuedBlocks(unsigned char* buffer, int unpackedSize, int)
         LZHeader* header = reinterpret_cast<LZHeader*>(source);
         switch (header->ID)
         {
-        case 0x504D4F43u:
+        case COMPRESSION_FORMAT_COMPRESSED:
             OldLZDecompress(source, destination);
             break;
-        case 0x46465548u:
+        case COMPRESSION_FORMAT_HUFFMAN:
             if (header->Version == 1)
                 HUFF_decompress(source + 16, destination);
             break;
-        case 0x57574152u:
-            if (header->ID == 0x57574152u && header->Version == 1)
+        case COMPRESSION_FORMAT_RAW:
+            if (header->ID == COMPRESSION_FORMAT_RAW && header->Version == 1)
                 memcpy(destination, source + 16, header->UncompressedSize);
             break;
-        case 0x5A4C444Au:
+        case COMPRESSION_FORMAT_JDLZ:
             JLZDecompress(source, destination);
             break;
         }

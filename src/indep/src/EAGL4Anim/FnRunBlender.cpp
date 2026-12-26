@@ -24,7 +24,7 @@ FnRunBlender::~FnRunBlender()
     if(mSpeed) MemoryPoolManager::DeleteBlock(mSpeed);
 }
 void FnRunBlender::Eval(float previousTime ,float currTime,float* pose) { EvalSQT(currTime,pose,0); }
-bool FnRunBlender::EvalPhase(float,PhaseValue&) { return false; }
+bool FnRunBlender::EvalPhase(float currentTime,PhaseValue& phase) { return false; }
 float FnRunBlender::GetFrequency() const { return mFreq; }
 float FnRunBlender::CycleTime(float t,float startTime,float endTime) const
 {
@@ -151,7 +151,7 @@ void FnRunBlender::ComputeRootQ(float t0,float t1,UMath::Vector4& q) const
 }
 }
 namespace EAGL4Anim {
-// PC 0049A8E0..0049AAA3; own const definition and installed +1C EvalPhase.
+
 bool FnRunBlender::FindMatchTime(const MatchPhaseInput& input,float& time) const
 {
     PhaseValue phase;
@@ -186,8 +186,6 @@ bool FnRunBlender::FindMatchTime(const MatchPhaseInput& input,float& time) const
     return true;
 }
 
-// PC 0049A540..0049A7EC. Existing original MemoryPoolManager definitions
-// also bind the out-of-line DeleteFnAnim instance at00445300 (zero new credit).
 void FnRunBlender::SetWeight(float w)
 {
     int i=static_cast<int>(static_cast<long long>(w));
@@ -241,8 +239,6 @@ void FnRunBlender::SetWeight(float w)
     mOffset=static_cast<float>((static_cast<float>(mPrevTime)+mOffset)/f*prevFreq-mPrevTime);
 }
 
-// PC004AA310..004AA417. AlignCycleBeginEnd/AlignVel remain their independently
-// bound original declarations: their unresolved math implementations earn0.
 bool FnRunBlender::EvalVel2D(float currTime,float* vel)
 {
     mPrevTime=currTime;
@@ -263,12 +259,10 @@ bool FnRunBlender::EvalVel2D(float currTime,float* vel)
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
-
 
 #include "FnPoseBlender.h"
 #include "../../bware/inc/bMath.hpp"
@@ -296,40 +290,40 @@ void FnRunBlender::AlignVel(float* velocity) const
     PcRotatePoint4ByQuaternion(&quaternion,&source,&target);
     velocity[0]=target.x;velocity[1]=target.z;
 }
-void FnRunBlender::AlignCycleBeginEnd(int cycle)
+void FnRunBlender::AlignCycleBeginEnd(int cIdx)
 {
     if(!mInit) {mCycleIdx=-1;mAlignQ.x=0.0f;mAlignQ.y=0.0f;mAlignQ.z=0.0f;mAlignQ.w=1.0f;mInit=true;return;}
-    if(mCycleIdx==cycle) return;
+    if(mCycleIdx==cIdx) return;
     float begin[2],end[2];
     if(!BlendFacing(0,0,begin)) return;
     if(!BlendFacing(static_cast<float>(mPhases[mIdx]->mNumFrames-1),static_cast<float>(mPhases[mIdx+1]->mNumFrames-1),end)) return;
     UMath::Vector4 delta,combined;ComputeAlignQ(begin,end,delta);
-    if(mCycleIdx-1==cycle) delta.w=-delta.w;
+    if(mCycleIdx-1==cIdx) delta.w=-delta.w;
     PcMultiplyUMathQuaternionsReversedSequential(mAlignQ,delta,combined);
-    mAlignQ=combined;mCycleIdx=cycle;
+    mAlignQ=combined;mCycleIdx=cIdx;
 }
-bool FnRunBlender::EvalSQT(float current,float* output,const BoneMask*)
+bool FnRunBlender::EvalSQT(float currTime,float* sqtBuffer,const BoneMask* boneMask)
 {
-    mPrevTime=current;
+    mPrevTime=currTime;
     if(!mFnAnims[0]) SetWeight(0.0f);
-    current=static_cast<float>(static_cast<double>(current)+mOffset);
+    currTime=static_cast<float>(static_cast<double>(currTime)+mOffset);
     const float end0=static_cast<float>(mPhases[mIdx]->mNumFrames-1),end1=static_cast<float>(mPhases[mIdx+1]->mNumFrames-1);
-    const float unwrapped=static_cast<float>(static_cast<double>(mCycles[0])*mFreq*current+mAlignFrame[0]);
+    const float unwrapped=static_cast<float>(static_cast<double>(mCycles[0])*mFreq*currTime+mAlignFrame[0]);
     const int cycle=ComputeCycleIdx(unwrapped,0,end0);
     const float first=CycleTime(unwrapped,0,end0);
-    const float second=CycleTime(static_cast<float>(static_cast<double>(mCycles[1])*mFreq*current+mAlignFrame[1]),0,end1);
-    mSkeleton->GetStillPose(output,0);
-    if(!mFnAnims[0]->EvalSQT(first,output,0)) return false;
+    const float second=CycleTime(static_cast<float>(static_cast<double>(mCycles[1])*mFreq*currTime+mAlignFrame[1]),0,end1);
+    mSkeleton->GetStillPose(sqtBuffer,0);
+    if(!mFnAnims[0]->EvalSQT(first,sqtBuffer,0)) return false;
     if(mWeight!=0.0f) {
         float* scratch=static_cast<float*>(ScratchBuffer::GetScratchBuffer(0).GetBuffer());
         mSkeleton->GetStillPose(scratch,0);
         if(!mFnAnims[1]->EvalSQT(second,scratch,0)) return false;
-        FnPoseBlender::Blend(mSkeleton->GetNumBones(),mWeight,output,scratch,output,0);
+        FnPoseBlender::Blend(mSkeleton->GetNumBones(),mWeight,sqtBuffer,scratch,sqtBuffer,0);
     }
     AlignCycleBeginEnd(cycle);
-    const UMath::Vector4 root={output[4],output[5],output[6],output[7]};UMath::Vector4 aligned;
+    const UMath::Vector4 root={sqtBuffer[4],sqtBuffer[5],sqtBuffer[6],sqtBuffer[7]};UMath::Vector4 aligned;
     PcMultiplyUMathQuaternionsReversedSequential(root,mAlignQ,aligned);
-    output[4]=aligned.x;output[5]=aligned.y;output[6]=aligned.z;output[7]=aligned.w;
+    sqtBuffer[4]=aligned.x;sqtBuffer[5]=aligned.y;sqtBuffer[6]=aligned.z;sqtBuffer[7]=aligned.w;
     return true;
 }
 }

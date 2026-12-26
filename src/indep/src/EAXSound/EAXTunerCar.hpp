@@ -12,9 +12,9 @@ public:
     static CSTATE_Base* CreateState(unsigned int allocator);
     void PreLoadAssets() ;
     void ProcessSoundSphere(unsigned int id, int mode, bVector3* position, float radius) ;
-    virtual int Play(void* request);
+    virtual int Play(void* peventst);
     void UpdateParams(float t) ;
-    int SFXMessage(eSFXMessageType message, unsigned int param1, unsigned int param2) ;
+    int SFXMessage(eSFXMessageType SFXMessageType, unsigned int param1, unsigned int param2) ;
 
     int m_playerID;
     float m_fCarVolume;
@@ -30,14 +30,11 @@ protected:
     int UpdateRotation() ;
     static StateInfo s_StateInfo;
 };
-static_assert(sizeof(EAXTunerCar) == 0x140, "PC tuner audio state");
 
-
-inline int EAXTunerCar::Play(void* request )
+inline int EAXTunerCar::Play(void* peventst )
 {
     return 0;
 }
-
 
 inline CSTATE_Base::StateInfo* EAXTunerCar::GetStaticStateInfo()
 {

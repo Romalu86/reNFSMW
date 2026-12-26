@@ -1,3 +1,7 @@
+#include "../Identifiers/CommonValues.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Sound.hpp"
 #include "../../bware/inc/bware.hpp"
 #include "SpeechCache.h"
 #include "../eaxsound/Stream/SpeechManager.hpp"
@@ -6,19 +10,16 @@
 #include <new>
 #include "../misc/QueuedFile.hpp"
 
-
 Speech::ScheduledSpeechEvent::ScheduledSpeechEvent() : iid(0), fh(0), ID(kSPCH1_EventID_MaxEventID), actor(0), entry_time(WorldTimer), playback_time(WorldTimer), finish_time(0), assoc_samples_count(0), assoc_samples_prep(0), curndx(0), priority(0), frameindex(Speech::Manager::m_frameindex), flags(0)
 {
     ++Speech::Manager::m_frameindex;
     for (unsigned int i = 0; i < 7; ++i) assoc_samples[i] = 0;
 }
 
-
 void Speech::ScheduledSpeechEvent::SetData(void* data, unsigned int size)
 {
     std::memcpy(this + 1, data, size);
 }
-
 
 bool Speech::ScheduledSpeechEvent::sort_nested_priority(const ScheduledSpeechEvent* lhs, const ScheduledSpeechEvent* rhs)
 {
@@ -30,7 +31,6 @@ bool Speech::ScheduledSpeechEvent::sort_nested_priority(const ScheduledSpeechEve
     return lhs->priority > rhs->priority;
 }
 
-
 void* Speech::ScheduledSpeechEvent::GetData(unsigned int* datasize)
 {
     void* data = this + 1;
@@ -38,26 +38,22 @@ void* Speech::ScheduledSpeechEvent::GetData(unsigned int* datasize)
     return data;
 }
 
-
 unsigned char Speech::ScheduledSpeechEvent::ReserveSample()
 {
     return curndx++;
 }
 
-
 void Speech::ScheduledSpeechEvent::AddSample(SpeechSampleData* sample, unsigned char specific_index)
 {
     sample->Lock();
-    if (specific_index != 0xFF) assoc_samples[specific_index] = sample;
+    if (specific_index != SPEECH_RUNTIME_KEY_UNASSIGNED_SAMPLE) assoc_samples[specific_index] = sample;
     else assoc_samples[curndx++] = sample;
 }
-
 
 SlotPool* Speech::Cache::GetEventPool()
 {
     return mEventPool;
 }
-
 
 #pragma inline_depth(0)
 void Speech::ScheduledSpeechEvent::operator delete(void* memory)
@@ -66,14 +62,12 @@ void Speech::ScheduledSpeechEvent::operator delete(void* memory)
 }
 #pragma inline_depth()
 
-
 #pragma inline_depth(0)
 void Speech::ScheduledSpeechEvent::operator delete(void* memory, std::size_t extra )
 {
     gSpeechCache.GetEventPool()->Free(memory);
 }
 #pragma inline_depth()
-
 
 void Speech::Cache::DebugPrints()
 {
@@ -99,19 +93,16 @@ static int flushcount_all;
 #pragma bss_seg(push, ".bss$SC5")
 static int flushcount_uncached;
 #pragma bss_seg(pop)
-// R20 provisional name; native global 00992298 is initially zero.
+
 #pragma bss_seg(push, ".bss$SC6")
 int gSpeechCacheTraceUncached;
 #pragma bss_seg(pop)
 
-
-// PC 004BAA30 remains a single shared call from the cache eviction paths.
 __declspec(noinline) void Speech::SpeechSampleData::Destruct(SpeechSampleData* data)
 {
     data->~SpeechSampleData();
     gSpeechCache.Free(data);
 }
-
 
 Speech::SpeechSampleData* Speech::SpeechSampleData::Construct(SPCHType_SampleRequestData* data, unsigned int key, bool is_cached)
 {
@@ -121,13 +112,11 @@ Speech::SpeechSampleData* Speech::SpeechSampleData::Construct(SPCHType_SampleReq
     return new (memory) SpeechSampleData(data, is_cached);
 }
 
-
 Speech::Cache::Cache()
     : mSpeakers(0), mCache(0), mCacheSize(0), mInitialMemFree(0), mIndex(0)
 {
 
 }
-
 
 void Speech::Cache::Dump()
 {
@@ -138,7 +127,7 @@ void Speech::Cache::Dump()
         mCache = 0;
         mCacheSize = 0;
     }
-    unsigned int index = mIndex.GetNextValidIndex(0xffffffffu);
+    unsigned int index = mIndex.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
     while (mIndex.ValidIndex(index)) {
         SpeechSampleData::Destruct(mIndex.mTable[index].Get());
         index = mIndex.GetNextValidIndex(index);
@@ -151,48 +140,43 @@ void Speech::Cache::Dump()
     mSpeakers = 0;
 }
 
-
 Speech::Cache::~Cache()
 {
     Dump();
 }
 
-
 __declspec(noinline) void* Speech::Cache::Alloc(int size, unsigned int key )
 {
     if (size <= bLargestMalloc(SpeechMemoryPool))
     {
-        const int flags=0x1000 + (SpeechMemoryPool & 15);
+        const int flags=B_MEMORY_ALIGN_64 + (SpeechMemoryPool & 15);
         return bMalloc(size, flags);
     }
     if (SPEECH_CACHE_STATS) DebugPrintAllocations();
     return 0;
 }
 
-
-__declspec(noinline) void Speech::Cache::Free(void* memory)
+__declspec(noinline) void Speech::Cache::Free(void* mem)
 {
-    if (memory) bFree(memory);
+    if (mem) bFree(mem);
 }
-
 
 unsigned long long Speech::Cache::CreateKey(int bank, int offset)
 {
     unsigned long long x = static_cast<unsigned long long>(bank);
     unsigned long long y = static_cast<unsigned long long>(offset);
-    x = (x | (x << 16)) & 0x0000ffff0000ffffULL;
-    y = (y | (y << 16)) & 0x0000ffff0000ffffULL;
-    x = (x | (x << 8)) & 0x00ff00ff00ff00ffULL;
-    y = (y | (y << 8)) & 0x00ff00ff00ff00ffULL;
-    x = (x | (x << 4)) & 0x0f0f0f0f0f0f0f0fULL;
-    y = (y | (y << 4)) & 0x0f0f0f0f0f0f0f0fULL;
-    x = (x | (x << 2)) & 0x3333333333333333ULL;
-    y = (y | (y << 2)) & 0x3333333333333333ULL;
-    x = (x | (x << 1)) & 0x5555555555555555ULL;
-    y = (y | (y << 1)) & 0x5555555555555555ULL;
+    x = (x | (x << 16)) & INTERLEAVE_16_BIT_MASK;
+    y = (y | (y << 16)) & INTERLEAVE_16_BIT_MASK;
+    x = (x | (x << 8)) & INTERLEAVE_8_BIT_MASK;
+    y = (y | (y << 8)) & INTERLEAVE_8_BIT_MASK;
+    x = (x | (x << 4)) & INTERLEAVE_4_BIT_MASK;
+    y = (y | (y << 4)) & INTERLEAVE_4_BIT_MASK;
+    x = (x | (x << 2)) & INTERLEAVE_2_BIT_MASK;
+    y = (y | (y << 2)) & INTERLEAVE_2_BIT_MASK;
+    x = (x | (x << 1)) & INTERLEAVE_1_BIT_MASK;
+    y = (y | (y << 1)) & INTERLEAVE_1_BIT_MASK;
     return x | (y << 1);
 }
-
 
 bool Speech::Cache::IsCached(SPCHType_SampleRequestData* data, bool check_preparedness)
 {
@@ -201,7 +185,6 @@ bool Speech::Cache::IsCached(SPCHType_SampleRequestData* data, bool check_prepar
     if (!sample) return false;
     return check_preparedness ? sample->ready : true;
 }
-
 
 Speech::SpeechSampleData* Speech::Cache::GetSample(Module* module , SPCHType_SampleRequestData* data)
 {
@@ -214,7 +197,6 @@ Speech::SpeechSampleData* Speech::Cache::GetSample(Module* module , SPCHType_Sam
     }
     return sample;
 }
-
 
 Speech::SpeechSampleData* Speech::Cache::GetUncached(Module* module, SPCHType_SampleRequestData* data)
 {
@@ -233,7 +215,6 @@ Speech::SpeechSampleData* Speech::Cache::GetUncached(Module* module, SPCHType_Sa
     return sample;
 }
 
-
 void Speech::Cache::LoadedSampleDataCB(int parameter, int error_status )
 {
     SpeechLoadCBData* callback = reinterpret_cast<SpeechLoadCBData*>(static_cast<unsigned int>(parameter));
@@ -242,7 +223,6 @@ void Speech::Cache::LoadedSampleDataCB(int parameter, int error_status )
     callback->data->t_load = WorldTimer;
     delete callback;
 }
-
 
 Speech::SpeechSampleData* Speech::Cache::MakeSpaceFor(SPCHType_SampleRequestData* data, bool cached)
 {
@@ -268,13 +248,12 @@ Speech::SpeechSampleData* Speech::Cache::MakeSpaceFor(SPCHType_SampleRequestData
     return sample;
 }
 
-
 void Speech::Cache::TossSample(SpeechSampleData* data)
 {
     if (SPEECH_CACHE_STATS) {
         Attrib::Gen::speech event(Manager::GetHashIDMap().GetHash(data->eventID), 0, 0);
     }
-    unsigned int index = mIndex.GetNextValidIndex(0xffffffffu);
+    unsigned int index = mIndex.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
     while (mIndex.ValidIndex(index)) {
         SpeechSampleData* sample = mIndex.mTable[index].Get();
         if (sample == data && !sample->lock) {
@@ -289,11 +268,10 @@ void Speech::Cache::TossSample(SpeechSampleData* data)
     }
 }
 
-
 void Speech::Cache::FlushLRU()
 {
     bLargestMalloc(SpeechMemoryPool);
-    unsigned int index = mIndex.GetNextValidIndex(0xffffffffu);
+    unsigned int index = mIndex.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
     while (mIndex.ValidIndex(index)) {
         SpeechSampleData* sample = mIndex.mTable[index].Get();
         if (!sample->lock && sample->ready && sample->cached && sample->age < 2) {
@@ -306,11 +284,10 @@ void Speech::Cache::FlushLRU()
     ++flushcount_lru;
 }
 
-
 void Speech::Cache::FlushAllUnlocked()
 {
     bLargestMalloc(SpeechMemoryPool);
-    unsigned int index = mIndex.GetNextValidIndex(0xffffffffu);
+    unsigned int index = mIndex.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
     while (mIndex.ValidIndex(index)) {
         SpeechSampleData* sample = mIndex.mTable[index].Get();
         if (!sample->lock && sample->ready && sample->cached) {
@@ -323,17 +300,16 @@ void Speech::Cache::FlushAllUnlocked()
     ++flushcount_all;
 }
 
-
 void Speech::Cache::FlushInactiveSpeakers()
 {
     bLargestMalloc(SpeechMemoryPool);
-    unsigned int index = mIndex.GetNextValidIndex(0xffffffffu);
+    unsigned int index = mIndex.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
     while (mIndex.ValidIndex(index)) {
         SpeechSampleData* sample = mIndex.mTable[index].Get();
         if (!sample->lock && sample->ready && sample->cached) {
             bool inactive = true;
             for (VoiceIDs::iterator speaker=mSpeakers->begin(); speaker!=mSpeakers->end(); ++speaker) {
-                if (*speaker == sample->speakerID || sample->speakerID == 0xFFFF)
+                if (*speaker == sample->speakerID || sample->speakerID == SPEECH_RUNTIME_KEY_ANY_SPEAKER)
                     inactive = false;
             }
             if (inactive) {
@@ -347,18 +323,16 @@ void Speech::Cache::FlushInactiveSpeakers()
     ++flushcount_inactive_spkrs;
 }
 
-
 void Speech::Cache::DebugPrintAllocations()
 {
-    bMemoryPrintAllocations(SpeechMemoryPool, 0, 0x7FFFFFFF);
-    unsigned int index = mIndex.GetNextValidIndex(0xffffffffu);
+    bMemoryPrintAllocations(SpeechMemoryPool, 0, B_MEMORY_PRINT_LAST_ALLOCATION);
+    unsigned int index = mIndex.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
     while (mIndex.ValidIndex(index)) {
         SpeechSampleData* sample = mIndex.mTable[index].Get();
         Attrib::Gen::speech event(Manager::GetHashIDMap().GetHash(sample->eventID), 0, 0);
         index = mIndex.GetNextValidIndex(index);
     }
 }
-
 
 void* Speech::ScheduledSpeechEvent::operator new(std::size_t base_size , std::size_t extra )
 {
@@ -369,7 +343,6 @@ void* Speech::ScheduledSpeechEvent::operator new(std::size_t base_size , std::si
     }
     return gSpeechCache.GetEventPool()->Malloc(1, 0);
 }
-
 
 Speech::ScheduledSpeechEvent::~ScheduledSpeechEvent()
 {
@@ -389,10 +362,9 @@ Speech::ScheduledSpeechEvent::~ScheduledSpeechEvent()
     }
 }
 
-
 void Speech::Cache::FlushUncached()
 {
-    unsigned int index = mIndex.GetNextValidIndex(0xffffffffu);
+    unsigned int index = mIndex.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
     while (mIndex.ValidIndex(index)) {
         SpeechSampleData* sample = mIndex.mTable[index].Get();
         if (!sample->lock && sample->ready && !sample->cached) {
@@ -407,16 +379,14 @@ void Speech::Cache::FlushUncached()
     ++flushcount_uncached;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::Cache::NativeValidationHook()
 {
 
 }
 
-
 Speech::SpeechSampleData* Speech::Cache::LoadSample(Module* module, SPCHType_SampleRequestData* data)
 {
-    // Native signed integer -> x87 comparison against the exact float 16384.
+
     if (static_cast<float>(data->numBytes) > 16384.0f)
         return 0;
     SpeechSampleData* sample = MakeSpaceFor(data, true);
@@ -425,9 +395,7 @@ Speech::SpeechSampleData* Speech::Cache::LoadSample(Module* module, SPCHType_Sam
     const unsigned long long key = CreateKey(data->bankNum, data->sampleOffset);
     mIndex.Add(key, sample);
     sample->dataoffset = module->GetBankOffset(data->bankNum) + data->sampleOffset;
-    // The PC explicitly calls the global array allocator for these two pointers.
-    // Default placement construction adds no initialization or null branch.
-    static_assert(sizeof(SpeechLoadCBData) == 8, "Native callback contains two pointers");
+
     SpeechLoadCBData* callback = ::new (::operator new[](sizeof(SpeechLoadCBData))) SpeechLoadCBData;
     callback->data = sample;
     callback->object = module;
@@ -440,7 +408,6 @@ Speech::SpeechSampleData* Speech::Cache::LoadSample(Module* module, SPCHType_Sam
     return sample;
 }
 
-// PC 0070F500; complete allocation and fixed speech-index initialization.
 void Speech::Cache::Init(int memsize)
 {
     if (!IsSpeechEnabled || mCache) return;

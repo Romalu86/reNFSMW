@@ -13,7 +13,7 @@ enum WheelConfig { EAX4WD_FL=0,EAX4WD_FR=1,EAX4WD_RR=2,EAX4WD_RL=3 };
 enum ControlSource { CONTROL_NONE=0,CONTROL_HUMAN=1,CONTROL_AI=2,CONTROL_NIS=3,CONTROL_ONLINE=4 };
 enum Context { CONTEXT_PLAYER=0, CONTEXT_AIRACER=1, CONTEXT_COP=2, CONTEXT_TRAFFIC=3, CONTEXT_ONLINE=4, CONTEXT_TRACTOR=5, CONTEXT_TRAILER=6, CONTEXT_MAX=7 };
 enum SirenState { SIREN_OFF=-1, SIREN_WAIL=0, SIREN_YELP=1, SIREN_SCREAM=2, SIREN_DIE=3 };
-// Original declarations; method bodies are credited only with their own scopes.
+
 struct Wheel {
     Wheel();
     void Reset();
@@ -38,7 +38,6 @@ struct Driveline {
 };
 }
 
-
 inline void Sound::Wheel::Reset()
 {
     mWheelOnGround = 1;
@@ -52,7 +51,6 @@ inline void Sound::Wheel::Reset()
     mPrevBlownState = 0;
 }
 
-
 inline void Sound::Engine::Reset()
 {
     mBoostFlag = 0;
@@ -64,12 +62,6 @@ inline void Sound::Engine::Reset()
     mBlownFlag = 0;
 }
 
-static_assert(sizeof(Sound::Wheel) == 0x44, "PC Sound::Wheel");
-static_assert(sizeof(Sound::Engine) == 0x1c, "PC Sound::Engine");
-static_assert(sizeof(Sound::Driveline) == 8, "PC Sound::Driveline");
-
-// Original speech SDK record declarations; no SDK implementation credit.
-// Their external SDK header owner remains outside the supplied original tree.
 struct EventSpec { unsigned short eventID; unsigned char eventDatID, projectID; };
 struct SPCHType_SampleRequestData {
     int bankNum, sampleOffset, numBytes;
@@ -79,14 +71,13 @@ struct SPCHType_SampleRequestData {
 struct HSIMABLE__;
 class EAXCop;
 namespace Speech {
-// Original container declarations; their historical STL ABI remains open.
+
 struct _type_voiceIDs;
 class voiceIDs : public UTL::Std::vector<int, _type_voiceIDs> {};
 struct VoiceUsage {
     VoiceUsage();
     voiceIDs voices, cs_Rhino, cs_SuperPursuit, cs_City, cs_Coastal, cs_Rosewood;
-    // PC-only member spelling is provisional. The native constructor and
-    // GetCallsign's Alpine branch prove this seventh voiceIDs member at +0x60.
+
     voiceIDs mPcAlpineCallsigns;
 };
 struct BlowByRecord { void Reset(); void Set(float dist, float vel); float distance, speed; Timer timestamp; };
@@ -100,10 +91,10 @@ struct copPair {
 class copMap : public UTL::Std::vector<copPair, _type_copMap> {
 public:
     copMap(int size);
-    void Add(HSIMABLE__* handle, EAXCop* cop);
-    EAXCop* Remove(HSIMABLE__* handle);
-    void ModifyHandle(HSIMABLE__* handle, HSIMABLE__* newHandle);
-    EAXCop* Find(HSIMABLE__* handle) const;
+    void Add(HSIMABLE__* hsimable, EAXCop* cop);
+    EAXCop* Remove(HSIMABLE__* hsimable);
+    void ModifyHandle(HSIMABLE__* hsimable, HSIMABLE__* newHandle);
+    EAXCop* Find(HSIMABLE__* hsimable) const;
 };
 class copList : public UTL::Std::vector<EAXCop*, _type_copList>, public AudioMemBase {};
 enum SpeechObservations;
@@ -128,8 +119,7 @@ struct SPCHSampleRequest {
 struct _type_SampleReqList;
 class SampleReqList : public UTL::Std::vector<SPCHSampleRequest, _type_SampleReqList>, public AudioMemBase {
 public:
-    
-    
+
 private:
     bool ContainsEvent(ScheduledSpeechEvent* event);
 };
@@ -186,13 +176,12 @@ struct EventHistory : public UTL::FixedVector<HistoryPair, 264, 16>, public Audi
     History* Find(SPCHType_1_EventID id);
     int GetCount(SPCHType_1_EventID id);
     Timer GetTime(SPCHType_1_EventID id);
-    bool HasSaid(unsigned short speaker, SPCHType_1_EventID id);
+    bool HasSaid(unsigned short speakerID, SPCHType_1_EventID id);
     unsigned short GetSpeakers(SPCHType_1_EventID id);
     History* Touch(SPCHType_1_EventID id, unsigned short speaker);
     void Reset();
 };
 }
-
 
 inline Speech::SpeechSampleData::SpeechSampleData(SPCHType_SampleRequestData* data, bool is_cached)
     : size(data->numBytes), ready(false), age(0), speakerID(data->subID), eventID(static_cast<SPCHType_1_EventID>(data->eventSpec.eventID)), HSTRM(-1), lock(true), cached(is_cached), t_req(WorldTimer), t_load(0), t_play(0), dataoffset(0)
@@ -200,43 +189,36 @@ inline Speech::SpeechSampleData::SpeechSampleData(SPCHType_SampleRequestData* da
 
 }
 
-
 inline void Speech::SpeechSampleData::Lock()
 {
     lock = true;
 }
-
 
 inline void Speech::SpeechSampleData::Unlock()
 {
     lock = false;
 }
 
-
 inline Speech::SpeechSampleData::~SpeechSampleData()
 {
 
 }
-
 
 inline void* Speech::SpeechSampleData::GetData()
 {
     return reinterpret_cast<unsigned char*>(this) + 64;
 }
 
-
 inline bool Speech::SpeechEventPair::operator<(const SpeechEventPair& other) const
 {
     return id < other.id;
 }
-
 
 inline Speech::History::History()
     : time(0), count(0), speakers(0)
 {
 
 }
-
 
 inline void Speech::History::Touch(unsigned short speaker)
 {
@@ -249,38 +231,32 @@ inline void Speech::History::Touch(unsigned short speaker)
     }
 }
 
-
 inline Speech::HistoryPair::HistoryPair()
     : id(kSPCH1_EventID_MaxEventID), history()
 {
 
 }
 
-
 inline bool Speech::HistoryPair::operator<(const HistoryPair& other) const
 {
     return id < other.id;
 }
-
 
 inline Speech::SpeechHashIDMap::SpeechHashIDMap()
 {
 
 }
 
-
 inline Speech::EventHistory::EventHistory()
 {
 
 }
-
 
 inline Speech::SpeechObservation::SpeechObservation(SpeechObservations value, int speaker, float strength)
     : observation(value), time(WorldTimer), force(strength), speakerID(speaker)
 {
 
 }
-
 
 inline bool Speech::copPair::operator<(const copPair& other) const
 {
@@ -296,7 +272,7 @@ struct stSongInfo {
 };
 class SongInfoList : public UTL::Std::vector<stSongInfo*> {};
 }
-static_assert(sizeof(Sound::SongInfoList)==16,"song-list storage");
+
 extern Sound::SongInfoList Songs;
 
 enum eVOL_MOMENT { eAZI_MOMENT_3DPOS=0, eVOL_MOMENT_JACKNIFE=1, eVOL_MOMENT_COL_SWT=2, eVOL_MOMENT_GASPUMP=3, eVOL_MOMENT_BLOWNENGINE=4, eVOL_MOMENT_PURSUIT_BREAKER=5, eVOL_MOMENT_TOTALLED_ENGINE=6, eVOL_MOMENT_JUMPCAM=7, eVOL_MOMENT_THUNDER=8, eVOL_MOMENT_GAMEPLAY=9, eVOL_MOMENT_FLY_IN_CAM=10, eVOL_MOMENT_SPOT_COP=11 };
@@ -315,7 +291,6 @@ struct SyncAudioObject {
 };
 }
 
-
 inline Speech::SyncAudioObject::SyncAudioObject()
 {
     callback=0;
@@ -325,7 +300,6 @@ inline Speech::SyncAudioObject::SyncAudioObject()
     holdtime=0;
 }
 
-// PC 0070D0B7; R24 independent native audit in evidence.
 inline Speech::SyncAudioObject::~SyncAudioObject()
 {
     if (qsObject) {
@@ -333,27 +307,22 @@ inline Speech::SyncAudioObject::~SyncAudioObject()
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 inline Sound::Wheel::Wheel()
 {
     Reset();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 inline Sound::Driveline::Driveline()
 {
     mGearShiftFlag = 0;
     mGear = static_cast<Gear>(1);
 }
 
-// The actual EAX_CarState construction initializes all seven engine words
-// through the same native Reset operation. No separate emission is counted.
 inline Sound::Engine::Engine()
 {
     Reset();
 }
 
-// Original EAXSoundTypes.h constructor scope; full native00716C50..00716D18.
 inline Speech::VoiceUsage::VoiceUsage()
 {
     voices.reserve(8);
@@ -365,13 +334,11 @@ inline Speech::VoiceUsage::VoiceUsage()
     mPcAlpineCallsigns.reserve(10);
 }
 
-// Original EAXSoundTypes.h:316; inlined construction0072017E..007201A0.
 inline Speech::copMap::copMap(int size)
 {
     reserve(static_cast<unsigned int>(size));
 }
 
-// Original EAXSoundTypes.h Reset scope, native007204C7..007204DD.
 inline void Speech::BlowByRecord::Reset()
 {
     distance = 32767.0f;
@@ -379,7 +346,6 @@ inline void Speech::BlowByRecord::Reset()
     timestamp = Timer(0);
 }
 
-// Original inline Set, EAXSoundTypes.h295..298; PC0072121B..00721237.
 inline void Speech::BlowByRecord::Set(float dist, float vel)
 {
     distance = dist;

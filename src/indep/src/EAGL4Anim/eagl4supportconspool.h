@@ -11,10 +11,10 @@ class ConstructorPool {
 public:
     ConstructorPool() {}
     ~ConstructorPool();
-    void AddType(const char*,Constructor,Destructor);
-    void RemoveType(const char*);
-    Constructor FindConstructor(const char*);
-    Destructor FindDestructor(const char*);
+    void AddType(const char* type,Constructor c,Destructor d);
+    void RemoveType(const char* type);
+    Constructor FindConstructor(const char* type);
+    Destructor FindDestructor(const char* type);
     void Empty();
     void FreeMemory();
 private:
@@ -25,10 +25,10 @@ class RuntimeAllocConstructorPool {
 public:
     RuntimeAllocConstructorPool() {}
     ~RuntimeAllocConstructorPool();
-    void AddType(const char*,RuntimeAllocConstructor,RuntimeAllocDestructor);
-    void RemoveType(const char*);
-    RuntimeAllocConstructor FindConstructor(const char*);
-    RuntimeAllocDestructor FindDestructor(const char*);
+    void AddType(const char* type,RuntimeAllocConstructor c,RuntimeAllocDestructor d);
+    void RemoveType(const char* type);
+    RuntimeAllocConstructor FindConstructor(const char* type);
+    RuntimeAllocDestructor FindDestructor(const char* type);
     void Empty();
     void FreeMemory();
 private:

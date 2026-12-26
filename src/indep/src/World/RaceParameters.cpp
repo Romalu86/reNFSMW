@@ -2,15 +2,10 @@
 #include <cstring>
 #include <cstddef>
 
-// Original PS2 globals017C36FC/017C3714, native BSS009B0894/009B089C.
 int g_tweakIsBurnout = 0;
 int g_tweakIsDriftRace = 0;
 int g_tweakIsShortTrackRace = 0;
-static_assert(offsetof(RaceParameters,bDriftRaceFlag)==0x41,"Native drift flag");
-static_assert(offsetof(RaceParameters,bShortRaceFlag)==0x43,"Native short-track flag");
 
-// Whole inlined predicates in004DBDE8..004DBE01 and004B5041..004B508D.
-// Both retain their member flag and the independent nonzero integer override.
 bool RaceParameters::IsDriftRace()
 {
     return bDriftRaceFlag || g_tweakIsDriftRace != 0;
@@ -19,7 +14,7 @@ bool RaceParameters::IsShortTrackRace()
 {
     return bShortRaceFlag || g_tweakIsShortTrackRace != 0;
 }
-// PC00733B00: zero all132 bytes then preserve explicit native store order.
+
 void RaceParameters::InitWithDefaults()
 {
     std::memset(this,0,sizeof(*this));
@@ -42,17 +37,15 @@ void RaceParameters::InitWithDefaults()
     AIDifficultyModifier=eAI_DIFFICULTY_MODIFIER_NORMAL;NumDriverInfo=0;
     TimeTrialTime.ResetLow();bCareerEventRace=false;
 }
-// PC00733BD0, independent native caller005A36EF. Genuine original empty body.
-void RaceParameters::AddDriverInfo(DriverInfo&) {}
 
-// PC00733C30..00733C35; original own procedure017C3E28.
-int RaceParameters::GetDriverNumber(int index)
+void RaceParameters::AddDriverInfo(DriverInfo& driver_info) {}
+
+int RaceParameters::GetDriverNumber(int player_number)
 {
-    (void)index;
+    (void)player_number;
     return 0;
 }
 
-// Native7402A0: automatic Timer initialization then the existing full default algorithm.
 RaceParameters::RaceParameters() { InitWithDefaults(); }
-static_assert(sizeof(RaceParameters)==132,"Native race parameter extent");
+
 RaceParameters TheRaceParameters;

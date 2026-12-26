@@ -1,3 +1,6 @@
+#include "../Identifiers/GameplayFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Graphics.hpp"
 #include "GIcon.h"
 #include "../World/common/WGrid.h"
 #include "../world/WCollisionMgr.h"
@@ -11,30 +14,30 @@ static int sNumSpawned;
 
 const GIcon::EffectInfo GIcon::kEffectInfo[] =
 {
-    {0, 0x00000000u, 0x00000000u},
-    {1, 0x9E535570u, 0xE1EB3B0Fu},
-    {2, 0x3A583CA3u, 0x3CCB52C5u},
-    {3, 0xC8E0972Eu, 0xC0087531u},
-    {4, 0x734A6A5Eu, 0xB8E326BFu},
-    {5, 0xCA67B527u, 0x5A4699BFu},
-    {6, 0x3232E2F8u, 0x60BB33ECu},
-    {7, 0x4C471D8Eu, 0x8A2709BEu},
-    {8, 0x9E3223D3u, 0x6D018122u},
-    {9, 0x85C25E95u, 0xBE1EF064u},
-    {10, 0x868C2E14u, 0x6699D23Du},
-    {11, 0xD2592F60u, 0xF9F71422u},
-    {12, 0x00000000u, 0x7546C031u},
-    {13, 0xC1FD605Bu, 0x60BB33ECu},
-    {14, 0xC1FD605Bu, 0x60BB33ECu},
-    {15, 0x00000000u, 0x00000000u}
+    {0, GAMEPLAY_SYMBOL_NO_ICON_RESOURCE, GAMEPLAY_SYMBOL_NO_ICON_RESOURCE},
+    {1, GAMEPLAY_ICON_KEY_GEOMETRY_SPRINT, GAMEPLAY_ICON_KEY_PARTICLE_SPRINT},
+    {2, GAMEPLAY_ICON_KEY_GEOMETRY_CIRCUIT, GAMEPLAY_ICON_KEY_PARTICLE_CIRCUIT},
+    {3, GAMEPLAY_ICON_KEY_GEOMETRY_DRAG, GAMEPLAY_ICON_KEY_PARTICLE_DRAG},
+    {4, GAMEPLAY_ICON_KEY_GEOMETRY_KNOCKOUT, GAMEPLAY_ICON_KEY_PARTICLE_LAP_KNOCKOUT},
+    {5, GAMEPLAY_ICON_KEY_GEOMETRY_TOLLBOOTH, GAMEPLAY_ICON_KEY_PARTICLE_TOLLBOOTH},
+    {6, GAMEPLAY_ICON_KEY_GEOMETRY_SPEED_TRAP, GAMEPLAY_ICON_KEY_PARTICLE_SPEED_TRAP},
+    {7, GAMEPLAY_ICON_KEY_GEOMETRY_RIVAL, GAMEPLAY_ICON_KEY_PARTICLE_RIVAL},
+    {8, GAMEPLAY_ICON_KEY_GEOMETRY_SAFEHOUSE, GAMEPLAY_ICON_KEY_PARTICLE_SAFEHOUSE},
+    {9, GAMEPLAY_ICON_KEY_GEOMETRY_CAR_LOT, GAMEPLAY_ICON_KEY_PARTICLE_CAR_LOT},
+    {10, GAMEPLAY_ICON_KEY_GEOMETRY_CHOP_SHOP, GAMEPLAY_ICON_KEY_PARTICLE_CHOP_SHOP},
+    {11, GAMEPLAY_ICON_KEY_GEOMETRY_HIDING_SPOT, GAMEPLAY_ICON_KEY_PARTICLE_HIDING_SPOT},
+    {12, GAMEPLAY_SYMBOL_NO_ICON_RESOURCE, GAMEPLAY_ICON_KEY_PARTICLE_PURSUIT_BREAKER},
+    {13, GAMEPLAY_SYMBOL_CHECKPOINT_MODEL, GAMEPLAY_ICON_KEY_PARTICLE_SPEED_TRAP},
+    {14, GAMEPLAY_SYMBOL_CHECKPOINT_MODEL, GAMEPLAY_ICON_KEY_PARTICLE_SPEED_TRAP},
+    {15, GAMEPLAY_SYMBOL_NO_ICON_RESOURCE, GAMEPLAY_SYMBOL_NO_ICON_RESOURCE}
 };
 
 #pragma optimize("y", off)
-GIcon::GIcon(Type type, const UMath::Vector3& position, float rotation)
+GIcon::GIcon(Type type, const UMath::Vector3& position, float rotDeg)
     : mType(static_cast<unsigned short>(type)), mFlags(0), mSectionID(-1),
       mCombSectionID(-1), mModel(0), mEmitter(0), mPosition(position)
 {
-    mRotation = static_cast<unsigned short>(static_cast<int>(rotation * 65536.0f) / 360);
+    mRotation = static_cast<unsigned short>(static_cast<int>(rotDeg * 65536.0f) / 360);
     FindSection();
 }
 #pragma optimize("", on)
@@ -64,9 +67,9 @@ void GIcon::Spawn()
     if (IsFlagClear(4))
         ++sNumSpawned;
     SetFlag(4);
-    if (IsFlagSet(0x40))
+    if (IsFlagSet(GAME_ICON_SHOW_ON_SPAWN))
     {
-        ClearFlag(0x40);
+        ClearFlag(GAME_ICON_SHOW_ON_SPAWN);
         Show();
     }
 }
@@ -81,16 +84,16 @@ void GIcon::Unspawn()
     ClearFlag(4);
 }
 
-void GIcon::NotifyEmitterGroupDelete(void* subscriber, EmitterGroup* emitter)
+void GIcon::NotifyEmitterGroupDelete(void* subscriber, EmitterGroup* group)
 {
     GIcon* icon = static_cast<GIcon*>(subscriber);
-    if (icon->mEmitter == emitter)
+    if (icon->mEmitter == group)
         icon->mEmitter = 0;
 }
 
-EmitterGroup* GIcon::CreateParticleEffect(unsigned int key)
+EmitterGroup* GIcon::CreateParticleEffect(unsigned int particleHash)
 {
-    EmitterGroup* emitter = gEmitterSystem.CreateEmitterGroup(key, 0x08040000u);
+    EmitterGroup* emitter = gEmitterSystem.CreateEmitterGroup(particleHash, EMITTER_FLAGS_GAMEPLAY_ICON);
     if (emitter)
     {
         emitter->SetAutoUpdate(true);
@@ -190,10 +193,9 @@ void GIcon::RefreshEffects()
         Enable();
 }
 
-// PC 005EA0F0; R24 independent native audit in evidence.
 void GIcon::SnapToGround()
 {
-    if (!WGrid::Initialized() || IsFlagSet(0x20u) || mPosition.z != 0.0f) return;
+    if (!WGrid::Initialized() || IsFlagSet(GAME_ICON_GROUND_HEIGHT_CHECKED) || mPosition.z != 0.0f) return;
     UMath::Vector3 posSwiz;
     posSwiz.x = -mPosition.y;
     posSwiz.y = mPosition.z;
@@ -201,13 +203,12 @@ void GIcon::SnapToGround()
     float worldHeight = 0.0f;
     const bool heightValid = WCollisionMgr(0u, 3u).GetWorldHeightAtPointRigorous(posSwiz, worldHeight, 0);
     if (heightValid) {
-        SetFlag(0x20u);
+        SetFlag(GAME_ICON_GROUND_HEIGHT_CHECKED);
         mPosition.z = worldHeight;
         SetPosition();
     }
 }
 
-// PC005DE690..005DE703; named caller/constructor chain.
 WorldModel* GIcon::CreateGeometry(unsigned int modelHash)
 {
     WorldModel* model = new WorldModel(modelHash, 0, false);

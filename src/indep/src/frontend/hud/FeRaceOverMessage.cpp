@@ -1,20 +1,21 @@
+#include "../../Identifiers/MenuFlags.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
+#include "../../Identifiers/MenuText.hpp"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeRaceOverMessage.hpp"
 
-// PC 0059E0F0 | PS2 __15RaceOverMessagePQ33UTL3COM6ObjectPCci
-RaceOverMessage::RaceOverMessage(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,4ULL), IRaceOverMessage(owner), bShowMessage(false), bShowTotalledMessage(false) {}
+RaceOverMessage::RaceOverMessage(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+: HudElement(pkg_name,4ULL), IRaceOverMessage(owner), bShowMessage(false), bShowTotalledMessage(false) {}
 
-// PC 00568320 | PS2 DismissRaceOverMessage__15RaceOverMessage
 void RaceOverMessage::DismissRaceOverMessage()
 { bShowMessage=false; bShowTotalledMessage=false; }
 
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../camera/CameraMover.hpp"
 #include "../../ecstasy/Ecstasy.hpp"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 void RaceOverMessage::Update(IPlayer* player)
 {
     if (!bShowTotalledMessage) return;
@@ -25,19 +26,19 @@ void RaceOverMessage::Update(IPlayer* player)
     bShowTotalledMessage = false;
     IGenericMessage* message;
     player->GetHud()->PcQueryInterface(&message);
-    if (message) message->RequestGenericMessage(GetTranslatedString(0x4BA0D22F), false,
-        0x8AB83EDBu, 0, 0, GenericMessage_Priority_1);
+    if (message) message->RequestGenericMessage(GetTranslatedString(FE_TEXT_TOTALED), false,
+        FE_KEY_ZOOM_IN, 0, 0, GenericMessage_Priority_1);
 }
 
 #include "../../Gameplay/GRaceStatus.h"
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../Misc/Timer.hpp"
 #include "../../../bware/inc/bware.hpp"
-void EUnPause_MakeEvent_Callback(const void*);
+void EUnPause_MakeEvent_Callback(const void* staticData);
 
 static const unsigned int RaceOverFinishStrings[] = {
-    0x00000000u, 0xE815BC6Du, 0xC9A64EFBu, 0x443FAB5Au, 0xAC122037u,
-    0x4342D430u, 0x442E5F4Fu, 0xFFC2867Cu, 0xEAC720D3u
+    FE_NO_FINISH_STRING, FE_TEXT_WINNER, FE_TEXT_FINISHED_SECOND, FE_TEXT_FINISHED_THIRD, FE_TEXT_FINISHED_FOURTH,
+    FE_TEXT_FINISHED_FIFTH, FE_TEXT_FINISHED_SIXTH, FE_TEXT_FINISHED_SEVENTH, FE_TEXT_WERE_LAST
 };
 
 void RaceOverMessage::RequestRaceOverMessage(IPlayer* player)
@@ -60,32 +61,32 @@ void RaceOverMessage::RequestRaceOverMessage(IPlayer* player)
     else if (racer->GetIsEngineBlown())
     {
         IGenericMessage* message = player->GetHud()->PcQueryInterface<IGenericMessage>();
-        if (message) message->RequestGenericMessage(GetTranslatedString(0x7449D26D), false,
-            0x8AB83EDBu, 0, 0, GenericMessage_Priority_1);
+        if (message) message->RequestGenericMessage(GetTranslatedString(FE_TEXT_BLOWN_ENGINE), false,
+            FE_KEY_ZOOM_IN, 0, 0, GenericMessage_Priority_1);
     }
     else if (racer->GetIsTotalled())
     {
         IGenericMessage* message = player->GetHud()->PcQueryInterface<IGenericMessage>();
-        if (message) message->RequestGenericMessage(GetTranslatedString(0x4BA0D22F), false,
-            0x8AB83EDBu, 0, 0, GenericMessage_Priority_1);
+        if (message) message->RequestGenericMessage(GetTranslatedString(FE_TEXT_TOTALED), false,
+            FE_KEY_ZOOM_IN, 0, 0, GenericMessage_Priority_1);
     }
     else if (racer->GetIsKnockedOut())
     {
-        const char* result = GetTranslatedString(0x1B59940C);
-        const char* title = GetTranslatedString(0x82E4DAFD);
+        const char* result = GetTranslatedString(FE_TEXT_WERE_KNOCKED_OUT);
+        const char* title = GetTranslatedString(FE_TEXT_LOST);
         char text[64];
         bSNPrintf(text, 64, "%s\n%s", title, result);
-        ShowMessage::Apply(player, text, 0x8AB83EDBu);
+        ShowMessage::Apply(player, text, FE_KEY_ZOOM_IN);
     }
     else if (timeLimit > 0.0f && raceTime > timeLimit && !pointsRace && !challengeComplete)
-        ShowMessage::Apply(player, GetTranslatedString(0x556ED1B2), 0x9D73BC15u);
+        ShowMessage::Apply(player, GetTranslatedString(FE_TEXT_TIME_UP), FE_KEY_PURSUIT_SUMMARY_MESSAGE);
     else if (GRaceStatus::IsChallengeRace() && !racer->GetChallengeComplete())
     {
-        const char* result = GetTranslatedString(0xF8ED7926);
-        const char* title = GetTranslatedString(0x82E4DAFD);
+        const char* result = GetTranslatedString(FE_TEXT_CHALLENGE_INCOMPLETE);
+        const char* title = GetTranslatedString(FE_TEXT_LOST);
         char text[64];
         bSNPrintf(text, 64, "%s\n%s", title, result);
-        ShowMessage::Apply(player, text, 0x8AB83EDBu);
+        ShowMessage::Apply(player, text, FE_KEY_ZOOM_IN);
     }
     else
     {
@@ -93,10 +94,10 @@ void RaceOverMessage::RequestRaceOverMessage(IPlayer* player)
         Timer(raceTime).PrintToString(time, 4);
         int racerCount = GRaceStatus::Get().GetRacerCount();
         int rank = racer->GetRanking();
-        unsigned int resultHash = rank > 1 && rank == racerCount ? 0xEAC720D3u : RaceOverFinishStrings[rank];
-        bSNPrintf(timeDescription, 32, GetTranslatedString(0xC2878EBC), time);
+        unsigned int resultHash = rank > 1 && rank == racerCount ? FE_TEXT_WERE_LAST : RaceOverFinishStrings[rank];
+        bSNPrintf(timeDescription, 32, GetTranslatedString(FE_TEXT_YOUR_TIME), time);
         bSNPrintf(text, 64, "%s\n%s", GetTranslatedString(resultHash), timeDescription);
-        ShowMessage::Apply(player, text, 0x8AB83EDBu);
+        ShowMessage::Apply(player, text, FE_KEY_ZOOM_IN);
     }
     if (cFEng::Get()->IsPackagePushed("Pause_Main.fng")) EUnPause_MakeEvent_Callback(0);
 }

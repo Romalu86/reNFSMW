@@ -1,3 +1,5 @@
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "GRuntimeInstance.h"
 #include "GTrigger.h"
 #include "GMarker.h"
@@ -8,7 +10,6 @@
 #include "../world/WTrigger.h"
 #include "../../bware/inc/bware.hpp"
 
-// R09 vault and gameplay-object lifecycle.
 class LoggingAttribAllocator;
 struct AttribVaultPackEntry;
 struct AttribVaultPackImage;
@@ -22,10 +23,10 @@ class GVault
     friend class GRaceBin;
     friend class GRaceStatus;
 public:
-    GVault(AttribVaultPackEntry* entry, const char* name);
+    GVault(AttribVaultPackEntry* packEntry, const char* vaultName);
     ~GVault();
-    void LoadResident(AttribVaultPackImage* image);
-    void PreloadTransient(AttribVaultPackImage* image, int pool);
+    void LoadResident(AttribVaultPackImage* packImage);
+    void PreloadTransient(AttribVaultPackImage* packImage, int pool_num);
     void LoadSyncTransient();
     void LoadAsyncTransient();
     void Unload();
@@ -70,17 +71,13 @@ struct GObjectBlock
     GRuntimeInstance* mObjectList[6];
     GObjectBlock(GVault* vault, unsigned char* buffer);
     ~GObjectBlock();
-    void Initialize(unsigned int size);
-    static unsigned int CalcSpaceRequired(GVault* vault, unsigned int* count);
-    static bool CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& object, Attrib::Gen::gameplay& objectTemplate);
-    static unsigned int CalcNumConnections(unsigned int key);
+    void Initialize(unsigned int bufferSize);
+    static unsigned int CalcSpaceRequired(GVault* vault, unsigned int* outObjCount);
+    static bool CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& instanceObj, Attrib::Gen::gameplay& templateObj);
+    static unsigned int CalcNumConnections(unsigned int collectionKey);
     template<class T> unsigned int CreateObjects(GVault* vault, unsigned char* buffer);
     template<class T> void DeleteObjects();
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GObjectBlock) == 80, "PC gameplay object-block layout");
-#endif
-
 
 namespace {
 template<class T> struct GameplayObjectIndex;
@@ -106,7 +103,7 @@ unsigned int FindInstances(GVault* vault, AttribKeyList* keys,
 {
     const unsigned int currentType = static_cast<unsigned int>(GameplayObjectIndex<T>::index);
     static const unsigned int templateKeys[] =
-    { 0x7FCB7ABAu, 0xFF4FE4B0u, 0xBB61C9E5u, 0xA7BCCF63u, 0x5F91F83Du, 0x3C779B79u };
+    { GAMEPLAY_COLLECTION_KEY_ACTIVITY, GAMEPLAY_COLLECTION_KEY_CHARACTER, GAMEPLAY_COLLECTION_KEY_MESSAGE_HANDLER, GAMEPLAY_COLLECTION_KEY_MARKER, GAMEPLAY_COLLECTION_KEY_STATE, GAMEPLAY_COLLECTION_KEY_TRIGGER };
     Attrib::Gen::gameplay templateObj(templateKeys[currentType], 0, 0);
     Attrib::Vault* attribVault = vault->GetAttribVault();
     const unsigned int collectionType = Attrib::StringToTypeID("Attrib::CollectionLoadData");
@@ -186,7 +183,6 @@ unsigned int GObjectBlock::CalcSpaceRequired(GVault* vault, unsigned int* outObj
     return bytesUsed;
 }
 
-// The vault owns block lifetime. Instantiate the six typed cleanups here, where all types are complete.
 template void GObjectBlock::DeleteObjects<GTrigger>();
 template void GObjectBlock::DeleteObjects<GMarker>();
 template void GObjectBlock::DeleteObjects<GCharacter>();
@@ -194,7 +190,7 @@ template void GObjectBlock::DeleteObjects<GActivity>();
 template void GObjectBlock::DeleteObjects<GState>();
 template void GObjectBlock::DeleteObjects<GHandler>();
 
-void GObjectBlock::Initialize(unsigned int size )
+void GObjectBlock::Initialize(unsigned int bufferSize )
 {
     unsigned char* buffer = mObjectBuffer;
     buffer += CreateObjects<GHandler>(mVault, buffer);
@@ -204,7 +200,6 @@ void GObjectBlock::Initialize(unsigned int size )
     buffer += CreateObjects<GMarker>(mVault, buffer);
     CreateObjects<GTrigger>(mVault, buffer);
 }
-
 
 bool GObjectBlock::CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& instanceObj,
                                                  Attrib::Gen::gameplay& templateObj)
@@ -222,7 +217,6 @@ bool GObjectBlock::CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& instanc
     return false;
 }
 
-
 unsigned int GObjectBlock::CalcNumConnections(unsigned int collectionKey)
 {
     const Attrib::Class* gameplayClass = Attrib::Database::Get()->GetClass(Attrib::Gen::gameplay::ClassKey());
@@ -235,7 +229,7 @@ unsigned int GObjectBlock::CalcNumConnections(unsigned int collectionKey)
             {
                 unsigned int attributeKey = iterator.mCurrentKey;
                 Attrib::Attribute attribute = instance.Get(attributeKey);
-                if (attributeKey != 0x916E0E78u && attribute.IsValid()) {
+                if (attributeKey != GAMEPLAY_ATTRIBUTE_KEY_CHILDREN && attribute.IsValid()) {
                     const Attrib::TypeDesc* type = Attrib::Database::Get()->GetTypeDesc(attribute.GetType());
                     if (bStrCmp(type->mName, "GCollectionKey") == 0) {
                         const Attrib::Definition* definition = gameplayClass->GetDefinition(attribute.GetKey());

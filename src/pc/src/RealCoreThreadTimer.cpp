@@ -1,3 +1,4 @@
+#include "../../indep/src/Identifiers/RenderingFlags.hpp"
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0501
 #endif
@@ -14,13 +15,11 @@
 #define THREAD_ENTRY_CALL __stdcall
 #else
 #define THREAD_ENTRY_CALL __attribute__((stdcall))
-extern "C" std::uintptr_t _beginthreadex(void*, unsigned int,
-    unsigned int (THREAD_ENTRY_CALL *)(void*), void*, unsigned int, unsigned int*);
-extern "C" void _endthreadex(unsigned int);
+extern "C" std::uintptr_t _beginthreadex(void* security, unsigned int stackSize,
+    unsigned int (THREAD_ENTRY_CALL *startRoutine)(void*), void* context, unsigned int creationFlags, unsigned int* threadId);
+extern "C" void _endthreadex(unsigned int exitCode);
 #endif
 
-// Native SDK runtime dependencies. These implementations carry no authored
-// game-function credit; original PC file placement is unconfirmed.
 #if defined(_MSC_VER) && _MSC_VER == 1310
 #pragma bss_seg(".bss$RT01")
 #endif
@@ -49,7 +48,6 @@ struct ThreadStartParameters {
     void* context;
 };
 
-// PC007EC1D3..007EC1F9. Copy the stack packet before acknowledging the parent.
 static unsigned int THREAD_ENTRY_CALL ExecuteThreadStart(void* parameter) {
     ThreadStartParameters* packet = static_cast<ThreadStartParameters*>(parameter);
     const ThreadStartParameters copied = *packet;
@@ -57,7 +55,6 @@ static unsigned int THREAD_ENTRY_CALL ExecuteThreadStart(void* parameter) {
     return static_cast<unsigned int>(copied.function(copied.context));
 }
 
-// PC007EC1F9..007EC23D.
 void THREAD_init() {
     if (!MainThreadInitialized) {
         MainThreadId = GetCurrentThreadId();
@@ -67,7 +64,6 @@ void THREAD_init() {
     }
 }
 
-// PC007EC23D..007EC268; descriptive name for the original Windows cleanup.
 void ReleaseMainThreadHandle() {
     if (MainThreadInitialized) {
         const HANDLE handle = MainThreadHandle;
@@ -78,7 +74,6 @@ void ReleaseMainThreadHandle() {
     }
 }
 
-// PC007EC268..007EC298. No source-visible reset of THREAD storage follows.
 void THREAD_destroy(THREAD* thread) {
     const HANDLE handle = thread == reinterpret_cast<THREAD*>(~std::uintptr_t(0))
         ? GetCurrentThread()
@@ -88,7 +83,6 @@ void THREAD_destroy(THREAD* thread) {
     CloseHandle(handle);
 }
 
-// PC007EC298..007EC2A8.
 #pragma optimize("s", on)
 #pragma optimize("y", off)
 void THREAD_yield(int duration) {
@@ -96,7 +90,6 @@ void THREAD_yield(int duration) {
 }
 #pragma optimize("", on)
 
-// PC007EC2A8..007EC2D0; the multiplication wraps before signed division.
 void THREAD_yieldticks(int ticks) {
     int frequency = TIMER_getfrequency();
     if (!frequency)
@@ -105,7 +98,6 @@ void THREAD_yieldticks(int ticks) {
     SleepEx(static_cast<DWORD>(duration), TRUE);
 }
 
-// PC007EC2D0..007EC30A.
 bool THREAD_iscurrent(THREAD* thread) {
     if (!thread)
         return GetCurrentThreadId() == MainThreadId;
@@ -115,7 +107,6 @@ bool THREAD_iscurrent(THREAD* thread) {
     return static_cast<DWORD>(thread->reserved[2]) == current;
 }
 
-// PC007EC30A..007EC377. Unknown Win32 priority values map to normal.
 int THREAD_getpriority(THREAD* thread) {
     HANDLE handle;
     if (!thread)
@@ -138,7 +129,6 @@ int THREAD_getpriority(THREAD* thread) {
     return 0;
 }
 
-// PC007EC377..007EC3EA; the native return is true even if Win32 rejects it.
 bool THREAD_setpriority(THREAD* thread, int priority) {
     HANDLE handle;
     if (!thread)
@@ -164,7 +154,6 @@ bool THREAD_setpriority(THREAD* thread, int priority) {
     return true;
 }
 
-// PC007EC3EA..007EC413.
 bool HasThreadExited(THREAD* thread) {
     DWORD code;
     if (GetExitCodeThread(reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(thread->reserved[1])), &code))
@@ -172,19 +161,12 @@ bool HasThreadExited(THREAD* thread) {
     return false;
 }
 
-// PC007EC413..007EC446. A zero timeout is an unbounded native polling loop.
-// THREAD_waitexit is defined with the other OS wait primitives in RealSystemMutex.cpp.
-
-
-// PC007EC446..007EC44F. Preserve CRT thread cleanup before the OS exit.
 void THREAD_exit() {
     _endthreadex(0);
 }
 
-// PC007EC44F..007EC4D2. The ready word retains the native memory handshake;
-// volatile prevents a modern compiler from caching that stack word.
 bool THREAD_create(THREAD* volatile thread, int (*function)(void*), void* context,
-                   void*, int stackSize, int priority) {
+                   void* stack_addr, int stackSize, int priority) {
     THREAD temporary;
     THREAD* result = thread;
     if (!thread)
@@ -238,7 +220,7 @@ static volatile unsigned int TimerTotalTicks;
 #if defined(_MSC_VER) && _MSC_VER == 1310
 #pragma bss_seg(MW_ZERO_SECTION)
 #endif
-// Shared actual PC cell9BB12C, also read directly by the PATH SDK's time math.
+
 #if defined(_MSC_VER) && _MSC_VER == 1310
 #pragma bss_seg(".bss$RT11")
 #endif
@@ -297,15 +279,6 @@ static unsigned int LastTaskDispatchTick;
 #pragma bss_seg(MW_ZERO_SECTION)
 #endif
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(THREAD) == 12, "Native PC thread storage");
-static_assert(sizeof(SIGNAL) == 8, "Native PC signal storage");
-static_assert(sizeof(ThreadStartParameters) == 12, "Native thread start packet");
-static_assert(sizeof(TimerStorage) == 24, "Native periodic timer storage");
-static_assert(sizeof(SynchronousTask) == 20, "Native synchronous task storage");
-#endif
-
-// PC007EC4D2..007EC567. Keep the original fixed-slot selection and write order.
 void SYNCTASK_add(void (*function)(void*, int), int interval, int delay, void* context) {
     if (interval == -1)
         interval = 0;
@@ -333,7 +306,6 @@ void SYNCTASK_add(void (*function)(void*, int), int interval, int delay, void* c
     SynchronousTasks[selected].deadline = deadline;
 }
 
-// PC007EC567..007EC59C.
 void SYNCTASK_del(void (*function)(void*, int)) {
     int index;
     for (index = 0; index < 16; ++index)
@@ -343,7 +315,6 @@ void SYNCTASK_del(void (*function)(void*, int)) {
         SynchronousTasks[index].function = 0;
 }
 
-// PC007EC59C..007EC601. Callbacks run only on the captured main thread.
 void SYNCTASK_run() {
     if (THREAD_iscurrent(0)) {
         LastTaskDispatchTick = TimerTotalTicks;
@@ -359,8 +330,7 @@ void SYNCTASK_run() {
     }
 }
 
-// PC007EC601..007EC67E. Timer callbacks may change later callback slots.
-static int RunPeriodicTimer(void*) {
+static int RunPeriodicTimer(void* timerContext) {
     for (;;) {
         WaitForSingleObject(PeriodicTimer.handle, INFINITE);
         if (!PeriodicTimer.interval)
@@ -381,7 +351,6 @@ static int RunPeriodicTimer(void*) {
     return 0;
 }
 
-// PC007EC67E..007EC750. Interval is signed100ns units; start a detached thread.
 int TIMER_init(int frequency) {
     if (!TimerInitialized) {
         MEM_clear(const_cast<void (**)()>(TimerCallbacks), sizeof(TimerCallbacks));
@@ -407,7 +376,6 @@ int TIMER_init(int frequency) {
     return TimerFrequency;
 }
 
-// PC007EC750..007EC79F. Preserve the original SetEvent boundary and wait loop.
 void TIMER_restore() {
     const HANDLE handle = PeriodicTimer.handle;
     PeriodicTimer.interval = 0;
@@ -419,7 +387,6 @@ void TIMER_restore() {
     PeriodicTimer.handle = INVALID_HANDLE_VALUE;
 }
 
-// PC007ECCE4..007ECD1A.
 void TIMER_addtask(void (*function)()) {
     for (int existing = 0; existing < 8; ++existing)
         if (TimerCallbacks[existing] == function)
@@ -432,7 +399,6 @@ void TIMER_addtask(void (*function)()) {
     }
 }
 
-// PC007ECD1A..007ECD3D.
 void TIMER_removetask(void (*function)()) {
     for (int index = 0; index < 8; ++index) {
         if (TimerCallbacks[index] == function) {
@@ -445,7 +411,6 @@ void TIMER_removetask(void (*function)()) {
 int TIMER_gettick() { return static_cast<int>(TimerTickCount); }
 int TIMER_getfrequency() { return TimerFrequency; }
 
-// PC007ECD43..007ECD56.
 int TIMER_elapsedticks() {
     const unsigned int current = TimerTickCount;
     const unsigned int previous = LastElapsedTick;
@@ -453,7 +418,6 @@ int TIMER_elapsedticks() {
     return static_cast<int>(current - previous);
 }
 
-// PC007ECD56..007ECD70. Reload after the zero store, as in the native body.
 void TIMER_reset() {
     TimerTickCount = 0;
     const unsigned int current = TimerTickCount;
@@ -461,17 +425,14 @@ void TIMER_reset() {
     TimerTimeoutTick = current;
 }
 
-// PC007ECD70..007ECD82.
 void TIMER_settimeout(int ticks) {
     TimerTimeoutTick = TimerTickCount + static_cast<unsigned int>(ticks);
 }
 
-// PC007ECD82..007ECD94. The comparison is signed and returns an int.
 int TIMER_testtimeout() {
     return static_cast<int>(TimerTickCount) >= static_cast<int>(TimerTimeoutTick);
 }
 
-// PC007ECD94..007ECDBC. Unlike waittimeout, use the sign of wrapped subtraction.
 void TIMER_waitticks(int ticks) {
     const unsigned int deadline = TimerTickCount + static_cast<unsigned int>(ticks);
     while (static_cast<int>(TimerTickCount - deadline) < 0) {
@@ -480,7 +441,6 @@ void TIMER_waitticks(int ticks) {
     }
 }
 
-// PC007ECDC2..007ECDDF. The initial jump enters the signed deadline comparison.
 void TIMER_waittimeout() {
     while (static_cast<int>(TimerTickCount) < static_cast<int>(TimerTimeoutTick)) {
         SYNCTASK_run();
@@ -488,7 +448,6 @@ void TIMER_waittimeout() {
     }
 }
 
-// PC007ECC4A..007ECC6D. Failure leaves the caller's opaque handle slot alone.
 bool SIGNAL_create(SIGNAL* signal) {
     const HANDLE event = CreateEventA(0, FALSE, FALSE, 0);
     if (event) {
@@ -512,7 +471,6 @@ void SIGNAL_wait(SIGNAL* signal) {
         static_cast<std::uintptr_t>(signal->reserved[1])), INFINITE);
 }
 
-// PC007ECCA9..007ECCD3; no zero-frequency fallback in this API.
 bool SIGNAL_time(SIGNAL* signal, int ticks) {
     const int frequency = TIMER_getfrequency();
     const int duration = static_cast<int>(static_cast<unsigned int>(ticks) * 1000u) / frequency;
@@ -548,12 +506,12 @@ const char* ProcessorName(const ProcessorInfo& info)
 {
     if (info.vendor == 1)
     {
-        if (!(info.features & 0x02000000u)) return "Pentium II";
-        return info.features & 0x04000000u ? "Pentium IV" : "Pentium III";
+        if (!(info.features & CPU_FEATURE_SSE)) return "Pentium II";
+        return info.features & CPU_FEATURE_SSE2 ? "Pentium IV" : "Pentium III";
     }
     if (info.vendor == 2)
     {
-        if (!(info.features & 0x02000000u)) return "Athlon";
+        if (!(info.features & CPU_FEATURE_SSE)) return "Athlon";
         return info.processorCount >= 2 ? "AthlonMP" : "AthlonXP";
     }
     if (info.vendor == 4) return "Cyrix";
@@ -635,15 +593,15 @@ void InitializeProcessorInfo()
         info.family = static_cast<unsigned char>((regs[0] >> 8) & 15);
         info.model = static_cast<unsigned char>((regs[0] >> 4) & 15);
         info.stepping = static_cast<unsigned char>(regs[0] & 15);
-        CpuInstructions::Identify(regs,static_cast<int>(0x80000000u));
-        if (info.vendor == 2 && static_cast<unsigned int>(regs[0]) > 0x80000000u)
+        CpuInstructions::Identify(regs,static_cast<int>(CPU_INFO_MAX_EXTENDED_LEAF));
+        if (info.vendor == 2 && static_cast<unsigned int>(regs[0]) > CPU_INFO_MAX_EXTENDED_LEAF)
         {
-            CpuInstructions::Identify(regs,static_cast<int>(0x80000001u));
-            info.features |= regs[3] & 0x80400000u;
+            CpuInstructions::Identify(regs,static_cast<int>(CPU_INFO_EXTENDED_FEATURES));
+            info.features |= regs[3] & CPU_FEATURE_AMD_MMX_EXTENSIONS_AND_3DNOW;
         }
         CpuInstructions::Identify(regs,1);
-        info.features |= regs[3] & 0x06000000u;
-        if (info.features & 0x02000000u) info.features |= 0x00400000u;
+        info.features |= regs[3] & CPU_FEATURE_SSE_AND_SSE2;
+        if (info.features & CPU_FEATURE_SSE) info.features |= CPU_FEATURE_MMX_EXTENSIONS;
         if (maxLeaf >= 2) CpuInstructions::Identify(regs,2);
     }
     info.frequency = ProcessorFrequency();

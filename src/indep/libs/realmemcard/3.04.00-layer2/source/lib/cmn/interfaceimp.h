@@ -9,7 +9,7 @@ protected:
     IMutex* mMutex;
     int mRefcount;
 public:
-    explicit InterfaceImp(const SystemInterface&);
+    explicit InterfaceImp(const SystemInterface& system);
     ~InterfaceImp() ;
     int AddRef() ;
     int Release() ;

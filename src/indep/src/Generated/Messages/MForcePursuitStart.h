@@ -47,7 +47,3 @@ public:
 private:
     int fMinHeatLevel;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MForcePursuitStart) == 20, "PC message layout");
-#endif

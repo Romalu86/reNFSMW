@@ -10,21 +10,17 @@ extern int g_DMIX_DummyInputBlock[16];
 #include "../EAXSound.hpp"
 #include <cstring>
 
-// PC 008EF9B4, complete original state-info record.
 CSTATE_Base::StateInfo CSTATE_Base::s_StateInfo = {0, "CSTATE_Base", 0, &CSTATE_Base::CreateState};
-
 
 CSTATE_Base::StateInfo* CSTATE_Base::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* CSTATE_Base::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
-
 
 void CSTATE_Base::Setup(int flags)
 {
@@ -35,20 +31,17 @@ void CSTATE_Base::Setup(int flags)
     CreateSFXCtrls();
 }
 
-
 void CSTATE_Base::LoadData()
 {
     for (SndBase* object = m_pHeadSFXObj; object; object = object->m_pNextSFX)
         object->SetupLoadData();
 }
 
-
 void CSTATE_Base::ProcessUpdate()
 {
     for (SndBase* object = m_pHeadSFXObj; object; object = object->m_pNextSFX)
         object->ProcessUpdate();
 }
-
 
 void CSTATE_Base::UpdateParams(float t)
 {
@@ -74,7 +67,6 @@ void CSTATE_Base::UpdateParams(float t)
     }
 }
 
-
 void CSTATE_Base::Destroy()
 {
     SndBase* object = m_pHeadSFXCTL;
@@ -97,32 +89,29 @@ void CSTATE_Base::Destroy()
     m_NumLoadedSFXCTL = 0;
 }
 
-
-SndBase* CSTATE_Base::GetSFXObject(int id)
+SndBase* CSTATE_Base::GetSFXObject(int SFXId)
 {
     SndBase* object = m_pHeadSFXObj;
     while (object)
     {
-        if (object->GetSFX_ID() == id)
+        if (object->GetSFX_ID() == SFXId)
             break;
         object = object->m_pNextSFX;
     }
     return object;
 }
 
-
-SndBase* CSTATE_Base::GetSFXCTLObject(int id)
+SndBase* CSTATE_Base::GetSFXCTLObject(int SFXId)
 {
     SndBase* object = m_pHeadSFXCTL;
     while (object)
     {
-        if (object->GetSFX_ID() == id)
+        if (object->GetSFX_ID() == SFXId)
             break;
         object = object->m_pNextSFX;
     }
     return object;
 }
-
 
 void CSTATE_Base::CreateSFXCtrls()
 {
@@ -149,7 +138,6 @@ void CSTATE_Base::CreateSFXCtrls()
     }
     SortSFXCtl();
 }
-
 
 void CSTATE_Base::SortSFXCtl()
 {
@@ -189,7 +177,6 @@ void CSTATE_Base::SortSFXCtl()
     }
 }
 
-
 void CSTATE_Base::DisconnectMixMap()
 {
     for (SndBase* object = m_pHeadSFXObj; object; object = object->m_pNextSFX)
@@ -216,7 +203,6 @@ void CSTATE_Base::DisconnectMixMap()
     }
 }
 
-
 void CSTATE_Base::SafeConnectOrphanObjects()
 {
     for (SndBase* CurSFXOBj=m_pHeadSFXObj; CurSFXOBj; CurSFXOBj=CurSFXOBj->m_pNextSFX) {
@@ -229,21 +215,19 @@ void CSTATE_Base::SafeConnectOrphanObjects()
     }
 }
 
-
-SFXCTL* CSTATE_Base::HasCtrlBeenAdded(int id)
+SFXCTL* CSTATE_Base::HasCtrlBeenAdded(int esfxctrl)
 {
     for (SndBase* control=m_pHeadSFXCTL; control; control=control->m_pNextSFX)
-        if (control->GetObjectIndex()==id) return static_cast<SFXCTL*>(control);
+        if (control->GetObjectIndex()==esfxctrl) return static_cast<SFXCTL*>(control);
     return 0;
 }
 
-
-SFXCTL* CSTATE_Base::NewSFXCtrl(int id)
+SFXCTL* CSTATE_Base::NewSFXCtrl(int esfxctl)
 {
-    SFXCTL* NewSFXCTL=HasCtrlBeenAdded(id);
+    SFXCTL* NewSFXCTL=HasCtrlBeenAdded(esfxctl);
     if (!NewSFXCTL) {
-        if (id==-1) return 0;
-        NewSFXCTL=m_pStateMgr->CreateSFXCTL(m_InstNum,id);
+        if (esfxctl==-1) return 0;
+        NewSFXCTL=m_pStateMgr->CreateSFXCTL(m_InstNum,esfxctl);
         NewSFXCTL->SetupSFX(this);
         if (!m_pHeadSFXCTL) m_pHeadSFXCTL=NewSFXCTL;
         else {
@@ -256,10 +240,9 @@ SFXCTL* CSTATE_Base::NewSFXCtrl(int id)
     return NewSFXCTL;
 }
 
-
-void CSTATE_Base::NewSFXObj(int id)
+void CSTATE_Base::NewSFXObj(int ecarsfx)
 {
-    SFX_Base* NewlyCreatedSFXObj=m_pStateMgr->CreateSFX(m_InstNum,id);
+    SFX_Base* NewlyCreatedSFXObj=m_pStateMgr->CreateSFX(m_InstNum,ecarsfx);
     if (NewlyCreatedSFXObj) {
         NewlyCreatedSFXObj->SetupSFX(this);
         ++m_NumLoadedSFXObj;
@@ -272,20 +255,17 @@ void CSTATE_Base::NewSFXObj(int id)
     }
 }
 
-
 void CSTATE_Base::CreateSFXObjs()
 {
     for (int n=0; n<32; ++n)
         if (static_cast<unsigned int>(m_SFXFlags)&(1u<<n)) NewSFXObj(n);
 }
 
-
-void CSTATE_Base::ForceCreateSFXCtrls(int controls)
+void CSTATE_Base::ForceCreateSFXCtrls(int iSFXCtrls)
 {
     for (int n=0; n<32; ++n)
-        if (static_cast<unsigned int>(controls)&(1u<<n)) NewSFXCtrl(n);
+        if (static_cast<unsigned int>(iSFXCtrls)&(1u<<n)) NewSFXCtrl(n);
 }
-
 
 bool CSTATE_Base::Detach()
 {
@@ -306,7 +286,6 @@ bool CSTATE_Base::Detach()
     return true;
 }
 
-
 bool CSTATE_Base::IsDataLoaded()
 {
     SndAssetQueue& cbs=gAEMSMgr.mWaitForResolve;
@@ -314,7 +293,6 @@ bool CSTATE_Base::IsDataLoaded()
         if (i->pThis && i->pThis->GetStateBase()==this) return false;
     return true;
 }
-
 
 CSTATE_Base* CSTATE_Base::CreateState(unsigned int allocator )
 {

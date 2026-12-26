@@ -1,3 +1,5 @@
+#include "../../../../../../src/Identifiers/MovieFlags.hpp"
+#include "../../../../../../src/Identifiers/Resources.hpp"
 #include "../../../include/rcmp/rcmp.h"
 #include "../../../include/rcmp/av/avplayer.h"
 #include "../../../../../../../pc/src/Audio/SndRuntime.hpp"
@@ -45,10 +47,10 @@ float RCMP::AV_PLAYER::GetGoalFrame()
     return m_GoalFrame;
 }
 
-RCMP::FRAME* RCMP::AV_PLAYER::GetFrame(float goal)
+RCMP::FRAME* RCMP::AV_PLAYER::GetFrame(float GoalFrame)
 {
-    m_GoalFrame=goal;
-    m_CurRCMPFrame=m_pdecoder->GetFrame(static_cast<unsigned int>(static_cast<std::int64_t>(goal)));
+    m_GoalFrame=GoalFrame;
+    m_CurRCMPFrame=m_pdecoder->GetFrame(static_cast<unsigned int>(static_cast<std::int64_t>(GoalFrame)));
     m_CurFrame=m_pdecoder->GetCurrentFrameNumber();
     return m_CurRCMPFrame;
 }
@@ -76,9 +78,9 @@ int RCMP::AV_PLAYER::UnPause()
     return SetSpeed(4096);
 }
 
-int RCMP::AV_PLAYER::SetVol(unsigned int volume)
+int RCMP::AV_PLAYER::SetVol(unsigned int Vol)
 {
-    return m_ap ? m_ap->SetVol(volume) : 0;
+    return m_ap ? m_ap->SetVol(Vol) : 0;
 }
 
 unsigned int RCMP::AV_PLAYER::SyncedAudioTime()
@@ -120,19 +122,19 @@ bool RCMP::AV_PLAYER::IsTimeForDecode()
     return target>static_cast<double>(m_CurFrame);
 }
 
-void RCMP::AV_PLAYER::ReleaseRCMPChunk(CHUNK* chunk)
+void RCMP::AV_PLAYER::ReleaseRCMPChunk(CHUNK* dchunk)
 {
-    STREAM_release(m_VideoStream,static_cast<STREAMCHUNKHDR*>(chunk->GetUserChunkData()));
+    STREAM_release(m_VideoStream,static_cast<STREAMCHUNKHDR*>(dchunk->GetUserChunkData()));
 }
 
-void RCMP::AV_PLAYER::StaticReleaseRCMPChunk(DECODER*,STREAMER* streamer,CHUNK* chunk)
+void RCMP::AV_PLAYER::StaticReleaseRCMPChunk(DECODER* decoder,STREAMER* streamer,CHUNK* chunk)
 {
     static_cast<AV_PLAYER*>(streamer->GetStreamer())->ReleaseRCMPChunk(chunk);
 }
 
-void RCMP::AV_PLAYER::StaticGetRCMPChunk(DECODER* decoder,STREAMER* streamer,CHUNK** chunk)
+void RCMP::AV_PLAYER::StaticGetRCMPChunk(DECODER* decoder,STREAMER* streamer,CHUNK** ppdchunk)
 {
-    static_cast<AV_PLAYER*>(streamer->GetStreamer())->GetRCMPChunk(decoder,chunk);
+    static_cast<AV_PLAYER*>(streamer->GetStreamer())->GetRCMPChunk(decoder,ppdchunk);
 }
 
 namespace {
@@ -191,16 +193,16 @@ RCMP::AV_PLAYER::~AV_PLAYER()
     }
 }
 
-RCMP::AV_PLAYER::AV_PLAYER(const char* name,int bufferSize,LOAD_ENUM loadMode,SOUND_ENUM soundMode)
+RCMP::AV_PLAYER::AV_PLAYER(const char* VideoFileName,int bufferSize,LOAD_ENUM loadMode,SOUND_ENUM SndMode)
     :m_data_streamer(0)
 {
-    Init(name,0,bufferSize,0,0,0,0,0,loadMode,soundMode);
+    Init(VideoFileName,0,bufferSize,0,0,0,0,0,loadMode,SndMode);
 }
 
-void RCMP::AV_PLAYER::Init(const char* video,int videoBytes,int videoBufferBytes,int videoOffset,
-    const char* audio,int audioBytes,int audioBufferBytes,int audioOffset,LOAD_ENUM loadMode,SOUND_ENUM soundMode)
+void RCMP::AV_PLAYER::Init(const char* VideoFileName,int SizeOfVideoFile,int VideoBufferSize,int VideoStreamOffset,
+    const char* AudioFileName,int SizeOfAudioFile,int AudioBufferSize,int AudioStreamOffset,LOAD_ENUM loadMode,SOUND_ENUM SndMode)
 {
-    const SOUND_ENUM selectedSound=SndRuntime::Installed()==1 ? soundMode : SOUND_OFF;
+    const SOUND_ENUM selectedSound=SndRuntime::Installed()==1 ? SndMode : SOUND_OFF;
     m_ap=0;m_VideoStreamBuff=0;m_AudioStreambuff=0;
     m_VideoFileName=0;m_AudioFileName=0;m_SndFromDifferentFile=false;
     m_LoadMode=STREAM;m_SndMode=SOUND_ON;m_VideoData=0;m_AyncVideoFileHandle=0;
@@ -216,56 +218,56 @@ void RCMP::AV_PLAYER::Init(const char* video,int videoBytes,int videoBufferBytes
         m_ChunkPool[index].SetSizeOfDataToDecode(0);
     }
     m_CurChunk=0;
-    m_LoadMode=loadMode;m_VideoFileName=video;m_SndMode=selectedSound;m_AudioFileName=audio;
+    m_LoadMode=loadMode;m_VideoFileName=VideoFileName;m_SndMode=selectedSound;m_AudioFileName=AudioFileName;
     if(!rcmp_sys.AllocMemFunc || !rcmp_sys.FreeMemFunc) { DebugBreak();return; }
-    if(audio)
+    if(AudioFileName)
     {
         m_SndFromDifferentFile=true;
-        m_VideoStreamBuff=static_cast<unsigned char*>(rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer",videoBufferBytes,0,0,rcmp_sys.m_DefaultMemDir));
-        m_AudioStreambuff=static_cast<unsigned char*>(rcmp_sys.AllocMemFunc("AV::AudioStreamBuffer",audioBufferBytes,0,0,rcmp_sys.m_DefaultMemDir));
-        m_VideoStream=STREAM_create(2,2,1,m_VideoStreamBuff,videoBufferBytes);
-        m_AudioStream=STREAM_create(2,2,1,m_AudioStreambuff,audioBufferBytes);
+        m_VideoStreamBuff=static_cast<unsigned char*>(rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer",VideoBufferSize,0,0,rcmp_sys.m_DefaultMemDir));
+        m_AudioStreambuff=static_cast<unsigned char*>(rcmp_sys.AllocMemFunc("AV::AudioStreamBuffer",AudioBufferSize,0,0,rcmp_sys.m_DefaultMemDir));
+        m_VideoStream=STREAM_create(2,2,1,m_VideoStreamBuff,VideoBufferSize);
+        m_AudioStream=STREAM_create(2,2,1,m_AudioStreambuff,AudioBufferSize);
         STREAM_setpriority(m_AudioStream,152,52);
         STREAM_setpriority(m_VideoStream,152,52);
-        STREAM_setfilter(m_VideoStream,1,255,0x4D,1);
+        STREAM_setfilter(m_VideoStream,1,255,STREAM_VIDEO_FILTER_VALUE,1);
         STREAM_setfilter(m_VideoStream,2,0,0,-2);
-        STREAM_setfilter(m_AudioStream,1,65535,0x4353,m_SndMode==SOUND_ON ? 1 : -1);
+        STREAM_setfilter(m_AudioStream,1,65535,STREAM_AUDIO_FILTER_VALUE,m_SndMode==SOUND_ON ? 1 : -1);
         STREAM_setfilter(m_AudioStream,2,0,0,-2);
         if(m_LoadMode==PRELOAD)
         {
-            m_AyncAudioFileHandle=ASYNCFILE_load(audio,rcmp_sys.m_DefaultMemDir);
-            m_AyncVideoFileHandle=ASYNCFILE_load(video,rcmp_sys.m_DefaultMemDir);
+            m_AyncAudioFileHandle=ASYNCFILE_load(AudioFileName,rcmp_sys.m_DefaultMemDir);
+            m_AyncVideoFileHandle=ASYNCFILE_load(VideoFileName,rcmp_sys.m_DefaultMemDir);
         }
         else if(m_LoadMode==STREAM)
         {
-            m_AudioStreamRequestID=STREAM_queuefile(m_AudioStream,audio,audioOffset,0);
-            m_VideoStreamRequestID=STREAM_queuefile(m_VideoStream,video,videoOffset,0);
+            m_AudioStreamRequestID=STREAM_queuefile(m_AudioStream,AudioFileName,AudioStreamOffset,0);
+            m_VideoStreamRequestID=STREAM_queuefile(m_VideoStream,VideoFileName,VideoStreamOffset,0);
         }
         else
         {
-            m_VideoStreamRequestID=STREAM_queuemem(m_VideoStream,const_cast<char*>(video),videoBytes,0);
-            m_AudioStreamRequestID=STREAM_queuemem(m_AudioStream,const_cast<char*>(audio),audioBytes,0);
+            m_VideoStreamRequestID=STREAM_queuemem(m_VideoStream,const_cast<char*>(VideoFileName),SizeOfVideoFile,0);
+            m_AudioStreamRequestID=STREAM_queuemem(m_AudioStream,const_cast<char*>(AudioFileName),SizeOfAudioFile,0);
         }
     }
     else
     {
         m_SndFromDifferentFile=false;
-        m_VideoStreamBuff=static_cast<unsigned char*>(rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer",videoBufferBytes,0,0,rcmp_sys.m_DefaultMemDir));
+        m_VideoStreamBuff=static_cast<unsigned char*>(rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer",VideoBufferSize,0,0,rcmp_sys.m_DefaultMemDir));
         m_AudioStreambuff=0;
-        m_VideoStream=STREAM_create(2,3,2,m_VideoStreamBuff,videoBufferBytes);
+        m_VideoStream=STREAM_create(2,3,2,m_VideoStreamBuff,VideoBufferSize);
         m_AudioStream=STREAM_taphandle(m_VideoStream,2);
         STREAM_setpriority(m_AudioStream,152,52);
         STREAM_setpriority(m_VideoStream,152,52);
-        STREAM_setfilter(m_VideoStream,1,255,0x4D,1);
+        STREAM_setfilter(m_VideoStream,1,255,STREAM_VIDEO_FILTER_VALUE,1);
         STREAM_setfilter(m_VideoStream,2,0,0,-2);
-        STREAM_setfilter(m_AudioStream,2,65535,0x4353,m_SndMode==SOUND_ON ? 2 : -1);
-        if(m_LoadMode==PRELOAD) m_AyncVideoFileHandle=ASYNCFILE_load(video,rcmp_sys.m_DefaultMemDir);
-        else if(m_LoadMode==STREAM) m_VideoStreamRequestID=STREAM_queuefile(m_VideoStream,video,videoOffset,0);
-        else m_VideoStreamRequestID=STREAM_queuemem(m_VideoStream,const_cast<char*>(video),videoBytes,0);
+        STREAM_setfilter(m_AudioStream,2,65535,STREAM_AUDIO_FILTER_VALUE,m_SndMode==SOUND_ON ? 2 : -1);
+        if(m_LoadMode==PRELOAD) m_AyncVideoFileHandle=ASYNCFILE_load(VideoFileName,rcmp_sys.m_DefaultMemDir);
+        else if(m_LoadMode==STREAM) m_VideoStreamRequestID=STREAM_queuefile(m_VideoStream,VideoFileName,VideoStreamOffset,0);
+        else m_VideoStreamRequestID=STREAM_queuemem(m_VideoStream,const_cast<char*>(VideoFileName),SizeOfVideoFile,0);
     }
 }
 
-RCMP::FRAME* RCMP::AV_PLAYER::GetFirstFrame(unsigned int maxFrames,int latency)
+RCMP::FRAME* RCMP::AV_PLAYER::GetFirstFrame(unsigned int MaxFramesOutstanding,int VideoLatencyInMs)
 {
     STREAM_setpriority(m_AudioStream,151,51);
     STREAM_setpriority(m_VideoStream,151,51);
@@ -297,7 +299,7 @@ RCMP::FRAME* RCMP::AV_PLAYER::GetFirstFrame(unsigned int maxFrames,int latency)
     if(rcmp_sys.AllocMemFunc && rcmp_sys.FreeMemFunc)
     {
         m_data_streamer.SetStreamer(this);
-        CODEC_IDATA data(&m_data_streamer,StaticGetRCMPChunk,StaticReleaseRCMPChunk,maxFrames);
+        CODEC_IDATA data(&m_data_streamer,StaticGetRCMPChunk,StaticReleaseRCMPChunk,MaxFramesOutstanding);
         void* memory=rcmp_sys.AllocMemFunc("",sizeof(DECODER),0,0,rcmp_sys.m_DefaultMemDir);
         m_pdecoder=memory ? ::new (memory) DECODER(&data) : 0;
     }
@@ -307,15 +309,15 @@ RCMP::FRAME* RCMP::AV_PLAYER::GetFirstFrame(unsigned int maxFrames,int latency)
     m_refms=m_MSTimer->GetMS();
     m_oldaudiotime=0;
     m_filterederror=0;
-    m_VideoLatencyInMs=latency;
+    m_VideoLatencyInMs=VideoLatencyInMs;
     if(m_ap) m_ap->StartSound();
     SetSpeed(4096);
     return m_CurRCMPFrame;
 }
 
-void RCMP::AV_PLAYER::GetRCMPChunk(DECODER* decoder,CHUNK** result)
+void RCMP::AV_PLAYER::GetRCMPChunk(DECODER* decoder,CHUNK** ppdchunk)
 {
-    *result=0;
+    *ppdchunk=0;
     STREAMCHUNKHDR* data;
     int kind=0;
     for(;;)
@@ -327,9 +329,9 @@ void RCMP::AV_PLAYER::GetRCMPChunk(DECODER* decoder,CHUNK** result)
             const unsigned char* bytes=reinterpret_cast<const unsigned char*>(data);
             const unsigned int tag=(static_cast<unsigned int>(bytes[0])<<24)|
                 (static_cast<unsigned int>(bytes[1])<<16)|(static_cast<unsigned int>(bytes[2])<<8)|bytes[3];
-            if(tag==0x4D41446Du || tag==0x4D414465u || tag==0x4D41446Bu) kind=2;
-            if(tag==0x4D563046u || tag==0x4D56304Bu) kind=5;
-            if(tag==0x4D566864u) kind=4;
+            if(tag==MOVIE_CHUNK_MAD_MOTION || tag==MOVIE_CHUNK_MAD_END || tag==MOVIE_CHUNK_MAD_KEYFRAME) kind=2;
+            if(tag==MOVIE_CHUNK_MOTION_FRAME || tag==MOVIE_CHUNK_MOTION_KEYFRAME) kind=5;
+            if(tag==MOVIE_CHUNK_MOTION_HEADER) kind=4;
             if(kind) break;
             STREAM_release(m_VideoStream,data);
         }
@@ -338,7 +340,7 @@ void RCMP::AV_PLAYER::GetRCMPChunk(DECODER* decoder,CHUNK** result)
     ++m_CurChunk;
     if(m_CurChunk>=2) m_CurChunk=0;
     CHUNK* chunk=&m_ChunkPool[m_CurChunk];
-    *result=chunk;
+    *ppdchunk=chunk;
     chunk->SetUserChunkData(data);
     chunk->SetDataToDecode(data);
     chunk->SetSizeOfDataToDecode(static_cast<unsigned int>(data->size));

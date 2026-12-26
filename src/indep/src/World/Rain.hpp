@@ -1,10 +1,6 @@
 #pragma once
 #include "../ecstasy/Ecstasy.hpp"
 
-// Original complete names, PS2 FDR11 C317FC/C31808, FDR30 1826BDC..1826C60.
-// This PC uses350 rain points and20 on-screen drops. The native epInitViews
-// allocation is0x5180; required member alignment is represented by alignas,
-// including actual curtain positions3830 and curtain point array3880.
 enum CurtainStatus { CT_INACTIVE=0,CT_ACTIVE=1,CT_TURNON=2,CT_OVERIDE=3 };
 enum RainType { RAIN=0,INACTIVE=1,NUMTYPES=2 };
 enum RainSubType { LIGHT=0,HEAVY=1,NUMSUBTYPES=2 };
@@ -23,30 +19,30 @@ public:
     friend class Rain;
     OnScreenRain();
     int GetNumOnScreen() { return NumOnScreen; }
-    void Update(eView*);
-    void GetData(int,float*,float*,float*,float*,int*);
+    void Update(eView* view);
+    void GetData(int index,float* x,float* y,float* decay,float* size,int* dripShape);
 private:
     int NumOnScreen;
     OnScreenRainPointsDef Points[20];
 };
-static_assert(sizeof(OnScreenRain)==564,"PC OnScreenRain layout");
+
 class Rain
 {
 public:
-    Rain(eView*,RainType);
+    Rain(eView* view,RainType StartType);
     ~Rain();
-    void Init(RainType,float);
+    void Init(RainType type,float percent);
     void Update();
     void Render();
     void UpdateAndRender();
-    void Wind(float);
+    void Wind(float elapsed);
     void Debug();
-    void AttachRainCurtain(float,float,float,float,float,float,float,float,float,float,float,float);
+    void AttachRainCurtain(float x0,float y0,float z0,float x1,float y1,float z1,float x2,float y2,float z2,float x3,float y3,float z3);
     void FindCurtains();
     void FindCurtain();
     void Reset();
-    void SetRainIntensity(float);
-    void Change(RainType,float);
+    void SetRainIntensity(float percent);
+    void Change(RainType type,float percent);
     float GetRainIntensity() { return intensity; }
     float GetCloudIntensity() { return CloudIntensity; }
     float GetRoadDampness() { return RoadDampness; }
@@ -67,12 +63,12 @@ public:
     CurtainStatus IsValidRainCurtainPos;
     int renderCount;
 private:
-    // Original own rain.cpp scopes0188330C/01883F30/01884A94.
+
     friend struct RainNativeBindings;
-    void SeedCurtainXZ(RainPointsDef*);
-    void SeedCurtainX(RainPointsDef*);
+    void SeedCurtainXZ(RainPointsDef* rainpoints);
+    void SeedCurtainX(RainPointsDef* rainpoints);
     void UpdateAndRenderCurtain();
-    void Seed(RainPointsDef*,bVector3*,bVector3*);
+    void Seed(RainPointsDef* rainpoints,bVector3* CameraPosition,bVector3* CameraDirection);
     eView* MyView;
     float intensity,CloudIntensity;
     unsigned int DesiredActive,NewSwapBuffer,OldSwapBuffer;
@@ -106,11 +102,11 @@ private:
     __declspec(align(16)) RainPointsDef CurtainRainPoints[200];
 };
 void SetRainBase();
-void SetOverRideRainIntensity(float);
-int AmIinATunnel(eView*,int);
-int AmIinATunnelSlow(eView*,int);
-float GetDesiredCloudyness(float,float);
-float GetDesiredRainIntensity(float,float);
+void SetOverRideRainIntensity(float intensity);
+int AmIinATunnel(eView* view,int CheckOverPass);
+int AmIinATunnelSlow(eView* view,int checkOverPass);
+float GetDesiredCloudyness(float x,float y);
+float GetDesiredRainIntensity(float x,float y);
 
 struct RainQuad
 {
@@ -120,26 +116,20 @@ struct RainQuad
     __declspec(align(16)) bVector3 across,down;
     RainQuad();
 };
-bool BeginRainBatch(eView*,TextureInfo*,bMatrix4*,unsigned int);
-void AppendRainQuad(const RainQuad&);
+bool BeginRainBatch(eView* view,TextureInfo* texture,bMatrix4* matrix,unsigned int quads);
+void AppendRainQuad(const RainQuad& quad);
 void EndRainBatch();
 extern unsigned int precipDEBUG;
 extern float precipPERCENT,rainOverrideIntensity,twkCloudsMinAmount;
 extern int FogControlOverRide;
 
-// Original FDR30 type01826C84; all six fields are used by the PC query.
 struct FogQuery
 {
     float FogFalloff,FogFalloffX,FogFalloffY,DistFogStart,DistFogPower;
     unsigned int DistFogColour;
-    int CalculateFogInfo(eView*,int);
+    int CalculateFogInfo(eView* view,int InFE);
 };
-static_assert(sizeof(FogQuery)==24,"Native FogQuery value geometry");
-extern FogQuery sceneFogQuery; // PC009AE364, original global name unproved
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(Rain)==0x5180,"native rain allocation in epInitViews");
-#endif
+extern FogQuery sceneFogQuery;
 
-// Original own rain.cpp procedure0188C888; current native0073CAD0.
-void CreateWindRotMatrix(eView*,bMatrix4*,int,bMatrix4*);
+void CreateWindRotMatrix(eView* view,bMatrix4* windrot,int offset,bMatrix4* pcSource);

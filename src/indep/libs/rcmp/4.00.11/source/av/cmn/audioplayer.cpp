@@ -13,7 +13,7 @@ RCMP::AUDIO_PLAYER::~AUDIO_PLAYER()
     }
 }
 
-RCMP::AUDIO_PLAYER::AUDIO_PLAYER(int streamTap,int streamRequest)
+RCMP::AUDIO_PLAYER::AUDIO_PLAYER(int audiotap,int streamrequestid)
 {
     if(SndRuntime::Installed()!=1)
     {
@@ -27,8 +27,8 @@ RCMP::AUDIO_PLAYER::AUDIO_PLAYER(int streamTap,int streamRequest)
     SNDplaysetdef(&options);
     const int bytes=SNDSTRM_overhead(1,30);
     m_audiobuff=static_cast<unsigned char*>(rcmp_sys.AllocMemFunc("AV::audiobuff",bytes,0,0,rcmp_sys.m_DefaultMemDir));
-    m_sndstreamhandle=SNDSTRM_createtap(streamTap,&options,1,30,m_audiobuff,bytes);
-    m_sndrequesthandle=SNDSTRM_queuetap(m_sndstreamhandle,-1,streamRequest);
+    m_sndstreamhandle=SNDSTRM_createtap(audiotap,&options,1,30,m_audiobuff,bytes);
+    m_sndrequesthandle=SNDSTRM_queuetap(m_sndstreamhandle,-1,streamrequestid);
     m_speed=1.0f;
 }
 
@@ -55,11 +55,11 @@ int RCMP::AUDIO_PLAYER::StartSound()
     return result;
 }
 
-int RCMP::AUDIO_PLAYER::SetVol(unsigned int level)
+int RCMP::AUDIO_PLAYER::SetVol(unsigned int Vol)
 {
     if(m_sndstreamhandle==-1) return 0;
     SNDSYS_entercritical();
-    const float volume=static_cast<float>(static_cast<double>(level)*0.007874015718698502f);
+    const float volume=static_cast<float>(static_cast<double>(Vol)*0.007874015718698502f);
     const int result=SNDSTRM_setvol(m_sndstreamhandle,Snd::CHANNEL_ALL,volume);
     SNDSYS_leavecritical();
     return result;

@@ -1,3 +1,4 @@
+#include "../../Identifiers/AnimationValues.hpp"
 #include "ICEReplay.hpp"
 #include "ICEManager.hpp"
 #include "../../camera/CameraAI.hpp"
@@ -14,14 +15,13 @@ float CameraAngleTangent(unsigned short angle)
     const float sine=bSin(angle);
     return sine/bCos(angle);
 }
-// Original globals FDR4 009DA840/009DA84C; PC 00911010/00911014.
+
 #pragma bss_seg(".bss$006")
 int ICEReplay::nRecentlyUsedIndex;
 #pragma bss_seg()
 #pragma bss_seg(".bss$007")
 ICETrack* ICEReplay::RecentlyUsedTracks[3];
 #pragma bss_seg()
-
 
 static float ReplayNosScore(ICEAnchor* p_car)
 {
@@ -30,14 +30,12 @@ static float ReplayNosScore(ICEAnchor* p_car)
     return score;
 }
 
-
 static float ReplayJumpScore(ICEAnchor* p_car)
 {
     float score=0.0f;
     if (p_car->GetGeometryOrientation()->v2.z<0.0f) score=1.0f;
     return score*5.0f;
 }
-
 
 static float ReplaySpeedScore(ICEAnchor* p_car)
 {
@@ -52,12 +50,10 @@ static float ReplaySpeedScore(ICEAnchor* p_car)
     return result;
 }
 
-
-float ReplayCornerScore(ICEAnchor* anchor )
+float ReplayCornerScore(ICEAnchor* p_car )
 {
     return 0.0f;
 }
-
 
 static float ReplayBurnoutScore(ICEAnchor* p_car)
 {
@@ -75,7 +71,6 @@ static float ReplayBurnoutScore(ICEAnchor* p_car)
         result+=10.99998950958252f;
     return result;
 }
-
 
 static float ReplayPowerSlideScore(ICEAnchor* p_car)
 {
@@ -95,44 +90,36 @@ static float ReplayPowerSlideScore(ICEAnchor* p_car)
     return result;
 }
 
-
-bool ReplayNosMirror(ICEAnchor*)
+bool ReplayNosMirror(ICEAnchor* p_car)
 {
     return false;
 }
 
-
-bool ReplayJumpMirror(ICEAnchor*)
+bool ReplayJumpMirror(ICEAnchor* p_car)
 {
     return false;
 }
 
-
-bool ReplaySpeedMirror(ICEAnchor*)
+bool ReplaySpeedMirror(ICEAnchor* p_car)
 {
     return false;
 }
 
-
-bool ReplayCornerMirror(ICEAnchor*)
+bool ReplayCornerMirror(ICEAnchor* p_car)
 {
     return false;
 }
 
-
-bool ReplayBurnoutMirror(ICEAnchor*)
+bool ReplayBurnoutMirror(ICEAnchor* p_car)
 {
     return false;
 }
-
 
 bool ReplayPowerSlideMirror(ICEAnchor* p_car)
 {
     return p_car->GetSlipAngle()<0.0f;
 }
 
-// Original six category/scene strings and function pointers, PC885040 and8EE3A0.
-// Literal const casts preserve the observed legacy char* constructor signature.
 ICEReplayCategory ICE::ReplayCategoryTable[6]={
     ICEReplayCategory(const_cast<char*>("NOS"),const_cast<char*>("ReplaySpeed"),ReplayNosScore,ReplayNosMirror),
     ICEReplayCategory(const_cast<char*>("Jump"),const_cast<char*>("ReplaySpeed"),ReplayJumpScore,ReplayJumpMirror),
@@ -142,29 +129,25 @@ ICEReplayCategory ICE::ReplayCategoryTable[6]={
     ICEReplayCategory(const_cast<char*>("PowerSlide"),const_cast<char*>("ReplaySlide"),ReplayPowerSlideScore,ReplayPowerSlideMirror)
 };
 
-
 int ICE::GetReplayCategoryNumElements()
 {
     return 6;
 }
-
 
 unsigned int ICE::GetReplayCategoryHash(int category)
 {
     return ReplayCategoryTable[category].nCategoryHash;
 }
 
-
-char* ICE::GetReplayCategoryName(unsigned int hash)
+char* ICE::GetReplayCategoryName(unsigned int category_hash)
 {
-    for (int i=0;i<6;++i) if (ReplayCategoryTable[i].nCategoryHash==hash) return ReplayCategoryTable[i].pCategoryName;
+    for (int i=0;i<6;++i) if (ReplayCategoryTable[i].nCategoryHash==category_hash) return ReplayCategoryTable[i].pCategoryName;
     return const_cast<char*>("Uknown");
 }
 
-
-ICEReplayCategory* ICE::GetReplayCategory(unsigned int hash)
+ICEReplayCategory* ICE::GetReplayCategory(unsigned int category_hash)
 {
-    for (int i=0;i<6;++i) if (ReplayCategoryTable[i].nCategoryHash==hash) return &ReplayCategoryTable[i];
+    for (int i=0;i<6;++i) if (ReplayCategoryTable[i].nCategoryHash==category_hash) return &ReplayCategoryTable[i];
     return 0;
 }
 
@@ -174,12 +157,12 @@ static Camera* GetCurrentCamera()
     return view?view->GetCamera():0;
 }
 
-bool ICEReplay::CameraCutIsGood(ICEData* data,float,ICEAnchor* anchor)
+bool ICEReplay::CameraCutIsGood(ICEData* data,float param,ICEAnchor* p_car)
 {
     Camera* camera=GetCurrentCamera();
     if(!camera) return false;
-    const ICE::Matrix4& orientation=*anchor->GetGeometryOrientation();
-    const ICE::Vector3& position=*anchor->GetGeometryPosition();
+    const ICE::Matrix4& orientation=*p_car->GetGeometryOrientation();
+    const ICE::Vector3& position=*p_car->GetGeometryPosition();
     bMatrix4 world;
     struct VectorCopy { static void copy(bVector4& to,const ICE::Vector4& from) {
         to.x=from.x;to.y=from.y;to.z=from.z;to.w=from.w;
@@ -216,7 +199,7 @@ bool ICEReplay::CameraCutIsGood(ICEData* data,float,ICEAnchor* anchor)
     const unsigned short halfFov=static_cast<unsigned short>(camera->GetFieldOfView()>>1);
     const float oldTangent=CameraAngleTangent(halfFov);
     const float oldDistanceSquared=(currentEye.z*currentEye.z+currentEye.y*currentEye.y)+currentEye.x*currentEye.x;
-    const unsigned short lensAngle=static_cast<unsigned short>(bATan(data->fLens[0],15.960000991821289f)&0x7FFF);
+    const unsigned short lensAngle=static_cast<unsigned short>(bATan(data->fLens[0],15.960000991821289f)&CAMERA_LENS_ANGLE_MASK);
     const float tangent=CameraAngleTangent(lensAngle);
     const float oldScale=static_cast<float>(1.0f/(std::sqrt(static_cast<float>(oldDistanceSquared))*oldTangent));
     const float newScale=static_cast<float>(1.0f/(std::sqrt(
@@ -226,30 +209,30 @@ bool ICEReplay::CameraCutIsGood(ICEData* data,float,ICEAnchor* anchor)
     return std::fabs(static_cast<float>(newScale)-oldScale)/larger>0.5f && pathAlignment>0.0f;
 }
 
-ICETrack* ICEReplay::ChooseGoodCamera(ICEAnchor* anchor,ICEGroup* groups,int groupCount)
+ICETrack* ICEReplay::ChooseGoodCamera(ICEAnchor* p_car,ICEGroup* p_replay_cameras,int num_replay_cameras)
 {
-    if(!anchor) return 0;
+    if(!p_car) return 0;
     struct Scores {
         float* data;
         explicit Scores(int n):data(new float[n]) {}
         ~Scores() { delete[] data; }
         float& operator[](int i) { return data[i]; }
     private:
-        Scores(const Scores&);
-        Scores& operator=(const Scores&);
-    } scores(groupCount);
+        Scores(const Scores& scores);
+        Scores& operator=(const Scores& other);
+    } scores(num_replay_cameras);
     float total=0.0f;
-    for(int group=0;group<groupCount;++group) {
-        ICEReplayCategory* category=ICE::GetReplayCategory(groups[group].GetHandle());
-        float score=category->GetScore(anchor);
+    for(int group=0;group<num_replay_cameras;++group) {
+        ICEReplayCategory* category=ICE::GetReplayCategory(p_replay_cameras[group].GetHandle());
+        float score=category->GetScore(p_car);
         if(Tweak_ForceICEReplay) score+=0.1f;
         if(score>=0.1f) { scores[group]=score;total+=score; }
         else scores[group]=0.0f;
     }
     if(!(total>0.0f)) return 0;
     int capacity=0;
-    for(int group=0;group<groupCount;++group)
-        if(scores[group]>0.0f) capacity+=groups[group].GetNumTracks();
+    for(int group=0;group<num_replay_cameras;++group)
+        if(scores[group]>0.0f) capacity+=p_replay_cameras[group].GetNumTracks();
     if(capacity<=0) return 0;
     struct Candidate { ICETrack* track;float weight;bool mirror; };
     struct Candidates {
@@ -258,22 +241,22 @@ ICETrack* ICEReplay::ChooseGoodCamera(ICEAnchor* anchor,ICEGroup* groups,int gro
         ~Candidates() { delete[] data; }
         Candidate& operator[](int i) { return data[i]; }
     private:
-        Candidates(const Candidates&);
-        Candidates& operator=(const Candidates&);
+        Candidates(const Candidates& candidates);
+        Candidates& operator=(const Candidates& other);
     } candidates(capacity);
     int count=0;
-    for(int group=0;group<groupCount;++group) {
+    for(int group=0;group<num_replay_cameras;++group) {
         const float score=scores[group];
         if(!(score>0.0f)) continue;
         const int start=count;
-        for(int trackIndex=0;trackIndex<groups[group].GetNumTracks();++trackIndex) {
-            ICETrack* track=groups[group].GetTrack(trackIndex);
+        for(int trackIndex=0;trackIndex<p_replay_cameras[group].GetNumTracks();++trackIndex) {
+            ICETrack* track=p_replay_cameras[group].GetTrack(trackIndex);
             if(track->GetNumKeys()<1) continue;
             ICEData* first=track->GetKey(0);
             if(!first || !first->nType) continue;
-            ICEReplayCategory* category=ICE::GetReplayCategory(groups[group].GetHandle());
-            bMirrorICEData=category->GetMirror(anchor);
-            if(score>=10.0f || (CameraCutIsGood(first,0.0f,anchor) && !WasRecentlyUsed(track)))
+            ICEReplayCategory* category=ICE::GetReplayCategory(p_replay_cameras[group].GetHandle());
+            bMirrorICEData=category->GetMirror(p_car);
+            if(score>=10.0f || (CameraCutIsGood(first,0.0f,p_car) && !WasRecentlyUsed(track)))
                 { const Candidate pick={track,score,bMirrorICEData};candidates[count++]=pick; }
             bMirrorICEData=false;
         }

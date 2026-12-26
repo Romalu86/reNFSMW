@@ -1,3 +1,5 @@
+#include "../../Identifiers/InterfaceValues.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "FeTachometer.hpp"
 #include "../../Sim/Simulation.h"
 #include "FEPkg_Hud.hpp"
@@ -6,15 +8,13 @@
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeTachometerDrag.hpp"
 
-// PC 005699F0 | PS2 CalcAngleForRPMDrag__14DragTachometerff
-float DragTachometer::CalcAngleForRPMDrag(float rpm, float maximumRpm)
+float DragTachometer::CalcAngleForRPMDrag(float rpm, float redline)
 {
-    float fraction=rpm/FEngHud::ChooseMaxRpmTextureNumber(maximumRpm);
+    float fraction=rpm/FEngHud::ChooseMaxRpmTextureNumber(redline);
     if (fraction<0.0f) fraction=0.0f;
     else if (fraction>1.0f) fraction=1.0f;
     return fraction*87.5f-43.0f;
 }
-
 
 DragTachometer::DragTachometer(UTL::COM::Object* pOutter,const char* pkg_name,int player_number )
     : HudElement(pkg_name,2ULL),ITachometer(pOutter),ITachometerDrag(pOutter),
@@ -35,7 +35,6 @@ DragTachometer::DragTachometer(UTL::COM::Object* pOutter,const char* pkg_name,in
     float x,y; FEngGetTopLeft(TachNeedle,x,y); pcOriginalNeedleLeft=x;
 }
 
-
 void DragTachometer::Update(IPlayer* player )
 {
     if (Sim::GetUserMode()==static_cast<Sim::eUserMode>(1)) {
@@ -43,7 +42,7 @@ void DragTachometer::Update(IPlayer* player )
         float x,y; FEngGetSize(TachNeedle,x,y); FEngSetSize(TachNeedle,width,y);
         float left=pcOriginalNeedleLeft;
         FEngGetTopLeft(TachNeedle,x,y); FEngSetTopLeft(TachNeedle,left,y);
-        FEngSetScript(TachNeedle,mRpm>=mRedline?0x61D30442u:0x001744B3u,true);
+        FEngSetScript(TachNeedle,mRpm>=mRedline?FE_KEY_REDLINE:FE_KEY_INIT,true);
     } else FEngSetRotationZ(TachNeedle,CalcAngleForRPMDrag(mRpm,mMaxRpm));
     if (pGearString) {
         FEColor colourGearNormal(0xFFFFFFFFu),colourGearChanging(0x88FFFFFFu);
@@ -53,10 +52,10 @@ void DragTachometer::Update(IPlayer* player )
     if (mInPerfectLaunchRange) {
         if (!pcNeedleColorInverted) {
             pcNeedleColorInverted=true;
-            FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|0xFF000000u);
+            FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|FE_COLOR_OPAQUE_ALPHA);
         }
     } else if (pcNeedleColorInverted) {
         pcNeedleColorInverted=false;
-        FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|0xFF000000u);
+        FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|FE_COLOR_OPAQUE_ALPHA);
     }
 }

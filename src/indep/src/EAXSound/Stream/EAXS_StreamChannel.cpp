@@ -2,13 +2,10 @@
 #include "../stream/EAXS_StreamChannel.h"
 #include "bware.hpp"
 
-
-
 EAXS_StreamChannel::~EAXS_StreamChannel()
 {
     DestroyStream();
 }
-
 
 void EAXS_StreamChannel::InitParams(EAXS_StreamManager* pstrmmgr)
 {
@@ -30,14 +27,12 @@ void EAXS_StreamChannel::InitParams(EAXS_StreamManager* pstrmmgr)
     m_bPlayPosted = false;
 }
 
-
 void EAXS_StreamChannel::SetupBigFileStuff(const char* filename, long offset)
 {
     m_nBigFileOffset = 0;
     bStrCpy(m_StreamFileName, filename);
     m_nStreamOffset = offset;
 }
-
 
 void EAXS_StreamChannel::PostStreamRequest()
 {
@@ -47,7 +42,6 @@ void EAXS_StreamChannel::PostStreamRequest()
     m_SChP.StrmState = STRM_QUEUING;
 }
 
-
 void EAXS_StreamChannel::UnwrapStreamRequest()
 {
     while (m_SChP.StrmRequests > 0) {
@@ -56,44 +50,36 @@ void EAXS_StreamChannel::UnwrapStreamRequest()
     }
 }
 
-
 int EAXS_StreamChannel::AddToStrmReq(const char* filename, long offset, int holdtime)
 {
     SetupBigFileStuff(filename, offset);
     return AddToStream(m_pStrmFileName, m_nStreamOffset, holdtime);
 }
 
-
-
 void EAXS_StreamChannel::SetMinStarveTime(int minstarvetime)
 {
     m_SChP.MinStarveTime = minstarvetime;
 }
-
 
 void EAXS_StreamChannel::ProcessTrackStreamerOn()
 {
     m_bIsTrackStreamerOn = true;
 }
 
-
 void EAXS_StreamChannel::ProcessTrackStreamerOff()
 {
     m_bIsTrackStreamerOn = false;
 }
-
 
 eSTRMTYPE EAXS_StreamChannel::GetStreamType()
 {
     return m_SChP.StrmType;
 }
 
-
 eSTRMSTATE EAXS_StreamChannel::GetStreamState()
 {
     return m_SChP.StrmState;
 }
-
 
 #pragma optimize("y", off)
 int EAXS_StreamChannel::GetStrmStatus(SNDSTREAMSTATUS* sss)
@@ -102,7 +88,6 @@ int EAXS_StreamChannel::GetStrmStatus(SNDSTREAMSTATUS* sss)
 }
 #pragma optimize("", on)
 
-// PC 004C45B0..004C460F; native ignores the queued-request result.
 #pragma optimize("y", off)
 int EAXS_StreamChannel::PlayStrmReq(const char* filename, long offset)
 {

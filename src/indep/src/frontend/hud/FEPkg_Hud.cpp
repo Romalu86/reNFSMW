@@ -1,16 +1,18 @@
+#include "../../Identifiers/InterfaceValues.hpp"
+#include "../../Identifiers/MemoryFlags.hpp"
+#include "../../Identifiers/MenuFlags.hpp"
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include <C99Format.h>
 #include "../../eaxsound/EAXSound.hpp"
 #include "FEPkg_Hud.hpp"
-
-// PC 00569730 | PS2 ChooseMaxRpmTextureNumber__7FEngHudf
-float FEngHud::ChooseMaxRpmTextureNumber(float rpm)
+float FEngHud::ChooseMaxRpmTextureNumber(float maxRpm)
 {
-    if (rpm<7000.0f) return 7000.0f;
-    if (rpm<8000.0f) return 8000.0f;
-    if (rpm<9000.0f) return 9000.0f;
+    if (maxRpm<7000.0f) return 7000.0f;
+    if (maxRpm<8000.0f) return 8000.0f;
+    if (maxRpm<9000.0f) return 9000.0f;
     return 10000.0f;
 }
-
 #include <cstdint>
 #include "FeMinimap.hpp"
 #include "FeMinimapStreamer.hpp"
@@ -25,7 +27,6 @@ float FEngHud::ChooseMaxRpmTextureNumber(float rpm)
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../../../bware/inc/bware.hpp"
 namespace GRace {
-// Original Type enum FDR13/0x00ECA9BC; shared Gameplay header forward declares : int.
 enum Type {
     kRaceType_None=-1,kRaceType_P2P=0,kRaceType_Circuit=1,kRaceType_Drag=2,
     kRaceType_Knockout=3,kRaceType_Tollbooth=4,kRaceType_SpeedTrap=5,kRaceType_Checkpoint=6,
@@ -33,8 +34,8 @@ enum Type {
     kRaceType_JumpToMilestone=10,kRaceType_NumTypes=11
 };
 }
-void eWaitUntilRenderingDone();int bFileSize(const char*);int bFileExists(const char*);
-void SetSoundControlState(bool,eSNDCTLSTATE,char*);
+void eWaitUntilRenderingDone();int bFileSize(const char* filename);int bFileExists(const char* filename);
+void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
 HudResourceManager TheHudResourceManager;
 #pragma bss_seg(".bss$115")
 int HudResourceManager::mPhase;
@@ -64,7 +65,6 @@ const char* hudSplitTexturePackFilename_="GLOBAL\\HUDTEXSPLIT.BIN";
 #pragma data_seg(push, ".data$540")
 const char* hudDragSplitTexturePackFilename_="GLOBAL\\HUDTEXDRAGSPLIT.BIN";
 #pragma data_seg(pop)
-
 HudResourceManager::HudResourceManager()
 {
     mHudResourcesState=HRM_NOT_LOADED;pHudTextures=0;
@@ -103,14 +103,14 @@ bool HudResourceManager::AreResourcesLoaded(ePlayerHudType ht)
 
 CarPart* HudResourceManager::GetCarPart(ePlayerHudType ht ,CAR_SLOT_ID carSlotId)
 {
-    GRaceStatus& status=GRaceStatus::Get();
+    GRaceStatus& raceStatus=GRaceStatus::Get();
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
     FEPlayerCarDB* stable=&profile->PlayersCarStable;
     FECarRecord* car;
-    if(status.GetRaceContext()==static_cast<GRace::Context>(2)) car=stable->GetCarRecordByHandle(profile->GetCareer()->CurrentCar);
+    if(raceStatus.GetRaceContext()==static_cast<GRace::Context>(2)) car=stable->GetCarRecordByHandle(profile->GetCareer()->CurrentCar);
     else
     {
-        GRaceParameters* raceParams=status.GetRaceParameters();
+        GRaceParameters* raceParams=raceStatus.GetRaceParameters();
         if(!raceParams || raceParams->GetIsPursuitRace()) return 0;
         car=stable->GetCarRecordByHandle(FEDatabase->GetQuickRaceSettings(GRace::kRaceType_NumTypes)->GetSelectedCar(0));
     }
@@ -129,7 +129,7 @@ int HudResourceManager::GetCustomHudColour(ePlayerHudType ht,CAR_SLOT_ID carSlot
     unsigned char r=static_cast<unsigned char>(part->GetAppliedAttributeIParam(bStringHash("RED"),0));
     unsigned char g=static_cast<unsigned char>(part->GetAppliedAttributeIParam(bStringHash("GREEN"),0));
     unsigned char b=static_cast<unsigned char>(part->GetAppliedAttributeIParam(bStringHash("BLUE"),0));
-    return static_cast<int>(0xFF000000u|(static_cast<unsigned int>(r)<<16)|(static_cast<unsigned int>(g)<<8)|b);
+    return static_cast<int>(FE_COLOR_OPAQUE_ALPHA|(static_cast<unsigned int>(r)<<16)|(static_cast<unsigned int>(g)<<8)|b);
 }
 #pragma optimize("", on)
 
@@ -151,8 +151,8 @@ bool HudResourceManager::ChooseMinimapTextureName(ePlayerHudType hudType,char* t
     if(hudType==PHT_DRAG) return false;
     if(GRaceStatus::Exists())
     {
-        GRaceStatus& status=GRaceStatus::Get();
-        if(status.GetPlayMode()==GRaceStatus::kPlayMode_Roaming)
+        GRaceStatus& raceStatus=GRaceStatus::Get();
+        if(raceStatus.GetPlayMode()==GRaceStatus::kPlayMode_Roaming)
         {
             unsigned char bin=FEDatabase->GetCareerSettings()->CurrentBin;
             if(bin>12) bSNPrintf(texture_name,texture_name_size,"MINI_MAP_UNLOCK_1");
@@ -161,7 +161,7 @@ bool HudResourceManager::ChooseMinimapTextureName(ePlayerHudType hudType,char* t
         }
         else
         {
-            GRaceParameters* raceParams=status.GetRaceParameters();
+            GRaceParameters* raceParams=raceStatus.GetRaceParameters();
             if(raceParams)
             {
                 if(raceParams->GetIsPursuitRace())
@@ -185,10 +185,10 @@ void HudResourceManager::LoadRequiredResources(ePlayerHudType ht,const char* pkg
     mPhase=0;
     const char* hud_tex_file=GetHudTexPackFilename(ht);
     eWaitUntilRenderingDone();
-    int allocation_params=0x2000;
+    int allocation_params=B_MEMORY_ALIGN_128;
     if(ht==PHT_DRAG)
     {
-        allocation_params=0x2047;
+        allocation_params=B_MEMORY_POOL7_ALIGN_128_FROM_TOP;
         TheTrackStreamer.MakeSpaceInPool(bFileSize(hud_tex_file),true);
     }
     pHudTextures=CreateResourceFile(hud_tex_file,RESOURCE_FILE_INGAME,0,0,0);
@@ -221,15 +221,15 @@ void HudResourceManager::LoadingCompleteCallback()
         {
             float redlineRotation;
             ChooseLoadableTextures(LoadingResourcesForHudType,mTachLinesHash,redlineRotation);
-            FEngSetMultiImageRot(static_cast<FEMultiImage*>(FEngFindObject(mPackageName,0xCDFCE1B0)),redlineRotation);
+            FEngSetMultiImageRot(static_cast<FEMultiImage*>(FEngFindObject(mPackageName,FE_KEY_RPM_REDLINE)),redlineRotation);
             eLoadStreamingTexturePack(mCustHudTexPackName,LoadedCustomHudTexturePackCallbackBridge,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
         }
         else
         {
             float redlineRotation;
             ChooseLoadableTextures(LoadingResourcesForHudType,mTachLinesHash,redlineRotation);
-            FEngSetMultiImageRot(static_cast<FEMultiImage*>(FEngFindObject(mPackageName,0xCDFCE1B0)),redlineRotation);
-            FEngSetTextureHash(FEngFindImage(mPackageName,0x309878BC),static_cast<unsigned int>(mTachLinesHash));
+            FEngSetMultiImageRot(static_cast<FEMultiImage*>(FEngFindObject(mPackageName,FE_KEY_RPM_REDLINE)),redlineRotation);
+            FEngSetTextureHash(FEngFindImage(mPackageName,FE_KEY_TAC_LINES7500),static_cast<unsigned int>(mTachLinesHash));
             unsigned int hash=static_cast<unsigned int>(mTachLinesHash);
             eLoadStreamingTexture(&hash,1,static_cast<void(*)(unsigned int)>(&HudResourceManager::LoadingCompleteCallbackBridge),static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
         }
@@ -261,18 +261,18 @@ void HudResourceManager::LoadedCustomHudTexturesCallback()
         unsigned int fengObjHash=0;CAR_SLOT_ID carSlotIdForColour=static_cast<CAR_SLOT_ID>(0);
         switch(mPhaseCust)
         {
-        case 0:fengObjHash=0x05D19F25;carSlotIdForColour=static_cast<CAR_SLOT_ID>(133);break;
-        case 1:fengObjHash=0x309878BC;carSlotIdForColour=static_cast<CAR_SLOT_ID>(135);break;
-        case 2:fengObjHash=0xC62AD685;carSlotIdForColour=static_cast<CAR_SLOT_ID>(135);break;
-        case 3:fengObjHash=0xF0250DAC;carSlotIdForColour=static_cast<CAR_SLOT_ID>(134);break;
-        case 4:fengObjHash=0x6D5ECE44;carSlotIdForColour=static_cast<CAR_SLOT_ID>(134);break;
+        case 0:fengObjHash=FE_KEY_HUD_DIAL_COLOR_INT;carSlotIdForColour=static_cast<CAR_SLOT_ID>(133);break;
+        case 1:fengObjHash=FE_KEY_TAC_LINES7500;carSlotIdForColour=static_cast<CAR_SLOT_ID>(135);break;
+        case 2:fengObjHash=FE_KEY_TURBO_LINES_NATIVE;carSlotIdForColour=static_cast<CAR_SLOT_ID>(135);break;
+        case 3:fengObjHash=FE_KEY_HUD_NEEDLE_COLOR;carSlotIdForColour=static_cast<CAR_SLOT_ID>(134);break;
+        case 4:fengObjHash=FE_KEY_HUD_SECONDARY_NEEDLE_COLOR;carSlotIdForColour=static_cast<CAR_SLOT_ID>(134);break;
         }
         int custColour=GetCustomHudColour(LoadingResourcesForHudType,carSlotIdForColour);
         if(custColour) FEngSetColor(FEngFindObject(mPackageName,fengObjHash),static_cast<unsigned int>(custColour));
         FEngSetTextureHash(FEngFindImage(mPackageName,static_cast<int>(fengObjHash)),mCustomizeHUDTexTextureResources[mPhaseCust]);
     }
     int custColour=GetCustomHudColour(LoadingResourcesForHudType,static_cast<CAR_SLOT_ID>(135));
-    if(custColour) FEngSetColor(FEngFindObject(mPackageName,0xC3383B63),static_cast<unsigned int>(custColour));
+    if(custColour) FEngSetColor(FEngFindObject(mPackageName,FE_KEY_HUD_CUSTOM_COLOR),static_cast<unsigned int>(custColour));
     LoadingCompleteCallback();
 }
 
@@ -309,12 +309,12 @@ void FEngHud::FadeAll(bool fadeIn)
 {
     if(fadeIn)
     {
-        cFEng::Get()->QueuePackageMessage(0xBCC00F05,pPackageName,0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_FADE_IN,pPackageName,0);
         cFEng::Get()->QueuePackageMessage(FEHashUpper("DEACTIVATE"),pPackageName,0);
     }
     else
     {
-        cFEng::Get()->QueuePackageMessage(0x54C20A66,pPackageName,0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_FADE_OUT,pPackageName,0);
         cFEng::Get()->QueuePackageMessage(FEHashUpper("ACTIVATE"),pPackageName,0);
     }
 }
@@ -354,12 +354,12 @@ void FEngHud::SetWideScreenMode()
     mCurrentWidescreenSetting=widescreen;
     if(widescreen)
     {
-        cFEng::Get()->QueuePackageMessage(0x62ED04EC,pPackageName,0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_WIDESCREEN_MODE,pPackageName,0);
         if(pMinimap) static_cast<Minimap*>(pMinimap)->AdjustForWidescreen(true);
     }
     else
     {
-        cFEng::Get()->QueuePackageMessage(0x53EC068C,pPackageName,0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_NORMAL_MODE,pPackageName,0);
         if(pMinimap) static_cast<Minimap*>(pMinimap)->AdjustForWidescreen(false);
     }
 }
@@ -378,32 +378,32 @@ void HideEverySingleHud()
 void FEngHud::SetHudFeatures(HudFeaturesType hud_features)
 {
     HudFeaturesType changed=CurrentHudFeatures^hud_features;
-    if(pSpeedometer && (changed & 0x8000000ull)) pSpeedometer->Toggle(hud_features);
-    if(pTachometer && (changed & 0x2ull)) pTachometer->Toggle(hud_features);
-    if(pTachometerDrag && (changed & 0x2ull)) pTachometerDrag->Toggle(hud_features);
-    if(pShiftUpdater && (changed & 0x20000000ull)) pShiftUpdater->Toggle(hud_features);
-    if(pTurboMeter && (changed & 0x20000ull)) pTurboMeter->Toggle(hud_features);
-    if(pEngineTemp && (changed & 0x40ull)) pEngineTemp->Toggle(hud_features);
-    if(pNitrous && (changed & 0x800ull)) pNitrous->Toggle(hud_features);
-    if(pSpeedBreakerMeter && (changed & 0x40000ull)) pSpeedBreakerMeter->Toggle(hud_features);
-    if(pHeatMeter && (changed & 0x4000ull)) pHeatMeter->Toggle(hud_features);
-    if(pMinimap && (changed & 0x10000ull)) pMinimap->Toggle(hud_features);
-    if(pGetAwayMeter && (changed & 0x200ull)) pGetAwayMeter->Toggle(hud_features);
-    if(pMenuZoneTrigger && (changed & 0x400000ull)) pMenuZoneTrigger->Toggle(hud_features);
-    if(pRaceInformation && (changed & 0x4000000ull)) pRaceInformation->Toggle(hud_features);
-    if(pLeaderBoard && ((changed & 0x8ull) || (changed & 0x10ull))) pLeaderBoard->Toggle(hud_features);
-    if(pPursuitBoard && (changed & 0x100000ull)) pPursuitBoard->Toggle(hud_features);
-    if(pMilestoneBoard && (changed & 0x400000000ull)) pMilestoneBoard->Toggle(hud_features);
-    if(pBustedMeter && (changed & 0x800000ull)) pBustedMeter->Toggle(hud_features);
-    if(pTimeExtension && (changed & 0x2000000ull)) pTimeExtension->Toggle(hud_features);
-    if(pCostToState && (changed & 0x1000ull)) pCostToState->Toggle(hud_features);
-    if(pReputation && (changed & 0x1000ull)) pReputation->Toggle(hud_features);
-    if(pWrongWIndi && (changed & 0x20ull)) pWrongWIndi->Toggle(hud_features);
-    if(pRaceOverMessage && (changed & 0x4ull)) pRaceOverMessage->Toggle(hud_features);
-    if(pGenericMessage && (changed & 0x1000000ull)) pGenericMessage->Toggle(hud_features);
-    if(pRadarDetector && (changed & 0x200000ull)) pRadarDetector->Toggle(hud_features);
-    if(p321Go && (changed & 0x400ull)) p321Go->Toggle(hud_features);
-    if(pInfractions && (changed & 0x200000000ull)) pInfractions->Toggle(hud_features);
+    if(pSpeedometer && (changed & HUD_FEATURE_SPEEDOMETER)) pSpeedometer->Toggle(hud_features);
+    if(pTachometer && (changed & HUD_FEATURE_TACHOMETER)) pTachometer->Toggle(hud_features);
+    if(pTachometerDrag && (changed & HUD_FEATURE_TACHOMETER)) pTachometerDrag->Toggle(hud_features);
+    if(pShiftUpdater && (changed & HUD_FEATURE_SHIFT_UPDATER)) pShiftUpdater->Toggle(hud_features);
+    if(pTurboMeter && (changed & HUD_FEATURE_TURBO_METER)) pTurboMeter->Toggle(hud_features);
+    if(pEngineTemp && (changed & HUD_FEATURE_ENGINE_TEMPERATURE)) pEngineTemp->Toggle(hud_features);
+    if(pNitrous && (changed & HUD_FEATURE_NITROUS)) pNitrous->Toggle(hud_features);
+    if(pSpeedBreakerMeter && (changed & HUD_FEATURE_SPEED_BREAKER)) pSpeedBreakerMeter->Toggle(hud_features);
+    if(pHeatMeter && (changed & HUD_FEATURE_HEAT_METER)) pHeatMeter->Toggle(hud_features);
+    if(pMinimap && (changed & HUD_FEATURE_MINIMAP)) pMinimap->Toggle(hud_features);
+    if(pGetAwayMeter && (changed & HUD_FEATURE_GETAWAY_METER)) pGetAwayMeter->Toggle(hud_features);
+    if(pMenuZoneTrigger && (changed & HUD_FEATURE_MENU_ZONE_TRIGGER)) pMenuZoneTrigger->Toggle(hud_features);
+    if(pRaceInformation && (changed & HUD_FEATURE_RACE_INFORMATION)) pRaceInformation->Toggle(hud_features);
+    if(pLeaderBoard && ((changed & HUD_FEATURE_LEADERBOARD) || (changed & HUD_FEATURE_LEADERBOARD_DETAILS))) pLeaderBoard->Toggle(hud_features);
+    if(pPursuitBoard && (changed & HUD_FEATURE_PURSUIT_BOARD)) pPursuitBoard->Toggle(hud_features);
+    if(pMilestoneBoard && (changed & HUD_FEATURE_MILESTONE_BOARD)) pMilestoneBoard->Toggle(hud_features);
+    if(pBustedMeter && (changed & HUD_FEATURE_BUSTED_METER)) pBustedMeter->Toggle(hud_features);
+    if(pTimeExtension && (changed & HUD_FEATURE_TIME_EXTENSION)) pTimeExtension->Toggle(hud_features);
+    if(pCostToState && (changed & HUD_FEATURE_COST_AND_REPUTATION)) pCostToState->Toggle(hud_features);
+    if(pReputation && (changed & HUD_FEATURE_COST_AND_REPUTATION)) pReputation->Toggle(hud_features);
+    if(pWrongWIndi && (changed & HUD_FEATURE_WRONG_WAY)) pWrongWIndi->Toggle(hud_features);
+    if(pRaceOverMessage && (changed & HUD_FEATURE_RACE_OVER)) pRaceOverMessage->Toggle(hud_features);
+    if(pGenericMessage && (changed & HUD_FEATURE_GENERIC_MESSAGE)) pGenericMessage->Toggle(hud_features);
+    if(pRadarDetector && (changed & HUD_FEATURE_RADAR_DETECTOR)) pRadarDetector->Toggle(hud_features);
+    if(p321Go && (changed & HUD_FEATURE_COUNTDOWN)) p321Go->Toggle(hud_features);
+    if(pInfractions && (changed & HUD_FEATURE_INFRACTIONS)) pInfractions->Toggle(hud_features);
     CurrentHudFeatures=hud_features;
 }
 
@@ -425,14 +425,14 @@ void FEngHud::SetHudFeatures(HudFeaturesType hud_features)
 class FadeScreen : public MenuScreen
 {
 public:
-    FadeScreen(ScreenConstructorData*);~FadeScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    FadeScreen(ScreenConstructorData* sd);~FadeScreen() ;
+    void NotificationMessage(unsigned int Message,FEObject* obj,unsigned int param1,unsigned int param2) ;
     static bool IsFadeScreenOn();
 };
 class EFadeScreenOff : public Event
 {
 public:
-    // Original nested type record 0x011FF108.
+
     struct StaticData : public Event::StaticData
     {
         int fDurationScript;
@@ -494,9 +494,9 @@ void FEngHud::JoyHandle(IPlayer* player)
                         }
                     }
                 }
-                GRaceStatus& status=GRaceStatus::Get();
-                if(status.GetPlayMode()==GRaceStatus::kPlayMode_Racing
-                    && !status.GetRaceParameters()->GetIsPursuitRace())
+                GRaceStatus& raceStatus=GRaceStatus::Get();
+                if(raceStatus.GetPlayMode()==GRaceStatus::kPlayMode_Racing
+                    && !raceStatus.GetRaceParameters()->GetIsPursuitRace())
                     new EShowResults(FERESULTTYPE_RACE,true);
                 else if(mInPursuit)
                     new EShowResults(FERESULTTYPE_PURSUIT,true);
@@ -534,7 +534,7 @@ void FEngHud::JoyHandle(IPlayer* player)
 }
 #pragma inline_depth()
 
-extern unsigned char pcRaceResultsBlockFlag;
+extern unsigned char pcOnlineErrorPending;
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -553,7 +553,7 @@ HudFeaturesType FEngHud::DetermineHudFeatures(IPlayer* player)
     if(cFEng::Get()->IsPackagePushed("Pause_Main.fng")
         || cFEng::Get()->IsPackagePushed("MC_Main.fng")
         || cFEng::Get()->IsPackagePushed("PostRace_Results.fng")
-        || pcRaceResultsBlockFlag)
+        || pcOnlineErrorPending)
         return 0;
     if(!TheHudResourceManager.AreResourcesLoaded(mPlayerHudType)
         || UTL::Collections::Singleton<INIS>::Get())
@@ -564,57 +564,57 @@ HudFeaturesType FEngHud::DetermineHudFeatures(IPlayer* player)
 
     HudFeaturesType features=0;
     const bool mainWorld=TrackInfo::LoadedTrackInfo->TrackNumber==2000;
-    GRaceStatus& status=GRaceStatus::Get();
+    GRaceStatus& raceStatus=GRaceStatus::Get();
     GameplaySettings* gameplay=FEDatabase->GetGameplaySettings();
-    const unsigned char minimapMode=status.GetRaceParameters()
+    const unsigned char minimapMode=raceStatus.GetRaceParameters()
         ? gameplay->RacingMiniMapMode : gameplay->ExploringMiniMapMode;
     if(minimapMode!=2 && mainWorld)
     {
-        features=0x10000ull;
-        if(!TheOnlineManager.IsOnlineRace()) features=0x14000ull;
+        features=HUD_FEATURE_MINIMAP;
+        if(!TheOnlineManager.IsOnlineRace()) features=HUD_FEATURE_MINIMAP_WITH_HEAT;
     }
     const bool dragRace=GRaceStatus::IsDragRace();
     PlayerSettings* settings=FEDatabase->GetPlayerSettings(PlayerNumber);
     if(dragRace ? settings->PositionOn : settings->GaugesOn)
-        features|=0x8000000ull;
+        features|=HUD_FEATURE_SPEEDOMETER;
     if(settings->GaugesOn)
     {
         features|=2;
-        if(mHasTurbo) features|=0x20000ull;
-        if(GRaceStatus::IsDragRace()) features|=0x40ull;
-        features|=0x800ull;
-        if(!TheOnlineManager.IsOnlineRace()) features|=0x40000ull;
+        if(mHasTurbo) features|=HUD_FEATURE_TURBO_METER;
+        if(GRaceStatus::IsDragRace()) features|=HUD_FEATURE_ENGINE_TEMPERATURE;
+        features|=HUD_FEATURE_NITROUS;
+        if(!TheOnlineManager.IsOnlineRace()) features|=HUD_FEATURE_SPEED_BREAKER;
     }
     bool pursuitRace=false;
-    GRaceParameters* parameters=status.GetRaceParameters();
+    GRaceParameters* parameters=raceStatus.GetRaceParameters();
     if(parameters) pursuitRace=parameters->GetIsPursuitRace();
-    if(status.GetPlayMode()==GRaceStatus::kPlayMode_Racing && !pursuitRace)
+    if(raceStatus.GetPlayMode()==GRaceStatus::kPlayMode_Racing && !pursuitRace)
     {
         settings=FEDatabase->GetPlayerSettings(PlayerNumber);
         if(settings->LeaderboardOn) features|=8;
-        if(settings->PositionOn) features|=0x4000000ull;
+        if(settings->PositionOn) features|=HUD_FEATURE_RACE_INFORMATION;
     }
     else
-        features|=0x400100000ull;
+        features|=HUD_FEATURE_PURSUIT_AND_MILESTONE_BOARDS;
     if(FEDatabase->GetPlayerSettings(PlayerNumber)->SplitTimeType!=4)
-        features|=0x10ull;
-    if(GRaceStatus::IsTollboothRace()) features|=0x2000000ull;
+        features|=HUD_FEATURE_LEADERBOARD_DETAILS;
+    if(GRaceStatus::IsTollboothRace()) features|=HUD_FEATURE_TIME_EXTENSION;
     if(player->GetSettings()->ScoreOn)
     {
-        if(static_cast<int>(status.GetRaceContext())==2)
-            features|=0x1000ull;
+        if(static_cast<int>(raceStatus.GetRaceContext())==2)
+            features|=HUD_FEATURE_COST_AND_REPUTATION;
         else
         {
-            parameters=status.GetRaceParameters();
-            if(parameters && parameters->GetIsPursuitRace()) features|=0x1000ull;
+            parameters=raceStatus.GetRaceParameters();
+            if(parameters && parameters->GetIsPursuitRace()) features|=HUD_FEATURE_COST_AND_REPUTATION;
         }
     }
-    if(status.GetPlayMode()==GRaceStatus::kPlayMode_Racing) features|=0x20ull;
+    if(raceStatus.GetPlayMode()==GRaceStatus::kPlayMode_Racing) features|=HUD_FEATURE_WRONG_WAY;
     IRaceOverMessage* raceOver;
     if(PcQueryInterface(&raceOver) && raceOver->ShouldShowRaceOverMessage())
         features|=4;
-    features|=0x331C80400ull;
-    if(!TheOnlineManager.IsOnlineRace()) features|=0x200000ull;
+    features|=HUD_FEATURE_COMMON_DRIVING;
+    if(!TheOnlineManager.IsOnlineRace()) features|=HUD_FEATURE_RADAR_DETECTOR;
     return features;
 }
 #pragma inline_depth()
@@ -627,7 +627,7 @@ void FEngHud::Update(IPlayer* player,float dT )
     if(mActionQ.IsEnabled())
     {
         GameFlowState state=TheGameFlowManager.GetState();
-        if(state!=GAMEFLOW_STATE_LOADING_REGION && state!=GAMEFLOW_STATE_LOADING_TRACK && !bIsRestartingRace && !UTL::Collections::Singleton<INIS>::Get() && FadeScreen::IsFadeScreenOn()) new EFadeScreenOff(0x014035FB);
+        if(state!=GAMEFLOW_STATE_LOADING_REGION && state!=GAMEFLOW_STATE_LOADING_TRACK && !bIsRestartingRace && !UTL::Collections::Singleton<INIS>::Get() && FadeScreen::IsFadeScreenOn()) new EFadeScreenOff(FE_KEY_HUD_FADE_SCREEN_OFF);
     }
     SetWideScreenMode();
     if(features)
@@ -726,8 +726,8 @@ FEngHud::~FEngHud()
 #include "FeGetawayMeter.hpp"
 #include "../../feng/FEString.h"
 
-FEngHud::FEngHud(ePlayerHudType type,const char* package,IPlayer* player,int playerNumber)
-    : UTL::COM::Object(20), IHud(this), mPlayerHudType(type), PlayerNumber(playerNumber),
+FEngHud::FEngHud(ePlayerHudType type,const char* pkg_name,IPlayer* player,int player_number)
+    : UTL::COM::Object(20), IHud(this), mPlayerHudType(type), PlayerNumber(player_number),
       mActionQ(true), mInPursuit(false), mHasTurbo(false), pSpeedometer(0),
       pTachometer(0), pTachometerDrag(0), pShiftUpdater(0), pCostToState(0),
       pReputation(0), pHeatMeter(0), pTurboMeter(0), pEngineTemp(0), pNitrous(0),
@@ -738,60 +738,60 @@ FEngHud::FEngHud(ePlayerHudType type,const char* package,IPlayer* player,int pla
       pMenuZoneTrigger(0), pInfractions(0), mCurrentWidescreenSetting(false)
 {
     pPlayer=player;
-    pPackageName=package;
+    pPackageName=pkg_name;
     if(mPlayerHudType!=PHT_SPLIT2&&mPlayerHudType!=PHT_DRAG_SPLIT2)
         TheHudResourceManager.LoadRequiredResources(mPlayerHudType,pPackageName);
-    cFEng::Get()->PushNoControlPackage(package,static_cast<FE_PACKAGE_PRIORITY>(102));
-    FEngSetAllObjectsInPackageVisibility(package,false);
-    pSpeedometer=new (__FILE__, __LINE__) Speedometer(this,pPackageName,playerNumber);
-    pRaceInformation=new (__FILE__, __LINE__) RaceInformation(this,package,playerNumber);
-    pLeaderBoard=new (__FILE__, __LINE__) LeaderBoard(this,package,playerNumber);
-    pNitrous=new (__FILE__, __LINE__) NitrousGauge(this,package,playerNumber);
-    pRaceOverMessage=new (__FILE__, __LINE__) RaceOverMessage(this,package,playerNumber);
-    pGenericMessage=new (__FILE__, __LINE__) GenericMessage(this,package,playerNumber);
-    pTurboMeter=new (__FILE__, __LINE__) TurboMeter(this,package,playerNumber);
-    pWrongWIndi=new (__FILE__, __LINE__) WrongWIndi(this,package,playerNumber);
-    p321Go=new (__FILE__, __LINE__) Countdown(this,package,playerNumber);
+    cFEng::Get()->PushNoControlPackage(pkg_name,static_cast<FE_PACKAGE_PRIORITY>(102));
+    FEngSetAllObjectsInPackageVisibility(pkg_name,false);
+    pSpeedometer=new (__FILE__, __LINE__) Speedometer(this,pPackageName,player_number);
+    pRaceInformation=new (__FILE__, __LINE__) RaceInformation(this,pkg_name,player_number);
+    pLeaderBoard=new (__FILE__, __LINE__) LeaderBoard(this,pkg_name,player_number);
+    pNitrous=new (__FILE__, __LINE__) NitrousGauge(this,pkg_name,player_number);
+    pRaceOverMessage=new (__FILE__, __LINE__) RaceOverMessage(this,pkg_name,player_number);
+    pGenericMessage=new (__FILE__, __LINE__) GenericMessage(this,pkg_name,player_number);
+    pTurboMeter=new (__FILE__, __LINE__) TurboMeter(this,pkg_name,player_number);
+    pWrongWIndi=new (__FILE__, __LINE__) WrongWIndi(this,pkg_name,player_number);
+    p321Go=new (__FILE__, __LINE__) Countdown(this,pkg_name,player_number);
     if(mPlayerHudType==PHT_DRAG||mPlayerHudType==PHT_DRAG_SPLIT1||mPlayerHudType==PHT_DRAG_SPLIT2)
     {
-        pEngineTemp=new (__FILE__, __LINE__) EngineTempGauge(this,package,playerNumber);
-        pTachometerDrag=new (__FILE__, __LINE__) DragTachometer(this,pPackageName,playerNumber);
-        pShiftUpdater=new (__FILE__, __LINE__) ShiftUpdater(this,pPackageName,playerNumber);
+        pEngineTemp=new (__FILE__, __LINE__) EngineTempGauge(this,pkg_name,player_number);
+        pTachometerDrag=new (__FILE__, __LINE__) DragTachometer(this,pPackageName,player_number);
+        pShiftUpdater=new (__FILE__, __LINE__) ShiftUpdater(this,pPackageName,player_number);
     }
     else
     {
-        pTimeExtension=new (__FILE__, __LINE__) TimeExtension(this,package,playerNumber);
-        pTachometer=new (__FILE__, __LINE__) Tachometer(this,pPackageName,playerNumber);
+        pTimeExtension=new (__FILE__, __LINE__) TimeExtension(this,pkg_name,player_number);
+        pTachometer=new (__FILE__, __LINE__) Tachometer(this,pPackageName,player_number);
         if(mPlayerHudType==PHT_STANDARD)
         {
             if(GRaceStatus::Exists()&&GRaceStatus::Get().GetRaceContext()==static_cast<GRace::Context>(2))
-                pReputation=new (__FILE__, __LINE__) Reputation(this,package,playerNumber);
-            pHeatMeter=new (__FILE__, __LINE__) HeatMeter(this,package,playerNumber);
-            pCostToState=new (__FILE__, __LINE__) CostToState(this,package,playerNumber);
-            pPursuitBoard=new (__FILE__, __LINE__) PursuitBoard(this,package,playerNumber);
-            pMilestoneBoard=new (__FILE__, __LINE__) MilestoneBoard(this,package,playerNumber);
-            pBustedMeter=new (__FILE__, __LINE__) BustedMeter(this,package,playerNumber);
-            pMenuZoneTrigger=new (__FILE__, __LINE__) MenuZoneTrigger(this,package,playerNumber);
-            pInfractions=new (__FILE__, __LINE__) Infractions(this,package,playerNumber);
-            pRadarDetector=new (__FILE__, __LINE__) RadarDetector(this,package,playerNumber);
+                pReputation=new (__FILE__, __LINE__) Reputation(this,pkg_name,player_number);
+            pHeatMeter=new (__FILE__, __LINE__) HeatMeter(this,pkg_name,player_number);
+            pCostToState=new (__FILE__, __LINE__) CostToState(this,pkg_name,player_number);
+            pPursuitBoard=new (__FILE__, __LINE__) PursuitBoard(this,pkg_name,player_number);
+            pMilestoneBoard=new (__FILE__, __LINE__) MilestoneBoard(this,pkg_name,player_number);
+            pBustedMeter=new (__FILE__, __LINE__) BustedMeter(this,pkg_name,player_number);
+            pMenuZoneTrigger=new (__FILE__, __LINE__) MenuZoneTrigger(this,pkg_name,player_number);
+            pInfractions=new (__FILE__, __LINE__) Infractions(this,pkg_name,player_number);
+            pRadarDetector=new (__FILE__, __LINE__) RadarDetector(this,pkg_name,player_number);
         }
         if(mPlayerHudType==PHT_STANDARD||mPlayerHudType==PHT_SPLIT1)
-            pMinimap=new (__FILE__, __LINE__) Minimap(package,playerNumber);
+            pMinimap=new (__FILE__, __LINE__) Minimap(pkg_name,player_number);
     }
     if(mPlayerHudType==PHT_STANDARD||mPlayerHudType==PHT_DRAG)
     {
-        pSpeedBreakerMeter=new (__FILE__, __LINE__) SpeedBreakerMeter(this,package,playerNumber);
-        pGetAwayMeter=new ("Hud_GetAwayMeter", 0) GetAwayMeter(this,package,playerNumber);
+        pSpeedBreakerMeter=new (__FILE__, __LINE__) SpeedBreakerMeter(this,pkg_name,player_number);
+        pGetAwayMeter=new ("Hud_GetAwayMeter", 0) GetAwayMeter(this,pkg_name,player_number);
     }
     if(TheOnlineManager.IsOnlineRace())
-        pOnlineSupport=new (__FILE__, __LINE__) OnlineHUDSupport(package);
+        pOnlineSupport=new (__FILE__, __LINE__) OnlineHUDSupport(pkg_name);
     else
     {
-        FEngSetInvisible(FEngFindString(package,static_cast<int>(0xC18C12FDu)));
-        FEngSetInvisible(FEngFindString(package,static_cast<int>(0xC18C12FEu)));
+        FEngSetInvisible(FEngFindString(pkg_name,static_cast<int>(FE_KEY_HUD_PRIMARY_LABEL)));
+        FEngSetInvisible(FEngFindString(pkg_name,static_cast<int>(FE_KEY_HUD_SECONDARY_LABEL)));
     }
     CurrentHudFeatures=0;
-    SetHudFeatures(0xFFFFFFFFull);
+    SetHudFeatures(HUD_FEATURE_ALL_LOW_BITS);
     SetHudFeatures(0);
     JoyEnable();
 }
@@ -799,7 +799,7 @@ FEngHud::FEngHud(ePlayerHudType type,const char* package,IPlayer* player,int pla
 #include "../../camera/CameraMover.hpp"
 #include "../FEManager.hpp"
 
-// PC00595D40..00595E12; original own procedure00EF78D8 and original locals.
+
 bool FEngHud::ShouldRearViewMirrorBeVisible(EVIEW_ID viewId)
 {
     eView* view=&eViews[viewId];

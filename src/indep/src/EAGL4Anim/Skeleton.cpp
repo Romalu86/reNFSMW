@@ -10,18 +10,18 @@ void Skeleton::BuildBoneMask(int boneIdx,bool subtree,BoneMask& bm,int rootBoneI
     int i=boneIdx;
     do { bm.SetBone(i,true); i=bones[i].mParentIdx; } while (i>=rootBoneIdx);
     if (subtree) for (i=GetNumBones()-1;i>boneIdx;--i) {
-        int p=bones[i].mParentIdx;
-        while (p>boneIdx) p=bones[p].mParentIdx;
-        if (p==boneIdx) bm.SetBone(i,true);
+        int parentIndex=bones[i].mParentIdx;
+        while (parentIndex>boneIdx) parentIndex=bones[parentIndex].mParentIdx;
+        if (parentIndex==boneIdx) bm.SetBone(i,true);
     }
 }
 
 void Skeleton::BuildMirrorBoneMask(const BoneMask& bm,BoneMask& result) const
 {
     if (&bm==&result) {
-        BoneMask tmp(bm);
+        BoneMask sourceMask(bm);
         result.SetAll(false);
-        for (int i=0;i<GetNumBones();++i) if (tmp.GetBone(i)) result.SetBone(GetBoneData(i).mLeftRightIdx,true);
+        for (int i=0;i<GetNumBones();++i) if (sourceMask.GetBone(i)) result.SetBone(GetBoneData(i).mLeftRightIdx,true);
     } else {
         result.SetAll(false);
         for (int i=0;i<GetNumBones();++i) if (bm.GetBone(i)) result.SetBone(GetBoneData(i).mLeftRightIdx,true);
@@ -314,8 +314,8 @@ void Skeleton::PoseQTToGlobal(int beginBoneIdx,int endBoneIdx,float* pose,EAGL4:
     for (int i=beginBoneIdx;i<=endBoneIdx;++i) {
         float* poseData=pose+12*i;
         output[i].BuildQT(poseData[4],poseData[5],poseData[6],poseData[7],poseData[8],poseData[9],poseData[10]);
-        const int p=GetBoneData(i).mParentIdx;
-        if (p>=0) MatrixMultiply(output+i,output+p,output+i);
+        const int parentIndex=GetBoneData(i).mParentIdx;
+        if (parentIndex>=0) MatrixMultiply(output+i,output+parentIndex,output+i);
     }
 }
 
@@ -373,8 +373,8 @@ void Skeleton::PoseTrans(float* trans,EAGL4::Transform* output)
         output[i].m.v1.x=0.0f; output[i].m.v1.y=1.0f; output[i].m.v1.z=0.0f; output[i].m.v1.w=0.0f;
         output[i].m.v2.x=0.0f; output[i].m.v2.y=0.0f; output[i].m.v2.z=1.0f; output[i].m.v2.w=0.0f;
         output[i].m.v3.x=trans[3*i]; output[i].m.v3.y=trans[3*i+1]; output[i].m.v3.z=trans[3*i+2]; output[i].m.v3.w=1.0f;
-        const int p=GetBoneData(i).mParentIdx;
-        if (p>=0) MatrixMultiply(output+i,output+p,output+i);
+        const int parentIndex=GetBoneData(i).mParentIdx;
+        if (parentIndex>=0) MatrixMultiply(output+i,output+parentIndex,output+i);
     }
     PoseGlobalToSkin(output,output,0);
 }
@@ -391,8 +391,8 @@ void Skeleton::PoseTToGlobal(int beginBoneIdx,int endBoneIdx,float* pose,EAGL4::
         output[i].m.v3.z=tz;
         output[i].m.v1.y=1.0f; output[i].m.v1.z=0.0f; output[i].m.v1.w=0.0f;
         output[i].m.v2.x=0.0f; output[i].m.v2.y=0.0f; output[i].m.v2.z=1.0f; output[i].m.v2.w=0.0f; output[i].m.v3.w=1.0f;
-        const int p=GetBoneData(i).mParentIdx;
-        if (p>=0) MatrixMultiply(output+i,output+p,output+i);
+        const int parentIndex=GetBoneData(i).mParentIdx;
+        if (parentIndex>=0) MatrixMultiply(output+i,output+parentIndex,output+i);
     }
 }
 
@@ -413,13 +413,13 @@ void Skeleton::MirrorPose(float* pose,float* mirrorPose,bool local,const BoneMas
             float* pd=mirrorPose+i*12;
             if (lrIdx>i) {
                 float* partner=mirrorPose+lrIdx*12;
-                float tmp=partner[4]; partner[4]=-pd[4]; pd[4]=-tmp;
-                tmp=partner[5]; partner[5]=-pd[5]; pd[5]=-tmp;
-                tmp=partner[6]; std::memcpy(partner+6,pd+6,sizeof(float)); pd[6]=tmp;
-                tmp=partner[7]; std::memcpy(partner+7,pd+7,sizeof(float)); pd[7]=tmp;
-                tmp=partner[8]; std::memcpy(partner+8,pd+8,sizeof(float)); pd[8]=tmp;
-                tmp=partner[9]; std::memcpy(partner+9,pd+9,sizeof(float)); pd[9]=tmp;
-                tmp=partner[10]; partner[10]=-pd[10]; pd[10]=-tmp;
+                float partnerComponent=partner[4]; partner[4]=-pd[4]; pd[4]=-partnerComponent;
+                partnerComponent=partner[5]; partner[5]=-pd[5]; pd[5]=-partnerComponent;
+                partnerComponent=partner[6]; std::memcpy(partner+6,pd+6,sizeof(float)); pd[6]=partnerComponent;
+                partnerComponent=partner[7]; std::memcpy(partner+7,pd+7,sizeof(float)); pd[7]=partnerComponent;
+                partnerComponent=partner[8]; std::memcpy(partner+8,pd+8,sizeof(float)); pd[8]=partnerComponent;
+                partnerComponent=partner[9]; std::memcpy(partner+9,pd+9,sizeof(float)); pd[9]=partnerComponent;
+                partnerComponent=partner[10]; partner[10]=-pd[10]; pd[10]=-partnerComponent;
             } else if (lrIdx==i) {
                 pd[4]=-pd[4]; pd[5]=-pd[5]; pd[10]=-pd[10];
             }
@@ -468,13 +468,13 @@ void Skeleton::MirrorPose(int beginBoneIdx,int endBoneIdx,float* pose,float* mir
             float* pd=mirrorPose+i*12;
             if (lrIdx>i) {
                 float* partner=mirrorPose+lrIdx*12;
-                float tmp=partner[4]; partner[4]=-pd[4]; pd[4]=-tmp;
-                tmp=partner[5]; partner[5]=-pd[5]; pd[5]=-tmp;
-                tmp=partner[6]; std::memcpy(partner+6,pd+6,sizeof(float)); pd[6]=tmp;
-                tmp=partner[7]; std::memcpy(partner+7,pd+7,sizeof(float)); pd[7]=tmp;
-                tmp=partner[8]; std::memcpy(partner+8,pd+8,sizeof(float)); pd[8]=tmp;
-                tmp=partner[9]; std::memcpy(partner+9,pd+9,sizeof(float)); pd[9]=tmp;
-                tmp=partner[10]; partner[10]=-pd[10]; pd[10]=-tmp;
+                float partnerComponent=partner[4]; partner[4]=-pd[4]; pd[4]=-partnerComponent;
+                partnerComponent=partner[5]; partner[5]=-pd[5]; pd[5]=-partnerComponent;
+                partnerComponent=partner[6]; std::memcpy(partner+6,pd+6,sizeof(float)); pd[6]=partnerComponent;
+                partnerComponent=partner[7]; std::memcpy(partner+7,pd+7,sizeof(float)); pd[7]=partnerComponent;
+                partnerComponent=partner[8]; std::memcpy(partner+8,pd+8,sizeof(float)); pd[8]=partnerComponent;
+                partnerComponent=partner[9]; std::memcpy(partner+9,pd+9,sizeof(float)); pd[9]=partnerComponent;
+                partnerComponent=partner[10]; partner[10]=-pd[10]; pd[10]=-partnerComponent;
             } else if (lrIdx==i) {
                 pd[4]=-pd[4]; pd[5]=-pd[5]; pd[10]=-pd[10];
             }

@@ -1,3 +1,4 @@
+#include "../Identifiers/Attributes.hpp"
 #include "DebugVehicleSelection.h"
 #include "../generated/attribsys/classes/pvehicle.h"
 #include "../../libs/support/utility/UCrc.h"
@@ -7,20 +8,16 @@
 
 void bRefreshTweaker();
 
-DebugVehicleSelection* DebugVehicleSelection::mThis = 0; // PC 009B08F8
-bool DebugVehicleSelection::mOnOff = false;             // PC 009B08FC
-bool ChangePlayerVehicle = false;                      // PC 009B08FD
+DebugVehicleSelection* DebugVehicleSelection::mThis = 0;
+bool DebugVehicleSelection::mOnOff = false;
+bool ChangePlayerVehicle = false;
 
-// PC0075F560..0075F5C9. The native allocation is52 bytes with the restored
-// sixteen-byte vector and real COM bases; an existing instance is retained.
 void DebugVehicleSelection::Init()
 {
     if (!mThis)
         mThis = new ("DebugVehicleSelection", 0) DebugVehicleSelection;
 }
 
-// PC0075F010..0075F09F. The existing constructor now uses the restored native
-// vector; the original initialization order is retained.
 DebugVehicleSelection::DebugVehicleSelection()
     : UTL::COM::Object(1), IVehicleCache(this), mSelectionIndex(0),
       mCollisionObject(""), mCollisionSurface("")
@@ -57,7 +54,6 @@ bool DebugVehicleSelection::SwitchPlayerVehicle(const char* attribname)
 }
 #pragma inline_depth()
 
-// PC 00736340..0073635B. Original virtual destructor remains declaration-only.
 void DebugVehicleSelection::DeInit()
 {
     if (mThis)
@@ -67,7 +63,6 @@ void DebugVehicleSelection::DeInit()
     }
 }
 
-// PC 00736360..00736383. Both native null substitutions are required.
 void DebugVehicleSelection::ReportCollision(const char* objectname,
                                            const char* surfacename)
 {
@@ -75,7 +70,6 @@ void DebugVehicleSelection::ReportCollision(const char* objectname,
     mCollisionSurface = surfacename ? surfacename : "";
 }
 
-// PC 00759020..00759064. Native has no empty-list guard before the modulo.
 void DebugVehicleSelection::Service()
 {
     if (ChangePlayerVehicle)
@@ -88,8 +82,6 @@ void DebugVehicleSelection::Service()
     }
 }
 
-// PC 0075EDE0..0075EEDB. The original generated accessors remain declaration
-// dependencies with independently matched own header scopes and native fields.
 #pragma inline_depth(0)
 void DebugVehicleSelection::InitSelectionList()
 {
@@ -103,7 +95,7 @@ void DebugVehicleSelection::InitSelectionList()
         if (atr.MODEL().GetHash32() != UCrc32::kNull.GetValue())
         {
             unsigned int collectionKey = atr.GetParent();
-            if (collectionKey == 0xA6ABC921u)
+            if (collectionKey == WORLD_ATTRIBUTE_KEY_RACERS)
             {
                 const char* vehicleName = atr.CollectionName();
                 mSelectionList.push_back(vehicleName);
@@ -113,4 +105,3 @@ void DebugVehicleSelection::InitSelectionList()
     }
 }
 #pragma inline_depth()
-

@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../../../libs/support/utility/UCrc.h"
 #include "../../generated/messages/MNotifyMusicFlow.h"
 #include "../../Generated/Messages/MControlPathfinder.h"
@@ -8,33 +9,27 @@ extern EAXS_StreamManager* gpEAXS_StrmMgr;
 #include "SFXCTL_Pathfinder5.hpp"
 #include "../carsfx/SFXObj_Pathfinder.hpp"
 
-// PC TypeInfo 0x8ee7d8; all four original fields traced.
-SndBase::TypeInfo SFXCTL_Pathfinder::s_TypeInfo = {static_cast<int>(0x1010000u), const_cast<char*>("SFXCTL_Pathfinder"), &SFXCTL::s_TypeInfo, &SFXCTL_Pathfinder::CreateObject};
-
+SndBase::TypeInfo SFXCTL_Pathfinder::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_PATHFINDER), const_cast<char*>("SFXCTL_Pathfinder"), &SFXCTL::s_TypeInfo, &SFXCTL_Pathfinder::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_Pathfinder::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_Pathfinder::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_Pathfinder::GetController(int index )
 {
     return -1;
 }
 
-
-void SFXCTL_Pathfinder::AttachController(SFXCTL* control )
+void SFXCTL_Pathfinder::AttachController(SFXCTL* psfxctl )
 {
 
 }
-
 
 void SFXCTL_Pathfinder::UpdateMixerOutputs()
 {
@@ -43,14 +38,12 @@ void SFXCTL_Pathfinder::UpdateMixerOutputs()
 
 SFXCTL_Pathfinder* g_pSFXCTL_Pathfinder;
 
-
 void SFXCTL_Pathfinder::SetupSFX(CSTATE_Base* state )
 {
     g_pSFXCTL_Pathfinder = this;
 }
 
 int SFXCTL_Pathfinder::m_curinteractive;
-
 
 SFXCTL_Pathfinder::SFXCTL_Pathfinder()
 {
@@ -62,8 +55,7 @@ SFXCTL_Pathfinder::SFXCTL_Pathfinder()
     }
 }
 
-
-void SFXCTL_Pathfinder::EventReleaseCallback(void* track , PATHEVENTRESULT result )
+void SFXCTL_Pathfinder::EventReleaseCallback(void* eventID , PATHEVENTRESULT result )
 {
 
 }
@@ -71,7 +63,6 @@ void SFXCTL_Pathfinder::EventReleaseCallback(void* track , PATHEVENTRESULT resul
 #pragma bss_seg(".bss$039")
 stPFParms* SFXCTL_Pathfinder::m_pPFParms[4];
 #pragma bss_seg(MW_ZERO_SECTION)
-
 
 void SFXCTL_Pathfinder::UpdateParams(float t )
 {
@@ -84,29 +75,27 @@ void SFXCTL_Pathfinder::UpdateParams(float t )
     }
 }
 
-// Named original PATH dependency boundaries; no SDK replacement bodies.
 extern int IsAudioStreamingEnabled;
 extern SFXCTL_Pathfinder* g_pSFXCTL_Pathfinder;
 #pragma bss_seg(push, ".bss$683")
 PF_Allocator gPF_MemoryAllocator;
 #pragma bss_seg(pop)
-void PATH_setallocator(EA::Allocator::IAllocator*,const EA::TagValuePair&);
+void PATH_setallocator(EA::Allocator::IAllocator* allocator,const EA::TagValuePair& tags);
 void PATH_vectortoreal6();
 void PATH_vectortosnd();
-void PATH_callbacks(void (*)(int,int),void (*)(void*,PATHEVENTRESULT),void (*)(int,int,int));
-Path::IPathTrack* PATH_gettrackimp(int);
-int PATH_destroy(int);
+void PATH_callbacks(void (*node)(int,int),void (*event)(void*,PATHEVENTRESULT),void (*beat)(int,int,int));
+Path::IPathTrack* PATH_gettrackimp(int handle);
+int PATH_destroy(int handle);
 int PATH_shutdown();
-int PATH_addmapfile(char*);
-int PATH_createstreamtrack(int,char*,int);
-Path::IPathTrack* PATH_createstreamimp(int,int,float);
+int PATH_addmapfile(char* image);
+int PATH_createstreamtrack(int handle,char* filename,int latency);
+Path::IPathTrack* PATH_createstreamimp(int handle,int requests,float seconds);
 int PFXMAP[4][21][2]={
     {{409, 0}, {106, 1}, {306, 2}, {213, 3}, {0, 4}, {393, 5}, {383, 6}, {399, 7}, {412, 8}, {29620881, 9}, {29416559, 10}, {32055855, 11}, {22121493, 12}, {28546617, 13}, {31621454, 14}, {21784694, 15}, {29704135, 16}, {24015490, 17}, {26261212, 18}, {19064921, 19}, {19642952, 20}},
     {{737, 0}, {535, 1}, {663, 2}, {613, 3}, {427, 4}, {717, 5}, {705, 6}, {727, 7}, {740, 8}, {29620881, 9}, {29416559, 10}, {32055855, 11}, {22121493, 12}, {28546617, 13}, {31621454, 14}, {21784694, 15}, {29704135, 16}, {24015490, 17}, {26261212, 18}, {19064921, 19}, {19642952, 20}},
     {{1110, 0}, {828, 1}, {991, 2}, {889, 3}, {755, 4}, {1090, 5}, {1078, 6}, {1100, 7}, {1113, 8}, {29620881, 9}, {29416559, 10}, {32055855, 11}, {22121493, 12}, {28546617, 13}, {31621454, 14}, {21784694, 15}, {29704135, 16}, {24015490, 17}, {26261212, 18}, {19064921, 19}, {19642952, 20}},
     {{1469, 0}, {1193, 1}, {1399, 2}, {1293, 3}, {1127, 4}, {1449, 5}, {1439, 6}, {1459, 7}, {1472, 8}, {29620881, 9}, {29416559, 10}, {32055855, 11}, {22121493, 12}, {28546617, 13}, {31621454, 14}, {21784694, 15}, {29704135, 16}, {24015490, 17}, {26261212, 18}, {19064921, 19}, {19642952, 20}},
 };
-
 
 int SFXCTL_Pathfinder::CrossMapNodeParam(int pid , int np)
 {
@@ -115,7 +104,6 @@ int SFXCTL_Pathfinder::CrossMapNodeParam(int pid , int np)
     for (int n=0;n<21;++n) if (PFXMAP[nproj][n][0]==np) return n;
     return -1;
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -140,7 +128,6 @@ void SFXCTL_Pathfinder::SongProgressCallback(int projID, int nodeparm)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 void SFXCTL_Pathfinder::InitSFX()
 {
     EA::TagValuePair tags={0,{0},0};
@@ -150,49 +137,45 @@ void SFXCTL_Pathfinder::InitSFX()
     PATH_callbacks(SongProgressCallback,EventReleaseCallback,EventActionCallback);
 }
 
-
 int SFXCTL_Pathfinder::GetHandle(int index)
 {
     if (m_PFStrmImp[index]) return m_PFStrmImp[index]->GetHandle();
     return -1;
 }
 
-
-void SFXCTL_Pathfinder::DetachStreamInstance(stPFParms* params)
+void SFXCTL_Pathfinder::DetachStreamInstance(stPFParms* pstPFParms)
 {
-    Path::IPathTrack* trackimp=PATH_gettrackimp(m_pPFParms[params->projnum]->PATH_TRACK);
+    Path::IPathTrack* trackimp=PATH_gettrackimp(m_pPFParms[pstPFParms->projnum]->PATH_TRACK);
     char* pbuff=gpEAXS_StrmMgr->GetStreamChannel(1)->GetBuffer();
     static_cast<Path::PathTrackSndStream*>(trackimp)->DetachStreamInstance(pbuff);
-    params->bAttached=false;
+    pstPFParms->bAttached=false;
 }
 
-
-void SFXCTL_Pathfinder::AttachStreamInstance(stPFParms* params)
+void SFXCTL_Pathfinder::AttachStreamInstance(stPFParms* pstPFParms)
 {
-    Path::IPathTrack* trackimp=PATH_gettrackimp(m_pPFParms[params->projnum]->PATH_TRACK);
+    Path::IPathTrack* trackimp=PATH_gettrackimp(m_pPFParms[pstPFParms->projnum]->PATH_TRACK);
     if (trackimp) {
         char* pbuff=gpEAXS_StrmMgr->GetStreamChannel(1)->GetBuffer();
         int mystreamhandle=gpEAXS_StrmMgr->GetStreamChannel(1)->GetStrmHandle();
         static_cast<Path::PathTrackSndStream*>(trackimp)->AttachStreamInstance(mystreamhandle,pbuff);
     }
-    params->bAttached=true;
-    PATH_clearallevents(0x0f000000);
+    pstPFParms->bAttached=true;
+    PATH_clearallevents(PATH_PROJECT_MASK_ALL_PROJECTS);
 }
 
-
-void SFXCTL_Pathfinder::DestroyTrack(stPFParms* params)
+void SFXCTL_Pathfinder::DestroyTrack(stPFParms* pstPFParms)
 {
-    if (params->bAttached) {
-        if (m_pPFParms[params->projnum]) {
-            PATH_stop(params->PATH_TRACK);
-            DetachStreamInstance(params);
-            PATH_destroy(params->PATH_TRACK);
-            m_pPFParms[params->projnum]=0;
+    if (pstPFParms->bAttached) {
+        if (m_pPFParms[pstPFParms->projnum]) {
+            PATH_stop(pstPFParms->PATH_TRACK);
+            DetachStreamInstance(pstPFParms);
+            PATH_destroy(pstPFParms->PATH_TRACK);
+            m_pPFParms[pstPFParms->projnum]=0;
             --m_projrefcnt;
         }
-    } else if (m_pPFParms[params->projnum]) {
-        PATH_destroy(params->PATH_TRACK);
-        m_pPFParms[params->projnum]=0;
+    } else if (m_pPFParms[pstPFParms->projnum]) {
+        PATH_destroy(pstPFParms->PATH_TRACK);
+        m_pPFParms[pstPFParms->projnum]=0;
         --m_projrefcnt;
     }
     bool bshutdown=true;
@@ -206,7 +189,6 @@ void SFXCTL_Pathfinder::DestroyTrack(stPFParms* params)
     if (m_projrefcnt<0) m_projrefcnt=0;
 }
 
-
 SFXCTL_Pathfinder::~SFXCTL_Pathfinder()
 {
     for (int n=0;n<4;++n) {
@@ -217,7 +199,6 @@ SFXCTL_Pathfinder::~SFXCTL_Pathfinder()
         }
     }
 }
-
 
 void SFXCTL_Pathfinder::CreateTrack(int index)
 {
@@ -230,15 +211,14 @@ void SFXCTL_Pathfinder::CreateTrack(int index)
     if (index==0) AttachStreamInstance(m_pPFParms[0]);
 }
 
-
-int SFXCTL_Pathfinder::InitPFParms(stPFParms* params, int pathid, int trackid)
+int SFXCTL_Pathfinder::InitPFParms(stPFParms* pstparms, int pathid, int trackid)
 {
     if (!IsAudioStreamingEnabled) return 0;
-    m_pPFParms[m_projrefcnt]=params;
+    m_pPFParms[m_projrefcnt]=pstparms;
     m_pPFParms[m_projrefcnt]->projnum=m_projrefcnt;
-    unsigned int project=0x01000000u<<(static_cast<unsigned int>(pathid)&31);
+    unsigned int project=PATH_PROJECT_MASK_FIRST_PROJECT<<(static_cast<unsigned int>(pathid)&31);
     m_pPFParms[m_projrefcnt]->PATH_PROJECT=static_cast<int>(project);
-    unsigned int voice=project|0x10000000u;
+    unsigned int voice=project|PATH_PROJECT_MASK_PRIMARY_VOICE;
     m_pPFParms[m_projrefcnt]->PATH_VOICE=static_cast<int>(voice);
     m_pPFParms[m_projrefcnt]->PATH_TRACK=static_cast<int>(voice|(1u<<(static_cast<unsigned int>(trackid)&31)));
     int error=PATH_addmapfile(m_pPFParms[m_projrefcnt]->pmapfile);
@@ -251,17 +231,11 @@ int SFXCTL_Pathfinder::InitPFParms(stPFParms* params, int pathid, int trackid)
     return inst;
 }
 
-
 SndBase* SFXCTL_Pathfinder::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_Pathfinder;
 }
 
-// Existing R25 native PATH boundary and distinct PC project selector.
-
-// Native 009121E8: shared with CrossMapNodeParam and SFXObj_PFEATrax.
-
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma optimize("y", off)
 void SFXCTL_Pathfinder::EventActionCallback(int trackhandle , int cbID, int parm)
 {

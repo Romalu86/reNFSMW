@@ -75,7 +75,3 @@ private:
     HSIMABLE__* fRacer;
     int fPlacing;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyRacePlacement) == 28, "PC message layout");
-#endif

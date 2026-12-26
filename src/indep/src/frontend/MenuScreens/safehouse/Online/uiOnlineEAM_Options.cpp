@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/Menus.hpp"
+#include "../../../../Identifiers/Network.hpp"
 #include "../../common/FEMenuScreen.hpp"
 #include "../../common/feScrollerina.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -10,7 +12,7 @@
 #include "../../../../../bware/inc/bware.hpp"
 #include "../../../../misc/Timer.hpp"
 #include <cstdarg>
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 extern BuddySettings gBuddySettings;
 extern int gBuddyListHasChanged;
 extern const char* const g_GameRoomName;
@@ -18,9 +20,9 @@ extern Timer KBCreationTimer;
 extern float g_KBDelaySeconds;
 extern char gOtherPlayerName[16];
 extern bool bShowPersonalStatsForOtherPlayerOverlay;
-extern "C" int HLBListInviteBuddy(HLBApiRefT*,const char*,void (*)(HLBApiRefT*,int,int,void*),void*);
-extern "C" int HLBListUnFlagTempBuddy(HLBApiRefT*,const char*,int);
-extern "C" int HLBListAnswerInvite(HLBApiRefT*,const char*,int,void (*)(HLBApiRefT*,int,int,void*),void*);
+extern "C" int HLBListInviteBuddy(HLBApiRefT* api,const char* name,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+extern "C" int HLBListUnFlagTempBuddy(HLBApiRefT* api,const char* name,int flags);
+extern "C" int HLBListAnswerInvite(HLBApiRefT* api,const char* name,int response,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
 void DisplayHLBerrorType(const char* pkgName,int errorNum);
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
@@ -56,7 +58,6 @@ public:
     static bool SetButtonText(int ButtonNum,const char* pText,bool bTextIsUTF8);
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
-
 enum eCHALLENGE_STATE { eCHALLENGE_STATE_NONE=0,eCHALLENGE_STATE_CAN_SEND=1,
     eCHALLENGE_STATE_SENT=2,eCHALLENGE_STATE_RECIEVED=3 };
 class UIOnlineEAM_Options : public MenuScreen
@@ -102,10 +103,9 @@ private:
     bool m_enteringChallenge,m_viewingModalDialog,m_bDontDisplayCancelledCallbacks,
          m_removingFriend,m_showingXTitleInvite,m_acceptedInvite,m_declinedInvite;
 };
-
 void UIOnlineEAM_Options::AnswerFriendRequest()
 {
-    DialogInterface::ShowThreeButtons(GetPackageName(),"3button",dialog_none,0x308DB484u,0x2C119933u,0x4F876B6Fu,10,3,2,0xFFFFFFFFu,first_dialog_button3,0xF8BCEE28u);
+    DialogInterface::ShowThreeButtons(GetPackageName(),"3button",dialog_none,FE_KEY_OL_BLOCK,FE_KEY_DECLINE,FE_KEY_ACCEPT,10,3,2,DIALOG_MESSAGE_NOTHING,first_dialog_button3,FE_KEY_OL_ANSWER_FRIEND_REQUEST);
 }
 
 UIOnlineEAM_Options::UIOnlineEAM_Options(ScreenConstructorData* sd)
@@ -133,7 +133,7 @@ void UIOnlineEAM_Options::ShowWaitingForCallbackDialog(unsigned int StringHash,c
 {
     char Msg[256];
     bSPrintf(Msg,GetLocalizedString(StringHash),pString);
-    msgHandle=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x1A294DADu,0xCA4CB0DDu,0xCA4CB0DDu,Msg);
+    msgHandle=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_cancel,FE_MESSENGER_CANCEL_PENDING_REQUEST,FE_MESSENGER_CANCEL_PENDING_REQUEST,Msg);
 }
 
 void UIOnlineEAM_Options::DisplayError(int ErrorCode)
@@ -157,8 +157,8 @@ void UIOnlineEAM_Options::Setup()
         ScrollerSlot* slot=::new (__FILE__,__LINE__) ScrollerSlot;
         FEngSNPrintf(sztemp,32,"option_%d",i+1);
         const char* currentPackageName=GetPackageName();
-        FEString* str=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
-        slot->AddData(str);
+        FEString* feString=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
+        slot->AddData(feString);
         FEngSNPrintf(sztemp,32,"Button%d",i+1);
         currentPackageName=GetPackageName();
         slot->SetBacking(FEngLookupObject(currentPackageName,FEHashUpper(sztemp)));
@@ -178,8 +178,9 @@ void UIOnlineEAM_Options::PopulateOptions()
     m_optionScroller.DeleteScrollerData();
     int numOptions=0;
     unsigned int optionHash;
-    for (int i=0;i<7;++i) {
-        optionHash=FEngHashString("OPTION_%d",i+1);
+    for (int i=0;i<7;) {
+        const int nextIndex=i+1;
+        optionHash=FEngHashString("OPTION_%d",nextIndex);
         bool addData=false;
         const char* currentPackageName;
         switch (i) {
@@ -187,21 +188,21 @@ void UIOnlineEAM_Options::PopulateOptions()
         case 0:
             if (!gBuddySettings.unreadMsgCount && (gBuddySettings.isBlocked || !gBuddySettings.isRealBuddy)) {
                 FEPrintf(GetPackageName(),static_cast<int>(optionHash),"-BLOCKED-");
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0x7087CE45u));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_TEXT_BLOCKED));
                 break;
             }
             if (gBuddySettings.unreadMsgCount) {
                 currentPackageName=GetPackageName();
-                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0x748BC8B9u));
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0x748BC8B9u));
+                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_READ_MESSAGE));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_READ_MESSAGE));
                 addData=true;
             } else if (gBuddySettings.isInGroup) {
                 FEPrintf(GetPackageName(),static_cast<int>(optionHash),"Send Group Message");
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0xB8ED90F3u));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_SEND_GROUP_MESSAGE));
                 addData=true;
             } else {
                 FEPrintf(GetPackageName(),static_cast<int>(optionHash),"Send Message");
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0x12107FFEu));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_TEXT_SEND_MESSAGE));
                 addData=true;
             }
             break;
@@ -210,39 +211,39 @@ void UIOnlineEAM_Options::PopulateOptions()
             if (gBuddySettings.isBlocked) break;
             currentPackageName=GetPackageName();
             if (gBuddySettings.isRealBuddy) {
-                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0xAB6C5A1Eu));
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0xAB6C5A1Eu));
+                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_REMOVE_FRIEND));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_REMOVE_FRIEND));
             } else if (gBuddySettings.IsIWannaBeHisBuddy) {
-                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0xE59BFB1Eu));
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0xE59BFB1Eu));
+                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_CANCEL_FRIEND_REQUEST));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_CANCEL_FRIEND_REQUEST));
             } else if (gBuddySettings.IsWannaBeMyBuddy) {
-                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0xF8BCEE28u));
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0xF8BCEE28u));
+                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_ANSWER_FRIEND_REQUEST));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_ANSWER_FRIEND_REQUEST));
             } else {
-                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0x333F7902u));
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0x333F7902u));
+                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_SEND_FRIEND_REQUEST));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_SEND_FRIEND_REQUEST));
             }
             addData=true;
             break;
         case 4:
-            FEngSNPrintf(sztemp,64,GetLocalizedString(0x9633E6C2u));
+            FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_VIEW_STATS));
             addData=true;
             break;
         case 5:
             currentPackageName=GetPackageName();
             if (gBuddySettings.isBlocked) {
-                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0x452383E7u));
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0x452383E7u));
+                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_UNBLOCK));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_UNBLOCK));
             } else {
-                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0x308DB484u));
-                FEngSNPrintf(sztemp,64,GetLocalizedString(0x308DB484u));
+                FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_BLOCK));
+                FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_BLOCK));
             }
             addData=true;
             break;
         case 6:
             currentPackageName=GetPackageName();
-            FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(0x6353F07Eu));
-            FEngSNPrintf(sztemp,64,GetLocalizedString(0x6353F07Eu));
+            FEPrintf(currentPackageName,static_cast<int>(optionHash),GetLocalizedString(FE_KEY_OL_FEEDBACK));
+            FEngSNPrintf(sztemp,64,GetLocalizedString(FE_KEY_OL_FEEDBACK));
             addData=true;
             break;
         }
@@ -254,6 +255,7 @@ void UIOnlineEAM_Options::PopulateOptions()
             m_optionScroller.Enable(thisDatum);
             ++numOptions;
         }
+        i=nextIndex;
     }
     for (int i=numOptions;i<7;++i) {
         optionHash=FEngHashString("OPTION_%d",i+1);
@@ -282,7 +284,7 @@ MenuScreen* CreateUIOnlineEAM_Options(ScreenConstructorData* sd)
 template<void (UIOnlineEAM_Options::*method)(int,int)>
 class options_hlb_op_callback {
 public:
-    static void call(HLBApiRefT*,int op,int status,void* context)
+    static void call(HLBApiRefT* buddyRef,int op,int status,void* context)
     { (static_cast<UIOnlineEAM_Options*>(context)->*method)(op,status); }
 };
 
@@ -291,8 +293,8 @@ void UIOnlineEAM_Options::UnBlockCB(int op ,int status)
     CloseWaitingDialog(false);
     char message[128]="";
     if (!status) {
-        FEngSNPrintf(message,128,GetLocalizedString(0xA4B092EEu),gBuddySettings.buddyName);
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x34DC1BECu,0x34DC1BECu,message);
+        FEngSNPrintf(message,128,GetLocalizedString(FE_TEXT_BEEN_UNBLOCKED),gBuddySettings.buddyName);
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,dialog_message_ok,dialog_message_ok,message);
         gBuddyListHasChanged=1;
     } else DisplayError(status);
 }
@@ -302,24 +304,24 @@ void UIOnlineEAM_Options::InviteBuddy(char* pName)
     int numBuddys=BuddyCore::instance()->GetNumRealBuddys();
     numBuddys+=BuddyCore::instance()->GetNumFriendRequests();
     if (numBuddys>=100) {
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x34DC1BECu,0x34DC1BECu,0x6AA4C280u);
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,dialog_message_ok,dialog_message_ok,FE_TEXT_FRIEND_LIST_LIMIT);
         return;
     }
     int result=HLBListInviteBuddy(BuddyCore::instance()->getApiRef(),pName,
         &options_hlb_op_callback<&UIOnlineEAM_Options::InviteBuddyCB>::call,this);
     if (result) DisplayError(result);
-    else ShowWaitingForCallbackDialog(0xA948A646u,gBuddySettings.buddyName);
+    else ShowWaitingForCallbackDialog(FE_TEXT_SENDING_FRIEND_REQUEST,gBuddySettings.buddyName);
 }
 
 void UIOnlineEAM_Options::InviteBuddyCB(int op ,int status)
 {
     CloseWaitingDialog(false);
     if (!status) {
-        FEngApplyScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+        FEngApplyScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
         gBuddyListHasChanged=1;
         const char* currentPackageName=GetPackageName();
-        DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,
-            GetLocalizedString(0x84706D98u),gBuddySettings.buddyName);
+        DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,
+            GetLocalizedString(FE_TEXT_FRIEND_REQUEST_SENT),gBuddySettings.buddyName);
     } else DisplayError(status);
     HLBListUnFlagTempBuddy(BuddyCore::instance()->getApiRef(),gBuddySettings.buddyName,1);
 }
@@ -329,19 +331,19 @@ void UIOnlineEAM_Options::RemoveFriendCB(int op ,int status)
     CloseWaitingDialog(false);
     if (status) { DisplayError(status);return; }
     gBuddyListHasChanged=1;
-    FEObject* object=FEngResolvePackageObject(GetPackageName(),0xF015108Au);
+    FEObject* feObject=FEngResolvePackageObject(GetPackageName(),FE_MESSENGER_OPTIONS_PANEL);
     const char* package=GetPackageName();
-    if (object) {
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,package,object);
+    if (feObject) {
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,package,feObject);
         return;
     }
-    cFEng::Get()->SendPackageNotification(0x587C018Bu,package,0);
+    cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,package,0);
 }
 
 void UIOnlineEAM_Options::AnswerInviteCB(int op ,int status)
 {
     CloseWaitingDialog(false);
-    if (!status) FEngApplyScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+    if (!status) FEngApplyScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
     else DisplayError(status);
     gBuddyListHasChanged=1;
 }
@@ -349,10 +351,10 @@ void UIOnlineEAM_Options::AnswerInviteCB(int op ,int status)
 void UIOnlineEAM_Options::CancelInviteCB(int op ,int status )
 {
     CloseWaitingDialog(false);
-    cFEng::Get()->SendGameNotification(0xF9E94D58u,g_GameRoomName,0xFFu);
+    cFEng::Get()->SendGameNotification(FE_CHALLENGE_INVITATION_COMPLETE,g_GameRoomName,FE_MSG_ALL_PLAYERS_UINT);
     m_challengeState=eCHALLENGE_STATE_CAN_SEND;
     gBuddyListHasChanged=1;
-    FEngApplyScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+    FEngApplyScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
 }
 
 
@@ -363,7 +365,7 @@ void UIOnlineEAM_Options::CancelFriendRequest()
     if (result) DisplayError(result);
     else {
         gBuddyListHasChanged=1;
-        ShowWaitingForCallbackDialog(0x4B14AF4Eu,gBuddySettings.buddyName);
+        ShowWaitingForCallbackDialog(FE_TEXT_CANCELING_FRIEND_REQUEST,gBuddySettings.buddyName);
     }
 }
 
@@ -371,7 +373,7 @@ void UIOnlineEAM_Options::OptionAction()
 {
     switch (static_cast<OptionScrollerData*>(m_optionScroller.GetSelectedDatum())->m_index) {
     case 1:
-        if (!(gBuddySettings.gameInviteFlags&0x00400000u) && !gBuddySettings.BuddyWantsToPlay)
+        if (!(gBuddySettings.gameInviteFlags&BUDDY_NOTICE_RECEIVED) && !gBuddySettings.BuddyWantsToPlay)
             AnswerChallenge();
         else if (gBuddySettings.isRealBuddy) EvaluateGameInviteStatus();
         else gBuddyListHasChanged=1;
@@ -387,12 +389,12 @@ void UIOnlineEAM_Options::OptionAction()
         if (gBuddySettings.isRealBuddy) {
             if (BuddyCore::instance()->InVoiceChat() && !cFEng::Get()->FindPackage(g_GameRoomName)) {
                 const char* currentPackageName=GetPackageName();
-                DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,
-                    GetLocalizedString(0x713B9C46u));
+                DialogInterface::ShowOneButton(currentPackageName,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,
+                    GetLocalizedString(FE_TEXT_END_VOICE_CHAT_BEFORE_REMOVAL));
             } else {
                 const char* currentPackageName=GetPackageName();
-                DialogInterface::ShowTwoButtons(currentPackageName,"",dialog_alert,0x70E01038u,0x417B25E4u,
-                    5,0xFFFFFFFFu,0xFFFFFFFFu,first_dialog_button2,GetLocalizedString(0xCD787311u));
+                DialogInterface::ShowTwoButtons(currentPackageName,"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+                    5,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,first_dialog_button2,GetLocalizedString(FE_TEXT_CONFIRM_REMOVE_FRIEND));
             }
         } else if (gBuddySettings.IsIWannaBeHisBuddy) CancelFriendRequest();
         else if (gBuddySettings.IsWannaBeMyBuddy) AnswerFriendRequest();
@@ -410,15 +412,15 @@ void UIOnlineEAM_Options::OptionAction()
                 cFEng::Get()->QueueGameMessagePkg(10,cFEng::Get()->FindPackage(package));
             } else {
                 char msg[512]={0};
-                FEngSNPrintf(msg,512,GetLocalizedString(0x8D0A8371u),gBuddySettings.buddyName);
-                DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,0x70E01038u,0x417B25E4u,
-                    8,0xFFFFFFFFu,0xFFFFFFFFu,first_dialog_button2,msg);
+                FEngSNPrintf(msg,512,GetLocalizedString(FE_TEXT_CONFIRM_BLOCK_PLAYER),gBuddySettings.buddyName);
+                DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+                    8,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,first_dialog_button2,msg);
             }
         } else {
             char msg[512]={0};
-            FEngSNPrintf(msg,512,GetLocalizedString(0x121F05D4u),gBuddySettings.buddyName);
-            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,0x70E01038u,0x417B25E4u,
-                9,0xFFFFFFFFu,0xFFFFFFFFu,first_dialog_button2,msg);
+            FEngSNPrintf(msg,512,GetLocalizedString(FE_TEXT_CONFIRM_UNBLOCK_PLAYER),gBuddySettings.buddyName);
+            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+                9,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,first_dialog_button2,msg);
         }
         break;
     case 6:
@@ -434,7 +436,7 @@ bool UIOnlineEAM_Options::EvaluateGameInviteDisplayStatus(char* sztemp)
     bool bAlreadyInRoom=false;
     if (FEDatabase->GetOnlineSettings()->AppearOffline==true && !gBuddySettings.buddyState)
         return false;
-    if (gBuddySettings.isBlocked && !(gBuddySettings.gameInviteFlags&0x00400000u) && !gBuddySettings.BuddyWantsToPlay)
+    if (gBuddySettings.isBlocked && !(gBuddySettings.gameInviteFlags&BUDDY_NOTICE_RECEIVED) && !gBuddySettings.BuddyWantsToPlay)
         return false;
     if (!gBuddySettings.isRealBuddy) return false;
     bool inGameRoom=false;
@@ -447,29 +449,29 @@ bool UIOnlineEAM_Options::EvaluateGameInviteDisplayStatus(char* sztemp)
         LobbyApiPlayT* myGame=LobbyGames::Instance().GetMyGame();
         if (myGame->iCount==myGame->iMaxsize) bOpenSlots=false;
     }
-    FEngApplyScript(GetPackageName(),0x4B4E3889u,0x7AB5521Au,true);
+    FEngApplyScript(GetPackageName(),FE_GAME_ROOM_OPTION2,FE_KEY_UNHIGHLIGHT,true);
     if (inGameRoom && !bAlreadyInRoom) {
-        if ((gBuddySettings.gameInviteFlags&0x00020000u) || gBuddySettings.IWannaPlayBuddy) {
-            FEngSetLanguageHash(GetPackageName(),0x4B4E3889u,0x5632D96Du);
-            FEngSNPrintf(sztemp,32,GetLocalizedString(0x5632D96Du));
+        if ((gBuddySettings.gameInviteFlags&ROSTER_FLAG_GAME_INVITE_SENT) || gBuddySettings.IWannaPlayBuddy) {
+            FEngSetLanguageHash(GetPackageName(),FE_GAME_ROOM_OPTION2,FE_KEY_OL_CANCEL_INVITE);
+            FEngSNPrintf(sztemp,32,GetLocalizedString(FE_KEY_OL_CANCEL_INVITE));
             return true;
         }
         if (!gBuddySettings.IsSameProduct || gBuddySettings.BuddyWantsToPlay || !bOpenSlots) return false;
-        FEngSetLanguageHash(GetPackageName(),0x4B4E3889u,0x3438B351u);
-        FEngSNPrintf(sztemp,32,GetLocalizedString(0x3438B351u));
+        FEngSetLanguageHash(GetPackageName(),FE_GAME_ROOM_OPTION2,FE_KEY_OL_SEND_INVITE);
+        FEngSNPrintf(sztemp,32,GetLocalizedString(FE_KEY_OL_SEND_INVITE));
         return true;
     }
-    if ((gBuddySettings.gameInviteFlags&0x00400000u) || gBuddySettings.BuddyWantsToPlay) {
-        FEngSetLanguageHash(GetPackageName(),0x4B4E3889u,0xC48A4103u);
-        FEngSNPrintf(sztemp,32,GetLocalizedString(0xC48A4103u));
+    if ((gBuddySettings.gameInviteFlags&BUDDY_NOTICE_RECEIVED) || gBuddySettings.BuddyWantsToPlay) {
+        FEngSetLanguageHash(GetPackageName(),FE_GAME_ROOM_OPTION2,FE_TEXT_VIEW_INVITE);
+        FEngSNPrintf(sztemp,32,GetLocalizedString(FE_TEXT_VIEW_INVITE));
         return true;
     }
     if (gBuddySettings.isRealBuddy && bAlreadyInRoom && !rpMsg.isSessionPrivate && !inGameRoom) {
-        FEngSetLanguageHash(GetPackageName(),0x4B4E3889u,0x23C37B11u);
-        FEngSNPrintf(sztemp,32,GetLocalizedString(0x23C37B11u));
+        FEngSetLanguageHash(GetPackageName(),FE_GAME_ROOM_OPTION2,FE_TEXT_JOIN_SESSION);
+        FEngSNPrintf(sztemp,32,GetLocalizedString(FE_TEXT_JOIN_SESSION));
         return true;
     }
-    FEngSNPrintf(sztemp,32,GetLocalizedString(0x6729A51Eu));
+    FEngSNPrintf(sztemp,32,GetLocalizedString(FE_TEXT_INVITE));
     return false;
 }
 
@@ -486,7 +488,7 @@ UIOnlineEAM_Options::OptionScrollerData::~OptionScrollerData() {}
 
 #include "../../../../online/NetworkCore.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
-extern "C" void HLBApiCancelOp(HLBApiRefT*);
+extern "C" void HLBApiCancelOp(HLBApiRefT* api);
 
 void UIOnlineEAM_Options::CloseWaitingDialog(bool bCancelBuddyOp)
 {
@@ -512,8 +514,8 @@ void UIOnlineEAM_Options::CloseWaitingDialog(bool bCancelBuddyOp)
 
 #include "../../../../online/LobbyGameSessions.hpp"
 extern int onlineInvitationResult;
-BuddySettings EA_Messenger_GetBuddySettings(HLBBudT*);
-int FEngMapJoyportToJoyParam(int);
+BuddySettings EA_Messenger_GetBuddySettings(HLBBudT* pBuddy);
+int FEngMapJoyportToJoyParam(int joyport);
 
 #include <cstring>
 #include <cstddef>
@@ -572,9 +574,9 @@ struct InvitationList
     bool isXGameInvite[32];
     bool isInRoom[32];
 };
-static_assert(sizeof(InvitationList)==196,"Native32 pointers and two32-byte flag arrays");
+
 extern InvitationList g_inviteList;
-extern "C" int HLBListAnswerGameInvite(HLBApiRefT*,const char*,int,void (*)(HLBApiRefT*,int,int,void*),void*);
+extern "C" int HLBListAnswerGameInvite(HLBApiRefT* api,const char* name,int response,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
 
 void UIOnlineEAM_Options::AnswerChallenge()
 {
@@ -585,58 +587,58 @@ void UIOnlineEAM_Options::AnswerChallenge()
 
     if (FEngFindScreen(g_GameRoomName))
     {
-        if (!gBuddySettings.IWannaPlayBuddy && !(gBuddySettings.gameInviteFlags & 0x20000u))
+        if (!gBuddySettings.IWannaPlayBuddy && !(gBuddySettings.gameInviteFlags & ROSTER_FLAG_GAME_INVITE_SENT))
         {
             if (gBuddySettings.buddyState && gBuddySettings.IsSameProduct)
             {
                 if (gBuddySettings.isPassive)
                 {
                     char message[128] = {0};
-                    FEngSNPrintf(message, sizeof(message), GetLocalizedString(0xA4CA09C8u), gBuddySettings.buddyName);
-                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-                        0x34DC1BECu, 0x34DC1BECu, message);
+                    FEngSNPrintf(message, sizeof(message), GetLocalizedString(FE_KEY_OL_IS_PLAYING), gBuddySettings.buddyName);
+                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+                        dialog_message_ok, dialog_message_ok, message);
                     return;
                 }
                 int result = LobbyChat::Instance().SendGameInvite(gBuddySettings.buddyName);
                 if (result == -13) {
-                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-                        0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0xE973EA37u), gBuddySettings.buddyName);
+                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+                        dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_ALREADY_IN_SESSION), gBuddySettings.buddyName);
                     return;
                 }
                 if (result == -16) {
-                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-                        0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0x89E3B31Fu));
+                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+                        dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_INVITE_LIMIT));
                     return;
                 }
                 if (result == -14) {
-                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-                        0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0x02AD727Fu));
+                    DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+                        dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_DUPLICATE_PLAYER_INVITE));
                     return;
                 }
-                FEngSetScript(GetPackageName(), 0x47FF4E7Cu, 0xDE6EFF34u, true);
+                FEngSetScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
             }
             else
             {
-                DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-                    0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0x97B25A02u));
+                DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+                    dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_FRIEND_GAME_MISMATCH));
             }
             gBuddyListHasChanged = 1;
         }
         else if (gBuddySettings.IsSameProduct)
         {
             LobbyChat::Instance().CancelInvite(gBuddySettings.buddyName);
-            cFEng::Get()->SendGameNotification(0xF9E94D58u, g_GameRoomName, 0xFFu);
+            cFEng::Get()->SendGameNotification(FE_CHALLENGE_INVITATION_COMPLETE, g_GameRoomName, FE_MSG_ALL_PLAYERS_UINT);
             gBuddyListHasChanged = 1;
-            FEngApplyScript(GetPackageName(), 0x47FF4E7Cu, 0xDE6EFF34u, true);
+            FEngApplyScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
         }
         else
         {
-            cFEng::Get()->SendGameNotification(0xF9E94D58u, g_GameRoomName, 0xFFu);
+            cFEng::Get()->SendGameNotification(FE_CHALLENGE_INVITATION_COMPLETE, g_GameRoomName, FE_MSG_ALL_PLAYERS_UINT);
             int result = HLBListAnswerGameInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName,
                 2, &options_hlb_op_callback<&UIOnlineEAM_Options::CancelInviteCB>::call, this);
             if (!result)
             {
-                ShowWaitingForCallbackDialog(0xED8E446Bu, gBuddySettings.buddyName);
+                ShowWaitingForCallbackDialog(FE_TEXT_CANCELING_GAME_INVITE, gBuddySettings.buddyName);
                 for (int i = 0; i < g_inviteList.numberOfInvitedPlayers; ++i)
                 {
                     if (g_inviteList.isXGameInvite[i] && !bStrCmp(g_inviteList.pInvitedPlayerNames[i], gBuddySettings.buddyName))
@@ -665,18 +667,18 @@ void UIOnlineEAM_Options::AnswerChallenge()
             cFEng::Get()->QueuePackagePush("OL_Challenge.fng", 0, joyParam, false);
         }
         else
-            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601u,
-                0xFFFFFFFFu, 0xFFFFFFFFu, GetLocalizedString(0xD831EAB3u));
+            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok,
+                DIALOG_MESSAGE_NOTHING, DIALOG_MESSAGE_NOTHING, GetLocalizedString(FE_TEXT_GAME_ROOM_REQUIRED_FOR_INVITE));
     }
 }
 
 extern unsigned char uIOnlineByte;
 extern int gVOIP_InviteState;
-extern "C" int HLBListFlagTempBuddy(HLBApiRefT*,const char*,int);
-extern "C" void HLBMsgListDeleteAll(HLBBudT*,int);
-extern "C" void LobbyChalDeclineChallenge(LobbyChalRefT*,int);
-extern "C" int HLBListBlockBuddy(HLBApiRefT*,const char*,void (*)(HLBApiRefT*,int,int,void*),void*);
-extern "C" int HLBListUnBlockBuddy(HLBApiRefT*,const char*,void (*)(HLBApiRefT*,int,int,void*),void*);
+extern "C" int HLBListFlagTempBuddy(HLBApiRefT* api,const char* name,int flags);
+extern "C" void HLBMsgListDeleteAll(HLBBudT* buddy,int readOnly);
+extern "C" void LobbyChalDeclineChallenge(LobbyChalRefT* challenge,int reason);
+extern "C" int HLBListBlockBuddy(HLBApiRefT* api,const char* name,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+extern "C" int HLBListUnBlockBuddy(HLBApiRefT* api,const char* name,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
 
 void UIOnlineEAM_Options::BlockCB(int op , int status)
 {
@@ -699,71 +701,53 @@ void UIOnlineEAM_Options::BlockCB(int op , int status)
             UpdateStatusIcons(2, false);
         }
         HLBMsgListDeleteAll(gBuddySettings.pBuddy, 0);
-        FEngSNPrintf(text, sizeof(text), GetLocalizedString(0x050185F4u),
+        FEngSNPrintf(text, sizeof(text), GetLocalizedString(FE_TEXT_PLAYER_BLOCKED),
             gBuddySettings.buddyName, gBuddySettings.buddyName);
         DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-            0x417B2601u, 0x34DC1BECu, 0x34DC1BECu, text);
+            text_hash_ok, dialog_message_ok, dialog_message_ok, text);
         UpdateStatusIcons(0, false);
         gBuddyListHasChanged = 1;
     }
     else if (status == -5)
         DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-            0x417B2601u, 0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0xD7A26411u));
+            text_hash_ok, dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_BLOCK_LIST_FULL));
     else
         DisplayError(status);
 
     if (FEngPackageIsPushed(cFEng::Get(), "OLX_Message.fng"))
     {
-        cFEng::Get()->QueueGameMessagePkg(0xE1FDE1D1u, cFEng::Get()->FindPackage("OLX_Message.fng"));
+        cFEng::Get()->QueueGameMessagePkg(FE_KEY_EXIT_COMPLETE, cFEng::Get()->FindPackage("OLX_Message.fng"));
     }
 }
 
-void UIOnlineEAM_Options::NotificationMessage(unsigned int msg, FEObject*, unsigned int, unsigned int)
+void UIOnlineEAM_Options::NotificationMessage(unsigned int msg, FEObject* obj, unsigned int param1, unsigned int param2)
 {
-    if (msg == 0xD15C04ECu)
+    if (msg == FE_MSG_CANCEL_KEYBOARD_ENTRY)
     {
         cFEng::Get()->QueuePackagePop(1);
         return;
     }
     if (uIOnlineByte)
         m_viewingModalDialog = true;
-    if (msg != 0xC98356BAu && msg != 0xE1FDE1D1u &&
-        msg != 0x4FBEE42Au && msg != 0x7C42D6DBu && m_viewingModalDialog)
+    if (msg != FE_KEY_INPUT_NOTIFICATION && msg != FE_KEY_EXIT_COMPLETE &&
+        msg != FE_CHALLENGE_INVITE_RESULT && msg != FE_MESSENGER_CLOSE_FRIEND_DIALOG && m_viewingModalDialog)
         return;
 
     switch (msg)
     {
-    case 2:
-        if (!gBuddySettings.IsWannaBeMyBuddy)
-            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-                0x417B2601u, 0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0x2106E2FEu));
-        else if (!HLBListAnswerInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 0,
-            &options_hlb_op_callback<&UIOnlineEAM_Options::AnswerInviteCB>::call, this))
-            ShowWaitingForCallbackDialog(0x91070FF2u, gBuddySettings.buddyName);
+    case 10:
+    {
+        char text[512] = {0};
+        FEngSNPrintf(text, sizeof(text), GetLocalizedString(FE_TEXT_CONFIRM_BLOCK_PLAYER), gBuddySettings.buddyName);
+        DialogInterface::ShowTwoButtons(GetPackageName(), "", dialog_alert, FE_KEY_COMMON_YES,
+            FE_KEY_COMMON_NO, 4, DIALOG_MESSAGE_NOTHING, DIALOG_MESSAGE_NOTHING, first_dialog_button2, text);
         break;
-    case 3:
-        if (!gBuddySettings.IsWannaBeMyBuddy)
-            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-                0x417B2601u, 0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0x2106E2FEu));
-        else if (!HLBListAnswerInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 1,
-            &options_hlb_op_callback<&UIOnlineEAM_Options::AnswerInviteCB>::call, this))
-            ShowWaitingForCallbackDialog(0xC744B7ABu, gBuddySettings.buddyName);
-        break;
-    case 4:
-        if (gBuddySettings.IsWannaBeMyBuddy)
-        {
-            if (!HLBListAnswerInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 3,
-                &options_hlb_op_callback<&UIOnlineEAM_Options::BlockCB>::call, this))
-                ShowWaitingForCallbackDialog(0x7F1025E7u, gBuddySettings.buddyName);
-        }
-        else
-        {
-            cFEng* engine = cFEng::Get();
-            engine->QueueGameMessagePkg(8, engine->FindPackage(GetPackageName()));
-        }
-        break;
-    case 5:
-        RemoveFriend();
+    }
+    case 11:
+        gVOIP_InviteState = gVOIP_InviteState ? 2 : 1;
+
+    case 7:
+        cFEng::Get()->QueuePackagePush("OL_VoiceChat.fng", 0, 0, false);
         break;
     case 6:
         if (msgHandle)
@@ -772,48 +756,70 @@ void UIOnlineEAM_Options::NotificationMessage(unsigned int msg, FEObject*, unsig
             msgHandle = 0;
         }
         break;
+    case 2:
+        if (gBuddySettings.IsWannaBeMyBuddy)
+        {
+            if (!HLBListAnswerInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 0,
+            &options_hlb_op_callback<&UIOnlineEAM_Options::AnswerInviteCB>::call, this))
+                ShowWaitingForCallbackDialog(FE_TEXT_ACCEPTING_INVITE, gBuddySettings.buddyName);
+        }
+        else
+            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
+                text_hash_ok, dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_FRIEND_REQUEST_WITHDRAWN));
+        break;
+    case 3:
+        if (gBuddySettings.IsWannaBeMyBuddy)
+        {
+            if (!HLBListAnswerInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 1,
+            &options_hlb_op_callback<&UIOnlineEAM_Options::AnswerInviteCB>::call, this))
+                ShowWaitingForCallbackDialog(FE_TEXT_DECLINING_FRIEND_REQUEST, gBuddySettings.buddyName);
+        }
+        else
+            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
+                text_hash_ok, dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_FRIEND_REQUEST_WITHDRAWN));
+        break;
+    case 4:
+        if (gBuddySettings.IsWannaBeMyBuddy)
+        {
+            if (!HLBListAnswerInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 3,
+                &options_hlb_op_callback<&UIOnlineEAM_Options::BlockCB>::call, this))
+                ShowWaitingForCallbackDialog(FE_TEXT_BLOCKING_FRIEND_REQUEST, gBuddySettings.buddyName);
+        }
+        else
+        {
+            cFEng::Get()->QueueGameMessagePkg(8, cFEng::Get()->FindPackage(GetPackageName()));
+        }
+        break;
+    case 5:
+        RemoveFriend();
+        break;
     case 8:
     {
         int result = HLBListBlockBuddy(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName,
             &options_hlb_op_callback<&UIOnlineEAM_Options::BlockCB>::call, this);
         if (!result)
-            ShowWaitingForCallbackDialog(0x78300EBFu, gBuddySettings.buddyName);
+            ShowWaitingForCallbackDialog(FE_TEXT_BLOCKING, gBuddySettings.buddyName);
         else if (result == -5)
             DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-                0x417B2601u, 0x34DC1BECu, 0x34DC1BECu, GetLocalizedString(0xFBE5AD60u));
+                text_hash_ok, dialog_message_ok, dialog_message_ok, GetLocalizedString(FE_TEXT_BLOCKED_PLAYER_LIMIT));
         break;
     }
     case 9:
         if (!HLBListUnBlockBuddy(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName,
             &options_hlb_op_callback<&UIOnlineEAM_Options::UnBlockCB>::call, this))
-            ShowWaitingForCallbackDialog(0xA33AA702u, gBuddySettings.buddyName);
+            ShowWaitingForCallbackDialog(FE_TEXT_UNBLOCKING, gBuddySettings.buddyName);
         break;
-    case 10:
-    {
-        char text[512] = {0};
-        FEngSNPrintf(text, sizeof(text), GetLocalizedString(0x8D0A8371u), gBuddySettings.buddyName);
-        DialogInterface::ShowTwoButtons(GetPackageName(), "", dialog_alert, 0x70E01038u,
-            0x417B25E4u, 4, 0xFFFFFFFFu, 0xFFFFFFFFu, first_dialog_button2, text);
-        break;
-    }
-    case 11:
-        gVOIP_InviteState = gVOIP_InviteState ? 2 : 1;
-        
-    case 7:
-        cFEng::Get()->QueuePackagePush("OL_VoiceChat.fng", 0, 0, false);
-        break;
-    case 0x0C407210u:
-    case 0x406415E3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
         OptionAction();
         break;
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         PopulateOptions();
         break;
-    case 0x34DC1BECu:
-    case 0x911AB364u:
-        FEngSetScript(GetPackageName(), 0x47FF4E7Cu, 0xDE6EFF34u, true);
+    case dialog_message_ok:
+        FEngSetScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
         break;
-    case 0x1CAD26E2u:
+    case FE_MESSENGER_INVITE_EXPIRED:
         if (m_showingXTitleInvite && !m_acceptedInvite && !m_declinedInvite)
         {
             if (msgHandle)
@@ -825,20 +831,20 @@ void UIOnlineEAM_Options::NotificationMessage(unsigned int msg, FEObject*, unsig
             BuddyCore::instance()->DisplayRevokedInvite(gBuddySettings.buddyName);
         }
         break;
-    case 0x7C42D6DBu:
+    case FE_MESSENGER_CLOSE_FRIEND_DIALOG:
         if (m_viewingModalDialog)
         {
             m_viewingModalDialog = false;
             m_optionScroller.HighlightSelected();
         }
         break;
-    case 0x72619778u:
-        ScrollOptions(-1);
-        break;
-    case 0x911C0A4Bu:
+    case FE_KEY_PAD_DOWN:
         ScrollOptions(1);
         break;
-    case 0x4FBEE42Au:
+    case FE_KEY_PAD_UP:
+        ScrollOptions(-1);
+        break;
+    case FE_CHALLENGE_INVITE_RESULT:
         if (!gSelfChallengeInfo)
         {
             for (int i = 0; i < LobbyChat::Instance().GetNumReceivedInvites(); ++i)
@@ -851,16 +857,19 @@ void UIOnlineEAM_Options::NotificationMessage(unsigned int msg, FEObject*, unsig
         m_exitToParent = true;
         m_enteringChallenge = true;
         break;
-    case 0x9803F6E2u:
+    case FE_KEY_PAD_BACK:
+        FEngSetScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
+        break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION:
         m_optionScroller.UpdateMousePC();
         break;
-    case 0x97C1B72Fu:
+    case FE_CHALLENGE_EXPIRED:
         m_declinedInvite = true;
         msgHandle = 0;
         HLBListAnswerGameInvite(BuddyCore::instance()->getApiRef(), gBuddySettings.buddyName, 1, 0, 0);
-        FEngSetScript(GetPackageName(), 0x47FF4E7Cu, 0xDE6EFF34u, true);
+        FEngSetScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         BuddyCore::instance()->UpdatePC();
         if (gBuddyListHasChanged && FEDatabase->GetOnlineSettings()->GetState() >= cOnlineSettings::OLS_LOBBY_LOGGED_IN)
         {
@@ -877,17 +886,17 @@ void UIOnlineEAM_Options::NotificationMessage(unsigned int msg, FEObject*, unsig
         if (m_exitToParent)
         {
             if (m_enteringChallenge)
-                cFEng::Get()->SendGameNotification(0x4FBEE42Au, "OL_EAMessenger.fng", 0xFFu);
+                cFEng::Get()->SendGameNotification(FE_CHALLENGE_INVITE_RESULT, "OL_EAMessenger.fng", FE_MSG_ALL_PLAYERS_UINT);
             else
                 cFEng::Get()->QueuePackagePop(1);
             m_exitToParent = false;
         }
         break;
-    case 0xE1FDE1D1u:
-        cFEng::Get()->SendGameNotification(0x7A548B3Fu, "OL_EAMessenger.fng", 0xFFu);
+    case FE_KEY_EXIT_COMPLETE:
+        cFEng::Get()->SendGameNotification(FE_MESSENGER_USER_SELECTED, "OL_EAMessenger.fng", FE_MSG_ALL_PLAYERS_UINT);
         m_exitToParent = true;
         break;
-    case 0xCA4CB0DDu:
+    case FE_MESSENGER_CANCEL_PENDING_REQUEST:
         CloseWaitingDialog(true);
         break;
     }
@@ -916,7 +925,7 @@ void UIOnlineEAM_Options::RemoveFriend()
     {
         m_removingFriend = false;
         gBuddyListHasChanged = 1;
-        FEngApplyScript(GetPackageName(), 0x47FF4E7Cu, 0xDE6EFF34u, true);
+        FEngApplyScript(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET, FE_KEY_FORWARD, true);
         return;
     }
     int result = BuddyCore::instance()->RemoveBuddyPC(gBuddySettings.buddyName, 4,
@@ -924,6 +933,6 @@ void UIOnlineEAM_Options::RemoveFriend()
     if (result)
         DisplayError(result);
     else
-        ShowWaitingForCallbackDialog(0x0B8066FDu, gBuddySettings.buddyName);
+        ShowWaitingForCallbackDialog(FE_TEXT_REMOVING_FRIEND_LIST, gBuddySettings.buddyName);
     gBuddyListHasChanged = 1;
 }

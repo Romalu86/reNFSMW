@@ -14,8 +14,6 @@ void THREAD_yield(int ticks);
 #define BFILE_INLINE_API inline
 #endif
 
-// One class definition and the complete original file API wrappers, shared
-// by the file implementation and the queued-file implementation.
 class bFile : public bTNode<bFile>
 {
 public:
@@ -36,7 +34,7 @@ public:
     static bTList<bFileCallbackEntry> CompletedCallbackList;
     bFile(const char* filename, bFileOpenMode mode);
     ~bFile();
-    static void* operator new(std::size_t);
+    static void* operator new(std::size_t size);
     static void operator delete(void* memory);
     void OpenLowLevel();
     bool IsOpen();

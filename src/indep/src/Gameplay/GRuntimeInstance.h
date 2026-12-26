@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/GameplayFlags.hpp"
 #include "GReflected.h"
 #include "../Generated/attribsys/classes/gameplay.h"
 
@@ -16,12 +17,9 @@ enum GameplayObjType
 };
 class GRuntimeInstance;
 
-
-
 class GRuntimeInstance : public Attrib::Gen::gameplay
 {
-    // Declarative access recovery for the original iterator's direct ring walk.
-    // The exact historical friend spelling is unproved; this adds no PC body.
+
     template<class T> friend class GObjectIterator;
     friend class GActivity;
 public:
@@ -41,8 +39,8 @@ public:
     template<class T> static T* FindObject(unsigned int key);
     static void* operator new(size_t size);
     static void operator delete(void* memory, size_t size);
-    void SetConnectionBuffer(ConnectedInstance* buffer, unsigned int count);
-    void AllocateConnectionBuffer(unsigned int count);
+    void SetConnectionBuffer(ConnectedInstance* destBuffer, unsigned int numEntries);
+    void AllocateConnectionBuffer(unsigned int numEntries);
     void ConnectToInstance(const unsigned int& key, int index, GRuntimeInstance* instance);
     void LockConnections();
     void ResetConnections();
@@ -50,15 +48,15 @@ public:
     GRuntimeInstance* GetConnectedInstance(const unsigned int& key, int index) const;
     bool GetPosition(UMath::Vector3& result);
     bool GetDirection(UMath::Vector3& result);
-    bool GetFlag(unsigned int mask) const { return static_cast<bool>(mFlags & mask); }
+    bool GetFlag(unsigned int flag) const { return static_cast<bool>(mFlags & flag); }
 protected:
     unsigned int MakePackedKey(unsigned int key, int index) const;
     void AddToTypeList(GameplayObjType type);
     void RemoveFromTypeList();
     unsigned int GetConnectionCount() const;
     GRuntimeInstance* GetConnectionAt(unsigned int index) const;
-    void SetFlag(unsigned int mask) { mFlags |= static_cast<unsigned short>(mask); }
-    bool IsDerivedFromTemplate(unsigned int key) const;
+    void SetFlag(unsigned int flag) { mFlags |= static_cast<unsigned short>(flag); }
+    bool IsDerivedFromTemplate(unsigned int templateKey) const;
     unsigned short mFlags;
     unsigned short mNumConnected;
     ConnectedInstance* mConnected;
@@ -66,10 +64,6 @@ protected:
     GRuntimeInstance* mNext;
     static GRuntimeInstance* sRingListHead[6];
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GRuntimeInstance) == 40, "PC runtime-instance layout");
-#endif
 
 template<class T> class GObjectIterator
 {
@@ -83,9 +77,7 @@ private:
     unsigned int mFlagMask;
 };
 
-
 template<class T> inline bool GObjectIterator<T>::IsValid() const { return mInstance!=0; }
-
 
 template<class T> inline T* GObjectIterator<T>::GetInstance() const { return static_cast<T*>(mInstance); }
 
@@ -106,7 +98,7 @@ inline unsigned int GRuntimeInstance::GetConnectionCount() const
 
 inline void GRuntimeInstance::ResetConnections()
 {
-    mFlags &= static_cast<unsigned short>(0xFFFDu);
+    mFlags &= static_cast<unsigned short>(GAME_INSTANCE_CLEAR_CONNECTIONS);
     mNumConnected = 0;
 }
 

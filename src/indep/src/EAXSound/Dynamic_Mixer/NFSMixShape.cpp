@@ -1,6 +1,6 @@
+#include "../../Identifiers/AudioValues.hpp"
 #include "../EAXSndUtil.h"
 
-// Original PC table 008F1550, 513 signed 32-bit entries.
 #pragma data_seg(push, ".data$W87")
 int g_nArrayCosTable[513] =
 {
@@ -50,7 +50,6 @@ int g_nArrayCosTable[513] =
 };
 #pragma data_seg(pop)
 
-// Original PC data 008F03E8.
 #pragma data_seg(push, ".data$W89")
 int g_dBToQ15XForm[602] =
 {
@@ -118,7 +117,6 @@ int g_dBToQ15XForm[602] =
 };
 #pragma data_seg(pop)
 
-// Original PC data 008F0D50.
 int g_Q15todBXForm[512] =
 {
     0, 1, 3, 5, 6, 8, 10, 11, 13, 15,
@@ -175,7 +173,6 @@ int g_Q15todBXForm[512] =
     600, 601,
 };
 
-// Original PC data 008F1D54.
 #pragma data_seg(push, ".data$949")
 float g_fPitchSemitoneTable[12] =
 {
@@ -183,7 +180,6 @@ float g_fPitchSemitoneTable[12] =
     1.7817974090576171875f, 1.88774859905242919921875f,
 };
 
-// Original PC data 008F1D88.
 float g_fPitchCentTable[100] =
 {
     1.0f, 1.00057780742645263671875f, 1.001155853271484375f, 1.00173437595367431640625f, 1.002313137054443359375f, 1.0028922557830810546875f, 1.00347173213958740234375f, 1.00405156612396240234375f, 1.00463163852691650390625f, 1.00521218776702880859375f,
@@ -211,7 +207,6 @@ int ndBRem;
 
 struct stMixShapeDist { int ndx, ndy; };
 
-
 float NFSMixShape::GetPitchMultFromCents(int cents)
 {
     float octave=1.0f;
@@ -224,32 +219,30 @@ float NFSMixShape::GetPitchMultFromCents(int cents)
     return ((1.0f/g_fPitchSemitoneTable[cents/100])/octave)*(1.0f/g_fPitchCentTable[cents%100]);
 }
 
-
-int NFSMixShape::GetQ15FromHundredthsdB(int dB)
+int NFSMixShape::GetQ15FromHundredthsdB(int ndB)
 {
-    if (!dB) return 32767;
-    ndBShift=dB/-602;
-    ndBRem=-(dB%602);
+    if (!ndB) return 32767;
+    ndBShift=ndB/-602;
+    ndBRem=-(ndB%602);
     nDBreturn=g_dBToQ15XForm[601-ndBRem]>>ndBShift;
     if (nDBreturn<50) nDBreturn=0;
     return nDBreturn;
 }
 
-
-int NFSMixShape::GetdBFromQ15(int q15)
+int NFSMixShape::GetdBFromQ15(int nQ15)
 {
     int shift=0;
     nDBreturn=-1;
-    if (!q15) return -10000;
-    if (!(q15&0x4000))
+    if (!nQ15) return -10000;
+    if (!(nQ15&MIXER_Q15_LEADING_BIT))
     {
         do
         {
             if (shift==16) return -10000;
             ++shift;
-        } while (!(q15&(0x4000>>shift)));
+        } while (!(nQ15&(MIXER_Q15_LEADING_BIT>>shift)));
     }
-    int remainder=q15-(0x4000>>shift);
+    int remainder=nQ15-(MIXER_Q15_LEADING_BIT>>shift);
     int result=(-1-shift)*602;
     int fillin[12]={0,1,3,7,15,31,63,127,255,511,1023,2047};
     if (shift>=5) remainder=(remainder<<(shift-5))|fillin[shift-5];
@@ -259,103 +252,98 @@ int NFSMixShape::GetdBFromQ15(int q15)
     return result;
 }
 
-
-float NFSMixShape::GetFloatFromHundredthsdB(int dB)
+float NFSMixShape::GetFloatFromHundredthsdB(int ndB)
 {
-    return static_cast<float>(GetQ15FromHundredthsdB(dB))*0.000030518509447574615478515625f;
+    return static_cast<float>(GetQ15FromHundredthsdB(ndB))*0.000030518509447574615478515625f;
 }
 
-
-int NFSMixShape::GetQ15FromQ7(int q7)
+int NFSMixShape::GetQ15FromQ7(int nQ7Value)
 {
-    return (q7<<8)|255;
+    return (nQ7Value<<8)|255;
 }
-
 
 #pragma optimize("s", on)
-int NFSMixShape::GetCurveOutput(eMIXTABLEID table, int ratio, bool dBOut)
+int NFSMixShape::GetCurveOutput(eMIXTABLEID etable, int nQ15Ratio, bool bdBOut)
 {
-    switch (table)
+    switch (etable)
     {
     case SHAPE_DWN_LINEAR:
-        return dBOut ? GetdBFromQ15(32767-ratio) : 32767-ratio;
+        return bdBOut ? GetdBFromQ15(32767-nQ15Ratio) : 32767-nQ15Ratio;
     case SHAPE_DWN_EQPWR:
     {
-        int index=ratio>>6;
+        int index=nQ15Ratio>>6;
         int value=g_nArrayCosTable[index];
         if (value)
         {
-            int remainder=((ratio&0x1e)<<9)|0x3ff;
+            int remainder=((nQ15Ratio&MIXER_EQPWR_RATIO_MASK)<<9)|MIXER_EQPWR_FRACTION_FILL;
             value+=((g_nArrayCosTable[index+1]-value)*remainder)>>15;
         }
-        if (!dBOut) return value;
+        if (!bdBOut) return value;
         int result=GetdBFromQ15(value);
         return result<-9600 ? -10000 : result;
     }
     case SHAPE_DWN_EQPWR_SQ:
     {
-        if (dBOut)
+        if (bdBOut)
         {
-            int result=GetCurveOutput(SHAPE_DWN_EQPWR,ratio,true)<<1;
+            int result=GetCurveOutput(SHAPE_DWN_EQPWR,nQ15Ratio,true)<<1;
             return result<-9600 ? -10000 : result;
         }
-        int result=GetCurveOutput(SHAPE_DWN_EQPWR,ratio,false);
+        int result=GetCurveOutput(SHAPE_DWN_EQPWR,nQ15Ratio,false);
         return (result*result)>>15;
     }
     case SHAPE_DWN_ONE_MIN_EQPWR:
     {
-        int index=511-(ratio>>6);
+        int index=511-(nQ15Ratio>>6);
         int value=32767-g_nArrayCosTable[index];
         int difference=(32767-g_nArrayCosTable[index+1])-value;
-        int remainder=((ratio&0x1e)<<9)|0x3ff;
+        int remainder=((nQ15Ratio&MIXER_EQPWR_RATIO_MASK)<<9)|MIXER_EQPWR_FRACTION_FILL;
         value+=(difference*remainder)>>15;
-        if (!dBOut) return value;
+        if (!bdBOut) return value;
         int result=GetdBFromQ15(value);
         return result<-9600 ? -10000 : result;
     }
     case SHAPE_DWN_ONE_MIN_EQPWR_SQ:
     {
-        if (dBOut)
+        if (bdBOut)
         {
-            int result=GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,ratio,true)<<1;
+            int result=GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,nQ15Ratio,true)<<1;
             return result<-9600 ? -10000 : result;
         }
-        int result=GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,ratio,false);
+        int result=GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,nQ15Ratio,false);
         return (result*result)>>15;
     }
     case SHAPE_UP_ONE_MIN_EQPWR_SQ:
-        return dBOut ? -GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR_SQ,ratio,true)
-                     : GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR_SQ,32767-ratio,false);
+        return bdBOut ? -GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR_SQ,nQ15Ratio,true)
+                     : GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR_SQ,32767-nQ15Ratio,false);
     case SHAPE_UP_EQPWR:
-        return dBOut ? -GetCurveOutput(SHAPE_DWN_EQPWR,ratio,true)
-                     : GetCurveOutput(SHAPE_DWN_EQPWR,32767-ratio,false);
+        return bdBOut ? -GetCurveOutput(SHAPE_DWN_EQPWR,nQ15Ratio,true)
+                     : GetCurveOutput(SHAPE_DWN_EQPWR,32767-nQ15Ratio,false);
     case SHAPE_UP_ONE_MIN_EQPWR:
-        return dBOut ? -GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,ratio,true)
-                     : GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,32767-ratio,false);
+        return bdBOut ? -GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,nQ15Ratio,true)
+                     : GetCurveOutput(SHAPE_DWN_ONE_MIN_EQPWR,32767-nQ15Ratio,false);
     case SHAPE_UP_EQPWR_SQ:
-        return dBOut ? -GetCurveOutput(SHAPE_DWN_EQPWR_SQ,ratio,true)
-                     : GetCurveOutput(SHAPE_DWN_EQPWR_SQ,32767-ratio,false);
+        return bdBOut ? -GetCurveOutput(SHAPE_DWN_EQPWR_SQ,nQ15Ratio,true)
+                     : GetCurveOutput(SHAPE_DWN_EQPWR_SQ,32767-nQ15Ratio,false);
     case SHAPE_UP_LINEAR:
-        return dBOut ? -GetCurveOutput(SHAPE_DWN_LINEAR,ratio,true)
-                     : GetCurveOutput(SHAPE_DWN_LINEAR,32767-ratio,false);
+        return bdBOut ? -GetCurveOutput(SHAPE_DWN_LINEAR,nQ15Ratio,true)
+                     : GetCurveOutput(SHAPE_DWN_LINEAR,32767-nQ15Ratio,false);
     default:
         return 0;
     }
 }
 #pragma optimize("", on)
 
-
-int NFSMixShape::GetAzimShapeOutput(eMIXTABLEID table1, eMIXTABLEID, int* distances, int ratio)
+int NFSMixShape::GetAzimShapeOutput(eMIXTABLEID etable1, eMIXTABLEID etable2, int* pdistances, int nmixratio)
 {
-    stMixShapeDist* distance=reinterpret_cast<stMixShapeDist*>(distances);
-    int first=GetCurveOutput(table1,distance->ndx,false);
+    stMixShapeDist* distance=reinterpret_cast<stMixShapeDist*>(pdistances);
+    int first=GetCurveOutput(etable1,distance->ndx,false);
     int second=32767;
-    if (ratio) second=GetCurveOutput(table1,distance->ndy,false);
-    int secondWeight=ratio+ratio;
+    if (nmixratio) second=GetCurveOutput(etable1,distance->ndy,false);
+    int secondWeight=nmixratio+nmixratio;
     int firstWeight=32767-secondWeight;
     return ((firstWeight*first)>>15)+((secondWeight*second)>>15);
 }
-
 
 int NFSMixShape::GetCentsFromPitchMult(float ratio)
 {
@@ -364,9 +352,8 @@ int NFSMixShape::GetCentsFromPitchMult(float ratio)
     return static_cast<int>(static_cast<float>(GetdBFromQ15(static_cast<int>(ratio*32767.0f)))*1.993156909942626953125f);
 }
 
-
 int NFSMixShape::GetIntPitchMultFromCents(int cents)
 {
-    if (cents&0x8000) cents|=static_cast<int>(0xffff0000u);
+    if (cents&MIXER_PITCH_CENTS_SIGN_BIT) cents|=static_cast<int>(MIXER_PITCH_CENTS_SIGN_EXTENSION);
     return static_cast<int>(GetPitchMultFromCents(cents)*4096.0f);
 }

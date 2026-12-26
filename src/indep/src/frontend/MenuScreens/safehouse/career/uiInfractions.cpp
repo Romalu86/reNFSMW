@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../careers/UnlockSystem.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEButtons.hpp"
@@ -19,26 +20,23 @@ enum eLanguages
 
 eLanguages GetCurrentLanguage();
 
-
 PostPursuitInfractionsScreen::~PostPursuitInfractionsScreen()
 { unsigned int hash=BustedTexture;eUnloadStreamingTexture(&hash,1);WaitForResourceLoadingComplete(); }
 
-
 void PostPursuitInfractionsScreen::NotifyBustedTextureLoaded()
-{ FEngSetVisible(FEngFindObject(GetPackageName(),0x2347122Au)); }
-
+{ FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_INFRACTIONS_OVERLAY)); }
 
 unsigned int PostPursuitInfractionsScreen::CalcBustedTexture()
 {
     switch(GetCurrentLanguage())
     {
-    case eLANGUAGE_FRENCH:return 0xB419F122u;case eLANGUAGE_GERMAN:return 0xB419F3C3u;
-    case eLANGUAGE_ITALIAN:return 0xB419FE23u;case eLANGUAGE_SPANISH:return 0xB41A2829u;
-    case eLANGUAGE_DUTCH:return 0xB419E912u;case eLANGUAGE_SWEDISH:return 0xB41A2914u;
-    case eLANGUAGE_DANISH:return 0xB419E678u;case eLANGUAGE_KOREAN:return 0xB41A0611u;
-    case eLANGUAGE_CHINESE:return 0xB419E319u;case eLANGUAGE_JAPANESE:return 0xB41A0000u;
-    case eLANGUAGE_THAI:return 0xB41A2B62u;case eLANGUAGE_POLISH:return 0xB41A1B50u;
-    case eLANGUAGE_FINNISH:return 0xB419F002u;default:return 0xB419EC5Fu;
+    case eLANGUAGE_FRENCH:return FE_TEXTURE_BUSTED_FRENCH;case eLANGUAGE_GERMAN:return FE_TEXTURE_BUSTED_GERMAN;
+    case eLANGUAGE_ITALIAN:return FE_TEXTURE_BUSTED_ITALIAN;case eLANGUAGE_SPANISH:return FE_TEXTURE_BUSTED_SPANISH;
+    case eLANGUAGE_DUTCH:return FE_TEXTURE_BUSTED_DUTCH;case eLANGUAGE_SWEDISH:return FE_TEXTURE_BUSTED_SWEDISH;
+    case eLANGUAGE_DANISH:return FE_TEXTURE_BUSTED_DANISH;case eLANGUAGE_KOREAN:return FE_TEXTURE_BUSTED_KOREAN;
+    case eLANGUAGE_CHINESE:return FE_TEXTURE_BUSTED_CHINESE;case eLANGUAGE_JAPANESE:return FE_TEXTURE_BUSTED_JAPANESE;
+    case eLANGUAGE_THAI:return FE_TEXTURE_BUSTED_THAI;case eLANGUAGE_POLISH:return FE_TEXTURE_BUSTED_POLISH;
+    case eLANGUAGE_FINNISH:return FE_TEXTURE_BUSTED_FINNISH;default:return FE_TEXTURE_BUSTED_ENGLISH;
     }
 }
 
@@ -75,24 +73,24 @@ public:
     static bool SetButtonText(int ButtonNum,const char* pText,bool bTextIsUTF8);
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
-// PC 005A15B0; full payment, marker, impound and post-dialog dispatch.
+
 void PostPursuitInfractionsScreen::NotificationMessage(unsigned int msg, FEObject* pobj, unsigned int param1 , unsigned int param2 )
 {
     switch (msg)
     {
-    case 0x35F8620B:
+    case FE_KEY_INIT_COMPLETE_INT:
         if (bFirstTimeBusted)
         {
-            FEngSetCurrentButton(GetPackageName(), 0xB8A7C6CC);
-            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601, 0xB4EDEB6D, 0x9C14B5F1);
+            FEngSetCurrentButton(GetPackageName(), FE_KEY_BUTTON1_NATIVE);
+            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok_INT, dialog_message_cancelled_NATIVE, FE_TEXT_SETTLE_INFRACTIONS_HELP);
         }
         else
-            FEngSetCurrentButton(GetPackageName(), 0xB8A7C6CD);
+            FEngSetCurrentButton(GetPackageName(), FE_KEY_BUTTON2_NATIVE);
         break;
-    case 0x0C407210:
+    case FE_KEY_BUTTON_PRESSED_INT:
     {
-        bool paid_with_marker = pobj->NameHash == 0xB8A7C6CC;
-        if (pobj->NameHash == 0xB8A7C6CD)
+        bool paid_with_marker = pobj->NameHash == FE_KEY_BUTTON1_NATIVE;
+        if (pobj->NameHash == FE_KEY_BUTTON2_NATIVE)
         {
             FEDatabase->GetCareerSettings()->SpendCash(AmountToPay);
             bStrikeLimitReached = WorkingCareerRecord->TheImpoundData.NotifyBusted();
@@ -103,12 +101,12 @@ void PostPursuitInfractionsScreen::NotificationMessage(unsigned int msg, FEObjec
         {
             TheFEMarkerManager.UtilizeMarker(FEMarkerManager::MARKER_GET_OUT_OF_JAIL, 0);
             int num_markers = TheFEMarkerManager.GetNumMarkers(FEMarkerManager::MARKER_GET_OUT_OF_JAIL, 0);
-            FEPrintf(GetPackageName(), 0x5B875870, "%d", num_markers);
-            FEPrintf(GetPackageName(), 0xEA8AECD9, "%d", num_markers);
+            FEPrintf(GetPackageName(), FE_KEY_JAIL_MARKER_COUNT, "%d", num_markers);
+            FEPrintf(GetPackageName(), FE_KEY_JAIL_MARKER_COUNT_SHADOW_NATIVE, "%d", num_markers);
             if (num_markers <= 0)
             {
-                FEngSetScript(GetPackageName(), 0x6B6973C1, 0x00163C76, true);
-                FEngSetScript(GetPackageName(), 0x39F11E5C, 0x00163C76, true);
+                FEngSetScript(GetPackageName(), FE_KEY_MARKER, FE_KEY_GREY_INT, true);
+                FEngSetScript(GetPackageName(), FE_KEY_JAIL_MARKER_BUTTON_INT, FE_KEY_GREY_INT, true);
             }
             WorkingCareerRecord->WaiveIncractions(GInfractionManager::Get().GetInfractions());
         }
@@ -117,25 +115,25 @@ void PostPursuitInfractionsScreen::NotificationMessage(unsigned int msg, FEObjec
         unsigned int message_hash = 0;
         if (bStrikeLimitReached)
         {
-            message_hash = 0x78F0E298;
+            message_hash = FE_TEXT_IMPOUND_STRIKE_LIMIT;
             impound_reason = FEImpoundData::IMPOUND_REASON_STRIKE_LIMIT_REACHED;
         }
         else if (not_enough_cash)
         {
-            message_hash = 0x1ECFFA6E;
+            message_hash = FE_TEXT_FINES_EXCEED_CASH;
             impound_reason = FEImpoundData::IMPOUND_REASON_INSUFFICIENT_FUNDS;
         }
         if (message_hash)
         {
             WorkingCareerRecord->TheImpoundData.BecomeImpounded(impound_reason);
-            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, 0x417B2601, 0x34DC1BEC, message_hash);
+            DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert, text_hash_ok_INT, dialog_message_ok_INT, message_hash);
         }
         else
-            cFEng::Get()->QueuePackageSwitch("Car_Select.fng", paid_with_marker ? 0 : 0x100, 0, false);
+            cFEng::Get()->QueuePackageSwitch("Car_Select.fng", paid_with_marker ? 0 : FE_CAR_SELECT_FINES_PAID, 0, false);
         break;
     }
-    case 0x34DC1BEC:
-        cFEng::Get()->QueuePackageSwitch("Car_Select.fng", 0x200, 0, false);
+    case dialog_message_ok_INT:
+        cFEng::Get()->QueuePackageSwitch("Car_Select.fng", FE_CAR_SELECT_CAR_IMPOUNDED, 0, false);
         break;
     }
 }
@@ -155,10 +153,10 @@ PostPursuitInfractionsScreen::PostPursuitInfractionsScreen(ScreenConstructorData
         bFirstTimeBusted=true;
     }
     FEDatabase->GetCareerSettings()->SetBeenBustedOnce();
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x2347122Au));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_INFRACTIONS_OVERLAY));
     BustedTexture=CalcBustedTexture();
     unsigned int textureHash=BustedTexture;
-    FEngSetTextureHash(FEngFindImage(GetPackageName(),0x2347122Au),textureHash);
+    FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_INFRACTIONS_OVERLAY),textureHash);
     textureHash=BustedTexture;
     eLoadStreamingTexture(&textureHash,1,TextureLoadedCallback,reinterpret_cast<unsigned int>(this),0);
     FEPlayerCarDB* stable=FEDatabase->GetPlayerCarStable(0);
@@ -167,24 +165,24 @@ PostPursuitInfractionsScreen::PostPursuitInfractionsScreen(ScreenConstructorData
     FEInfractionsData scott_says_i_should_call_this_previous_infractions_and_phil_needs_to_have_it_spelled_correctly(
         GInfractionManager::Get().GetInfractions());
     int this_pursuit_cost=static_cast<int>(scott_says_i_should_call_this_previous_infractions_and_phil_needs_to_have_it_spelled_correctly.GetFineValue());
-    FEPrintf(GetPackageName(),0xBD66334Au,"%$d",this_pursuit_cost);
+    FEPrintf(GetPackageName(),FE_KEY_THIS_PURSUIT_COST,"%$d",this_pursuit_cost);
     unsigned short numInfractions=scott_says_i_should_call_this_previous_infractions_and_phil_needs_to_have_it_spelled_correctly.NumInfractions();
-    FEPrintf(GetPackageName(),0xB967F64Du,"%d",numInfractions);
-    FEPrintf(GetPackageName(),0xA4C79522u,"%$d",
+    FEPrintf(GetPackageName(),FE_KEY_CURRENT_INFRACTIONS,"%d",numInfractions);
+    FEPrintf(GetPackageName(),FE_KEY_PREVIOUS_COST,"%$d",
         WorkingCareerRecord->GetInfractions(true).GetFineValue()-static_cast<unsigned int>(this_pursuit_cost));
-    FEPrintf(GetPackageName(),0x5344F2A6u,"%d",
+    FEPrintf(GetPackageName(),FE_KEY_PREVIOUS_INFRACTIONS,"%d",
         static_cast<int>(WorkingCareerRecord->GetInfractions(true).NumInfractions())-numInfractions);
     bHasMarker=TheFEMarkerManager.GetNumMarkers(FEMarkerManager::MARKER_GET_OUT_OF_JAIL,0)>0;
-    FEPrintf(GetPackageName(),0x5B875870u,"%d",TheFEMarkerManager.GetNumMarkers(FEMarkerManager::MARKER_GET_OUT_OF_JAIL,0));
-    FEPrintf(GetPackageName(),0xEA8AECD9u,"%d",TheFEMarkerManager.GetNumMarkers(FEMarkerManager::MARKER_GET_OUT_OF_JAIL,0));
+    FEPrintf(GetPackageName(),FE_KEY_JAIL_MARKER_COUNT_UINT,"%d",TheFEMarkerManager.GetNumMarkers(FEMarkerManager::MARKER_GET_OUT_OF_JAIL,0));
+    FEPrintf(GetPackageName(),FE_KEY_JAIL_MARKER_COUNT_SHADOW,"%d",TheFEMarkerManager.GetNumMarkers(FEMarkerManager::MARKER_GET_OUT_OF_JAIL,0));
     if (!bHasMarker) {
-        FEngSetScript(GetPackageName(),0xF9363F30u,0x00163C76u,true);
-        FEngSetScript(GetPackageName(),0x6B6973C1u,0x00163C76u,true);
-        FEngSetScript(GetPackageName(),0x39F11E5Cu,0x00163C76u,true);
-        FEngSetButtonState(GetPackageName(),0xB8A7C6CCu,false);
-    } else FEngSetScript(GetPackageName(),0x39F11E5Cu,0x6EBBFB68u,true);
+        FEngSetScript(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL,FE_KEY_GREY,true);
+        FEngSetScript(GetPackageName(),FE_KEY_MARKER_UINT,FE_KEY_GREY,true);
+        FEngSetScript(GetPackageName(),FE_KEY_JAIL_MARKER_BUTTON,FE_KEY_GREY,true);
+        FEngSetButtonState(GetPackageName(),FE_KEY_BUTTON1,false);
+    } else FEngSetScript(GetPackageName(),FE_KEY_JAIL_MARKER_BUTTON,FE_KEY_NORMAL,true);
     AmountToPay=static_cast<int>(WorkingCareerRecord->GetInfractions(true).GetFineValue());
-    FEPrintf(GetPackageName(),0x854AF1F4u,"%$d",AmountToPay);
+    FEPrintf(GetPackageName(),FE_KEY_AMOUNT_TO_PAY,"%$d",AmountToPay);
     AmountPlayerHas=FEDatabase->GetCareerSettings()->GetCash();
-    FEPrintf(GetPackageName(),0x1930B057u,"%$d",AmountPlayerHas);
+    FEPrintf(GetPackageName(),FE_KEY_CASH_DATA,"%$d",AmountPlayerHas);
 }

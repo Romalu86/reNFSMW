@@ -6,7 +6,6 @@ enum ePhysicsPerformanceParts;
 struct CarPartIDNameMap { int CarPartID; const char* Name; UCrc32 Crc; };
 struct CarSlotIDNameMap { int CarSlotID; const char* Name; };
 
-// Original PC data 0x009053E0; generated C++ static initialization is not a source-body credit.
 CarPartIDNameMap CarPartIDNames[87] = {
     {0,"BASE","BASE"},
     {1,"DAMAGE_FRONT_WINDOW","DAMAGE_FRONT_WINDOW"},
@@ -97,12 +96,10 @@ CarPartIDNameMap CarPartIDNames[87] = {
     {86,"MISC","MISC"},
 };
 
-// Original PC data 0x009057F4; generated C++ static initialization is not a source-body credit.
 CarPartIDNameMap CarPartIDOldNames[1] = {
     {66,"BRAKE","BRAKE"},
 };
 
-// Original PC data 0x009044D8; generated C++ static initialization is not a source-body credit.
 #pragma data_seg(push, ".data$W33")
 CarSlotIDNameMap CarSlotIDNames[139] = {
     {0,"BASE"},
@@ -247,7 +244,6 @@ CarSlotIDNameMap CarSlotIDNames[139] = {
 };
 #pragma data_seg(pop)
 
-// Original PC data 0x00904930; generated C++ static initialization is not a source-body credit.
 const char* PhysicsUpgradeNames[52] = {
     "PERF_PART_WT_REMOVE_REAR_SEATS",
     "PERF_PART_WT_REMOVE_INTERIOR_PANELS",
@@ -303,9 +299,8 @@ const char* PhysicsUpgradeNames[52] = {
     "PERF_PART_TI_EXTREME_PERFORMANCE_TIRES",
 };
 
-// PC 00739FE0 | PS2 GetNumCarPartIDNames__Fv
 int GetNumCarPartIDNames() { return 87; }
-// PC 00739FF0 | PS2 GetCarPartNameFromID__Fi
+
 const char* GetCarPartNameFromID(int car_part_id)
 {
     if(car_part_id<0 || car_part_id>=87) return 0;
@@ -313,23 +308,23 @@ const char* GetCarPartNameFromID(int car_part_id)
     for(int n=0;n<87;++n) if(CarPartIDNames[n].CarPartID==car_part_id) return CarPartIDNames[n].Name;
     return 0;
 }
-// PC 0073A040 | PS2 GetCarPartIDFromCrc__FG6UCrc32
+
 int GetCarPartIDFromCrc(UCrc32 crc)
 {
     for(int n=0;n<87;++n) if(CarPartIDNames[n].Crc.GetValue()==crc.GetValue()) return CarPartIDNames[n].CarPartID;
     for(int n=0;n<1;++n) if(CarPartIDOldNames[n].Crc.GetValue()==crc.GetValue()) return CarPartIDOldNames[n].CarPartID;
     return -1;
 }
-// PC 0073A090 | PS2 GetCarPartIDFromName__FPCc
+
 int GetCarPartIDFromName(const char* name)
 {
     for(int n=0;n<87;++n) if(bStrCmp(name,CarPartIDNames[n].Name)==0) return CarPartIDNames[n].CarPartID;
     for(int n=0;n<1;++n) if(bStrCmp(name,CarPartIDOldNames[n].Name)==0) return CarPartIDOldNames[n].CarPartID;
     return -1;
 }
-// PC 0073A100 | PS2 GetNumCarSlotIDNames__Fv
+
 int GetNumCarSlotIDNames() { return 139; }
-// PC 0073A110 | PS2 GetCarSlotNameFromID__Fi
+
 const char* GetCarSlotNameFromID(int car_slot_id)
 {
     if(car_slot_id<0 || car_slot_id>=139) return 0;
@@ -337,10 +332,9 @@ const char* GetCarSlotNameFromID(int car_slot_id)
     for(int n=0;n<139;++n) if(CarSlotIDNames[n].CarSlotID==car_slot_id) return CarSlotIDNames[n].Name;
     return 0;
 }
-// PC 0073A150 | PS2 GetCarSlotIDFromName__FPCc
+
 int GetCarSlotIDFromName(const char* name)
 {
     for(int n=0;n<139;++n) if(bStrCmp(name,CarSlotIDNames[n].Name)==0) return CarSlotIDNames[n].CarSlotID;
     return -1;
 }
-

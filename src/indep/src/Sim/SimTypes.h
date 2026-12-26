@@ -5,7 +5,7 @@
 namespace Attrib { class Collection; }
 struct HSIMABLE__;
 typedef HSIMABLE__* HSIMABLE;
-// Original DriverClass enum, raw PS2 FDR0 006F78D4; no implementation credit.
+
 enum DriverClass { DRIVER_HUMAN=0, DRIVER_TRAFFIC=1, DRIVER_COP=2, DRIVER_RACER=3, DRIVER_NONE=4, DRIVER_REMOTE=6 };
 namespace Sim { namespace Collision {
 struct Info
@@ -13,13 +13,13 @@ struct Info
     enum CollisionType { NONE=0, OBJECT=1, WORLD=2, GROUND=3 };
     Info();
     CollisionType Type() const { return static_cast<CollisionType>(type); }
-    static void* operator new(std::size_t);
-    static void operator delete(void*, std::size_t);
-    static void* operator new(std::size_t, void*);
-    static void operator delete(void*, void*);
-    static void* operator new(std::size_t, const char*);
-    static void operator delete(void*, const char*);
-    static void operator delete(void*, std::size_t, const char*);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory, std::size_t size);
+    static void* operator new(std::size_t size, void* ptr);
+    static void operator delete(void* memory, void* placementMemory);
+    static void* operator new(std::size_t size, const char* allocationName);
+    static void operator delete(void* memory, const char* allocationName);
+    static void operator delete(void* memory, std::size_t size, const char* allocationName);
     UMath::Vector3 position;
     const Attrib::Collection* objAsurface;
     UMath::Vector3 normal;
@@ -46,8 +46,6 @@ struct Info
 } }
 typedef Sim::Collision::Info COLLISION_INFO;
 
-// Native0068A2D0..0068A3D8. Only the low eight flag bits are cleared;
-// the original unused24-bit member is not initialized by this constructor.
 inline Sim::Collision::Info::Info()
 {
     position=UMath::Vector3::kZero;
@@ -73,7 +71,6 @@ inline Sim::Collision::Info::Info()
     objBsurface=0;
 }
 
-// Original InputControls declaration. PC size 0x24; bool members are at +0x20/+0x21.
 struct InputControls {
     InputControls();
     float fBanking;
@@ -87,7 +84,6 @@ struct InputControls {
     bool fActionButton;
     bool fNOS;
 };
-
 
 inline InputControls::InputControls()
 {
@@ -109,21 +105,21 @@ class IRigidBody;
 class SimCollisionMap {
 public:
     void Clear();
-    void Intersect(const SimCollisionMap&);
-    void Union(const SimCollisionMap&);
-    void Differences(const SimCollisionMap&);
-    void Additions(const SimCollisionMap&);
-    bool TestBit(unsigned int) const;
-    void SetBit(unsigned int);
+    void Intersect(const SimCollisionMap& simCollisionMap);
+    void Union(const SimCollisionMap& simCollisionMap);
+    void Differences(const SimCollisionMap& simCollisionMap);
+    void Additions(const SimCollisionMap& simCollisionMap);
+    bool TestBit(unsigned int index) const;
+    void SetBit(unsigned int index);
     bool CollisionWithAny() const;
-    bool CollisionWithOrderedBody(int) const;
-    bool CollisionWithRB(int) const;
-    bool CollisionWithSRB(int) const;
-    void SetCollisionWithRB(int);
-    void SetCollisionWithSRB(int);
-    IRigidBody* GetRB(int) const;
-    IRigidBody* GetSRB(int) const;
-    IRigidBody* GetOrderedBody(int) const;
+    bool CollisionWithOrderedBody(int index) const;
+    bool CollisionWithRB(int bodyIndex) const;
+    bool CollisionWithSRB(int bodyIndex) const;
+    void SetCollisionWithRB(int collisionWithRB);
+    void SetCollisionWithSRB(int index);
+    IRigidBody* GetRB(int rbIndex) const;
+    IRigidBody* GetSRB(int srbIndex) const;
+    IRigidBody* GetOrderedBody(int index) const;
 private:
     std::uint64_t fBitMap[3];
 };
@@ -131,29 +127,25 @@ namespace Sim {
 class Param {
 public:
     Param();
-    Param(UCrc32,UCrc32,const void*);
-    Param(const Param&);
-    Param& operator=(const Param&);
+    Param(UCrc32 type,UCrc32 name,const void* data);
+    Param(const Param& from);
+    Param& operator=(const Param& other);
     UCrc32 GetType() const;
     UCrc32 GetName() const;
     const void* GetData() const;
 private:
     UCrc32 mType,mName;
     const void* mData;
-    unsigned int pad; // Literal original named member in raw record006F78BC.
+    unsigned int pad;
 };
 }
 
-
 inline void SimCollisionMap::Clear() { fBitMap[0]=0;fBitMap[1]=0;fBitMap[2]=0; }
-
 
 inline bool SimCollisionMap::TestBit(unsigned int index) const { return ((fBitMap[index>>6]>>(index&63))&1u)!=0; }
 
-
 inline bool SimCollisionMap::CollisionWithAny() const { for(int i=0;i<3;++i) if(fBitMap[i]!=0) return true;
     return false; }
-
 
 inline bool SimCollisionMap::CollisionWithOrderedBody(int index) const { return TestBit(static_cast<unsigned int>(index)); }
 
@@ -166,8 +158,6 @@ inline Sim::Param::Param(const Param& from)
 {
 }
 
-// Native VehicleParams004105E0 and typed conversion00689849..0068987A.
-// The original pad member is not copied or initialized by these operations.
 inline Sim::Param::Param(UCrc32 type, UCrc32 name, const void* data)
     : mType(type), mName(name), mData(data)
 {
@@ -177,12 +167,10 @@ inline UCrc32 Sim::Param::GetType() const { return mType; }
 inline UCrc32 Sim::Param::GetName() const { return mName; }
 inline const void* Sim::Param::GetData() const { return mData; }
 
-
 inline void SimCollisionMap::SetBit(unsigned int index)
 {
     fBitMap[index>>6]|=std::uint64_t(1)<<(index&63u);
 }
-
 
 inline void SimCollisionMap::SetCollisionWithSRB(int index)
 {

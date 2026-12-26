@@ -1,50 +1,41 @@
 #include "eMath.hpp"
-// The native x86 module calls D3DX through its import-library thunks.
+
 struct D3DXMATRIX;
 struct D3DXVECTOR3;
 struct D3DXVECTOR4;
 extern "C" {
-    D3DXMATRIX* __stdcall D3DXMatrixMultiply(D3DXMATRIX*,const D3DXMATRIX*,const D3DXMATRIX*);
-    D3DXVECTOR4* __stdcall D3DXVec3Transform(D3DXVECTOR4*,const D3DXVECTOR3*,const D3DXMATRIX*);
-    D3DXVECTOR4* __stdcall D3DXVec4Transform(D3DXVECTOR4*,const D3DXVECTOR4*,const D3DXMATRIX*);
+    D3DXMATRIX* __stdcall D3DXMatrixMultiply(D3DXMATRIX* result,const D3DXMATRIX* firstMatrix,const D3DXMATRIX* secondMatrix);
+    D3DXVECTOR4* __stdcall D3DXVec3Transform(D3DXVECTOR4* d3dxvector4,const D3DXVECTOR3* d3dxvector3,const D3DXMATRIX* d3dxmatrix);
+    D3DXVECTOR4* __stdcall D3DXVec4Transform(D3DXVECTOR4* result,const D3DXVECTOR4* vector,const D3DXMATRIX* matrix);
 }
 #include <cstring>
 
-// The existing complete PC006CF0A0 provider is reused through its current
-// declaration. Four pointer/reference arguments have the same native ABI.
-void BuildGraphicsLookAtMatrix(bMatrix4*,const bVector3*,const bVector3*,const bVector3*);
-void eCreateLookAtMatrix(bMatrix4* output,bVector3& eye,bVector3& target,bVector3& up)
+void BuildGraphicsLookAtMatrix(bMatrix4* output,const bVector3* eye,const bVector3* target,const bVector3* up);
+void eCreateLookAtMatrix(bMatrix4* mat,bVector3& eye,bVector3& center,bVector3& up)
 {
-    BuildGraphicsLookAtMatrix(output,&eye,&target,&up);
+    BuildGraphicsLookAtMatrix(mat,&eye,&center,&up);
 }
 
-// Source-tree owner from PS2 debug. Implementations and imported APIs from PC speed.exe.
-
-// PC 0x006BD900; eMulMatrix__FP8bMatrix4T0T0
 void eMulMatrix(bMatrix4* dest, bMatrix4* a, bMatrix4* b)
 {
     D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(dest), reinterpret_cast<const D3DXMATRIX*>(a), reinterpret_cast<const D3DXMATRIX*>(b));
 }
 
-// PC 0x006BD920; eMulVector__FP8bVector4PC8bMatrix4PC8bVector4
 void eMulVector(bVector4* dest, const bMatrix4* m, const bVector4* v)
 {
     D3DXVec4Transform(reinterpret_cast<D3DXVECTOR4*>(dest), reinterpret_cast<const D3DXVECTOR4*>(v), reinterpret_cast<const D3DXMATRIX*>(m));
 }
 
-// PC 0x006BD940; eMulVector__FP8bVector3PC8bMatrix4PC8bVector3
 void eMulVector(bVector3* dest, const bMatrix4* m, const bVector3* v)
 {
     D3DXVec3Transform(reinterpret_cast<D3DXVECTOR4*>(dest), reinterpret_cast<const D3DXVECTOR3*>(v), reinterpret_cast<const D3DXMATRIX*>(m));
 }
 
-// PC BSS globals; names supplied by PS2 symbols.
 #pragma bss_seg(push, ".bss$839")
 bMatrix4 eMathIdentityMatrix;
 #pragma bss_seg(pop)
 bMatrix4 eMathZeroMatrix;
 
-// PC 0x006BD830; eMathInit__Fv
 void eMathInit()
 {
     std::memset(&eMathZeroMatrix,0,sizeof(eMathZeroMatrix));
@@ -54,7 +45,6 @@ void eMathInit()
     eMathIdentityMatrix.v3.x=0.0f;eMathIdentityMatrix.v3.y=0.0f;eMathIdentityMatrix.v3.z=0.0f;eMathIdentityMatrix.v3.w=1.0f;
 }
 
-// PC 0x006BD980; eCreateAxisRotationMatrix__FP8bMatrix4R8bVector3Us
 void eCreateAxisRotationMatrix(bMatrix4* dest, bVector3& axis, unsigned short angle)
 {
     const float c=bCos(angle);
@@ -75,7 +65,6 @@ void eCreateAxisRotationMatrix(bMatrix4* dest, bVector3& axis, unsigned short an
     dest->v2.z=(z*z)*t+c;
 }
 
-// PC 0x006BDA80; eSin__Ff
 float eSin(float a)
 {
     while (a > 6.283185482025146484375f) a -= 6.283185482025146484375f;
@@ -91,7 +80,6 @@ float eSin(float a)
                                - a7 * 0.000198074136278592050075531005859375f + a7 * a2 * 0.0000026018869903055019676685333251953125f) * sign);
 }
 
-// PC 0x006BDB50; eCreateRotationZ__FP8bMatrix4Us
 void eCreateRotationZ(bMatrix4* dest, unsigned short angle)
 {
     const float cosine=bCos(angle);
@@ -106,7 +94,6 @@ void eCreateRotationZ(bMatrix4* dest, unsigned short angle)
     dest->v3.x=0.0f;dest->v3.y=0.0f;dest->v3.z=0.0f;dest->v3.w=1.0f;
 }
 
-// PC 0x006BDBB0; eRotateX__FP8bMatrix4T0Us
 void eRotateX(bMatrix4* dest, bMatrix4* a, unsigned short angle)
 {
     const float cosine = bCos(angle);
@@ -120,7 +107,6 @@ void eRotateX(bMatrix4* dest, bMatrix4* a, unsigned short angle)
     D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(dest), reinterpret_cast<const D3DXMATRIX*>(a), reinterpret_cast<const D3DXMATRIX*>(&rotation));
 }
 
-// PC 0x006BDC60; eRotateY__FP8bMatrix4T0Us
 void eRotateY(bMatrix4* dest, bMatrix4* a, unsigned short angle)
 {
     const float cosine = bCos(angle);
@@ -134,7 +120,6 @@ void eRotateY(bMatrix4* dest, bMatrix4* a, unsigned short angle)
     D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(dest), reinterpret_cast<const D3DXMATRIX*>(a), reinterpret_cast<const D3DXMATRIX*>(&rotation));
 }
 
-// PC 0x006BDD20; eRotateZ__FP8bMatrix4T0Us
 void eRotateZ(bMatrix4* dest, bMatrix4* a, unsigned short angle)
 {
     __declspec(align(16)) bMatrix4 rotation;
@@ -142,7 +127,6 @@ void eRotateZ(bMatrix4* dest, bMatrix4* a, unsigned short angle)
     D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(dest), reinterpret_cast<const D3DXMATRIX*>(a), reinterpret_cast<const D3DXMATRIX*>(&rotation));
 }
 
-// PC 0x006BDD50; eTranslate__FP8bMatrix4T0P8bVector3
 void eTranslate(bMatrix4* dest, bMatrix4* a, bVector3* tran)
 {
     __declspec(align(16)) const bMatrix4 translation = {
@@ -154,18 +138,16 @@ void eTranslate(bMatrix4* dest, bMatrix4* a, bVector3* tran)
     D3DXMatrixMultiply(reinterpret_cast<D3DXMATRIX*>(dest), reinterpret_cast<const D3DXMATRIX*>(a), reinterpret_cast<const D3DXMATRIX*>(&translation));
 }
 
-// PC 0x006BDDF0; eCreateTranslationMatrix__FP8bMatrix4R8bVector3
-void eCreateTranslationMatrix(bMatrix4* destination, bVector3& offset)
+void eCreateTranslationMatrix(bMatrix4* destination, bVector3& tran)
 {
     destination->v0.x = 1.0f; destination->v1.y = 1.0f; destination->v2.z = 1.0f;
     destination->v0.y = 0.0f; destination->v0.z = 0.0f; destination->v0.w = 0.0f;
     destination->v1.x = 0.0f; destination->v1.z = 0.0f; destination->v1.w = 0.0f;
     destination->v2.x = 0.0f; destination->v2.y = 0.0f; destination->v2.w = 0.0f;
-    destination->v3.x = offset.x; destination->v3.y = offset.y; destination->v3.z = offset.z;
+    destination->v3.x = tran.x; destination->v3.y = tran.y; destination->v3.z = tran.z;
     destination->v3.w = 1.0f;
 }
 
-// PC 0x006BDE60; eInvertTransformationMatrix__FP8bMatrix4PC8bMatrix4
 bMatrix4* eInvertTransformationMatrix(bMatrix4* dest, const bMatrix4* tm)
 {
     __declspec(align(16)) const bMatrix4 rotation = {
@@ -184,7 +166,6 @@ bMatrix4* eInvertTransformationMatrix(bMatrix4* dest, const bMatrix4* tm)
     return dest;
 }
 
-// PC 0x006BDFA0; eVectorStarMatrix__FP8bMatrix4P8bVector3T0
 bMatrix4* eVectorStarMatrix(bMatrix4* dest, bVector3* v, bMatrix4* m)
 {
     const double row1x = static_cast<double>(v->y) * m->v1.z - static_cast<double>(v->z) * m->v1.y;
@@ -204,7 +185,6 @@ bMatrix4* eVectorStarMatrix(bMatrix4* dest, bVector3* v, bMatrix4* m)
     return dest;
 }
 
-// PC 0x006BE140; eInvertRotationMatrix__FP8bMatrix4T0
 bMatrix4* eInvertRotationMatrix(bMatrix4* dest, bMatrix4* src)
 {
     bTransposeMatrix(dest, src);

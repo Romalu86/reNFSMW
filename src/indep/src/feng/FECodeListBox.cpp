@@ -1,3 +1,6 @@
+#include "../Identifiers/InterfaceValues.hpp"
+#include "../Identifiers/FrontEnd.hpp"
+#include "../Identifiers/MenuFlags.hpp"
 #include <cstring>
 #include "FEWideString.h"
 #include "FECodeListBox.h"
@@ -11,7 +14,7 @@ FECodeListBox::FECodeListBox()
       mulCurrentVirtualRow(0), mulTargetColumn(0), mulTargetRow(0),
       mstViewDimensions(0.0f), mpstCells(0), mulNumStrings(0), mulStringSize(0),
       mulCurrentString(0), mppsStringData(0), mpsStrings(0), mfCurrentAlpha(1.0f),
-      mfAlphaDelta(-1.0f / 720.0f), mstSelectionColor(0xffffffff),
+      mfAlphaDelta(-1.0f / 720.0f), mstSelectionColor(FE_COLOR_OPAQUE_WHITE),
       mpSelectionCallback(mpDefaultCallback), mpSetCellCallback(0), mpvCallbackData(0)
 {
     Type = FE_CodeList;
@@ -24,38 +27,38 @@ FECodeListBox::~FECodeListBox()
     if (mppsStringData != 0) delete[] mppsStringData;
 }
 
-void FECodeListBox::SetTotalNumColumns(unsigned int columns)
+void FECodeListBox::SetTotalNumColumns(unsigned int ulNumTotalColumns)
 {
-    mulNumTotalColumns = columns;
-    mulCurrentVirtualColumn = CalculateCurrentFromTarget(mulTargetColumn, columns, mulNumVisibleColumns);
+    mulNumTotalColumns = ulNumTotalColumns;
+    mulCurrentVirtualColumn = CalculateCurrentFromTarget(mulTargetColumn, ulNumTotalColumns, mulNumVisibleColumns);
 }
 
-void FECodeListBox::SetTotalNumRows(unsigned int rows)
+void FECodeListBox::SetTotalNumRows(unsigned int ulNumTotalRows)
 {
-    mulNumTotalRows = rows;
-    mulCurrentVirtualRow = CalculateCurrentFromTarget(mulTargetRow, rows, mulNumVisibleRows);
+    mulNumTotalRows = ulNumTotalRows;
+    mulCurrentVirtualRow = CalculateCurrentFromTarget(mulTargetRow, ulNumTotalRows, mulNumVisibleRows);
 }
 
-void FECodeListBox::SetCurrent(unsigned int column, unsigned int row)
+void FECodeListBox::SetCurrent(unsigned int ulCurrentColumn, unsigned int ulCurrentRow)
 {
-    mulTargetColumn = column;
-    mulTargetRow = row;
-    mulCurrentVirtualColumn = CalculateCurrentFromTarget(column, mulNumTotalColumns, mulNumVisibleColumns);
-    mulCurrentVirtualRow = CalculateCurrentFromTarget(row, mulNumTotalRows, mulNumVisibleRows);
+    mulTargetColumn = ulCurrentColumn;
+    mulTargetRow = ulCurrentRow;
+    mulCurrentVirtualColumn = CalculateCurrentFromTarget(ulCurrentColumn, mulNumTotalColumns, mulNumVisibleColumns);
+    mulCurrentVirtualRow = CalculateCurrentFromTarget(ulCurrentRow, mulNumTotalRows, mulNumVisibleRows);
     FillAllCells();
 }
 
-void FECodeListBox::SetCurrentColumn(unsigned int column)
+void FECodeListBox::SetCurrentColumn(unsigned int ulVCurrentColumn)
 {
-    mulTargetColumn = column;
-    mulCurrentVirtualColumn = CalculateCurrentFromTarget(column, mulNumTotalColumns, mulNumVisibleColumns);
+    mulTargetColumn = ulVCurrentColumn;
+    mulCurrentVirtualColumn = CalculateCurrentFromTarget(ulVCurrentColumn, mulNumTotalColumns, mulNumVisibleColumns);
     FillAllCells();
 }
 
-void FECodeListBox::SetCurrentRow(unsigned int row)
+void FECodeListBox::SetCurrentRow(unsigned int ulVCurrentRow)
 {
-    mulTargetRow = row;
-    mulCurrentVirtualRow = CalculateCurrentFromTarget(row, mulNumTotalRows, mulNumVisibleRows);
+    mulTargetRow = ulVCurrentRow;
+    mulCurrentVirtualRow = CalculateCurrentFromTarget(ulVCurrentRow, mulNumTotalRows, mulNumVisibleRows);
     FillAllCells();
 }
 
@@ -67,11 +70,11 @@ void FECodeListBox::Reset()
         SetCurrent(0, 0);
 }
 
-void FECodeListBox::Update(float ticks)
+void FECodeListBox::Update(float fNumTicks)
 {
     if (mpSelectionCallback != 0)
         mpSelectionCallback(this);
-    mfCurrentAlpha += mfAlphaDelta * ticks;
+    mfCurrentAlpha += mfAlphaDelta * fNumTicks;
     if (mfCurrentAlpha < 0.0f) {
         mfCurrentAlpha = 0.0f;
         mfAlphaDelta = -mfAlphaDelta;
@@ -81,11 +84,11 @@ void FECodeListBox::Update(float ticks)
     }
 }
 
-void FECodeListBox::DefaultSelectCallback(FECodeListBox* list)
+void FECodeListBox::DefaultSelectCallback(FECodeListBox* pobListBox)
 {
-    FEColor color = list->GetSelectionColor();
-    color.a = static_cast<int>(list->GetAlphaHilite() * 255.0f);
-    list->SetSelectionColor(color);
+    FEColor color = pobListBox->GetSelectionColor();
+    color.a = static_cast<int>(pobListBox->GetAlphaHilite() * 255.0f);
+    pobListBox->SetSelectionColor(color);
 }
 
 short* FECodeListBox::AllocateString()
@@ -95,9 +98,9 @@ short* FECodeListBox::AllocateString()
     return result;
 }
 
-void FECodeListBox::DeallocateString(short* string)
+void FECodeListBox::DeallocateString(short* psString)
 {
-    mppsStringData[--mulCurrentString] = string;
+    mppsStringData[--mulCurrentString] = psString;
 }
 
 int FECodeListBox::GetRealColumn(int index) const
@@ -132,47 +135,47 @@ int FECodeListBox::GetRealRow(int index) const
     return result;
 }
 
-unsigned int FECodeListBox::CalculateCurrentFromTarget(unsigned int target, unsigned int total, unsigned int visible)
+unsigned int FECodeListBox::CalculateCurrentFromTarget(unsigned int ulTarget, unsigned int ulNumTotal, unsigned int ulNumVisible)
 {
-    if (target >= total) target = total != 0 ? total - 1 : 0;
-    int result = static_cast<int>(target);
+    if (ulTarget >= ulNumTotal) ulTarget = ulNumTotal != 0 ? ulNumTotal - 1 : 0;
+    int result = static_cast<int>(ulTarget);
     if ((mulFlags & 8) != 0) {
-        result -= visible / 2;
-        if (result >= 0) result %= static_cast<int>(total);
-        else if (static_cast<int>(total) > 1) result = total - (-result % static_cast<int>(total));
+        result -= ulNumVisible / 2;
+        if (result >= 0) result %= static_cast<int>(ulNumTotal);
+        else if (static_cast<int>(ulNumTotal) > 1) result = ulNumTotal - (-result % static_cast<int>(ulNumTotal));
         else result = 0;
     }
     return result;
 }
 
-void FECodeListBox::SetPCellType(FEListBoxCell* cell, unsigned int type)
+void FECodeListBox::SetPCellType(FEListBoxCell* pstCell, unsigned int type)
 {
-    if (cell->ulType != type) {
-        if (cell->ulType == 2) {
-            DeallocateString(cell->u.string.psString);
-            cell->u.string.psString = 0;
+    if (pstCell->ulType != type) {
+        if (pstCell->ulType == 2) {
+            DeallocateString(pstCell->u.string.psString);
+            pstCell->u.string.psString = 0;
         }
-        cell->ulType = type;
+        pstCell->ulType = type;
         if (type == 2)
-            cell->u.string.psString = AllocateString();
+            pstCell->u.string.psString = AllocateString();
     }
 }
 
-void FECodeListBox::SetAllTypeResource(unsigned int type, unsigned int handle, unsigned int param, unsigned int index)
+void FECodeListBox::SetAllTypeResource(unsigned int ulType, unsigned int ulResHandle, unsigned int ulResParam, unsigned int ulResIndex)
 {
     for (unsigned int row = 0; row < mulNumVisibleRows; ++row)
         for (unsigned int column = 0; column < mulNumVisibleColumns; ++column) {
             FEListBoxCell* cell = GetRealCellData(column, row);
-            SetPCellType(cell, type);
-            cell->stResource.Set(handle, param, index);
+            SetPCellType(cell, ulType);
+            cell->stResource.Set(ulResHandle, ulResParam, ulResIndex);
         }
 }
 
-void FECodeListBox::SetAllType(unsigned int type)
+void FECodeListBox::SetAllType(unsigned int ulType)
 {
     for (unsigned int row = 0; row < mulNumVisibleRows; ++row)
         for (unsigned int column = 0; column < mulNumVisibleColumns; ++column)
-            SetPCellType(GetRealCellData(column, row), type);
+            SetPCellType(GetRealCellData(column, row), ulType);
 }
 
 void FECodeListBox::SetAllColor(unsigned int color)
@@ -196,61 +199,61 @@ void FECodeListBox::SetAllJustication(unsigned int justification)
             GetRealCellData(column, row)->ulJustification = justification;
 }
 
-void FECodeListBox::SetCellColor(unsigned int column, unsigned int row, unsigned int color, unsigned int columns, unsigned int rows)
+void FECodeListBox::SetCellColor(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int color, unsigned int ulNumColumns, unsigned int ulNumRows)
 {
-    rows += row;
-    columns += column;
-    for (unsigned int r = row; r < rows; ++r)
-        for (unsigned int c = column; c < columns; ++c)
+    ulNumRows += ulStartRow;
+    ulNumColumns += ulStartColumn;
+    for (unsigned int r = ulStartRow; r < ulNumRows; ++r)
+        for (unsigned int c = ulStartColumn; c < ulNumColumns; ++c)
             GetPCellData(c, r)->ulColor = color;
 }
 
-void FECodeListBox::SetCellScale(unsigned int column, unsigned int row, const FEPoint& scale, unsigned int columns, unsigned int rows)
+void FECodeListBox::SetCellScale(unsigned int ulStartColumn, unsigned int ulStartRow, const FEPoint& scale, unsigned int ulNumColumns, unsigned int ulNumRows)
 {
-    rows += row;
-    columns += column;
-    for (unsigned int r = row; r < rows; ++r)
-        for (unsigned int c = column; c < columns; ++c)
+    ulNumRows += ulStartRow;
+    ulNumColumns += ulStartColumn;
+    for (unsigned int r = ulStartRow; r < ulNumRows; ++r)
+        for (unsigned int c = ulStartColumn; c < ulNumColumns; ++c)
             GetPCellData(c, r)->stScale = scale;
 }
 
-void FECodeListBox::SetCellResource(unsigned int column, unsigned int row, unsigned int handle, unsigned int param,
-    unsigned int index, unsigned int columns, unsigned int rows)
+void FECodeListBox::SetCellResource(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int ulResHandle, unsigned int ulResParam,
+    unsigned int ulResIndex, unsigned int ulNumColumns, unsigned int ulNumRows)
 {
-    rows += row;
-    columns += column;
-    for (unsigned int r = row; r < rows; ++r)
-        for (unsigned int c = column; c < columns; ++c)
-            GetPCellData(c, r)->stResource.Set(handle, param, index);
+    ulNumRows += ulStartRow;
+    ulNumColumns += ulStartColumn;
+    for (unsigned int r = ulStartRow; r < ulNumRows; ++r)
+        for (unsigned int c = ulStartColumn; c < ulNumColumns; ++c)
+            GetPCellData(c, r)->stResource.Set(ulResHandle, ulResParam, ulResIndex);
 }
 
-void FECodeListBox::SetCellJustification(unsigned int column, unsigned int row, unsigned int justification,
-    unsigned int columns, unsigned int rows)
+void FECodeListBox::SetCellJustification(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int justification,
+    unsigned int ulNumColumns, unsigned int ulNumRows)
 {
-    rows += row;
-    columns += column;
-    for (unsigned int r = row; r < rows; ++r)
-        for (unsigned int c = column; c < columns; ++c)
+    ulNumRows += ulStartRow;
+    ulNumColumns += ulStartColumn;
+    for (unsigned int r = ulStartRow; r < ulNumRows; ++r)
+        for (unsigned int c = ulStartColumn; c < ulNumColumns; ++c)
             GetPCellData(c, r)->ulJustification = justification;
 }
 
-void FECodeListBox::SetCellType(unsigned int column, unsigned int row, unsigned int type, unsigned int columns, unsigned int rows)
+void FECodeListBox::SetCellType(unsigned int ulStartColumn, unsigned int ulStartRow, unsigned int ulType, unsigned int ulNumColumns, unsigned int ulNumRows)
 {
-    rows += row;
-    columns += column;
-    for (unsigned int r = row; r < rows; ++r)
-        for (unsigned int c = column; c < columns; ++c)
-            SetPCellType(GetPCellData(c, r), type);
+    ulNumRows += ulStartRow;
+    ulNumColumns += ulStartColumn;
+    for (unsigned int r = ulStartRow; r < ulNumRows; ++r)
+        for (unsigned int c = ulStartColumn; c < ulNumColumns; ++c)
+            SetPCellType(GetPCellData(c, r), ulType);
 }
 
-bool FECodeListBox::IsCurrent(unsigned int column, unsigned int row) const
+bool FECodeListBox::IsCurrent(unsigned int ulColumn, unsigned int ulRow) const
 {
-    int c = static_cast<int>(column);
+    int c = static_cast<int>(ulColumn);
     int columns = static_cast<int>(mulNumTotalColumns);
     if (c >= 0) c %= columns;
     else if (columns > 1) c = columns - (-c % columns);
     else c = 0;
-    int r = static_cast<int>(row);
+    int r = static_cast<int>(ulRow);
     int rows = static_cast<int>(mulNumTotalRows);
     if (r >= 0) r %= rows;
     else if (rows > 1) r = rows - (-r % rows);
@@ -258,43 +261,43 @@ bool FECodeListBox::IsCurrent(unsigned int column, unsigned int row) const
     return static_cast<unsigned int>(c) == mulTargetColumn && static_cast<unsigned int>(r) == mulTargetRow;
 }
 
-int FECodeListBox::GetNewVirtual(int move, int current, int total, unsigned int buildFlag0, unsigned int buildFlag1)
+int FECodeListBox::GetNewVirtual(int lNum, int lCurrent, int lNumTotal, unsigned int ulBuildFlag0, unsigned int ulBuildFlag1)
 {
-    if (move == 0) return current;
-    int result = current + move;
-    if (result >= 0) result %= total;
-    else if (total > 1) result = total - (-result % total);
+    if (lNum == 0) return lCurrent;
+    int result = lCurrent + lNum;
+    if (result >= 0) result %= lNumTotal;
+    else if (lNumTotal > 1) result = lNumTotal - (-result % lNumTotal);
     else result = 0;
-    if (move > 0) mulFlags |= buildFlag0;
-    else mulFlags &= ~buildFlag0;
-    mulFlags |= buildFlag1;
+    if (lNum > 0) mulFlags |= ulBuildFlag0;
+    else mulFlags &= ~ulBuildFlag0;
+    mulFlags |= ulBuildFlag1;
     return result;
 }
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
-bool FECodeListBox::CheckMovement(int move, int current, int target, int total, int visible)
+bool FECodeListBox::CheckMovement(int lNumMove, int lCurrentVirtual, int lTarget, int lNumTotal, int lNumVis)
 {
-    if ((mulFlags & 4) != 0 && total <= visible) {
-        mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MIN"), this, 0xff, 0);
-        mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MAX"), this, 0xff, 0);
+    if ((mulFlags & 4) != 0 && lNumTotal <= lNumVis) {
+        mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MIN"), this, FE_MSG_ALL_PLAYERS, 0);
+        mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MAX"), this, FE_MSG_ALL_PLAYERS, 0);
         return false;
     }
     if ((mulFlags & 2) == 0) return true;
     if ((mulFlags & 4) != 0) {
-        if (current + move < 0) {
-            mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MIN"), this, 0xff, 0);
+        if (lCurrentVirtual + lNumMove < 0) {
+            mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MIN"), this, FE_MSG_ALL_PLAYERS, 0);
             return false;
         }
-        if (current + move < total - visible) return true;
+        if (lCurrentVirtual + lNumMove < lNumTotal - lNumVis) return true;
     } else {
-        if (target + move < 0) {
-            mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MIN"), this, 0xff, 0);
+        if (lTarget + lNumMove < 0) {
+            mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MIN"), this, FE_MSG_ALL_PLAYERS, 0);
             return false;
         }
-        if (target + move < total) return true;
+        if (lTarget + lNumMove < lNumTotal) return true;
     }
-    mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MAX"), this, 0xff, 0);
+    mpobRenderer->NotificationMessage(FEHashUpper("CLB AT MAX"), this, FE_MSG_ALL_PLAYERS, 0);
     return false;
 }
 #pragma inline_depth()
@@ -348,15 +351,14 @@ void FECodeListBox::FillAllCells()
     }
 }
 
-// PC 005B98F0 | PS2 Initialize__13FECodeListBoxUiUi
-void FECodeListBox::Initialize(unsigned int columns, unsigned int rows)
+void FECodeListBox::Initialize(unsigned int ulNumVisCols, unsigned int ulNumVisRows)
 {
     FEListBoxCell* oldCells = mpstCells;
     unsigned int oldColumns = mulNumVisibleColumns;
     unsigned int oldRows = mulNumVisibleRows;
-    mulNumVisibleColumns = columns;
-    mulNumVisibleRows = rows;
-    mpstCells = new FEListBoxCell[columns * rows];
+    mulNumVisibleColumns = ulNumVisCols;
+    mulNumVisibleRows = ulNumVisRows;
+    mpstCells = new FEListBoxCell[ulNumVisCols * ulNumVisRows];
     FEListBox::InitializeCell(mpstCells, mulNumVisibleColumns * mulNumVisibleRows);
     SetTotalNumColumns(mulNumVisibleColumns);
     SetTotalNumRows(mulNumVisibleRows);
@@ -390,8 +392,7 @@ void FECodeListBox::Initialize(unsigned int columns, unsigned int rows)
     mulFlags |= 1;
 }
 
-// PC 005B42D0 | PS2 AllocateStrings__13FECodeListBoxUiUi
-void FECodeListBox::AllocateStrings(unsigned int count, unsigned int length)
+void FECodeListBox::AllocateStrings(unsigned int ulNumStrings, unsigned int ulStringSize)
 {
     short* oldStrings = mpsStrings;
     short** oldPointers = mppsStringData;
@@ -400,15 +401,15 @@ void FECodeListBox::AllocateStrings(unsigned int count, unsigned int length)
     mulStringSize = 0;
     mpsStrings = 0;
     mppsStringData = 0;
-    if (count != 0 && length != 0)
+    if (ulNumStrings != 0 && ulStringSize != 0)
     {
-        mpsStrings = new short[count * length];
-        mppsStringData = new short*[count];
-        std::memset(mpsStrings, 0, count * length * sizeof(short));
-        for (unsigned int index = 0; index < count; ++index)
-            mppsStringData[index] = mpsStrings + index * length;
-        mulNumStrings = count;
-        mulStringSize = length;
+        mpsStrings = new short[ulNumStrings * ulStringSize];
+        mppsStringData = new short*[ulNumStrings];
+        std::memset(mpsStrings, 0, ulNumStrings * ulStringSize * sizeof(short));
+        for (unsigned int index = 0; index < ulNumStrings; ++index)
+            mppsStringData[index] = mpsStrings + index * ulStringSize;
+        mulNumStrings = ulNumStrings;
+        mulStringSize = ulStringSize;
         if (oldStrings && oldPointers)
             for (unsigned int row = 0; row < mulNumVisibleRows; ++row)
                 for (unsigned int column = 0; column < mulNumVisibleColumns; ++column)
@@ -418,7 +419,7 @@ void FECodeListBox::AllocateStrings(unsigned int count, unsigned int length)
                     {
                         short* oldString = cell->u.string.psString;
                         cell->u.string.psString = AllocateString();
-                        CopyString(cell->u.string.psString, oldString, length);
+                        CopyString(cell->u.string.psString, oldString, ulStringSize);
                     }
                 }
     }
@@ -428,10 +429,9 @@ void FECodeListBox::AllocateStrings(unsigned int count, unsigned int length)
         delete[] oldPointers;
 }
 
-// PC 005BDB00 | PS2 CopyProperties__13FECodeListBoxRC13FECodeListBox
 void FECodeListBox::CopyProperties(const FECodeListBox& object)
 {
-    mulFlags |= object.mulFlags & 0x0E;
+    mulFlags |= object.mulFlags & FE_CODE_LIST_COPY_FLAGS;
     mstViewDimensions = object.mstViewDimensions;
     mulNumTotalColumns = object.mulNumTotalColumns;
     mulNumTotalRows = object.mulNumTotalRows;
@@ -473,25 +473,23 @@ void FECodeListBox::CopyProperties(const FECodeListBox& object)
     }
 }
 
-// PC 005C3F90 | PS2 __13FECodeListBoxRC13FECodeListBoxb
-FECodeListBox::FECodeListBox(const FECodeListBox& object, bool reference)
-: FEObject(object, reference), mpobRenderer(object.mpobRenderer),
+FECodeListBox::FECodeListBox(const FECodeListBox& object, bool bReference)
+: FEObject(object, bReference), mpobRenderer(object.mpobRenderer),
       mulNumVisibleColumns(0), mulNumVisibleRows(0), mulFlags(0),
       mulNumTotalColumns(object.mulNumTotalColumns), mulNumTotalRows(object.mulNumTotalRows),
       mulCurrentVirtualColumn(0), mulCurrentVirtualRow(0), mulTargetColumn(0), mulTargetRow(0),
       mstViewDimensions(object.mstViewDimensions), mpstCells(0), mulNumStrings(0),
       mulStringSize(0), mulCurrentString(0), mppsStringData(0), mpsStrings(0),
-      mfCurrentAlpha(1.0f), mfAlphaDelta(-1.0f / 720.0f), mstSelectionColor(0xFFFFFFFF),
+      mfCurrentAlpha(1.0f), mfAlphaDelta(-1.0f / 720.0f), mstSelectionColor(FE_COLOR_OPAQUE_WHITE),
       mpSelectionCallback(object.mpSelectionCallback), mpSetCellCallback(object.mpSetCellCallback),
       mpvCallbackData(object.mpvCallbackData)
 {
     CopyProperties(object);
 }
 
-// PC 005C40B0 | PS2 Clone__13FECodeListBoxb
-FEObject* FECodeListBox::Clone(bool reference)
+FEObject* FECodeListBox::Clone(bool bReference)
 {
-    return new FECodeListBox(*this, reference);
+    return new FECodeListBox(*this, bReference);
 }
 
 void FECodeListBox::ScrollSelection(int lColumnNum, int lRowNum)
@@ -510,38 +508,38 @@ unsigned int WrapCodeListSelection(int value,int total) {
 }
 }
 #pragma inline_depth(1)
-bool FECodeListBox::MakeMove(int move,unsigned int& current,unsigned int& target,unsigned int total,unsigned int visible) {
+bool FECodeListBox::MakeMove(int lNumMove,unsigned int& ulCurrentVirtual,unsigned int& ulTarget,unsigned int ulNumTotal,unsigned int ulNumVis) {
     if (mulFlags & 8) {
-        current=WrapCodeListSelection(static_cast<int>(current+move),static_cast<int>(total));
-        target=WrapCodeListSelection(static_cast<int>(target+move),static_cast<int>(total));
+        ulCurrentVirtual=WrapCodeListSelection(static_cast<int>(ulCurrentVirtual+lNumMove),static_cast<int>(ulNumTotal));
+        ulTarget=WrapCodeListSelection(static_cast<int>(ulTarget+lNumMove),static_cast<int>(ulNumTotal));
         return true;
     }
     if ((mulFlags & 6)==6) {
-        current=WrapCodeListSelection(static_cast<int>(current+move),static_cast<int>(total));
-        target=current;
+        ulCurrentVirtual=WrapCodeListSelection(static_cast<int>(ulCurrentVirtual+lNumMove),static_cast<int>(ulNumTotal));
+        ulTarget=ulCurrentVirtual;
         return true;
     }
-    const unsigned int oldTarget=target;
-    target=WrapCodeListSelection(static_cast<int>(target+move),static_cast<int>(total));
-    if (move<0) {
-        if (current!=oldTarget) return false;
-        current=target;
+    const unsigned int oldTarget=ulTarget;
+    ulTarget=WrapCodeListSelection(static_cast<int>(ulTarget+lNumMove),static_cast<int>(ulNumTotal));
+    if (lNumMove<0) {
+        if (ulCurrentVirtual!=oldTarget) return false;
+        ulCurrentVirtual=ulTarget;
         return true;
     }
-    if (current==oldTarget) return false;
-    const unsigned int distance=target<=current ? target-current+total : target-current;
-    if (distance<visible) return false;
-    current=WrapCodeListSelection(static_cast<int>(current+move),static_cast<int>(total));
+    if (ulCurrentVirtual==oldTarget) return false;
+    const unsigned int distance=ulTarget<=ulCurrentVirtual ? ulTarget-ulCurrentVirtual+ulNumTotal : ulTarget-ulCurrentVirtual;
+    if (distance<ulNumVis) return false;
+    ulCurrentVirtual=WrapCodeListSelection(static_cast<int>(ulCurrentVirtual+lNumMove),static_cast<int>(ulNumTotal));
     return true;
 }
 #pragma inline_depth()
-bool FECodeListBox::ScrollSelection(int move,unsigned int& current,unsigned int& target,unsigned int total,unsigned int visible,bool horizontal) {
-    if (!move) return false;
-    if (!CheckMovement(move,static_cast<int>(current),static_cast<int>(target),static_cast<int>(total),static_cast<int>(visible))) return false;
-    if (!MakeMove(move,current,target,total,visible)) return false;
-    if (!total) return true;
-    if (horizontal) {
-        if (move>0) {
+bool FECodeListBox::ScrollSelection(int lNumMove,unsigned int& ulCurrentVirtual,unsigned int& ulTarget,unsigned int ulNumTotal,unsigned int ulNumVis,bool bColumn) {
+    if (!lNumMove) return false;
+    if (!CheckMovement(lNumMove,static_cast<int>(ulCurrentVirtual),static_cast<int>(ulTarget),static_cast<int>(ulNumTotal),static_cast<int>(ulNumVis))) return false;
+    if (!MakeMove(lNumMove,ulCurrentVirtual,ulTarget,ulNumTotal,ulNumVis)) return false;
+    if (!ulNumTotal) return true;
+    if (bColumn) {
+        if (lNumMove>0) {
             const unsigned int last=mulNumVisibleColumns-1;
             const unsigned int column=WrapCodeListSelection(static_cast<int>(mulCurrentVirtualColumn+mulNumVisibleColumns-1),static_cast<int>(mulNumTotalColumns));
             if (!mpSetCellCallback && !mpobRenderer) return true;
@@ -565,7 +563,7 @@ bool FECodeListBox::ScrollSelection(int move,unsigned int& current,unsigned int&
                 else mpobRenderer->SetCellData(this,mulCurrentVirtualColumn,virtualRow);
             }
         }
-    } else if (move>0) {
+    } else if (lNumMove>0) {
         const unsigned int last=mulNumVisibleRows-1;
         WrapCodeListSelection(static_cast<int>(mulCurrentVirtualRow+mulNumVisibleRows-1),static_cast<int>(mulNumTotalRows));
         if (!mpSetCellCallback && !mpobRenderer) return true;
@@ -574,8 +572,8 @@ bool FECodeListBox::ScrollSelection(int move,unsigned int& current,unsigned int&
             for (unsigned int row=0;row<last;++row) *GetRealCellData(col,row)=*GetRealCellData(col,row+1);
             GetRealCellData(col,last)->u.string.psString=string;
             const unsigned int virtualColumn=WrapCodeListSelection(static_cast<int>(mulCurrentVirtualColumn+col),static_cast<int>(mulNumTotalColumns));
-            if (mpSetCellCallback) mpSetCellCallback(mpvCallbackData,this,virtualColumn,static_cast<unsigned int>(move));
-            else mpobRenderer->SetCellData(this,virtualColumn,static_cast<unsigned int>(move));
+            if (mpSetCellCallback) mpSetCellCallback(mpvCallbackData,this,virtualColumn,static_cast<unsigned int>(lNumMove));
+            else mpobRenderer->SetCellData(this,virtualColumn,static_cast<unsigned int>(lNumMove));
         }
     } else {
         if (!mpSetCellCallback && !mpobRenderer) return true;

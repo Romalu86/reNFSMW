@@ -1,16 +1,16 @@
+#include "../../../../Identifiers/InterfaceValues.hpp"
+#include "../../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiOptionsMain.hpp"
 #include "uiOptionWidgets.hpp"
 #include "../../../FEPackageData.hpp"
-
-// PC 00545250 | PS2 __13UIOptionsMainP21ScreenConstructorData
 UIOptionsMain::UIOptionsMain(ScreenConstructorData* data)
 : IconScrollerMenu(data),mCalledFromPauseMenu(data->Arg!=0)
 {
-    if (mCalledFromPauseMenu) { Options.SetIdleColor(0xFFFFAE40u); Options.SetFadeColor(0x00FFAE40u); }
-    else { Options.SetIdleColor(0xFFFFFFFFu); Options.SetFadeColor(0x00FFFFFFu); }
+    if (mCalledFromPauseMenu) { Options.SetIdleColor(FE_OPTIONS_AMBER_IDLE_COLOR); Options.SetFadeColor(FE_OPTIONS_AMBER_FADE_COLOR); }
+    else { Options.SetIdleColor(FE_OPTIONS_WHITE_IDLE_COLOR); Options.SetFadeColor(FE_OPTIONS_WHITE_FADE_COLOR); }
     Setup();
 }
-
 #include "../../../database/FEDatabase.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../Memcard/uiMemcardInterface.hpp"
@@ -18,71 +18,71 @@ UIOptionsMain::UIOptionsMain(ScreenConstructorData* data)
 extern int IsMemcardEnabled;
 extern const char* const gOnlineMainMenu;
 
-// Original CPP-local declaration, identical to Generated/Events/EUnPause.cpp.
+
 
 
 void UIOptionsMain::Setup()
 {
-    AddOption(::new (__FILE__,__LINE__) OMAudio(0xF37AF144u,0xE76CD783u,0));
-    AddOption(::new (__FILE__,__LINE__) OMVideo(0x8A006328u,0xE8E24508u,0));
-    AddOption(::new (__FILE__,__LINE__) OMGameplay(0x4DF98FB2u,0xD0CF6EE1u,0));
-    AddOption(::new (__FILE__,__LINE__) OMPlayer(0xD708EFEFu,0xF760EABEu,0));
-    AddOption(::new (__FILE__,__LINE__) OMController(0xA04A7B26u,0x04DC6DB5u,0));
-    if (FEDatabase->IsOnlineMode()) AddOption(::new (__FILE__,__LINE__) OMOnline(0x5A5E5137u,0x7D347E05u,0));
+    AddOption(::new (__FILE__,__LINE__) OMAudio(FE_TEXTURE_OPTIONS_ICON_AUDIO,FE_TEXT_AUDIO,0));
+    AddOption(::new (__FILE__,__LINE__) OMVideo(FE_TEXTURE_OPTIONS_ICON_DISPLAY,FE_TEXT_VIDEO,0));
+    AddOption(::new (__FILE__,__LINE__) OMGameplay(FE_KEY_GAMEPLAY_SETTINGS_ICON,FE_TEXT_GAMEPLAY,0));
+    AddOption(::new (__FILE__,__LINE__) OMPlayer(FE_KEY_PLAYER_SETTINGS_ICON,FE_TEXT_PLAYER,0));
+    AddOption(::new (__FILE__,__LINE__) OMController(FE_TEXTURE_OPTIONS_ICON_CONTROLS,FE_TEXT_CONTROLS,0));
+    if (FEDatabase->IsOnlineMode()) AddOption(::new (__FILE__,__LINE__) OMOnline(FE_TEXTURE_ONLINE_ICON_OPTIONS,FE_KEY_OL_OPTIONS,0));
     if (!mCalledFromPauseMenu) {
         if (!FEDatabase->IsOnlineMode()) {
-            AddOption(::new (__FILE__,__LINE__) OMEATrax(0xC52CCBF6u,0xDCFB6B36u,0));
-            AddOption(::new ("OMCredits", 0) OMCredits(0x51009E20u,0x0905101Fu,0));
+            AddOption(::new (__FILE__,__LINE__) OMEATrax(FE_TEXTURE_OPTIONS_ICON_EA_TRAX,FE_TEXT_EA_TRAX,0));
+            AddOption(::new ("OMCredits", 0) OMCredits(FE_TEXTURE_OPTIONS_ICON_CREDITS,FE_TEXT_CREDITS,0));
         }
     }
     SetInitialOption(FEngGetLastButton(GetPackageName()));
     if (!mCalledFromPauseMenu) {
-        FEngSetLanguageHash(GetPackageName(),0xB71B576Du,0x4ECA678Cu);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE_GROUP,FE_KEY_TITLE_OPTIONS);
     } else {
-        FEngSetLanguageHash(GetPackageName(),0x863404B5u,0x1D7BB6C9u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_MENU_TITLE,FE_TEXT_OPTIONS_MENU);
     }
     RefreshHeader();
 }
 
 
-void UIOptionsMain::ExitOptions(const char* target)
+void UIOptionsMain::ExitOptions(const char* nextPackage)
 {
     if(FEDatabase->IsOptionsDirty() && IsMemcardEnabled)
-        MemcardEnter(GetPackageName(),target,0x400B3u,0,0,0,0);
-    else cFEng::Get()->QueuePackageSwitch(target,0,0,false);
+        MemcardEnter(GetPackageName(),nextPackage,FE_CARD_OPERATION_SAVE_OPTIONS,0,0,0,0);
+    else cFEng::Get()->QueuePackageSwitch(nextPackage,0,0,false);
 }
 
-// PC 00545310. The base receives every message before the derived handling.
+
 void UIOptionsMain::NotificationMessage(unsigned int msg,FEObject* pobj,
                                        unsigned int param1,unsigned int param2)
 {
     IconScrollerMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg)
     {
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         FEDatabase->ClearGameMode(eFE_GAME_MODE_OPTIONS);
         StorePrevNotification(msg,pobj,param1,param2);
         if (mCalledFromPauseMenu)
-            FEngSetScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+            FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
         else if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode())
-            cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+            cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
         return;
-    case 0x0C407210u:
-        if (!FEngIsScriptRunning(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u))
+    case FE_KEY_BUTTON_PRESSED:
+        if (!FEngIsScriptRunning(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD))
         {
             StorePrevNotification(msg,pobj,param1,param2);
-            FEngSetScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+            FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
         }
         return;
-    case 0xB5AF2461u:
+    case FE_MSG_PAD_START:
         FEDatabase->ClearGameMode(eFE_GAME_MODE_OPTIONS);
         StorePrevNotification(msg,pobj,param1,param2);
-        FEngApplyScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+        FEngApplyScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
         return;
-    case 0xE1FDE1D1u:
-        if (PrevButtonMessage==0xB5AF2461u)
+    case FE_KEY_EXIT_COMPLETE:
+        if (PrevButtonMessage==FE_MSG_PAD_START)
             new EUnPause();
-        else if (PrevButtonMessage==0x911AB364u)
+        else if (PrevButtonMessage==FE_KEY_PAD_BACK)
         {
             if (mCalledFromPauseMenu)
                 cFEng::Get()->QueuePackageSwitch("Pause_Main.fng",0,0,false);
@@ -91,7 +91,7 @@ void UIOptionsMain::NotificationMessage(unsigned int msg,FEObject* pobj,
             else
                 ExitOptions(gOnlineMainMenu);
         }
-        else if (PrevButtonMessage==0x0C407210u)
+        else if (PrevButtonMessage==FE_KEY_BUTTON_PRESSED)
         {
             switch (FEDatabase->GetOptionsSettings()->CurrentCategory)
             {
@@ -114,7 +114,7 @@ void UIOptionsMain::NotificationMessage(unsigned int msg,FEObject* pobj,
                 cFEng::Get()->QueuePackageSwitch("Credits.fng",0,0,false);
                 break;
             case OC_TRAILERS:
-                FEDatabase->SetGameMode(static_cast<eFEGameModes>(0x800));
+                FEDatabase->SetGameMode(static_cast<eFEGameModes>(FE_GAME_MODE_TRAILERS));
                 cFEng::Get()->QueuePackageSwitch("MainMenu_Sub.fng",0,0,false);
                 break;
             case OC_CONTROLS:

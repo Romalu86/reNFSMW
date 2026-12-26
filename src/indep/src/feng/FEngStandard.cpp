@@ -1,3 +1,6 @@
+#include "../Identifiers/InterfaceValues.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/MenuFlags.hpp"
 #include "FEngStandard.h"
 #include "../../bware/inc/bware.hpp"
 #include "../../bware/inc/bMath.hpp"
@@ -42,33 +45,33 @@ void* FEngMalloc(unsigned int size)
 {
     int pool = 0;
     if (FEngMemoryPoolNumber != -1 &&
-        bLargestMalloc(FEngMemoryPoolNumber) > static_cast<int>(size + 0x40))
+        bLargestMalloc(FEngMemoryPoolNumber) > static_cast<int>(size + FENG_MALLOC_RESERVE_BYTES))
         pool = FEngMemoryPoolNumber;
-    return bMalloc(static_cast<int>(size), (pool & 15) | 0x400);
+    return bMalloc(static_cast<int>(size), (pool & 15) | B_MEMORY_ALIGN_16);
 }
-void FEngFree(void* memory) { bFree(memory); }
-void FEngMemMove(void* destination, const void* source, int length)
-{ std::memmove(destination, source, static_cast<unsigned int>(length)); }
+void FEngFree(void* pMemPtr) { bFree(pMemPtr); }
+void FEngMemMove(void* destination, const void* source, int Len)
+{ std::memmove(destination, source, static_cast<unsigned int>(Len)); }
 void FEngStrCpy(char* destination, const char* source)
 { std::strcpy(destination, source); }
 int FEngStrLen(const char* source)
 { return static_cast<int>(std::strlen(source)); }
-int FEngStrCmp(const char* first, const char* second)
+int FEngStrCmp(const char* pStr1, const char* pStr2)
 {
-    while (*first == *second)
+    while (*pStr1 == *pStr2)
     {
-        if (!*first) return 0;
-        ++first;
-        ++second;
+        if (!*pStr1) return 0;
+        ++pStr1;
+        ++pStr2;
     }
-    return static_cast<unsigned char>(*first) < static_cast<unsigned char>(*second) ? -1 : 1;
+    return static_cast<unsigned char>(*pStr1) < static_cast<unsigned char>(*pStr2) ? -1 : 1;
 }
-int FEngStrICmp(const char* first, const char* second)
-{ return bStrICmp(first, second); }
-float FEngAbs(float value) { return std::fabs(value); }
-float FEngSqrt(float value) { return std::sqrt(value); }
-float FEngSin(float value) { return bSin(value); }
-float FEngACos(float value)
+int FEngStrICmp(const char* pStr1, const char* pStr2)
+{ return bStrICmp(pStr1, pStr2); }
+float FEngAbs(float x) { return std::fabs(x); }
+float FEngSqrt(float x) { return std::sqrt(x); }
+float FEngSin(float x) { return bSin(x); }
+float FEngACos(float x)
 {
-    return static_cast<unsigned short>(0x4000 - bASin(value)) * 0.0000958738019107840955257415771484375f;
+    return static_cast<unsigned short>(FE_ANGLE_QUARTER_TURN - bASin(x)) * 0.0000958738019107840955257415771484375f;
 }

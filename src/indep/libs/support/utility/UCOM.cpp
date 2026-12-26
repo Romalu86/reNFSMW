@@ -29,14 +29,14 @@ __declspec(noinline) void NativeVector<COM::Object::_IPair, Allocator<COM::Objec
 
 namespace UTL { namespace COM {
 
-Object::_IList::_IList(unsigned int count)
+Object::_IList::_IList(unsigned int icount)
 {
-    reserve(count);
+    reserve(icount);
 }
 
-void Object::_IList::Add(void* handle, IUnknown* object)
+void Object::_IList::Add(void* handle, IUnknown* ref)
 {
-    _IPair pair(handle, object);
+    _IPair pair(handle, ref);
     insert(std::upper_bound(begin(), end(), pair), pair);
 }
 
@@ -57,9 +57,9 @@ void* Object::_IList::Find(const IUnknown* pUnk) const
     return 0;
 }
 
-void Object::_IList::Remove(IUnknown* object)
+void Object::_IList::Remove(IUnknown* pUnk)
 {
-    iterator found = std::remove_if(begin(), end(), _IPair::_Finder(object));
+    iterator found = std::remove_if(begin(), end(), _IPair::_Finder(pUnk));
     erase(found);
 }
 

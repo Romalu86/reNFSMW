@@ -7,8 +7,6 @@ void SmackableRender_Shutdown();
 void SmackableRender_Service(float dT);
 void CarRender_Service(float dT);
 
-// Original declaration used by this consumer. Full class ABI/header placement
-// remains pending; this file does not create or inspect animation objects.
 class CAnimPlayer
 {
 public:

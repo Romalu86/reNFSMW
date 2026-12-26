@@ -8,44 +8,44 @@ namespace EAGL4Anim {
 class FnPoseBlender : public FnAnim {
     friend struct AnimationRuntime::Bindings;
 public:
-    static void* operator new(std::size_t,const char*);
-    static void* operator new(std::size_t);
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void* operator new(std::size_t size);
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
     FnPoseBlender();
     virtual ~FnPoseBlender();
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
-    void Init(Skeleton*,float*,float*);
-    float GetTimeOffset(int) const;
-    FnAnim* GetAnim(int);
+    void Init(Skeleton* skel,float* poseBuffer0,float* poseBuffer1);
+    float GetTimeOffset(int i) const;
+    FnAnim* GetAnim(int i);
     float GetStartTransTime() const;
     float GetTransDuration() const;
     float GetEndTransTime() const;
-    void SetResetBuffers(int,bool);
-    bool GetResetBuffers(int) const;
-    static void BlendQ(int,float,const float*,const float*,float*,const BoneMask*);
-    static void BlendQ(int,int,float,const float*,const float*,float*);
-    static void Blend(int,float,const float*,const float*,float*,const BoneMask*);
-    static void Blend(int,int,float,const float*,const float*,float*);
-    static void BlendAll(int,float,const float*,const float*,float*);
-    static void BlendQ(int,float,const float*,const BoneMask&,const float*,const BoneMask&,float*);
-    static void Blend(int,float,const float*,const BoneMask&,const float*,const BoneMask&,float*);
-    void Set(FnAnim*,float,FnAnim*,float,int,float,float,float);
-    void Set(FnAnim*,float,FnAnim*,float,EAGL4::Transform&,int,float,float);
-    void Set(FnAnim*,float,FnAnim*,float,float,float);
-    virtual bool EvalSQT(float,float*,const BoneMask*);
-    virtual void Eval(float,float,float*);
-    static void XZProjectAlign(const EAGL4::Transform&,const EAGL4::Transform&,EAGL4::Transform&);
+    void SetResetBuffers(int i,bool state);
+    bool GetResetBuffers(int i) const;
+    static void BlendQ(int numBones,float w,const float* d0,const float* d1,float* out,const BoneMask* mask);
+    static void BlendQ(int firstBone,int lastBone,float w,const float* pose0,const float* pose1,float* result);
+    static void Blend(int numBones,float w,const float* d0,const float* d1,float* out,const BoneMask* mask);
+    static void Blend(int firstBone,int lastBone,float w,const float* pose0,const float* pose1,float* result);
+    static void BlendAll(int numBones,float w,const float* pose0,const float* pose1,float* result);
+    static void BlendQ(int numBones,float w,const float* pose0,const BoneMask& mask0,const float* pose1,const BoneMask& mask1,float* result);
+    static void Blend(int numBones,float w,const float* pose0,const BoneMask& mask0,const float* pose1,const BoneMask& mask1,float* result);
+    void Set(FnAnim* anim0,float timeOffset0,FnAnim* anim1,float timeOffset1,int alignRootBoneIdx,float previousTime,float startTransTime,float duration);
+    void Set(FnAnim* anim0,float timeOffset0,FnAnim* anim1,float timeOffset1,EAGL4::Transform& alignMat,int alignRootBoneIdx,float startTransTime,float duration);
+    void Set(FnAnim* anim0,float timeOffset0,FnAnim* anim1,float timeOffset1,float startTransTime,float duration);
+    virtual bool EvalSQT(float currentTime,float* sqtBuffer,const BoneMask* boneMask);
+    virtual void Eval(float previousTime,float currentTime,float* outputPose);
+    static void XZProjectAlign(const EAGL4::Transform& from,const EAGL4::Transform& second,EAGL4::Transform& alignMat);
 private:
-    static void GetMaxXZProjectAxis(const EAGL4::Transform&,UMath::Vector4&,int&);
-    static void XZProjectAxis(const EAGL4::Transform&,UMath::Vector4&,int);
-    void LinearBlendF3(float,bool,float*,bool,float*,float*);
-    void QuatBlendF4(float,bool,float*,bool,float*,float*);
+    static void GetMaxXZProjectAxis(const EAGL4::Transform& mat,UMath::Vector4& axis,int& whichAxis);
+    static void XZProjectAxis(const EAGL4::Transform& mat,UMath::Vector4& axis,int whichAxis);
+    void LinearBlendF3(float w,bool anim0,float* pose0,bool anim1,float* pose1,float* out);
+    void QuatBlendF4(float w,bool anim0,float* pose0,bool anim1,float* pose1,float* out);
     Skeleton* mpSkel;
     float* mPose[2];
     FnAnim* mAnim[2];
     float mTimeOffset[2];
     int mAlignRootBoneIdx;
-    __declspec(align(16)) EAGL4::Transform mAlignMatrix; // Native+30, no fabricated padding field.
+    __declspec(align(16)) EAGL4::Transform mAlignMatrix;
     float mStartTransTime;
     float mDuration;
     float mEndTransTime;

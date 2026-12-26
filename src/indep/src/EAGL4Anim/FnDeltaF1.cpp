@@ -38,28 +38,26 @@ void FnDeltaF1::InitBuffersAsRequired()
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
 
-
 #include "BoneMask.h"
 #include <utility>
-namespace { float& LinearDeltaComponent(float& value,int) { return value; } }
+namespace { float& LinearDeltaComponent(float& value,int component) { return value; } }
 namespace EAGL4Anim {
-bool FnDeltaF1::EvalSQT(float current,float* output,const BoneMask* mask)
+bool FnDeltaF1::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
 {
     if(!mPrevValues) InitBuffersAsRequired();
-    return EvalSQTMask(current,output,mask);
+    return EvalSQTMask(currTime,sqt,boneMask);
 }
-bool FnDeltaF1::EvalSQTMask(float current,float* output,const BoneMask* mask)
+bool FnDeltaF1::EvalSQTMask(float currTime,float* sqt,const BoneMask* boneMask)
 {
     DeltaF1* animation=static_cast<DeltaF1*>(mpAnim);
-    if(mPrevKey<0) {mBoneMask=mask;mNextKey=-1;}
-    else if(mBoneMask!=mask) {mPrevKey=-1;mNextKey=-1;mBoneMask=mask;}
-    const AnimationKeyInterval interval=FindStatelessKeyInterval(current,animation->mNumFrames,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
+    if(mPrevKey<0) {mBoneMask=boneMask;mNextKey=-1;}
+    else if(mBoneMask!=boneMask) {mPrevKey=-1;mNextKey=-1;mBoneMask=boneMask;}
+    const AnimationKeyInterval interval=FindStatelessKeyInterval(currTime,animation->mNumFrames,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
     const int key=interval.key,power=animation->GetBinLengthPower(),length=static_cast<int>(animation->GetBinLength());
     const int binIndex=key>>power,offset=key&(length-1);
     unsigned char* bin=animation->GetBin(binIndex);
@@ -71,13 +69,13 @@ bool FnDeltaF1::EvalSQTMask(float current,float* output,const BoneMask* mask)
         if(sameBin && offset && (key>=mPrevKey || FnAnim::IsReverseDeltaSumEnabled())) previousOffset=mPrevKey&(length-1);
         else {
             const unsigned short* source=reinterpret_cast<const unsigned short*>(bin);
-            for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mDofIdxs[bone]/12)))
+            for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mDofIdxs[bone]/12)))
                 for(int component=0;component<1;++component)
                     LinearDeltaComponent(mPrevValues[bone],component)=static_cast<float>(static_cast<double>(source[bone*1+component])*mMinRangesf[bone].mPhysRange+mMinRangesf[bone].mPhysMin);
         }
         if(previousOffset<offset) for(int frame=previousOffset;frame<offset;++frame) {
             const unsigned char* delta=animation->GetDelta(bin,frame);
-            for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mDofIdxs[bone]/12)))
+            for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mDofIdxs[bone]/12)))
                 for(int component=0;component<1;++component) {
                     const double amount=static_cast<double>(delta[bone*1+component])*mMinRangesf[bone].mDeltaRange+mMinRangesf[bone].mDeltaMin;
                     float& value=LinearDeltaComponent(mPrevValues[bone],component);
@@ -86,7 +84,7 @@ bool FnDeltaF1::EvalSQTMask(float current,float* output,const BoneMask* mask)
         }
         else for(int frame=previousOffset-1;frame>=offset;--frame) {
             const unsigned char* delta=animation->GetDelta(bin,frame);
-            for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mDofIdxs[bone]/12)))
+            for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mDofIdxs[bone]/12)))
                 for(int component=0;component<1;++component) {
                     const double amount=static_cast<double>(delta[bone*1+component])*mMinRangesf[bone].mDeltaRange+mMinRangesf[bone].mDeltaMin;
                     float& value=LinearDeltaComponent(mPrevValues[bone],component);
@@ -100,34 +98,34 @@ bool FnDeltaF1::EvalSQTMask(float current,float* output,const BoneMask* mask)
         if(mNextKey!=next) {
             if((next>>power)!=binIndex) {
                 const unsigned short* source=reinterpret_cast<const unsigned short*>(animation->GetBin(next>>power));
-                for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mDofIdxs[bone]/12)))
+                for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mDofIdxs[bone]/12)))
                     for(int component=0;component<1;++component)
                         LinearDeltaComponent(mNextValues[bone],component)=static_cast<float>(static_cast<double>(source[bone*1+component])*mMinRangesf[bone].mPhysRange+mMinRangesf[bone].mPhysMin);
             }
             else {
                 const unsigned char* delta=animation->GetDelta(bin,offset);
-                for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mDofIdxs[bone]/12)))
+                for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mDofIdxs[bone]/12)))
                     for(int component=0;component<1;++component)
                         LinearDeltaComponent(mNextValues[bone],component)=static_cast<float>(static_cast<double>(delta[bone*1+component])*mMinRangesf[bone].mDeltaRange+mMinRangesf[bone].mDeltaMin+LinearDeltaComponent(mPrevValues[bone],component));
             }
             mNextKey=next;
         }
-        for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mDofIdxs[bone]/12)))
+        for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mDofIdxs[bone]/12)))
             for(int component=0;component<1;++component) {
                 const float a=LinearDeltaComponent(mPrevValues[bone],component),b=LinearDeltaComponent(mNextValues[bone],component);
-                output[animation->mDofIdxs[bone]+component]=static_cast<float>((static_cast<double>(b)-a)*interval.fraction+a);
+                sqt[animation->mDofIdxs[bone]+component]=static_cast<float>((static_cast<double>(b)-a)*interval.fraction+a);
             }
     } else {
-        for(int bone=0;bone<animation->mNumBones;++bone) if((!mask || mask->GetBone(animation->mDofIdxs[bone]/12)))
+        for(int bone=0;bone<animation->mNumBones;++bone) if((!boneMask || boneMask->GetBone(animation->mDofIdxs[bone]/12)))
             for(int component=0;component<1;++component)
-                output[animation->mDofIdxs[bone]+component]=LinearDeltaComponent(mPrevValues[bone],component);
+                sqt[animation->mDofIdxs[bone]+component]=LinearDeltaComponent(mPrevValues[bone],component);
     }
     const unsigned short* indices=animation->GetConstBoneIdx();
     const float* values=animation->GetConstPhysical();
     for(int bone=0;bone<animation->mNumConstBones;++bone) {
         const int dof=indices[bone];
-        if(mask && !mask->GetBone(dof/12)) continue;
-        for(int component=0;component<1;++component) output[dof+component]=values[bone*1+component];
+        if(boneMask && !boneMask->GetBone(dof/12)) continue;
+        for(int component=0;component<1;++component) sqt[dof+component]=values[bone*1+component];
     }
     return true;
 }

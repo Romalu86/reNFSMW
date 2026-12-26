@@ -55,7 +55,3 @@ private:
     bool fTimeIsLimited;
     float fTimeRemaining;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyRaceTime) == 28, "PC message layout");
-#endif

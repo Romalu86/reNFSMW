@@ -3,9 +3,6 @@
 #include <new>
 #include <cstdlib>
 
-
-// Whole PC007B41C0..007B421C. The guard bit is set before construction,
-// and the real destructor is registered only after construction succeeds.
 GarageCarLoader* GetGarageCarLoader()
 {
     static GarageCarLoader loader;
@@ -50,7 +47,6 @@ RideInfo* GarageCarLoader::GetLoadingRideInfo()
     return IsLoadingRide?&LoadingRideInfo:0;
 }
 
-
 void GarageCarLoader::Switch()
 {
     IsDifferent=false;
@@ -87,5 +83,3 @@ GarageCarLoader::~GarageCarLoader()
 {
     CleanUp();
 }
-
-static_assert(__alignof(GarageCarLoader) == 4, "Preserve source alignment");

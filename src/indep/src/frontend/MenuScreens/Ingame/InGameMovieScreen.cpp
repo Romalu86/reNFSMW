@@ -1,3 +1,6 @@
+#include "../../../Identifiers/Events.hpp"
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../../FEManager.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
@@ -8,7 +11,6 @@
 #include "../../../../bware/inc/bware.hpp"
 class FEString;
 
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
 #include "../../SubTitle.hpp"
 #include "InGameMovieScreen.hpp"
 #include "../../../world/CarLoader.hpp"
@@ -16,14 +18,14 @@ class FEString;
 #include "../../../eaxsound/EAXSound.hpp"
 #include "../../../Main/Event.h"
 #include "../../../Generated/Messages/MNotifyMovieFinished.h"
-void MiniMainLoop(); // Original misc/Main.cpp boundary00663C90; declaration only.
+void MiniMainLoop();
 extern const char* gLoadinScreenPackageName;
 
 char InGameAnyMovieScreen::MovieFilename[64]="unknown";
 class EFadeScreenOff : public Event
 {
 public:
-    // Original nested type record 0x011FF108.
+
     struct StaticData : public Event::StaticData
     {
         int fDurationScript;
@@ -35,7 +37,6 @@ private:
     int fDurationScript;
 };
 
-
 #pragma bss_seg(".bss$230")
 bool inGameMoviePlaying_;
 #pragma bss_seg(MW_ZERO_SECTION)
@@ -46,26 +47,25 @@ InGameAnyMovieScreen::InGameAnyMovieScreen(ScreenConstructorData* sd) : MenuScre
     FEManager::Get()->AllowControllerError(false);
     while(TheCarLoader.IsLoadingInProgress() || TheTrackStreamer.IsLoadingInProgress() || g_pEAXSound->AreResourceLoadsPending()) MiniMainLoop();
     if(cFEng::Get()->IsPackagePushed("EA_Trax.fng")) cFEng::Get()->PopNoControlPackage("EA_Trax.fng");
-    FEngSetMovieName(static_cast<FEMovie*>(FEngFindObject(GetPackageName(),0x0348FF9F)),MovieFilename);
+    FEngSetMovieName(static_cast<FEMovie*>(FEngFindObject(GetPackageName(),FE_KEY_MOVIE_INT)),MovieFilename);
     mSubtitler.BeginningMovie(MovieFilename,GetPackageName());
-    new EFadeScreenOff(0x014035FB);
+    new EFadeScreenOff(FE_KEY_HUD_FADE_SCREEN_OFF);
 }
 
-void InGameAnyMovieScreen::SetMovieName(const char* name)
+void InGameAnyMovieScreen::SetMovieName(const char* filename)
 {
-    bStrNCpy(MovieFilename,name,64);
+    bStrNCpy(MovieFilename,filename,64);
 }
 
-// PC 0058F2C0; complete native80-byte screen, original debugscalar overload.
 MenuScreen* InGameAnyMovieScreen::Create(ScreenConstructorData* sd)
 {
     return ::new ("InGameAnyMovieScreen", 0) InGameAnyMovieScreen(sd);
 }
 
 #pragma optimize("y", off)
-void InGameAnyMovieScreen::LaunchMovie(const char* movieName)
+void InGameAnyMovieScreen::LaunchMovie(const char* filename)
 {
-    bStrNCpy(MovieFilename,movieName,64);inGameMoviePlaying_=true;
+    bStrNCpy(MovieFilename,filename,64);inGameMoviePlaying_=true;
     if(cFEng::Get()->IsPackageInControl(gLoadinScreenPackageName))
     {
         const char* package = "InGameAnyMovie.fng";
@@ -86,25 +86,25 @@ void InGameAnyMovieScreen::LaunchMovie(const char* movieName)
 void InGameAnyMovieScreen::DismissMovie()
 {
     inGameMoviePlaying_=false;
-    MNotifyMovieFinished().Post(UCrc32(0x20D60DBF));
+    MNotifyMovieFinished().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL_INT));
     cFEng::Get()->QueuePackagePop(0);
     new EFadeScreenOn(false);
 }
 
-extern unsigned int gMovieStartTick; // Existing native008F3814 binding.
+extern unsigned int gMovieStartTick;
 extern int SkipMovies;
 bool PcHasMovieMinimumPlaybackElapsed()
 { return bGetTickerDifference(gMovieStartTick) > 5000.0f; }
 
-void InGameAnyMovieScreen::NotificationMessage(unsigned int message, FEObject*, unsigned int, unsigned int)
+void InGameAnyMovieScreen::NotificationMessage(unsigned int message, FEObject* obj, unsigned int param1, unsigned int param2)
 {
     mSubtitler.Update(message);
-    if (message == 0x406415E3u || message == 0xB5AF2461u)
+    if (message == FE_MSG_PAD_ACCEPT || message == FE_MSG_PAD_START)
     {
         if (FEDatabase->GetCareerSettings()->CurrentBin > 15 &&
             !SkipMovies && !PcHasMovieMinimumPlaybackElapsed()) return;
-        mSubtitler.Update(0xC3960EB9u);
+        mSubtitler.Update(FE_KEY_MOVIE_PLAYBACK_FINISHED);
         DismissMovie();
     }
-    else if (message == 0xC3960EB9u) DismissMovie();
+    else if (message == FE_KEY_MOVIE_PLAYBACK_FINISHED) DismissMovie();
 }

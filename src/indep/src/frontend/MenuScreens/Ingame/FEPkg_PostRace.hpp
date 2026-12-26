@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/MenuText.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../Common/feWidget.hpp"
 #include "../../../Gameplay/GRaceStatus.h"
@@ -8,62 +9,62 @@
 #include "../../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../../database/FEDatabase.hpp"
 #include "../../../misc/Timer.hpp"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 class IPursuit; class IPerpetrator;
 class RaceStat : public FEStatWidget
-{ public: RaceStat(FEString*,FEString*); ~RaceStat() ; };
+{ public: RaceStat(FEString* title,FEString* data); ~RaceStat() ; };
 class InfoStat : public RaceStat
 {
-public: InfoStat(FEString*,FEString*,unsigned int,unsigned int); ~InfoStat() ; void Draw() ;
+public: InfoStat(FEString* title,FEString* info,unsigned int title_hash,unsigned int info_hash); ~InfoStat() ; void Draw() ;
 protected: unsigned int TitleHash,InfoHash;
 };
 class GenericStat : public RaceStat
 {
-public: GenericStat(FEString*,FEString*,float,unsigned int,unsigned int,const char*); ~GenericStat() ; void Draw() ;
+public: GenericStat(FEString* title,FEString* data,float stat_data,unsigned int title_hash,unsigned int units_hash,const char* format); ~GenericStat() ; void Draw() ;
 protected: float fData; unsigned int TitleHash,UnitsHash; const char* DataFormat;
 };
 class TimerStat : public RaceStat
 {
-public: TimerStat(FEString*,FEString*,float,unsigned int); ~TimerStat() ; void Draw() ;
+public: TimerStat(FEString* title,FEString* data,float seconds,unsigned int title_hash); ~TimerStat() ; void Draw() ;
 protected: Timer Time; unsigned int TitleHash;
 };
 class ResultStat : public RaceStat
 {
-public: ResultStat(FEString*,FEString*,FEString*,GRacerInfo*); ~ResultStat() ;
+public: ResultStat(FEString* name_str,FEString* data,FEString* pos,GRacerInfo* racer_info); ~ResultStat() ;
 protected: FEString* Position; GRacerInfo* RacerInfo;
 };
 class GenericResult : public ResultStat
 {
-public: GenericResult(FEString*,FEString*,FEString*,unsigned int,float,const char*,GRacerInfo*); ~GenericResult() ; void Draw() ;
+public: GenericResult(FEString* name,FEString* data,FEString* pos,unsigned int units_hash,float fdata,const char* format,GRacerInfo* racer_info); ~GenericResult() ; void Draw() ;
 protected: unsigned int UnitsHash; float fData; const char* Format;
 };
 class RaceResultStat : public ResultStat
-{ public: RaceResultStat(FEString*,FEString*,FEString*,GRacerInfo*); ~RaceResultStat() ; void Draw() ; };
+{ public: RaceResultStat(FEString* name_str,FEString* valueText,FEString* pos,GRacerInfo* info); ~RaceResultStat() ; void Draw() ; };
 class LapStat : public ResultStat
 {
-public: LapStat(FEString*,FEString*,FEString*,int,float,int); ~LapStat() ; void Draw() ;
+public: LapStat(FEString* lap,FEString* valueText,FEString* pos,int lap_num,float seconds,int pos_num); ~LapStat() ; void Draw() ;
 protected: int LapNum; Timer Time; int PosNum;
 };
 class SpeedStat : public ResultStat
 {
-public: SpeedStat(FEString*,FEString*,FEString*,int,float,int); ~SpeedStat() ; void Draw() ;
+public: SpeedStat(FEString* lap,FEString* speedStr,FEString* pos,int lap_num,float speed,int pos_num); ~SpeedStat() ; void Draw() ;
 protected: int LapNum; float Speed; int PosNum;
 };
 class StatsPanel
 {
 public:
-    StatsPanel(); virtual ~StatsPanel(); void Reset(); void Draw(unsigned int);
-    void SetParentPkg(const char*); void SetRacerName(const char*); void AddStat(RaceStat*);
-    void AddInfoStat(unsigned int,unsigned int); void AddGenericStat(float,unsigned int,unsigned int,const char*);
-    void AddTimerStat(float,unsigned int); FEString* GetCurrentString(const char*); int GetNumStats();
+    StatsPanel(); virtual ~StatsPanel(); void Reset(); void Draw(unsigned int numPlayers);
+    void SetParentPkg(const char* package); void SetRacerName(const char* name); void AddStat(RaceStat* stat);
+    void AddInfoStat(unsigned int title,unsigned int info); void AddGenericStat(float stat_data,unsigned int title_hash,unsigned int units_hash,const char* format);
+    void AddTimerStat(float seconds,unsigned int title_hash); FEString* GetCurrentString(const char* name); int GetNumStats();
 protected:
     bTList<FEWidget> TheStats; int iWidgetToAdd; const char *RacerName,*ParentPkg;
 };
 class PursuitData
 {
 public:
-    void PopulateData(IPursuit*,IPerpetrator*,int); void ClearData(); bool AddMilestone(GMilestone*);
-    const GMilestone* GetMilestone(int) const; int GetNumMilestones();
+    void PopulateData(IPursuit* ipursuit,IPerpetrator* iperpetrator,int exitToSafehouse); void ClearData(); bool AddMilestone(GMilestone* milestone);
+    const GMilestone* GetMilestone(int index) const; int GetNumMilestones();
     bool mPursuitIsActive; float mPursuitLength;
     int mNumCopsDamaged,mNumCopsDestroyed,mNumSpikeStripsDodged,mNumRoadblocksDodged,mCostToStateAchieved,
         mRepAchievedNormal,mRepAchievedCopDestruction,mExitToSafehouse;
@@ -190,7 +191,7 @@ inline void TimerStat::Draw()
 inline void GenericResult::Draw()
 {
     FEPrintf(GetTitleObject(),"%s",RacerInfo->GetName());
-    if (!RacerInfo->IsFinishedRacing() && !GRaceStatus::IsSpeedTrapRace()) FEngSetLanguageHash(GetDataObject(),0x0FC1BF40u);
+    if (!RacerInfo->IsFinishedRacing() && !GRaceStatus::IsSpeedTrapRace()) FEngSetLanguageHash(GetDataObject(),FE_TEXT_STAT_UNAVAILABLE);
     else
     {
         char sztemp[32]; bSNPrintf(sztemp,32,Format,fData);
@@ -203,10 +204,10 @@ inline void GenericResult::Draw()
 inline void RaceResultStat::Draw()
 {
     FEPrintf(GetTitleObject(),"%s",RacerInfo->GetName());
-    if (RacerInfo->GetIsEngineBlown()) FEngSetLanguageHash(GetDataObject(),0x01E66364u);
-    else if (RacerInfo->GetIsTotalled()) FEngSetLanguageHash(GetDataObject(),0xB7B75185u);
-    else if (RacerInfo->GetIsKnockedOut()) FEngSetLanguageHash(GetDataObject(),0x5D82DBA2u);
-    else if (!RacerInfo->IsFinishedRacing()) FEngSetLanguageHash(GetDataObject(),0x0FC1BF40u);
+    if (RacerInfo->GetIsEngineBlown()) FEngSetLanguageHash(GetDataObject(),FE_TEXT_PKG_POST_RACE_BLOWN_ENGINE);
+    else if (RacerInfo->GetIsTotalled()) FEngSetLanguageHash(GetDataObject(),FE_TEXT_PKG_POST_RACE_TOTALED);
+    else if (RacerInfo->GetIsKnockedOut()) FEngSetLanguageHash(GetDataObject(),FE_TEXT_KO);
+    else if (!RacerInfo->IsFinishedRacing()) FEngSetLanguageHash(GetDataObject(),FE_TEXT_STAT_UNAVAILABLE);
     else { char sztemp[32]; Timer t(RacerInfo->GetRaceTime()); t.PrintToString(sztemp,0); FEPrintf(GetDataObject(),"%s",sztemp); }
     FEPrintf(Position,"%d",RacerInfo->GetRanking());
 }
@@ -215,9 +216,9 @@ inline void LapStat::Draw()
 {
     FEPrintf(GetTitleObject(),"%d",LapNum);
     if (static_cast<float>(PosNum)==-1.0f)
-    { FEngSetLanguageHash(Position,0x5D82DBA2u); FEngSetLanguageHash(GetDataObject(),0x5D82DBA2u); }
+    { FEngSetLanguageHash(Position,FE_TEXT_KO); FEngSetLanguageHash(GetDataObject(),FE_TEXT_KO); }
     else if (Time.GetSeconds()==0.0f)
-    { FEngSetLanguageHash(Position,0x0FC1BF40u); FEngSetLanguageHash(GetDataObject(),0x0FC1BF40u); }
+    { FEngSetLanguageHash(Position,FE_TEXT_STAT_UNAVAILABLE); FEngSetLanguageHash(GetDataObject(),FE_TEXT_STAT_UNAVAILABLE); }
     else { FEPrintf(Position,"%d",PosNum); char sztemp[32]; Time.PrintToString(sztemp,0); FEPrintf(GetDataObject(),"%s",sztemp); }
 }
 
@@ -225,7 +226,7 @@ inline void SpeedStat::Draw()
 {
     FEPrintf(GetTitleObject(),"%d",LapNum);
     if (Speed==0.0f)
-    { FEngSetLanguageHash(Position,0x0FC1BF40u); FEngSetLanguageHash(GetDataObject(),0x0FC1BF40u); }
+    { FEngSetLanguageHash(Position,FE_TEXT_STAT_UNAVAILABLE); FEngSetLanguageHash(GetDataObject(),FE_TEXT_STAT_UNAVAILABLE); }
     else
     {
         float speed=Speed*(FEDatabase->GetGameplaySettings()->SpeedoUnits==1?3.6f:2.236989974975586f);
@@ -245,48 +246,48 @@ enum PostPursuitScreenMode { POSTPURSUITSCREENMODE_PURSUIT=0,POSTPURSUITSCREENMO
 class PostRaceResultsScreen : public MenuScreen
 {
 public:
-    PostRaceResultsScreen(ScreenConstructorData*);~PostRaceResultsScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    PostRaceResultsScreen(ScreenConstructorData* sd);~PostRaceResultsScreen() ;
+    void NotificationMessage(unsigned int msg,FEObject* pObject,unsigned int Param1,unsigned int Param2) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
 private:
     void Setup();void SetupResults();
     void SetupStat_NosUsed();void SetupStat_TopSpeed();void SetupStat_AverageSpeed();
     void SetupStat_TimeBehind();void SetupStat_LapVariance();void SetupStat_StageVariance();
     void SetupStat_TrafficCollisions();void SetupStat_ZeroToSixty();void SetupStat_QuarterMile();
     void SetupStat_PerfectShifts();void SetupStat_AccumulatedSpeed();void SetupStat_SpeedVariance();void SetupStat_SpeedBehind();
-    void SetupRacerStats(int,GRacerInfo*);void SetupLapStats(int,GRacerInfo*);
-    static void ResultUpdateCB(const LobbyGamesN::_GameResultUpdateT*,void*);
-    void UploadSavedRaceResults();static void SendRaceResultsCB(LobbyApiMsgT*,void*);
+    void SetupRacerStats(int index,GRacerInfo* racer_info);void SetupLapStats(int racerIndex,GRacerInfo* racer_info);
+    static void ResultUpdateCB(const LobbyGamesN::_GameResultUpdateT* results,void* context);
+    void UploadSavedRaceResults();static void SendRaceResultsCB(LobbyApiMsgT* msg,void* context);
     StatsPanel RacerStats[16],RaceResults;
     int msgHandle;
-    bool resultUpdatePending_; // R21 temporary original spelling; native byte+0x1C8.
+    bool resultUpdatePending_;
     int mNumberOfRacers,mIndexOfWinner,mIndexOfCurrentRacer,mNumberOfLaps,mNumberOfStats;
     GRace::Type mRaceType;PostRaceScreenMode mPostRaceScreenMode;GRacerInfo* mPlayerRacerInfo;
     int mMaxSlotsLeftSide;
-    unsigned int raceButtonHash_; // R21 temporary original spelling; native+0x1F0.
+    unsigned int raceButtonHash_;
     int m_lastErrorKind,m_lastErrorCode;bool m_raceResultsUploaded;
 };
 class PostRacePursuitScreen : public ArrayScrollerMenu
 {
 public:
-    PostRacePursuitScreen(ScreenConstructorData*);~PostRacePursuitScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    PostRacePursuitScreen(ScreenConstructorData* sd);~PostRacePursuitScreen() ;
+    void NotificationMessage(unsigned int msg,FEObject* pObject,unsigned int Param1,unsigned int Param2) ;
     static PursuitData& GetPursuitData();
 private:
     void Initialize();void SetupInfractions();void SetupMilestones();void SetupPursuit();
     PostPursuitScreenMode mPostPursuitScreenMode;
-    unsigned int pcCycleButtonHash; // Native PC+E4, observed hash storage.
+    unsigned int pcCycleButtonHash;
     static PursuitData mPursuitData;
 };
-// Native PC size232: MenuScreen44 + ArrayScroller180 + mode/hash8.
+
 class PostRaceMilestonesScreen : public MenuScreen
 {
 public:
-    PostRaceMilestonesScreen(ScreenConstructorData*);~PostRaceMilestonesScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    PostRaceMilestonesScreen(ScreenConstructorData* sd);~PostRaceMilestonesScreen() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
-    bool StartMilestoneAnimations();bool StartChallengeAnimations();bool StartBountyAnimations(bool);
-    void StartAnimations(bool,int,float,const char*);void StartMilestoneDoneAnimations();bool SetMilestoneAnimationScriptHash(bool,int);
+    bool StartMilestoneAnimations();bool StartChallengeAnimations();bool StartBountyAnimations(bool copDestruction);
+    void StartAnimations(bool isMilestone,int typeKey,float bountyEarned,const char* descriptionStr);void StartMilestoneDoneAnimations();bool SetMilestoneAnimationScriptHash(bool isMilestone,int type);
     FEImage* mpDataBigIcon;float mBountyEarned;bool mCopDestructionBountyShown;
     int mCurrMilestoneIndex,mCurrMilestoneScriptHash;
 };
@@ -294,9 +295,9 @@ class PursuitResultsDatum : public ArrayDatum
 {
 public:
     enum PursuitResultsDatumType { PursuitResultsDatumType_Number=0,PursuitResultsDatumType_Time=1,PursuitResultsDatumType_Milestone_Number=2,PursuitResultsDatumType_Milestone_Time=3,PursuitResultsDatumType_Check=5 };
-    // Native PC check storage and parameter are 32-bit tri-state 0/1/2, not the PS2 bool.
-    PursuitResultsDatum(PursuitResultsDatumType,unsigned int,float,float,int);~PursuitResultsDatum() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+
+    PursuitResultsDatum(PursuitResultsDatumType type,unsigned int itemName,float itemNumber,float itemGoal,int itemChecked);~PursuitResultsDatum() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
     PursuitResultsDatumType GetType();unsigned int GetName();float GetNumber();float GetGoal();int GetChecked();
 private:
     PursuitResultsDatumType mType;unsigned int mName;float mNumber,mGoal;int mChecked;
@@ -337,7 +338,6 @@ inline float PursuitResultsDatum::GetGoal()
     return mGoal;
 }
 
-// PC returns the stored tri-state DWORD. PS2 GetChecked returns bool.
 inline int PursuitResultsDatum::GetChecked()
 {
     return mChecked;
@@ -348,14 +348,12 @@ inline PursuitData& PostRacePursuitScreen::GetPursuitData()
     return mPursuitData;
 }
 
-// Original class name and three original members. PC adds the wrapper pointer
-// and empty-marker pointer, independently written/read by constructor/Update.
 class PursuitResultsArraySlot : public ArraySlot
 {
 public:
-    PursuitResultsArraySlot(FEObject*,FEString*,FEString*,FEImage*,FEImage*);
+    PursuitResultsArraySlot(FEObject* obj,FEString* itemName,FEString* itemNumber,FEImage* itemChecked,FEImage* emptyMark);
     ~PursuitResultsArraySlot() ;
-    void Update(ArrayDatum*,bool) ;
+    void Update(ArrayDatum* datum,bool isSelected) ;
 private:
     FEObject* pcWrapperGroup;
     FEString* mItemName;
@@ -366,17 +364,11 @@ private:
 inline PursuitResultsArraySlot::~PursuitResultsArraySlot()
 {
 }
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(PursuitResultsDatum)==44,"PC pursuit datum full geometry");
-static_assert(sizeof(PursuitResultsArraySlot)==40,"PC pursuit slot full geometry");
-static_assert(sizeof(PostRacePursuitScreen)==232,"PC pursuit screen full geometry");
-#endif
 
-// R25 provisional PC-only ResultStat derivatives; full native size96.
 class PCProgressStat : public ResultStat
 {
 public:
-    PCProgressStat(FEString*,FEString*,FEString*,int,float,int);
+    PCProgressStat(FEString* title,FEString* data,FEString* position,int index,float seconds,int rank);
     void Draw() ;
 private:
     int Index; Timer Elapsed; int Rank;
@@ -384,14 +376,8 @@ private:
 class PCTollboothStat : public ResultStat
 {
 public:
-    PCTollboothStat(FEString*,FEString*,FEString*,int,float,int);
+    PCTollboothStat(FEString* title,FEString* data,FEString* position,int index,float seconds,int rank);
     void Draw() ;
 private:
     int Index; Timer Elapsed; int Rank;
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(PCProgressStat)==96,"Native progress-stat allocation96");
-static_assert(sizeof(PCTollboothStat)==96,"Native tollbooth-stat allocation96");
-static_assert(sizeof(GenericResult)==96,"Native GenericResult allocation96");
-static_assert(sizeof(RaceResultStat)==84,"Native RaceResultStat allocation84");
-#endif

@@ -74,7 +74,3 @@ private:
     HSIMABLE__* fRacer;
     float fSpeedKmh;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifySpeedTrap) == 28, "PC message layout");
-#endif

@@ -12,9 +12,7 @@ bool FnPoseAnim::GetLength(float& timeLength) const
 }
 
 namespace EAGL4Anim {
-// Native resource patch changes only the primary vptr. Obtain the actual
-// host vtable from the complete existing typed constructor, retaining all
-// resource-backed fields. These temporary constructors have no external effect.
+
 void FnPoseAnim::PatchVtbl(FnPoseAnim* target)
 {
     FnPoseAnim prototype;
@@ -25,7 +23,7 @@ void FnPoseAnim::PatchVtbl(FnPoseAnim* target)
 #include "PosePalette.h"
 #include "AnimUtil.h"
 namespace EAGL4Anim {
-bool FnPoseAnim::EvalPose(float currTime,const PosePaletteBank* bank,float* output)
+bool FnPoseAnim::EvalPose(float currTime,const PosePaletteBank* paletteBank,float* sqt)
 {
     const PoseAnim& anim=*static_cast<const PoseAnim*>(mpAnim);
     const int frame=static_cast<int>(currTime);
@@ -54,7 +52,7 @@ bool FnPoseAnim::EvalPose(float currTime,const PosePaletteBank* bank,float* outp
     mPrevKey=static_cast<unsigned short>(key);
     const unsigned char* poseIndices=anim.mPoseIndices+key;
     const int pose=*poseIndices;
-    const PosePalette& palette=*bank->GetPalettes()[anim.mPaletteIndex];
+    const PosePalette& palette=*paletteBank->GetPalettes()[anim.mPaletteIndex];
     const int rotations=palette.GetNumQs(),translations=palette.GetNumTs();
     const unsigned short* indices=palette.GetDofIndices();
     const float* poses=palette.GetPoseData();
@@ -66,27 +64,27 @@ bool FnPoseAnim::EvalPose(float currTime,const PosePaletteBank* bank,float* outp
         const float blend=(3.0f-weight*2.0f)*weight*weight;
         for (int i=translations-1;i>=0;--i,first-=4,second-=4)
         {
-            float* target=output+indices[rotations+i];
+            float* target=sqt+indices[rotations+i];
             target[0]=(poses[second]-poses[first])*blend+poses[first];
             target[1]=(poses[second+1]-poses[first+1])*blend+poses[first+1];
             target[2]=(poses[second+2]-poses[first+2])*blend+poses[first+2];
         }
         for (int i=rotations-1;i>=0;--i,first-=4,second-=4)
-            FastQuatBlendF4(blend,poses+first,poses+second,output+indices[i]);
+            FastQuatBlendF4(blend,poses+first,poses+second,sqt+indices[i]);
     }
     else
     {
         int first=(pose+1)*(rotations+translations)*4-4;
         for (int i=translations-1;i>=0;--i,first-=4)
         {
-            float* target=output+indices[rotations+i];
+            float* target=sqt+indices[rotations+i];
             target[0]=poses[first];
             target[1]=poses[first+1];
             target[2]=poses[first+2];
         }
         for (int i=rotations-1;i>=0;--i,first-=4)
         {
-            float* target=output+indices[i];
+            float* target=sqt+indices[i];
             target[0]=poses[first];
             target[1]=poses[first+1];
             target[2]=poses[first+2];

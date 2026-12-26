@@ -1,12 +1,13 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 
 namespace Attrib { namespace Gen {
 
 class fecooling : public Instance {
 public:
-    // PC 0056EA20.
-    static unsigned int ClassKey() { return 0x5D417978u; }
+
+    static unsigned int ClassKey() { return ATTR_CLASS_FE_COOLING; }
     fecooling(unsigned int key, unsigned int msgPort, UTL::COM::IUnknown* owner);
     ~fecooling();
     float& NewBodyKit() const;
@@ -31,77 +32,77 @@ inline Attrib::Gen::fecooling::~fecooling() {}
 
 inline float& Attrib::Gen::fecooling::NewBodyKit() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0xE52D0FB6u, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_BODY_KIT, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewDecal() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0x1F71A77Cu, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_DECAL, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewHood() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0x678A0C91u, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_HOOD, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewNumbers() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0xA9EF0056u, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_NUMBERS, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewPaint() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0x072CA287u, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_PAINT, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewRim() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0x4192719Au, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_RIM, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewRimPaint() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0xA27DE5FFu, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_RIM_PAINT, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewRoofScoop() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0xF8BE97EFu, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_ROOF_SCOOP, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewSpoiler() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0xE5D29656u, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_SPOILER, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewVinyl() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0x55B9418Bu, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_VINYL, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }
 
 inline float& Attrib::Gen::fecooling::NewWindowTint() const
 {
-    float* value = static_cast<float*>(GetAttributePointer(0x550807A7u, 0));
+    float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_NEW_WINDOW_TINT, 0));
     if (!value) value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
     return *value;
 }

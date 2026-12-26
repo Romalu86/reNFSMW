@@ -1,3 +1,4 @@
+#include "../../../Identifiers/Sound.hpp"
 #include "AudioStateManagerTypes.hpp"
 #include "../../../Gameplay/GRaceDatabase.h"
 #include "../../../Gameplay/GRaceStatus.h"
@@ -5,13 +6,10 @@
 #include "../../EAXAemsManager.h"
 #include "../../../interfaces/simables/IVehicle.h"
 #include "STATEMGR_CarState.hpp"
-// Exact original type from FDR10. Its separate header path has not been
-// established in the original source tree; declarations are retained here.
-// The shared declaration is in AudioStateManagerTypes.hpp.
+
 #pragma bss_seg(".bss$572")
 bool CSTATEMGR_AICar::bUsingGinsu;
 #pragma bss_seg(MW_ZERO_SECTION)
-
 
 CSTATEMGR_AICar::CSTATEMGR_AICar()
 {
@@ -19,34 +17,30 @@ CSTATEMGR_AICar::CSTATEMGR_AICar()
     m_fConnectDistance=135.0f;
 }
 
-
 CSTATEMGR_AICar::~CSTATEMGR_AICar()
 {
-    // Original empty destructor body; original CarState/Base cleanup is implicit.
-}
 
+}
 
 void CSTATEMGR_AICar::UpdateParams(float t)
 {
     CSTATEMGR_CarState::UpdateParams(t);
 }
 
-
 #pragma optimize("y", off)
 void CSTATEMGR_AICar::EnterWorld(eSndGameMode esgm)
 {
     int numopponents=IVehicle::Count(VEHICLE_AIRACERS)+IVehicle::Count(VEHICLE_REMOTE);
     if (numopponents>=4) numopponents=4;
-    int SFXIDs=bUsingGinsu?0x92:0x91;
+    int SFXIDs=bUsingGinsu?VEHICLE_SOUND_SET_AI_CAR_GINSU:VEHICLE_SOUND_SET_AI_CAR_AEMS;
     for (int n=0;n<numopponents;++n) {
         CSTATE_Base* NewAICar=CreateState(0,SFXIDs);
         NewAICar->Setup(SFXIDs);
-        NewAICar->ForceCreateSFXCtrls(0xC0);
+        NewAICar->ForceCreateSFXCtrls(VEHICLE_SOUND_CONTROLLER_MASK_AI_CAR);
     }
     CSTATEMGR_Base::EnterWorld(esgm);
 }
 #pragma optimize("", on)
-
 
 void CSTATEMGR_AICar::QueueSlots()
 {

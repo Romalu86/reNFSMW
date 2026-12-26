@@ -1,12 +1,13 @@
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../EAXSound.hpp"
 extern "C" {
-int SNDvol(int, int);
-int SND3dpos(int, int, int);
-int SNDpitchmult(int, int);
-int SNDCTRL_lowpass(int, int);
-int SNDCTRL_drylevel(int, int);
-int SNDfxlevel(int, int, int);
+int SNDvol(int handle, int volume);
+int SND3dpos(int handle, int azimuth, int elevation);
+int SNDpitchmult(int handle, int pitch);
+int SNDCTRL_lowpass(int handle, int cutoff);
+int SNDCTRL_drylevel(int handle, int level);
+int SNDfxlevel(int handle, int bus, int level);
 }
 char* GetGinsuData(const char* filename);
 #include "../Stream/SpeechModule.hpp"
@@ -22,49 +23,41 @@ char* GetGinsuData(const char* filename);
 #include "../SFXCTL/SFXCTL_Engine.hpp"
 #include "../carsfx/CARSFX_Engine.hpp"
 
-// PC TypeInfo 0x8efb2c; all four original fields traced.
-SndBase::TypeInfo CARSFX_AEMSEngine::s_TypeInfo = {static_cast<int>(0x20000u), const_cast<char*>("CARSFX_AEMSEngine"), &SndBase::s_TypeInfo, &CARSFX_AEMSEngine::CreateObject};
-
+SndBase::TypeInfo CARSFX_AEMSEngine::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_AEMS_ENGINE), const_cast<char*>("CARSFX_AEMSEngine"), &SndBase::s_TypeInfo, &CARSFX_AEMSEngine::CreateObject};
 
 SndBase::TypeInfo* CARSFX_AEMSEngine::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_AEMSEngine::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efb3c; all four original fields traced.
-SndBase::TypeInfo CARSFX_SingleGinsuEng::s_TypeInfo = {static_cast<int>(0x20010u), const_cast<char*>("CARSFX_SingleGinsuEng"), &SndBase::s_TypeInfo, &CARSFX_SingleGinsuEng::CreateObject};
 
+SndBase::TypeInfo CARSFX_SingleGinsuEng::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_SINGLE_GINSU_ENG), const_cast<char*>("CARSFX_SingleGinsuEng"), &SndBase::s_TypeInfo, &CARSFX_SingleGinsuEng::CreateObject};
 
 SndBase::TypeInfo* CARSFX_SingleGinsuEng::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_SingleGinsuEng::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efb4c; all four original fields traced.
-SndBase::TypeInfo CARSFX_DualGinsuEng::s_TypeInfo = {static_cast<int>(0x20020u), const_cast<char*>("CARSFX_DualGinsuEng"), &SndBase::s_TypeInfo, &CARSFX_DualGinsuEng::CreateObject};
 
+SndBase::TypeInfo CARSFX_DualGinsuEng::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_DUAL_GINSU_ENG), const_cast<char*>("CARSFX_DualGinsuEng"), &SndBase::s_TypeInfo, &CARSFX_DualGinsuEng::CreateObject};
 
 SndBase::TypeInfo* CARSFX_DualGinsuEng::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_DualGinsuEng::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_AEMSEngine::GetController(int index)
 {
@@ -76,89 +69,76 @@ int CARSFX_AEMSEngine::GetController(int index)
     }
 }
 
-
 void CARSFX_AEMSEngine::UpdateParams(float t )
 {
 
 }
-
 
 void CARSFX_EngineBase::Destroy()
 {
 
 }
 
-
 void CARSFX_EngineBase::UpdateParams(float t )
 {
 
 }
-
 
 void CARSFX_EngineBase::InitializeEngine()
 {
 
 }
 
-
 void CARSFX_EngineBase::SetEngineParams()
 {
 
 }
-
 
 void CARSFX_EngineBase::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
 
-
 void CARSFX_AEMSEngine::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
-
 
 void CARSFX_GinsuEngine::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
 
-
 void CARSFX_EngineBase::InitSFX()
 {
     SndBase::InitSFX();
 }
 
-
-void CARSFX_AEMSEngine::AttachController(SFXCTL* control)
+void CARSFX_AEMSEngine::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(control); break;
-    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(psfxctl); break;
+    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
 
-
-void CARSFX_GinsuEngine::AttachController(SFXCTL* control)
+void CARSFX_GinsuEngine::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftingCtl = static_cast<SFXCTL_Shifting*>(control); break;
-    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(control); break;
-    case 5: m_pHybridEngCtl = static_cast<SFXCTL_HybridMotor*>(control); break;
-    case 6: m_pTunnelCtl = static_cast<SFXCTL_Tunnel*>(control); break;
-    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 2: m_pShiftingCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(psfxctl); break;
+    case 5: m_pHybridEngCtl = static_cast<SFXCTL_HybridMotor*>(psfxctl); break;
+    case 6: m_pTunnelCtl = static_cast<SFXCTL_Tunnel*>(psfxctl); break;
+    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
-
 
 void CARSFX_EngineBase::ProcessUpdate()
 {
     SetEngineParams();
 }
-
 
 void CARSFX_EngineBase::Detach()
 {
@@ -192,14 +172,12 @@ void CARSFX_GinsuEngine::Detach()
     CARSFX_EngineBase::Detach();
 }
 
-
 void CARSFX_GinsuEngine::InitSFX()
 {
     CARSFX_EngineBase::InitSFX();
     InitializeEngine();
     Enable();
 }
-
 
 int CARSFX_GinsuEngine::GetController(int index)
 {
@@ -213,13 +191,11 @@ int CARSFX_GinsuEngine::GetController(int index)
     }
 }
 
-
 CARSFX_EngineBase::~CARSFX_EngineBase()
 {
     delete m_pcsisCarCtrl;
     delete m_pTranny;
 }
-
 
 CARSFX_EngineBase::CARSFX_EngineBase()
 {
@@ -231,7 +207,6 @@ CARSFX_EngineBase::CARSFX_EngineBase()
     SPU_or_EE=0;
 }
 
-
 CARSFX_GinsuEngine::CARSFX_GinsuEngine()
     : m_pHybridEngCtl(0)
 {
@@ -241,18 +216,15 @@ CARSFX_GinsuEngine::CARSFX_GinsuEngine()
     m_pShiftingCtl=0;
 }
 
-
 CARSFX_SingleGinsuEng::CARSFX_SingleGinsuEng()
 {
 
 }
 
-
 CARSFX_DualGinsuEng::CARSFX_DualGinsuEng()
 {
 
 }
-
 
 CARSFX_AEMSEngine::CARSFX_AEMSEngine()
 {
@@ -261,7 +233,6 @@ CARSFX_AEMSEngine::CARSFX_AEMSEngine()
     m_iAIPitchOffset=AI_ENGINE_PITCH_OFFSET-1500;
 }
 
-
 char* GetGinsuData(const char* filename)
 {
     int index=gAEMSMgr.IsAssetInList(Attrib::StringKey(filename));
@@ -269,7 +240,6 @@ char* GetGinsuData(const char* filename)
     if (g_SndAssetList[index].mBankSlot) return g_SndAssetList[index].mBankSlot->MAINmemLocation;
     return static_cast<char*>(g_SndAssetList[index].pmem);
 }
-
 
 void CARSFX_GinsuEngine::StartupGinsu()
 {
@@ -296,7 +266,6 @@ void CARSFX_GinsuEngine::StartupGinsu()
     GinsuInitialized=true;
 }
 
-
 CARSFX_GinsuEngine::~CARSFX_GinsuEngine()
 {
     int Index=0;
@@ -311,7 +280,6 @@ CARSFX_GinsuEngine::~CARSFX_GinsuEngine()
     }
 }
 
-
 void CARSFX_GinsuEngine::InitializeEngine()
 {
     StartupGinsu();
@@ -324,7 +292,6 @@ void CARSFX_GinsuEngine::InitializeEngine()
         (void)ref;
     }
 }
-
 
 void CARSFX_GinsuEngine::SetEngineParams()
 {
@@ -368,7 +335,6 @@ void CARSFX_GinsuEngine::SetEngineParams()
     m_pTranny->CommitMemberData();
 }
 
-
 void CARSFX_SingleGinsuEng::SetGinsuParams()
 {
     if (!GinsuInitialized) return;
@@ -396,7 +362,6 @@ void CARSFX_SingleGinsuEng::SetGinsuParams()
     m_GinsuData[0].mSynth->UpdateFrequency(freq,60.0f);
     m_GinsuRPM=static_cast<float>(static_cast<float>(m_GinsuData[0].mSynth->GetCurrentPitch())*fPitchBelowMinFreq*120.0f);
 }
-
 
 void CARSFX_DualGinsuEng::SetGinsuParams()
 {
@@ -445,7 +410,6 @@ void CARSFX_DualGinsuEng::SetGinsuParams()
 
 int ntestrefcount=0;
 
-
 void CARSFX_AEMSEngine::InitSFX()
 {
     CARSFX_EngineBase::InitSFX();
@@ -453,7 +417,6 @@ void CARSFX_AEMSEngine::InitSFX()
     m_pcsisCarCtrl=new Csis::CAR(m_pEAXCar->GetAttributes().CarID(),0,0,0,0,0,0,0,0,0,0,0,SPU_or_EE,0,0,0,0,0,0,0,0,0,0,0,0,0);
     ntestrefcount=m_pcsisCarCtrl?m_pcsisCarCtrl->GetRefCount():0;
 }
-
 
 void CARSFX_AEMSEngine::SetEngineParams()
 {
@@ -485,24 +448,20 @@ void CARSFX_AEMSEngine::SetEngineParams()
     CARSFX_EngineBase::SetEngineParams();
 }
 
-
 CARSFX_AEMSEngine::~CARSFX_AEMSEngine()
 {
 
 }
-
 
 CARSFX_SingleGinsuEng::~CARSFX_SingleGinsuEng()
 {
 
 }
 
-
 CARSFX_DualGinsuEng::~CARSFX_DualGinsuEng()
 {
 
 }
-
 
 SndBase* CARSFX_AEMSEngine::CreateObject(unsigned int allocator)
 {
@@ -511,14 +470,12 @@ SndBase* CARSFX_AEMSEngine::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_AEMSEngine;
 }
 
-
 SndBase* CARSFX_SingleGinsuEng::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) CARSFX_SingleGinsuEng;
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_SingleGinsuEng;
 }
-
 
 SndBase* CARSFX_DualGinsuEng::CreateObject(unsigned int allocator)
 {

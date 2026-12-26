@@ -14,8 +14,8 @@ public:
     int GetNumClips() const;
     Clip** GetClips() const;
     Clip* GetClip(int index) const { return reinterpret_cast<Clip* const*>(this+1)[index]; }
-    void GetClipSQT(int,float*);
-    void GetWeightedSQT(const float*,float*);
+    void GetClipSQT(int index,float* sqtBuffer);
+    void GetWeightedSQT(const float* weights,float* sqtBuffer);
     int mNumClips,mMaxSqtIndex;
 };
 }

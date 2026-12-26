@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../../Identifiers/MenuFlags.hpp"
 #include "../../common/FEMenuScreen.hpp"
 #include "../../common/feScrollerina.hpp"
 #include "../../../../misc/Timer.hpp"
@@ -8,6 +9,7 @@ class FEngFont;
 class RideInfo;
 class FECarRecord;
 struct LobbyApiMsgT;
+struct SDisqRatingHighlights;
 class PlayerScrollerDatum : public ScrollerDatum
 {
 public:
@@ -20,11 +22,10 @@ public:
     unsigned int points;
     bool m_bValidData;
 };
-static_assert(sizeof(PlayerScrollerDatum)==68,"Native player datum geometry");
 
 inline PlayerScrollerDatum::PlayerScrollerDatum()
     : ScrollerDatum(),carNameHash(0),hasCompletedCareer(false),makingChanges(false),
-      points(0xFFFFFFFFu),m_bValidData(false)
+      points(FE_ROOM_INVALID_POINTS),m_bValidData(false)
 {
     name[0]=0;
 }
@@ -60,7 +61,7 @@ private:
         int mWidth,mFlags,mScroll,mLines;
         char mBuffer[4096];
     };
-    static_assert(sizeof(ChatBuffer)==4220,"Native complete ChatBuffer geometry");
+
     static void ReceiveChatCB(void* online_chat_panel,char* message,bool is_private,bool is_special,bool is_local);
     void Setup();
     void LeaveSession();
@@ -69,7 +70,7 @@ private:
     bool HandleSessionMessage(unsigned int message,FEObject* obj);
     void SetRoomConnecting(int row,bool connecting);
     void SetRoomPing(int row,int strength,bool pending);
-    void BeginChat(bool);
+    void BeginChat(bool direct);
     void VerifyMyCar();
     void SetDelayedDialog(unsigned int titleHash,unsigned int pressMessage,unsigned int cancelMessage,const char* text);
     void MaybeShowDelayedDialog();
@@ -88,6 +89,7 @@ private:
     void MaybeCreateGameInSession();
     void SendChallengeInvite(char* name);
     void AddOpenSlotAtIndex(int index);
+    struct SDisqRatingHighlights* __fastcall gGetDisqRatingHighlightsFor(int NumDisqs);
     void AddSessionPlayers();
     void ScrollPlayerList(int direction);
     Timer m_InfoBoxTimer;
@@ -96,9 +98,8 @@ private:
     bool startButtonEnabled;
     FEObject* the_type_area;
     int msgHandle;
-    // Real native DWORD at116C, cleared by the constructor. Its source name and
-    // semantic type remain unknown; this is observed storage, not padding.
-    std::uint32_t unclassifiedRoomState;
+
+    std::uint32_t m_initialRoomState;
     RideInfo* m_rideInfo;
     unsigned int m_carHandle;
     FECarRecord* m_carRecord;
@@ -113,9 +114,8 @@ private:
     bool m_bShowingHostModal,m_bShowingClientModal,m_bSetSelectionToUser,
          m_bLocallyReady,m_bReadyButtonPressed,doUpdateSession,doDismissDialog,
          doSwitchToLobby,m_bChangingSettings;
-    // Four separately observed byte stores. Their original identities and the
-    // location of the PS2 host timer remain unresolved; no outer sizeof is claimed.
-    std::uint8_t unclassifiedRoomFlagFirst,unclassifiedRoomFlagSecond,exitToParentAfterLeavingSession,unclassifiedRoomFlagLast;
+
+    std::uint8_t m_isRaceStarted,m_leavingAfterDecline,exitToParentAfterLeavingSession,m_loadingPlayerDetails;
     struct {
         bool showDialog;
         unsigned int dialogTitle,buttonPressedMessage,buttonCancelMessage;

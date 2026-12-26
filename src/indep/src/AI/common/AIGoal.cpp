@@ -1,11 +1,9 @@
 #include "../AIGoal.h"
 #include "../../interfaces/simables/ISimable.h"
 
-// The PC constructors call the shared list allocator at 0041B8E0.
 namespace UTL { namespace Std {
 template __declspec(noinline) NativeList<AIAction*, Allocator<AIAction*, _type_list> >::Node* NativeList<AIAction*, Allocator<AIAction*, _type_list> >::AllocateHead();
 
-// PC 0041C3C0 stores an AIAction pointer directly in the new node.
 template<> __declspec(noinline) NativeList<AIAction*, Allocator<AIAction*, _type_list> >::Node* NativeList<AIAction*, Allocator<AIAction*, _type_list> >::AllocateNode(
     Node* next, Node* previous, AIAction* const& value)
 {
@@ -20,7 +18,6 @@ template<> __declspec(noinline) NativeList<AIAction*, Allocator<AIAction*, _type
 }
 } }
 
-
 AIGoal::~AIGoal()
 {
     for (AIAction::List::const_iterator it = mActions.begin(); it != mActions.end(); ++it)
@@ -29,13 +26,11 @@ AIGoal::~AIGoal()
     mCurrentAction = 0;
 }
 
-
 void AIGoal::OnBehaviorChange(const UCrc32& mechanic)
 {
     for (AIAction::List::const_iterator it = mActions.begin(); it != mActions.end(); ++it)
         (*it)->OnBehaviorChange(mechanic);
 }
-
 
 void AIGoal::ChooseAction(float dT)
 {
@@ -69,7 +64,6 @@ void AIGoal::ChooseAction(float dT)
     }
 }
 
-
 void AIGoal::Update(float dT)
 {
     ChooseAction(dT);
@@ -77,9 +71,8 @@ void AIGoal::Update(float dT)
         mCurrentAction->Update(dT);
 }
 
-
-AIGoal::AIGoal(ISimable* owner)
-    : mOwner(owner)
+AIGoal::AIGoal(ISimable* isimable)
+    : mOwner(isimable)
 {
     mCurrentAction = 0;
 }
@@ -87,33 +80,33 @@ AIGoal::AIGoal(ISimable* owner)
 class AIGoalNone : public AIGoal
 {
 public:
-    AIGoalNone(ISimable* owner);
+    AIGoalNone(ISimable* isimable);
     virtual ~AIGoalNone() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalTraffic : public AIGoal
 {
 public:
-    AIGoalTraffic(ISimable* owner);
+    AIGoalTraffic(ISimable* isimable);
     virtual ~AIGoalTraffic() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalPatrol : public AIGoal
 {
 public:
-    AIGoalPatrol(ISimable* owner);
+    AIGoalPatrol(ISimable* isimable);
     virtual ~AIGoalPatrol() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalPursuit : public AIGoal
 {
 public:
-    AIGoalPursuit(ISimable* owner);
+    AIGoalPursuit(ISimable* isimable);
     virtual ~AIGoalPursuit();
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
     virtual void Update(float dT);
 
 private:
@@ -123,90 +116,88 @@ private:
 class AIGoalStopShort : public AIGoal
 {
 public:
-    AIGoalStopShort(ISimable* owner);
+    AIGoalStopShort(ISimable* isimable);
     virtual ~AIGoalStopShort() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalRam : public AIGoal
 {
 public:
-    AIGoalRam(ISimable* owner);
+    AIGoalRam(ISimable* isimable);
     virtual ~AIGoalRam() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalPit : public AIGoal
 {
 public:
-    AIGoalPit(ISimable* owner);
+    AIGoalPit(ISimable* isimable);
     virtual ~AIGoalPit() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalPullOver : public AIGoal
 {
 public:
-    AIGoalPullOver(ISimable* owner);
+    AIGoalPullOver(ISimable* isimable);
     virtual ~AIGoalPullOver() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalHeadOnRam : public AIGoal
 {
 public:
-    AIGoalHeadOnRam(ISimable* owner);
+    AIGoalHeadOnRam(ISimable* isimable);
     virtual ~AIGoalHeadOnRam() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalStaticRoadBlock : public AIGoal
 {
 public:
-    AIGoalStaticRoadBlock(ISimable* owner);
+    AIGoalStaticRoadBlock(ISimable* isimable);
     virtual ~AIGoalStaticRoadBlock();
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalFleePursuit : public AIGoal
 {
 public:
-    AIGoalFleePursuit(ISimable* owner);
+    AIGoalFleePursuit(ISimable* isimable);
     virtual ~AIGoalFleePursuit() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalHeliPursuit : public AIGoal
 {
 public:
-    AIGoalHeliPursuit(ISimable* owner);
+    AIGoalHeliPursuit(ISimable* isimable);
     virtual ~AIGoalHeliPursuit() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
 
 class AIGoalHeliExit : public AIGoal
 {
 public:
-    AIGoalHeliExit(ISimable* owner);
+    AIGoalHeliExit(ISimable* isimable);
     virtual ~AIGoalHeliExit() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
     virtual void Update(float dT);
 };
 
 class AIGoalRacer : public AIGoal
 {
 public:
-    AIGoalRacer(ISimable* owner);
+    AIGoalRacer(ISimable* isimable);
     virtual ~AIGoalRacer() {}
-    static AIGoal* Construct(ISimable* owner);
+    static AIGoal* Construct(ISimable* isimable);
 };
-
 
 AIGoalNone::AIGoalNone(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionNone");
 }
-
 
 AIGoalTraffic::AIGoalTraffic(ISimable* isimable) : AIGoal(isimable)
 {
@@ -214,14 +205,12 @@ AIGoalTraffic::AIGoalTraffic(ISimable* isimable) : AIGoal(isimable)
     ChooseAction(0.0f);
 }
 
-
 AIGoalPatrol::AIGoalPatrol(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionTraffic");
     AddAction("AIActionTooDamaged");
     ChooseAction(0.0f);
 }
-
 
 AIGoalPursuit::AIGoalPursuit(ISimable* isimable) : AIGoal(isimable), mFwdCG(0.0f)
 {
@@ -235,7 +224,6 @@ AIGoalPursuit::AIGoalPursuit(ISimable* isimable) : AIGoal(isimable), mFwdCG(0.0f
     ChooseAction(0.0f);
 }
 
-
 AIGoalStopShort::AIGoalStopShort(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionStopShort");
@@ -244,7 +232,6 @@ AIGoalStopShort::AIGoalStopShort(ISimable* isimable) : AIGoal(isimable)
     AddAction("AIActionAirborne");
     ChooseAction(0.0f);
 }
-
 
 AIGoalRam::AIGoalRam(ISimable* isimable) : AIGoal(isimable)
 {
@@ -257,7 +244,6 @@ AIGoalRam::AIGoalRam(ISimable* isimable) : AIGoal(isimable)
     ChooseAction(0.0f);
 }
 
-
 AIGoalPit::AIGoalPit(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionRam");
@@ -269,14 +255,13 @@ AIGoalPit::AIGoalPit(ISimable* isimable) : AIGoal(isimable)
     ChooseAction(0.0f);
 }
 
-
 AIGoalStaticRoadBlock::AIGoalStaticRoadBlock(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionStaticRoadBlock");
     ChooseAction(0.0f);
 }
 
-AIGoalPullOver::AIGoalPullOver(ISimable* owner) : AIGoal(owner)
+AIGoalPullOver::AIGoalPullOver(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionRam");
     AddAction("AIActionPursuitOffRoad");
@@ -287,10 +272,10 @@ AIGoalPullOver::AIGoalPullOver(ISimable* owner) : AIGoal(owner)
     ChooseAction(0.0f);
 }
 
-AIGoalHeadOnRam::AIGoalHeadOnRam(ISimable* owner) : AIGoal(owner)
+AIGoalHeadOnRam::AIGoalHeadOnRam(ISimable* isimable) : AIGoal(isimable)
 {
     IPursuitAI* pursuit;
-    owner->PcQueryInterface(&pursuit);
+    isimable->PcQueryInterface(&pursuit);
     if(pursuit)
     {
         const UMath::Vector3 rear={0.0f,0.0f,-3.0f};
@@ -305,7 +290,6 @@ AIGoalHeadOnRam::AIGoalHeadOnRam(ISimable* owner) : AIGoal(owner)
     ChooseAction(0.0f);
 }
 
-
 AIGoalFleePursuit::AIGoalFleePursuit(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionRace");
@@ -315,14 +299,12 @@ AIGoalFleePursuit::AIGoalFleePursuit(ISimable* isimable) : AIGoal(isimable)
     ChooseAction(0.0f);
 }
 
-
 AIGoalHeliPursuit::AIGoalHeliPursuit(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionHeliPursuit");
     AddAction("AIActionTooDamaged");
     ChooseAction(0.0f);
 }
-
 
 AIGoalHeliExit::AIGoalHeliExit(ISimable* isimable) : AIGoal(isimable)
 {
@@ -331,7 +313,6 @@ AIGoalHeliExit::AIGoalHeliExit(ISimable* isimable) : AIGoal(isimable)
     ChooseAction(0.0f);
 }
 
-
 AIGoalRacer::AIGoalRacer(ISimable* isimable) : AIGoal(isimable)
 {
     AddAction("AIActionRace");
@@ -339,140 +320,110 @@ AIGoalRacer::AIGoalRacer(ISimable* isimable) : AIGoal(isimable)
     ChooseAction(0.0f);
 }
 
-
 AIGoal* AIGoalNone::Construct(ISimable* isimable)
 {
     return new AIGoalNone(isimable);
 }
-
 
 AIGoal* AIGoalTraffic::Construct(ISimable* isimable)
 {
     return new AIGoalTraffic(isimable);
 }
 
-
 AIGoal* AIGoalPatrol::Construct(ISimable* isimable)
 {
     return new AIGoalPatrol(isimable);
 }
-
 
 AIGoal* AIGoalPursuit::Construct(ISimable* isimable)
 {
     return new AIGoalPursuit(isimable);
 }
 
-
 AIGoal* AIGoalStopShort::Construct(ISimable* isimable)
 {
     return new AIGoalStopShort(isimable);
 }
-
 
 AIGoal* AIGoalRam::Construct(ISimable* isimable)
 {
     return new AIGoalRam(isimable);
 }
 
-
 AIGoal* AIGoalPit::Construct(ISimable* isimable)
 {
     return new AIGoalPit(isimable);
 }
 
-
 AIGoal* AIGoalPullOver::Construct(ISimable* isimable)
 {
-    // Both registered goals construct the same dynamic type.
+
     return new AIGoalRam(isimable);
 }
-
 
 AIGoal* AIGoalHeadOnRam::Construct(ISimable* isimable)
 {
     return new AIGoalHeadOnRam(isimable);
 }
 
-
 AIGoal* AIGoalStaticRoadBlock::Construct(ISimable* isimable)
 {
     return new AIGoalStaticRoadBlock(isimable);
 }
-
 
 AIGoal* AIGoalFleePursuit::Construct(ISimable* isimable)
 {
     return new AIGoalFleePursuit(isimable);
 }
 
-
 AIGoal* AIGoalHeliPursuit::Construct(ISimable* isimable)
 {
     return new AIGoalHeliPursuit(isimable);
 }
-
 
 AIGoal* AIGoalHeliExit::Construct(ISimable* isimable)
 {
     return new AIGoalHeliExit(isimable);
 }
 
-
 AIGoal* AIGoalRacer::Construct(ISimable* isimable)
 {
     return new AIGoalRacer(isimable);
 }
-
 
 void AIGoalPursuit::Update(float dT)
 {
     AIGoal::Update(dT);
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalNone(UCrc32("AIGoalNone"), AIGoalNone::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalTraffic(UCrc32("AIGoalTraffic"), AIGoalTraffic::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalPatrol(UCrc32("AIGoalPatrol"), AIGoalPatrol::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalPursuit(UCrc32("AIGoalPursuit"), AIGoalPursuit::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalStopShort(UCrc32("AIGoalStopShort"), AIGoalStopShort::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalRam(UCrc32("AIGoalRam"), AIGoalRam::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalPit(UCrc32("AIGoalPit"), AIGoalPit::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalPullOver(UCrc32("AIGoalPullOver"), AIGoalPullOver::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalHeadOnRam(UCrc32("AIGoalHeadOnRam"), AIGoalHeadOnRam::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalStaticRoadBlock(UCrc32("AIGoalStaticRoadBlock"), AIGoalStaticRoadBlock::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalFleePursuit(UCrc32("AIGoalFleePursuit"), AIGoalFleePursuit::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalHeliPursuit(UCrc32("AIGoalHeliPursuit"), AIGoalHeliPursuit::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalHeliExit(UCrc32("AIGoalHeliExit"), AIGoalHeliExit::Construct);
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIGoal::Prototype _AIGoalRacer(UCrc32("AIGoalRacer"), AIGoalRacer::Construct);
 
-// Explicit original own CPP destructor scopes; deleting wrappers add zero.
 AIGoalPursuit::~AIGoalPursuit() {}
 AIGoalStaticRoadBlock::~AIGoalStaticRoadBlock() {}
 

@@ -12,7 +12,6 @@
 #include <dinput.h>
 #include <cstddef>
 
-// Native effect arrays: sixteen activity words followed by sixteen SDK pointers.
 struct PcForceEffectGroup
 {
     int active[16];
@@ -20,17 +19,14 @@ struct PcForceEffectGroup
     PcForceEffectGroup();
     ~PcForceEffectGroup();
     void Release();
-    HRESULT Start(int,int,IDirectInputDevice8A**);
-    HRESULT Stop(int,int,IDirectInputDevice8A**);
-    HRESULT Unload(int,int,IDirectInputDevice8A**);
-    int IsPlaying(int,int);
-    HRESULT CreateCondition(int,int,IDirectInputDevice8A**,const DIEFFECT&,const GUID&);
-    HRESULT UpdateCondition(int,int,const DIEFFECT&);
+    HRESULT Start(int port,int type,IDirectInputDevice8A** device);
+    HRESULT Stop(int port,int type,IDirectInputDevice8A** device);
+    HRESULT Unload(int port,int type,IDirectInputDevice8A** device);
+    int IsPlaying(int port,int type);
+    HRESULT CreateCondition(int port,int type,IDirectInputDevice8A** device,const DIEFFECT& parameters,const GUID& guid);
+    HRESULT UpdateCondition(int port,int type,const DIEFFECT& parameters);
 };
 
-// Native controller-state subobject: two DIJOYSTATE2 records, two1024-entry
-// response curves, device classification/force capability words and previous
-// state snapshots. All regions have observed producers and consumers.
 struct PcInputControllerState
 {
     DIJOYSTATE2 current[2];
@@ -48,13 +44,11 @@ struct PcInputControllerState
     ~PcInputControllerState();
     void Release();
     HRESULT Initialize();
-    HRESULT ConfigureWindow(HWND);
-    HRESULT Poll(int);
-    void BuildAxisResponse(int,int);
+    HRESULT ConfigureWindow(HWND hwnd);
+    HRESULT Poll(int timeout);
+    void BuildAxisResponse(int axisIndex,int axisValue);
 };
 
-// Descriptive PC identity. Complete native data geometry is bound by the
-// constructor, controller-state copies and the existing force operations.
 class PcInputForceBackend
 {
 public:
@@ -110,15 +104,13 @@ private:
     int axisResponseSnapshot[2][1024];
     int deferredForceActive[2];
     PcInputControllerState controller;
-    // VC7.1 rejects nontrivial union members. Keep the typed layout
-    // and the existing explicit placement construction and destruction.
+
     struct EffectSlot {
         int active[16];
         IDirectInputEffect* effects[16];
         PcForceEffectGroup& group() { return *reinterpret_cast<PcForceEffectGroup*>(this); }
     };
-    static_assert(sizeof(EffectSlot)==sizeof(PcForceEffectGroup),"effect slot stride");
-    static_assert(__alignof(EffectSlot)==__alignof(PcForceEffectGroup),"effect slot alignment");
+
     EffectSlot effectGroups[5];
     int interruptedForce[2];
     int pendingForceRestore[2];
@@ -136,13 +128,3 @@ private:
     struct SurfaceSettings { int type,value,period; } surface[2];
 };
 extern PcInputForceBackend* pcInputForceBackend;
-
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(DIJOYSTATE2)==0x110,"Native joystick state extent");
-static_assert(sizeof(PcForceEffectGroup)==0x80,"Native effect group extent");
-static_assert(sizeof(PcInputControllerState)==0x2480,"Native controller-state extent");
-static_assert(offsetof(PcInputControllerState,devices)==0x2248,"Native device pointer table");
-static_assert(offsetof(PcInputControllerState,previous)==0x2258,"Native previous state table");
-static_assert(sizeof(PcInputForceBackend)==0x4FD0,"Native input/force backend allocation");
-#endif

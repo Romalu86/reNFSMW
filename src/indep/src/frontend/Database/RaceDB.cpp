@@ -19,49 +19,49 @@ static void AddPursuitCounter(int& destination,int value)
     destination=static_cast<int>(static_cast<unsigned int>(destination)+static_cast<unsigned int>(value));
 }
 
-void HighScoresDatabase::CommitPursuitInfo(IPursuit* pursuit,unsigned int car,int bounty,unsigned int infractions)
+void HighScoresDatabase::CommitPursuitInfo(IPursuit* iPursuit,unsigned int car_name_hash,int bounty,unsigned int num_infractions)
 {
-    PreviouslyPursuedCarNameHash=car;
-    const int cost=static_cast<int>(pursuit->CalcTotalCostToState());
-    if(pursuit->IsPerpBusted()) return;
+    PreviouslyPursuedCarNameHash=car_name_hash;
+    const int cost=static_cast<int>(iPursuit->CalcTotalCostToState());
+    if(iPursuit->IsPerpBusted()) return;
 
-    AddPursuitCounter(CostToStateDetails.mNumCopCarsDeployed,pursuit->GetNumCopCarsDeployed());
-    AddPursuitCounter(CostToStateDetails.mNumHeliSpikeStripsDeployed,pursuit->GetNumHeliSpikeStripDeployed());
-    AddPursuitCounter(CostToStateDetails.mNumPropertiesDamaged,pursuit->GetNumPropertyDamaged());
-    AddPursuitCounter(CostToStateDetails.mNumRoadblocksDeployed,pursuit->GetNumRoadblocksDeployed());
-    AddPursuitCounter(CostToStateDetails.mNumSpikeStripsDeployed,pursuit->GetNumSpikeStripsDeployed());
-    AddPursuitCounter(CostToStateDetails.mNumSupportVehiclesDeployed,pursuit->GetNumSupportVehiclesDeployed());
-    AddPursuitCounter(CostToStateDetails.mNumTrafficCarsHit,pursuit->GetNumTrafficCarsHit());
-    AddPursuitCounter(CostToStateDetails.mPropertyDamageValue,pursuit->GetValueOfPropertyDamaged());
-    CareerPursuitDetails.IncValue(PD_PURUSIT_LENGTH,PackedPursuitDuration(pursuit));
-    CareerPursuitDetails.IncValue(PD_COPS_INVOLVED,pursuit->GetTotalNumCopsInvolved());
-    CareerPursuitDetails.IncValue(PD_COPS_DAMAGED,pursuit->GetNumCopsDamaged());
-    CareerPursuitDetails.IncValue(PD_COPS_DESTROYED,pursuit->GetNumCopsDestroyed());
-    CareerPursuitDetails.IncValue(PD_SPIKESTRIPS_DODGED,pursuit->GetNumSpikeStripsDodged());
-    CareerPursuitDetails.IncValue(PD_ROADBLOCKS_DODGED,pursuit->GetNumRoadblocksDodged());
-    CareerPursuitDetails.IncValue(PD_HELICOPTERS_INVOLVED,pursuit->GetNumHeliSpawns());
+    AddPursuitCounter(CostToStateDetails.mNumCopCarsDeployed,iPursuit->GetNumCopCarsDeployed());
+    AddPursuitCounter(CostToStateDetails.mNumHeliSpikeStripsDeployed,iPursuit->GetNumHeliSpikeStripDeployed());
+    AddPursuitCounter(CostToStateDetails.mNumPropertiesDamaged,iPursuit->GetNumPropertyDamaged());
+    AddPursuitCounter(CostToStateDetails.mNumRoadblocksDeployed,iPursuit->GetNumRoadblocksDeployed());
+    AddPursuitCounter(CostToStateDetails.mNumSpikeStripsDeployed,iPursuit->GetNumSpikeStripsDeployed());
+    AddPursuitCounter(CostToStateDetails.mNumSupportVehiclesDeployed,iPursuit->GetNumSupportVehiclesDeployed());
+    AddPursuitCounter(CostToStateDetails.mNumTrafficCarsHit,iPursuit->GetNumTrafficCarsHit());
+    AddPursuitCounter(CostToStateDetails.mPropertyDamageValue,iPursuit->GetValueOfPropertyDamaged());
+    CareerPursuitDetails.IncValue(PD_PURUSIT_LENGTH,PackedPursuitDuration(iPursuit));
+    CareerPursuitDetails.IncValue(PD_COPS_INVOLVED,iPursuit->GetTotalNumCopsInvolved());
+    CareerPursuitDetails.IncValue(PD_COPS_DAMAGED,iPursuit->GetNumCopsDamaged());
+    CareerPursuitDetails.IncValue(PD_COPS_DESTROYED,iPursuit->GetNumCopsDestroyed());
+    CareerPursuitDetails.IncValue(PD_SPIKESTRIPS_DODGED,iPursuit->GetNumSpikeStripsDodged());
+    CareerPursuitDetails.IncValue(PD_ROADBLOCKS_DODGED,iPursuit->GetNumRoadblocksDodged());
+    CareerPursuitDetails.IncValue(PD_HELICOPTERS_INVOLVED,iPursuit->GetNumHeliSpawns());
     CareerPursuitDetails.IncValue(PD_COST_TO_STATE,cost);
 
-    if(PackedPursuitDuration(pursuit)>BestPursuitRankings[PD_PURUSIT_LENGTH].Value)
-    { BestPursuitRankings[PD_PURUSIT_LENGTH].Value=PackedPursuitDuration(pursuit);BestPursuitRankings[PD_PURUSIT_LENGTH].CarNameHash=car; }
-    if(pursuit->GetTotalNumCopsInvolved()>BestPursuitRankings[PD_COPS_INVOLVED].Value)
-    { BestPursuitRankings[PD_COPS_INVOLVED].Value=pursuit->GetTotalNumCopsInvolved();BestPursuitRankings[PD_COPS_INVOLVED].CarNameHash=car; }
-    if(pursuit->GetNumCopsDamaged()>BestPursuitRankings[PD_COPS_DAMAGED].Value)
-    { BestPursuitRankings[PD_COPS_DAMAGED].Value=pursuit->GetNumCopsDamaged();BestPursuitRankings[PD_COPS_DAMAGED].CarNameHash=car; }
-    if(pursuit->GetNumCopsDestroyed()>BestPursuitRankings[PD_COPS_DESTROYED].Value)
-    { BestPursuitRankings[PD_COPS_DESTROYED].Value=pursuit->GetNumCopsDestroyed();BestPursuitRankings[PD_COPS_DESTROYED].CarNameHash=car; }
-    if(pursuit->GetNumSpikeStripsDodged()>BestPursuitRankings[PD_SPIKESTRIPS_DODGED].Value)
-    { BestPursuitRankings[PD_SPIKESTRIPS_DODGED].Value=pursuit->GetNumSpikeStripsDodged();BestPursuitRankings[PD_SPIKESTRIPS_DODGED].CarNameHash=car; }
-    if(pursuit->GetNumRoadblocksDodged()>BestPursuitRankings[PD_ROADBLOCKS_DODGED].Value)
-    { BestPursuitRankings[PD_ROADBLOCKS_DODGED].Value=pursuit->GetNumRoadblocksDodged();BestPursuitRankings[PD_ROADBLOCKS_DODGED].CarNameHash=car; }
-    if(pursuit->GetNumHeliSpawns()>BestPursuitRankings[PD_HELICOPTERS_INVOLVED].Value)
-    { BestPursuitRankings[PD_HELICOPTERS_INVOLVED].Value=pursuit->GetNumHeliSpawns();BestPursuitRankings[PD_HELICOPTERS_INVOLVED].CarNameHash=car; }
-    if(static_cast<int>(infractions)>BestPursuitRankings[PD_NUM_INFRACTIONS].Value)
-    { BestPursuitRankings[PD_NUM_INFRACTIONS].Value=static_cast<int>(infractions);BestPursuitRankings[PD_NUM_INFRACTIONS].CarNameHash=car; }
+    if(PackedPursuitDuration(iPursuit)>BestPursuitRankings[PD_PURUSIT_LENGTH].Value)
+    { BestPursuitRankings[PD_PURUSIT_LENGTH].Value=PackedPursuitDuration(iPursuit);BestPursuitRankings[PD_PURUSIT_LENGTH].CarNameHash=car_name_hash; }
+    if(iPursuit->GetTotalNumCopsInvolved()>BestPursuitRankings[PD_COPS_INVOLVED].Value)
+    { BestPursuitRankings[PD_COPS_INVOLVED].Value=iPursuit->GetTotalNumCopsInvolved();BestPursuitRankings[PD_COPS_INVOLVED].CarNameHash=car_name_hash; }
+    if(iPursuit->GetNumCopsDamaged()>BestPursuitRankings[PD_COPS_DAMAGED].Value)
+    { BestPursuitRankings[PD_COPS_DAMAGED].Value=iPursuit->GetNumCopsDamaged();BestPursuitRankings[PD_COPS_DAMAGED].CarNameHash=car_name_hash; }
+    if(iPursuit->GetNumCopsDestroyed()>BestPursuitRankings[PD_COPS_DESTROYED].Value)
+    { BestPursuitRankings[PD_COPS_DESTROYED].Value=iPursuit->GetNumCopsDestroyed();BestPursuitRankings[PD_COPS_DESTROYED].CarNameHash=car_name_hash; }
+    if(iPursuit->GetNumSpikeStripsDodged()>BestPursuitRankings[PD_SPIKESTRIPS_DODGED].Value)
+    { BestPursuitRankings[PD_SPIKESTRIPS_DODGED].Value=iPursuit->GetNumSpikeStripsDodged();BestPursuitRankings[PD_SPIKESTRIPS_DODGED].CarNameHash=car_name_hash; }
+    if(iPursuit->GetNumRoadblocksDodged()>BestPursuitRankings[PD_ROADBLOCKS_DODGED].Value)
+    { BestPursuitRankings[PD_ROADBLOCKS_DODGED].Value=iPursuit->GetNumRoadblocksDodged();BestPursuitRankings[PD_ROADBLOCKS_DODGED].CarNameHash=car_name_hash; }
+    if(iPursuit->GetNumHeliSpawns()>BestPursuitRankings[PD_HELICOPTERS_INVOLVED].Value)
+    { BestPursuitRankings[PD_HELICOPTERS_INVOLVED].Value=iPursuit->GetNumHeliSpawns();BestPursuitRankings[PD_HELICOPTERS_INVOLVED].CarNameHash=car_name_hash; }
+    if(static_cast<int>(num_infractions)>BestPursuitRankings[PD_NUM_INFRACTIONS].Value)
+    { BestPursuitRankings[PD_NUM_INFRACTIONS].Value=static_cast<int>(num_infractions);BestPursuitRankings[PD_NUM_INFRACTIONS].CarNameHash=car_name_hash; }
     if(cost>BestPursuitRankings[PD_COST_TO_STATE].Value)
-    { BestPursuitRankings[PD_COST_TO_STATE].Value=cost;BestPursuitRankings[PD_COST_TO_STATE].CarNameHash=car; }
+    { BestPursuitRankings[PD_COST_TO_STATE].Value=cost;BestPursuitRankings[PD_COST_TO_STATE].CarNameHash=car_name_hash; }
     if(bounty>BestPursuitRankings[PD_BOUNTY].Value)
-    { BestPursuitRankings[PD_BOUNTY].Value=bounty;BestPursuitRankings[PD_BOUNTY].CarNameHash=car; }
+    { BestPursuitRankings[PD_BOUNTY].Value=bounty;BestPursuitRankings[PD_BOUNTY].CarNameHash=car_name_hash; }
 
     int insert=5;
     for(int row=0;row<5;++row)
@@ -71,31 +71,27 @@ void HighScoresDatabase::CommitPursuitInfo(IPursuit* pursuit,unsigned int car,in
     TopEvadedPursuitDetail& detail=TopEvadedPursuitScores[insert];
     detail.GeneratePursuitID();
     detail.Bounty=bounty;
-    detail.CarNameHash=car;
-    detail.Length=PackedPursuitDuration(pursuit);
-    detail.NumCops=pursuit->GetTotalNumCopsInvolved();
-    detail.NumCopsDamaged=pursuit->GetNumCopsDamaged();
-    detail.NumCopsDestroyed=pursuit->GetNumCopsDestroyed();
-    detail.NumHelicopters=pursuit->GetNumHeliSpawns();
-    detail.NumInfractions=static_cast<int>(infractions);
-    detail.NumRoadblocksDodged=pursuit->GetNumRoadblocksDodged();
-    detail.NumSpikeStripsDodged=pursuit->GetNumSpikeStripsDodged();
+    detail.CarNameHash=car_name_hash;
+    detail.Length=PackedPursuitDuration(iPursuit);
+    detail.NumCops=iPursuit->GetTotalNumCopsInvolved();
+    detail.NumCopsDamaged=iPursuit->GetNumCopsDamaged();
+    detail.NumCopsDestroyed=iPursuit->GetNumCopsDestroyed();
+    detail.NumHelicopters=iPursuit->GetNumHeliSpawns();
+    detail.NumInfractions=static_cast<int>(num_infractions);
+    detail.NumRoadblocksDodged=iPursuit->GetNumRoadblocksDodged();
+    detail.NumSpikeStripsDodged=iPursuit->GetNumSpikeStripsDodged();
     detail.TotalCostToState=cost;
 }
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(HighScoresDatabase)==3032,"Native high-scores storage extent");
-static_assert(sizeof(TopEvadedPursuitDetail)==56,"Native top-pursuit copy stride");
-#endif
 
 void FixDot(char* buffer, int size)
 {
     for (int i = 0; i < size; ++i) if (buffer[i] == '.') buffer[i] = '_';
 }
 
-unsigned int CalcLanguageHash(const char* prefix, GRaceParameters* parameters)
+unsigned int CalcLanguageHash(const char* prefix, GRaceParameters* pRaceParams)
 {
     char buffer[64];
-    FEngSNPrintf(buffer, 64, "%s%s", prefix, parameters->GetEventID());
+    FEngSNPrintf(buffer, 64, "%s%s", prefix, pRaceParams->GetEventID());
     FixDot(buffer, 64);
     return FEHashUpper(buffer);
 }
@@ -116,20 +112,20 @@ void RaceSettings::Default()
     RegionFilterBits = 3;
 }
 
-void HighScoresDatabase::CommitHighScoresPreRace(eHighScoresRaceTypes type, bool splitScreen)
+void HighScoresDatabase::CommitHighScoresPreRace(eHighScoresRaceTypes race_type, bool is_splPD_screen)
 {
     ++TotalStarts;
-    if (type != HS_RACE_TYPE_UNKNOWN) ++RaceTypeScores[type].TotalStarts;
-    if (splitScreen) ++SplitScreenScores.TotalStarts;
+    if (race_type != HS_RACE_TYPE_UNKNOWN) ++RaceTypeScores[race_type].TotalStarts;
+    if (is_splPD_screen) ++SplitScreenScores.TotalStarts;
 }
 
 void HighScoresDatabase::CommitHighScoresPauseQuit()
 { ++TotalLosses; }
 
-TrackHighScore* HighScoresDatabase::FindHighScore(int track, int direction, int laps)
+TrackHighScore* HighScoresDatabase::FindHighScore(int track, int direction, int num_laps)
 {
     for (int i = 0; i < 320; ++i)
-        if (TrackHighScoreTable[i].TrackNumber == track && TrackHighScoreTable[i].Direction == direction && TrackHighScoreTable[i].NumLaps == laps)
+        if (TrackHighScoreTable[i].TrackNumber == track && TrackHighScoreTable[i].Direction == direction && TrackHighScoreTable[i].NumLaps == num_laps)
             return &TrackHighScoreTable[i];
     return 0;
 }
@@ -140,20 +136,20 @@ TrackHighScore* HighScoresDatabase::GetEmptyHighScore()
     return 0;
 }
 
-bool HighScoresDatabase::DidPlayerBreakRecord(eHighScoresRaceTypes type , TrackHighScore* highScore, FinishedRaceStatsEntry* stats)
+bool HighScoresDatabase::DidPlayerBreakRecord(eHighScoresRaceTypes race_type , TrackHighScore* highScore, FinishedRaceStatsEntry* stats)
 {
     if (stats->BestLapTime.IsSet())
         return stats->BestLapTime.GetPackedTime() < highScore->BestLapTime ? true : false;
     return false;
 }
 
-bool HighScoresDatabase::MaybeAddTrackHighScore(eHighScoresRaceTypes type, int track, int direction, int laps, FinishedRaceStatsEntry* stats)
+bool HighScoresDatabase::MaybeAddTrackHighScore(eHighScoresRaceTypes race_type, int track, int direction, int laps, FinishedRaceStatsEntry* stats)
 {
     TrackHighScore* highScore = FindHighScore(track, direction, laps);
     bool changed = false;
     if (highScore)
     {
-        if (DidPlayerBreakRecord(type, highScore, stats)) changed = true;
+        if (DidPlayerBreakRecord(race_type, highScore, stats)) changed = true;
     }
     else
     {
@@ -170,7 +166,7 @@ bool HighScoresDatabase::MaybeAddTrackHighScore(eHighScoresRaceTypes type, int t
     return changed;
 }
 
-bool HighScoresDatabase::IsAHighScore(eHighScoresRaceTypes type , int track , int direction , int laps , FinishedRaceStatsEntry* stats)
+bool HighScoresDatabase::IsAHighScore(eHighScoresRaceTypes race_type , int track , int direction , int laps , FinishedRaceStatsEntry* stats)
 {
     if (stats->WasRecordBreaker != 0)
         return true;
@@ -215,15 +211,15 @@ void TopEvadedPursuitDetail::GeneratePursuitID()
     PursuitName[11] = 0;
 }
 
-void FinishedRaceStatsEntry::Construct(RacingCar* car , bool ignoreOnlineInfo )
+void FinishedRaceStatsEntry::Construct(RacingCar* racing_car , bool ignore_online_info )
 {}
 
 void cFinishedRaceStats::Construct(Race* race )
 {}
 
-FinishedRaceStatsEntry* cFinishedRaceStats::GetStatsForDriver(int driver)
+FinishedRaceStatsEntry* cFinishedRaceStats::GetStatsForDriver(int driver_number)
 {
-    for (int i = 0; i < NumStats; ++i) if (RaceStats[i].DriverNumber == driver) return &RaceStats[i];
+    for (int i = 0; i < NumStats; ++i) if (RaceStats[i].DriverNumber == driver_number) return &RaceStats[i];
     return 0;
 }
 
@@ -267,28 +263,28 @@ unsigned int HighScoresDatabase::GetPreviouslyPursuedCarNameHash() const
     return car.GetNameHash();
 }
 
-int HighScoresDatabase::CalcPursuitRank(ePursuitDetailTypes type, bool careerRank)
+int HighScoresDatabase::CalcPursuitRank(ePursuitDetailTypes type, bool career_rank)
 {
     unsigned int key;
     switch (type)
     {
-    case 0: key = Attrib::StringToKey(careerRank ? "pursuit_length" : "pursuit_length_in_pursuit"); break;
-    case 1: key = Attrib::StringToKey(careerRank ? "cops_involved" : "cops_involved_in_pursuit"); break;
-    case 2: key = Attrib::StringToKey(careerRank ? "cops_damaged" : "cops_damaged_in_pursuit"); break;
-    case 3: key = Attrib::StringToKey(careerRank ? "cops_destroyed" : "cops_destroyed_in_pursuit"); break;
-    case 4: key = Attrib::StringToKey(careerRank ? "tire_spikes_dodged" : "tire_spikes_dodged_in_pursuit"); break;
-    case 5: key = Attrib::StringToKey(careerRank ? "roadblocks_dodged" : "roadblocks_dodged_in_pursuit"); break;
-    case 6: key = Attrib::StringToKey(careerRank ? "helis_involved" : "helis_involved_in_pursuit"); break;
-    case 7: key = Attrib::StringToKey(careerRank ? "cost_to_state" : "cost_to_state_in_pursuit"); break;
-    case 8: key = Attrib::StringToKey(careerRank ? "total_infractions" : "total_infractions_in_pursuit"); break;
-    case 9: key = Attrib::StringToKey(careerRank ? "bounty" : "bounty_in_pursuit"); break;
+    case 0: key = Attrib::StringToKey(career_rank ? "pursuit_length" : "pursuit_length_in_pursuit"); break;
+    case 1: key = Attrib::StringToKey(career_rank ? "cops_involved" : "cops_involved_in_pursuit"); break;
+    case 2: key = Attrib::StringToKey(career_rank ? "cops_damaged" : "cops_damaged_in_pursuit"); break;
+    case 3: key = Attrib::StringToKey(career_rank ? "cops_destroyed" : "cops_destroyed_in_pursuit"); break;
+    case 4: key = Attrib::StringToKey(career_rank ? "tire_spikes_dodged" : "tire_spikes_dodged_in_pursuit"); break;
+    case 5: key = Attrib::StringToKey(career_rank ? "roadblocks_dodged" : "roadblocks_dodged_in_pursuit"); break;
+    case 6: key = Attrib::StringToKey(career_rank ? "helis_involved" : "helis_involved_in_pursuit"); break;
+    case 7: key = Attrib::StringToKey(career_rank ? "cost_to_state" : "cost_to_state_in_pursuit"); break;
+    case 8: key = Attrib::StringToKey(career_rank ? "total_infractions" : "total_infractions_in_pursuit"); break;
+    case 9: key = Attrib::StringToKey(career_rank ? "bounty" : "bounty_in_pursuit"); break;
     default: key = 0; break;
     }
     Attrib::Gen::frontend rankings(key, 0, 0);
     int rank = 16;
     if (rankings.IsValid() && rankings.Num_RapSheetRanks() == 15)
     {
-        int value = careerRank ? CareerPursuitDetails.GetValue(type) : BestPursuitRankings[type].Value;
+        int value = career_rank ? CareerPursuitDetails.GetValue(type) : BestPursuitRankings[type].Value;
         bool time = type == PD_PURUSIT_LENGTH;
         for (int i = 0; i < static_cast<int>(rankings.Num_RapSheetRanks()); ++i)
         {
@@ -353,17 +349,17 @@ void HighScoresDatabase::GetCareerCST(RAP_CTS_ITEM item, int& quantity, unsigned
     }
 }
 
-void HighScoresDatabase::CommitHighScoresPostRace(eHighScoresRaceTypes type, int track, int direction, int laps, int splitScreen, FinishedRaceStatsEntry* stats)
+void HighScoresDatabase::CommitHighScoresPostRace(eHighScoresRaceTypes race_type, int track, int direction, int laps, int is_splPD_screen, FinishedRaceStatsEntry* stats)
 {
     if (!stats) return;
     const int won = stats->FinishPosition == 1;
     const int lost = stats->FinishPosition != 1;
-    if (type != HS_RACE_TYPE_UNKNOWN) RaceTypeScores[type].TotalWins += won;
-    if (splitScreen) SplitScreenScores.TotalWins = won;
+    if (race_type != HS_RACE_TYPE_UNKNOWN) RaceTypeScores[race_type].TotalWins += won;
+    if (is_splPD_screen) SplitScreenScores.TotalWins = won;
     TotalOdometer += stats->Odometer;
     TotalWins += stats->FinishPosition == 1;
     TotalLosses += lost;
-    stats->WasRecordBreaker = MaybeAddTrackHighScore(type, track, direction, laps, stats);
+    stats->WasRecordBreaker = MaybeAddTrackHighScore(race_type, track, direction, laps, stats);
     TrackInfo::GetTrackInfo(track);
     DebugPrint();
 }

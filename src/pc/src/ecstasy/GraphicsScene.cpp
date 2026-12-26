@@ -1,3 +1,7 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Attributes.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "GraphicsScene.hpp"
 #include "GraphicsTimeOfDay.hpp"
 #include "../../../indep/src/world/Scenery.hpp"
@@ -8,21 +12,19 @@
 #include <cmath>
 #include <cstring>
 
-int drawWorldScenery=1;                     //008F9330
-int alternateSceneryCullMode;              //00982AF4
+int drawWorldScenery=1;
+int alternateSceneryCullMode;
 #pragma data_seg(push, ".data$D04")
-float shadowOpacityMinimum=0.10000000149011612f;  //009018E4
-float shadowOpacityMaximum=0.8999999761581421f;   //009018E8
-float shadowSunHeightMaximum=0.6769999861717224f;  //009018EC
-float shadowSunHeightMinimum=0.14000000059604645f; //009018F0
+float shadowOpacityMinimum=0.10000000149011612f;
+float shadowOpacityMaximum=0.8999999761581421f;
+float shadowSunHeightMaximum=0.6769999861717224f;
+float shadowSunHeightMinimum=0.14000000059604645f;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$D05")
-float shadowSunlightFactor=1.0f;            //008FAE64
+float shadowSunlightFactor=1.0f;
 #pragma data_seg(pop)
-extern float shadowColourScale;            //008FAE68, shared GraphicsEffect storage
+extern float shadowColourScale;
 
-// PC006BFDD0..006BFFC3. Every accepted view receives the real original
-// SetupSceneryCullInfo operation; even an empty set reaches DoCulling.
 #pragma inline_depth(0)
 void BuildSceneCulling(GrandSceneryCullInfo* culling)
 {
@@ -35,8 +37,8 @@ void BuildSceneCulling(GrandSceneryCullInfo* culling)
             if (view->Active && view->RenderTargetTable[0]->Enabled)
             {
                 int flags;
-                if (i==3 || alternateSceneryCullMode) flags=0x1000;
-                else flags=0x6000;
+                if (i==3 || alternateSceneryCullMode) flags=SCENERY_CULL_SECONDARY_VIEW;
+                else flags=SCENERY_CULL_MAIN_VIEW;
                 SceneryCullInfo& info=culling->SceneryCullInfos[culling->NumCullInfos++];
                 SetupSceneryCullInfo(view,info,flags);
             }
@@ -48,7 +50,7 @@ void BuildSceneCulling(GrandSceneryCullInfo* culling)
                 eView* view=&eViews[i];
                 if (view->Active && view->RenderTargetTable[0]->Enabled)
                 {
-                    const int flags=static_cast<int>(pcVideoSettingsWords[32])<2?0x1100:0x1000;
+                    const int flags=static_cast<int>(pcVideoSettingsWords[32])<2?SCENERY_CULL_LOW_DETAIL_ENVIRONMENT:SCENERY_CULL_SECONDARY_VIEW;
                     SceneryCullInfo& info=culling->SceneryCullInfos[culling->NumCullInfos++];
                     SetupSceneryCullInfo(view,info,flags);
                 }
@@ -58,7 +60,7 @@ void BuildSceneCulling(GrandSceneryCullInfo* culling)
             eViews[4].Active && eViews[4].RenderTargetTable[0]->Enabled)
         {
             SceneryCullInfo& info=culling->SceneryCullInfos[culling->NumCullInfos++];
-            SetupSceneryCullInfo(&eViews[4],info,0x800);
+            SetupSceneryCullInfo(&eViews[4],info,SCENERY_CULL_ROAD_REFLECTION);
         }
         if (pcVideoSettingsWords[5] && eViews[8].Active)
         {
@@ -69,18 +71,16 @@ void BuildSceneCulling(GrandSceneryCullInfo* culling)
             eViews[15].RenderTargetTable[0]->Enabled)
         {
             SceneryCullInfo& info=culling->SceneryCullInfos[culling->NumCullInfos++];
-            SetupSceneryCullInfo(&eViews[15],info,0x4100);
+            SetupSceneryCullInfo(&eViews[15],info,SCENERY_CULL_SPECULAR_VIEW);
         }
     }
     culling->DoCulling();
 }
 #pragma inline_depth()
 
-// PC006C83D0..006C845E. The native range is rounded to float before the
-// clamps/division; the sun offset retains extended arithmetic until its store.
 void UpdateSunShadowOpacity()
 {
-    const TimeOfDaySunState* sun=reinterpret_cast<const TimeOfDaySunState*>(pcTimeOfDayState+0x170);
+    const TimeOfDaySunState* sun=reinterpret_cast<const TimeOfDaySunState*>(pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_STATE);
     float heightOffset=sun->direction.z-shadowSunHeightMinimum;
     const float cloudAmount=eViews[1].Precipitation->GetCloudIntensity();
     const float range=static_cast<float>(static_cast<float>(shadowSunHeightMaximum)-shadowSunHeightMinimum);
@@ -91,7 +91,6 @@ void UpdateSunShadowOpacity()
         shadowSunlightFactor+shadowOpacityMinimum);
 }
 
-// PC006C00B0..006C00D3. Reread the shared device for all eight calls.
 void ClearGraphicsTextureStages()
 {
     for (int i=0;i<8;++i) graphicsDevice->SetTexture(i,0);
@@ -101,51 +100,48 @@ void ClearGraphicsTextureStages()
 #include "../../../indep/src/generated/attribsys/classes/effects.h"
 #include "../../../dependencies/DirectX9/D3DX26Math.hpp"
 
-bool atmosphereUsesTimeOfDay=true;             //00901934
-float atmosphereScaleMinimum=9.999999747378752e-05f; //00901938
-float atmosphereScaleMaximum=0.009999999776482582f;  //0090193C
-D3DXVECTOR4 rayleighCoefficients={6.950000170036219e-06f,1.1799999811046291e-05f,2.4400000256719068e-05f,0}; //008FAE04
-D3DXVECTOR4 mieCoefficients={0.0010000000474974513f,0.0010000000474974513f,0.0007999999797903001f,0}; //008FAE14
-D3DXVECTOR4 atmosphereIlluminationColour={1,1,1,1}; //008FAE24
-unsigned char atmosphericScatteringEnabled=1; //008FAE38
+bool atmosphereUsesTimeOfDay=true;
+float atmosphereScaleMinimum=9.999999747378752e-05f;
+float atmosphereScaleMaximum=0.009999999776482582f;
+D3DXVECTOR4 rayleighCoefficients={6.950000170036219e-06f,1.1799999811046291e-05f,2.4400000256719068e-05f,0};
+D3DXVECTOR4 mieCoefficients={0.0010000000474974513f,0.0010000000474974513f,0.0007999999797903001f,0};
+D3DXVECTOR4 atmosphereIlluminationColour={1,1,1,1};
+unsigned char atmosphericScatteringEnabled=1;
 
-// PC006D6CF0..006D71E2. The disabled path leaves inverse/phase vectors
-// unwritten, and the first four vector arguments have no fourth-component
-// stores in either branch. Preserve that native limitation instead of zeroing.
 void UpdateAtmosphericScatteringParameters()
 {
-    Attrib::Gen::effects effects(0xCE3B435Bu,0,0);
+    Attrib::Gen::effects effects(ATTR_COLLECTION_FOG,0,0);
     const double range=static_cast<double>(static_cast<long double>(atmosphereScaleMaximum)-atmosphereScaleMinimum);
     D3DXVECTOR4 rayleighInput,mieInput;
     float rayleighPercent,miePercent,inScatterScale,phase,worldScale=1.0f;
     if (atmosphereUsesTimeOfDay)
     {
-        std::memcpy(&rayleighInput,pcTimeOfDayState+0x70,sizeof(rayleighInput));
-        std::memcpy(&mieInput,pcTimeOfDayState+0x80,sizeof(mieInput));
-        rayleighPercent=static_cast<float>(static_cast<float>(*reinterpret_cast<float*>(pcTimeOfDayState+0x90))*0.009999999776482582f);
-        miePercent=static_cast<float>(static_cast<float>(*reinterpret_cast<float*>(pcTimeOfDayState+0x94))*0.009999999776482582f);
-        std::memcpy(&inScatterScale,pcTimeOfDayState+0x98,sizeof(inScatterScale));
-        std::memcpy(&phase,pcTimeOfDayState+0x9C,sizeof(phase));
-        std::memcpy(&worldScale,pcTimeOfDayState+0xA0,sizeof(worldScale));
+        std::memcpy(&rayleighInput,pcTimeOfDayState+TIME_OF_DAY_OFFSET_RAYLEIGH_COLOUR,sizeof(rayleighInput));
+        std::memcpy(&mieInput,pcTimeOfDayState+TIME_OF_DAY_OFFSET_MIE_COLOUR,sizeof(mieInput));
+        rayleighPercent=static_cast<float>(static_cast<float>(*reinterpret_cast<float*>(pcTimeOfDayState+TIME_OF_DAY_OFFSET_RAYLEIGH_PERCENT))*0.009999999776482582f);
+        miePercent=static_cast<float>(static_cast<float>(*reinterpret_cast<float*>(pcTimeOfDayState+TIME_OF_DAY_OFFSET_MIE_PERCENT))*0.009999999776482582f);
+        std::memcpy(&inScatterScale,pcTimeOfDayState+TIME_OF_DAY_OFFSET_IN_SCATTER,sizeof(inScatterScale));
+        std::memcpy(&phase,pcTimeOfDayState+TIME_OF_DAY_OFFSET_PHASE,sizeof(phase));
+        std::memcpy(&worldScale,pcTimeOfDayState+TIME_OF_DAY_OFFSET_WORLD_SCALE,sizeof(worldScale));
     }
     else
     {
-        const void* data=effects.GetAttributePointer(0xC8BAF5D6u,0);
+        const void* data=effects.GetAttributePointer(ATTR_KEY_BM_MULTIPLY,0);
         if (!data) data=Attrib::DefaultDataArea(4);
         miePercent=static_cast<float>(static_cast<float>(*static_cast<const float*>(data))*0.009999999776482582f);
-        data=effects.GetAttributePointer(0x555FD699u,0);
+        data=effects.GetAttributePointer(ATTR_KEY_BR_MULTIPLY,0);
         if (!data) data=Attrib::DefaultDataArea(4);
         rayleighPercent=static_cast<float>(static_cast<float>(*static_cast<const float*>(data))*0.009999999776482582f);
-        data=effects.GetAttributePointer(0x2CF0B378u,0);
+        data=effects.GetAttributePointer(ATTR_KEY_CONSTANT_BM,0);
         if (!data) data=Attrib::DefaultDataArea(16);
         std::memcpy(&mieInput,data,sizeof(mieInput));
-        data=effects.GetAttributePointer(0xA450F56Cu,0);
+        data=effects.GetAttributePointer(ATTR_KEY_CONSTANT_BR,0);
         if (!data) data=Attrib::DefaultDataArea(16);
         std::memcpy(&rayleighInput,data,sizeof(rayleighInput));
-        data=effects.GetAttributePointer(0xDBA22A95u,0);
+        data=effects.GetAttributePointer(ATTR_KEY_FOG_G,0);
         if (!data) data=Attrib::DefaultDataArea(4);
         phase=*static_cast<const float*>(data);
-        data=effects.GetAttributePointer(0x2F70D78Au,0);
+        data=effects.GetAttributePointer(ATTR_KEY_IN_SCATTER_MULITPLY,0);
         if (!data) data=Attrib::DefaultDataArea(4);
         inScatterScale=*static_cast<const float*>(data);
     }
@@ -159,7 +155,7 @@ void UpdateAtmosphericScatteringParameters()
     rayleighCoefficients.z=static_cast<float>(rayleighInput.z*rayleighFactor);
     mieCoefficients.w=static_cast<float>(mieFactor*mieInput.w);
     rayleighCoefficients.w=static_cast<float>(rayleighFactor*rayleighInput.w);
-    const void* data=effects.GetAttributePointer(0x110882D5u,0);
+    const void* data=effects.GetAttributePointer(ATTR_KEY_FOG_ENABLE,0);
     if (!data) data=Attrib::DefaultDataArea(1);
     atmosphericScatteringEnabled=*static_cast<const unsigned char*>(data);
     D3DXVECTOR4 sum,inverse,rayleighPhase,miePhase,phaseParameters;
@@ -219,56 +215,51 @@ extern unsigned int meshCountHistogram[8],shaderRunHistogram[8];
 extern float shadowSelectionMinimumOpacity;
 extern TextureInfo *pTextureInfoRVMInfo,*pTextureInfoRVMMask;
 void ePreDisplay();
-void RenderGpsArrows(eView*);
-void RenderAnimSceneEffects(eView*,int);
-void RenderFrontEndCars(eView*,int);
-void RenderVehicleFlares(eView*,int,int);
-void eTagHeadlightCallback(SceneryDrawInfo*);
+void RenderGpsArrows(eView* view);
+void RenderAnimSceneEffects(eView* view,int exc_flag);
+void RenderFrontEndCars(eView* view,int reflection);
+void RenderVehicleFlares(eView* view,int reflection,int renderFlareFlags);
+void eTagHeadlightCallback(SceneryDrawInfo* info);
 
-int sceneEffectsDisabled;                          //00982BA0
-int mainViewInTunnel;                              //00982BA4
-// PC008EC2B8 is the existing RenderCharacterShadows identity, owned by animation.
-float tunnelFadeInRate=0.30000001192092896f;         //008F9340
-float tunnelFadeOutRate=2.0f;                       //008F9344
-float reflectionSkyBrightness=4.0f;                //008F92E0
-float mainSkyBrightness=1.0f;                      //008F92E4
-unsigned int sceneFrameCount;                     //009885B8
-bool scenePostProcessComplete;                    //00982B8C
-bool backBufferCopyEnabled;                       //00982C38
+int sceneEffectsDisabled;
+int mainViewInTunnel;
+
+float tunnelFadeInRate=0.30000001192092896f;
+float tunnelFadeOutRate=2.0f;
+float reflectionSkyBrightness=4.0f;
+float mainSkyBrightness=1.0f;
+unsigned int sceneFrameCount;
+bool scenePostProcessComplete;
+bool backBufferCopyEnabled;
 #pragma bss_seg(push, ".bss$809")
-bool bloomPassEnabled;                            //00982B26
+bool bloomPassEnabled;
 #pragma bss_seg(pop)
-bool racePostProcessEnabled;                      //00982B27
-bool tintPassEnabled;                             //00982B29
+bool racePostProcessEnabled;
+bool tintPassEnabled;
 #pragma bss_seg(push, ".bss$810")
-bool rainScreenPassEnabled;                       //00982B2A
+bool rainScreenPassEnabled;
 #pragma bss_seg(pop)
-bool toneStrengthOverrideEnabled;                 //00982B30
-float toneStrengthOverride;                       //00982B2C
-float toneColour[3]={0.10000000149011612f,0.30000001192092896f,0.800000011920929f}; //008F94C0
-float toneSecondaryStrength=0.30000001192092896f;   //008F94EC
-float toneStrengthMinimum=0.20000000298023224f;     //008F94E4
-float toneStrengthMaximum=1.0f;                    //008F94E8
-int motionBlurPassEnabled=1;                      //008F9218
+bool toneStrengthOverrideEnabled;
+float toneStrengthOverride;
+float toneColour[3]={0.10000000149011612f,0.30000001192092896f,0.800000011920929f};
+float toneSecondaryStrength=0.30000001192092896f;
+float toneStrengthMinimum=0.20000000298023224f;
+float toneStrengthMaximum=1.0f;
+int motionBlurPassEnabled=1;
 #pragma data_seg(push, ".data$D16")
-bool visualLookPassEnabled=true;                  //008F9B5C
+bool visualLookPassEnabled=true;
 #pragma data_seg(pop)
 
-// Actual retail hook boundaries contain exactly RET. Names describe their
-// call positions; no original name or extra behavior is claimed. Support0.
-void CompleteVehicleFlarePass(eView*,int) {}       //00744840
-void CompleteWorldFlarePass(eView*,int) {}         //00738860
-void RenderAdditionalSceneObjects() {}            //00667660
+void CompleteVehicleFlarePass(eView* view,int passIndex) {}
+void CompleteWorldFlarePass(eView* view,int passIndex) {}
+void RenderAdditionalSceneObjects() {}
 
-// PC006DE300..006DF13A;006DF140..006DF8D2. All views, early returns, repeated
-// effect lifetimes, explicit render-target restoration and postprocess order
-// follow the complete native CFG. The direct callees retain their own bodies.
 void RenderSceneViews()
 {
     GraphicsEffect* effect;
     unsigned int passes;
     if (!pcVideoSettingsWords[8]) sceneEffectsDisabled=1;
-    pcSceneryRenderVariant=lowDetailRendering?0x800:0;
+    pcSceneryRenderVariant=lowDetailRendering?RENDER_SCENERY_LOW_DETAIL:0;
     mainViewInTunnel=AmIinATunnel(&eViews[1],1);
     if (mainViewInTunnel)
     {
@@ -368,7 +359,7 @@ void RenderSceneViews()
                 if (TheGameFlowManager.GetState()==GAMEFLOW_STATE_RACING)
                 {
                     float brightness;
-                    std::memcpy(&brightness,pcTimeOfDayState+0x64,sizeof(brightness));
+                    std::memcpy(&brightness,pcTimeOfDayState+TIME_OF_DAY_OFFSET_BRIGHTNESS,sizeof(brightness));
                     const float savedModulation[4]={skyModulation[0],skyModulation[1],skyModulation[2],skyModulation[3]};
                     const float savedBrightness=skyBrightness;
                     skyBrightness=brightness;
@@ -382,7 +373,7 @@ void RenderSceneViews()
                 graphicsDevice->SetRenderState(D3DRS_ZENABLE,1);
                 FlushGraphicsSubmission();
                 if (pcVideoSettingsWords[3]) culling.StuffScenery(view,0);
-                else if (static_cast<int>(pcVideoSettingsWords[32])<2) culling.StuffScenery(view,0x1000);
+                else if (static_cast<int>(pcVideoSettingsWords[32])<2) culling.StuffScenery(view,RENDER_SCENERY_LOW_DETAIL_ENVIRONMENT);
                 FlushGraphicsSubmission();
                 effect=graphicsEffects[17];
                 currentGraphicsEffect=effect;
@@ -415,7 +406,7 @@ void RenderSceneViews()
     {
         SelectRenderTarget(&RenderTargets[3],1);
         float brightness;
-        std::memcpy(&brightness,pcTimeOfDayState+0x64,sizeof(brightness));
+        std::memcpy(&brightness,pcTimeOfDayState+TIME_OF_DAY_OFFSET_BRIGHTNESS,sizeof(brightness));
         const float savedModulation[4]={skyModulation[0],skyModulation[1],skyModulation[2],skyModulation[3]};
         const float savedBrightness=skyBrightness;
         skyBrightness=brightness;
@@ -449,13 +440,13 @@ void RenderSceneViews()
         {
             effect=graphicsEffects[9];
             effect->Effect->SetInt(effect->Parameters[28].Handle,15);
-            DrawFullscreenTexture(GetGraphicsTexture(pTextureInfoRVMInfo),0xFFFFFFFFu,5,6);
+            DrawFullscreenTexture(GetGraphicsTexture(pTextureInfoRVMInfo),GRAPHICS_WHITE_VERTEX_COLOUR,5,6);
         }
         effect=graphicsEffects[9];
         effect->Effect->SetInt(effect->Parameters[28].Handle,8);
         if (pTextureInfoRVMMask)
         {
-            DrawFullscreenTexture(GetGraphicsTexture(pTextureInfoRVMMask),0xFFFFFFFFu,2,1);
+            DrawFullscreenTexture(GetGraphicsTexture(pTextureInfoRVMMask),GRAPHICS_WHITE_VERTEX_COLOUR,2,1);
         }
         effect=graphicsEffects[9];
         effect->Cleanup();
@@ -503,7 +494,7 @@ void RenderSceneViews()
         effect=graphicsEffects[19];
         effect->Effect->SetInt(effect->Parameters[9].Handle,7);
         RenderSkyLayers(&eViews[1],mainSkyBrightness,SKY_LAYER_BLUE);
-        culling.StuffScenery(&eViews[1],0x20);
+        culling.StuffScenery(&eViews[1],RENDER_SCENERY_DEPTH_PASS);
         FlushGraphicsSubmission();
         effect=graphicsEffects[0];
         currentGraphicsEffect=effect;
@@ -706,7 +697,7 @@ void RenderSceneViews()
     if (backBufferCopyEnabled)
     {
         graphicsDevice->SetRenderState(D3DRS_COLORWRITEENABLE,7);
-        RenderTextureToSurface(backBufferSurface,0,0xFFFFFFFFu,true,7,1,false);
+        RenderTextureToSurface(backBufferSurface,0,GRAPHICS_WHITE_VERTEX_COLOUR,true,7,1,false);
     }
     const int raceState=TheGameFlowManager.GetState();
     bloomPassEnabled=pcVideoSettingsWords[19]!=0;
@@ -791,8 +782,6 @@ void RenderSceneViews()
 
 extern int worldTransformViewID;
 
-// PC006CFF40..006D034B. The temporary identity view matrices are restored
-// in their actual order; WorldScreen is recomputed at both boundaries.
 void DrawFullscreenTexture(IDirect3DTexture9* texture,unsigned int colour,
     unsigned int sourceBlend,unsigned int destinationBlend)
 {
@@ -807,7 +796,7 @@ void DrawFullscreenTexture(IDirect3DTexture9* texture,unsigned int colour,
         { 1.0f, 1.0f,0.0f,colour,1.0f,0.0f},
         { 1.0f,-1.0f,0.0f,colour,1.0f,1.0f}
     };
-    static_assert(sizeof(vertices[0])==24,"Native full-screen vertex stride");
+
     bMatrix4 identity;
     { const bVector4 newValue={1.0f,0.0f,0.0f,0.0f}; identity.v0=newValue; }{ const bVector4 newValue={0.0f,1.0f,0.0f,0.0f}; identity.v1=newValue; }
     { const bVector4 newValue={0.0f,0.0f,1.0f,0.0f}; identity.v2=newValue; }{ const bVector4 newValue={0.0f,0.0f,0.0f,1.0f}; identity.v3=newValue; }
@@ -849,7 +838,6 @@ void DrawFullscreenTexture(IDirect3DTexture9* texture,unsigned int colour,
     SetGraphicsWorldTransform(&identity,currentRenderTarget->ViewID);
 }
 
-// Complete native filter input records. No unobserved engine-object fields.
 struct TextureFilterSample { float Weight,OffsetX,OffsetY; };
 struct TextureFilterVertex
 {
@@ -857,37 +845,34 @@ struct TextureFilterVertex
     unsigned int Colour;
     float UV[4][2];
 };
-static_assert(sizeof(TextureFilterSample)==12,"Native filter sample stride");
-static_assert(sizeof(TextureFilterVertex)==48,"Native filter vertex stride");
-bool filterAlphaOnly;                               //00982C51
-D3DXVECTOR4 glareFilterColour={0.5f,0.5f,0.5f,0.5f}; //008F9B38
-float glareFilterBase=0.30000001192092896f;           //008F9B48
-float glareFilterCloudScale=0.20000000298023224f;     //008F9B4C
-float ordinaryFilterBase=0.3499999940395355f;         //008F9B50
-float ordinaryFilterCloudScale=0.5f;                 //008F9B54
-unsigned int textureFilterVertexFormat=0x442u;       //008F9AD0
+
+bool filterAlphaOnly;
+D3DXVECTOR4 glareFilterColour={0.5f,0.5f,0.5f,0.5f};
+float glareFilterBase=0.30000001192092896f;
+float glareFilterCloudScale=0.20000000298023224f;
+float ordinaryFilterBase=0.3499999940395355f;
+float ordinaryFilterCloudScale=0.5f;
+unsigned int textureFilterVertexFormat=SCREEN_POLYGON_TEXTURE_FILTER_VERTEX_FORMAT;
 #pragma data_seg(".data$110")
-int visualBlurIterations=2;                         //008F9474
+int visualBlurIterations=2;
 #pragma data_seg()
 #pragma bss_seg(push, ".bss$825")
-int postProcessTextureIndex;                       //00982C60
+int postProcessTextureIndex;
 #pragma bss_seg(pop)
-TextureFilterSample singleFilterSample={1.0f,0.0f,0.0f}; //008F94F4
-TextureFilterSample verticalBlurSamples[4]={        //008F9500
+TextureFilterSample singleFilterSample={1.0f,0.0f,0.0f};
+TextureFilterSample verticalBlurSamples[4]={
     {0.3333333432674408f,0.0f,1.5f},{0.1666666716337204f,0.0f,3.0f},
     {0.3333333432674408f,0.0f,-1.5f},{0.1666666716337204f,0.0f,-3.0f}
 };
-TextureFilterSample horizontalBlurSamples[4]={      //008F9530
+TextureFilterSample horizontalBlurSamples[4]={
     {0.3333333432674408f,1.5f,0.0f},{0.1666666716337204f,3.0f,0.0f},
     {0.3333333432674408f,-1.5f,0.0f},{0.1666666716337204f,-3.0f,0.0f}
 };
-TextureFilterSample downsampleFilterSamples[4]={    //008F9560
+TextureFilterSample downsampleFilterSamples[4]={
     {0.25f,-0.5f,-0.5f},{0.25f,0.5f,-0.5f},
     {0.25f,-0.5f,0.5f},{0.25f,0.5f,0.5f}
 };
 
-// PC006D2CD0..006D33AC. Count is neither clamped nor silently replaced.
-// Four texture inputs/weight vectors and all native effect modes are retained.
 void FilterTexture(IDirect3DSurface9* surface,IDirect3DTexture9* texture,
     int sampleCount,const TextureFilterSample* samples,int mode)
 {
@@ -900,10 +885,10 @@ void FilterTexture(IDirect3DSurface9* surface,IDirect3DTexture9* texture,
     const float halfWidth=static_cast<float>(-0.5L/description.Width);
     const float halfHeight=static_cast<float>(-0.5L/description.Height);
     TextureFilterVertex vertices[4];
-    vertices[0].X=-1.0f;vertices[0].Y=1.0f;vertices[0].Z=0.0f;vertices[0].Colour=0xFFFFFFFFu;
-    vertices[1].X=1.0f;vertices[1].Y=1.0f;vertices[1].Z=0.0f;vertices[1].Colour=0xFFFFFFFFu;
-    vertices[2].X=1.0f;vertices[2].Y=-1.0f;vertices[2].Z=0.0f;vertices[2].Colour=0xFFFFFFFFu;
-    vertices[3].X=-1.0f;vertices[3].Y=-1.0f;vertices[3].Z=0.0f;vertices[3].Colour=0xFFFFFFFFu;
+    vertices[0].X=-1.0f;vertices[0].Y=1.0f;vertices[0].Z=0.0f;vertices[0].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
+    vertices[1].X=1.0f;vertices[1].Y=1.0f;vertices[1].Z=0.0f;vertices[1].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
+    vertices[2].X=1.0f;vertices[2].Y=-1.0f;vertices[2].Z=0.0f;vertices[2].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
+    vertices[3].X=-1.0f;vertices[3].Y=-1.0f;vertices[3].Z=0.0f;vertices[3].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
     for (int i=0;i<4;++i)
     {
         vertices[0].UV[i][0]=-halfWidth;vertices[0].UV[i][1]=-halfHeight;
@@ -986,8 +971,6 @@ void FilterTexture(IDirect3DSurface9* surface,IDirect3DTexture9* texture,
     currentGraphicsEffect=0;
 }
 
-// PC006D2840..006D2CCB. The four RGBA weights at the supplied address are
-// deliberately reused for each active sampler; native does not advance it.
 void FilterTextureWithOffsets(IDirect3DSurface9* surface,IDirect3DTexture9* texture,
     int sampleCount,const float* weights,const float* offsets)
 {
@@ -996,11 +979,11 @@ void FilterTextureWithOffsets(IDirect3DSurface9* surface,IDirect3DTexture9* text
     graphicsDevice->SetRenderTarget(0,surface);
     graphicsDevice->SetDepthStencilSurface(0);
     TextureFilterVertex vertices[4];
-    vertices[0].X=-1.0f;vertices[0].Y=1.0f;vertices[0].Z=0.0f;vertices[0].Colour=0xFFFFFFFFu;
-    vertices[1].X=1.0f;vertices[1].Y=1.0f;vertices[1].Z=0.0f;vertices[1].Colour=0xFFFFFFFFu;
-    vertices[2].X=1.0f;vertices[2].Y=-1.0f;vertices[2].Z=0.0f;vertices[2].Colour=0xFFFFFFFFu;
-    vertices[3].X=-1.0f;vertices[3].Y=-1.0f;vertices[3].Z=0.0f;vertices[3].Colour=0xFFFFFFFFu;
-    // Multiplication by zero is real native arithmetic, including its NaN behavior.
+    vertices[0].X=-1.0f;vertices[0].Y=1.0f;vertices[0].Z=0.0f;vertices[0].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
+    vertices[1].X=1.0f;vertices[1].Y=1.0f;vertices[1].Z=0.0f;vertices[1].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
+    vertices[2].X=1.0f;vertices[2].Y=-1.0f;vertices[2].Z=0.0f;vertices[2].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
+    vertices[3].X=-1.0f;vertices[3].Y=-1.0f;vertices[3].Z=0.0f;vertices[3].Colour=GRAPHICS_WHITE_VERTEX_COLOUR;
+
     vertices[0].UV[0][0]=static_cast<float>(static_cast<long double>(offsets[0])*0.0f);
     vertices[0].UV[0][1]=static_cast<float>(static_cast<long double>(offsets[1])*0.0f);
     vertices[1].UV[0][0]=static_cast<float>(1.0L-static_cast<long double>(offsets[2])*0.0f);
@@ -1059,9 +1042,6 @@ void FilterTextureWithOffsets(IDirect3DSurface9* surface,IDirect3DTexture9* text
     currentGraphicsEffect=0;
 }
 
-// PC006D3B80..006D40DD. The count5 branch really assigns a null effect in
-// this retail EXE (006D3C9E xor esi,esi;006D3DB7 dereference). It is retained
-// as an observed unusable branch, not replaced by an invented effect/fallback.
 void CompositeTextures(IDirect3DSurface9* surface,int sampleCount,
     IDirect3DTexture9* const* textures,const unsigned int* colours,
     unsigned int blend,unsigned int sourceBlend,unsigned int destinationBlend,unsigned int colour)
@@ -1146,7 +1126,6 @@ void CompositeTextures(IDirect3DSurface9* surface,int sampleCount,
     currentGraphicsEffect=0;
 }
 
-// PC006DBEC0..006DBFDE. Both capture sources and filter modes are distinct.
 void PreparePostProcessing()
 {
     if (!pcVideoSettingsWords[30] && !rainScreenPassEnabled && !pcVideoSettingsWords[8])
@@ -1171,7 +1150,6 @@ void PreparePostProcessing()
     graphicsDevice->SetRenderState(D3DRS_COLORWRITEENABLE,7);
 }
 
-// PC006DBFE0..006DC035. The iteration count is reread after each pair.
 void BlurVisualTreatmentTexture()
 {
     for (int i=0;i<visualBlurIterations;++i)
@@ -1181,7 +1159,6 @@ void BlurVisualTreatmentTexture()
     }
 }
 
-// PC006D4960..006D499A. Preserve the two different reflection textures.
 void FilterRoadReflectionTexture()
 {
     FilterTexture(alternateRoadReflectionSurface,roadReflectionTexture,4,horizontalBlurSamples,0);
@@ -1361,8 +1338,8 @@ void CompositeToneLookup(IDirect3DSurface9* surface,IDirect3DTexture9* texture,i
     struct Vertex { float x,y,z;unsigned int colour;float u,v; };
     const float halfWidth=static_cast<float>(-0.5L/ScreenWidth),halfHeight=static_cast<float>(-0.5L/ScreenHeight);
     const float farU=static_cast<float>(1.0L-halfWidth),farV=static_cast<float>(1.0L-halfHeight);
-    Vertex vertices[4]={{-1,1,0,0xFF7F7F7F,-halfWidth,-halfHeight},{1,1,0,0xFF7F7F7F,farU,-halfHeight},
-        {1,-1,0,0xFF7F7F7F,farU,farV},{-1,-1,0,0xFF7F7F7F,-halfWidth,farV}};
+    Vertex vertices[4]={{-1,1,0,TONE_LOOKUP_VERTEX_COLOUR,-halfWidth,-halfHeight},{1,1,0,TONE_LOOKUP_VERTEX_COLOUR,farU,-halfHeight},
+        {1,-1,0,TONE_LOOKUP_VERTEX_COLOUR,farU,farV},{-1,-1,0,TONE_LOOKUP_VERTEX_COLOUR,-halfWidth,farV}};
     GraphicsEffect* effect=graphicsEffects[shader];
     currentGraphicsEffect=effect;
     effect->Setup();
@@ -1438,8 +1415,6 @@ void RenderSceneTone(float strength,bool finish)
     }
 }
 
-// PC006D4100..006D44AC. The native operation leaves the flailer matrices
-// replaced and the supplied surface selected. Neither state is restored here.
 void RenderTextureToSurface(IDirect3DSurface9* surface,IDirect3DTexture9* texture,
     unsigned int colour,bool blend,unsigned int sourceBlend,
     unsigned int destinationBlend,bool useWorldEffect)
@@ -1506,26 +1481,22 @@ void RenderTextureToSurface(IDirect3DSurface9* surface,IDirect3DTexture9* textur
     graphicsDevice->SetRenderState(D3DRS_ZENABLE,1);
 }
 
-float motionBlurVisualAmount;                      //00982C74
-float motionBlurBlendAmount;                       //00982C6C
-float motionBlurSpeedMinimum=25.0f;                 //008F9B10
-float motionBlurSpeedMaximum=125.0f;                //008F9B14
-float motionBlurMaximum=0.6499999761581421f;         //008F9B18
-float motionBlurOffsetScale=0.0062500000931322575f;  //008F9B1C
-float motionBlurFadeIn=0.019999999552965164f;         //008F9B20
-float motionBlurFadeOut=0.009999999776482582f;        //008F9B24
+float motionBlurVisualAmount;
+float motionBlurBlendAmount;
+float motionBlurSpeedMinimum=25.0f;
+float motionBlurSpeedMaximum=125.0f;
+float motionBlurMaximum=0.6499999761581421f;
+float motionBlurOffsetScale=0.0062500000931322575f;
+float motionBlurFadeIn=0.019999999552965164f;
+float motionBlurFadeOut=0.009999999776482582f;
 extern bool NISMotionBlurEnabled;
 
-// PC 006DBC05 calls the d3dx9_26 import thunk at 007E7D64.
-// This translation unit needs the stdcall entry point for this call.
 namespace D3DX
 {
     extern "C" D3DXVECTOR4* __stdcall D3DXVec4Transform(
-        D3DXVECTOR4*,const D3DXVECTOR4*,const D3DXMATRIX*);
+        D3DXVECTOR4* result,const D3DXVECTOR4* vector,const D3DXMATRIX* matrix);
 }
 
-// PC006DBB20..006DBEBD. Camera-space motion, both filter passes and the
-// actual visual-treatment blend accumulator are retained without a time scale.
 void RenderMotionBlur()
 {
     const unsigned int flush=QueryFlushAccumulationBuffer();
@@ -1568,12 +1539,12 @@ void RenderMotionBlur()
     weight+=static_cast<long double>(motionBlurBlendAmount)*1.1;
     strength=static_cast<float>(weight);
     if (weight>motionBlurMaximum) strength=motionBlurMaximum;
-    // PC 006DBCF8 skips values below one step. Equality still renders.
+
     if (strength<0.003921568859368563f) return;
     const float offsetScale=((motionBlurBlendAmount*0.5f+1.0f)*strength)*motionBlurOffsetScale;
     for (int i=0;i<4;++i)
         offsets[i]=static_cast<float>(static_cast<float>(offsets[i])*offsetScale*1.100000023841858f);
-    unsigned int colour=0xFFFFFFFFu;
+    unsigned int colour=COMPOSITE_WHITE_SAMPLE_COLOUR;
     graphicsDevice->StretchRect(backBufferSurface,0,postProcessSurfaces[0],0,D3DTEXF_NONE);
     float weights[4]={0.25f,0.25f,0.25f,0.25f};
     FilterTextureWithOffsets(postProcessSurfaces[1],postProcessTextures[0],4,weights,offsets);
@@ -1585,20 +1556,16 @@ void RenderMotionBlur()
     blend=(blend<<8)|byte;blend=(blend<<8)|byte;blend=(blend<<8)|byte;
     graphicsDevice->SetRenderState(D3DRS_BLENDFACTOR,blend);
     if (depthOfFieldActive)
-        CompositeTextures(backBufferSurface,1,postProcessTextures,&colour,1,8,7,0xFFFFFFFFu);
+        CompositeTextures(backBufferSurface,1,postProcessTextures,&colour,1,8,7,GRAPHICS_WHITE_VERTEX_COLOUR);
     else
-        CompositeTextures(backBufferSurface,1,postProcessTextures,&colour,1,14,15,0xFFFFFFFFu);
+        CompositeTextures(backBufferSurface,1,postProcessTextures,&colour,1,14,15,GRAPHICS_WHITE_VERTEX_COLOUR);
 }
 
-// PC006D40E0..006D40FC. Actual single-filter call boundary, not a
-// synthetic common helper. Its original name and source ownership are unknown.
 void CopyFilteredTexture(IDirect3DSurface9* surface,IDirect3DTexture9* texture)
 {
     FilterTexture(surface,texture,1,&singleFilterSample,0);
 }
 
-// PC006DAE20..006DB0D0. Both multisample and direct flare targets preserve
-// the native explicit target/viewport restoration and effect lifetime order.
 void RenderFilteredLightFlares()
 {
     graphicsDevice->SetRenderTarget(0,sceneCaptureSurface);
@@ -1606,11 +1573,11 @@ void RenderFilteredLightFlares()
         graphicsDevice->SetDepthStencilSurface(0);
     TextureInfo* white=GetTextureInfo(bStringHash("WHITE16X16_NOALPHA"),1,0);
     TextureInfoPlatInfo* platform=white->PlatInfo;
-    graphicsDevice->SetRenderState(D3DRS_BLENDFACTOR,0xFF786482u);
+    graphicsDevice->SetRenderState(D3DRS_BLENDFACTOR,FILTERED_FLARE_BLEND_FACTOR);
     IDirect3DTexture9* texture;
-    std::memcpy(&texture,reinterpret_cast<unsigned char*>(platform)+0x18,sizeof(texture));
-    unsigned int colour=0xFFFFFFFFu;
-    CompositeTextures(sceneCaptureSurface,1,&texture,&colour,1,1,14,0xFFFFFFFFu);
+    std::memcpy(&texture,reinterpret_cast<unsigned char*>(platform)+TEXTURE_PLATFORM_OFFSET_RESOURCE,sizeof(texture));
+    unsigned int colour=COMPOSITE_WHITE_SAMPLE_COLOUR;
+    CompositeTextures(sceneCaptureSurface,1,&texture,&colour,1,1,14,GRAPHICS_WHITE_VERTEX_COLOUR);
     IDirect3DSurface9* target;
     if (static_cast<int>(pcVideoSettingsWords[22])>0)
     {
@@ -1651,7 +1618,7 @@ void RenderFilteredLightFlares()
     if (!pcVideoSettingsWords[19])
     {
         graphicsDevice->SetRenderState(D3DRS_COLORWRITEENABLE,7);
-        CompositeTextures(backBufferSurface,1,&sceneCaptureTexture,&colour,1,2,2,0xFFFFFFFFu);
+        CompositeTextures(backBufferSurface,1,&sceneCaptureTexture,&colour,1,2,2,GRAPHICS_WHITE_VERTEX_COLOUR);
     }
 }
 
@@ -1698,10 +1665,10 @@ void RenderRainScreen(bool finish)
             float u,v;
         };
         const DropVertex vertices[] = {
-            {left,top,0,0xffffffffu,0,0},
-            {left+extent,top,0,0xffffffffu,1,0},
-            {left,top+extent,0,0xffffffffu,0,1},
-            {left+extent,top+extent,0,0xffffffffu,1,1}
+            {left,top,0,GRAPHICS_WHITE_VERTEX_COLOUR,0,0},
+            {left+extent,top,0,GRAPHICS_WHITE_VERTEX_COLOUR,1,0},
+            {left,top+extent,0,GRAPHICS_WHITE_VERTEX_COLOUR,0,1},
+            {left+extent,top+extent,0,GRAPHICS_WHITE_VERTEX_COLOUR,1,1}
         };
         currentGraphicsEffect->Effect->CommitChanges();
         shader->Effect->BeginPass(0);

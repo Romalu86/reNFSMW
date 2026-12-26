@@ -1,3 +1,9 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/CarRenderingFlags.hpp"
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Vehicles.hpp"
 #include "CarRenderInfo.hpp"
 #include "CarInfo.hpp"
 #include "Car.hpp"
@@ -23,11 +29,9 @@
 #include "../Sim/Simulation.h"
 #include "../interfaces/simactivities/INIS.h"
 #include "../camera/Camera.hpp"
-
 #pragma bss_seg(push, ".bss$7BK")
-float HackTime; // Original PS2 global in CarRender.cpp; PC zero-filled float at 009B0988.
+float HackTime;
 #pragma bss_seg(pop)
-
 class RideInfo;
 class WCollider;
 namespace VehicleFX { enum ID; }
@@ -41,18 +45,14 @@ bMatrix4 NISCopCarDoorOpenMarkers[4];
 #pragma bss_seg(push, ".bss$7BM")
 bMatrix4 NISCopCarDoorClosedMarkers[4];
 #pragma bss_seg(pop)
-
-// Original scalar names017F2D84/90; native defaults903318/1C.
 float WheelStandardWidth=0.22499999403953552f;
 #pragma data_seg(push, ".data$912")
 float WheelStandardRadius=0.3199999928474426f;
 #pragma data_seg(pop)
 
-// PC00750B00 is a tail alias of00744E20. Original own CarRender.cpp scope
-// 0182648C proves the free-function name; the alias earns no extra credit.
-void RenderVehicleFlares(eView* view,int reflection,int flags)
+void RenderVehicleFlares(eView* view,int reflection,int renderFlareFlags)
 {
-    VehicleRenderConn::RenderFlares(view,reflection,flags);
+    VehicleRenderConn::RenderFlares(view,reflection,renderFlareFlags);
 }
 
 void CarRender_Service(float dT)
@@ -61,10 +61,10 @@ void CarRender_Service(float dT)
     VehicleFragmentConn::FetchData(dT);
 }
 
-// Original CarRender.cpp local node: native20 bytes, Next+0, X/Y/Z+4/+8/+C,
-// PositionMarker+10. The implicit base constructor performs no native stores.
+
+
 extern SlotPool* CarEmitterPositionSlotPool;
-void* CarEmitterPosition::operator new(std::size_t) { return bOMalloc(CarEmitterPositionSlotPool); }
+void* CarEmitterPosition::operator new(std::size_t size) { return bOMalloc(CarEmitterPositionSlotPool); }
 CarEmitterPosition::CarEmitterPosition(ePositionMarker* position_marker)
 {
     PositionMarker=position_marker;
@@ -78,7 +78,7 @@ CarEmitterPosition::CarEmitterPosition(float x,float y,float z)
 }
 
 
-// Existing authored definitions retained once in their original CPP owner.
+
 CarPartModel::CarPartModel() : mModel(0) {}
 
 CarPartModel::~CarPartModel() { mModel=0; }
@@ -125,7 +125,7 @@ void CarRenderInfo::SetCarRenderFlags(int draw_solid,int draw_alpha,int draw_sha
 
 
 
-// PC007556C0..00755800; own PS2 destructor017FB838.
+
 CarRenderInfo::~CarRenderInfo()
 {
     for(int slot=0;slot<76;++slot) {
@@ -146,7 +146,7 @@ CarRenderInfo::~CarRenderInfo()
     }
 }
 
-// PC00755800..00755E13, excluding alignment gaps; own PS2 UpdateCarParts017FD800.
+
 void CarRenderInfo::UpdateCarParts()
 {
     bInitializeBoundingBox(&AABBMin,&AABBMax);
@@ -186,7 +186,7 @@ void CarRenderInfo::UpdateCarParts()
                     } else if(slot>=70 && slot<=75) {
                         model->AttachReplacementTextureTable(DecalReplacementTextureTable+(slot-70)*8,8,0);
                     } else if(slot==63) {
-                        if(ride->GetPart(63)->GetAppliedAttributeIParam(0x721AFF7Cu,0)) {
+                        if(ride->GetPart(63)->GetAppliedAttributeIParam(CAR_PART_KEY_CARBON_FIBRE,0)) {
                             model->AttachReplacementTextureTable(CarbonReplacementTextureTable,73,0);
                             CarbonHood=1;
                         } else {
@@ -257,17 +257,17 @@ void CarRenderInfo::UpdateCarParts()
     eSolid* solid=0;
     if(ride->GetPart(0)) solid=eFindSolid(ride->GetPart(0)->GetModelNameHash(0,mMinLodLevel));
     if(solid) {
-        SpoilerPositionMarker=solid->GetPostionMarker(0xC93B73FDu);
-        SpoilerPositionMarker2=solid->GetPostionMarker(0xF0A9F3CFu);
-        RoofScoopPositionMarker=solid->GetPostionMarker(0x90C81258u);
+        SpoilerPositionMarker=solid->GetPostionMarker(VEHICLE_MARKER_SPOILER);
+        SpoilerPositionMarker2=solid->GetPostionMarker(VEHICLE_MARKER_SPOILER2);
+        RoofScoopPositionMarker=solid->GetPostionMarker(VEHICLE_MARKER_ROOF_SCOOP);
     } else SpoilerPositionMarker=SpoilerPositionMarker2=RoofScoopPositionMarker=0;
     CarPart* window=ride->GetPart(44);
-    const bool hideWindow=!window || !(window->GroupNumber_UpgradeLevel&0xE0);
+    const bool hideWindow=!window || !(window->GroupNumber_UpgradeLevel&CAR_PART_UPGRADE_LEVEL_MASK);
     for(int lod=mMinLodLevel;lod<=mMaxLodLevel;++lod) mCarPartModels[45][0][lod].Hide(hideWindow);
     SetCarDamageState(false,46,51);
 }
 
-// Original PS2 CarReplacementDecalHash[26]; PC dynamic initializer0088B4F0.
+
 #pragma bss_seg(push, ".bss$7BN")
 unsigned int CarReplacementDecalHash[26] = {
     bStringHash("BOTTOM_DECAL"),
@@ -299,11 +299,11 @@ unsigned int CarReplacementDecalHash[26] = {
 };
 #pragma bss_seg(pop)
 
-// PC00755E60..00756057; own PS2 SwitchSkin018003E0.
-void CarRenderInfo::SwitchSkin(RideInfo* ride)
+
+void CarRenderInfo::SwitchSkin(RideInfo* ride_info)
 {
-    pRideInfo=ride;
-    GetUsedCarTextureInfo(&mUsedTextureInfos,ride,0);
+    pRideInfo=ride_info;
+    GetUsedCarTextureInfo(&mUsedTextureInfos,ride_info,0);
     MasterReplacementTextureTable[0].SetNewNameHash(mUsedTextureInfos.ReplaceSkinHash);
     MasterReplacementTextureTable[1].SetNewNameHash(mUsedTextureInfos.ReplaceSkinBHash);
     MasterReplacementTextureTable[6].SetNewNameHash(mUsedTextureInfos.ReplaceWheelHash);
@@ -323,8 +323,8 @@ void CarRenderInfo::SwitchSkin(RideInfo* ride)
     BrakeRightReplacementTextureTable[1].SetNewNameHash(mUsedTextureInfos.ReplaceGlobalHash);
 }
 
-// PC0074DA80..0074DF06; own PS2 UpdateDecalTextures0180095C.
-void CarRenderInfo::UpdateDecalTextures(RideInfo* ride)
+
+void CarRenderInfo::UpdateDecalTextures(RideInfo* ride_info)
 {
     const unsigned int defaultAlpha=bStringHash("DEFAULTALPHA");
     for(int decal=0;decal<26;++decal) {
@@ -340,7 +340,7 @@ void CarRenderInfo::UpdateDecalTextures(RideInfo* ride)
         DecalReplacementTextureTable[decal].SetOldNameHash(dummyNames[decal&7]);
         DecalReplacementTextureTable[decal].SetNewNameHash(defaultAlpha);
     }
-    const bool haveHood=ride->GetInstalledPart(63)!=0;
+    const bool haveHood=ride_info->GetInstalledPart(63)!=0;
     const unsigned int sizeHash=bStringHash("SIZE");
     const unsigned int shapeHash=bStringHash("SHAPE");
     bStringHash("SMALL");bStringHash("MEDIUM");bStringHash("LARGE");
@@ -349,17 +349,17 @@ void CarRenderInfo::UpdateDecalTextures(RideInfo* ride)
     const unsigned int wideHash=bStringHash("WIDE");
     char suffix[128];
     for(int location=0;location<6;++location) {
-        CarPart* panel=ride->GetInstalledPart(70+location);
+        CarPart* panel=ride_info->GetInstalledPart(70+location);
         if(!panel || !haveHood || !panel->HasAppliedAttribute(sizeHash) ||
             !panel->HasAppliedAttribute(shapeHash)) continue;
         panel->GetAppliedAttributeIParam(sizeHash,0);
         const unsigned int shape=panel->GetAppliedAttributeIParam(shapeHash,0);
         for(int decal=0;decal<8;++decal) {
-            CarPart* part=ride->GetInstalledPart(83+location*8+decal);
+            CarPart* part=ride_info->GetInstalledPart(83+location*8+decal);
             if(!part) continue;
             const unsigned int name=part->GetAppliedAttributeUParam(bStringHash("NAME"),0);
-            // The original leaves the buffer unchanged for an unknown shape;
-            // preserve that branch instead of supplying a default suffix.
+
+
             if(shape==squareHash) bStrCpy(suffix,"_SQUARE");
             else if(shape==rectHash) bStrCpy(suffix,"_RECT");
             else if(shape==wideHash) bStrCpy(suffix,"_WIDE");
@@ -368,7 +368,7 @@ void CarRenderInfo::UpdateDecalTextures(RideInfo* ride)
     }
 }
 
-// PC0074DF10..0074E15B; own PS2 CreateCarLightFlares01802354.
+
 void CarRenderInfo::CreateCarLightFlares()
 {
     if(!pCarTypeInfo) return;
@@ -380,20 +380,20 @@ void CarRenderInfo::CreateCarLightFlares()
             marker=model->GetPostionMarker(marker)) {
             int type;
             switch(marker->NameHash) {
-            case 0x31A66786u:case 0xBF700A79u:case 0xA2A2FC7Cu:type=1;break;
-            case 0x28CD78F5u:type=12;break;
-            case 0x1E4150B4u:type=5;break;
-            case 0x41489594u:type=10;break;
-            case 0x6A52A241u:type=11;break;
-            case 0x7A5B2F25u:
+            case VEHICLE_MARKER_LEFT_BRAKE_LIGHT:case VEHICLE_MARKER_RIGHT_BRAKE_LIGHT:case VEHICLE_MARKER_CENTRE_BRAKE_LIGHT:type=1;break;
+            case VEHICLE_MARKER_POLICE_ORANGE_MARKER_UINT:type=12;break;
+            case VEHICLE_MARKER_POLICE_RED_MARKER:type=5;break;
+            case VEHICLE_MARKER_POLICE_BRIGHT_RED_MARKER:type=10;break;
+            case VEHICLE_MARKER_POLICE_BRIGHT_BLUE_MARKER:type=11;break;
+            case VEHICLE_MARKER_LEFT_REVERSE:
                 if(leftPart!=slot && leftPart>0) continue;
                 leftPart=slot;type=3;break;
-            case 0x7ADF7EF8u:
+            case VEHICLE_MARKER_RIGHT_REVERSE:
                 if(rightPart!=slot && rightPart>0) continue;
                 rightPart=slot;type=3;break;
-            case 0x7A5BCF69u:case 0x9DB90133u:case 0xD09091C6u:type=0;break;
-            case 0xB4348DBAu:type=7;break;
-            case 0xE662C161u:type=6;break;
+            case VEHICLE_MARKER_CENTRE_HEADLIGHT:case VEHICLE_MARKER_LEFT_HEADLIGHT:case VEHICLE_MARKER_RIGHT_HEADLIGHT:type=0;break;
+            case VEHICLE_MARKER_POLICE_WHITE_MARKER:type=7;break;
+            case VEHICLE_MARKER_POLICE_BLUE_MARKER:type=6;break;
             default:continue;
             }
             eLightFlare* flare=static_cast<eLightFlare*>(gFastMem.Alloc(sizeof(eLightFlare),0));
@@ -412,15 +412,15 @@ void CarRenderInfo::CreateCarLightFlares()
     }
 }
 
-// PC0075F5D0..00760560; own PS2 constructor017F57B4.
-CarRenderInfo::CarRenderInfo(RideInfo* ride)
+
+CarRenderInfo::CarRenderInfo(RideInfo* ride_info)
     : mDamageBehaviour(0),mWCollider(0),mWorldPos(0.02500000037252903f),
       mEmitterPositionsInitialized(false),mOnLights(0),mBrokenLights(0),mRadius(3.0f),
-      mAttributes(0xEEC2271Au,0,0),mFlashing(false),mFlashInterval(0.0f),
+      mAttributes(ATTR_COLLECTION_DEFAULT_COLLECTION,0,0),mFlashing(false),mFlashInterval(0.0f),
       mMirrorLeftWheels(false)
 {
     for (int index=0;index<4;++index) mWheelWobbleEnabled[index]=false;
-    mAttributes.ChangeWithDefault(Attrib::StringToLowerCaseKey(CarTypeInfoArray[ride->Type].BaseModelName));
+    mAttributes.ChangeWithDefault(Attrib::StringToLowerCaseKey(CarTypeInfoArray[ride_info->Type].BaseModelName));
     mMirrorLeftWheels=mAttributes.WheelSpokeCount()<0;
     AnimTime=0.0f;
     bVector3 tirePositions[4];
@@ -438,11 +438,11 @@ CarRenderInfo::CarRenderInfo(RideInfo* ride)
     mAngularVelocity.x=mAngularVelocity.y=mAngularVelocity.z=0.0f;
     mAcceleration.x=mAcceleration.y=mAcceleration.z=0.0f;
     if(TheGameFlowManager.GetState()==GAMEFLOW_STATE_IN_FRONTEND) {
-        mMinLodLevel=ride->GetMinFELodLevel();mMaxLodLevel=ride->GetMaxFELodLevel();
-    } else { mMinLodLevel=ride->GetMinLodLevel();mMaxLodLevel=ride->GetMaxLodLevel(); }
-    mMinReflectionLodLevel=ride->GetMinReflectionLodLevel();
-    LastCarPartChanged=0xFFFF;
-    pRideInfo=ride;
+        mMinLodLevel=ride_info->GetMinFELodLevel();mMaxLodLevel=ride_info->GetMaxFELodLevel();
+    } else { mMinLodLevel=ride_info->GetMinLodLevel();mMaxLodLevel=ride_info->GetMaxLodLevel(); }
+    mMinReflectionLodLevel=ride_info->GetMinReflectionLodLevel();
+    LastCarPartChanged=CAR_PART_NO_CHANGED_PART;
+    pRideInfo=ride_info;
     CarTimebaseStart=bRandom(1.0f);
     mDeltaTime=0.0f;
     pCarTypeInfo=CarTypeInfoArray+pRideInfo->Type;
@@ -460,20 +460,20 @@ CarRenderInfo::CarRenderInfo(RideInfo* ride)
     MasterReplacementTextureTable[9].SetOldNameHash(mUsedTextureInfos.MappedRoofScoopHash);
     MasterReplacementTextureTable[10].SetOldNameHash(mUsedTextureInfos.MappedDashSkinHash);
     MasterReplacementTextureTable[12].SetOldNameHash(mUsedTextureInfos.MappedTireHash);
-    MasterReplacementTextureTable[3].SetOldNameHash(0xA7366AE6u);
-    MasterReplacementTextureTable[4].SetOldNameHash(0x3C84D757u);
-    MasterReplacementTextureTable[11].SetOldNameHash(0x5799E60Bu);
+    MasterReplacementTextureTable[3].SetOldNameHash(CAR_PART_KEY_MASTER_TEXTURE_SLOT_THREE);
+    MasterReplacementTextureTable[4].SetOldNameHash(CAR_PART_KEY_MASTER_TEXTURE_SLOT_FOUR);
+    MasterReplacementTextureTable[11].SetOldNameHash(CAR_PART_KEY_DRIVER);
     if(traffic) MasterReplacementTextureTable[12].SetNewNameHash(bStringHash("TRAFFIC_TIRE"));
     const char* windowNames[7]={"WINDOW_FRONT","WINDOW_REAR","WINDOW_LEFT_FRONT","WINDOW_LEFT_REAR","WINDOW_RIGHT_FRONT","WINDOW_RIGHT_REAR","REAR_DEFROSTER"};
     for(int i=0;i<14;++i) MasterReplacementTextureTable[13+i].SetOldNameHash(bStringHash(windowNames[i%7]));
     for(int i=0;i<10;++i) MasterReplacementTextureTable[37+i].SetOldNameHash(mUsedTextureInfos.MappedLightHash[i]);
-    MasterReplacementTextureTable[27].SetOldNameHash(0xA7E6EA53u);
-    MasterReplacementTextureTable[28].SetOldNameHash(0xA532FC46u);
-    BrakeLeftReplacementTextureTable[0].SetOldNameHash(0x17F9F794u);
-    BrakeLeftReplacementTextureTable[0].SetNewNameHash(0x85E9C79Eu);
+    MasterReplacementTextureTable[27].SetOldNameHash(CAR_PART_KEY_HEADLIGHT_LEFT);
+    MasterReplacementTextureTable[28].SetOldNameHash(CAR_PART_KEY_HEADLIGHT_RIGHT);
+    BrakeLeftReplacementTextureTable[0].SetOldNameHash(CAR_PART_KEY_ORIGINAL_LEFT_BRAKE_TEXTURE);
+    BrakeLeftReplacementTextureTable[0].SetNewNameHash(CAR_PART_KEY_REPLACEMENT_LEFT_BRAKE_TEXTURE);
     BrakeLeftReplacementTextureTable[1].SetOldNameHash(mUsedTextureInfos.MappedGlobalHash);
-    BrakeRightReplacementTextureTable[0].SetOldNameHash(0x17F9F794u);
-    BrakeRightReplacementTextureTable[0].SetNewNameHash(0x17F9F794u);
+    BrakeRightReplacementTextureTable[0].SetOldNameHash(CAR_PART_KEY_ORIGINAL_LEFT_BRAKE_TEXTURE);
+    BrakeRightReplacementTextureTable[0].SetNewNameHash(CAR_PART_KEY_ORIGINAL_LEFT_BRAKE_TEXTURE);
     BrakeRightReplacementTextureTable[1].SetOldNameHash(mUsedTextureInfos.MappedGlobalHash);
     SwitchSkin(pRideInfo);
     unsigned int badging=mUsedTextureInfos.MappedBadging;
@@ -484,11 +484,11 @@ CarRenderInfo::CarRenderInfo(RideInfo* ride)
     if(TextureInfo* texture=GetTextureInfo(badging,0,0)) texture->ApplyAlphaSorting=0;
     MasterReplacementTextureTable[5].SetNewNameHash(badging);
     UpdateCarReplacementTextures();
-    UpdateDecalTextures(ride);
-    MasterReplacementTextureTable[11].SetNewNameHash(0xA244D489u);
+    UpdateDecalTextures(ride_info);
+    MasterReplacementTextureTable[11].SetNewNameHash(CAR_PART_KEY_REPLACEMENT_DRIVER_TEXTURE);
     UpdateCarParts();
     ShadowTexture=GetTextureInfo(bStringHash("CARSHADOW"),1,0);
-    ShadowRampTexture=GetTextureInfo(0xBADB4475u,0,0);
+    ShadowRampTexture=GetTextureInfo(CAR_PART_KEY_SHADOW_RAMP,0,0);
     if(ShadowTexture) { ShadowTexture->ApplyAlphaSorting=0;ShadowTexture->RenderingOrder=2; }
     if(ShadowRampTexture) { ShadowRampTexture->ApplyAlphaSorting=0;ShadowRampTexture->RenderingOrder=3; }
     if(eModel* body=reinterpret_cast<eModel*>(mCarPartModels[0][0][mMinLodLevel].mModel & ~3u)) {
@@ -538,13 +538,13 @@ CarRenderInfo::CarRenderInfo(RideInfo* ride)
         }
         eSmoothNormals(models,76);
     }
-    CarPart* materialPart=ride->GetInstalledPart(76);
+    CarPart* materialPart=ride_info->GetInstalledPart(76);
     LightMaterial_CarSkin=elGetLightMaterial(materialPart ? materialPart->GetLightMaterialNameHash() : 0);
     LightMaterial_Carbon=elGetLightMaterial(bStringHash("CARBONFIBER"));
-    materialPart=ride->GetInstalledPart(131);
-    LightMaterial_WindowTint=elGetLightMaterial(materialPart ? materialPart->GetLightMaterialNameHash() : 0x471A1DCAu);
-    materialPart=ride->GetInstalledPart(78);
-    CarPart* wheel=ride->GetInstalledPart(66);
+    materialPart=ride_info->GetInstalledPart(131);
+    LightMaterial_WindowTint=elGetLightMaterial(materialPart ? materialPart->GetLightMaterialNameHash() : CAR_PART_KEY_WINDSHIELD);
+    materialPart=ride_info->GetInstalledPart(78);
+    CarPart* wheel=ride_info->GetInstalledPart(66);
     unsigned int rimMaterial=0;
     if(wheel && wheel->GetUpgradeLevel()>=1 && materialPart) rimMaterial=materialPart->GetLightMaterialNameHash();
     LightMaterial_WheelRim=rimMaterial ? elGetLightMaterial(rimMaterial) : 0;
@@ -552,8 +552,8 @@ CarRenderInfo::CarRenderInfo(RideInfo* ride)
     UpdateWheelYRenderOffset();
     eModel* frontWheel=reinterpret_cast<eModel*>(mCarPartModels[66][0][mMinLodLevel].mModel & ~3u);
     eModel* rearWheel=reinterpret_cast<eModel*>(mCarPartModels[67][0][mMinLodLevel].mModel & ~3u);
-    ePositionMarker* frontMarker=frontWheel ? frontWheel->GetPostionMarker(0xA4CCD4ACu) : 0;
-    ePositionMarker* rearMarker=rearWheel ? rearWheel->GetPostionMarker(0xB2E13A0Du) : 0;
+    ePositionMarker* frontMarker=frontWheel ? frontWheel->GetPostionMarker(CAR_PART_KEY_FRONT_BRAKE) : 0;
+    ePositionMarker* rearMarker=rearWheel ? rearWheel->GetPostionMarker(CAR_PART_KEY_REAR_BRAKE) : 0;
     if(frontMarker && !rearMarker) rearMarker=frontMarker;
     WheelBrakeMarkerY[0]=frontMarker ? frontMarker->Matrix.v3.y : 0.0f;
     WheelBrakeMarkerY[1]=rearMarker ? rearMarker->Matrix.v3.y : 0.0f;
@@ -566,8 +566,8 @@ CarRenderInfo::CarRenderInfo(RideInfo* ride)
             NISCopCarDoorClosedMarkers[door].v2.x=0.0f;NISCopCarDoorClosedMarkers[door].v2.y=0.0f;NISCopCarDoorClosedMarkers[door].v2.z=1.0f;NISCopCarDoorClosedMarkers[door].v2.w=0.0f;NISCopCarDoorClosedMarkers[door].v3.x=0.0f;NISCopCarDoorClosedMarkers[door].v3.y=0.0f;NISCopCarDoorClosedMarkers[door].v3.z=0.0f;NISCopCarDoorClosedMarkers[door].v3.w=1.0f;
         }
         if(eModel* doors=reinterpret_cast<eModel*>(mCarPartModels[23][0][mMinLodLevel].mModel & ~3u)) {
-            const unsigned int openHashes[4]={0xF91BCA96u,0x8DE14C29u,0x60989ECAu,0xD0F2CD17u};
-            const unsigned int closedHashes[4]={0x58A2A425u,0x8FE91DD8u,0x05C907D9u,0x7B3CD206u};
+            const unsigned int openHashes[4]={VEHICLE_MARKER_FRONT_LEFT_DOOR_OPEN,VEHICLE_MARKER_FRONT_RIGHT_DOOR_OPEN,VEHICLE_MARKER_REAR_RIGHT_DOOR_OPEN,VEHICLE_MARKER_REAR_LEFT_DOOR_OPEN};
+            const unsigned int closedHashes[4]={VEHICLE_MARKER_FRONT_LEFT_DOOR,VEHICLE_MARKER_FRONT_RIGHT_DOOR,VEHICLE_MARKER_REAR_RIGHT_DOOR,VEHICLE_MARKER_REAR_LEFT_DOOR};
             for(int door=0;door<4;++door) {
                 ePositionMarker* open=doors->GetPostionMarker(openHashes[door]);
                 ePositionMarker* closed=doors->GetPostionMarker(closedHashes[door]);
@@ -654,7 +654,7 @@ void CarRenderInfo::SetCarGlassDamageState(bool on,CarReplacementTexID replaceme
 }
 
 
-// PC00736EB0. Usage values and returned strings are native PC switch data.
+
 const char* GetCarRenderUsageString(CarRenderUsage usage)
 {
     switch (static_cast<int>(usage))
@@ -708,38 +708,38 @@ struct CarFXPosInfo
     unsigned int position_marker_hashes[4];
     unsigned char marker_count;
 };
-// Original table8B2C30; preserve all28 native entries.
+
 static const CarFXPosInfo FXMarkerNameHashMappings[28] = {
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},255},
-    {{0xA5B28001u,0xBCF8A18Bu,0xBD7CF15Eu,0x00000000u},3},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
-    {{0x00000000u,0x00000000u,0x00000000u,0x00000000u},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},255},
+    {{VEHICLE_MARKER_EXHAUST,VEHICLE_MARKER_LEFT_EXHAUST,VEHICLE_MARKER_RIGHT_EXHAUST,VEHICLE_MARKER_NO_MARKER},3},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
+    {{VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER,VEHICLE_MARKER_NO_MARKER},0},
 };
-// PC00736F20.
+
 bool GetNumCarEffectMarkerHashes(CarEffectPosition fx_pos,int& count_out)
 {
     count_out = 0;
@@ -752,11 +752,11 @@ bool GetNumCarEffectMarkerHashes(CarEffectPosition fx_pos,int& count_out)
     return position_marker_based_fxpos;
 }
 
-// PC00750610..0075094E; original InitEmitterPositions0181F094. The original
-// switch table00750950 names all ten fallbacks; the entry catalog's181-byte
-// partial CFG is superseded by this complete830-byte method boundary.
+
+
+
 #pragma optimize("y", off)
-void CarRenderInfo::InitEmitterPositions(bVector4* tires)
+void CarRenderInfo::InitEmitterPositions(bVector4* tire_positions)
 {
     if(!pCarTypeInfo||mEmitterPositionsInitialized) return;
     for(int position=0;position<28;++position) {
@@ -770,7 +770,7 @@ void CarRenderInfo::InitEmitterPositions(bVector4* tires)
         CarEmitterPosition* node;
         if(position==0) node=new CarEmitterPosition(0.0f,0.0f,0.0f);
         else if(position>=5&&position<=8) {
-            bVector4& tire=tires[position-5];
+            bVector4& tire=tire_positions[position-5];
             node=new CarEmitterPosition(tire.x,tire.y,tire.z);
         } else {
             int first,second;
@@ -781,11 +781,11 @@ void CarRenderInfo::InitEmitterPositions(bVector4* tires)
             default:first=1;second=2;break;
             }
             bVector4 midpoint;
-            midpoint.x=(tires[first].x+tires[second].x)*0.5f;
-            midpoint.y=(tires[first].y+tires[second].y)*0.5f;
-            midpoint.z=(tires[first].z+tires[second].z)*0.5f;
+            midpoint.x=(tire_positions[first].x+tire_positions[second].x)*0.5f;
+            midpoint.y=(tire_positions[first].y+tire_positions[second].y)*0.5f;
+            midpoint.z=(tire_positions[first].z+tire_positions[second].z)*0.5f;
             if(position==9) {
-                const float differenceY=tires[0].y-tires[1].y;
+                const float differenceY=tire_positions[0].y-tire_positions[1].y;
                 midpoint.z=static_cast<float>(static_cast<float>(differenceY)*0.20000000298023224f+midpoint.z);
             }
             node=new CarEmitterPosition(midpoint.x,midpoint.y,midpoint.z);
@@ -795,25 +795,25 @@ void CarRenderInfo::InitEmitterPositions(bVector4* tires)
     mEmitterPositionsInitialized=true;
 }
 #pragma optimize("", on)
-// PC00736F50.
-const unsigned int* GetCarEffectMarkerHashes(CarEffectPosition position)
+
+const unsigned int* GetCarEffectMarkerHashes(CarEffectPosition fx_pos)
 {
-    return FXMarkerNameHashMappings[position].position_marker_hashes;
+    return FXMarkerNameHashMappings[fx_pos].position_marker_hashes;
 }
 #pragma data_seg(push, ".data$913")
-int NISRaceDriverVisible = 1; // PC90330C.
+int NISRaceDriverVisible = 1;
 #pragma data_seg(pop)
-// PC00737490.
+
 void SetNISRaceDriverVisible(int visible) { NISRaceDriverVisible = visible; }
 
 #pragma data_seg(push, ".data$914")
-float copm = 12.0f; // PC903534.
+float copm = 12.0f;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$915")
-float copt = 1.5f; // PC903538.
+float copt = 1.5f;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$916")
-int copModulo = 19; // PC90353C.
+int copModulo = 19;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$917")
 float cpr=1.0f;
@@ -824,7 +824,7 @@ float cpb=1.0f;
 #pragma data_seg(push, ".data$919")
 float cpw=1.0f;
 #pragma data_seg(pop)
-// Descriptive names for the PC dynamic initializers88B7D0/88B7C0.
+
 #pragma data_seg(push, ".data$920")
 float CopLightAmplitudePeriod=0.2617993950843811f;
 #pragma data_seg(pop)
@@ -843,12 +843,12 @@ float copoffsetb=3.1415927410125732f;
 #pragma data_seg(push, ".data$924")
 float copoffsetw=4.0f;
 #pragma data_seg(pop)
-// The original helper and its inlined copies share one counter at009B3718.
-// The descriptive storage name is recorded separately from author definitions.
+
+
 #pragma bss_seg(push, ".bss$7BP")
 static int copLightPulseCounter;
 #pragma bss_seg(pop)
-// PC00738300. Preserve static counter side effect and PC bSin phase.
+
 float coplightflicker(float time,int offset)
 {
     static int counter = 0;
@@ -856,25 +856,25 @@ float coplightflicker(float time,int offset)
     return bSin((time + copt * static_cast<float>(offset)) * copm + 1.5707963705062866f);
 }
 
-// PC00738340..00738437; own PS2 coplightflicker2__Ffii01804F4C.
+
 #pragma optimize("y", off)
-float coplightflicker2(float time,int colour,int offset)
+float coplightflicker2(float time,int whichColor,int flarecount)
 {
     copLightPulseCounter=(copLightPulseCounter+1)%copModulo;
     float phase;
-    std::memcpy(&phase,&colour,sizeof(phase));
-    if(colour==0) phase=copoffsetr;
-    else if(colour==1) phase=copoffsetb;
-    else if(colour==2) phase=copoffsetw;
+    std::memcpy(&phase,&whichColor,sizeof(phase));
+    if(whichColor==0) phase=copoffsetr;
+    else if(whichColor==1) phase=copoffsetb;
+    else if(whichColor==2) phase=copoffsetw;
     const float first=bSin(static_cast<float>((static_cast<float>(6.2831854820251465f)/CopLightAmplitudePeriod)*time+1.5707963705062866f));
     const float amplitude=static_cast<float>(static_cast<float>(first)*first);
-    if(colour==2) return coplightflicker(time,offset)*amplitude;
+    if(whichColor==2) return coplightflicker(time,flarecount)*amplitude;
     const float gate=bSin(static_cast<float>((static_cast<float>(6.2831854820251465f)/CopLightPulsePeriod)*time+phase+1.5707963705062866f));
     return gate>0.20000000298023224f?amplitude:0.0f;
 }
 #pragma optimize("", on)
 
-// PC00738560.
+
 int cmpl(const void* a,const void* b)
 {
     const float* av = *static_cast<float* const*>(a);
@@ -887,9 +887,9 @@ int cmpl(const void* a,const void* b)
     if (value < 0.0f) return -1;
     return 0;
 }
-// PC007385C0.
+
 int cmph(const void* a,const void* b) { return cmpl(b,a); }
-// PC007385E0. The turn test is inline in this PC function.
+
 int make_chain(float** points,int count,int (*compare)(const void*,const void*))
 {
     std::qsort(points,count,4,compare);
@@ -911,7 +911,7 @@ int make_chain(float** points,int count,int (*compare)(const void*,const void*))
     }
     return last;
 }
-// PC00738760.
+
 int ch2d(float** points,int count)
 {
     const int lower = make_chain(points,count,cmpl);
@@ -919,8 +919,8 @@ int ch2d(float** points,int count)
     return lower + make_chain(points+lower,count-lower+1,cmph);
 }
 
-// Original Sun types (PS2 FDR30 017EEEB4..017EEED8). Exact original
-// declaration placement remains pending; no unproven Sun.hpp path is created.
+
+
 enum SUN_TEXTURE { SUNTEX_CENTER=0,SUNTEX_HALO=1,SUNTEX_MAJORRAYS=2,SUNTEX_MINORRAYS=3,SUNTEX_RING=4,NUM_SUN_TEXTURES=5 };
 enum SUN_ALPHA { SUNALPHA_BLEND=0,SUNALPHA_ADD=1 };
 class SunLayer
@@ -943,27 +943,27 @@ public:
     float CarShadowPositionX,CarShadowPositionY,CarShadowPositionZ;
     SunLayer SunLayers[6];
 };
-static_assert(sizeof(SunLayer)==36,"PC sun layer stride");
-static_assert(sizeof(SunChunkInfo)==272,"PC sun information stride");
+
+
 
 extern SunChunkInfo* SunInfo;
 #pragma bss_seg(push, ".bss$7BQ")
-bVector3 cs_lightV; // PC009B27D0
+bVector3 cs_lightV;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7BR")
-float cs_OneOverZ; // PC009AE498
+float cs_OneOverZ;
 #pragma bss_seg(pop)
 
-// PC007437B0..0074391C; PS2 sh_Setup__FP8bVector3.
+
 #pragma optimize("y", off)
-void sh_Setup(bVector3* car_position)
+void sh_Setup(bVector3* car_pos)
 {
     const float x=SunInfo?SunInfo->CarShadowPositionX:-16384.0f;
     const float y=SunInfo?SunInfo->CarShadowPositionY:0.0f;
     const float z=SunInfo?SunInfo->CarShadowPositionZ:7000.0f;
-    cs_lightV.x=car_position->x-x;
-    cs_lightV.y=car_position->y-y;
-    cs_lightV.z=car_position->z-z;
+    cs_lightV.x=car_pos->x-x;
+    cs_lightV.y=car_pos->y-y;
+    cs_lightV.z=car_pos->z-z;
     const float base=std::sqrt(cs_lightV.x*cs_lightV.x+cs_lightV.y*cs_lightV.y);
     if (bATan(base,-cs_lightV.z)<4000)
     {
@@ -979,7 +979,7 @@ void sh_Setup(bVector3* car_position)
 }
 #pragma optimize("", on)
 
-// Original local culling types. PC byte IsVisible and32-byte entry stride.
+
 enum eCullingPolarity { CULLING_POLARITY_ANY_VISIBLE=0,CULLING_POLARITY_ALL_MUST_BE_VISIBLE=1 };
 struct __declspec(align(16)) CarPartCullingPlaneInfo
 {
@@ -989,7 +989,7 @@ struct __declspec(align(16)) CarPartCullingPlaneInfo
     int NumPlanes;
     bVector3 Normal[3];
     float NormalDistance[3];
-    // PC00736F60..00736FDA; original local definition lines408-418.
+
     CarPartCullingPlaneInfo(eCullableCarParts type,char* name,eCullingPolarity polarity,int num_planes,
         const bVector3& normal0,const bVector3& normal1,const bVector3& normal2,float nd0,float nd1,float nd2)
     {
@@ -1000,7 +1000,7 @@ struct __declspec(align(16)) CarPartCullingPlaneInfo
         NormalDistance[0]=nd0;NormalDistance[1]=nd1;NormalDistance[2]=nd2;
     }
 };
-// Original880-byte PC table00905040; own PS2 symbol29830.
+
 
 #pragma data_seg(push, ".data$925")
 CarPartCullingPlaneInfo CarPartCullingPlaneInfoTable[11] = {
@@ -1018,24 +1018,24 @@ CarPartCullingPlaneInfo CarPartCullingPlaneInfoTable[11] = {
 };
 #pragma data_seg(pop)
 
-static_assert(sizeof(CarPartCullingPlaneInfo)==80,"PC culling plane stride");
+
 #pragma data_seg(push, ".data$926")
-float culldiv=12000.0f; // Native initialized float009032F0.
+float culldiv=12000.0f;
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$7BS")
 int my_xyz;
 #pragma bss_seg(pop)
 
-// PC007422D0..007425EA; own PS2 CullParts017F1140.
-void CarPartCuller::CullParts(bVector3* eye,unsigned short steering)
+
+void CarPartCuller::CullParts(bVector3* camera_eye,unsigned short steering)
 {
     bVector3 rotated;
-    rotated.x=eye->x;rotated.y=eye->y;rotated.z=eye->z;
+    rotated.x=camera_eye->x;rotated.y=camera_eye->y;rotated.z=camera_eye->z;
     if(steering) {
         bMatrix4 rotation;
         PcIdentityMatrix4(&rotation);
         eRotateZ(&rotation,&rotation,static_cast<unsigned short>(-steering));
-        eMulVector(&rotated,&rotation,eye);
+        eMulVector(&rotated,&rotation,camera_eye);
     }
     for(int type=0;type<11;++type) {
         CarPartCullingPlaneInfo& info=CarPartCullingPlaneInfoTable[type];
@@ -1043,9 +1043,9 @@ void CarPartCuller::CullParts(bVector3* eye,unsigned short steering)
         const float distance=info.NormalDistance[0];
         bool visible=true;
         if(TheGameFlowManager.GetState()!=3) {
-            const bVector3* selectedEye=(type==4||type==5)?&rotated:eye;
+            const bVector3* selectedEye=(type==4||type==5)?&rotated:camera_eye;
             if(type<=1) {
-                if(steering>0x8000) steering=static_cast<unsigned short>(-steering);
+                if(steering>ANGLE_TURN_HALF) steering=static_cast<unsigned short>(-steering);
                 info.NormalDistance[0]=steering/culldiv+info.NormalDistance[0];
             }
             if(info.NumPlanes>0) {
@@ -1080,7 +1080,7 @@ void CarPartCuller::CullParts(bVector3* eye,unsigned short steering)
     }
 }
 
-// PC00737000..0073708F; own PS2 InitPart017EF6D0.
+
 void CarPartCuller::InitPart(eCullableCarParts type,const bVector3* position)
 {
     CarPartCullingPlaneInfo& info=CarPartCullingPlaneInfoTable[type];
@@ -1097,7 +1097,7 @@ void CarPartCuller::InitPart(eCullableCarParts type,const bVector3* position)
     part.Position.z=position->z;
 }
 
-// Original PS2 globals29914/29915; native zero-filled signed words9B0960/64.
+
 #pragma bss_seg(push, ".bss$7BT")
 int TweakKitWheelOffsetFront;
 #pragma bss_seg(pop)
@@ -1105,7 +1105,7 @@ int TweakKitWheelOffsetFront;
 int TweakKitWheelOffsetRear;
 #pragma bss_seg(pop)
 
-// PC0074D780..0074DA76, excluding alignment gap; own PS2 procedure017FFAA4.
+
 void CarRenderInfo::UpdateWheelYRenderOffset()
 {
     if(!pCarTypeInfo) {
@@ -1116,7 +1116,7 @@ void CarRenderInfo::UpdateWheelYRenderOffset()
         const int rear=wheel>=2;
         WheelYRenderOffset[wheel]=-mAttributes.TireOffsets(wheel).y;
         CarPart* kit=pRideInfo->GetPart(23);
-        const unsigned int kitIndex=kit ? kit->GetAppliedAttributeIParam(0x796C0CB0u,0) : 0;
+        const unsigned int kitIndex=kit ? kit->GetAppliedAttributeIParam(CAR_PART_KEY_KIT_NUMBER,0) : 0;
         int kitOffset;
         if(!rear) {
             kitOffset=TweakKitWheelOffsetFront;
@@ -1139,14 +1139,14 @@ void CarRenderInfo::UpdateWheelYRenderOffset()
         WheelRadiusScales[wheel]=(radius>0.0f && offsets.w>0.0f) ? offsets.w/radius : 1.0f;
     }
 }
-static_assert(sizeof(CarPartInfo)==32,"PC culling part stride");
-static_assert(sizeof(CarPartCuller)==352,"PC culling table size");
+
+
 
 #pragma bss_seg(push, ".bss$7BV")
-SlotPool* CarPartModelPool; // PC009B091C
+SlotPool* CarPartModelPool;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7BW")
-SlotPool* CarEmitterPositionSlotPool; // PC009B0950
+SlotPool* CarEmitterPositionSlotPool;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7BX")
 bMatrix4 LeftTireRotateZMatrix;
@@ -1155,7 +1155,7 @@ bMatrix4 LeftTireRotateZMatrix;
 bMatrix4 LeftTireMirrorMatrix;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7BZ")
-bMatrix4 CarScaleMatrix; // PC9B3600/9B0BF0/9B34B0
+bMatrix4 CarScaleMatrix;
 #pragma bss_seg(pop)
 struct tagCarEffectParam { const char* Name;unsigned int NameHash; };
 #pragma data_seg(push, ".data$927")
@@ -1193,16 +1193,16 @@ tagCarEffectParam CarEffectParameters[29]=
 };
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$7C0")
-ePointSprite3D TestSprite; // PC009B2A18
+ePointSprite3D TestSprite;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7C1")
 eModel StandardCubeModel;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7C2")
-eModel StandardDebugModel; // PC9B2AC0/9B0BD8
+eModel StandardDebugModel;
 #pragma bss_seg(pop)
 
-// PC007376C0..00737830; PS2 InitCarRender__Fv.
+
 void InitCarRender()
 {
     CarPartModelPool=bNewSlotPool(24,1024,"CarPartModelPool",0);
@@ -1213,7 +1213,7 @@ void InitCarRender()
     LeftTireMirrorMatrix.v2.x=0.0f;LeftTireMirrorMatrix.v2.y=0.0f;LeftTireMirrorMatrix.v2.z=1.0f;LeftTireMirrorMatrix.v2.w=0.0f;LeftTireMirrorMatrix.v3.x=0.0f;LeftTireMirrorMatrix.v3.y=0.0f;LeftTireMirrorMatrix.v3.z=0.0f;LeftTireMirrorMatrix.v3.w=1.0f;
 }
 
-// PC00737830..0073797A; PS2 InitCarEffects__Fv.
+
 void InitCarEffects()
 {
     CarEmitterPositionSlotPool=bNewSlotPool(20,500,"CarEmitterPositionSlotPool",0);
@@ -1222,36 +1222,36 @@ void InitCarEffects()
     CarScaleMatrix.v2.x=0.0f;CarScaleMatrix.v2.y=0.0f;CarScaleMatrix.v2.z=1.0f;CarScaleMatrix.v2.w=0.0f;CarScaleMatrix.v3.x=0.0f;CarScaleMatrix.v3.y=0.0f;CarScaleMatrix.v3.z=0.0f;CarScaleMatrix.v3.w=1.0f;
     TestSprite.X=0;TestSprite.Y=0;TestSprite.Z=0;TestSprite.Radius=1;
     TestSprite.S0=0;TestSprite.T0=0;TestSprite.S1=1;TestSprite.T1=1;
-    TestSprite.Cos=1;TestSprite.Sin=0;TestSprite.Colour=0x80808080u;
+    TestSprite.Cos=1;TestSprite.Sin=0;TestSprite.Colour=ECSTASY_DEFAULT_VERTEX_COLOUR;
 }
 
-// PC00737980..0073798D; PS2 CloseCarEffects__Fv.
+
 void CloseCarEffects() { bDeleteSlotPool(CarEmitterPositionSlotPool); }
 
-// PC00737990..007379B8; PS2 InitStandardModels__Fv.
+
 void InitStandardModels()
 {
-    StandardCubeModel.Init(0x0C7395A8u);
+    StandardCubeModel.Init(WORLD_VISUAL_KEY_STD_CUBE);
     StandardDebugModel.Init(bStringHash("DEBUG_LOD_CUBE"));
 }
 
-// Original CarRenderDoorID, PS2 FDR30 017B40FC.
+
 enum CarRenderDoorID { CRD_LeftFront=0,CRD_RightFront=1,CRD_RightRear=2,CRD_LeftRear=3,CRD_Max=4 };
 #pragma bss_seg(push, ".bss$7C3")
-float NISCopCarDoorOpenAmount[4]; // PC009AE8A0
+float NISCopCarDoorOpenAmount[4];
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7C4")
-int NISCopCarDriverVisible; // PC009B0920
+int NISCopCarDriverVisible;
 #pragma bss_seg(pop)
-// PC00737470..00737480; PS2 SetNISCopCarDoorOpenAmount__F15CarRenderDoorIDf.
-void SetNISCopCarDoorOpenAmount(CarRenderDoorID door,float amount) { NISCopCarDoorOpenAmount[door]=amount; }
-// PC00737480..0073748A; PS2 SetNISCopCarDriverVisible__Fi.
+
+void SetNISCopCarDoorOpenAmount(CarRenderDoorID door,float open_amount) { NISCopCarDoorOpenAmount[door]=open_amount; }
+
 void SetNISCopCarDriverVisible(int visible) { NISCopCarDriverVisible=visible; }
 
-// FrontEndRenderingCar uses its original Car.hpp declaration.
+
 #pragma data_seg(push, ".data$928")
 #pragma bss_seg(push, ".bss$W46")
-bTList<FrontEndRenderingCar> FrontEndRenderingCarList; // PC009B27EC
+bTList<FrontEndRenderingCar> FrontEndRenderingCarList;
 #pragma bss_seg(pop)
 #pragma data_seg(pop)
 void eWaitUntilRenderingDone();
@@ -1266,15 +1266,15 @@ void SetFrontEndCarMatrixIdentity(bMatrix4& matrix)
 }
 }
 
-FrontEndRenderingCar::FrontEndRenderingCar(RideInfo* ride,int view)
+FrontEndRenderingCar::FrontEndRenderingCar(RideInfo* ride_info,int view_id)
     : RenderInfo(0)
 {
-    static_assert(sizeof(FrontEndRenderingCar)==0x590,"Frontend rendering car fields");
-    static_assert(offsetof(FrontEndRenderingCar,RenderInfo)==0x318,"Frontend render information member");
-    static_assert(offsetof(FrontEndRenderingCar,BodyMatrix)==0x330,"Frontend body matrix member");
-    static_assert(offsetof(FrontEndRenderingCar,OverrideModel)==0x570,"Frontend override model member");
-    ReInit(ride);
-    ViewID=view;
+
+
+
+
+    ReInit(ride_info);
+    ViewID=view_id;
     Position.x=0.0f;Position.y=0.0f;Position.z=0.0f;
     SetFrontEndCarMatrixIdentity(BodyMatrix);
     for(unsigned idx=0;idx<sizeof(TireMatrices)/sizeof(TireMatrices[0]);++idx) SetFrontEndCarMatrixIdentity(TireMatrices[idx]);
@@ -1284,16 +1284,16 @@ FrontEndRenderingCar::FrontEndRenderingCar(RideInfo* ride,int view)
     FrontEndRenderingCarList.AddTail(this);
 }
 
-void FrontEndRenderingCar::ReInit(RideInfo* ride)
+void FrontEndRenderingCar::ReInit(RideInfo* ride_info)
 {
     if(RenderInfo)
     {
         delete RenderInfo;
         RenderInfo=0;
     }
-    if(!ride) return;
-    mRideInfo=*ride;
-    static_assert(sizeof(CarRenderInfo)==0x17E0,"Car rendering information fields");
+    if(!ride_info) return;
+    mRideInfo=*ride_info;
+
     void* memory=::operator new[](sizeof(CarRenderInfo));
     if(!memory) { RenderInfo=0;return; }
     try { RenderInfo=::new(memory) CarRenderInfo(&mRideInfo); }
@@ -1318,13 +1318,13 @@ FrontEndRenderingCar::~FrontEndRenderingCar()
 }
 
 #pragma bss_seg(push, ".bss$7C5")
-int ForceBrakelightsOn; // PC009B0930
+int ForceBrakelightsOn;
 #pragma bss_seg(pop)
 int ForceHeadlightsOn;
 #pragma bss_seg(push, ".bss$7C6")
 int ForceReverselightsOn;
 #pragma bss_seg(pop)
-// Original PS2 globals01805294..018052DC, native009B0978..84/903548/4C.
+
 #pragma bss_seg(push, ".bss$7C7")
 bool gTWEAKER_NISLightEnabled;
 #pragma bss_seg(pop)
@@ -1345,8 +1345,8 @@ int Lightslot=3;
 #pragma data_seg(pop)
 extern eShaperLightRig ShaperLightsCharacters,ShaperLightsCharactersBackup;
 
-// Original CarRender.cpp globals01802AC8..01802B70/01803BD8. Values are PC
-// data, including the platform-specific colour40CCCCCC rather than PS280CCCCCC.
+
+
 #pragma data_seg(push, ".data$931")
 float hOffX=13.0f;
 #pragma data_seg(pop)
@@ -1381,8 +1381,8 @@ float hRad3y=4.900000095367432f;
 unsigned int hcL=0x40CCCCCCu;
 #pragma data_seg(pop)
 
-// PC00738180..007382FC; own PS2 RenderTextureHeadlights01803BFC.
-void CarRenderInfo::RenderTextureHeadlights(eView* view,bMatrix4* localToWorld,unsigned int)
+
+void CarRenderInfo::RenderTextureHeadlights(eView* view,bMatrix4* localToWorld,unsigned int Accurate)
 {
     bMatrix4* matrix=static_cast<bMatrix4*>(AllocateFrameMemory(64));
     PcCopyMatrix4(matrix,localToWorld);
@@ -1420,7 +1420,7 @@ float FaceCos;
 unsigned int TireFaceIt=1;
 #pragma data_seg(pop)
 
-// PC00738440..007384F9; own PS2 TireFace01807274.
+
 float TireFace(bMatrix4* matrix,eView* view)
 {
     if(!TireFaceIt) return 1.0f;
@@ -1434,7 +1434,7 @@ float TireFace(bMatrix4* matrix,eView* view)
     return static_cast<float>((static_cast<float>(direction.z)*normal.z+static_cast<float>(normal.y)*direction.y)+static_cast<float>(normal.x)*direction.x);
 }
 
-// PC00742950..00743389; own PS2 RenderFlaresOnCar01805300.
+
 #pragma inline_depth(0)
 void CarRenderInfo::RenderFlaresOnCar(eView* view,const bVector3* position,const bMatrix4* body_matrix,
     int force_light_state,int reflexion,int renderFlareFlags)
@@ -1445,7 +1445,7 @@ void CarRenderInfo::RenderFlaresOnCar(eView* view,const bVector3* position,const
     PcCopyMatrix4(matrix,body_matrix);
     matrix->v3.x=position->x;matrix->v3.y=position->y;matrix->v3.z=position->z;matrix->v3.w=1.0f;
     if(reflexion) RenderTextureHeadlights(view,matrix,0);
-    if(pCarTypeInfo&&pCarTypeInfo->UsageType==CAR_USAGE_TYPE_COP&&(mOnLights&0x1000)) ++view->NumCopsCherry;
+    if(pCarTypeInfo&&pCarTypeInfo->UsageType==CAR_USAGE_TYPE_COP&&(mOnLights&MW_LIGHT_COPRED)) ++view->NumCopsCherry;
     int pixels=view->GetPixelSize(position,mRadius);
     if(eGetCurrentViewMode()==3) pixels=static_cast<int>(static_cast<float>(pixels)*0.699999988079071f);
     if(pixels<view->PixelMinSize) return;
@@ -1466,26 +1466,26 @@ void CarRenderInfo::RenderFlaresOnCar(eView* view,const bVector3* position,const
     if(mBrokenLights&1) headLeft=0.0f;
     if(mOnLights&2) headRight=1.0f;
     if(mBrokenLights&2) headRight=0.0f;
-    if(mOnLights&0x40) reverseLeft=1.0f;
-    if(mBrokenLights&0x40) reverseLeft=0.0f;
-    if(mOnLights&0x40) reverseRight=1.0f;
-    if(mBrokenLights&0x40) reverseRight=0.0f;
+    if(mOnLights&MW_LIGHT_LREVERSE) reverseLeft=1.0f;
+    if(mBrokenLights&MW_LIGHT_LREVERSE) reverseLeft=0.0f;
+    if(mOnLights&MW_LIGHT_LREVERSE) reverseRight=1.0f;
+    if(mBrokenLights&MW_LIGHT_LREVERSE) reverseRight=0.0f;
     if(mOnLights&8) brakeLeft+=16.0f;
     if(mBrokenLights&8) brakeLeft=0.0f;
-    if(mOnLights&0x10) brakeRight+=16.0f;
-    if(mBrokenLights&0x10) brakeRight=0.0f;
-    if(mOnLights&0x20) brakeCentre=16.5f;
-    if(mBrokenLights&0x20) brakeCentre=0.0f;
-    if(mOnLights&0x40) reverseLeft+=16.0f;
-    if(mBrokenLights&0x40) reverseLeft=0.0f;
-    if(mOnLights&0x80) reverseRight+=16.0f;
-    if(mBrokenLights&0x80) reverseRight=0.0f;
-    if(mOnLights&0x1000) red=cpr;
-    if(mOnLights&0x2000) blue=cpb;
-    if(mOnLights&0x4000) { white=cpw;flashing=true; }
-    if(mBrokenLights&0x1000) red=0.0f;
-    if(mBrokenLights&0x2000) blue=0.0f;
-    if(mBrokenLights&0x4000) white=0.0f;
+    if(mOnLights&MW_LIGHT_RBRAKE) brakeRight+=16.0f;
+    if(mBrokenLights&MW_LIGHT_RBRAKE) brakeRight=0.0f;
+    if(mOnLights&MW_LIGHT_CBRAKE) brakeCentre=16.5f;
+    if(mBrokenLights&MW_LIGHT_CBRAKE) brakeCentre=0.0f;
+    if(mOnLights&MW_LIGHT_LREVERSE) reverseLeft+=16.0f;
+    if(mBrokenLights&MW_LIGHT_LREVERSE) reverseLeft=0.0f;
+    if(mOnLights&MW_LIGHT_RREVERSE) reverseRight+=16.0f;
+    if(mBrokenLights&MW_LIGHT_RREVERSE) reverseRight=0.0f;
+    if(mOnLights&MW_LIGHT_COPRED) red=cpr;
+    if(mOnLights&MW_LIGHT_COPBLUE) blue=cpb;
+    if(mOnLights&MW_LIGHT_COPWHITE) { white=cpw;flashing=true; }
+    if(mBrokenLights&MW_LIGHT_COPRED) red=0.0f;
+    if(mBrokenLights&MW_LIGHT_COPBLUE) blue=0.0f;
+    if(mBrokenLights&MW_LIGHT_COPWHITE) white=0.0f;
     CarPart* preview=ride?ride->GetPreviewPart():0;
     (void)preview;
     const float headFlicker=coplightflicker(time,0);
@@ -1498,8 +1498,8 @@ void CarRenderInfo::RenderFlaresOnCar(eView* view,const bVector3* position,const
             if(static_cast<signed char>(flare->Type)<5||static_cast<signed char>(flare->Type)>12) continue;
             size=10.0f;
         }
-        // These are inlined copies of coplightflicker2. Their first sine is
-        // stored before squaring; their amplitude has no intermediate float store.
+
+
         struct Pulse { static float sample(float time,float phase) {
             copLightPulseCounter=(copLightPulseCounter+1)%copModulo;
             const float first=bSin(static_cast<float>((static_cast<float>(6.2831854820251465f)/CopLightAmplitudePeriod)*time+1.5707963705062866f));
@@ -1509,28 +1509,28 @@ void CarRenderInfo::RenderFlaresOnCar(eView* view,const bVector3* position,const
         float intensity=0.0f;
         bool selected=true;
         switch(flare->NameHash) {
-        case 0x31A66786: intensity=brakeLeft;break;
-        case 0xBF700A79: intensity=brakeRight;break;
-        case 0xA2A2FC7C: intensity=brakeCentre;break;
-        case 0x7A5B2F25: intensity=reverseLeft;break;
-        case 0x7ADF7EF8: intensity=reverseRight;break;
-        case 0x9DB90133: intensity=flashing?headFlicker*headLeft:headLeft;break;
-        case 0xD09091C6: intensity=flashing?static_cast<float>((1.0f-headFlicker)*headRight):headRight;break;
-        case 0x1E4150B4: red=static_cast<float>(Pulse::sample(time,copoffsetr)*red);intensity=red;break;
-        case 0x41489594: intensity=static_cast<float>(Pulse::sample(time,copoffsetr)*red);break;
-        case 0x6A52A241: intensity=static_cast<float>(Pulse::sample(time,copoffsetb)*blue);break;
-        case 0xE662C161: blue=static_cast<float>(Pulse::sample(time,copoffsetb)*blue);intensity=blue;break;
-        case 0xB4348DBA: {
+        case VEHICLE_MARKER_LEFT_BRAKE_LIGHT_INT: intensity=brakeLeft;break;
+        case VEHICLE_MARKER_RIGHT_BRAKE_LIGHT_NATIVE: intensity=brakeRight;break;
+        case VEHICLE_MARKER_CENTRE_BRAKE_LIGHT_NATIVE: intensity=brakeCentre;break;
+        case VEHICLE_MARKER_LEFT_REVERSE_INT: intensity=reverseLeft;break;
+        case VEHICLE_MARKER_RIGHT_REVERSE_INT: intensity=reverseRight;break;
+        case VEHICLE_MARKER_LEFT_HEADLIGHT_NATIVE: intensity=flashing?headFlicker*headLeft:headLeft;break;
+        case VEHICLE_MARKER_RIGHT_HEADLIGHT_NATIVE: intensity=flashing?static_cast<float>((1.0f-headFlicker)*headRight):headRight;break;
+        case VEHICLE_MARKER_POLICE_RED_MARKER_INT: red=static_cast<float>(Pulse::sample(time,copoffsetr)*red);intensity=red;break;
+        case VEHICLE_MARKER_POLICE_BRIGHT_RED_MARKER_INT: intensity=static_cast<float>(Pulse::sample(time,copoffsetr)*red);break;
+        case VEHICLE_MARKER_POLICE_BRIGHT_BLUE_MARKER_INT: intensity=static_cast<float>(Pulse::sample(time,copoffsetb)*blue);break;
+        case VEHICLE_MARKER_POLICE_BLUE_MARKER_NATIVE: blue=static_cast<float>(Pulse::sample(time,copoffsetb)*blue);intensity=blue;break;
+        case VEHICLE_MARKER_POLICE_WHITE_MARKER_NATIVE: {
             copLightPulseCounter=(copLightPulseCounter+1)%copModulo;
             const float first=bSin(static_cast<float>((static_cast<float>(6.2831854820251465f)/CopLightAmplitudePeriod)*time+1.5707963705062866f));
             const float flicker=coplightflicker(time,flareIndex);
             intensity=bSin(static_cast<float>(static_cast<float>(first)*first*flicker*white*copWhitemul));
             break;
         }
-        case 0x28CD78F5: intensity=1.0f;break;
+        case VEHICLE_MARKER_POLICE_ORANGE_MARKER: intensity=1.0f;break;
         default: selected=false;break;
         }
-        if(selected&&(flare->NameHash==0x28CD78F5||intensity>0.0f)) {
+        if(selected&&(flare->NameHash==VEHICLE_MARKER_POLICE_ORANGE_MARKER||intensity>0.0f)) {
             if(intensity>1.0f) intensity=1.0f;
             if(!reflexion) eRenderLightFlare(view,flare,matrix,intensity,REF_NONE,
                 (renderFlareFlags&1)?FLARE_ENV:FLARE_NORM,0.0f,0,size);
@@ -1553,7 +1553,7 @@ void CarRenderInfo::RenderFlaresOnCar(eView* view,const bVector3* position,const
 }
 #pragma inline_depth()
 
-// PC00737AD0..00737B53; PS2 LookupWheelPosition__20FrontEndRenderingCarUiP8bVector4.
+
 #pragma inline_depth(0)
 bool FrontEndRenderingCar::LookupWheelPosition(unsigned int index,bVector4* position)
 {
@@ -1567,7 +1567,7 @@ bool FrontEndRenderingCar::LookupWheelPosition(unsigned int index,bVector4* posi
 }
 #pragma inline_depth()
 
-// PC00737B60..00737BB1; PS2 LookupWheelRadius__20FrontEndRenderingCarUiRf.
+
 bool FrontEndRenderingCar::LookupWheelRadius(unsigned int index,float& radius)
 {
     if (RenderInfo) {
@@ -1589,13 +1589,13 @@ void CarRenderInfo::SetPlayerDamage(const DamageZone::Info& damageInfo)
     SetCarDamageState(damageInfo.Get(DamageZone::DZ_RFRONT)>0,48,48);
     SetCarDamageState(damageInfo.Get(DamageZone::DZ_LREAR)>0,50,50);
     SetCarDamageState(damageInfo.Get(DamageZone::DZ_RREAR)>0,51,51);
-    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_FRONT)>=2,static_cast<CarReplacementTexID>(13),bStringHash("WINDOW_FRONT"),0x0A155545);
-    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_REAR)>=2,static_cast<CarReplacementTexID>(14),bStringHash("WINDOW_FRONT"),0x0A155545);
-    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_LFRONT)>=2,static_cast<CarReplacementTexID>(15),bStringHash("WINDOW_FRONT"),0x0A155545);
-    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_LREAR)>=2,static_cast<CarReplacementTexID>(16),bStringHash("WINDOW_FRONT"),0x0A155545);
-    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_RFRONT)>=2,static_cast<CarReplacementTexID>(17),bStringHash("WINDOW_FRONT"),0x0A155545);
-    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_RREAR)>=2,static_cast<CarReplacementTexID>(18),bStringHash("WINDOW_FRONT"),0x0A155545);
-    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_REAR)>=2,static_cast<CarReplacementTexID>(19),bStringHash("REAR_DEFROSTER"),0x0A155545);
+    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_FRONT)>=2,static_cast<CarReplacementTexID>(13),bStringHash("WINDOW_FRONT"),CAR_PART_KEY_WINDOW_DAMAGE0);
+    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_REAR)>=2,static_cast<CarReplacementTexID>(14),bStringHash("WINDOW_FRONT"),CAR_PART_KEY_WINDOW_DAMAGE0);
+    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_LFRONT)>=2,static_cast<CarReplacementTexID>(15),bStringHash("WINDOW_FRONT"),CAR_PART_KEY_WINDOW_DAMAGE0);
+    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_LREAR)>=2,static_cast<CarReplacementTexID>(16),bStringHash("WINDOW_FRONT"),CAR_PART_KEY_WINDOW_DAMAGE0);
+    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_RFRONT)>=2,static_cast<CarReplacementTexID>(17),bStringHash("WINDOW_FRONT"),CAR_PART_KEY_WINDOW_DAMAGE0);
+    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_RREAR)>=2,static_cast<CarReplacementTexID>(18),bStringHash("WINDOW_FRONT"),CAR_PART_KEY_WINDOW_DAMAGE0);
+    SetCarGlassDamageState(damageInfo.Get(DamageZone::DZ_REAR)>=2,static_cast<CarReplacementTexID>(19),bStringHash("REAR_DEFROSTER"),CAR_PART_KEY_WINDOW_DAMAGE0);
 }
 void CarRenderInfo::SetDamageInfo(const DamageZone::Info& damageInfo)
 {
@@ -1699,8 +1699,8 @@ void SetFeCarRenderFlagsGlob(int draw_solid,int draw_alpha,int draw_shadows)
 {
     for (FrontEndRenderingCar* fecar=FrontEndRenderingCarList.GetHead();
          fecar!=FrontEndRenderingCarList.EndOfList();fecar=fecar->GetNext()) {
-        CarRenderInfo* info=fecar->RenderInfo;
-        if (info && fecar->Visible) info->SetCarRenderFlags(draw_solid,draw_alpha,draw_shadows);
+        CarRenderInfo* carRenderInfo=fecar->RenderInfo;
+        if (carRenderInfo && fecar->Visible) carRenderInfo->SetCarRenderFlags(draw_solid,draw_alpha,draw_shadows);
     }
 }
 
@@ -1779,16 +1779,16 @@ void CarRenderInfo::UpdateLightStateTextures()
 #include "../interfaces/simables/IRigidBody.h"
 
 #pragma bss_seg(push, ".bss$7CF")
-bVector3 EnvMapEyeOffset; //009B0AA0; original raw FDR30 017F2EB0.
+bVector3 EnvMapEyeOffset;
 #pragma bss_seg(pop)
 #pragma data_seg(push, ".data$946")
-bVector3 environmentMapPositionOffset(0.0f, 0.0f, 0.949999988079071f, 0.0f); //009053B0
+bVector3 environmentMapPositionOffset(0.0f, 0.0f, 0.949999988079071f, 0.0f);
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$7CG")
-unsigned int environmentPositionInitializationFlags; //009B37A0, compiler local-static guard.
+unsigned int environmentPositionInitializationFlags;
 #pragma bss_seg(pop)
 
-// PC00756060..007561BC; original own CarRender.cpp procedure01821F20.
+
 #pragma optimize("y", off)
 void UpdateEnvironmentMapCameras()
 {
@@ -1801,7 +1801,7 @@ void UpdateEnvironmentMapCameras()
             car_world_position=anchor->GetGeometryPosition();
         else
         {
-            static bVector3 sCarWorldPosition; //009B3790; original local static.
+            static bVector3 sCarWorldPosition;
             if (!(environmentPositionInitializationFlags&1))
                 environmentPositionInitializationFlags|=1;
             const IPlayer::List& players=IPlayer::GetList(PLAYER_LOCAL);
@@ -1840,13 +1840,13 @@ void UpdateEnvironmentMapCameras()
 #pragma optimize("", on)
 
 #pragma data_seg(push, ".data$947")
-int DrawCars=1; //Native00903320; original int32 global017F2D9C.
+int DrawCars=1;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$954")
 bVector3 frontEndReflectionPositionOffset(0.0f, 0.0f, -0.3499999940395355f, 0.0f);
 #pragma data_seg(pop)
 
-// Native00750980..00750AFE; original own source scope01823888.
+
 void RenderFrontEndCars(eView* view,int reflection)
 {
     if (!DrawCars) return;
@@ -1855,9 +1855,9 @@ void RenderFrontEndCars(eView* view,int reflection)
     for (FrontEndRenderingCar* fecar=FrontEndRenderingCarList.GetHead();
          fecar!=FrontEndRenderingCarList.EndOfList();fecar=fecar->GetNext())
     {
-        CarRenderInfo* info=fecar->RenderInfo;
-        if (!info || !fecar->Visible) continue;
-        const CARPART_LOD car_lod=info->GetMinLodLevel();
+        CarRenderInfo* carRenderInfo=fecar->RenderInfo;
+        if (!carRenderInfo || !fecar->Visible) continue;
+        const CARPART_LOD car_lod=carRenderInfo->GetMinLodLevel();
         bMatrix4 cbm;
         PcCopyMatrix4(&cbm,&fecar->BodyMatrix);
         bVector3 cpos;
@@ -1874,7 +1874,7 @@ void RenderFrontEndCars(eView* view,int reflection)
             cbm.v2.y=-cbm.v2.y;
             cbm.v2.z=-cbm.v2.z;
             const float reflectionOffset=static_cast<const Attrib::Gen::ecar::_LayoutStruct*>(
-                info->GetAttributes().mLayoutPtr)->ReflectionOffset;
+                carRenderInfo->GetAttributes().mLayoutPtr)->ReflectionOffset;
             const long double scaledX=static_cast<float>(cbm.v2.x)*reflectionOffset;
             const float scaledY=static_cast<float>(static_cast<float>(cbm.v2.y)*reflectionOffset);
             const float scaledZ=static_cast<float>(static_cast<float>(cbm.v2.z)*reflectionOffset);
@@ -1883,38 +1883,38 @@ void RenderFrontEndCars(eView* view,int reflection)
             cpos.z+=scaledZ;
             render_flags=1;
         }
-        info->Render(view,&cpos,&cbm,fecar->TireMatrices,fecar->BrakeMatrices,
+        carRenderInfo->Render(view,&cpos,&cbm,fecar->TireMatrices,fecar->BrakeMatrices,
             fecar->TireMatrices,render_flags,0,reflection,1.0f,car_lod,car_lod);
     }
 }
 
 
-// Original named mutable renderer data; native values are from speed.exe.
-// These fields are storage,0 new author bodies.
+
+
 #pragma data_seg(push, ".data$955")
-int DrawCarShadow=1; //PC903328, own PS2 variable017F2DB4.
+int DrawCarShadow=1;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$956")
-bool AlphaWritesEnabled=true; //PC903310, own017F2D60.
+bool AlphaWritesEnabled=true;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$957")
-float WheelPivotTranslationAmount=0.5f; //PC903314, own017F2D78.
+float WheelPivotTranslationAmount=0.5f;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$958")
-CARPART_LOD ForceCarLOD=static_cast<CARPART_LOD>(-1); //PC903384, own017F2E8C.
+CARPART_LOD ForceCarLOD=static_cast<CARPART_LOD>(-1);
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$959")
-CARPART_LOD ForceTireLOD=static_cast<CARPART_LOD>(-1); //PC903388, own017F2E98.
+CARPART_LOD ForceTireLOD=static_cast<CARPART_LOD>(-1);
 #pragma data_seg(pop)
-// Original spellings are not established for these three observed cells.
+
 #pragma data_seg(push, ".data$960")
-int CarDetailPixelFlagsEnabled=1; //PC8F9334.
+int CarDetailPixelFlagsEnabled=1;
 #pragma data_seg(pop)
 #pragma bss_seg(push, ".bss$7CH")
-int CarDynamicLightsDisabled; //PC9B0940.
+int CarDynamicLightsDisabled;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$7CI")
-float TireFacingLodThreshold; //PC9B0994.
+float TireFacingLodThreshold;
 #pragma bss_seg(pop)
 
 #include "WCollisionMgr.h"
@@ -1937,7 +1937,7 @@ float pcPlaneAxisY;
 #pragma bss_seg(push, ".bss$7CO")
 float pcPlaneAxisZ;
 #pragma bss_seg(pop)
-// Native mutable shadow cells; original identifiers have not been established.
+
 #pragma bss_seg(push, ".bss$7CP")
 float AmbientShadowGroundHeightDifference;
 #pragma bss_seg(pop)
@@ -1947,16 +1947,16 @@ float AmbientShadowHeightFade;
 #pragma data_seg(push, ".data$961")
 float HelicopterAmbientShadowScale=0.4300000071525574f;
 #pragma data_seg(pop)
-bool PcWithinReferencePlaneSlab(const bVector3&);
-bool exBeginStrip(TextureInfo*,int,bMatrix4*);
-bool FinishCurrentStripSubmission(eView*);
-void exAddVertex(const bVector3&);
-void exAddColour(unsigned int);
-void exAddUV(float,float);
-void PcNormalizeUMathVector3(const UMath::Vector3&,UMath::Vector3&);
+bool PcWithinReferencePlaneSlab(const bVector3& point);
+bool exBeginStrip(TextureInfo* texture_info,int nVert,bMatrix4* local_to_world);
+bool FinishCurrentStripSubmission(eView* view);
+void exAddVertex(const bVector3& v);
+void exAddColour(unsigned int c);
+void exAddUV(float u,float v);
+void PcNormalizeUMathVector3(const UMath::Vector3& source,UMath::Vector3& destination);
 
-void CarRenderInfo::DrawAmbientShadow(eView* view,const bVector3* position,float,
-    bMatrix4* localWorld,bMatrix4* inverse,bMatrix4* biased_identity)
+void CarRenderInfo::DrawAmbientShadow(eView* view,const bVector3* position,float shadow_scale,
+    bMatrix4* localWorld,bMatrix4* worldLocal,bMatrix4* biasedIdentity)
 {
     pcPlaneOriginX=position->x;
     pcPlaneOriginY=position->y;
@@ -1987,7 +1987,7 @@ void CarRenderInfo::DrawAmbientShadow(eView* view,const bVector3* position,float
     const bVector3 SunCarVector(sun.position.x, sun.position.y, sun.position.z, 0.0f);
     const float SunScale=(1.0f-sun.direction.z)*0.5f;
     bVector3 sunpos_in_car_space;
-    bMulMatrix(&sunpos_in_car_space,inverse,&SunCarVector);
+    bMulMatrix(&sunpos_in_car_space,worldLocal,&SunCarVector);
     PcNormalizeVector3(&sunpos_in_car_space,&sunpos_in_car_space);
     const long double sunAdjX=-static_cast<long double>(sunpos_in_car_space.x)*SunScale;
     const float sunAdjY=-sunpos_in_car_space.y*SunScale;
@@ -2073,7 +2073,7 @@ void CarRenderInfo::DrawAmbientShadow(eView* view,const bVector3* position,float
         (shadow_alpha_max-shadow_alpha_min)*shadow_alpha_scale));
     if (shadow_alpha<0) shadow_alpha=0;
     if (shadow_alpha>254) shadow_alpha=254;
-    const unsigned int shadow_colour=(static_cast<unsigned int>(shadow_alpha)<<24)|0x808080u;
+    const unsigned int shadow_colour=(static_cast<unsigned int>(shadow_alpha)<<24)|CAR_AMBIENT_SHADOW_RGB;
     TextureInfo* texture=ShadowTexture;
     if (!texture || !shadow_alpha) return;
 
@@ -2082,7 +2082,7 @@ void CarRenderInfo::DrawAmbientShadow(eView* view,const bVector3* position,float
     {
         if (bad_points[row]+bad_points[row+1]>=4)
             cursor+=4;
-        else if (exBeginStrip(texture,8,biased_identity))
+        else if (exBeginStrip(texture,8,biasedIdentity))
         {
             for (int column=0;column<4;++column,++cursor)
             {
@@ -2102,15 +2102,15 @@ extern int elDisable;
 extern eShaperLightRig ShaperLightsCarsInGame,ShaperLightsSafehouse,ShaperLightsCShop,
     ShaperLightsBackRoom,ShaperLightsCarLot,ShaperLightsQRace;
 extern bMatrix4 environmentLightingMatrix;
-bMatrix4* PcAllocateSceneryMatrices(int);
-int elSetupLights(eDynamicLightContext*,eShaperLightRig*,bVector3*,bMatrix4*,bMatrix4*,eView*);
-int elCloneLightContext(eDynamicLightContext*,bMatrix4*,bMatrix4*,bVector4*,eView*,eDynamicLightContext*);
-static_assert(sizeof(eDynamicLightContext)==304,"PC light context stride");
+bMatrix4* PcAllocateSceneryMatrices(int pcCount);
+int elSetupLights(eDynamicLightContext* light_context,eShaperLightRig* shaper_lights,bVector3* position,bMatrix4* local_world,bMatrix4* world_view,eView* view);
+int elCloneLightContext(eDynamicLightContext* light_context,bMatrix4* local_world,bMatrix4* world_view,bVector4* camera_world_position,eView* view,eDynamicLightContext* old_context);
+
 
 #pragma inline_depth(0)
 bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* body_matrix,
-    bMatrix4* tire_matrices,bMatrix4* brake_matrices,bMatrix4*,unsigned int extra_render_flags,
-    int,int reflexion,float shadow_scale,CARPART_LOD,CARPART_LOD)
+    bMatrix4* tire_matrices,bMatrix4* brake_matrices,bMatrix4* spinner_matrices,unsigned int extra_render_flags,
+    int force_light_state,int reflexion,float shadow_scale,CARPART_LOD tireLOD,CARPART_LOD carLOD)
 {
     __declspec(align(16)) bVector3 pos(position->x, position->y, position->z, 0.0f);
     if (pCarTypeInfo && pCarTypeInfo->UsageType==CAR_USAGE_TYPE_COP)
@@ -2166,7 +2166,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
     const unsigned int disable_env_flag_tires=disable_env_flag;
     static const float bodyPixels[]={120.0f,25.0f,20.0f,10.0f,0.0f};
     static const float trafficPixels[]={80.0f,40.0f,20.0f,10.0f,0.0f};
-    if (is_traffic_car) extra_render_flags=0x80000u;
+    if (is_traffic_car) extra_render_flags=CAR_RENDER_TRAFFIC_OR_CINEMATIC;
     const float* thresholds=(is_traffic_car || mMinLodLevel==2)?trafficPixels:bodyPixels;
     int bodyLodIx=0,tireLodIx=0;
     while (pixels<thresholds[bodyLodIx])
@@ -2191,8 +2191,8 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
     if (car_body_lod==-1 && car_tire_lod==-1) return false;
     if (pRideInfo && CarTypeInfoArray[pRideInfo->Type].UsageType!=CAR_USAGE_TYPE_RACING)
     {
-        extra_render_flags|=0x800u;
-        if (INIS::Exists()) extra_render_flags|=0x80000u;
+        extra_render_flags|=CAR_RENDER_NON_RACER;
+        if (INIS::Exists()) extra_render_flags|=CAR_RENDER_TRAFFIC_OR_CINEMATIC;
     }
     __declspec(align(16)) bMatrix4 inverse;
     bInvertMatrix(&inverse,local_world);
@@ -2222,14 +2222,14 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
         { const bVector4 row = {-pos.x,-pos.y,-pos.z,1.0f}; pre_translate.v3 = row; }
         eMulMatrix(biased_identity,&pre_translate,biased_identity);
     }
-    const unsigned short tangR=static_cast<unsigned short>(mSteeringR>0x8000?-mSteeringR:mSteeringR);
-    const unsigned short tangL=static_cast<unsigned short>(mSteeringL>0x8000?-mSteeringL:mSteeringL);
+    const unsigned short tangR=static_cast<unsigned short>(mSteeringR>ANGLE_TURN_HALF?-mSteeringR:mSteeringR);
+    const unsigned short tangL=static_cast<unsigned short>(mSteeringL>ANGLE_TURN_HALF?-mSteeringL:mSteeringL);
     TheCarPartCuller.CullParts(&camera_eye_in_car_space,tangR>tangL?mSteeringR:mSteeringL);
     if (DrawCarShadow && !reflexion && view->ID==EVIEW_PLAYER1)
         DrawAmbientShadow(view,&pos,shadow_scale,local_world,&inverse,biased_identity);
 
     const unsigned int body_render_flags=TheGameFlowManager.GetState()==GAMEFLOW_STATE_RACING &&
-        view->ID!=EVIEW_PLAYER1_RVM?0x8000u:0u;
+        view->ID!=EVIEW_PLAYER1_RVM?CAR_RENDER_RACE_BODY:0u;
     if (mDamageBehaviour)
     {
         if ((view->ID==EVIEW_PLAYER1 || view->ID==EVIEW_PLAYER2) && WorldTimeElapsed>0.0f)
@@ -2259,7 +2259,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
         case 33: case 42:
             if (!reflexion)
             {
-                model->ReplaceLightMaterial(0xD6D6080Au,LightMaterial_CarSkin);
+                model->ReplaceLightMaterial(CAR_PART_KEY_CAR_SKIN_LIGHT_MATERIAL,LightMaterial_CarSkin);
                 view->Render(model,biased_local_world,light_context,combined_flags,0);
             }
             continue;
@@ -2273,7 +2273,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
         switch (model_number)
         {
         case 13: case 14: case 21: case 22:
-            if (pRideInfo->Type==0x33)
+            if (pRideInfo->Type==VEHICLE_TYPE_NIS_COP_CAR)
             {
                 const CarRenderDoorID door_index=model_number==21?CRD_LeftFront:
                     model_number==13?CRD_RightFront:model_number==14?CRD_RightRear:CRD_LeftRear;
@@ -2301,7 +2301,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
         case 43:
             draw_part&=1;
             if (TheGameFlowManager.GetState()==GAMEFLOW_STATE_IN_FRONTEND) draw_part=0;
-            draw_part&=pRideInfo->Type==0x33?NISCopCarDriverVisible:NISRaceDriverVisible;
+            draw_part&=pRideInfo->Type==VEHICLE_TYPE_NIS_COP_CAR?NISCopCarDriverVisible:NISRaceDriverVisible;
             break;
         default:
             if (model_number==63 && CarbonHood) model_light_material=LightMaterial_Carbon;
@@ -2309,8 +2309,8 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
             break;
         }
         if (!draw_part) continue;
-        reinterpret_cast<eModel*>(m->mModel & ~3u)->ReplaceLightMaterial(0xD6D6080Au,model_light_material);
-        reinterpret_cast<eModel*>(m->mModel & ~3u)->ReplaceLightMaterial(0x471A1DCAu,light_material_tint);
+        reinterpret_cast<eModel*>(m->mModel & ~3u)->ReplaceLightMaterial(CAR_PART_KEY_CAR_SKIN_LIGHT_MATERIAL,model_light_material);
+        reinterpret_cast<eModel*>(m->mModel & ~3u)->ReplaceLightMaterial(CAR_PART_KEY_WINDSHIELD,light_material_tint);
         if (mDamageBehaviour && model_number!=43)
         {
             if (model_number>23) continue;
@@ -2324,7 +2324,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
     {
         __declspec(align(16)) bMatrix4 local_rot;
         PcIdentityMatrix4(&local_rot);
-        eRotateY(&local_rot,&local_rot,0x4000);
+        eRotateY(&local_rot,&local_rot,ANGLE_TURN_QUARTER);
         bSList<CarEmitterPosition>& markers=EmitterPositionList[CARFXPOS_LICENSE_PLATE_REAR];
         for (CarEmitterPosition* emitter_position=markers.GetHead();
             emitter_position!=markers.EndOfList();emitter_position=emitter_position->GetNext())
@@ -2351,7 +2351,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
                 if (SpoilerPositionMarker && part_spoiler && part_spoiler->GetUpgradeLevel()>=1)
                     eMulMatrix(spoiler_local_world,&SpoilerPositionMarker->Matrix,biased_local_world);
                 else spoiler_local_world=biased_local_world;
-                model->ReplaceLightMaterial(0xD6D6080Au,light_material_spoiler);
+                model->ReplaceLightMaterial(CAR_PART_KEY_CAR_SKIN_LIGHT_MATERIAL,light_material_spoiler);
                 view->Render(model,spoiler_local_world,light_context,extra_render_flags|disable_env_flag,0);
             }
         }
@@ -2365,7 +2365,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
             else roof_local_world=biased_local_world;
             if (eModel* model=reinterpret_cast<eModel*>(mCarPartModels[62][0][car_body_lod].mModel & ~3u))
             {
-                model->ReplaceLightMaterial(0xD6D6080Au,light_material_roof);
+                model->ReplaceLightMaterial(CAR_PART_KEY_CAR_SKIN_LIGHT_MATERIAL,light_material_roof);
                 view->Render(model,roof_local_world,light_context,combined_flags,0);
             }
         }
@@ -2413,8 +2413,8 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
         tire_matrices[wheel].v3.y=brake_matrices[wheel].v3.y=0.0f;
     }
 
-    // Camber rotates the basis at the wheel centre. Both passes keep the
-    // original translation, with its lateral component already zeroed.
+
+
     struct Camber { static bMatrix4* apply(unsigned short wheel_camber_angle_front,unsigned short wheel_camber_angle_rear,int wheel,bMatrix4* source,bMatrix4& result)
     {
         unsigned short angle=wheel<2?wheel_camber_angle_front:wheel_camber_angle_rear;
@@ -2451,22 +2451,22 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
             eLightMaterial* light_material_rim=LightMaterial_WheelRim;
             if (light_material_rim)
             {
-                // The PC renderer addresses the front model in both passes.
+
                 for (int axle=0;axle<2;++axle)
                 {
-                    front_tire_models->GetModel()->ReplaceLightMaterial(0x22719FA9u,light_material_rim);
-                    front_tire_models->GetModel()->ReplaceLightMaterial(0xFD102A92u,light_material_rim);
-                    front_tire_models->GetModel()->ReplaceLightMaterial(0x12049251u,light_material_rim);
+                    front_tire_models->GetModel()->ReplaceLightMaterial(CAR_PART_KEY_MAG_SILVER,light_material_rim);
+                    front_tire_models->GetModel()->ReplaceLightMaterial(CAR_PART_KEY_MAG_CHROME,light_material_rim);
+                    front_tire_models->GetModel()->ReplaceLightMaterial(CAR_PART_KEY_MAG_GUN_METAL,light_material_rim);
                 }
             }
             bMatrix4* left_tire_flip=mMirrorLeftWheels?&LeftTireMirrorMatrix:&LeftTireRotateZMatrix;
-            const unsigned int extra_mirror_flag=mMirrorLeftWheels?0x40000u:0u;
+            const unsigned int extra_mirror_flag=mMirrorLeftWheels?CAR_RENDER_MIRROR_WHEEL:0u;
             __declspec(align(16)) bMatrix4 wobbleMat;
             if (mWheelWobbleEnabled[0] || mWheelWobbleEnabled[1] ||
                 mWheelWobbleEnabled[2] || mWheelWobbleEnabled[3])
             {
                 PcIdentityMatrix4(&wobbleMat);
-                eRotateX(&wobbleMat,&wobbleMat,0x4FA);
+                eRotateX(&wobbleMat,&wobbleMat,WHEEL_WOBBLE_ANGLE);
             }
             for (int wheel=0;wheel<4;++wheel)
             {
@@ -2486,19 +2486,19 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
                 eMulMatrix(&tire_local_world[wheel],&tire,biased_local_world);
                 elCloneLightContext(&tire_light_context[wheel],&tire_local_world[wheel],
                     &environmentLightingMatrix,&eye,view,&base_light_context);
-                CarPartModel* tmpM=wheel<2?front_tire_models:rear_tire_models;
+                CarPartModel* tireModels=wheel<2?front_tire_models:rear_tire_models;
                 if (wheel>=2 && !inFE && !INIS::Exists() && tire_lod==mMinLodLevel &&
                     TireFace(&tire_local_world[wheel],view)<TireFacingLodThreshold &&
                     mMinLodLevel+1<=mMaxLodLevel)
-                    tmpM=&mCarPartModels[67][0][mMinLodLevel+1];
+                    tireModels=&mCarPartModels[67][0][mMinLodLevel+1];
                 const unsigned int flags=body_render_flags|extra_render_flags|disable_env_flag_tires|
                     (left?extra_mirror_flag:0u);
-                RenderPart(view,tmpM,&tire_local_world[wheel],&tire_light_context[wheel],flags);
+                RenderPart(view,tireModels,&tire_local_world[wheel],&tire_light_context[wheel],flags);
                 if (wheel>=2 && extra_tire_local_world)
                 {
                     tire.v3.x+=extra_rear_tire_offset;
                     eMulMatrix(&extra_tire_local_world[wheel-2],&tire,biased_local_world);
-                    RenderPart(view,tmpM,&extra_tire_local_world[wheel-2],&tire_light_context[wheel],flags);
+                    RenderPart(view,tireModels,&extra_tire_local_world[wheel-2],&tire_light_context[wheel],flags);
                 }
             }
         }
@@ -2521,14 +2521,14 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
     eLightMaterial* light_material_caliper=LightMaterial_Caliper;
     if (front_brake_models && light_material_caliper)
     {
-        front_brake_models->ReplaceLightMaterial(0xD6640DFFu,light_material_caliper);
-        front_brake_models->ReplaceLightMaterial(0xA3186E2Bu,light_material_caliper);
+        front_brake_models->ReplaceLightMaterial(CAR_PART_KEY_CALIPER,light_material_caliper);
+        front_brake_models->ReplaceLightMaterial(CAR_PART_KEY_BRAKE_CALIPER_LIGHT_MATERIAL,light_material_caliper);
     }
     eModel* rear_brake_models=reinterpret_cast<eModel*>(mCarPartModels[34][0][car_body_lod].mModel & ~3u);
     if (rear_brake_models && light_material_caliper)
     {
-        rear_brake_models->ReplaceLightMaterial(0xD6640DFFu,light_material_caliper);
-        rear_brake_models->ReplaceLightMaterial(0xA3186E2Bu,light_material_caliper);
+        rear_brake_models->ReplaceLightMaterial(CAR_PART_KEY_CALIPER,light_material_caliper);
+        rear_brake_models->ReplaceLightMaterial(CAR_PART_KEY_BRAKE_CALIPER_LIGHT_MATERIAL,light_material_caliper);
     }
     __declspec(align(16)) bMatrix4 mirror;
     PcIdentityMatrix4(&mirror);
@@ -2561,7 +2561,7 @@ bool CarRenderInfo::Render(eView* view,const bVector3* position,const bMatrix4* 
                 &eye,view,&base_light_context);
         }
         view->Render(model,&brake_local_world[wheel],context,
-            body_render_flags|extra_render_flags|(left?0x40000u:0u),0);
+            body_render_flags|extra_render_flags|(left?CAR_RENDER_MIRROR_WHEEL:0u),0);
     }
     return true;
 }

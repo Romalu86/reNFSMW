@@ -8,16 +8,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionStrafe : public AIAction {
   public:
     AIActionStrafe(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
 
     bool IsFinished();
@@ -38,47 +35,39 @@ AIActionStrafe::AIActionStrafe(AIActionParams* params,float score)
 {
 }
 
-
 bool AIActionStrafe::CanBeAttempted(float dT )
 {
     return false;
 }
-
 
 bool AIActionStrafe::IsFinished()
 {
     return true;
 }
 
-
 void AIActionStrafe::OnBehaviorChange(const UCrc32& mechanic )
 {
 
 }
-
 
 void AIActionStrafe::BeginAction(float dT )
 {
 
 }
 
-
 void AIActionStrafe::FinishAction(float dT )
 {
 
 }
-
 
 void AIActionStrafe::Update(float dT )
 {
 
 }
 
-
 AIAction* AIActionStrafe::Construct(AIActionParams* params)
 {
     return new AIActionStrafe(params, 0.0f);
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionStrafe(UCrc32("AIActionStrafe"), AIActionStrafe::Construct);

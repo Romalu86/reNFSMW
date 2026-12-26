@@ -11,11 +11,11 @@ void cOnlineSettings::RestoreDefaultSettings()
     AppearOffline = false;
 }
 
-cOnlineSettings::eOnlineState cOnlineSettings::SetState(eOnlineState state)
+cOnlineSettings::eOnlineState cOnlineSettings::SetState(eOnlineState newState)
 {
     eOnlineState oldState = onlineState;
     lastState = oldState;
-    onlineState = state;
+    onlineState = newState;
     SelectedGameRoomListOption = 0;
     return oldState;
 }
@@ -35,22 +35,28 @@ const char* cOnlineSettings::GetLobbyPassword()
     return FEDatabase->IsLANMode() ? LANPasswd : NetworkPasswd;
 }
 
-void cOnlineSettings::SetLobbyAccountName(const char* value)
+void cOnlineSettings::SetLobbyAccountName(const char* name)
 {
-    if (value) bStrNCpy(FEDatabase->IsLANMode() ? LANUserName : NetworkUserName, value, 16);
+    if (name) bStrNCpy(FEDatabase->IsLANMode() ? LANUserName : NetworkUserName, name, 16);
 }
 
-void cOnlineSettings::SetLobbyPersona(const char* value)
+void cOnlineSettings::SetLobbyPersona(const char* persona)
 {
-    if (value) bStrNCpy(FEDatabase->IsLANMode() ? LANPersona : NetworkPersona, value, 16);
+    if (persona) bStrNCpy(FEDatabase->IsLANMode() ? LANPersona : NetworkPersona, persona, 16);
 }
 
-void cOnlineSettings::SetLobbyPassword(const char* value)
+void cOnlineSettings::SetLobbyPassword(const char* password)
 {
-    if (value) bStrNCpy(FEDatabase->IsLANMode() ? LANPasswd : NetworkPasswd, value, 16);
+    if (password) bStrNCpy(FEDatabase->IsLANMode() ? LANPasswd : NetworkPasswd, password, 16);
 }
 
 #include "ProfileBuffer.hpp"
+static inline char* LoadOnlineData(void* destination,char* buf,int size,char* maxbuf)
+{
+    if (buf+size>maxbuf) return buf+size;
+    std::memcpy(destination,buf,size);
+    return buf+size;
+}
 
 char* cOnlineSettings::SaveToBuffer(char* buf)
 {
@@ -67,16 +73,19 @@ char* cOnlineSettings::SaveToBuffer(char* buf)
     return SaveSomeData(buf, CountryCode, 3, maxbuf);
 }
 
-char* cOnlineSettings::LoadFromBuffer(char* buffer)
+char* cOnlineSettings::LoadFromBuffer(char* buf)
 {
-    char* end = buffer + GetSaveBufferSize();
-    buffer += 8;
-    buffer = LoadSomeData(&ShowPlayerNames, buffer, 1, end);
-    buffer = LoadSomeData(&ShowBadConnectionWarning, buffer, 1, end);
-    buffer = LoadSomeData(&AppearOffline, buffer, 1, end);
-    buffer = LoadSomeData(NetworkUserName, buffer, 20, end);
-    buffer = LoadSomeData(NetworkPasswd, buffer, 20, end);
-    return LoadSomeData(CountryCode, buffer, 3, end);
+    char* maxbuf = buf + GetSaveBufferSize();
+    float voip_volume;
+    unsigned int voip_state;
+    buf = LoadOnlineData(&voip_state, buf, sizeof(voip_state), maxbuf);
+    buf = LoadOnlineData(&voip_volume, buf, sizeof(voip_volume), maxbuf);
+    buf = LoadOnlineData(&ShowPlayerNames, buf, sizeof(ShowPlayerNames), maxbuf);
+    buf = LoadOnlineData(&ShowBadConnectionWarning, buf, sizeof(ShowBadConnectionWarning), maxbuf);
+    buf = LoadOnlineData(&AppearOffline, buf, sizeof(AppearOffline), maxbuf);
+    buf = LoadOnlineData(NetworkUserName, buf, 20, maxbuf);
+    buf = LoadOnlineData(NetworkPasswd, buf, 20, maxbuf);
+    return LoadOnlineData(CountryCode, buf, 3, maxbuf);
 }
 
 unsigned int cOnlineSettings::GetSaveBufferSize()
@@ -88,7 +97,6 @@ unsigned short cOnlineSettings::LobbyServerPort=30920;
 #pragma data_seg(push, ".data$529")
 unsigned short pcLanLobbyServerPort=9900;
 #pragma data_seg(pop)
-
 
 unsigned short cOnlineSettings::GetLobbyServerPort()
 { return FEDatabase->IsLANMode()?pcLanLobbyServerPort:LobbyServerPort; }
@@ -155,8 +163,6 @@ void cOnlineSettings::SetUppercaseTextPC(const char* value)
 
 const char* cOnlineSettings::GetUppercaseTextPC() { return pcUppercaseText_; }
 
-// Full native32-byte server buffers. The first is8F42C8, before port8F42E8;
-// LAN is8F42EC before its separate port8F430C. Getter56E440 proves both bases.
 #pragma data_seg(push, ".data$526")
 char cOnlineSettings::LobbyServerAddr[32]="*pcnfs06.ea.com";
 #pragma data_seg(pop)
@@ -164,6 +170,4 @@ char cOnlineSettings::LobbyServerAddr[32]="*pcnfs06.ea.com";
 char pcLANLobbyServerAddress[32]="127.0.0.1";
 #pragma data_seg(pop)
 
-// Original static unsigned-byte member. Native89F6FC is04: every consumer
-// loads that same byte, including79B1B7/79ECD7/555AA5/537AFB/7AC7A2.
 unsigned char cOnlineSettings::MaxOnlinePlayers=4;

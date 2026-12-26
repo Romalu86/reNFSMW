@@ -41,26 +41,24 @@ void FnDeltaQFast::SetAnimMemoryMap(AnimMemoryMap* anim)
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
-
 
 #include "BoneMask.h"
 #include "../../bware/inc/bMath.hpp"
 #include <utility>
 static void InterpolateDeltaQFast(float t,const UMath::Vector4& q0,const UMath::Vector4& q1,UMath::Vector4& result)
 {
-    UMath::Vector4 temp;
-    temp.x=(q1.x-q0.x)*t+q0.x;
-    temp.y=(q1.y-q0.y)*t+q0.y;
-    temp.z=(q1.z-q0.z)*t+q0.z;
-    temp.w=(q1.w-q0.w)*t+q0.w;
-    const float inverse=1.0f/std::sqrt(((temp.w*temp.w+temp.z*temp.z)+temp.y*temp.y)+temp.x*temp.x);
-    temp.x*=inverse;temp.y*=inverse;temp.z*=inverse;temp.w*=inverse;
-    result=temp;
+    UMath::Vector4 interpolatedRotation;
+    interpolatedRotation.x=(q1.x-q0.x)*t+q0.x;
+    interpolatedRotation.y=(q1.y-q0.y)*t+q0.y;
+    interpolatedRotation.z=(q1.z-q0.z)*t+q0.z;
+    interpolatedRotation.w=(q1.w-q0.w)*t+q0.w;
+    const float inverse=1.0f/std::sqrt(((interpolatedRotation.w*interpolatedRotation.w+interpolatedRotation.z*interpolatedRotation.z)+interpolatedRotation.y*interpolatedRotation.y)+interpolatedRotation.x*interpolatedRotation.x);
+    interpolatedRotation.x*=inverse;interpolatedRotation.y*=inverse;interpolatedRotation.z*=inverse;interpolatedRotation.w*=inverse;
+    result=interpolatedRotation;
 }
 namespace EAGL4Anim {
 bool FnDeltaQFast::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
@@ -94,7 +92,7 @@ bool FnDeltaQFast::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
         int prevDeltaIdx;
         int ceilKey=floorKey+1;
         if(mNextKey==floorKey) {
-            UMath::Vector4* tmp=mNextQs;mNextQs=mPrevQs;mPrevQs=tmp;
+            UMath::Vector4* nextQuaternionBuffer=mNextQs;mNextQs=mPrevQs;mPrevQs=nextQuaternionBuffer;
             mNextKey=mPrevKey;
         } else {
             if(mPrevKey==ceilKey) {
@@ -180,7 +178,7 @@ bool FnDeltaQFast::EvalSQTMask(float currTime,float* sqt,const BoneMask* boneMas
         int prevDeltaIdx;
         int ceilKey=floorKey+1;
         if(mNextKey==floorKey) {
-            UMath::Vector4* tmp=mNextQs;mNextQs=mPrevQs;mPrevQs=tmp;
+            UMath::Vector4* nextQuaternionBuffer=mNextQs;mNextQs=mPrevQs;mPrevQs=nextQuaternionBuffer;
             mNextKey=mPrevKey;
         } else {
             if(mPrevKey==ceilKey) {
@@ -245,67 +243,67 @@ bool FnDeltaQFast::EvalSQTMask(float currTime,float* sqt,const BoneMask* boneMas
 }
 
 namespace EAGL4Anim {
-void FnDeltaQFast::AddDelta(DeltaQFastPhysical* physical,DeltaQFast* animation,int from,int to,UMath::Vector4* values)
+void FnDeltaQFast::AddDelta(DeltaQFastPhysical* floorPhys,DeltaQFast* animation,int prevDeltaIdx,int floorDeltaIdx,UMath::Vector4* prevQs)
 {
-    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(physical)+animation->mNumBones*6+from*animation->mNumBones*3);
-    for(int frame=from;frame<to;++frame) {
+    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(floorPhys)+animation->mNumBones*6+prevDeltaIdx*animation->mNumBones*3);
+    for(int frame=prevDeltaIdx;frame<floorDeltaIdx;++frame) {
         for(int bone=0;bone<animation->mNumBones;++bone) {
             UMath::Vector4 change;
             delta->UnQuantize(mMinRangesf[bone],change);
-            values[bone].x += change.x;
-            values[bone].y += change.y;
-            values[bone].z += change.z;
-            values[bone].w += change.w;
+            prevQs[bone].x += change.x;
+            prevQs[bone].y += change.y;
+            prevQs[bone].z += change.z;
+            prevQs[bone].w += change.w;
             ++delta;
         }
     }
 }
-void FnDeltaQFast::AddDeltaMask(DeltaQFastPhysical* physical,DeltaQFast* animation,int from,int to,UMath::Vector4* values,const BoneMask* mask)
+void FnDeltaQFast::AddDeltaMask(DeltaQFastPhysical* floorPhys,DeltaQFast* animation,int prevDeltaIdx,int floorDeltaIdx,UMath::Vector4* prevQs,const BoneMask* boneMask)
 {
     const unsigned char* boneIndices=animation->mBoneIdxs;
-    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(physical)+animation->mNumBones*6+from*animation->mNumBones*3);
-    for(int frame=from;frame<to;++frame) {
+    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(floorPhys)+animation->mNumBones*6+prevDeltaIdx*animation->mNumBones*3);
+    for(int frame=prevDeltaIdx;frame<floorDeltaIdx;++frame) {
         for(int bone=0;bone<animation->mNumBones;++bone) {
-            if(mask->GetBone(boneIndices[bone])) {
+            if(boneMask->GetBone(boneIndices[bone])) {
             UMath::Vector4 change;
             delta->UnQuantize(mMinRangesf[bone],change);
-            values[bone].x += change.x;
-            values[bone].y += change.y;
-            values[bone].z += change.z;
-            values[bone].w += change.w;
+            prevQs[bone].x += change.x;
+            prevQs[bone].y += change.y;
+            prevQs[bone].z += change.z;
+            prevQs[bone].w += change.w;
             }
             ++delta;
         }
     }
 }
-void FnDeltaQFast::SubDelta(DeltaQFastPhysical* physical,DeltaQFast* animation,int from,int to,UMath::Vector4* values)
+void FnDeltaQFast::SubDelta(DeltaQFastPhysical* floorPhys,DeltaQFast* animation,int prevDeltaIdx,int floorDeltaIdx,UMath::Vector4* prevQs)
 {
-    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(physical)+(from+2)*animation->mNumBones-1;
-    for(int frame=from-1;frame>=to;--frame) {
+    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(floorPhys)+(prevDeltaIdx+2)*animation->mNumBones-1;
+    for(int frame=prevDeltaIdx-1;frame>=floorDeltaIdx;--frame) {
         for(int bone=animation->mNumBones-1;bone>=0;--bone) {
             UMath::Vector4 change;
             delta->UnQuantize(mMinRangesf[bone],change);
-            values[bone].x -= change.x;
-            values[bone].y -= change.y;
-            values[bone].z -= change.z;
-            values[bone].w -= change.w;
+            prevQs[bone].x -= change.x;
+            prevQs[bone].y -= change.y;
+            prevQs[bone].z -= change.z;
+            prevQs[bone].w -= change.w;
             --delta;
         }
     }
 }
-void FnDeltaQFast::SubDeltaMask(DeltaQFastPhysical* physical,DeltaQFast* animation,int from,int to,UMath::Vector4* values,const BoneMask* mask)
+void FnDeltaQFast::SubDeltaMask(DeltaQFastPhysical* floorPhys,DeltaQFast* animation,int prevDeltaIdx,int floorDeltaIdx,UMath::Vector4* prevQs,const BoneMask* boneMask)
 {
     const unsigned char* boneIndices=animation->mBoneIdxs;
-    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(physical)+(from+2)*animation->mNumBones-1;
-    for(int frame=from-1;frame>=to;--frame) {
+    DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(floorPhys)+(prevDeltaIdx+2)*animation->mNumBones-1;
+    for(int frame=prevDeltaIdx-1;frame>=floorDeltaIdx;--frame) {
         for(int bone=animation->mNumBones-1;bone>=0;--bone) {
-            if(mask->GetBone(boneIndices[bone])) {
+            if(boneMask->GetBone(boneIndices[bone])) {
             UMath::Vector4 change;
             delta->UnQuantize(mMinRangesf[bone],change);
-            values[bone].x -= change.x;
-            values[bone].y -= change.y;
-            values[bone].z -= change.z;
-            values[bone].w -= change.w;
+            prevQs[bone].x -= change.x;
+            prevQs[bone].y -= change.y;
+            prevQs[bone].z -= change.z;
+            prevQs[bone].w -= change.w;
             }
             --delta;
         }
@@ -314,18 +312,18 @@ void FnDeltaQFast::SubDeltaMask(DeltaQFastPhysical* physical,DeltaQFast* animati
 }
 
 namespace EAGL4Anim {
-void FnDeltaQFast::UpdateNextQs(DeltaQFast* animation,int nextKey,int currentBin,int offset)
+void FnDeltaQFast::UpdateNextQs(DeltaQFast* animation,int ceilKey,int floorBinIdx,int floorDeltaIdx)
 {
-    if(nextKey==mNextKey) return;
-    const int nextBin=nextKey>>animation->mBinLengthPower;
+    if(ceilKey==mNextKey) return;
+    const int nextBin=ceilKey>>animation->mBinLengthPower;
     DeltaQFastPhysical* physical=reinterpret_cast<DeltaQFastPhysical*>(mBins+nextBin*mBinSize);
-    if(nextBin!=currentBin) {
+    if(nextBin!=floorBinIdx) {
         for(int bone=0;bone<animation->mNumBones;++bone) {
             physical[bone].UnQuantize(mNextQs[bone]);
 
         }
     } else {
-        DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(physical)+animation->mNumBones*6+offset*animation->mNumBones*3);
+        DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(physical)+animation->mNumBones*6+floorDeltaIdx*animation->mNumBones*3);
         for(int bone=0;bone<animation->mNumBones;++bone) {
             UMath::Vector4 change;
             delta->UnQuantize(mMinRangesf[bone],change);
@@ -336,25 +334,25 @@ void FnDeltaQFast::UpdateNextQs(DeltaQFast* animation,int nextKey,int currentBin
             ++delta;
         }
     }
-    mNextKey=nextKey;
+    mNextKey=ceilKey;
 }
-void FnDeltaQFast::UpdateNextQsMask(DeltaQFast* animation,int nextKey,int currentBin,int offset,const BoneMask* mask)
+void FnDeltaQFast::UpdateNextQsMask(DeltaQFast* animation,int ceilKey,int floorBinIdx,int floorDeltaIdx,const BoneMask* boneMask)
 {
-    if(nextKey==mNextKey) return;
+    if(ceilKey==mNextKey) return;
     const unsigned char* boneIndices=animation->mBoneIdxs;
-    const int nextBin=nextKey>>animation->mBinLengthPower;
+    const int nextBin=ceilKey>>animation->mBinLengthPower;
     DeltaQFastPhysical* physical=reinterpret_cast<DeltaQFastPhysical*>(mBins+nextBin*mBinSize);
-    if(nextBin!=currentBin) {
+    if(nextBin!=floorBinIdx) {
         for(int bone=0;bone<animation->mNumBones;++bone) {
-            if(mask->GetBone(boneIndices[bone])) {
+            if(boneMask->GetBone(boneIndices[bone])) {
             physical[bone].UnQuantize(mNextQs[bone]);
             }
 
         }
     } else {
-        DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(physical)+animation->mNumBones*6+offset*animation->mNumBones*3);
+        DeltaQFastDelta* delta=reinterpret_cast<DeltaQFastDelta*>(reinterpret_cast<unsigned char*>(physical)+animation->mNumBones*6+floorDeltaIdx*animation->mNumBones*3);
         for(int bone=0;bone<animation->mNumBones;++bone) {
-            if(mask->GetBone(boneIndices[bone])) {
+            if(boneMask->GetBone(boneIndices[bone])) {
             UMath::Vector4 change;
             delta->UnQuantize(mMinRangesf[bone],change);
             mNextQs[bone].x=change.x+mPrevQs[bone].x;
@@ -365,6 +363,6 @@ void FnDeltaQFast::UpdateNextQsMask(DeltaQFast* animation,int nextKey,int curren
             ++delta;
         }
     }
-    mNextKey=nextKey;
+    mNextKey=ceilKey;
 }
 }

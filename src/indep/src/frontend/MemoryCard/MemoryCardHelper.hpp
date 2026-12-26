@@ -1,24 +1,24 @@
 #pragma once
+#include "../../Identifiers/FrontEnd.hpp"
 #include "../../../bware/inc/bware.hpp"
 #include "../../misc/Joylog.hpp"
 #include "MemoryCard.hpp"
 enum MemoryCardJoyLoggableEvents { MJ_None = 0, MJ_ShowMesssage = 1, MJ_ClearMessage = 2, MJ_BootupCheckDone = 3, MJ_SaveCheckDone = 4, MJ_SaveDone = 5, MJ_CheckLoadedData = 6, MJ_LoadDone = 7, MJ_DeleteDone = 8, MJ_ClearEntries = 9, MJ_FoundEntry = 10, MJ_FindEntriesDone = 11, MJ_Retry = 12, MJ_Failed = 13, MJ_CardChecked = 14, MJ_CardRemoved = 15, MJ_SetAutosaveDone = 16, MJ_LoadReady = 17 };
-
 class IJoyHelper
 {
 public:
-    void JLog(const wchar_t*);
-    void JLog(unsigned int&);
-    void JLog(const char*);
-    void JLog(RealmcIface::CardId&);
-    void JLog(RealmcIface::CardStatus&);
-    void JLog(bool&);
-    void JLog(const RealmcIface::CardInfo*);
-    void JLog(RealmcIface::TaskResult&);
-    void JLog(MemoryCardJoyLoggableEvents);
-    void JLog(const RealmcIface::EntryInfo*);
-    void JLog(void*,int);
-    static void EmulateMemoryCardLibrary(int);
+    void JLog(const wchar_t* text);
+    void JLog(unsigned int& value);
+    void JLog(const char* text);
+    void JLog(RealmcIface::CardId& value);
+    void JLog(RealmcIface::CardStatus& value);
+    void JLog(bool& value);
+    void JLog(const RealmcIface::CardInfo* info);
+    void JLog(RealmcIface::TaskResult& value);
+    void JLog(MemoryCardJoyLoggableEvents event);
+    void JLog(const RealmcIface::EntryInfo* info);
+    void JLog(void* data,int data_size_bytes);
+    static void EmulateMemoryCardLibrary(int aJoyOp);
 };
 
 class MemcardCallbacks : public RealmcIface::IGameInterface,public IJoyHelper
@@ -26,61 +26,61 @@ class MemcardCallbacks : public RealmcIface::IGameInterface,public IJoyHelper
 public:
     MemoryCard* GetMemcard(); UIMemcardBase* GetScreen();
 private:
-    void ShowMessage(const wchar_t*,unsigned int,const wchar_t**) ;
+    void ShowMessage(const wchar_t* message,unsigned int nOptions,const wchar_t** options) ;
     void ClearMessage() ;
-    void BootupCheckDone(RealmcIface::CardStatus,RealmcIface::BootupCheckResults) ;
-    void SaveCheckDone(RealmcIface::TaskResult,RealmcIface::CardStatus) ;
-    void SaveDone(const char*) ;
-    RealmcIface::TaskStatus LoadReady(const char*,unsigned int,unsigned int,char*&,char*&) ;
-    RealmcIface::DataStatus CheckLoadedData(const char*) ;
-    void LoadDone(const char*) ;
-    void DeleteDone(const char*) ;
+    void BootupCheckDone(RealmcIface::CardStatus status,RealmcIface::BootupCheckResults res) ;
+    void SaveCheckDone(RealmcIface::TaskResult result,RealmcIface::CardStatus status) ;
+    void SaveDone(const char* filename) ;
+    RealmcIface::TaskStatus LoadReady(const char* entryName,unsigned int headerSize,unsigned int bodySize,char*& headerData,char*& bodyData) ;
+    RealmcIface::DataStatus CheckLoadedData(const char* data) ;
+    void LoadDone(const char* filename) ;
+    void DeleteDone(const char* filename) ;
     void ClearEntries() ;
-    void FoundEntry(const RealmcIface::EntryInfo*) ;
-    void FindEntriesDone(RealmcIface::CardStatus) ;
-    void Retry(RealmcIface::CardStatus) ;
-    void Failed(RealmcIface::TaskResult,RealmcIface::CardStatus) ;
-    void CardChecked(const RealmcIface::CardInfo*) ;
-    void SetAutosaveDone(RealmcIface::TaskResult,RealmcIface::CardStatus,RealmcIface::AutosaveState) ;
+    void FoundEntry(const RealmcIface::EntryInfo* info) ;
+    void FindEntriesDone(RealmcIface::CardStatus status) ;
+    void Retry(RealmcIface::CardStatus status) ;
+    void Failed(RealmcIface::TaskResult result,RealmcIface::CardStatus status) ;
+    void CardChecked(const RealmcIface::CardInfo* info) ;
+    void SetAutosaveDone(RealmcIface::TaskResult res,RealmcIface::CardStatus status,RealmcIface::AutosaveState flag) ;
     void CardRemoved() ;
-    void SetMonitorDone(RealmcIface::CardStatus,RealmcIface::MonitorState) ;
-    void CardChanged(RealmcIface::TaskResult,RealmcIface::CardStatus) ;
+    void SetMonitorDone(RealmcIface::CardStatus status,RealmcIface::MonitorState state) ;
+    void CardChanged(RealmcIface::TaskResult result,RealmcIface::CardStatus status) ;
 };
 
 extern MemcardCallbacks gMemcardCallbacks;
 
-// R18 PC-derived definitions. Original own header scopes retained in manifest.
-// PC 00517CE0.
+
+
 inline void IJoyHelper::JLog(const wchar_t* text)
 {
     Joylog::AddOrGetData(reinterpret_cast<unsigned short*>(const_cast<wchar_t*>(text)),JOYLOG_CHANNEL_MEMORY_CARD);
 }
 
-// PC 00517D00.
+
 inline void IJoyHelper::JLog(unsigned int& value)
 {
     value=Joylog::AddOrGetData(value,32,JOYLOG_CHANNEL_MEMORY_CARD);
 }
 
-// PC 00517D20.
+
 inline void IJoyHelper::JLog(const char* text)
 {
     Joylog::AddOrGetData(const_cast<char*>(text),JOYLOG_CHANNEL_MEMORY_CARD);
 }
 
-// PC 00517D40.
+
 inline void IJoyHelper::JLog(RealmcIface::CardId& value)
 {
     value=static_cast<RealmcIface::CardId>(Joylog::AddOrGetData(static_cast<unsigned int>(value),32,JOYLOG_CHANNEL_MEMORY_CARD));
 }
 
-// PC 00517D60.
+
 inline void IJoyHelper::JLog(RealmcIface::CardStatus& value)
 {
     value=static_cast<RealmcIface::CardStatus>(Joylog::AddOrGetData(static_cast<unsigned int>(value),16,JOYLOG_CHANNEL_MEMORY_CARD));
 }
 
-// PC 00517DA0.
+
 inline void IJoyHelper::JLog(bool& value)
 {
     value=Joylog::AddOrGetData(static_cast<unsigned int>(value),1,JOYLOG_CHANNEL_MEMORY_CARD)!=0;
@@ -98,19 +98,19 @@ inline void IJoyHelper::JLog(const RealmcIface::CardInfo* info)
     JLog(card->mTotalSpaceOverLimit);
 }
 
-// PC 00517E50.
+
 inline void IJoyHelper::JLog(RealmcIface::TaskResult& value)
 {
     value=static_cast<RealmcIface::TaskResult>(Joylog::AddOrGetData(static_cast<unsigned int>(value),8,JOYLOG_CHANNEL_MEMORY_CARD));
 }
 
-// PC 00517E70.
+
 inline void IJoyHelper::JLog(MemoryCardJoyLoggableEvents event)
 {
     if(Joylog::IsCapturing()) Joylog::AddData(static_cast<int>(event),8,JOYLOG_CHANNEL_MEMORY_CARD);
 }
 
-// PC 00517E90.
+
 inline void IJoyHelper::JLog(const RealmcIface::EntryInfo* info)
 {
     RealmcIface::EntryInfo* entry=const_cast<RealmcIface::EntryInfo*>(info);
@@ -125,20 +125,20 @@ inline void IJoyHelper::JLog(const RealmcIface::EntryInfo* info)
     JLog(entry->mGameCode);
 }
 
-// PC 00517F20.
-inline void IJoyHelper::JLog(void* data,int bytes)
+
+inline void IJoyHelper::JLog(void* data,int data_size_bytes)
 {
-    if(Joylog::IsReplaying()) Joylog::GetData(data,bytes,JOYLOG_CHANNEL_MEMORY_CARD);
-    if(Joylog::IsCapturing()) Joylog::AddData(data,bytes,JOYLOG_CHANNEL_MEMORY_CARD);
+    if(Joylog::IsReplaying()) Joylog::GetData(data,data_size_bytes,JOYLOG_CHANNEL_MEMORY_CARD);
+    if(Joylog::IsCapturing()) Joylog::AddData(data,data_size_bytes,JOYLOG_CHANNEL_MEMORY_CARD);
 }
 
-// PC 00517F60.
+
 inline void CaptureJoyOp(MemoryCardJoyLoggableEvents event)
 {
     Joylog::AddData(static_cast<int>(event),8,JOYLOG_CHANNEL_MEMORY_CARD);
 }
 
-// R18 complete native inline operations, Tick563D60..563D74.
+
 inline MemoryCardJoyLoggableEvents ReplayJoyOp()
 {
     MemoryCardJoyLoggableEvents event=static_cast<MemoryCardJoyLoggableEvents>(Joylog::GetData(8,JOYLOG_CHANNEL_MEMORY_CARD));
@@ -148,8 +148,8 @@ inline MemoryCardJoyLoggableEvents ReplayJoyOp()
 
 #include "../../../libs/realcore/6.24.00/include/common/realcore/system.h"
 #include "../../../libs/realmemcard/3.04.00-layer2/include/common/realmemcard/memcard_system.h"
-// Complete original named PC layouts: MyMutex36 and MyThread40. SDK reserved
-// arrays have native extents; no compiler/source factories are substituted.
+
+
 class MyMutex : public Realmc::IMutex
 {
     MUTEX mMutex;int mRefcount;
@@ -167,10 +167,10 @@ public:
     MyThread();virtual ~MyThread();
     Realmc::IThread* CreateInstance() ;
     int AddRef() ;int Release() ;
-    void SetStackSize(unsigned int) ;
-    static int EntryProc(void*);
-    void Begin(Realmc::ThreadEntryFunc) ;
-    void WaitForEnd(int) ;void Sleep(int) ;void SetPriority(int) ;
+    void SetStackSize(unsigned int stacksize) ;
+    static int EntryProc(void* pContext);
+    void Begin(Realmc::ThreadEntryFunc func) ;
+    void WaitForEnd(int duration) ;void Sleep(int ticks) ;void SetPriority(int priority) ;
     Realmc::ThreadEntryFunc GetEntryFunc();bool IsActive();
 };
 
@@ -224,18 +224,18 @@ inline Realmc::ThreadEntryFunc MyThread::GetEntryFunc() { return mEntryFunc; }
 inline MyMutex::MyMutex():mMutex(),mRefcount(1) { reinterpret_cast<RealSystem::Mutex*>(&mMutex)->Create(); }
 
 
-inline MyThread::MyThread():mRefcount(1),mStackSize(0x1000),mStackBuffer(0),mThreadData(),mPriority(0),mActive(false) {}
+inline MyThread::MyThread():mRefcount(1),mStackSize(MCE_PostOnDestroy),mStackBuffer(0),mThreadData(),mPriority(0),mActive(false) {}
 
 #include <new>
 
-// R25: complete original game-owned factories; SDK implementations add0.
+
 inline Realmc::IMutex* MyMutex::CreateInstance()
 { return ::new ("MemoryCardHelper.hpp",__LINE__) MyMutex; }
 
 inline Realmc::IThread* MyThread::CreateInstance()
 { return ::new ("MemoryCardHelper.hpp",__LINE__) MyThread; }
 
-// Native ignores its duration parameter and passes constant0 to waitexit.
+
 inline void MyThread::WaitForEnd(int duration )
 {
     THREAD_waitexit(&mThreadData,0);
@@ -243,9 +243,9 @@ inline void MyThread::WaitForEnd(int duration )
     mActive=false;
 }
 
-inline void MyThread::Begin(Realmc::ThreadEntryFunc entry)
+inline void MyThread::Begin(Realmc::ThreadEntryFunc func)
 {
-    mEntryFunc=entry;
+    mEntryFunc=func;
     mStackBuffer=::new ("MemoryCardHelper.hpp",__LINE__) char[mStackSize];
     THREAD_create(&mThreadData,EntryProc,this,mStackBuffer,static_cast<int>(mStackSize),mPriority);
     mActive=true;

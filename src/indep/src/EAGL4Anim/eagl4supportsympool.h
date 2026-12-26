@@ -11,28 +11,28 @@ struct FunctionEntry {
 namespace EAGL4 {
 typedef void* (*DynamicUserCallback)(const char*,bool&);
 extern unsigned int INIT_TABLE_SIZE;
-void SetSymbolPoolDefaultSize(int);
+void SetSymbolPoolDefaultSize(int poolSize);
 class SymbolPool {
 public:
     SymbolPool();
     ~SymbolPool();
-    const char* AddSymbol(const char*,void*);
-    void RemoveSymbol(const char*);
-    void AddFunction(DynamicUserCallback);
-    void RemoveFunction(DynamicUserCallback);
-    void* Search(const char*,bool&);
+    const char* AddSymbol(const char* Name,void* Address);
+    void RemoveSymbol(const char* Name);
+    void AddFunction(DynamicUserCallback Address);
+    void RemoveFunction(DynamicUserCallback Address);
+    void* Search(const char* Name,bool& Valid);
     void Empty();
     int GetSize() const;
     bool IsSymbolTableValid() const;
     unsigned int GetFirstPosition() const;
-    void GetNextPosition(unsigned int&) const;
-    bool IsPositionAtEnd(unsigned int) const;
-    const char* GetSymbolName(unsigned int) const;
-    void* GetSymbolAddr(unsigned int) const;
+    void GetNextPosition(unsigned int& pos) const;
+    bool IsPositionAtEnd(unsigned int pos) const;
+    const char* GetSymbolName(unsigned int pos) const;
+    void* GetSymbolAddr(unsigned int pos) const;
     void FreeMemory();
 private:
-    unsigned int HashFunction(const char*);
-    void Insert(const char*,void*);
+    unsigned int HashFunction(const char* Name);
+    void Insert(const char* Name,void* value);
     unsigned int GenerateCRC() const;
     unsigned int mTableSize;
     unsigned int mTableLength;

@@ -1,14 +1,14 @@
+#include "../../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../../Identifiers/Events.hpp"
+#include "../../../../Identifiers/FrontEnd.hpp"
 #include "../../../FECarViewer.hpp"
 #include "uiRepSheetRivalFlow.hpp"
 #pragma bss_seg(".bss$199")
 uiRepSheetRivalFlow* uiRepSheetRivalFlow::mInstance;
 #pragma bss_seg(MW_ZERO_SECTION)
-
 uiRepSheetRivalFlow::uiRepSheetRivalFlow() : mStage(-1)
 {
-
 }
-
 void uiRepSheetRivalFlow::Destroy()
 {
     delete mInstance;mInstance=0;
@@ -30,7 +30,7 @@ uiRepSheetRivalFlow* uiRepSheetRivalFlow::Get()
 #include "../../../../../bware/inc/bware.hpp"
 class RideInfo;class GarageMainScreen;
 
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
+
 #include "../../../SubTitle.hpp"
 #include "../../common/FEAnyMovieScreen.hpp"
 #include "../../../../ecstasy/Ecstasy.hpp"
@@ -71,10 +71,10 @@ void uiRepSheetRivalFlow::Next()
             mStage=-1;
             return;
         }
-        if ((career->SpecialFlags&0x10u)==0 && career->CurrentBin==13)
+        if ((career->SpecialFlags&CS_HAS_RAP_SHEET_UINT)==0 && career->CurrentBin==13)
         {
             mStage=5;
-            FEDatabase->GetCareerSettings()->SpecialFlags|=0x10u;
+            FEDatabase->GetCareerSettings()->SpecialFlags|=CS_HAS_RAP_SHEET_UINT;
             FEAnyMovieScreen::SetMovieName("storyfmv_rap30");
             cFEng* feng=cFEng::Get();
             const char* package=PcGetAnyMoviePackage();
@@ -85,7 +85,7 @@ void uiRepSheetRivalFlow::Next()
     }
     if (mStage==7)
     {
-        MFlowReadyForOutro().Post(UCrc32(0x20D60DBFu));
+        MFlowReadyForOutro().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         new ERaceSheetOn(0);
         FEDatabase->ClearGameMode(eFE_GAME_MODE_POST_RIVAL);
         mStage=-1;
@@ -101,7 +101,7 @@ void uiRepSheetRivalFlow::Next()
     if (mStage==3)
     {
         if (!MemoryCard::GetInstance()->ShouldDoAutoSave(false)) { Next();return; }
-        MemcardEnter(0,pcRepSheetFlowPackages[mStage+1],0x004000B2u,0,0,0,0);
+        MemcardEnter(0,pcRepSheetFlowPackages[mStage+1],FE_CARD_OPERATION_AUTO_SAVE_RIVAL,0,0,0,0);
         return;
     }
     cFEng::Get()->QueuePackageSwitch(pcRepSheetFlowPackages[mStage],0,0,false);

@@ -1,3 +1,4 @@
+#include "../Identifiers/MenuFlags.hpp"
 #include "FEJoyPad.h"
 #include <string.h>
 
@@ -27,10 +28,8 @@ void FEJoyPad::Update(unsigned int NewMask, unsigned int tDelta) {
     }
 }
 
-
-
 unsigned int FEJoyPad::HeldFor(unsigned int Mask) {
-    unsigned int uResult = 0xFFFFFFFF;
+    unsigned int uResult = FE_PAD_HOLD_UNSET;
     for (int i = 1; i - 1 < 32; i += 4) {
         if (Mask & (1u << (i-1)))
             uResult = uResult < HeldCount[i-1] ? uResult : HeldCount[i-1];

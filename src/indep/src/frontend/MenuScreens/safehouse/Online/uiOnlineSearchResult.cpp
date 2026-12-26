@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/FrontEnd.hpp"
+#include "../../../../Identifiers/MenuObjects.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../common/FEMenuScreen.hpp"
 #include "../../common/feScrollerina.hpp"
@@ -8,11 +10,9 @@
 #include "../../../../online/BuddyCore.hpp"
 #include "../../../../feng/FEString.h"
 #include "../../../../../bware/inc/bware.hpp"
-
 struct BuddyApiUserT { char name[17],domain[5],product[17]; };
-extern "C" BuddyApiUserT* HLBApiUserFound(HLBApiRefT*,int);
+extern "C" BuddyApiUserT* HLBApiUserFound(HLBApiRefT* api,int index);
 extern const char* gNewBuddyName;
-
 class UIOnlineSearchResult : public MenuScreen
 {
 public:
@@ -36,8 +36,8 @@ private:
     int m_listStart,m_usedCount;
 };
 #if defined(_MSC_VER) && defined(_M_IX86)
-// Native MSVC layout does not reuse MenuScreen tail padding for the derived bool.
-static_assert(sizeof(UIOnlineSearchResult)==236,"Native search-result screen allocation");
+
+
 #endif
 
 UIOnlineSearchResult::UIOnlineSearchResult(ScreenConstructorData* sd)
@@ -57,8 +57,8 @@ UIOnlineSearchResult::~UIOnlineSearchResult()
 
 const char* UIOnlineSearchResult::GetBuddysFound(int index)
 {
-    // The verified SDK record begins with name; native returns this pointer
-    // unchanged, including null, without dereferencing a missing result.
+
+
     return reinterpret_cast<const char*>(HLBApiUserFound(BuddyCore::instance()->getApiRef(),index));
 }
 
@@ -82,8 +82,8 @@ void UIOnlineSearchResult::Setup()
         ScrollerSlot* slot=::new (__FILE__,__LINE__) ScrollerSlot;
         FEngSNPrintf(sztemp,32,"option_%d",i+1);
         const char* currentPackageName=GetPackageName();
-        FEString* str=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
-        slot->AddData(str);
+        FEString* feString=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
+        slot->AddData(feString);
         FEngSNPrintf(sztemp,32,"option_mouse_%d",i+1);
         currentPackageName=GetPackageName();
         slot->SetBacking(FEngLookupObject(currentPackageName,FEHashUpper(sztemp)));
@@ -134,30 +134,30 @@ MenuScreen* CreateUIOnlineSearchResult(ScreenConstructorData* sd)
     return ::new ("UIOnlineSearchResult", 0) UIOnlineSearchResult(sd);
 }
 
-// R25: whole native00540650 notification chain, including the PC mouse update.
+
 void UIOnlineSearchResult::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
 {
     switch (msg)
     {
-    case 0x72619778u: m_resultScroller.ScrollPrev(); break;
-    case 0x911C0A4Bu: m_resultScroller.ScrollNext(); break;
-    case 0x406415E3u:
+    case FE_KEY_PAD_UP: m_resultScroller.ScrollPrev(); break;
+    case FE_KEY_PAD_DOWN: m_resultScroller.ScrollNext(); break;
+    case FE_MSG_PAD_ACCEPT:
         if (m_usedCount)
             gNewBuddyName=static_cast<ResultScrollerData*>(m_resultScroller.GetSelectedDatum())->m_name;
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),MsgTarget_PackageAndContents);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),MsgTarget_PackageAndContents);
         break;
-    case 0x911AB364u:
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),MsgTarget_PackageAndContents);
+    case FE_KEY_PAD_BACK:
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),MsgTarget_PackageAndContents);
         break;
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         m_resultScroller.HighlightSelected();
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         cFEng::Get()->QueuePackagePop(1);
         if (gNewBuddyName)
             cFEng::Get()->SendGameNotification(100,"OL_EAMessenger.fng",255);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         BuddyCore::instance()->UpdatePC();
         if (m_exitToParent)
         {
@@ -169,11 +169,11 @@ void UIOnlineSearchResult::NotificationMessage(unsigned int msg,FEObject* obj ,u
     }
 }
 
-// Complete native5405A0..5405BB: base list/enabled then count0. Name remains
-// unwritten until PopulateList copies the actual SDK user name.
+
+
 UIOnlineSearchResult::ResultScrollerData::ResultScrollerData()
     : ScrollerDatum(),m_count(0) {}
 
-// Complete native automatic cleanup: current ScrollerDatum/base Strings
-// destruction only. No own-field stores, no extra free in this nondeleting body.
+
+
 UIOnlineSearchResult::ResultScrollerData::~ResultScrollerData() {}

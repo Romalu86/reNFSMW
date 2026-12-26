@@ -9,7 +9,7 @@
 #include "../../interfaces/simables/IAI.h"
 #include "../../Sim/Simulation.h"
 void GPS_Disengage();
-int FEngMapJoyportToJoyParam(int);
+int FEngMapJoyportToJoyParam(int joyport);
 
 #pragma optimize("w", on)
 EShowResults::EShowResults(FERESULTTYPE pResultType,bool checkPausePermission)

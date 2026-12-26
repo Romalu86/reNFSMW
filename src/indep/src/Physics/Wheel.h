@@ -8,21 +8,21 @@ public:
     enum eWheelFlags { WF_SMOOTHING=1 };
     static void* operator new(std::size_t size);
     static void operator delete(void* mem, std::size_t size);
-    Wheel(unsigned int); ~Wheel();
-    void UpdateTime(float); void Reset();
-    bool InitPosition(const IRigidBody&,float);
-    bool UpdatePosition(const UMath::Vector3&,const UMath::Vector3&,const UMath::Matrix4&,const UMath::Vector3&,float,float,bool,const WCollider*,float);
+    Wheel(unsigned int flags); ~Wheel();
+    void UpdateTime(float dT); void Reset();
+    bool InitPosition(const IRigidBody& rb,float maxcompression);
+    bool UpdatePosition(const UMath::Vector3& body_av,const UMath::Vector3& body_lv,const UMath::Matrix4& body_matrix,const UMath::Vector3& cog,float dT,float wheel_radius,bool usecache,const WCollider* collider,float vehicle_height);
     float GetRoughness() const;
     const UMath::Vector4& GetNormal() const;
     const UMath::Vector3& GetPosition() const;
     const UMath::Vector3& GetVelocity() const;
-    void SetVelocity(UMath::Vector3&); void SetY(float); void SetPosition(UMath::Vector3&);
-    float GetCompression() const; void SetCompression(float); bool IsOnGround() const;
-    const UMath::Vector3& GetForce() const; void SetForce(const UMath::Vector3&);
+    void SetVelocity(UMath::Vector3& velocity); void SetY(float y); void SetPosition(UMath::Vector3& position);
+    float GetCompression() const; void SetCompression(float c); bool IsOnGround() const;
+    const UMath::Vector3& GetForce() const; void SetForce(const UMath::Vector3& force);
     const WWorldPos& GetWorld() const; void ClearWorldPos();
-    const SimSurface& GetSurface() const; void SetSurface(const SimSurface&); void UpdateSurface(const SimSurface&);
-    void SetAirTime(float); void IncAirTime(float); float GetAirTime();
-    void SetLocalArm(const UMath::Vector3&); const UMath::Vector3& GetLocalArm() const; const UMath::Vector3& GetWorldArm() const;
+    const SimSurface& GetSurface() const; void SetSurface(const SimSurface& surface); void UpdateSurface(const SimSurface& surface);
+    void SetAirTime(float airTime); void IncAirTime(float dT); float GetAirTime();
+    void SetLocalArm(const UMath::Vector3& arm); const UMath::Vector3& GetLocalArm() const; const UMath::Vector3& GetWorldArm() const;
 protected:
     WWorldPos mWorldPos;
     UMath::Vector4 mNormal; UMath::Vector3 mPosition; unsigned int mFlags;
@@ -33,62 +33,50 @@ protected:
     SimSurface mSurface; float mSurfaceStick; UMath::Vector4 mIntegral;
 };
 
-// Native Tire cleanup006A93FE destroys only the original SimSurface member;
-// all remaining Wheel members have trivial destruction.
 inline Wheel::~Wheel() {}
-
 
 inline const UMath::Vector3& Wheel::GetPosition() const
 {
     return mPosition;
 }
 
-
 inline const UMath::Vector3& Wheel::GetLocalArm() const
 {
     return mLocalArm;
 }
-
 
 inline float Wheel::GetCompression() const
 {
     return mCompression;
 }
 
-
 inline const UMath::Vector4& Wheel::GetNormal() const
 {
     return mNormal;
 }
-
 
 inline const SimSurface& Wheel::GetSurface() const
 {
     return mSurface;
 }
 
-
 inline const UMath::Vector3& Wheel::GetVelocity() const
 {
     return mVelocity;
 }
-
 
 inline bool Wheel::IsOnGround() const
 {
     return mCompression>0.0f;
 }
 
-
 inline void Wheel::SetForce(const UMath::Vector3& force)
 {
     mForce.x=force.x;mForce.y=force.y;mForce.z=force.z;
 }
 
-
 inline void Wheel::SetCompression(float c) { mCompression=c>0.0f?c:0.0f; }
 
-// Original Wheel.h own scopes; complete native inline effects in named carriers.
 inline void Wheel::SetVelocity(UMath::Vector3& velocity)
 {
     mVelocity.x=velocity.x; mVelocity.y=velocity.y; mVelocity.z=velocity.z;

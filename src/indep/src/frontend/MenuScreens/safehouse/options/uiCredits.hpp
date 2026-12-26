@@ -1,12 +1,12 @@
 #pragma once
 #include "../../common/FEMenuScreen.hpp"
 class FEString;
-// Identical original CPP-local UnicodeFile declaration: full native12-byte member storage.
+
 class UnicodeFile
 {
 public:
-    UnicodeFile(); UnicodeFile(const char*); ~UnicodeFile();
-    bool Load(const char*); void Unload(); void LineWrap(int);
+    UnicodeFile(); UnicodeFile(const char* filename); ~UnicodeFile();
+    bool Load(const char* filename); void Unload(); void LineWrap(int maxCharacters);
     short* First(); short* Next();
 private:
     void FixEndian(); void FixEOLs(); short *data_,*next_,*end_;
@@ -15,11 +15,10 @@ private:
 class uiCredits : public MenuScreen
 {
 public:
-    uiCredits(ScreenConstructorData*);~uiCredits() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiCredits(ScreenConstructorData* sd);~uiCredits() ;
+    void NotificationMessage(unsigned int message,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 private:
     bool initComplete_;FEString* prototypeStr_;short* creditLine_;FEObject* pendingDelete_;UnicodeFile uf_;
 };
-
 
 inline uiCredits::~uiCredits() {}

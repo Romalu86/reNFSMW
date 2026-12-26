@@ -4,9 +4,7 @@
 #include "../../libs/support/utility/UMath.h"
 class GMarker;
 class IVehicle;
-// Partial PC class ABI: original mState/mFlags are bytes in the PC executable.
-// Native +0x4E is a real two-byte value reset both during construction and Spawn.
-// Its original spelling is unconfirmed; historic COM/STL base layouts remain an ABI gate.
+
 class GCharacter : public GRuntimeInstance, public UTL::COM::Object, public IAttachable
 {
 public:
@@ -24,18 +22,18 @@ public:
     IVehicle* GetSpawnedVehicle() const;
     bool HasStockCar() const;
     unsigned int GetName() const;
-    virtual void OnAttached(IAttachable* other);
-    virtual void OnDetached(IAttachable* other);
-    virtual bool Attach(UTL::COM::IUnknown* object);
-    virtual bool Detach(UTL::COM::IUnknown* object);
-    virtual bool IsAttached(const UTL::COM::IUnknown* object) const;
+    virtual void OnAttached(IAttachable* pOther);
+    virtual void OnDetached(IAttachable* pOther);
+    virtual bool Attach(UTL::COM::IUnknown* pOther);
+    virtual bool Detach(UTL::COM::IUnknown* pOther);
+    virtual bool IsAttached(const UTL::COM::IUnknown* pOther) const;
     virtual const IAttachable::List* GetAttachments() const;
 private:
     friend class GManager;
-    void SetFlag(unsigned short mask);
-    void ClearFlag(unsigned short mask);
-    bool IsFlagSet(unsigned short mask) const;
-    bool IsFlagClear(unsigned short mask) const;
+    void SetFlag(unsigned short flag);
+    void ClearFlag(unsigned short flag);
+    bool IsFlagSet(unsigned short flag) const;
+    bool IsFlagClear(unsigned short flag) const;
     void ReleaseVehicle();
     UMath::Vector3 mSpawnPos;
     unsigned char mState;
@@ -49,61 +47,51 @@ private:
     Sim::Attachments* mAttachments;
 };
 
-
 inline GameplayObjType GCharacter::GetType() const
 {
     return kGameplayObjType_Character;
 }
-
 
 inline bool GCharacter::Attach(UTL::COM::IUnknown* pOther)
 {
     return mAttachments->Attach(pOther);
 }
 
-
 inline bool GCharacter::Detach(UTL::COM::IUnknown* pOther)
 {
     return mAttachments->Detach(pOther);
 }
-
 
 inline bool GCharacter::IsAttached(const UTL::COM::IUnknown* pOther) const
 {
     return mAttachments->IsAttached(pOther);
 }
 
-
 inline const IAttachable::List* GCharacter::GetAttachments() const
 {
     return &mAttachments->GetList();
 }
 
-
-inline void GCharacter::SetFlag(unsigned short mask)
+inline void GCharacter::SetFlag(unsigned short flag)
 {
-    mFlags |= static_cast<unsigned char>(mask);
+    mFlags |= static_cast<unsigned char>(flag);
 }
 
-
-inline void GCharacter::ClearFlag(unsigned short mask)
+inline void GCharacter::ClearFlag(unsigned short flag)
 {
-    mFlags &= static_cast<unsigned char>(~mask);
+    mFlags &= static_cast<unsigned char>(~flag);
 }
 
-
-inline bool GCharacter::IsFlagSet(unsigned short mask) const
+inline bool GCharacter::IsFlagSet(unsigned short flag) const
 {
-    return (mFlags & mask) != 0;
+    return (mFlags & flag) != 0;
 }
 
-
-inline bool GCharacter::IsFlagClear(unsigned short mask) const
+inline bool GCharacter::IsFlagClear(unsigned short flag) const
 {
-    return (mFlags & mask) == 0;
+    return (mFlags & flag) == 0;
 }
 
-// Native predicate in GManager vehicle-cache query, 005F322B..005F3238.
 inline bool GCharacter::HasStockCar() const
 {
     return mVehicle != 0 && IsFlagSet(1);

@@ -1,11 +1,12 @@
+#include "../Identifiers/FrontEnd.hpp"
 #include "../../bware/inc/bware.hpp"
 #include "../../bware/inc/bMath.hpp"
 #include "../misc/bFile.hpp"
 class UnicodeFile
 {
 public:
-    UnicodeFile(); UnicodeFile(const char*); ~UnicodeFile();
-    bool Load(const char*); void Unload(); void LineWrap(int);
+    UnicodeFile(); UnicodeFile(const char* filename); ~UnicodeFile();
+    bool Load(const char* filename); void Unload(); void LineWrap(int maxCharacters);
     short* First(); short* Next();
 private:
     void FixEndian(); void FixEOLs(); short *data_,*next_,*end_;
@@ -33,7 +34,7 @@ short* UnicodeFile::First()
 {
     if (!data_) return 0;
     next_ = data_;
-    if (*data_ == static_cast<short>(0xFEFF)) ++next_;
+    if (*data_ == static_cast<short>(FE_ENCODING_BYTE_ORDER_MARK)) ++next_;
     return next_;
 }
 
@@ -54,12 +55,12 @@ short* UnicodeFile::Next()
 
 void UnicodeFile::FixEndian()
 {
-    for (short* p = data_; p != end_; ++p) bEndianSwap16(p);
+    for (short* codeUnit = data_; codeUnit != end_; ++codeUnit) bEndianSwap16(codeUnit);
 }
 
 void UnicodeFile::FixEOLs()
 {
-    for (short* p = data_; p != end_; ++p) if (*p == 10 || *p == 13) *p = 0;
+    for (short* codeUnit = data_; codeUnit != end_; ++codeUnit) if (*codeUnit == 10 || *codeUnit == 13) *codeUnit = 0;
 }
 
 void UnicodeFile::LineWrap(int maxCharacters)
@@ -89,7 +90,7 @@ bool UnicodeFile::Load(const char* filename)
     if (data_)
     {
         end_ = data_ + size / 2;
-        if (*data_ == static_cast<short>(0xFFFE)) FixEndian();
+        if (*data_ == static_cast<short>(FE_ENCODING_SWAPPED_BYTE_ORDER_MARK)) FixEndian();
         FixEOLs(); *(end_ - 1) = 0;
     }
     return static_cast<bool>(data_);

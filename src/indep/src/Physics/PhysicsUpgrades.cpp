@@ -1,3 +1,4 @@
+#include "../Identifiers/Vehicles.hpp"
 #define MW_INLINE_REFSPEC 1
 #include "../physics/PhysicsUpgrades.hpp"
 #include "../physics/PhysicsInfo.hpp"
@@ -10,9 +11,6 @@
 
 void bBreak();
 
-// Original tPartMap and put_maps global. PC table 008F87A0 has eight
-// 28-byte entries including its key-zero terminator. All fields are named
-// in the original debug declaration; the contents come from the PC image.
 struct tPartMap
 {
     Physics::Upgrades::Type type;
@@ -20,21 +18,19 @@ struct tPartMap
     unsigned int key, countkey, currentkey, junkkey, presetkey;
 };
 tPartMap put_maps[8] = {
-    { Physics::Upgrades::PUT_TIRES, "tires", 0xBD38D1CAu, 0x75B0F76Bu, 0x34E73F83u, 0xC5860F58u, 0xBD38D1CAu },
-    { Physics::Upgrades::PUT_BRAKES, "brakes", 0x36350867u, 0x4E168120u, 0x552C3D22u, 0x56C63B6Fu, 0x36350867u },
-    { Physics::Upgrades::PUT_CHASSIS, "chassis", 0xAFA210F0u, 0xF62A062Du, 0x7845F9BCu, 0xB6495C9Eu, 0xAFA210F0u },
-    { Physics::Upgrades::PUT_TRANSMISSION, "transmission", 0x07A7A3E5u, 0x860E4531u, 0x170D5554u, 0x25AE629Au, 0x07A7A3E5u },
-    { Physics::Upgrades::PUT_ENGINE, "engine", 0xF1F5FBC7u, 0x7708DB25u, 0xB12CCB69u, 0x9206EFD2u, 0xF1F5FBC7u },
-    { Physics::Upgrades::PUT_INDUCTION, "induction", 0xC92A0142u, 0x7202E66Eu, 0x7F440672u, 0x7546359Eu, 0xC92A0142u },
-    { Physics::Upgrades::PUT_NOS, "nos", 0xB1669F64u, 0x9DC66E81u, 0x8F37BEAEu, 0x452D2634u, 0xB1669F64u },
-    { Physics::Upgrades::PUT_MAX, 0, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }
+    { Physics::Upgrades::PUT_TIRES, "tires", PART_UPGRADE_KEY_TIRES, PART_UPGRADE_KEY_TIRES_UPGRADES, PART_UPGRADE_KEY_TIRES_CURRENT, PART_UPGRADE_KEY_TIRES_PACKAGE, PART_UPGRADE_KEY_TIRES },
+    { Physics::Upgrades::PUT_BRAKES, "brakes", PART_UPGRADE_KEY_BRAKES, PART_UPGRADE_KEY_BRAKES_UPGRADES, PART_UPGRADE_KEY_BRAKES_CURRENT, PART_UPGRADE_KEY_BRAKES_PACKAGE, PART_UPGRADE_KEY_BRAKES },
+    { Physics::Upgrades::PUT_CHASSIS, "chassis", PART_UPGRADE_KEY_CHASSIS, PART_UPGRADE_KEY_CHASSIS_UPGRADES, PART_UPGRADE_KEY_CHASSIS_CURRENT, PART_UPGRADE_KEY_CHASSIS_PACKAGE, PART_UPGRADE_KEY_CHASSIS },
+    { Physics::Upgrades::PUT_TRANSMISSION, "transmission", PART_UPGRADE_KEY_TRANSMISSION, PART_UPGRADE_KEY_TRANSMISSION_UPGRADES, PART_UPGRADE_KEY_TRANSMISSION_CURRENT, PART_UPGRADE_KEY_TRANSMISSION_PACKAGE, PART_UPGRADE_KEY_TRANSMISSION },
+    { Physics::Upgrades::PUT_ENGINE, "engine", PART_UPGRADE_KEY_ENGINE, PART_UPGRADE_KEY_ENGINE_UPGRADES, PART_UPGRADE_KEY_ENGINE_CURRENT, PART_UPGRADE_KEY_ENGINE_PACKAGE, PART_UPGRADE_KEY_ENGINE },
+    { Physics::Upgrades::PUT_INDUCTION, "induction", PART_UPGRADE_KEY_INDUCTION, PART_UPGRADE_KEY_INDUCTION_UPGRADES, PART_UPGRADE_KEY_INDUCTION_CURRENT, PART_UPGRADE_KEY_INDUCTION_PACKAGE, PART_UPGRADE_KEY_INDUCTION },
+    { Physics::Upgrades::PUT_NOS, "nos", PART_UPGRADE_KEY_NOS, PART_UPGRADE_KEY_NOS_UPGRADES, PART_UPGRADE_KEY_NOS_CURRENT, PART_UPGRADE_KEY_NOS_PACKAGE, PART_UPGRADE_KEY_NOS },
+    { Physics::Upgrades::PUT_MAX, 0, PART_UPGRADE_KEY_NO_UPGRADE, PART_UPGRADE_KEY_NO_UPGRADE, PART_UPGRADE_KEY_NO_UPGRADE, PART_UPGRADE_KEY_NO_UPGRADE, PART_UPGRADE_KEY_NO_UPGRADE }
 };
 
-// Original static source procedures, identified by their own debug definitions.
-static void DownGradeInternal(Attrib::Gen::pvehicle&, Physics::Upgrades::Type);
-static bool UpgradeInternal(Attrib::Gen::pvehicle&, Physics::Upgrades::Type, int, float);
+static void DownGradeInternal(Attrib::Gen::pvehicle& vehicle, Physics::Upgrades::Type type);
+static bool UpgradeInternal(Attrib::Gen::pvehicle& vehicle, Physics::Upgrades::Type type, int level, float weight);
 
-// PC 0066B850 | PS2 FindPartMap__FQ37Physics8Upgrades4Type
 tPartMap* FindPartMap(Physics::Upgrades::Type type)
 {
     for (tPartMap* map = put_maps; map->key; ++map)
@@ -42,7 +38,6 @@ tPartMap* FindPartMap(Physics::Upgrades::Type type)
     return 0;
 }
 
-// Native00677A80..00677B1F, including the existing junkman mask update.
 static void DownGradeInternal(Attrib::Gen::pvehicle& vehicle, Physics::Upgrades::Type type)
 {
     if (!(vehicle.mFlags & 1u))
@@ -56,14 +51,12 @@ static void DownGradeInternal(Attrib::Gen::pvehicle& vehicle, Physics::Upgrades:
     int junkman_current = vehicle.junkman_current();
     if (static_cast<unsigned int>(junkman_current) & mask)
     {
-        vehicle.Remove(0xCDC136E8u);
+        vehicle.Remove(PART_UPGRADE_KEY_JUNKMAN_CURRENT);
         junkman_current &= static_cast<int>(~mask);
-        vehicle.Set(0xCDC136E8u, &junkman_current, 1);
+        vehicle.Set(PART_UPGRADE_KEY_JUNKMAN_CURRENT, &junkman_current, 1);
     }
 }
 
-// Original generic source; native00676280<float>/00676320<int> are two
-// compiler emissions of this one definition. Missing inputs retain zero.
 template<class T>
 void BlendParts(const Attrib::Attribute& start_attribute, const Attrib::Attribute& end_attribute,
                 unsigned int index, float weight, Attrib::Attribute& new_attrib)
@@ -77,7 +70,6 @@ void BlendParts(const Attrib::Attribute& start_attribute, const Attrib::Attribut
     new_attrib.Set(index, new_data);
 }
 
-// Complete original AxlePair specialization; native00672BC0..00672C95.
 template<>
 void BlendParts<AxlePair>(const Attrib::Attribute& start_attribute, const Attrib::Attribute& end_attribute,
                           unsigned int index, float weight, Attrib::Attribute& new_attrib)
@@ -92,7 +84,6 @@ void BlendParts<AxlePair>(const Attrib::Attribute& start_attribute, const Attrib
     new_attrib.Set(index, new_data);
 }
 
-// Original generic source; native006761A0<float>/00676210<int>.
 template<class T>
 void ScalePart(Attrib::Attribute& attrib, unsigned int index, float scale)
 {
@@ -102,7 +93,6 @@ void ScalePart(Attrib::Attribute& attrib, unsigned int index, float scale)
     attrib.Set(index, new_data);
 }
 
-// Complete original AxlePair specialization; native00672CA0..00672D27.
 template<>
 void ScalePart<AxlePair>(Attrib::Attribute& attrib, unsigned int index, float scale)
 {
@@ -114,7 +104,6 @@ void ScalePart<AxlePair>(Attrib::Attribute& attrib, unsigned int index, float sc
     attrib.Set(index, new_data);
 }
 
-// Original local classes013CE9F8/013CEF08 contain only their Instance base.
 class PUJunkNode : public Attrib::Instance
 {
 public:
@@ -129,8 +118,6 @@ public:
                float weight);
 };
 
-// Native00677B20..00677CDA. ClassKey is copied as part of JunkmanMod but
-// the native algorithm selects the destination by DefinitionKey only.
 PUJunkNode::PUJunkNode(const Attrib::RefSpec& collection, const Attrib::Gen::junkman& junkman,
                        unsigned int junkkey)
     : Attrib::Instance(collection, 0, 0)
@@ -156,9 +143,9 @@ PUJunkNode::PUJunkNode(const Attrib::RefSpec& collection, const Attrib::Gen::jun
                     {
                         switch (type)
                         {
-                        case 0x3C16EC5Eu: ScalePart<float>(attribute, index, modifire.Scale); break;
-                        case 0x4CB36381u: ScalePart<AxlePair>(attribute, index, modifire.Scale); break;
-                        case 0x5763DA41u: ScalePart<int>(attribute, index, modifire.Scale); break;
+                        case UPGRADE_ATTRIBUTE_TYPE_FLOAT_VALUE: ScalePart<float>(attribute, index, modifire.Scale); break;
+                        case UPGRADE_ATTRIBUTE_TYPE_AXLE_PAIR: ScalePart<AxlePair>(attribute, index, modifire.Scale); break;
+                        case UPGRADE_ATTRIBUTE_TYPE_INTEGER_VALUE: ScalePart<int>(attribute, index, modifire.Scale); break;
                         default: bBreak(); break;
                         }
                     }
@@ -168,8 +155,6 @@ PUJunkNode::PUJunkNode(const Attrib::RefSpec& collection, const Attrib::Gen::jun
     }
 }
 
-// Native00677CE0..00677F7D, both CFG spans. Preserve construction and
-// destruction order of end/start instances and their acquired attributes.
 PUPartNode::PUPartNode(const Attrib::RefSpec& collection0, const Attrib::RefSpec& collection1,
                        float weight)
     : Attrib::Instance(collection0, 0, 0)
@@ -206,9 +191,9 @@ PUPartNode::PUPartNode(const Attrib::RefSpec& collection0, const Attrib::RefSpec
                     {
                         switch (type)
                         {
-                        case 0x3C16EC5Eu: BlendParts<float>(start_attribute, end_attribute, index, weight, new_attrib); break;
-                        case 0x4CB36381u: BlendParts<AxlePair>(start_attribute, end_attribute, index, weight, new_attrib); break;
-                        case 0x5763DA41u: BlendParts<int>(start_attribute, end_attribute, index, weight, new_attrib); break;
+                        case UPGRADE_ATTRIBUTE_TYPE_FLOAT_VALUE: BlendParts<float>(start_attribute, end_attribute, index, weight, new_attrib); break;
+                        case UPGRADE_ATTRIBUTE_TYPE_AXLE_PAIR: BlendParts<AxlePair>(start_attribute, end_attribute, index, weight, new_attrib); break;
+                        case UPGRADE_ATTRIBUTE_TYPE_INTEGER_VALUE: BlendParts<int>(start_attribute, end_attribute, index, weight, new_attrib); break;
                         default: bBreak(); break;
                         }
                     }
@@ -217,8 +202,6 @@ PUPartNode::PUPartNode(const Attrib::RefSpec& collection0, const Attrib::RefSpec
     }
 }
 
-// Native00678730..00678ACE. The original vehicle changes only after every
-// required part/current-level/junkman update has succeeded.
 static bool UpgradeInternal(Attrib::Gen::pvehicle& vehicle, Physics::Upgrades::Type type,
                              int level, float weight)
 {
@@ -241,7 +224,7 @@ static bool UpgradeInternal(Attrib::Gen::pvehicle& vehicle, Physics::Upgrades::T
     Attrib::Attribute part_attribute;
     if (!newvehicle.Lookup(part_key, part_attribute))
         return false;
-    if (part_attribute.GetType() != 0x2B936EB7u)
+    if (part_attribute.GetType() != UPGRADE_ATTRIBUTE_TYPE_REFERENCE_SPEC)
         return false;
     if (part_attribute.GetLength() < 2)
         return false;
@@ -280,8 +263,6 @@ static bool UpgradeInternal(Attrib::Gen::pvehicle& vehicle, Physics::Upgrades::T
     return true;
 }
 
-// Native00678150..00678526. Existing matching RefSpec still requires the
-// junkman mask write; a changed reference also materializes/replaces the part.
 bool Physics::Upgrades::SetJunkman(Attrib::Gen::pvehicle& vehicle, Type type)
 {
     Attrib::Gen::pvehicle newvehicle(vehicle);
@@ -299,9 +280,9 @@ bool Physics::Upgrades::SetJunkman(Attrib::Gen::pvehicle& vehicle, Type type)
         return false;
     int junkman_current = vehicle.junkman_current();
     if (newvehicle.IsDynamic())
-        newvehicle.Remove(0xCDC136E8u);
+        newvehicle.Remove(PART_UPGRADE_KEY_JUNKMAN_CURRENT);
     Attrib::Attribute part_attribute;
-    if (!newvehicle.Lookup(part_key, part_attribute) || part_attribute.GetType() != 0x2B936EB7u)
+    if (!newvehicle.Lookup(part_key, part_attribute) || part_attribute.GetType() != UPGRADE_ATTRIBUTE_TYPE_REFERENCE_SPEC)
         return false;
     Attrib::RefSpec basepart(part_attribute.Get<Attrib::RefSpec>(0));
     Attrib::Gen::junkman junkman(newvehicle.junkman(), 0, 0);
@@ -320,14 +301,12 @@ bool Physics::Upgrades::SetJunkman(Attrib::Gen::pvehicle& vehicle, Type type)
             return false;
     }
     junkman_current |= static_cast<int>(mask);
-    if (!newvehicle.Set(0xCDC136E8u, &junkman_current, 1))
+    if (!newvehicle.Set(PART_UPGRADE_KEY_JUNKMAN_CURRENT, &junkman_current, 1))
         return false;
     vehicle = static_cast<const Attrib::Instance&>(newvehicle);
     return true;
 }
 
-// Native0067C310..0067C553 including switch targets0067C42C..0067C458,
-// which were absent from the old automatic CFG range index.
 bool Physics::Upgrades::MatchPerformance(Attrib::Gen::pvehicle& vehicle,
                                         const Physics::Info::Performance& matched_performance)
 {
@@ -392,14 +371,12 @@ bool Physics::Upgrades::MatchPerformance(Attrib::Gen::pvehicle& vehicle,
     return true;
 }
 
-// PC 0066B880 | PS2 GetPartName__Q27Physics8UpgradesQ37Physics8Upgrades4Type
 const char* Physics::Upgrades::GetPartName(Type t)
 {
     tPartMap* map = FindPartMap(t);
     return map ? map->name : "<unknown>";
 }
 
-// PC 00672D30 | PS2 GetLevel__Q27Physics8UpgradesRCQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 int Physics::Upgrades::GetLevel(const Attrib::Gen::pvehicle& vehicle, Type type)
 {
     Attrib::Attribute attribute;
@@ -408,7 +385,6 @@ int Physics::Upgrades::GetLevel(const Attrib::Gen::pvehicle& vehicle, Type type)
     return attribute.Get<int>(0);
 }
 
-// PC 00672E80 | PS2 GetMaxLevel__Q27Physics8UpgradesRCQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 int Physics::Upgrades::GetMaxLevel(const Attrib::Gen::pvehicle& vehicle, Type type)
 {
     Attrib::Attribute attribute;
@@ -417,13 +393,11 @@ int Physics::Upgrades::GetMaxLevel(const Attrib::Gen::pvehicle& vehicle, Type ty
     return attribute.Get<int>(0);
 }
 
-// PC 0066B8B0 | PS2 GetJunkman__Q27Physics8UpgradesRCQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 bool Physics::Upgrades::GetJunkman(const Attrib::Gen::pvehicle& vehicle, Type type)
 {
     return static_cast<bool>((vehicle.junkman_current() & (1u << type)));
 }
 
-// PC 00672E00 | PS2 GetPackage__Q27Physics8UpgradesRCQ36Attrib3Gen8pvehicleRQ37Physics8Upgrades7Package
 void Physics::Upgrades::GetPackage(const Attrib::Gen::pvehicle& vehicle, Package& package)
 {
     package.Default();
@@ -435,7 +409,6 @@ void Physics::Upgrades::GetPackage(const Attrib::Gen::pvehicle& vehicle, Package
     }
 }
 
-// PC 00677F80 | PS2 GetPercent__Q27Physics8UpgradesRCQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 float Physics::Upgrades::GetPercent(const Attrib::Gen::pvehicle& vehicle, Type type)
 {
     int maximum = GetMaxLevel(vehicle, type);
@@ -445,13 +418,11 @@ float Physics::Upgrades::GetPercent(const Attrib::Gen::pvehicle& vehicle, Type t
     return static_cast<float>(current) / maximum;
 }
 
-// PC 0066B900 | PS2 Clear__Q27Physics8UpgradesRQ36Attrib3Gen8pvehicle
 void Physics::Upgrades::Clear(Attrib::Gen::pvehicle& vehicle)
 {
     if (vehicle.mFlags & 1u) vehicle.Unmodify();
 }
 
-// PC 00677FE0 | PS2 CanInstallJunkman__Q27Physics8UpgradesRCQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 bool Physics::Upgrades::CanInstallJunkman(const Attrib::Gen::pvehicle& vehicle, Type type)
 {
     tPartMap* map = FindPartMap(type);
@@ -460,10 +431,9 @@ bool Physics::Upgrades::CanInstallJunkman(const Attrib::Gen::pvehicle& vehicle, 
     if (type == PUT_INDUCTION && Physics::Info::InductionType(vehicle) == Physics::Info::INDUCTION_NONE) return false;
     Attrib::Gen::junkman junk(vehicle.junkman(), 0, 0);
     Attrib::Attribute attribute;
-    return junk.Lookup(map->junkkey, attribute) && attribute.GetType() == 0x51EAD18Du && attribute.GetLength() != 0;
+    return junk.Lookup(map->junkkey, attribute) && attribute.GetType() == PART_UPGRADE_KEY_JUNKMAN_MOD && attribute.GetLength() != 0;
 }
 
-// PC 00678530 | PS2 RemovePart__Q27Physics8UpgradesRQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 void Physics::Upgrades::RemovePart(Attrib::Gen::pvehicle& vehicle, Type type)
 {
     if (!(vehicle.mFlags & 1u) || !GetLevel(vehicle, type)) return;
@@ -474,7 +444,6 @@ void Physics::Upgrades::RemovePart(Attrib::Gen::pvehicle& vehicle, Type type)
     if (had_junkman) SetJunkman(vehicle, type);
 }
 
-// PC 0067C220 | PS2 RemoveJunkman__Q27Physics8UpgradesRQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 void Physics::Upgrades::RemoveJunkman(Attrib::Gen::pvehicle& vehicle, Type type)
 {
     if (!(vehicle.mFlags & 1u)) return;
@@ -485,7 +454,6 @@ void Physics::Upgrades::RemoveJunkman(Attrib::Gen::pvehicle& vehicle, Type type)
     if (old_upgrade_level > 0) SetLevel(vehicle, type, old_upgrade_level);
 }
 
-// PC 006785A0 | PS2 Validate__Q27Physics8UpgradesRCQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Type
 bool Physics::Upgrades::Validate(const Attrib::Gen::pvehicle& vehicle, Type type)
 {
     if (GetJunkman(vehicle, type) && !CanInstallJunkman(vehicle, type)) return false;
@@ -504,7 +472,6 @@ bool Physics::Upgrades::Validate(const Attrib::Gen::pvehicle& vehicle, Type type
     return current <= maximum;
 }
 
-// PC 00678AD0 | PS2 SetLevel__Q27Physics8UpgradesRQ36Attrib3Gen8pvehicleQ37Physics8Upgrades4Typei
 bool Physics::Upgrades::SetLevel(Attrib::Gen::pvehicle& vehicle, Type type, int level)
 {
     Attrib::Gen::pvehicle upgraded(vehicle);
@@ -522,7 +489,6 @@ bool Physics::Upgrades::SetLevel(Attrib::Gen::pvehicle& vehicle, Type type, int 
     return true;
 }
 
-// PC 0067C080 | PS2 ApplyPreset__Q27Physics8UpgradesRQ36Attrib3Gen8pvehicleRCQ36Attrib3Gen10presetride
 bool Physics::Upgrades::ApplyPreset(Attrib::Gen::pvehicle& vehicle, const Attrib::Gen::presetride& preset)
 {
     if (!preset.mCollection) return false;
@@ -549,7 +515,6 @@ bool Physics::Upgrades::ApplyPreset(Attrib::Gen::pvehicle& vehicle, const Attrib
     return true;
 }
 
-// PC 0067F800 | PS2 SetPackage__Q27Physics8UpgradesRQ36Attrib3Gen8pvehicleRCQ37Physics8Upgrades7Package
 bool Physics::Upgrades::SetPackage(Attrib::Gen::pvehicle& vehicle, const Package& package)
 {
     Attrib::Gen::pvehicle upgraded(vehicle);
@@ -572,7 +537,6 @@ bool Physics::Upgrades::SetPackage(Attrib::Gen::pvehicle& vehicle, const Package
     return true;
 }
 
-// PC 0067F950 | PS2 SetMaximum__Q27Physics8UpgradesRQ36Attrib3Gen8pvehicle
 bool Physics::Upgrades::SetMaximum(Attrib::Gen::pvehicle& vehicle)
 {
     Package package;

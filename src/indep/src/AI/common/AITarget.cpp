@@ -4,40 +4,35 @@
 #include "../../../libs/support/utility/UTLVector.h"
 #include <algorithm>
 
-// Names: FDR0 007A0228/007A0258/007A027C. PC vtable 008915B8: 00424900 and 00424910 return 20.
 typedef UTL::FixedVector<ISimable*, 20, 16> ValidTargetList;
 ValidTargetList TheValidTargets;
 #pragma bss_seg(push, ".bss$W84")
 bTList<AITarget> TheAITargets;
 #pragma bss_seg(pop)
 
-
 bool AITarget::CanAquire(const ISimable* who)
 {
     return (std::find(TheValidTargets.begin(), TheValidTargets.end(), who) != TheValidTargets.end()) ? true : false;
 }
-
 
 void AITarget::Register(ISimable* who)
 {
     TheValidTargets.push_back(who);
 }
 
-
 #pragma optimize("y", off)
 void AITarget::UnRegister(ISimable* who)
 {
     ISimable** found = std::find(TheValidTargets.begin(), TheValidTargets.end(), who);
     TheValidTargets.erase(found);
-    for (bNode* node = TheAITargets.HeadNode.Next; node != &TheAITargets.HeadNode; node = node->Next)
+    for (bNode* listNode = TheAITargets.HeadNode.Next; listNode != &TheAITargets.HeadNode; listNode = listNode->Next)
     {
-        AITarget* target = static_cast<AITarget*>(node);
+        AITarget* target = static_cast<AITarget*>(listNode);
         if (target->mTargetSimable == who)
             target->Clear();
     }
 }
 #pragma optimize("", on)
-
 
 void AITarget::Track(const ISimable* who)
 {
@@ -48,13 +43,11 @@ void AITarget::Track(const ISimable* who)
     }
 }
 
-
 void AITarget::TrackAll()
 {
     for (AITarget* target = TheAITargets.GetHead(); target != TheAITargets.EndOfList(); target = target->GetNext())
         target->TrackInternal();
 }
-
 
 AITarget::AITarget(ISimable* owner)
     : mOwner(owner), mTargetPosition(UMath::Vector3::kZero), mTargetSimable(0),
@@ -63,12 +56,10 @@ AITarget::AITarget(ISimable* owner)
     TheAITargets.AddTail(this);
 }
 
-
 AITarget::~AITarget()
 {
     Remove();
 }
-
 
 void AITarget::Clear()
 {
@@ -79,7 +70,6 @@ void AITarget::Clear()
     mDistTo = 0.0f;
     mDirTo = UMath::Vector3::kZero;
 }
-
 
 void AITarget::Aquire(ISimable* target)
 {
@@ -94,7 +84,6 @@ void AITarget::Aquire(ISimable* target)
     }
 }
 
-
 void AITarget::Aquire(const UMath::Vector3& position)
 {
     Clear();
@@ -105,7 +94,6 @@ void AITarget::Aquire(const UMath::Vector3& position)
     TrackInternal();
 }
 
-
 void AITarget::Aquire(const UMath::Vector3& position, const UMath::Vector3& direction)
 {
     Clear();
@@ -115,7 +103,6 @@ void AITarget::Aquire(const UMath::Vector3& position, const UMath::Vector3& dire
     mValid = true;
     TrackInternal();
 }
-
 
 void AITarget::Aquire(const AITarget* aitarget)
 {
@@ -128,12 +115,10 @@ void AITarget::Aquire(const AITarget* aitarget)
     }
 }
 
-
 float AITarget::GetSpeed() const
 {
     return mTargetSimable ? mTargetSimable->GetRigidBody()->GetSpeedXZ() : 0.0f;
 }
-
 
 const UMath::Vector3& AITarget::GetLinearVelocity() const
 {

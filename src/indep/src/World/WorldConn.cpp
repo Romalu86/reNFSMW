@@ -1,3 +1,6 @@
+#include "../Identifiers/WorldFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Graphics.hpp"
 #include "WorldConn.h"
 #include "../Sim/SimServer.h"
 #include "../ecstasy/EmitterSystem.h"
@@ -8,16 +11,12 @@
 #include "../../libs/support/utility/UStandard.h"
 #include "../../libs/support/utility/UVector.h"
 
-// Existing native rotation callee00738CE0, defined in CarRenderConn.cpp.
-void bRotateVector(bVector3*,const bMatrix4*,const bVector3*);
+void bRotateVector(bVector3* dest,const bMatrix4* m,const bVector3* v);
 
 struct _type_WorldConnServerMap;
 
 namespace WorldConn {
 
-// Original local class and complete original map declaration. Legacy native STL
-// gives Server16 bytes; modern standard-library container ABI remains explicitly
-// partial. No filler, substitute map, invented virtuals or allocator is supplied.
 class Server
 {
 public:
@@ -153,7 +152,6 @@ private:
     static bTList<WorldBodyConn> mList;
 };
 
-// Original global019849AC, native initializer0088D630.
 Sim::Connection::Prototype _WorldBodyConn(UCrc32("WorldBodyConn"),&WorldBodyConn::Construct);
 #pragma bss_seg(push, ".bss$W85")
 bTList<WorldBodyConn> WorldBodyConn::mList;
@@ -215,8 +213,6 @@ void WorldBodyConn::FetchData(float dT)
         connection->Update(dT);
 }
 
-// R19 WorldEffectConn. Original named fields and both bases are retained;
-// historical Sim::Connection empty-base layout remains explicitly partial.
 class WorldEffectConn : public Sim::Connection, public bTNode<WorldEffectConn> {
 public:
     static Sim::Connection* Construct(const Sim::ConnectionData& data);
@@ -237,13 +233,12 @@ private:
     static bTList<WorldEffectConn> mList;
     unsigned int mActee;
 };
-// Original global0198689C, native initializer0088D690.
+
 Sim::Connection::Prototype _WorldEffectConn(UCrc32("WorldEffectConn"),&WorldEffectConn::Construct);
 #pragma bss_seg(push, ".bss$W86")
 bTList<WorldEffectConn> WorldEffectConn::mList;
 #pragma bss_seg(pop)
 
-// PC007689E0; static linkage is present in the original stStaticProc record.
 static Attrib::RefSpec ChooseAudioAttributes(const Attrib::Gen::effects& effect,
     const bMatrix4* matrix,const bVector3* normal)
 {
@@ -261,19 +256,18 @@ static Attrib::RefSpec ChooseAudioAttributes(const Attrib::Gen::effects& effect,
     return effect.AudioFX_DEFAULT();
 }
 
-// PC00768B74..00768B7B, complete own method inlining in the callback below.
 void WorldEffectConn::ResetEmitterGroup() { mEmitters=0; }
-// PC00768B70.
-void HandleWorldEffectEmitterGroupDelete(void* subscriber,EmitterGroup*)
+
+void HandleWorldEffectEmitterGroupDelete(void* subscriber,EmitterGroup* grp)
 {
     static_cast<WorldEffectConn*>(subscriber)->ResetEmitterGroup();
 }
-// PC00789220; original Sim::Connection::operator new uses FastMem.
+
 Sim::Connection* WorldEffectConn::Construct(const Sim::ConnectionData& data)
 {
     return new WorldEffectConn(data,static_cast<WorldConn::Pkt_Effect_Open*>(data.pkt));
 }
-// PC00786A90.
+
 WorldEffectConn::WorldEffectConn(const Sim::ConnectionData& data,const WorldConn::Pkt_Effect_Open* packet)
     : Sim::Connection(data),mAttributes(packet->mEffectGroup,0,0),mOwnerRef(packet->mOwner),
       mPaused(false),mSilent(false),mAudioEvent(0),mActee(packet->mActee)
@@ -281,25 +275,24 @@ WorldEffectConn::WorldEffectConn(const Sim::ConnectionData& data,const WorldConn
     unsigned int flags=0;
     Attrib::Instance owner(packet->mOwnerAttributes,0,0);
     switch (owner.GetClass()) {
-        case 0x4A97EC8Fu: flags=0x10000000u; break;
-        case 0xCE70D7DBu: flags=0x20000000u; break;
+        case WORLD_ATTRIBUTE_KEY_PHYSICS_VEHICLE: flags=EMITTER_FLAGS_PHYSICS_VEHICLE; break;
+        case WORLD_ATTRIBUTE_KEY_SMACKABLE: flags=EMITTER_FLAGS_SMACKABLE; break;
     }
     Attrib::Instance context(packet->mContext,0,0);
-    if (context.GetClass()!=0xFB111FEFu) flags|=0x02000000u;
-    else flags|=0x01000000u;
+    if (context.GetClass()!=WORLD_ATTRIBUTE_KEY_SIMULATION_SURFACE) flags|=EMITTER_FLAGS_OBJECT_CONTEXT;
+    else flags|=EMITTER_FLAGS_SURFACE_CONTEXT;
     mList.AddTail(this);
     const Attrib::Collection* group=mAttributes.emittergroup().GetCollection();
     mEmitters=0;
     if (group) {
-        mEmitters=gEmitterSystem.CreateEmitterGroup(group,flags|0x00800000u);
+        mEmitters=gEmitterSystem.CreateEmitterGroup(group,flags|EMITTER_FLAGS_WORLD_GROUP);
         if (mEmitters) {
             mEmitters->SubscribeToDeletion(this,HandleWorldEffectEmitterGroupDelete);
             mEmitters->Disable();
         }
     }
 }
-// PC00783250. EmitterGroup delete is its original slot-pool overload;
-// AudioEvent release is virtual slot4. No unknown global free is substituted.
+
 WorldEffectConn::~WorldEffectConn()
 {
     if (mEmitters) {
@@ -312,25 +305,23 @@ WorldEffectConn::~WorldEffectConn()
     }
     bNode::Remove();
 }
-// PC00783320, original virtual deleting-dtor call and inherited class delete.
+
 void WorldEffectConn::OnClose() { delete this; }
-// PC00783330, independently referenced by the native derived virtual table.
+
 Sim::ConnStatus WorldEffectConn::OnStatusCheck() { return Sim::CONNSTATUS_READY; }
-// PC007799F0.
+
 void WorldEffectConn::FetchData(float dT)
 {
     for (WorldEffectConn* connection=mList.GetHead();connection!=mList.EndOfList();
          connection=connection->GetNext()) connection->Update(dT);
 }
-// PC00779A30.
+
 void WorldConn::UpdateServices(float dT)
 {
     WorldBodyConn::FetchData(dT);
     WorldEffectConn::FetchData(dT);
 }
 
-// Native00779460..007799E6. The service packet controls pause, local tracking,
-// independently culled emitter/audio intensities and the persistent audio event.
 void WorldEffectConn::Update(float dT)
 {
     WorldConn::Pkt_Effect_Service pkt;
@@ -422,8 +413,6 @@ void WorldEffectConn::Update(float dT)
     }
 }
 
-// Native00786C40..00787350. All local attributes/references release in their
-// original order, including early exits and the immediate audio-event release.
 int* World_OneShotEffect(Sim::Packet* pkt)
 {
     WorldConn::Pkt_Effect_Send* pe=static_cast<WorldConn::Pkt_Effect_Send*>(pkt);
@@ -433,12 +422,12 @@ int* World_OneShotEffect(Sim::Packet* pkt)
     Attrib::Instance owner_attribs(pe->mOwnerAttributes,0,0);
     switch(owner_attribs.GetClass())
     {
-        case 0x4A97EC8Fu:effect_creation_flags=0x10000000u;break;
-        case 0xCE70D7DBu:effect_creation_flags=0x20000000u;break;
+        case WORLD_ATTRIBUTE_KEY_PHYSICS_VEHICLE:effect_creation_flags=EMITTER_FLAGS_PHYSICS_VEHICLE;break;
+        case WORLD_ATTRIBUTE_KEY_SMACKABLE:effect_creation_flags=EMITTER_FLAGS_SMACKABLE;break;
     }
     Attrib::Instance context_attribs(pe->mContext,0,0);
-    if(context_attribs.GetClass()==0xFB111FEFu) effect_creation_flags|=0x01000000u;
-    else effect_creation_flags|=0x02000000u;
+    if(context_attribs.GetClass()==WORLD_ATTRIBUTE_KEY_SIMULATION_SURFACE) effect_creation_flags|=EMITTER_FLAGS_SURFACE_CONTEXT;
+    else effect_creation_flags|=EMITTER_FLAGS_OBJECT_CONTEXT;
     bVector3 position;
     position.x=pe->mPosition.z;position.y=-pe->mPosition.x;position.z=pe->mPosition.y;
     const float distance=Sound::DistanceToView(&position);
@@ -473,7 +462,7 @@ int* World_OneShotEffect(Sim::Packet* pkt)
     if(emitterIntensity>0.0f && !novideo)
     {
         EmitterGroup* emitter_group=gEmitterSystem.CreateEmitterGroup(
-            effects.emittergroup().GetCollection(),effect_creation_flags|0x00400000u);
+            effects.emittergroup().GetCollection(),effect_creation_flags|EMITTER_FLAGS_WORLD_EFFECT);
         if(emitter_group)
         {
             UQuat quat;
@@ -506,11 +495,9 @@ int* World_OneShotEffect(Sim::Packet* pkt)
     return 0;
 }
 
-// Original globals0198D2E0/0198D2EC; native initializers0088D6F0/0088D730.
 Sim::ConnDirect::Prototype _World_OneShotEffect(UCrc32("World_OneShotEffect"),&World_OneShotEffect);
 Sim::ConnDirect::Prototype _World_UpdateBody(UCrc32("World_UpdateBody"),&World_UpdateBody);
-// PC00768B90. This is native virtual destruction of Server, whose explicit
-// original class allocation overloads are declared above; map ABI is pending.
+
 void WorldConn::RestoreServices()
 {
     delete _Server;
@@ -518,11 +505,11 @@ void WorldConn::RestoreServices()
 }
 
 namespace WorldConn {
-// PC inline007892C6..007892F1. All work is original automatic map construction.
+
 Server::Server() {}
-// PC007868F0. Only original automatic map destruction; no per-Body deletion.
+
 Server::~Server() {}
-// PC00784EC0. A failed Body allocation is still inserted as a nullmap value.
+
 Server::Body* Server::LockID(unsigned int id)
 {
     UTL::Std::map<unsigned int,Body*,_type_WorldConnServerMap>::iterator iter=mBodies.find(id);
@@ -534,7 +521,7 @@ Server::Body* Server::LockID(unsigned int id)
     ++iter->second->refcount;
     return iter->second;
 }
-// PC00781E10. Native doesnot check find(end) or null before refcountdecrement.
+
 void Server::UnlockID(unsigned int id)
 {
     UTL::Std::map<unsigned int,Body*,_type_WorldConnServerMap>::iterator iter=mBodies.find(id);
@@ -544,6 +531,6 @@ void Server::UnlockID(unsigned int id)
         mBodies.erase(iter);
     }
 }
-// PC00789290; original class FastMem allocation and automatic mapctor.
+
 void InitServices() { _Server=new Server; }
 }

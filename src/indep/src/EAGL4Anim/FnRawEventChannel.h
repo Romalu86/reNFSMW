@@ -5,11 +5,11 @@
 namespace EAGL4Anim {
 class FnRawEventChannel : public FnAnimMemoryMap {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void* operator new(std::size_t);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void* operator new(std::size_t size);
     FnRawEventChannel() : mCurrentIdx(0),mCurrentTime(0.0f) { mType=AnimTypeId::ANIM_RAWEVENT; }
     virtual ~FnRawEventChannel() {}
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
     RawEventChannel* GetRawEventChannel();
     const RawEventChannel* GetRawEventChannel() const;

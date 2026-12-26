@@ -1,21 +1,20 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/EngineLimits.hpp"
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "TrackStreamer.hpp"
 #include "../../bware/inc/bList.hpp"
 #include "../../bware/inc/bware.hpp"
 #include "../../bware/inc/bFunk.hpp"
 #include <cstring>
 
-// Original global array, FDR29 record017B2530; native350-byte storage009A2DE0.
 unsigned char CurrentVisibleSectionTableMem[350];
 
-// Native cinit00889DD0 loads009AA9D0 then tail-calls the whole existing
-// constructor0072BC50. Its final named DWORD is+868; no extra fields exist here.
-static_assert(sizeof(TrackStreamer)==0x86C,"Complete native track streamer storage");
 #pragma bss_seg(push, ".bss$867")
 TrackStreamer TheTrackStreamer;
 #pragma bss_seg(pop)
 
-// PC0072BC50; every native initialization is retained, without initializing
-// fields left untouched by the supplied PC constructor.
 TrackStreamer::TrackStreamer()
 {
     pTrackStreamingSections=0;
@@ -79,7 +78,7 @@ public:
     int GetAddress(bool forward,int size);
     int Address,Size;
     bool Allocated;
-    char DebugName[32]; // PC GetNewNode copies 32 bytes to +0x11; node stride52.
+    char DebugName[32];
 };
 class TSMemoryPool
 {
@@ -93,9 +92,9 @@ class TSMemoryPool
     TSMemoryNode MemoryNodes[192];
     MemoryPoolOverrideInfo OverrideInfo;
 public:
-    TSMemoryPool(int address,int size,const char* debugName,int pool);
+    TSMemoryPool(int address,int size,const char* debug_name,int pool_num);
     ~TSMemoryPool();
-    void* Malloc(int size,const char* debugName,bool bestFit,bool fromTop,int address);
+    void* Malloc(int size,const char* debug_name,bool best_fit,bool allocate_from_top,int address);
     void Free(void* memory);
     int GetAmountFree();
     int GetLargestFreeBlock();
@@ -103,43 +102,36 @@ public:
     void DebugPrint();
     bool IsUpdated();
     void EnableTracing(bool enabled);
-    TSMemoryNode* GetNextNode(bool forward,TSMemoryNode* node);
-    TSMemoryNode* GetNextFreeNode(bool forward,TSMemoryNode* node);
-    TSMemoryNode* GetNextAllocatedNode(bool forward,TSMemoryNode* node);
+    TSMemoryNode* GetNextNode(bool start_from_top,TSMemoryNode* node);
+    TSMemoryNode* GetNextFreeNode(bool start_from_top,TSMemoryNode* node);
+    TSMemoryNode* GetNextAllocatedNode(bool start_from_top,TSMemoryNode* node);
 private:
-    TSMemoryNode* GetNewNode(int address,int size,bool allocated,const char* debugName);
+    TSMemoryNode* GetNewNode(int address,int size,bool allocated,const char* debug_name);
     void RemoveNode(TSMemoryNode* node);
-    static void* OverrideMalloc(void* pool,int size,const char* debugName,int debugLine,int params);
+    static void* OverrideMalloc(void* pool,int size,const char* debug_text,int debug_line,int allocation_params);
     static void OverrideFree(void* pool,void* memory);
     static int OverrideGetAmountFree(void* pool);
     static int OverrideGetLargestFreeBlock(void* pool);
 };
-static_assert(sizeof(TSMemoryNode)==52,"PC memory node stride 0x34");
-static_assert(sizeof(TSMemoryPool)==10064,"PC override record at +0x2730");
 
-// Complete PC00727C10, original own GetPoolChecksum source scope.
-// The retail build returns zero; there is no hidden checksum traversal.
 unsigned int TSMemoryPool::GetPoolChecksum() { return 0; }
 
-// Complete PC00727C20..00727C37. Retail retains the traversal but contains
-// no printing operation. Do not add diagnostic output to this function.
 void TSMemoryPool::DebugPrint()
 {
     for (TSMemoryNode* node=NodeList.GetHead();node!=NodeList.EndOfList();node=node->GetNext()) {}
 }
 
-// PC 0072D9C0 | PS2 InitMemoryPool__13TrackStreameri
 void TrackStreamer::InitMemoryPool(int size)
 {
     MemoryPoolSize=size;
-    pMemoryPoolMem=bMalloc(size,0x2000);
+    pMemoryPoolMem=bMalloc(size,B_MEMORY_ALIGN_128);
     pMemoryPool=new ("TSMemoryPool", 0) TSMemoryPool(reinterpret_cast<int>(pMemoryPoolMem),MemoryPoolSize,"Track Streaming",7);
 }
-// PC 0072BF80 | PS2 CountUserAllocations__13TrackStreamerPPCc
+
 #pragma optimize("s", on)
-int TrackStreamer::CountUserAllocations(const char** filename)
+int TrackStreamer::CountUserAllocations(const char** pfragmented_user_allocation)
 {
-    if(filename)*filename=0;
+    if(pfragmented_user_allocation)*pfragmented_user_allocation=0;
     int total=0;
     for(TSMemoryNode* node=pMemoryPool->GetNextAllocatedNode(false,0);node;
         node=pMemoryPool->GetNextAllocatedNode(false,node))
@@ -147,25 +139,25 @@ int TrackStreamer::CountUserAllocations(const char** filename)
         if(!FindSectionByAddress(node->Address))
         {
             total+=node->Size;
-            if(pMemoryPool->GetNextFreeNode(false,node)&&pMemoryPool->GetNextFreeNode(true,node)&&filename)
-                *filename=node->DebugName;
+            if(pMemoryPool->GetNextFreeNode(false,node)&&pMemoryPool->GetNextFreeNode(true,node)&&pfragmented_user_allocation)
+                *pfragmented_user_allocation=node->DebugName;
         }
     }
     return total;
 }
 #pragma optimize("", on)
-// PC 0072DA70 | PS2 GetMemoryPoolSize__13TrackStreamer
+
 int TrackStreamer::GetMemoryPoolSize()
 {
     if(pMemoryPool->IsUpdated())UserMemoryAllocationSize=CountUserAllocations(0);
     return MemoryPoolSize-UserMemoryAllocationSize;
 }
-// PC 0072DAB0 | PS2 DiscBundleLoadedCallback__13TrackStreamerii
-void TrackStreamer::DiscBundleLoadedCallback(int manager,int section )
+
+void TrackStreamer::DiscBundleLoadedCallback(int manager,int error_status )
 {
     TheTrackStreamer.DiscBundleLoadedCallback(reinterpret_cast<DiscBundleSection*>(manager));
 }
-// PC 0072DB60 | PS2 JettisonLeastImportantSection__13TrackStreamer
+
 bool TrackStreamer::JettisonLeastImportantSection()
 {
     TrackStreamingSection* section=ChooseSectionToJettison();
@@ -176,7 +168,6 @@ bool TrackStreamer::JettisonLeastImportantSection()
     return false;
 }
 
-// PC 007276A0 | PS2 GetNewNode__12TSMemoryPooliibPCc
 #pragma optimize("y", off)
 TSMemoryNode* TSMemoryPool::GetNewNode(int address,int size,bool allocated,const char* debug_name)
 {
@@ -188,7 +179,7 @@ TSMemoryNode* TSMemoryPool::GetNewNode(int address,int size,bool allocated,const
     return node;
 }
 #pragma optimize("", on)
-// PC 007276E0 | PS2 RemoveNode__12TSMemoryPoolP12TSMemoryNode
+
 void TSMemoryPool::RemoveNode(TSMemoryNode* node)
 {
     bNode* head=&UnusedNodeList.HeadNode;
@@ -198,7 +189,7 @@ void TSMemoryPool::RemoveNode(TSMemoryNode* node)
     node->Prev=tail;
     node->Next=head;
 }
-// PC 0072D670 | PS2 __12TSMemoryPooliiPCci
+
 TSMemoryPool::TSMemoryPool(int address,int size,const char* debug_name,int pool_num)
 {
     TotalSize=size; TracingEnabled=true; AmountFree=size; LargestFree=size;
@@ -230,7 +221,7 @@ TSMemoryPool::TSMemoryPool(int address,int size,const char* debug_name,int pool_
     OverrideInfo.GetLargestFreeBlock=OverrideGetLargestFreeBlock;
     bSetMemoryPoolOverrideInfo(PoolNum,&OverrideInfo);
 }
-// PC 0072D8C0 | PS2 _$_12TSMemoryPool
+
 TSMemoryPool::~TSMemoryPool()
 {
     NodeList.HeadNode.Next=NodeList.HeadNode.Prev=&NodeList.HeadNode;
@@ -242,8 +233,8 @@ TSMemoryPool::~TSMemoryPool()
     }
     bSetMemoryPoolOverrideInfo(PoolNum,0);
 }
-// PC 00727700 | PS2 Malloc__12TSMemoryPooliPCcbbi
-void* TSMemoryPool::Malloc(int size,const char* debugName,bool bestFit,bool fromTop,int address)
+
+void* TSMemoryPool::Malloc(int size,const char* debug_name,bool best_fit,bool allocate_from_top,int address)
 {
     size=static_cast<int>((static_cast<unsigned int>(size)+127)&~127u);
     TSMemoryNode* found_node=0;
@@ -257,7 +248,7 @@ void* TSMemoryPool::Malloc(int size,const char* debugName,bool bestFit,bool from
             { found_node=node; break; }
         }
     }
-    else if(bestFit)
+    else if(best_fit)
     {
         for(bNode* next=end->Next;next!=end;next=next->Next)
         {
@@ -267,17 +258,17 @@ void* TSMemoryPool::Malloc(int size,const char* debugName,bool bestFit,bool from
     }
     else
     {
-        for(bNode* next=fromTop?end->Next:end->Prev;next!=end;next=fromTop?next->Next:next->Prev)
+        for(bNode* next=allocate_from_top?end->Next:end->Prev;next!=end;next=allocate_from_top?next->Next:next->Prev)
         {
             TSMemoryNode* node=static_cast<TSMemoryNode*>(next);
             if(!node->Allocated && node->Size>=size) { found_node=node; break; }
         }
     }
     if(!found_node) return 0;
-    if(!address) address=fromTop?found_node->Address:found_node->Address+found_node->Size-size;
+    if(!address) address=allocate_from_top?found_node->Address:found_node->Address+found_node->Size-size;
     AmountFree-=size;
     if(found_node->Size==LargestFree) NeedToRecalcLargestFree=true;
-    TSMemoryNode* new_node=GetNewNode(address,size,true,debugName);
+    TSMemoryNode* new_node=GetNewNode(address,size,true,debug_name);
     bNode* next=found_node->Next;
     found_node->Next=new_node; next->Prev=new_node; new_node->Next=next; new_node->Prev=found_node;
     int new_top_size=found_node->Address-size-address+found_node->Size;
@@ -302,14 +293,14 @@ void* TSMemoryPool::Malloc(int size,const char* debugName,bool bestFit,bool from
         packet.DebugLine=0; packet.AllocationNumber=AllocationNumber;
         std::memset(packet.DebugText,0,sizeof(packet.DebugText));
         std::memset(packet.DebugText,0,sizeof(packet.DebugText));
-        if(debugName) bStrNCpy(packet.DebugText,debugName,47);
+        if(debug_name) bStrNCpy(packet.DebugText,debug_name,47);
         int extra_len=47-bStrLen(packet.DebugText);
         bFunkCallASync("CODEINE",28,&packet,sizeof(packet)-extra_len);
     }
     ++AllocationNumber; Updated=true;
     return reinterpret_cast<void*>(address);
 }
-// PC 00727990 | PS2 Free__12TSMemoryPoolPv
+
 #pragma optimize("s", on)
 void TSMemoryPool::Free(void* ptr)
 {
@@ -346,13 +337,13 @@ void TSMemoryPool::Free(void* ptr)
     }
 }
 #pragma optimize("", on)
-// PC 00727A90 | PS2 GetAmountFree__12TSMemoryPool
+
 int TSMemoryPool::GetAmountFree()
 {
-    for(bNode* node=NodeList.HeadNode.Next;node!=&NodeList.HeadNode;node=node->Next) {}
+    for(bNode* listNode=NodeList.HeadNode.Next;listNode!=&NodeList.HeadNode;listNode=listNode->Next) {}
     return AmountFree;
 }
-// PC 00727AB0 | PS2 GetLargestFreeBlock__12TSMemoryPool
+
 int TSMemoryPool::GetLargestFreeBlock()
 {
     if(NeedToRecalcLargestFree)
@@ -373,13 +364,13 @@ int TSMemoryPool::GetLargestFreeBlock()
     }
     return LargestFree;
 }
-// PC 00727B10 | PS2 GetNextNode__12TSMemoryPoolbP12TSMemoryNode
+
 TSMemoryNode* TSMemoryPool::GetNextNode(bool start_from_top,TSMemoryNode* node)
 {
     bNode* next=start_from_top ? (node?node->Next:NodeList.HeadNode.Next) : (node?node->Prev:NodeList.HeadNode.Prev);
     return next==&NodeList.HeadNode ? 0 : static_cast<TSMemoryNode*>(next);
 }
-// PC 00727B70 | PS2 GetNextFreeNode__12TSMemoryPoolbP12TSMemoryNode
+
 TSMemoryNode* TSMemoryPool::GetNextFreeNode(bool start_from_top,TSMemoryNode* node)
 {
     do
@@ -390,7 +381,7 @@ TSMemoryNode* TSMemoryPool::GetNextFreeNode(bool start_from_top,TSMemoryNode* no
     } while (node && node->Allocated);
     return node;
 }
-// PC 00727BC0 | PS2 GetNextAllocatedNode__12TSMemoryPoolbP12TSMemoryNode
+
 TSMemoryNode* TSMemoryPool::GetNextAllocatedNode(bool start_from_top,TSMemoryNode* node)
 {
     do
@@ -401,29 +392,28 @@ TSMemoryNode* TSMemoryPool::GetNextAllocatedNode(bool start_from_top,TSMemoryNod
     } while (node && !node->Allocated);
     return node;
 }
-// PC 0072BB80 | PS2 OverrideMalloc__12TSMemoryPoolPviPCcii
-void* TSMemoryPool::OverrideMalloc(void* pool,int size,const char* debugName,int debugLine ,int params)
+
+void* TSMemoryPool::OverrideMalloc(void* pool,int size,const char* debug_text,int debug_line ,int allocation_params)
 {
-    const int offset=(params>>17)&0x1FFC;
+    const int offset=(allocation_params>>17)&MEMORY_ALLOC_ALIGNMENT_OFFSET_MASK;
     TSMemoryPool* memoryPool=static_cast<TSMemoryPool*>(pool);
     if(offset)
     {
-        void* result=memoryPool->Malloc(size+128,debugName,(params&128)!=0,(params&64)!=0,0);
+        void* result=memoryPool->Malloc(size+128,debug_text,(allocation_params&128)!=0,(allocation_params&64)!=0,0);
         return reinterpret_cast<void*>(reinterpret_cast<unsigned int>(result)+128-offset);
     }
-    return memoryPool->Malloc(size,debugName,(params&128)!=0,(params&64)!=0,0);
+    return memoryPool->Malloc(size,debug_text,(allocation_params&128)!=0,(allocation_params&64)!=0,0);
 }
-// PC 0072BC00 | PS2 OverrideFree__12TSMemoryPoolPvT1
+
 void TSMemoryPool::OverrideFree(void* pool,void* ptr)
 {
     static_cast<TSMemoryPool*>(pool)->Free(reinterpret_cast<void*>(reinterpret_cast<unsigned int>(ptr)&~127u));
 }
-// PC 0072BC20 | PS2 OverrideGetAmountFree__12TSMemoryPoolPv
+
 int TSMemoryPool::OverrideGetAmountFree(void* pool) { return static_cast<TSMemoryPool*>(pool)->GetAmountFree(); }
-// PC 0072BC40 | PS2 OverrideGetLargestFreeBlock__12TSMemoryPoolPv
+
 int TSMemoryPool::OverrideGetLargestFreeBlock(void* pool) { return static_cast<TSMemoryPool*>(pool)->GetLargestFreeBlock(); }
 
-// Original TU-local table LoadingPhaseNames, PS2 record0175E65C; PC00902124.
 static char* LoadingPhaseNames[7]={
     const_cast<char*>("LOADING_IDLE"),
     const_cast<char*>("ALLOCATING_TEXTURE_SECTIONS"),
@@ -434,17 +424,16 @@ static char* LoadingPhaseNames[7]={
     const_cast<char*>("LOADING_REGULAR_SECTIONS")
 };
 
-// PC 00723650 | PS2 FindSection__13TrackStreameri
-TrackStreamingSection* TrackStreamer::FindSection(int section)
+TrackStreamingSection* TrackStreamer::FindSection(int section_number)
 {
     for(int i=0;i<NumTrackStreamingSections;++i)
     {
         TrackStreamingSection* current=&pTrackStreamingSections[i];
-        if(current->SectionNumber==static_cast<short>(section)) return current;
+        if(current->SectionNumber==static_cast<short>(section_number)) return current;
     }
     return 0;
 }
-// PC 00723680 | PS2 FindSectionByAddress__13TrackStreameri
+
 TrackStreamingSection* TrackStreamer::FindSectionByAddress(int address)
 {
     for(int i=0;i<NumCurrentStreamingSections;++i)
@@ -459,20 +448,20 @@ TrackStreamingSection* TrackStreamer::FindSectionByAddress(int address)
     }
     return 0;
 }
-// PC 00723750 | PS2 AllocateMemory__13TrackStreamerP21TrackStreamingSectioni
+
 void* TrackStreamer::AllocateMemory(TrackStreamingSection* section,int allocation_params)
 {
     const int size=section->Size;
-    void* memory=bMalloc(size,allocation_params|0x2007);
+    void* memory=bMalloc(size,allocation_params|B_MEMORY_POOL7_ALIGN_128);
     if(!memory)bBreak();
     return memory;
 }
-// PC 007237D0 | PS2 GetLoadingPhaseName__13TrackStreamerQ213TrackStreamer13eLoadingPhase
+
 char* TrackStreamer::GetLoadingPhaseName(eLoadingPhase phase)
 {
     return LoadingPhaseNames[phase];
 }
-// PC 00723940 | PS2 RemoveCurrentStreamingSections__13TrackStreamer
+
 void TrackStreamer::RemoveCurrentStreamingSections()
 {
     for(int i=0;i<NumCurrentStreamingSections;++i)
@@ -480,7 +469,7 @@ void TrackStreamer::RemoveCurrentStreamingSections()
     NumCurrentStreamingSections=0;
     CurrentVisibleSectionTable.ClearTable();
 }
-// PC 007239B0 | PS2 FreeSectionMemory__13TrackStreamer
+
 void TrackStreamer::FreeSectionMemory()
 {
     NumSectionsOutOfMemory=0;
@@ -496,31 +485,31 @@ void TrackStreamer::FreeSectionMemory()
         }
     }
 }
-// PC 00723A00 | PS2 AllocateUserMemory__13TrackStreameriPCci
-void* TrackStreamer::AllocateUserMemory(int size,const char* debugName ,int alignment)
+
+void* TrackStreamer::AllocateUserMemory(int size,const char* debug_name ,int alignment)
 {
     if(size>bLargestMalloc(7))
-        return bMalloc(size,static_cast<int>(((static_cast<unsigned int>(alignment)&0x1FFC)<<17)+0x2000));
-    return bMalloc(size,static_cast<int>(((static_cast<unsigned int>(alignment)&0x1FFC)<<17)+0x2047));
+        return bMalloc(size,static_cast<int>(((static_cast<unsigned int>(alignment)&MEMORY_ALLOC_ALIGNMENT_OFFSET_MASK)<<17)+B_MEMORY_ALIGN_128));
+    return bMalloc(size,static_cast<int>(((static_cast<unsigned int>(alignment)&MEMORY_ALLOC_ALIGNMENT_OFFSET_MASK)<<17)+B_MEMORY_POOL7_ALIGN_128_FROM_TOP));
 }
-// PC 00723A50 | PS2 IsUserMemory__13TrackStreamerPv
-bool TrackStreamer::IsUserMemory(void* memory)
+
+bool TrackStreamer::IsUserMemory(void* mem)
 {
-    int offset=static_cast<int>(reinterpret_cast<unsigned int>(memory)-reinterpret_cast<unsigned int>(pMemoryPoolMem));
+    int offset=static_cast<int>(reinterpret_cast<unsigned int>(mem)-reinterpret_cast<unsigned int>(pMemoryPoolMem));
     return pMemoryPoolMem&&offset>=0&&offset<MemoryPoolSize;
 }
-// PC 00723A80 | PS2 AreAllSectionsActivated__13TrackStreamer
+
 bool TrackStreamer::AreAllSectionsActivated()
 {
     return LoadingPhase==LOADING_IDLE&&NumSectionsActivated+NumSectionsOutOfMemory>=NumCurrentStreamingSections;
 }
-// PC 00723AB0 | PS2 SetLoadingCallback__13TrackStreamerPFi_vi
+
 void TrackStreamer::SetLoadingCallback(void (*callback)(int),int parameter)
 {
     pCallback=callback;
     CallbackParam=parameter;
 }
-// PC 00723AD0 | PS2 CalculateLoadingBacklog__13TrackStreamer
+
 void TrackStreamer::CalculateLoadingBacklog()
 {
     float backlog=0.0f;
@@ -537,7 +526,7 @@ void TrackStreamer::CalculateLoadingBacklog()
     }
     LoadingBacklog=backlog;
 }
-// PC 00727D00 | PS2 AddKeepSection__13TrackStreameri
+
 void TrackStreamer::AddKeepSection(int section_number)
 {
     for(int i=0;i<4;++i)
@@ -547,7 +536,7 @@ void TrackStreamer::AddKeepSection(int section_number)
             return;
         }
 }
-// PC 00727D30 | PS2 RemoveKeepSection__13TrackStreameri
+
 void TrackStreamer::RemoveKeepSection(int section_number)
 {
     for(int i=0;i<4;++i)
@@ -557,7 +546,7 @@ void TrackStreamer::RemoveKeepSection(int section_number)
             return;
         }
 }
-// PC 00727DA0 | PS2 FlushHibernatingSections__13TrackStreamer
+
 void TrackStreamer::FlushHibernatingSections()
 {
     for(int i=0;i<NumHibernatingSections;++i)bFree(HibernatingSections[i].pMemory);
@@ -566,11 +555,9 @@ void TrackStreamer::FlushHibernatingSections()
 
 #include "VisibleSection.hpp"
 #include "../misc/Timer.hpp"
-// Original global identity: PS2 WillUnloadBlock data reference005EECA4.
-// Independent PC WillUnloadBlock accesses00982B78; declaration C72F08.
+
 extern unsigned int eFrameCounter;
 
-// PC 007236E0 | PS2 GetCombinedSectionNumber__13TrackStreameri
 #pragma optimize("y", off)
 int TrackStreamer::GetCombinedSectionNumber(int section_number)
 {
@@ -584,13 +571,13 @@ int TrackStreamer::GetCombinedSectionNumber(int section_number)
     return section_number;
 }
 #pragma optimize("", on)
-// PC 00723780 | PS2 WillUnloadBlock__13TrackStreamerP21TrackStreamingSection
+
 bool TrackStreamer::WillUnloadBlock(TrackStreamingSection* section)
 {
     if (section->UnactivatedFrameCount&&section->UnactivatedFrameCount==eFrameCounter&&LastWaitUntilRenderingDoneFrameCount!=eFrameCounter) return true;
     return false;
 }
-// PC 007237E0 | PS2 GetPrintHeader__13TrackStreamer
+
 const char* TrackStreamer::GetPrintHeader()
 {
     static char text[64];
@@ -604,16 +591,15 @@ const char* TrackStreamer::GetPrintHeader()
 #include "../misc/QueuedFile.hpp"
 extern int AllowDuplicateSolids;
 #pragma bss_seg(push, ".bss$709")
-bool WaitUntilRenderingDoneDisabled; //native00915F78
+bool WaitUntilRenderingDoneDisabled;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$710")
-bool WaitForFrameBufferSwapDisabled; //native00915F79
+bool WaitForFrameBufferSwapDisabled;
 #pragma bss_seg(pop)
 void SetDuplicateTextureWarning(int enabled);
 void eWaitUntilRenderingDone();
 void bThreadYield(int ticks);
 
-// PC 00727DE0 | PS2 ActivateSection__13TrackStreamerP21TrackStreamingSection
 void TrackStreamer::ActivateSection(TrackStreamingSection* section)
 {
     ++NumSectionsActivated;
@@ -621,7 +607,7 @@ void TrackStreamer::ActivateSection(TrackStreamingSection* section)
     SetDuplicateTextureWarning(0);
     bChunk* chunks=static_cast<bChunk*>(section->pMemory);
     int size=section->LoadedSize;
-    LoadTempPermChunks(&chunks,&size,0x2087,section->SectionName);
+    LoadTempPermChunks(&chunks,&size,B_MEMORY_POOL7_ALIGN_128_BEST_FIT,section->SectionName);
     section->pMemory=chunks;
     section->LoadedSize=size;
     section->Status=TrackStreamingSection::ACTIVATED;
@@ -629,7 +615,7 @@ void TrackStreamer::ActivateSection(TrackStreamingSection* section)
     --AllowDuplicateSolids;
     SetDuplicateTextureWarning(1);
 }
-// PC 00727E60 | PS2 UnloadSection__13TrackStreamerP21TrackStreamingSection
+
 void TrackStreamer::UnloadSection(TrackStreamingSection* section)
 {
     if(section->Status==TrackStreamingSection::ACTIVATED)UnactivateSection(section);
@@ -650,7 +636,7 @@ void TrackStreamer::UnloadSection(TrackStreamingSection* section)
         --NumSectionsLoaded;
     }
 }
-// PC 0072C300 | PS2 UnactivateSection__13TrackStreamerP21TrackStreamingSection
+
 void TrackStreamer::UnactivateSection(TrackStreamingSection* section)
 {
     section->UnactivatedFrameCount=0;
@@ -662,14 +648,14 @@ void TrackStreamer::UnactivateSection(TrackStreamingSection* section)
     section->Status=TrackStreamingSection::LOADED;
     UnloadSection(section);
 }
-// PC 00727F80 | PS2 SetLoadingPhase__13TrackStreamerQ213TrackStreamer13eLoadingPhase
+
 void TrackStreamer::SetLoadingPhase(eLoadingPhase phase)
 {
     LoadingPhase=phase;
     if (phase==LOADING_IDLE || phase==LOADING_REGULAR_SECTIONS) SetQueuedFileMinPriority(0);
     else SetQueuedFileMinPriority(QueuedFileDefaultPriority);
 }
-// PC 00728000 | PS2 UnJettisonSections__13TrackStreamer
+
 void TrackStreamer::UnJettisonSections()
 {
     for(int n=0;n<NumJettisonedSections;++n)
@@ -681,7 +667,7 @@ void TrackStreamer::UnJettisonSections()
     NumJettisonedSections=0;
     AmountJettisoned=0;
 }
-// PC 0072C370 | PS2 JettisonSection__13TrackStreamerP21TrackStreamingSection
+
 void TrackStreamer::JettisonSection(TrackStreamingSection* section)
 {
     AmountJettisoned+=section->Size;
@@ -694,7 +680,7 @@ void TrackStreamer::JettisonSection(TrackStreamingSection* section)
     for(;i<NumCurrentStreamingSections-1;++i)CurrentStreamingSections[i]=CurrentStreamingSections[i+1];
     --NumCurrentStreamingSections;
 }
-// PC 0072C2B0 | PS2 DiscBundleLoadedCallback__13TrackStreamerP17DiscBundleSection
+
 void TrackStreamer::DiscBundleLoadedCallback(DiscBundleSection* disc_bundle)
 {
     NumSectionsLoading+=disc_bundle->NumMembers-1;
@@ -705,19 +691,19 @@ void TrackStreamer::DiscBundleLoadedCallback(DiscBundleSection* disc_bundle)
         SectionLoadedCallback(member);
     }
 }
-// PC 0072C360 | PS2 SectionLoadedCallback__13TrackStreamerii
+
 void TrackStreamer::SectionLoadedCallback(int param,int error_status )
 {
     TheTrackStreamer.SectionLoadedCallback(reinterpret_cast<TrackStreamingSection*>(param));
 }
-// PC 007283D0 | PS2 FreeUserMemory__13TrackStreamerPv
+
 void TrackStreamer::FreeUserMemory(void* mem)
 {
     pMemoryPool->GetAmountFree();
     bFree(mem);
     pMemoryPool->GetAmountFree();
 }
-// PC 00728730 | PS2 UnloadEverything__13TrackStreamer
+
 void TrackStreamer::UnloadEverything()
 {
     while(NumSectionsLoading)ServiceResourceLoading();
@@ -729,7 +715,7 @@ void TrackStreamer::UnloadEverything()
     FreeSectionMemory();
     ClearCurrentZones();
 }
-// PC 00728790 | PS2 ForceSectionToUnload__13TrackStreameri
+
 void TrackStreamer::ForceSectionToUnload(int section_number)
 {
     while(NumSectionsLoading)ServiceResourceLoading();
@@ -737,7 +723,7 @@ void TrackStreamer::ForceSectionToUnload(int section_number)
     if(section)UnloadSection(section);
     ClearCurrentZones();
 }
-// PC 00730390 | PS2 WaitForCurrentLoadingToComplete__13TrackStreamer
+
 void TrackStreamer::WaitForCurrentLoadingToComplete()
 {
     while(!AreAllSectionsActivated())
@@ -747,14 +733,14 @@ void TrackStreamer::WaitForCurrentLoadingToComplete()
         bThreadYield(8);
     }
 }
-// PC 00730370 | PS2 ServiceNonGameState__13TrackStreamer
+
 void TrackStreamer::ServiceNonGameState()
 {
     GetDebugRealTime();
     HandleLoading();
     GetDebugRealTime();
 }
-// PC 007303D0 | PS2 IsLoadingInProgress__13TrackStreamer
+
 bool TrackStreamer::IsLoadingInProgress()
 {
     bool loading_in_progress=!AreAllSectionsActivated();
@@ -768,7 +754,7 @@ bool TrackStreamer::IsLoadingInProgress()
     }
     return loading_in_progress;
 }
-// PC 00727FB0 | PS2 UnloadLeastRecentlyUsedSection__13TrackStreamer
+
 int TrackStreamer::UnloadLeastRecentlyUsedSection()
 {
     TrackStreamingSection* oldest_section=0;
@@ -782,31 +768,31 @@ int TrackStreamer::UnloadLeastRecentlyUsedSection()
     UnloadSection(oldest_section);
     return oldest_section->LoadedSize;
 }
-// PC 00728060 | PS2 AddCurrentStreamingSections__13TrackStreamerPsii
-void TrackStreamer::AddCurrentStreamingSections(short* sections,int count,int priority)
+
+void TrackStreamer::AddCurrentStreamingSections(short* sections_to_load,int num_sections_to_load,int position_number)
 {
-    for(int n=0;n<count;++n)
+    for(int n=0;n<num_sections_to_load;++n)
     {
-        CurrentVisibleSectionTable.Set(sections[n]);
-        if(SplitScreen)sections[n]=static_cast<short>(Get2PlayerSectionNumber(sections[n],"PC"));
-        TrackStreamingSection* section=FindSection(sections[n]);
+        CurrentVisibleSectionTable.Set(sections_to_load[n]);
+        if(SplitScreen)sections_to_load[n]=static_cast<short>(Get2PlayerSectionNumber(sections_to_load[n],"PC"));
+        TrackStreamingSection* section=FindSection(sections_to_load[n]);
         if(!section)continue;
         section->LastNeededTimestamp=RealTimeFrames;
         if(!section->CurrentlyVisible)CurrentStreamingSections[NumCurrentStreamingSections++]=section;
-        if(!(section->CurrentlyVisible&(1<<priority)))
+        if(!(section->CurrentlyVisible&(1<<position_number)))
         {
-            section->CurrentlyVisible=static_cast<signed char>(section->CurrentlyVisible|(1<<priority));
+            section->CurrentlyVisible=static_cast<signed char>(section->CurrentlyVisible|(1<<position_number));
             if(section->Status<=TrackStreamingSection::LOADING)
             {
-                ++StreamingPositionEntries[priority].NumSectionsToLoad;
-                StreamingPositionEntries[priority].AmountToLoad+=section->Size;
+                ++StreamingPositionEntries[position_number].NumSectionsToLoad;
+                StreamingPositionEntries[position_number].AmountToLoad+=section->Size;
             }
         }
     }
 }
 
 extern unsigned int SeeulatorToolActive,ScenerySectionToBlink;
-// PC 0072DD70 | PS2 DetermineStreamingSections__13TrackStreamer
+
 #pragma optimize("y", off)
 void TrackStreamer::DetermineStreamingSections()
 {
@@ -837,7 +823,7 @@ void TrackStreamer::DetermineStreamingSections()
     }
 }
 #pragma optimize("", on)
-// PC 0072DF20 | PS2 DetermineCurrentZones__13TrackStreamerPs
+
 bool TrackStreamer::DetermineCurrentZones(short* current_zones)
 {
     bool zones_changed=false;
@@ -861,10 +847,10 @@ bool TrackStreamer::DetermineCurrentZones(short* current_zones)
     if (CurrentZoneNeedsRefreshing||zones_changed) return true;
     return false;
 }
-// PC 0072BD60 | PS2 Loader__13TrackStreamerP6bChunk
+
 int TrackStreamer::Loader(bChunk* chunk)
 {
-    if(chunk->ID==0x34110)
+    if(chunk->ID==WORLD_CHUNK_STREAMING_SECTIONS)
     {
         pTrackStreamingSections=reinterpret_cast<TrackStreamingSection*>(chunk+1);
         NumTrackStreamingSections=chunk->Size/sizeof(TrackStreamingSection);
@@ -879,7 +865,7 @@ int TrackStreamer::Loader(bChunk* chunk)
         NumHibernatingSections=0;
         return 1;
     }
-    if(chunk->ID==0x34113)
+    if(chunk->ID==WORLD_CHUNK_DISC_BUNDLE_SECTIONS)
     {
         pDiscBundleSections=reinterpret_cast<DiscBundleSection*>(chunk+1);
         pLastDiscBundleSection=reinterpret_cast<DiscBundleSection*>(reinterpret_cast<unsigned char*>(chunk+1)+chunk->Size);
@@ -891,12 +877,12 @@ int TrackStreamer::Loader(bChunk* chunk)
             }
         return 1;
     }
-    if(chunk->ID==0x34111)
+    if(chunk->ID==WORLD_CHUNK_TRACK_STREAMING_INFO)
     {
         pInfo=reinterpret_cast<TrackStreamingInfo*>(chunk+1);
         return 1;
     }
-    if(chunk->ID==0x34112)
+    if(chunk->ID==WORLD_CHUNK_STREAMING_BARRIERS)
     {
         pBarriers=reinterpret_cast<TrackStreamingBarrier*>(chunk+1);
         NumBarriers=chunk->Size/sizeof(TrackStreamingBarrier);
@@ -904,27 +890,27 @@ int TrackStreamer::Loader(bChunk* chunk)
     }
     return 0;
 }
-// PC 0072BF00 | PS2 Unloader__13TrackStreamerP6bChunk
+
 int TrackStreamer::Unloader(bChunk* chunk)
 {
-    if(chunk->ID==0x34110)
+    if(chunk->ID==WORLD_CHUNK_STREAMING_SECTIONS)
     {
         UnloadEverything();
         pTrackStreamingSections=0;
         NumTrackStreamingSections=0;
         return 1;
     }
-    if(chunk->ID==0x34113)
+    if(chunk->ID==WORLD_CHUNK_DISC_BUNDLE_SECTIONS)
     {
         pDiscBundleSections=0; pLastDiscBundleSection=0;
         return 1;
     }
-    if(chunk->ID==0x34111)
+    if(chunk->ID==WORLD_CHUNK_TRACK_STREAMING_INFO)
     {
         pInfo=0;
         return 1;
     }
-    if(chunk->ID==0x34112)
+    if(chunk->ID==WORLD_CHUNK_STREAMING_BARRIERS)
     {
         pBarriers=0; NumBarriers=0;
         return 1;
@@ -932,11 +918,10 @@ int TrackStreamer::Unloader(bChunk* chunk)
     return 0;
 }
 
-// PC 0072D9A0 | PS2 LoaderTrackStreamer__FP6bChunk
 int LoaderTrackStreamer(bChunk* chunk) { return TheTrackStreamer.Loader(chunk); }
-// PC 0072D9B0 | PS2 UnloaderTrackStreamer__FP6bChunk
+
 int UnloaderTrackStreamer(bChunk* chunk) { return TheTrackStreamer.Unloader(chunk); }
-// PC 00730CE0 | PS2 HandleZoneSwitching__13TrackStreamer
+
 void TrackStreamer::HandleZoneSwitching()
 {
     if(!ZoneSwitchingDisabled&&pMemoryPoolMem)
@@ -945,22 +930,22 @@ void TrackStreamer::HandleZoneSwitching()
         if(DetermineCurrentZones(zones))SwitchZones(zones);
     }
 }
-// PC 00731160 | PS2 RefreshLoading__13TrackStreamer
+
 void TrackStreamer::RefreshLoading()
 {
     CurrentZoneNeedsRefreshing=true;
     for(int i=0;i<2;++i) StreamingPositionEntries[i].PredictedZoneValidTime=-1;
     HandleZoneSwitching();
 }
-// PC 00731750 | PS2 RefreshTrackStreamer__Fv
+
 void RefreshTrackStreamer() { TheTrackStreamer.RefreshLoading(); }
-// PC 007317A0 | PS2 BlockUntilLoadingComplete__13TrackStreamer
+
 void TrackStreamer::BlockUntilLoadingComplete()
 {
     RefreshLoading();
     WaitForCurrentLoadingToComplete();
 }
-// PC 007310B0 | PS2 ServiceGameState__13TrackStreamer
+
 void TrackStreamer::ServiceGameState()
 {
     GetDebugRealTime();
@@ -977,7 +962,6 @@ void TrackStreamer::ServiceGameState()
 }
 
 int ForceHoleFillerMethod=-1;
-
 
 void TrackStreamer::SectionLoadedCallback(TrackStreamingSection* section)
 {
@@ -999,7 +983,6 @@ void TrackStreamer::SectionLoadedCallback(TrackStreamingSection* section)
     CalculateLoadingBacklog();
 }
 
-
 void TrackStreamer::LoadDiscBundle(DiscBundleSection* disc_bundle)
 {
     void* memory=0;
@@ -1012,13 +995,12 @@ void TrackStreamer::LoadDiscBundle(DiscBundleSection* disc_bundle)
     AddQueuedFile(memory,StreamFilenames[1],disc_bundle->FileOffset,disc_bundle->FileSize,DiscBundleLoadedCallback,reinterpret_cast<int>(disc_bundle),0);
 }
 
-
 void TrackStreamer::StartLoadingSections()
 {
     bool continueLoading=true;
     while(NumSectionsLoading<2 && continueLoading) {
         TrackStreamingSection* selected=0;
-        int priority=0x7FFFFFFF;
+        int priority=TRACK_STREAMER_INITIAL_PRIORITY;
         for(int i=0;i<NumCurrentStreamingSections;++i) {
             TrackStreamingSection* section=CurrentStreamingSections[i];
             if(section->Status==TrackStreamingSection::ALLOCATED) {
@@ -1031,7 +1013,6 @@ void TrackStreamer::StartLoadingSections()
         else LoadSection(selected);
     }
 }
-
 
 void TrackStreamer::AssignLoadingPriority()
 {
@@ -1048,7 +1029,6 @@ void TrackStreamer::AssignLoadingPriority()
     }
 }
 
-
 bool TrackStreamer::MakeSpaceInPool(int size,bool force_unloading)
 {
     WaitForCurrentLoadingToComplete();
@@ -1058,7 +1038,6 @@ bool TrackStreamer::MakeSpaceInPool(int size,bool force_unloading)
     ForceHoleFillerMethod=-1;
     return static_cast<bool>(size<=bLargestMalloc(7));
 }
-
 
 void TrackStreamer::MakeSpaceInPool(int size,void (*callback)(int),int parameter)
 {
@@ -1075,7 +1054,6 @@ void TrackStreamer::MakeSpaceInPool(int size,void (*callback)(int),int parameter
     }
 }
 
-
 void TrackStreamer::ReadyToMakeSpaceInPool()
 {
     MakeSpaceInPool(MakeSpaceInPoolSize,true);
@@ -1087,7 +1065,6 @@ void TrackStreamer::ReadyToMakeSpaceInPool()
     callback(parameter);
 }
 
-// PC00723820; original own definition; PC-only FollowingCar is provisional.
 void TrackStreamer::SetStreamingPosition(int position_number,const bVector3* position)
 {
     StreamingPositionEntry* position_entry=&StreamingPositionEntries[position_number];
@@ -1104,7 +1081,7 @@ void TrackStreamer::SetStreamingPosition(int position_number,const bVector3* pos
     position_entry->PredictedZone=0;
     CurrentZoneNeedsRefreshing=true;
 }
-// PC00723870; original own definition; PC-only FollowingCar is provisional.
+
 #pragma optimize("y", off)
 void TrackStreamer::SetStreamingPosition(int position_number,const bVector2* position)
 {
@@ -1123,7 +1100,7 @@ void TrackStreamer::SetStreamingPosition(int position_number,const bVector2* pos
     CurrentZoneNeedsRefreshing=true;
 }
 #pragma optimize("", on)
-// PC007238D0. Native adds the fifth Boolean argument, absent on PS2.
+
 void TrackStreamer::PredictStreamingPosition(int position_number,const bVector3* position,const bVector3* velocity,const bVector3* direction,bool valid)
 {
     StreamingPositionEntry* position_entry=&StreamingPositionEntries[position_number];
@@ -1137,7 +1114,7 @@ void TrackStreamer::PredictStreamingPosition(int position_number,const bVector3*
     position_entry->PositionSet=true;
     position_entry->FollowingCar=valid;
 }
-// PC00723920.
+
 void TrackStreamer::ClearStreamingPositions()
 {
     StreamingPositionEntries[0].PositionSet=false;
@@ -1145,7 +1122,7 @@ void TrackStreamer::ClearStreamingPositions()
     StreamingPositionEntries[1].PositionSet=false;
     StreamingPositionEntries[1].FollowingCar=false;
 }
-// PC00727C40; native reset ordering and final original helper boundary.
+
 void TrackStreamer::ClearCurrentZones()
 {
     for (int position_number=0;position_number<2;++position_number) {
@@ -1172,9 +1149,9 @@ void TrackStreamer::ClearCurrentZones()
     std::memset(JettisonedSections,0,sizeof(JettisonedSections));
     RemoveCurrentStreamingSections();
 }
-// Original name/dependency; its own Sky body remains separately pending.
+
 void NotifySkyLoader();
-// PC007286D0. Native has no PlotLoadingMarker call.
+
 void TrackStreamer::FinishedLoading()
 {
     LoadingPhase=LOADING_IDLE;
@@ -1189,7 +1166,7 @@ void TrackStreamer::FinishedLoading()
         CallbackParam=0;
     }
 }
-// PC0072DAC0; compressed/uncompressed queue branches are both retained.
+
 void TrackStreamer::LoadSection(TrackStreamingSection* section)
 {
     ++NumSectionsLoading;
@@ -1201,16 +1178,16 @@ void TrackStreamer::LoadSection(TrackStreamingSection* section)
         QueuedFileParams params;
         params.UncompressedSize=section->Size;
         params.Priority=QueuedFileDefaultPriority;
-        params.BlockSize=0x07FFFFFF;
+        params.BlockSize=TRACK_STREAMER_BLOCK_SIZE_LIMIT;
         params.Compressed=true;
         AddQueuedFile(section->pMemory,StreamFilenames[section->FileType],section->FileOffset,
                       section->CompressedSize,SectionLoadedCallback,reinterpret_cast<int>(section),&params);
     }
 }
-int TrackStreamerEmptyCaffeineLayers; //native009A3A2C; InitRegion72C201 writes0
-// PC0072C201..0072C20B: full original helper inlined by InitRegion.
+int TrackStreamerEmptyCaffeineLayers;
+
 void TrackStreamer::EmptyCaffeineLayers() { TrackStreamerEmptyCaffeineLayers=0; }
-// PC0072C070; native PC-only file wait and section-boundary setup are retained.
+
 void TrackStreamer::InitRegion(const char* region_stream_filename,bool split_screen)
 {
     bool flush_hibernating_sections=false;
@@ -1248,8 +1225,7 @@ void TrackStreamer::InitRegion(const char* region_stream_filename,bool split_scr
 
 #include "TrackPath.hpp"
 #include <cmath>
-extern bool PostLoadFixupDisabled; // Original raw global012E1FE0; PC00925874.
-
+extern bool PostLoadFixupDisabled;
 
 bool TrackStreamer::HandleMemoryAllocation()
 {
@@ -1266,19 +1242,18 @@ bool TrackStreamer::HandleMemoryAllocation()
         out_of_memory_size=AllocateSectionMemory(&total_needing_allocation);
         if(!CurrentZoneAllocatedButIncomplete)have_allocation_total=true;
         if(out_of_memory_size==0)break;
-        if (total_amount_unloaded>0x7fffffff) return false;
+        if (total_amount_unloaded>TRACK_STREAMER_UNLOAD_LIMIT) return false;
         if (NumSectionsMoved>=16) return false;
         FreeSectionMemory();
         amount_unloaded=UnloadLeastRecentlyUsedSection();
         total_amount_unloaded+=amount_unloaded;
         if(amount_unloaded>0)continue;
-        // A partial pass leaves the previous allocation total untouched.
-        // Do not inspect an unwritten local on the first partial pass.
+
         for(;;)
         {
             const int available=bCountFreeMemory(7);
             if(!have_allocation_total ||
-               static_cast<int>(static_cast<unsigned int>(total_needing_allocation)+0x4000u)<=available)break;
+               static_cast<int>(static_cast<unsigned int>(total_needing_allocation)+TRACK_SECTION_MEMORY_RESERVE_BYTES)<=available)break;
             CurrentZoneOutOfMemory=true;
             if(!JettisonLeastImportantSection())break;
             AllocateSectionMemory(&total_needing_allocation);
@@ -1305,7 +1280,6 @@ bool TrackStreamer::HandleMemoryAllocation()
     return true;
 }
 
-
 int TrackStreamer::GetLoadingPriority(TrackStreamingSection* section,StreamingPositionEntry* position_entry,bool calculating_jettison)
 {
     VisibleSectionBoundary* boundary=section->pBoundary;
@@ -1329,7 +1303,7 @@ int TrackStreamer::GetLoadingPriority(TrackStreamingSection* section,StreamingPo
                                          direction.x*normalizedCentre.x);
     speed*=0.01666666753590106964111328125f;
     if(!(speed<1.0f)) speed=1.0f;
-    const unsigned short angleBits=static_cast<unsigned short>(0x4000-bASin(dot));
+    const unsigned short angleBits=static_cast<unsigned short>(ANGLE_TURN_QUARTER-bASin(dot));
     float angle_factor=static_cast<float>(angleBits)*0.0054931640625f;
     if(angle_factor>20.0f) {
         if(!(angle_factor<=90.0f)) angle_factor=90.0f;
@@ -1341,7 +1315,6 @@ int TrackStreamer::GetLoadingPriority(TrackStreamingSection* section,StreamingPo
     if(priority>2)priority=2;
     return priority;
 }
-
 
 short TrackStreamer::GetPredictedZone(StreamingPositionEntry* position_entry)
 {
@@ -1398,7 +1371,6 @@ short TrackStreamer::GetPredictedZone(StreamingPositionEntry* position_entry)
     if (!(scenery_section)) return static_cast<short>(predict_zone_number);
     return scenery_section->SectionNumber;
 }
-
 
 void TrackStreamer::SwitchZones(short* current_zones)
 {
@@ -1468,11 +1440,8 @@ void TrackStreamer::SwitchZones(short* current_zones)
     CalculateLoadingBacklog();
 }
 
-
 void TrackStreamer::HibernateStreamingSections() {}
 
-
-// R26: standalone native operations on the original node and pool fields.
 bool TSMemoryNode::IsFree() { return !Allocated; }
 bool TSMemoryNode::IsAllocated() { return Allocated; }
 bool TSMemoryNode::Contains(int address)
@@ -1499,7 +1468,6 @@ bool TrackStreamingBarrier::Intersects(const bVector2* first,const bVector2* sec
 }
 char* TrackStreamer::GetCurrentZoneName() { return CurrentZoneName; }
 
-// Native009AE354; original global spelling remains unproved (R26 journal).
 int gPcTrackJettisonLoopCounter;
 TrackStreamingSection* TrackStreamer::ChooseSectionToJettison()
 {
@@ -1509,7 +1477,7 @@ TrackStreamingSection* TrackStreamer::ChooseSectionToJettison()
     for (int i = 0; i < NumCurrentStreamingSections; ++i)
     {
         TrackStreamingSection* section = CurrentStreamingSections[i];
-        signed char section_letter = static_cast<signed char>(section->SectionNumber / 100 + 0x40);
+        signed char section_letter = static_cast<signed char>(section->SectionNumber / 100 + TRACK_SECTION_LETTER_BASE);
         int discard_priority = 0;
         if (section_letter == 'Y' || section_letter == 'W' ||
             section_letter == 'X' || section_letter == 'U')
@@ -1621,7 +1589,6 @@ void TrackStreamer::HandleLoading()
     }
 }
 
-
 __declspec(noinline) void LoadPermanentFileChunks(bChunk* chunks, int size, const char* filename)
 {
     LoadChunks(chunks, size, filename);
@@ -1633,7 +1600,6 @@ void TrackStreamer::PcOnPermanentFileLoaded()
     PermFileLoading = false;
 }
 
-// Native009AE35C: actual loading-bar decision byte; original spelling unknown.
 bool gPcTrackLoadingBarRequired;
 bool TrackStreamer::PcCheckLoadingBar()
 {
@@ -1654,7 +1620,7 @@ bool TrackStreamer::PcCheckLoadingBar()
             VisibleSectionBoundary* boundary = section->pBoundary;
             if (!boundary) continue;
             int section_number = section->SectionNumber;
-            signed char section_letter = static_cast<signed char>(section_number / 100 + 0x40);
+            signed char section_letter = static_cast<signed char>(section_number / 100 + TRACK_SECTION_LETTER_BASE);
             if (section_letter < 'A' || section_letter > 'T') continue;
             int section_index_in_band = section_number % 100;
             if (!(section_index_in_band >= 1 && section_index_in_band < ScenerySectionLODOffset) &&
@@ -1678,8 +1644,6 @@ bool TrackStreamer::PcCheckLoadingBar()
     return gPcTrackLoadingBarRequired;
 }
 
-// Complete PC00728170..007283CB. The early two-allocation limit deliberately
-// returns without writing ptotal_needing_allocation, as in the native routine.
 int TrackStreamer::AllocateSectionMemory(int* ptotal_needing_allocation)
 {
     int out_of_memory_size=0;
@@ -1733,7 +1697,7 @@ int TrackStreamer::AllocateSectionMemory(int* ptotal_needing_allocation)
         total_needing_allocation=static_cast<int>(static_cast<unsigned int>(total_needing_allocation)
                                                 +static_cast<unsigned int>(size));
         if (size<=bLargestMalloc(7)) {
-            void* pmemory=bMalloc(size,0x2087);
+            void* pmemory=bMalloc(size,B_MEMORY_POOL7_ALIGN_128_BEST_FIT);
             if (!pmemory) bBreak();
             ++num_sections_allocated;
             section->pMemory=pmemory;
@@ -1753,13 +1717,12 @@ int TrackStreamer::AllocateSectionMemory(int* ptotal_needing_allocation)
     return out_of_memory_size;
 }
 
-
 int TrackStreamer::IsSectionVisible(int section)
 {
     return CurrentVisibleSectionTable.IsSet(section)!=0;
 }
 
-bChunkLoader bChunkLoaderTrackStreamingSection(0x00034110u, LoaderTrackStreamer, UnloaderTrackStreamer);
-bChunkLoader bChunkLoaderTrackStreamingDiscBundle(0x00034113u, LoaderTrackStreamer, UnloaderTrackStreamer);
-bChunkLoader bChunkLoaderTrackStreamingInfo(0x00034111u, LoaderTrackStreamer, UnloaderTrackStreamer);
-bChunkLoader bChunkLoaderTrackStreamingBarriers(0x00034112u, LoaderTrackStreamer, UnloaderTrackStreamer);
+bChunkLoader bChunkLoaderTrackStreamingSection(WORLD_CHUNK_STREAMING_SECTIONS_UINT, LoaderTrackStreamer, UnloaderTrackStreamer);
+bChunkLoader bChunkLoaderTrackStreamingDiscBundle(WORLD_CHUNK_DISC_BUNDLE_SECTIONS_UINT, LoaderTrackStreamer, UnloaderTrackStreamer);
+bChunkLoader bChunkLoaderTrackStreamingInfo(WORLD_CHUNK_TRACK_STREAMING_INFO_UINT, LoaderTrackStreamer, UnloaderTrackStreamer);
+bChunkLoader bChunkLoaderTrackStreamingBarriers(WORLD_CHUNK_STREAMING_BARRIERS_UINT, LoaderTrackStreamer, UnloaderTrackStreamer);

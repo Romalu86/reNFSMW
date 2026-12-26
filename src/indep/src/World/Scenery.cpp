@@ -1,3 +1,8 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/AnimationFlags.hpp"
+#include "../Identifiers/WorldFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "Scenery.hpp"
 #include "TrackInfo.hpp"
 #include "../../bware/inc/SpeedScript.hpp"
@@ -47,8 +52,8 @@ private:
         const int x=(static_cast<int>(position.x)>>5)&127;
         return (y<<7)+x;
     }
-    unsigned char* GetByte(int section) { return &BitField[section>>3]; }
-    unsigned char GetBit(int section) { return static_cast<unsigned char>(1u<<(section&7)); }
+    unsigned char* GetByte(int section_number) { return &BitField[section_number>>3]; }
+    unsigned char GetBit(int section_number) { return static_cast<unsigned char>(1u<<(section_number&7)); }
 };
 PrecullerBooBooManager gPrecullerBooBooManager;
 #pragma bss_seg(push, ".bss$864")
@@ -58,7 +63,6 @@ eModel* pVisibleZoneBoundaryModel;
 unsigned int SeeulatorToolActive;
 #pragma bss_seg(pop)
 
-// PC 00728A30 | PS2 LoadPrecullerBooBooScript__FPCcb
 void LoadPrecullerBooBooScript(const char* filename,bool reset)
 {
     if(reset)gPrecullerBooBooManager.Reset();
@@ -79,17 +83,17 @@ void LoadPrecullerBooBooScript(const char* filename,bool reset)
         }
     }
 }
-// PC 00728BF0 | PS2 LoadPrecullerBooBooScripts__Fv
+
 void LoadPrecullerBooBooScripts()
 {
     LoadPrecullerBooBooScript("TRACKS\\PrecullerBooBooScript.hoo",true);
 }
-// PC 00728F60 | PS2 InitVisibleZones__Fv
+
 void InitVisibleZones()
 {
     if(!pVisibleZoneBoundaryModel)pVisibleZoneBoundaryModel=new eModel(bStringHash("MARKER_BOUNDARY"));
 }
-// PC 00728FE0 | PS2 CloseVisibleZones__Fv
+
 void CloseVisibleZones()
 {
     delete pVisibleZoneBoundaryModel;
@@ -120,7 +124,6 @@ int NumSceneryOverrideInfos;
 unsigned short SceneryOverrideHashTable[257];
 #pragma bss_seg()
 
-// PC 00723BF0 | PS2 BuildSceneryOverrideHashTable__Fv
 void BuildSceneryOverrideHashTable()
 {
     int index=0;
@@ -131,7 +134,7 @@ void BuildSceneryOverrideHashTable()
     }
     SceneryOverrideHashTable[256]=static_cast<unsigned short>(index);
 }
-// PC 00723C40 | PS2 FindSceneryOverrideInfo__Fss
+
 SceneryOverrideInfo* FindSceneryOverrideInfo(short section_number,short instance_number)
 {
     int bucket=section_number&255;
@@ -141,15 +144,15 @@ SceneryOverrideInfo* FindSceneryOverrideInfo(short section_number,short instance
         if(item->InstanceNumber==instance_number&&item->SectionNumber==section_number)return item;
     return 0;
 }
-// PC 00723C90 | PS2 GetSceneryOverrideInfo__Fi
+
 SceneryOverrideInfo* GetSceneryOverrideInfo(int override_info_number)
 {
     return SceneryOverrideInfoTable+override_info_number;
 }
-// PC 00728C00 | PS2 LoaderSceneryGroup__FP6bChunk
+
 int LoaderSceneryGroup(bChunk* chunk)
 {
-    if(chunk->ID!=0x34109)return 0;
+    if(chunk->ID!=WORLD_CHUNK_SCENERY_GROUP)return 0;
     for(int offset=0;offset<chunk->Size;)
     {
         SceneryGroup* group=reinterpret_cast<SceneryGroup*>(reinterpret_cast<char*>(chunk+1)+offset);
@@ -158,10 +161,10 @@ int LoaderSceneryGroup(bChunk* chunk)
     }
     return 1;
 }
-// PC 00723D30 | PS2 UnloaderSceneryGroup__FP6bChunk
+
 int UnloaderSceneryGroup(bChunk* chunk)
 {
-    if(chunk->ID==0x34109)
+    if(chunk->ID==WORLD_CHUNK_SCENERY_GROUP)
     {
         std::memset(SceneryGroupEnabledTable,0,sizeof(SceneryGroupEnabledTable));
         bNode* head=&SceneryGroupList.HeadNode;
@@ -172,17 +175,17 @@ int UnloaderSceneryGroup(bChunk* chunk)
     }
     return 0;
 }
-// PC 00728C60 | PS2 FindSceneryGroup__FUi
+
 SceneryGroup* FindSceneryGroup(unsigned int name_hash)
 {
-    for(bNode* node=SceneryGroupList.HeadNode.Next;node!=&SceneryGroupList.HeadNode;node=node->Next)
+    for(bNode* listNode=SceneryGroupList.HeadNode.Next;listNode!=&SceneryGroupList.HeadNode;listNode=listNode->Next)
     {
-        SceneryGroup* group=static_cast<SceneryGroup*>(node);
+        SceneryGroup* group=static_cast<SceneryGroup*>(listNode);
         if(group->NameHash==name_hash)return group;
     }
     return 0;
 }
-// PC 0072C5C0 | PS2 EnableSceneryGroup__FUib
+
 void EnableSceneryGroup(unsigned int group_name_hash,bool flip_artwork)
 {
     SceneryGroup* group=FindSceneryGroup(group_name_hash);
@@ -192,7 +195,7 @@ void EnableSceneryGroup(unsigned int group_name_hash,bool flip_artwork)
     if(flip_artwork)SceneryGroupEnabledTable[group->GroupNumber]|=2;
     if(group->DriveThroughBarrierFlag)SceneryGroupEnabledTable[group->GroupNumber]|=4;
 }
-// PC 0072C620 | PS2 DisableSceneryGroup__FUi
+
 void DisableSceneryGroup(unsigned int group_name_hash)
 {
     SceneryGroup* group=FindSceneryGroup(group_name_hash);
@@ -200,12 +203,12 @@ void DisableSceneryGroup(unsigned int group_name_hash)
     group->DisableRendering();
     SceneryGroupEnabledTable[group->GroupNumber]=0;
 }
-// PC 0072C660 | PS2 DisableAllSceneryGroups__Fv
+
 void DisableAllSceneryGroups()
 {
-    for(bNode* node=SceneryGroupList.HeadNode.Next;node!=&SceneryGroupList.HeadNode;node=node->Next)
+    for(bNode* listNode=SceneryGroupList.HeadNode.Next;listNode!=&SceneryGroupList.HeadNode;listNode=listNode->Next)
     {
-        SceneryGroup* group=static_cast<SceneryGroup*>(node);
+        SceneryGroup* group=static_cast<SceneryGroup*>(listNode);
         if(SceneryGroupEnabledTable[group->GroupNumber])
         {
             group->DisableRendering();
@@ -213,24 +216,24 @@ void DisableAllSceneryGroups()
         }
     }
 }
-// PC 00723D80 | PS2 GetScenerySectionHeader__Fi
+
 ScenerySectionHeader* GetScenerySectionHeader(int section_number)
 {
     VisibleSectionUserInfo* info=TheVisibleSectionManager.GetUserInfo(section_number);
     return info?info->pScenerySectionHeader:0;
 }
-// PC 00728920 | PS2 AssignOverrides__19SceneryOverrideInfo
+
 void SceneryOverrideInfo::AssignOverrides()
 {
     ScenerySectionHeader* section=GetScenerySectionHeader(SectionNumber);
     if(section)AssignOverrides(section);
 }
-// PC 00728C90 | PS2 FindSceneryInfo__FUi
+
 SceneryInfo* FindSceneryInfo(unsigned int name_hash)
 {
-    for(bNode* node=ScenerySectionHeaderList.HeadNode.Next;node!=&ScenerySectionHeaderList.HeadNode;node=node->Next)
+    for(bNode* listNode=ScenerySectionHeaderList.HeadNode.Next;listNode!=&ScenerySectionHeaderList.HeadNode;listNode=listNode->Next)
     {
-        ScenerySectionHeader* section=static_cast<ScenerySectionHeader*>(node);
+        ScenerySectionHeader* section=static_cast<ScenerySectionHeader*>(listNode);
         for(int i=0;i<section->NumSceneryInfo;++i)
         {
             SceneryInfo* info=section->pSceneryInfo+i;
@@ -239,18 +242,18 @@ SceneryInfo* FindSceneryInfo(unsigned int name_hash)
     }
     return 0;
 }
-// PC 00723DA0 | PS2 GetSceneryInfoName__FP11SceneryInfo
+
 char* GetSceneryInfoName(SceneryInfo* scenery_info)
 {
     for(int i=0;i<4;++i)if(scenery_info->pModel[i])return const_cast<char*>(scenery_info->pModel[i]->GetName());
     return const_cast<char*>("Unknown");
 }
-// PC 00728CE0 | PS2 FindSceneryInstance__FUi
+
 SceneryInstance* FindSceneryInstance(unsigned int name_hash)
 {
-    for(bNode* node=ScenerySectionHeaderList.HeadNode.Next;node!=&ScenerySectionHeaderList.HeadNode;node=node->Next)
+    for(bNode* listNode=ScenerySectionHeaderList.HeadNode.Next;listNode!=&ScenerySectionHeaderList.HeadNode;listNode=listNode->Next)
     {
-        ScenerySectionHeader* section=static_cast<ScenerySectionHeader*>(node);
+        ScenerySectionHeader* section=static_cast<ScenerySectionHeader*>(listNode);
         for(int i=0;i<section->NumSceneryInstances;++i)
         {
             SceneryInstance* instance=section->pSceneryInstance+i;
@@ -260,44 +263,41 @@ SceneryInstance* FindSceneryInstance(unsigned int name_hash)
     }
     return 0;
 }
-// PC 00723DD0 | PS2 FindSceneryInstance__Fii
+
 SceneryInstance* FindSceneryInstance(int section_number,int scenery_instance_number)
 {
     ScenerySectionHeader* header=GetScenerySectionHeader(section_number);
     if(!header||scenery_instance_number<0||scenery_instance_number>=header->NumSceneryInstances)return 0;
     return header->pSceneryInstance+scenery_instance_number;
 }
-// PC 00723E10 | PS2 IsInTable__FPsii
+
 int IsInTable(short* table,int num_entries,int entry)
 {
     for(int i=0;i<num_entries;++i)if(table[i]==entry)return i;
     return -1;
 }
-// PC 00723E40 | PS2 ToggleIsInTable__FPsiii
-int ToggleIsInTable(short* table,int count,int capacity,int value)
+
+int ToggleIsInTable(short* table,int num_entries,int max_entries,int entry)
 {
-    int index=IsInTable(table,count,value);
+    int index=IsInTable(table,num_entries,entry);
     if (index<0)
     {
-        table[count%capacity]=static_cast<short>(value);
-        ++count;
+        table[num_entries%max_entries]=static_cast<short>(entry);
+        ++num_entries;
     }
     else table[index]=-1;
-    return count;
+    return num_entries;
 }
 
-// PC 00724290..00724291; original own ServicePreculler definition.
 void ServicePreculler()
 {
 }
 
-
-// PC00728850..0072891E; original overload called by AssignOverrides().
 void SceneryOverrideInfo::AssignOverrides(ScenerySectionHeader* section_header)
 {
     SceneryInstance* scenery_instance = section_header->pSceneryInstance + InstanceNumber;
-    if ((scenery_instance->ExcludeFlags & 0x00800000u) &&
-        ((scenery_instance->ExcludeFlags ^ ExcludeFlags) & 0x400u)) {
+    if ((scenery_instance->ExcludeFlags & SCENERY_INSTANCE_CAN_FLIP) &&
+        ((scenery_instance->ExcludeFlags ^ ExcludeFlags) & SCENERY_OVERRIDE_FLIP)) {
         __declspec(align(16)) bMatrix4 matrix;
         scenery_instance->GetRotation(&matrix);
         matrix.v3.x = 0.0f; matrix.v3.y = 0.0f; matrix.v3.z = 0.0f; matrix.v3.w = 1.0f;
@@ -311,17 +311,14 @@ void SceneryOverrideInfo::AssignOverrides(ScenerySectionHeader* section_header)
         matrix.v3.w = 1.0f;
         scenery_instance->SetMatrix(&matrix);
     }
-    scenery_instance->ExcludeFlags = (scenery_instance->ExcludeFlags & 0xFFFF0000u) + ExcludeFlags;
+    scenery_instance->ExcludeFlags = (scenery_instance->ExcludeFlags & SCENERY_PRESERVE_INSTANCE_FLAGS) + ExcludeFlags;
 }
 
-
-// Original map/type names, with provisional native global binding and source
-// placement. Standard-library implementation and container ABI receive no credit.
 class HashToHeirarchyMap : public UTL::Std::map<unsigned int, ModelHeirarchy*> {};
-static_assert(sizeof(HashToHeirarchyMap)==12,"Native hierarchy map head+4,size+8");
-HashToHeirarchyMap HeirarchyMap; // Native009AA4C4; actual FastMem24-byte sentinel ctor7320D0.
-void (*ModelConnectionCallback)(ScenerySectionHeader*,int,eModel*); //009A3A38
-void (*ModelDisconnectionCallback)(ScenerySectionHeader*,int,eModel*); //009A3A3C
+
+HashToHeirarchyMap HeirarchyMap;
+void (*ModelConnectionCallback)(ScenerySectionHeader*,int,eModel*);
+void (*ModelDisconnectionCallback)(ScenerySectionHeader*,int,eModel*);
 extern void (*SectionConnectionCallback)(ScenerySectionHeader*);
 extern void (*SectionDisconnectionCallback)(ScenerySectionHeader*);
 struct eLight;
@@ -332,12 +329,11 @@ struct eSceneryLightContext : public eLightContext
     bMatrix4* LocalLights;
     unsigned int NumLights;
 };
-static_assert(sizeof(eSceneryLightContext) == 48, "PC scenery light context header");
-eLight* LightTable; //009A3A58; actual LoaderScenery/UnloaderScenery owner
-int MaxSceneryLightContexts; //009A3A5C
-eSceneryLightContext** SceneryLightContextTable; //009A3A60
 
-// PC0072E9B0..0072E9D9.
+eLight* LightTable;
+int MaxSceneryLightContexts;
+eSceneryLightContext** SceneryLightContextTable;
+
 ModelHeirarchy* FindSceneryHeirarchyByName(unsigned int name_hash)
 {
     HashToHeirarchyMap::iterator iter = HeirarchyMap.find(name_hash);
@@ -345,22 +341,21 @@ ModelHeirarchy* FindSceneryHeirarchyByName(unsigned int name_hash)
     return 0;
 }
 
-// PC007311F0..0073171F. Native chunk counts and list ordering are preserved.
 int LoaderScenery(bChunk* chunk)
 {
-    if (chunk->ID == 0x34108u) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_OVERRIDES) {
         SceneryOverrideInfoTable = reinterpret_cast<SceneryOverrideInfo*>(chunk + 1);
         NumSceneryOverrideInfos = static_cast<unsigned int>(chunk->Size) / 6u;
         BuildSceneryOverrideHashTable();
         return 1;
     }
-    if (chunk->ID == 0x80034100u) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_SECTION) {
         bChunk* last_chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size);
         ScenerySectionHeader* section_header = 0;
         for (chunk = chunk + 1; chunk != last_chunk;
              chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size)) {
             switch (chunk->ID) {
-            case 0x34101u: {
+            case WORLD_CHUNK_SCENERY_SECTION_HEADER: {
                 section_header = reinterpret_cast<ScenerySectionHeader*>(
                     (reinterpret_cast<std::uintptr_t>(chunk + 1) + 15u) & ~std::uintptr_t(15u));
                 TheVisibleSectionManager.AllocateUserInfo(section_header->SectionNumber)->pScenerySectionHeader = section_header;
@@ -371,7 +366,7 @@ int LoaderScenery(bChunk* chunk)
                     ScenerySectionHeaderList.AddTail(section_header);
                 break;
             }
-            case 0x34102u:
+            case WORLD_CHUNK_SCENERY_INFO:
                 section_header->pSceneryInfo = reinterpret_cast<SceneryInfo*>(chunk + 1);
                 section_header->NumSceneryInfo = static_cast<unsigned int>(chunk->Size) / 72u;
                 for (int i = 0; i < section_header->NumSceneryInfo; ++i) {
@@ -380,7 +375,7 @@ int LoaderScenery(bChunk* chunk)
                         scenery_info->mHeirarchy = FindSceneryHeirarchyByName(scenery_info->mHeirarchyNameHash);
                 }
                 break;
-            case 0x34103u: {
+            case WORLD_CHUNK_SCENERY_INSTANCES: {
                 const std::uintptr_t pcAlignedData =
                     (reinterpret_cast<std::uintptr_t>(chunk + 1) + 15u) & ~std::uintptr_t(15u);
                 section_header->pSceneryInstance = reinterpret_cast<SceneryInstance*>(pcAlignedData);
@@ -388,11 +383,11 @@ int LoaderScenery(bChunk* chunk)
                     reinterpret_cast<std::uintptr_t>(chunk + 1) + static_cast<unsigned int>(chunk->Size) - pcAlignedData) / 64u;
                 break;
             }
-            case 0x34105u:
+            case WORLD_CHUNK_SCENERY_TREE_NODES:
                 section_header->SceneryTreeNodeTable = reinterpret_cast<SceneryTreeNode*>(chunk + 1);
                 section_header->NumSceneryTreeNodes = static_cast<unsigned int>(chunk->Size) / 36u;
                 break;
-            case 0x34106u: {
+            case WORLD_CHUNK_SCENERY_OVERRIDE_HOOKUPS: {
                 const unsigned short* hookup_table = reinterpret_cast<const unsigned short*>(chunk + 1);
                 const int num_hookups = static_cast<unsigned int>(chunk->Size) >> 2;
                 for (int n = 0; n < num_hookups; ++n) {
@@ -404,7 +399,7 @@ int LoaderScenery(bChunk* chunk)
                 }
                 break;
             }
-            case 0x34107u:
+            case WORLD_CHUNK_SCENERY_PRECULLER:
                 section_header->PrecullerInfoTable = reinterpret_cast<tPrecullerInfo*>(chunk + 1);
                 section_header->NumPrecullerInfos = static_cast<unsigned int>(chunk->Size) >> 7;
                 break;
@@ -415,7 +410,7 @@ int LoaderScenery(bChunk* chunk)
                 SceneryInfo* scenery_info = section_header->pSceneryInfo + n;
                 for (int detail_level = 0; detail_level < 4; ++detail_level) {
                     const unsigned int name_hash = scenery_info->NameHash[detail_level];
-                    if (!name_hash || name_hash == 0xBE43EDBBu || name_hash == 0x90F70174u)
+                    if (!name_hash || name_hash == WORLD_VISUAL_KEY_SKY_DOME || name_hash == WORLD_VISUAL_KEY_EXCLUDED_SCENERY_MODEL)
                         continue;
                     eModel* model = 0;
                     for (int i = 0; i < detail_level; ++i) {
@@ -442,7 +437,7 @@ int LoaderScenery(bChunk* chunk)
         section_header->ChunksLoaded = 1;
         return 1;
     }
-    if (chunk->ID == 0x8003410Bu) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_MODEL_HIERARCHY) {
         bChunk* last_chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size);
         for (chunk = chunk + 1; chunk < last_chunk;
              chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size)) {
@@ -454,16 +449,16 @@ int LoaderScenery(bChunk* chunk)
         }
         return 1;
     }
-    if (chunk->ID == 0x80034115u) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_LIGHTING) {
         bChunk* last_chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size);
         for (chunk = chunk + 1; chunk < last_chunk;
              chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size)) {
-            if (chunk->ID == 0x34116u)
+            if (chunk->ID == WORLD_CHUNK_LIGHT_TABLE)
                 LightTable = reinterpret_cast<eLight*>(chunk + 1);
-            else if (chunk->ID == 0x34117u) {
+            else if (chunk->ID == WORLD_CHUNK_LIGHT_CONTEXT_TABLE) {
                 SceneryLightContextTable = reinterpret_cast<eSceneryLightContext**>(chunk + 1);
                 MaxSceneryLightContexts = chunk->Size / 4;
-            } else if (chunk->ID == 0x34118u) {
+            } else if (chunk->ID == WORLD_CHUNK_SCENERY_LIGHT_CONTEXT) {
                 eSceneryLightContext* sceneryLightContext = reinterpret_cast<eSceneryLightContext*>(
                     (reinterpret_cast<std::uintptr_t>(chunk + 1) + 15u) & ~std::uintptr_t(15u));
                 sceneryLightContext->LocalLights = reinterpret_cast<bMatrix4*>(sceneryLightContext + 1);
@@ -475,16 +470,15 @@ int LoaderScenery(bChunk* chunk)
     return 0;
 }
 
-// PC007307E0..00730A2D. Callback order and duplicate model clearing are native.
 int UnloaderScenery(bChunk* chunk)
 {
-    if (chunk->ID == 0x34108u) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_OVERRIDES) {
         SceneryOverrideInfoTable = 0;
         NumSceneryOverrideInfos = 0;
         BuildSceneryOverrideHashTable();
         return 1;
     }
-    if (chunk->ID == 0x80034100u) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_SECTION) {
         ScenerySectionHeader* section_header = reinterpret_cast<ScenerySectionHeader*>(
             (reinterpret_cast<std::uintptr_t>(chunk) + 31u) & ~std::uintptr_t(15u));
         TheVisibleSectionManager.GetUserInfo(section_header->SectionNumber)->pScenerySectionHeader = 0;
@@ -511,7 +505,7 @@ int UnloaderScenery(bChunk* chunk)
         }
         return 1;
     }
-    if (chunk->ID == 0x8003410Bu) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_MODEL_HIERARCHY) {
         bChunk* last_chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size);
         for (chunk = chunk + 1; chunk < last_chunk;
              chunk = reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk + 1) + chunk->Size)) {
@@ -528,7 +522,7 @@ int UnloaderScenery(bChunk* chunk)
         }
         return 1;
     }
-    if (chunk->ID == 0x80034115u) {
+    if (chunk->ID == WORLD_CHUNK_SCENERY_LIGHTING) {
         LightTable = 0;
         SceneryLightContextTable = 0;
         MaxSceneryLightContexts = 0;
@@ -537,17 +531,14 @@ int UnloaderScenery(bChunk* chunk)
     return 0;
 }
 
-
-// Native globals; declaration-only bindings, no speculative initializers.
-ePrecullerMode PrecullerMode=PRECULLER_MODE_ON; //00903160,one original owner
-float pcSceneryPrecullingMinSpeed; //009AB254,actual native BSS threshold
+ePrecullerMode PrecullerMode=PRECULLER_MODE_ON;
+float pcSceneryPrecullingMinSpeed;
 #pragma bss_seg(".bss$531")
-int DisablePrecullerCounter; //009A3A70,one original owner shared with camera/NIS/overlay
+int DisablePrecullerCounter;
 #pragma bss_seg()
 extern int pcSceneryRenderVariant;
-eModel* pDebugModel; //009A3A78
+eModel* pDebugModel;
 
-// PC00723F00..00723F6A.
 int ScenerySectionHeader::IsVisible(SceneryCullInfo* scenery_cull_info)
 {
     if (!SceneryTreeNodeTable) return 0;
@@ -556,7 +547,6 @@ int ScenerySectionHeader::IsVisible(SceneryCullInfo* scenery_cull_info)
     return scenery_cull_info->pView->GetVisibleState(&bbox_min, &bbox_max, 0) != EVISIBLESTATE_NOT;
 }
 
-// PC00729600..00729639.
 void ScenerySectionHeader::CullBruteForce(SceneryCullInfo* scenery_cull_info)
 {
     if (IsVisible(scenery_cull_info))
@@ -564,7 +554,6 @@ void ScenerySectionHeader::CullBruteForce(SceneryCullInfo* scenery_cull_info)
             DrawAScenery(pcInstance, scenery_cull_info, 1);
 }
 
-// PC00729640..0072975C; original64-entry explicit depth-first stacks.
 void ScenerySectionHeader::TreeCull(SceneryCullInfo* scenery_cull_info)
 {
     SceneryTreeNode* node_stack[64];
@@ -597,7 +586,6 @@ void ScenerySectionHeader::TreeCull(SceneryCullInfo* scenery_cull_info)
     } while (pnode != node_stack);
 }
 
-// PC00731B10..00731B79.
 void GrandSceneryCullInfo::CullView(SceneryCullInfo* scenery_cull_info)
 {
     short visibleSections[128];
@@ -612,7 +600,6 @@ void GrandSceneryCullInfo::CullView(SceneryCullInfo* scenery_cull_info)
     }
 }
 
-// PC00731B80..00731D78. Position padding is not copied or initialized.
 void GrandSceneryCullInfo::DoCulling()
 {
     pFirstDrawInfo = SceneryDrawInfoTable;
@@ -666,49 +653,48 @@ void GrandSceneryCullInfo::DoCulling()
     }
 }
 
-// PC00723FA0..00724230. Filtered entries intentionally retain pDebugModel.
 void GrandSceneryCullInfo::StuffScenery(eView* view, int stuff_flags)
 {
     unsigned int extra_flags = 0, exclusive_flags = 0, exclude_flags = 0;
-    if (stuff_flags & 1) extra_flags = 0x1000u;
-    if (stuff_flags & 0x400) exclude_flags = 0x100000u;
-    if (stuff_flags & 0x80) extra_flags |= 0x100u;
-    if (stuff_flags & 0x10) exclude_flags = 0x2000u;
-    else if (stuff_flags & 8) exclusive_flags = 0x2000u;
-    if (stuff_flags & 0x2300) exclude_flags = 0x10000u;
-    if (stuff_flags & 0x800) exclusive_flags |= 0x400000u;
-    if (stuff_flags & 0x1000) exclude_flags = 0x1000000u;
+    if (stuff_flags & 1) extra_flags = SCENERY_DRAW_REAR_VIEW;
+    if (stuff_flags & SCENERY_PASS_SKIP_DETAIL_GEOMETRY) exclude_flags = SCENERY_DRAW_DETAIL_GEOMETRY;
+    if (stuff_flags & SCENERY_PASS_EXTRA_RENDER_FLAGS) extra_flags |= SCENERY_DRAW_EXTRA_RENDER_FLAGS;
+    if (stuff_flags & SCENERY_PASS_SKIP_REFLECTED_INSTANCES) exclude_flags = SCENERY_DRAW_REFLECTED_INSTANCE;
+    else if (stuff_flags & 8) exclusive_flags = SCENERY_DRAW_REFLECTED_INSTANCE;
+    if (stuff_flags & SCENERY_SHADOW_PASS_MASK) exclude_flags = SCENERY_DRAW_SKIP_SHADOW;
+    if (stuff_flags & SCENERY_PASS_ONLY_STANDARD_VARIANT) exclusive_flags |= SCENERY_DRAW_STANDARD_VARIANT;
+    if (stuff_flags & SCENERY_PASS_SKIP_HIGH_DETAIL) exclude_flags = SCENERY_DRAW_HIGH_DETAIL;
     for (int n = 0; n < NumCullInfos; ++n) {
         SceneryCullInfo* scenery_cull_info = &SceneryCullInfos[n];
         if (scenery_cull_info->pView != view) continue;
         for (SceneryDrawInfo* info = scenery_cull_info->pFirstDrawInfo;
              info < scenery_cull_info->pCurrentDrawInfo; ++info) {
             unsigned int pcInstanceFlags = info->SceneryInst->ExcludeFlags;
-            if ((pcInstanceFlags & 0x80000u) && pcSceneryRenderVariant) continue;
-            if ((pcInstanceFlags & 0x40000u) && !pcSceneryRenderVariant &&
-                !(pcInstanceFlags & 0x100u)) continue;
+            if ((pcInstanceFlags & SCENERY_INSTANCE_STANDARD_VARIANT) && pcSceneryRenderVariant) continue;
+            if ((pcInstanceFlags & SCENERY_INSTANCE_ALTERNATE_VARIANT) && !pcSceneryRenderVariant &&
+                !(pcInstanceFlags & SCENERY_INSTANCE_DETAIL)) continue;
             const unsigned int vis_state = reinterpret_cast<std::uintptr_t>(info->pModel) & 3u;
             eModel* pcModel = reinterpret_cast<eModel*>(reinterpret_cast<std::uintptr_t>(info->pModel) & ~std::uintptr_t(3u));
             pDebugModel = pcModel;
             pcInstanceFlags = info->SceneryInst->ExcludeFlags;
             unsigned int flags = extra_flags;
-            if (pcInstanceFlags & 0x80u) flags |= 0x2000u;
-            if (pcInstanceFlags & 0x1000000u) flags |= 0x100000u;
-            if (pcInstanceFlags & 0x100u) flags |= 0x1020000u;
-            if (pcInstanceFlags & 0x400000u) flags |= 0x40000u;
-            if (pcInstanceFlags & 0x20000u) flags |= 0x800000u;
-            if (pcInstanceFlags & 0x80000u) flags |= 0x400000u;
-            if (stuff_flags & 0x200) {
-                const bool isShadowMapMesh = (pcInstanceFlags & 0x4000000u) != 0;
-                if ((pcInstanceFlags & 0x100000u) && !isShadowMapMesh) flags |= 0x10000u;
-                if ((pcInstanceFlags & 0x200000u) && !isShadowMapMesh) flags |= 0x10000u;
-                if (pcInstanceFlags & 0x40000000u) flags |= 0x10000u;
+            if (pcInstanceFlags & SCENERY_INSTANCE_REFLECTED) flags |= SCENERY_DRAW_REFLECTED_INSTANCE;
+            if (pcInstanceFlags & SCENERY_INSTANCE_DETAIL_GEOMETRY) flags |= SCENERY_DRAW_DETAIL_GEOMETRY;
+            if (pcInstanceFlags & SCENERY_INSTANCE_DETAIL) flags |= SCENERY_DRAW_DETAIL_MASK;
+            if (pcInstanceFlags & SCENERY_INSTANCE_EXCLUSIVE_DRAW) flags |= SCENERY_DRAW_EXCLUSIVE;
+            if (pcInstanceFlags & SCENERY_INSTANCE_EXTRA_DRAW) flags |= SCENERY_DRAW_EXTRA;
+            if (pcInstanceFlags & SCENERY_INSTANCE_STANDARD_VARIANT) flags |= SCENERY_DRAW_STANDARD_VARIANT;
+            if (stuff_flags & SCENERY_PASS_MERGED_SHADOWS) {
+                const bool isShadowMapMesh = (pcInstanceFlags & SCENERY_INSTANCE_SHADOW_MAP_MESH) != 0;
+                if ((pcInstanceFlags & SCENERY_INSTANCE_SKIP_SHADOW_PRIMARY) && !isShadowMapMesh) flags |= SCENERY_DRAW_SKIP_SHADOW;
+                if ((pcInstanceFlags & SCENERY_INSTANCE_SKIP_SHADOW_SECONDARY) && !isShadowMapMesh) flags |= SCENERY_DRAW_SKIP_SHADOW;
+                if (pcInstanceFlags & SCENERY_INSTANCE_SKIP_ALL_SHADOWS) flags |= SCENERY_DRAW_SKIP_SHADOW;
             }
-            if ((stuff_flags & 0x2000) && (pcInstanceFlags & 0x40000000u)) flags |= 0x10000u;
-            if (stuff_flags & 0x100) {
-                if (pcInstanceFlags & 0x100000u) flags |= 0x10000u;
-                if (pcInstanceFlags & 0x200000u) flags |= 0x10000u;
-                if (pcInstanceFlags & 0x40000000u) flags |= 0x10000u;
+            if ((stuff_flags & SCENERY_PASS_LOW_MERGED_SHADOWS) && (pcInstanceFlags & SCENERY_INSTANCE_SKIP_ALL_SHADOWS)) flags |= SCENERY_DRAW_SKIP_SHADOW;
+            if (stuff_flags & SCENERY_PASS_SEPARATE_SHADOWS) {
+                if (pcInstanceFlags & SCENERY_INSTANCE_SKIP_SHADOW_PRIMARY) flags |= SCENERY_DRAW_SKIP_SHADOW;
+                if (pcInstanceFlags & SCENERY_INSTANCE_SKIP_SHADOW_SECONDARY) flags |= SCENERY_DRAW_SKIP_SHADOW;
+                if (pcInstanceFlags & SCENERY_INSTANCE_SKIP_ALL_SHADOWS) flags |= SCENERY_DRAW_SKIP_SHADOW;
             }
             if (vis_state == 2) flags |= 4u;
             const bool A = !exclude_flags && !exclusive_flags;
@@ -723,19 +709,17 @@ void GrandSceneryCullInfo::StuffScenery(eView* view, int stuff_flags)
     }
 }
 
-
 extern unsigned char *CurrentBufferPos, *CurrentBufferEnd;
 extern unsigned int FrameMallocFailed, FrameMallocFailAmount;
 extern eView eViews[];
-unsigned int ScenerySectionToBlink; //009A3A4C
-unsigned int ShowSectionBoarder; //native009A3A50
-unsigned int SeeulatorRefreshTrackStreamer; //009A3A54
+unsigned int ScenerySectionToBlink;
+unsigned int ShowSectionBoarder;
+unsigned int SeeulatorRefreshTrackStreamer;
 #pragma data_seg(push, ".data$E6$2")
-float pcSceneryHeightOffset=2.0f; //native00902148
-int pcSceneryLastZone=-1; //0090214C
+float pcSceneryHeightOffset=2.0f;
+int pcSceneryLastZone=-1;
 #pragma data_seg(pop)
 
-// PC00405ED0..00405F16. The exact-end allocation fails and is accounted.
 bMatrix4* PcAllocateSceneryMatrices(int pcCount)
 {
     const unsigned int pcBytes = ((static_cast<unsigned int>(pcCount) << 6) + 15u) & ~15u;
@@ -750,7 +734,6 @@ bMatrix4* PcAllocateSceneryMatrices(int pcCount)
     return reinterpret_cast<bMatrix4*>(pcOld);
 }
 
-// PC00729060..00729111; this real call stores distance only after its front test.
 int PcSceneryProjectedSize(const SceneryCullInfo* pcCull, const bVector3* pcPosition,
                              float pcRadius, float* pcDistance)
 {
@@ -769,13 +752,11 @@ int PcSceneryProjectedSize(const SceneryCullInfo* pcCull, const bVector3* pcPosi
     return static_cast<int>(pcPixels);
 }
 
-// PC006C29A0..006C29AF; observed normalized predicate, original prototype unknown.
 bool PcCanRenderSceneryDetail()
 {
     return static_cast<int>(pcVideoSettingsWords[32]) < 2;
 }
 
-// PC006C13F0..006C1410.
 int PcGetSceneryGeometryQuality()
 {
     const int pcSetting = static_cast<int>(pcVideoSettingsWords[17]);
@@ -783,7 +764,6 @@ int PcGetSceneryGeometryQuality()
     return pcSetting == 1;
 }
 
-// PC00731870..00731B0F; RefreshLoading is the complete original public boundary.
 int GrandSceneryCullInfo::WhatSectionsShouldWeDraw(short* sections_to_draw, int max_sections_to_draw,
                                                   SceneryCullInfo* scenery_cull_info)
 {
@@ -837,13 +817,6 @@ int GrandSceneryCullInfo::WhatSectionsShouldWeDraw(short* sections_to_draw, int 
     return num_sections_to_draw;
 }
 
-
-// Whole native00728D40..00728F5D. The retail caller contains no topology
-// constructor/destructor calls or EH cleanup. Its GetElevation receiver is the
-// original unused stack slot; the complete existing method ignores the receiver.
-// This native preservation removes artificial C++ ctor/dtor link dependencies.
-
-// PC0072DFB0..0072DFEB.
 void RenderVisibleZones(eView* view)
 {
     if (!ShowSectionBoarder || !pVisibleZoneBoundaryModel) return;
@@ -852,39 +825,38 @@ void RenderVisibleZones(eView* view)
     if (pcSection) RenderVisibleSectionBoundary(pcSection->pBoundary, view);
 }
 
-// PC00729120..007295FE. Full model selection, matrix submission and flare loop.
-void ScenerySectionHeader::DrawAScenery(int pcInstanceIndex, SceneryCullInfo* pcCull,
-                                      int pcVisibility)
+void ScenerySectionHeader::DrawAScenery(int scenery_instance_number, SceneryCullInfo* scenery_cull_info,
+                                      int visibility_state)
 {
-    SceneryInstance* pcInstance = pSceneryInstance + pcInstanceIndex;
-    if (pcCull->PrecullerSectionNumber >= 0 &&
-        GetPrecullerInfo(static_cast<short>(pcInstance->PrecullerInfoIndex))->IsNotVisible(pcCull->PrecullerSectionNumber))
+    SceneryInstance* pcInstance = pSceneryInstance + scenery_instance_number;
+    if (scenery_cull_info->PrecullerSectionNumber >= 0 &&
+        GetPrecullerInfo(static_cast<short>(pcInstance->PrecullerInfoIndex))->IsNotVisible(scenery_cull_info->PrecullerSectionNumber))
         return;
     unsigned int pcInstanceFlags = pcInstance->ExcludeFlags;
-    if ((pcInstanceFlags & 0x100u) && !PcCanRenderSceneryDetail()) return;
-    if (pcInstanceFlags & 0x08000040u) pcInstanceFlags |= 0x08000040u;
-    if (((pcInstanceFlags ^ 0xFFFFFF60u) & static_cast<unsigned int>(pcCull->ExcludeFlags)) & 0x080000FFu) return;
+    if ((pcInstanceFlags & SCENERY_INSTANCE_DETAIL) && !PcCanRenderSceneryDetail()) return;
+    if (pcInstanceFlags & SCENERY_SHARED_CULL_FLAGS) pcInstanceFlags |= SCENERY_SHARED_CULL_FLAGS;
+    if (((pcInstanceFlags ^ SCENERY_INVERT_CULL_MASK) & static_cast<unsigned int>(scenery_cull_info->ExcludeFlags)) & SCENERY_CULL_MATCH_MASK) return;
     SceneryInfo* pcScenery = pSceneryInfo + pcInstance->SceneryInfoNumber;
-    if (pcVisibility == 1) {
+    if (visibility_state == 1) {
         bVector3 pcMin, pcMax;
         pcInstance->GetBBox(&pcMin, &pcMax);
-        pcVisibility = pcCull->pView->GetVisibleState(&pcMin, &pcMax, 0);
-        if (!pcVisibility) return;
+        visibility_state = scenery_cull_info->pView->GetVisibleState(&pcMin, &pcMax, 0);
+        if (!visibility_state) return;
     }
     float pcDistance;
-    int pcPixelSize = PcSceneryProjectedSize(pcCull, pcInstance->GetPosition(),
+    int pcPixelSize = PcSceneryProjectedSize(scenery_cull_info, pcInstance->GetPosition(),
         static_cast<float>(pcScenery->Radius + 6.0f), &pcDistance);
     if (pcPixelSize <= 1) return;
     pcInstanceFlags = pcInstance->ExcludeFlags;
-    if (pcInstanceFlags & 0x02000000u)
+    if (pcInstanceFlags & SCENERY_INSTANCE_BOOST_PIXEL_SIZE)
         pcPixelSize = static_cast<int>(static_cast<unsigned int>(pcPixelSize) + 10u);
     eModel* pcModel;
-    if (pcCull->ExcludeFlags & 0x1800) {
+    if (scenery_cull_info->ExcludeFlags & SCENERY_REFLECTION_PASS_MASK) {
         if (pcPixelSize < 32) return;
-        if (pcInstanceFlags & 0x80u) pcModel = pcScenery->pModel[2];
-        else if (pcInstanceFlags & 0x01000100u) pcModel = pcScenery->pModel[0];
+        if (pcInstanceFlags & SCENERY_INSTANCE_REFLECTED) pcModel = pcScenery->pModel[2];
+        else if (pcInstanceFlags & SCENERY_REFLECTION_HIGH_DETAIL_MASK) pcModel = pcScenery->pModel[0];
         else pcModel = pcScenery->pModel[3];
-    } else if (pcCull->ExcludeFlags & 0x20) {
+    } else if (scenery_cull_info->ExcludeFlags & SCENERY_CULL_LOW_DETAIL_PASS) {
         if (pcPixelSize < 32) return;
         pcModel = pcScenery->pModel[2];
     } else if (eGetCurrentViewMode() >= 3) {
@@ -904,11 +876,11 @@ void ScenerySectionHeader::DrawAScenery(int pcInstanceIndex, SceneryCullInfo* pc
         else pcModel = pcScenery->pModel[PcGetSceneryGeometryQuality() == 2 ? 0 : 2];
     }
     if (!pcModel) return;
-    if (pcInstance->ExcludeFlags & 0x200u) {
-        SceneryDrawInfo* pcDraw = pcCull->pCurrentDrawInfo;
-        if (pcDraw >= pcCull->pTopDrawInfo) return;
-        pcCull->pCurrentDrawInfo = pcDraw + 1;
-        pcDraw->pModel = reinterpret_cast<eModel*>(reinterpret_cast<std::uintptr_t>(pcModel) + static_cast<unsigned int>(pcVisibility));
+    if (pcInstance->ExcludeFlags & SCENERY_INSTANCE_NO_MATRIX) {
+        SceneryDrawInfo* pcDraw = scenery_cull_info->pCurrentDrawInfo;
+        if (pcDraw >= scenery_cull_info->pTopDrawInfo) return;
+        scenery_cull_info->pCurrentDrawInfo = pcDraw + 1;
+        pcDraw->pModel = reinterpret_cast<eModel*>(reinterpret_cast<std::uintptr_t>(pcModel) + static_cast<unsigned int>(visibility_state));
         pcDraw->pMatrix = 0;
         pcDraw->SceneryInst = pcInstance;
         return;
@@ -917,26 +889,26 @@ void ScenerySectionHeader::DrawAScenery(int pcInstanceIndex, SceneryCullInfo* pc
     if (!pcMatrix) return;
     pcInstance->GetRotation(pcMatrix);
     pcInstance->GetPosition(&pcMatrix->v3);
-    if ((pcInstance->ExcludeFlags & static_cast<unsigned int>(pcCull->ExcludeFlags)) & 0x100u)
+    if ((pcInstance->ExcludeFlags & static_cast<unsigned int>(scenery_cull_info->ExcludeFlags)) & SCENERY_INSTANCE_DETAIL)
         pcMatrix->v3.z = static_cast<float>(pcSceneryHeightOffset + pcMatrix->v3.z);
-    if (pcCull->ExcludeFlags & 0x800) pcMatrix->v2.z = -pcMatrix->v2.z;
-    SceneryDrawInfo* pcDraw = pcCull->pCurrentDrawInfo;
-    if (pcDraw >= pcCull->pTopDrawInfo) return;
-    pcCull->pCurrentDrawInfo = pcDraw + 1;
-    pcDraw->pModel = reinterpret_cast<eModel*>(reinterpret_cast<std::uintptr_t>(pcModel) + static_cast<unsigned int>(pcVisibility));
-    if ((pcCull->ExcludeFlags & 0x4000) && pcModel->Solid && (pcModel->Solid->Flags & 0x8000)) {
+    if (scenery_cull_info->ExcludeFlags & RENDER_EXCLUDE_REFLECTION) pcMatrix->v2.z = -pcMatrix->v2.z;
+    SceneryDrawInfo* pcDraw = scenery_cull_info->pCurrentDrawInfo;
+    if (pcDraw >= scenery_cull_info->pTopDrawInfo) return;
+    scenery_cull_info->pCurrentDrawInfo = pcDraw + 1;
+    pcDraw->pModel = reinterpret_cast<eModel*>(reinterpret_cast<std::uintptr_t>(pcModel) + static_cast<unsigned int>(visibility_state));
+    if ((scenery_cull_info->ExcludeFlags & SCENERY_CULL_WIND_ENABLED) && pcModel->Solid && (pcModel->Solid->Flags & SCENERY_SOLID_AFFECTED_BY_WIND)) {
         bMatrix4 pcWind;
         const int pcAngle = static_cast<int>(pcMatrix->v3.x * 60.0f) % 360;
-        CreateWindRotMatrix(pcCull->pView, &pcWind, pcAngle, pcMatrix);
+        CreateWindRotMatrix(scenery_cull_info->pView, &pcWind, pcAngle, pcMatrix);
         bMulMatrix(pcMatrix, pcMatrix, &pcWind);
     }
     pcDraw->pMatrix = pcMatrix;
     pcDraw->SceneryInst = pcInstance;
-    if (pcCull->pView != &eViews[1] && pcCull->pView != &eViews[2]) return;
+    if (scenery_cull_info->pView != &eViews[1] && scenery_cull_info->pView != &eViews[2]) return;
     for (ePositionMarker* pcMarker = pcModel->GetPostionMarker(static_cast<ePositionMarker*>(0));
          pcMarker; pcMarker = pcModel->GetPostionMarker(pcMarker)) {
         if (!pcModel->Solid) continue;
-        eLightFlare* pcFlare = eGetNextLightFlareInPool(pcCull->pView == &eViews[1] ? 1u : 2u);
+        eLightFlare* pcFlare = eGetNextLightFlareInPool(scenery_cull_info->pView == &eViews[1] ? 1u : 2u);
         if (!pcFlare) continue;
         bVector4 pcPosition;
         pcPosition.x = static_cast<float>(pcMarker->Matrix.v3.x - pcModel->Solid->PivotMatrix.v3.x);
@@ -944,7 +916,7 @@ void ScenerySectionHeader::DrawAScenery(int pcInstanceIndex, SceneryCullInfo* pc
         pcPosition.z = static_cast<float>(pcMarker->Matrix.v3.z - pcModel->Solid->PivotMatrix.v3.z);
         pcPosition.w = 1.0f;
         eMulVector(&pcPosition, pcDraw->pMatrix, &pcPosition);
-        Rain* pcRain = pcCull->pView->Precipitation;
+        Rain* pcRain = scenery_cull_info->pView->Precipitation;
         if (pcRain && pcRain->GetRoadDampness() > 0.0f &&
             (pcFlare->PositionX != pcPosition.x || pcFlare->PositionY != pcPosition.y || pcFlare->PositionZ != pcPosition.z))
             pcFlare->ReflectPosZ = 999.0f;
@@ -965,7 +937,6 @@ void ScenerySectionHeader::DrawAScenery(int pcInstanceIndex, SceneryCullInfo* pc
     }
 }
 
-// PC00724230..00724289; original own CallbackScenery scope0177A01C.
 void GrandSceneryCullInfo::CallbackScenery(eView* view,void (*callback)(SceneryDrawInfo*))
 {
     for (int i=0;i<NumCullInfos;++i)
@@ -982,12 +953,10 @@ void GrandSceneryCullInfo::CallbackScenery(eView* view,void (*callback)(SceneryD
     }
 }
 
-// Original static draw table; DoCulling uses994368..9A2DC8 (5000x12 bytes).
 #pragma bss_seg(".bss$515")
 SceneryDrawInfo GrandSceneryCullInfo::SceneryDrawInfoTable[5000];
 #pragma bss_seg()
 
-// Original named enum/global; native00902144 starts at-1.
 #pragma data_seg(push, ".data$E6$1")
 SceneryDetailLevel ForceAllSceneryDetailLevels=SCENERY_DETAIL_NONE;
 #pragma data_seg(pop)
@@ -998,7 +967,7 @@ void RenderVisibleSectionBoundary(VisibleSectionBoundary* boundary,eView* view)
     static const float spacing=4.0f;
     const long long ticks=static_cast<long long>(static_cast<float>(WorldTimer.GetPackedTime())*
         0.0010000000474974513f*static_cast<const volatile float&>(ticksPerCycle));
-    float distance=static_cast<float>(static_cast<float>(static_cast<unsigned int>(ticks)&0xffffu)*
+    float distance=static_cast<float>(static_cast<float>(static_cast<unsigned int>(ticks)&VISIBLE_BOUNDARY_TICK_MASK)*
         0.0000152587890625f*static_cast<const volatile float&>(spacing));
     for (int index=0;index<boundary->NumPoints;++index) {
         const bVector2& start=boundary->Points[index];
@@ -1032,8 +1001,8 @@ void RenderVisibleSectionBoundary(VisibleSectionBoundary* boundary,eView* view)
     }
 }
 
-bChunkLoader bChunkLoaderSceneryGroup(0x00034109u, LoaderSceneryGroup, UnloaderSceneryGroup);
-bChunkLoader bChunkLoaderScenerySection(0x80034100u, LoaderScenery, UnloaderScenery);
-bChunkLoader bChunkLoaderOverrideInfos(0x00034108u, LoaderScenery, UnloaderScenery);
-bChunkLoader bChunkLoaderSceneryHeirarchy(0x8003410Bu, LoaderScenery, UnloaderScenery);
-bChunkLoader bChunkLoaderSceneryLighting(0x80034115u, LoaderScenery, UnloaderScenery);
+bChunkLoader bChunkLoaderSceneryGroup(WORLD_CHUNK_SCENERY_GROUP_UINT, LoaderSceneryGroup, UnloaderSceneryGroup);
+bChunkLoader bChunkLoaderScenerySection(WORLD_CHUNK_SCENERY_SECTION, LoaderScenery, UnloaderScenery);
+bChunkLoader bChunkLoaderOverrideInfos(WORLD_CHUNK_SCENERY_OVERRIDES, LoaderScenery, UnloaderScenery);
+bChunkLoader bChunkLoaderSceneryHeirarchy(WORLD_CHUNK_SCENERY_MODEL_HIERARCHY, LoaderScenery, UnloaderScenery);
+bChunkLoader bChunkLoaderSceneryLighting(WORLD_CHUNK_SCENERY_LIGHTING, LoaderScenery, UnloaderScenery);

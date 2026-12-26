@@ -4,15 +4,15 @@ class GMilestone; class GSpeedTrap;
 class MilestoneDatum : public ArrayDatum
 {
 public:
-    MilestoneDatum(unsigned int,unsigned int,GMilestone*); ~MilestoneDatum() ;
+    MilestoneDatum(unsigned int hash,unsigned int desc,GMilestone* milestone); ~MilestoneDatum() ;
     virtual unsigned int GetType();
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    void NotificationMessage(unsigned int msg,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     GMilestone* my_milestone;
 };
 class SpeedTrapDatum : public MilestoneDatum
 {
 public:
-    SpeedTrapDatum(unsigned int,unsigned int,GSpeedTrap*); ~SpeedTrapDatum() ;
+    SpeedTrapDatum(unsigned int lookupHash,unsigned int description,GSpeedTrap* speedtrap); ~SpeedTrapDatum() ;
     unsigned int GetType() ;
     GSpeedTrap* my_speedtrap;
 };
@@ -47,12 +47,12 @@ inline unsigned int SpeedTrapDatum::GetType()
 class uiRepSheetMilestones : public ArrayScrollerMenu
 {
 public:
-    uiRepSheetMilestones(ScreenConstructorData*);~uiRepSheetMilestones() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    uiRepSheetMilestones(ScreenConstructorData* sd);~uiRepSheetMilestones() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
 private:
     void RefreshHeader() ;void RefreshTrack();void Setup();
-    void AddMilestone(GMilestone*);void AddSpeedtrap(GSpeedTrap*);
+    void AddMilestone(GMilestone* pMilestone);void AddSpeedtrap(GSpeedTrap* pSpeedTrap);
     bool bIsInGame;UITrackMapStreamer* TrackMapStreamer;FEMultiImage* TrackMap;
 };
 
@@ -61,7 +61,6 @@ inline uiRepSheetMilestones::~uiRepSheetMilestones()
     delete TrackMapStreamer;
 }
 
-// Original header definition line39; whole native constructor51F403..51F424.
 inline SpeedTrapDatum::SpeedTrapDatum(unsigned int lookupHash,unsigned int description,GSpeedTrap* speedtrap)
 : MilestoneDatum(lookupHash,description,0),my_speedtrap(speedtrap)
 {}

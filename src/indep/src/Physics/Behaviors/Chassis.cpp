@@ -3,12 +3,10 @@
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../interfaces/simables/IRigidBody.h"
 
-
 float Chassis::GetRideHeight(unsigned int idx) const
 {
     return mAttributes.RIDE_HEIGHT().At(static_cast<int>(idx>>1))*0.02539999969303608f;
 }
-
 
 float Chassis::GuessCompression(unsigned int id,float downforce) const
 {
@@ -19,7 +17,6 @@ float Chassis::GuessCompression(unsigned int id,float downforce) const
     }
     return compression;
 }
-
 
 float Chassis::CalculateUndersteerFactor() const
 {
@@ -35,7 +32,6 @@ float Chassis::CalculateUndersteerFactor() const
     return 0.0f;
 }
 
-
 float Chassis::CalculateOversteerFactor() const
 {
     const float speed=GetOwner()->GetRigidBody()->GetSpeed();
@@ -48,12 +44,9 @@ float Chassis::CalculateOversteerFactor() const
     return 0.0f;
 }
 
-
-void Chassis::OnTaskSimulate(float) {}
-
+void Chassis::OnTaskSimulate(float dT) {}
 
 float Chassis::GetRenderMotion() const { return mAttributes.RENDER_MOTION(); }
-
 
 void Chassis::DoTireHeat(const State& state)
 {
@@ -91,8 +84,6 @@ float TractionVsSpeed[10]={0.9089999794960022f,1.0449999570846558f,1.09000003337
 Table TractionRangeTable(TractionVsSpeed,10,0.0f,1.0f);
 #pragma data_seg(pop)
 
-// Real PC bodies; the existing original spellings are provisional native
-// associations here, explicitly journaled instead of claimed as PS2 mappings.
 float Chassis::ComputeMaxSlip(const State& state) const
 {
     const float result = PcClampedRangeFraction(state.speed, 10.0f, 71.0f) + 0.5f;
@@ -223,14 +214,12 @@ Chassis::Chassis(const BehaviorParams& bp)
 #include "../../physics/PhysicsTunings.h"
 #include <cmath>
 
-// Four actual adjustable PC floats; original global spellings are unproved.
-// Original 0x014A0EF0; PC 008F89D0.
 float AeroDropOff=0.5f;
-// Original 0x014A0EFC; PC 008F89D4.
+
 float AeroDropOffMin=0.4000000059604645f;
-// Original 0x014A0F08; PC 008F89D8.
+
 float OffThrottleDragFactor=2.0f;
-// Original 0x014A0F14; PC 008F89DC.
+
 float OffThrottleDragCenterHeight=-0.10000000149011612f;
 
 void Chassis::DoAerodynamics(const State& state,float drag_pct,float aero_pct,float aero_front_z,float aero_rear_z,const Physics::Tunings* tunings)
@@ -287,7 +276,7 @@ void Chassis::DoAerodynamics(const State& state,float drag_pct,float aero_pct,fl
 }
 
 #include "../../Sim/SimTypes.h"
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 float VU0_Atan2(float opposite,float adjacent);
 
 void Chassis::ComputeState(float dT,State& state) const
@@ -393,8 +382,6 @@ Chassis::SleepState Chassis::DoSleep(const State& state)
 }
 #pragma inline_depth()
 
-// Original globals014A2474/014A2480; native initializer008884A0.
-// Its three serialized points reside at008F8E1C.
 bVector2 JumpStabilizationGraph[3]= {
     bVector2(0.0f, 0.0f),
     bVector2(0.4000000059604645f, 0.15000000596046448f),
@@ -402,7 +389,6 @@ bVector2 JumpStabilizationGraph[3]= {
 };
 Graph JumpStabilization(JumpStabilizationGraph,3);
 
-// Native006A8F40..006A9390; original own definition014A24A4.
 void Chassis::DoJumpStabilizer(const State& state)
 {
     if(!mRBComplex) return;

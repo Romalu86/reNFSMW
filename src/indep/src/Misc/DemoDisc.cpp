@@ -2,13 +2,11 @@
 #include "GameFlow.hpp"
 #include "../Input/IOModule.h"
 
-// Native00988E1E. The original spelling/purpose beyond the observed loading
-// state flag remains unconfirmed. This byte is PE zero-filled initially.
 #pragma bss_seg(push, ".bss$Y96")
 bool pcLoadingStateEnabled;
 #pragma bss_seg(pop)
 void PcFinishLoadingScreen();
-// Separate native00925E64 storage; it is not TheDemoDiscManager+4 (009883A8).
+
 Timer pcDemoInactivityTime(0);
 
 bool DemoDiscManager::HasInactivityTimeExpired()
@@ -57,7 +55,6 @@ void DemoDiscManager::ResumePlayTimer()
     }
 }
 
-// PC inline in FinishedGameLoading0066288C/00662897..006628A7.
 void DemoDiscManager::StartPlayTimer()
 {
     StartPlayTime=RealTimer;

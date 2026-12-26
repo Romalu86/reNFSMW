@@ -1,3 +1,4 @@
+#include "../Identifiers/SoundFlags.hpp"
 #include "EAXSndUtil.h"
 #include "../frontend/database/FEDatabase.hpp"
 #include "EAXSound.hpp"
@@ -14,25 +15,20 @@ float SndBase::m_fDeltaTime;
 float SndBase::m_fRunningTime;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-
 SndBase::TypeInfo* SndBase::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
-
 
 const char* SndBase::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
 
-
-
 bool SndBase::IsOfExactType(const TypeInfo* typeInfo) const
 {
     return typeInfo == GetTypeInfo();
 }
-
 
 bool SndBase::IsOfType(const TypeInfo* typeInfo) const
 {
@@ -46,18 +42,15 @@ bool SndBase::IsOfType(const TypeInfo* typeInfo) const
     return false;
 }
 
-
 void SndBase::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
 
-
-void SndBase::LoadCB(int instance, int result )
+void SndBase::LoadCB(int instance, int err )
 {
     reinterpret_cast<SndBase*>(instance)->InitSFX();
 }
-
 
 void SndBase::LoadAsset(Attrib::StringKey filename, eSNDDATAPATH path, eSNDDATATYPE dataType, eBANK_SLOT_TYPE slot, bool loadToTop)
 {
@@ -72,23 +65,21 @@ void SndBase::LoadAsset(Attrib::StringKey filename, eSNDDATAPATH path, eSNDDATAT
     LoadAsset(request,slot);
 }
 
-
-void SndBase::LoadAsset(stSndAssetQueue& request, eBANK_SLOT_TYPE slot)
+void SndBase::LoadAsset(stSndAssetQueue& queueitem, eBANK_SLOT_TYPE SlotType)
 {
-    gAEMSMgr.QueueFileLoad(request,slot);
+    gAEMSMgr.QueueFileLoad(queueitem,SlotType);
 }
 
-
-int SndBase::GetDMixOutput(int index, DMX_PRESET_TYPE type)
+int SndBase::GetDMixOutput(int index, DMX_PRESET_TYPE etype)
 {
     if (!m_pInputBlock) return 0;
     int shift=(index&1)<<4;
     int output=m_pInputBlock[index>>1];
-    switch (type) {
-    case DMX_VOL: case DMX_FREQ: case DMX_DEPTH: return (output>>shift)&0x7fff;
-    case DMX_PITCH: return NFSMixShape::GetIntPitchMultFromCents((output>>shift)&0xffff);
+    switch (etype) {
+    case DMX_VOL: case DMX_FREQ: case DMX_DEPTH: return (output>>shift)&MIXER_LEVEL_MASK;
+    case DMX_PITCH: return NFSMixShape::GetIntPitchMultFromCents((output>>shift)&SFX_STATE_INSTANCE_MASK);
     case DMX_AZIM:
-        if (g_pEAXSound->GetCurAudioSettings()->AudioMode) return (output>>shift)&0xffff;
+        if (g_pEAXSound->GetCurAudioSettings()->AudioMode) return (output>>shift)&SFX_STATE_INSTANCE_MASK;
         break;
     default: break;
     }

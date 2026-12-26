@@ -1,3 +1,7 @@
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../Identifiers/Events.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "PhotoFinish.hpp"
 #include <cstring>
 #include <cstdint>
@@ -10,7 +14,7 @@
 #include "../../../camera/CameraAI.hpp"
 #include "../../../Camera/ICE/ICEManager.hpp"
 #include "../../../eaxsound/EAXSound.hpp"
-void SetSoundControlState(bool,eSNDCTLSTATE,char*);
+void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
 #include "../../../Main/Event.h"
 #include "../../../../bware/inc/bware.hpp"
 bool photoFinishRestartSelected_=false;
@@ -20,13 +24,11 @@ bool photoFinishActive_;
 #pragma bss_seg(".bss$220")
 float PhotoFinishScreen::mSpeedtrapSpeed;
 #pragma bss_seg(MW_ZERO_SECTION)
-// PC-only result value written by FE_ShowSpeedTrapScreen; native zero-filled
-// global storage. Its descriptive identifier is recorded separately.
+
 #pragma bss_seg(".bss$221")
 float photoFinishBounty_;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-// PC 0058E7C0; MenuScreen44, named16-byte tail and streamer312 give372.
 MenuScreen* PhotoFinishScreen::Create(ScreenConstructorData* sd)
 {
     return ::new ("PhotoFinishScreen", 0) PhotoFinishScreen(sd);
@@ -35,7 +37,7 @@ MenuScreen* PhotoFinishScreen::Create(ScreenConstructorData* sd)
 class EMomentStrm : public Event
 {
 public:
-    // Original nested type record 0x01208D38.
+
     struct StaticData : public Event::StaticData
     {
         const char* fAttribStrm;
@@ -53,12 +55,10 @@ private:
     unsigned int fAttribKey;
 };
 
-
-
 class ESndGameState : public Event
 {
 public:
-    // Original nested type record 0x011FF0D8.
+
     struct StaticData : public Event::StaticData
     {
         int fState;
@@ -72,13 +72,13 @@ private:
     bool fTurningOn;
 };
 
-SillyTextureStreamerManager::SillyTextureStreamerManager(const char* pack)
+SillyTextureStreamerManager::SillyTextureStreamerManager(const char* stream_pack)
 {
-    bStrNCpy(BundleFileName,pack,256);
+    bStrNCpy(BundleFileName,stream_pack,256);
     std::memset(LoadInfos,0,sizeof(LoadInfos));
     mCurrentLoadingIndex=-1;mCurrentlyLoading=true;poolSpaceReady_=false;
     TheTrackStreamer.DisableZoneSwitching();
-    TheTrackStreamer.MakeSpaceInPool(0x300000,MakeSpaceInPoolCallbackBridge,static_cast<int>(reinterpret_cast<std::uintptr_t>(this)));
+    TheTrackStreamer.MakeSpaceInPool(FE_TEXTURE_STREAMING_RESERVE_BYTES,MakeSpaceInPoolCallbackBridge,static_cast<int>(reinterpret_cast<std::uintptr_t>(this)));
 }
 
 SillyTextureStreamerManager::~SillyTextureStreamerManager()
@@ -170,13 +170,13 @@ PhotoFinishScreen::PhotoFinishScreen(ScreenConstructorData* sd) : MenuScreen(sd)
         bool career=static_cast<int>(GRaceStatus::Get().GetRaceContext())==2;
         if(career && boss) mPhotoHash=bStringHash("PHOTOFINISH_RIVAL");
         else mPhotoHash=bStringHash(GRaceStatus::Get().GetRaceParameters()->GetPhotoFinishTexture());
-        FEImage* image=FEngFindImage(GetPackageName(),0x286A9CD4);
+        FEImage* image=FEngFindImage(GetPackageName(),FE_KEY_PHOTO_FINISH_IMAGE_INT);
         StreamTex.Load(mPhotoHash,image);
     }
     mSlowdownTimer=RealTimer;
     CameraAI::StartCinematicSlowdown(static_cast<EVIEW_ID>(1),0.75f);
     SetSoundControlState(true,static_cast<eSNDCTLSTATE>(15),const_cast<char*>("CinemSlow"));
-    new EMomentStrm(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,0,0x9FE1EE17);
+    new EMomentStrm(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,0,FE_KEY_PHOTO_FINISH_MOMENT);
 }
 
 #pragma inline_depth(0)
@@ -191,7 +191,6 @@ PhotoFinishScreen::~PhotoFinishScreen()
 }
 #pragma inline_depth()
 
-
 #include "../../database/FEDatabase.hpp"
 #include "../../MemoryCard/MemoryCard.hpp"
 #include "../Memcard/uiMemcardInterface.hpp"
@@ -201,8 +200,8 @@ PhotoFinishScreen::~PhotoFinishScreen()
 #include "../../../Generated/Messages/MFlowReadyForOutro.h"
 #include "../../../Generated/Messages/MMiscSound.h"
 #include <cstdarg>
-void SoundPause(bool,eSNDPAUSE_REASON);
-char* GetLocalizedString(unsigned int);
+void SoundPause(bool bpause,eSNDPAUSE_REASON esndpause);
+char* GetLocalizedString(unsigned int string_label);
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
 struct feDialogConfig;
@@ -238,11 +237,11 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-void PhotoFinishScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void PhotoFinishScreen::NotificationMessage(unsigned int message,FEObject* pObj,unsigned int param1,unsigned int param2)
 {
     switch (message)
     {
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
         if (fResultType!=FERESULTTYPE_SPEEDTRAP)
         {
             cFEng::Get()->QueuePackageMessage(bStringHash("PAD_BUTTON4_CB"),GetPackageName(),0);
@@ -251,18 +250,18 @@ void PhotoFinishScreen::NotificationMessage(unsigned int message,FEObject*,unsig
             new EShowResults(fResultType,false);
         }
         return;
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         if (fResultType==FERESULTTYPE_SPEEDTRAP)
         {
             new EUnPause();
             new EAutoSave();
-            MFlowReadyForOutro().Post(UCrc32(0x20D60DBFu));
+            MFlowReadyForOutro().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
             SoundPause(false,eSNDPAUSE_PHOTOFINISH);
             SetSoundControlState(false,SNDSTATE_MINILOAD,const_cast<char*>("PhotoFinish"));
             return;
         }
-        if (FEngIsScriptSet(GetPackageName(),0x286A9CD4u,0x0016A259u) ||
-            FEngIsScriptRunning(GetPackageName(),0x286A9CD4u,0x5079C8F8u)) return;
+        if (FEngIsScriptSet(GetPackageName(),FE_KEY_PHOTO_FINISH_IMAGE,FE_KEY_HIDE) ||
+            FEngIsScriptRunning(GetPackageName(),FE_KEY_PHOTO_FINISH_IMAGE,FE_KEY_APPEAR)) return;
         if (GRaceStatus::Exists() && static_cast<int>(GRaceStatus::Get().GetRaceContext())==2)
         {
             if (GRaceStatus::Get().GetRaceParameters()->GetIsBossRace())
@@ -279,7 +278,7 @@ void PhotoFinishScreen::NotificationMessage(unsigned int message,FEObject*,unsig
                 else if (binNumber==1 && unfinished==1)
                 {
                     cFEng::Get()->QueuePackagePop(1);
-                    MFlowReadyForOutro().Post(UCrc32(0x20D60DBFu));
+                    MFlowReadyForOutro().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
                 }
                 else
                 {
@@ -290,25 +289,25 @@ void PhotoFinishScreen::NotificationMessage(unsigned int message,FEObject*,unsig
             else
             {
                 new EUnPause();
-                MFlowReadyForOutro().Post(UCrc32(0x20D60DBFu));
+                MFlowReadyForOutro().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
             }
         }
         else if ((FEDatabase->GetGameMode()&2u) && MemoryCard::GetInstance()->ShouldDoAutoSave(false))
-            MemcardEnter(0,0,0x100B1u,0,0,0,0);
+            MemcardEnter(0,0,FE_CARD_OPERATION_AUTO_SAVE_CHALLENGE,0,0,0,0);
         else new EQuitToFE(static_cast<eGarageType>(1),0);
         return;
-    case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON5:
         if (fResultType!=FERESULTTYPE_SPEEDTRAP)
             DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_alert,
-                0x417B2601u,0x1A294DADu,0xE1A57D51u,0xB4623F67u,0xB4623F67u,
-                first_dialog_button2,0x4D3399A8u);
+                text_hash_ok,text_hash_cancel,FE_MSG_ACCEPT_POST_RACE_QUIT,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,
+                first_dialog_button2,FE_TEXT_CONFIRM_RESTART_RACE);
         return;
-    case 0xE1A57D51u:
+    case FE_MSG_ACCEPT_POST_RACE_QUIT:
         cFEng::Get()->QueuePackageMessage(bStringHash("PAD_BUTTON5_CB"),GetPackageName(),0);
         photoFinishRestartSelected_=true;
         new EUnPause();
         return;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
     {
         const Timer now=RealTimer;
         if (mSlowdownTimer.IsSet() && (now-mSlowdownTimer).GetSeconds()>=0.75f)
@@ -327,13 +326,13 @@ void PhotoFinishScreen::NotificationMessage(unsigned int message,FEObject*,unsig
         }
         if (!mIceCamTimer.IsSet() || (now-mIceCamTimer).GetSeconds()<0.75f) return;
         mIceCamTimer.UnSet();
-        if (!FEngIsScriptSet(GetPackageName(),0x47FF4E7Cu,0x0013C37Bu))
-            FEngSetScript(GetPackageName(),0x47FF4E7Cu,0x0013C37Bu,true);
+        if (!FEngIsScriptSet(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_CALL))
+            FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_CALL,true);
         if (fResultType==FERESULTTYPE_SPEEDTRAP)
         {
-            if (!FEngIsScriptSet(GetPackageName(),0x857FB472u,0x5079C8F8u))
-                FEngSetScript(GetPackageName(),0x857FB472u,0x5079C8F8u,true);
-            FEngSetScript(GetPackageName(),bStringHash("SPEEDTRAP_GROUP"),0x5079C8F8u,true);
+            if (!FEngIsScriptSet(GetPackageName(),FE_KEY_PHOTO_FINISH_PANEL,FE_KEY_APPEAR))
+                FEngSetScript(GetPackageName(),FE_KEY_PHOTO_FINISH_PANEL,FE_KEY_APPEAR,true);
+            FEngSetScript(GetPackageName(),bStringHash("SPEEDTRAP_GROUP"),FE_KEY_APPEAR,true);
             cFEng::Get()->QueuePackageMessage(bStringHash("SPEEDTRAP"),GetPackageName(),0);
         }
         else
@@ -342,9 +341,9 @@ void PhotoFinishScreen::NotificationMessage(unsigned int message,FEObject*,unsig
             if (static_cast<unsigned int>(mPhotoHash)==bStringHash("PHOTOFINISH_TOOBOOTH")) group="TOLL_BOOTH_GROUP";
             else if (static_cast<unsigned int>(mPhotoHash)==bStringHash("PHOTOFINISH_RIVAL")) group="RIVAL_GROUP";
             else group="SPRINT_GROUP";
-            FEngSetScript(GetPackageName(),bStringHash(group),0x5079C8F8u,true);
-            if (!FEngIsScriptSet(GetPackageName(),0x286A9CD4u,0x5079C8F8u))
-                FEngSetScript(GetPackageName(),0x286A9CD4u,0x5079C8F8u,true);
+            FEngSetScript(GetPackageName(),bStringHash(group),FE_KEY_APPEAR,true);
+            if (!FEngIsScriptSet(GetPackageName(),FE_KEY_PHOTO_FINISH_IMAGE,FE_KEY_APPEAR))
+                FEngSetScript(GetPackageName(),FE_KEY_PHOTO_FINISH_IMAGE,FE_KEY_APPEAR,true);
         }
         Setup();
         TheICEManager.SetUseRealTime(false);
@@ -364,13 +363,13 @@ void PhotoFinishScreen::Setup()
 {
     const volatile float milesPerHourPerMeterPerSecond = 2.236989974975586f;
     FEManager::Get()->AllowControllerError(true);
-    const unsigned int speedUnit=FEDatabase->GetGameplaySettings()->SpeedoUnits==1 ? 0x8569A25Fu : 0x8569AB44u;
+    const unsigned int speedUnit=FEDatabase->GetGameplaySettings()->SpeedoUnits==1 ? FE_KEY_HUD_KMH : FE_KEY_HUD_MPH;
     if (fResultType==FERESULTTYPE_SPEEDTRAP)
     {
         const double speed=static_cast<double>(mSpeedtrapSpeed)*
-            (speedUnit==0x8569A25Fu ? 3.5999999046325684f : 2.236989974975586f);
+            (speedUnit==FE_KEY_HUD_KMH ? 3.5999999046325684f : 2.236989974975586f);
         FEPrintf(GetPackageName(),bStringHash("SPEEDTRAP_SPEED"),"%$0.0f %s",speed,GetLocalizedString(speedUnit));
-        FEPrintf(GetPackageName(),bStringHash("BOUNTY_TEXT"),GetLocalizedString(0x060C058Au),
+        FEPrintf(GetPackageName(),bStringHash("BOUNTY_TEXT"),GetLocalizedString(FE_TEXT_PHOTO_FINISH_BOUNTY),
             static_cast<int>(static_cast<long long>(photoFinishBounty_)));
     }
     else
@@ -395,27 +394,27 @@ void PhotoFinishScreen::Setup()
         elapsedTime.PrintToString(elapsed,0);
         char summary[64];
         const char* units=GetLocalizedString(speedUnit);
-        bSNPrintf(summary,64,"%s %s %$0.0f %s",elapsed,GetLocalizedString(0x00000474u),
+        bSNPrintf(summary,64,"%s %s %$0.0f %s",elapsed,GetLocalizedString(FE_TEXT_AT_SIGN),
             static_cast<double>(speed),units);
         unsigned int reward;
-        if (FEngIsScriptSet(GetPackageName(),bStringHash("TOLL_BOOTH_GROUP"),0x5079C8F8u))
+        if (FEngIsScriptSet(GetPackageName(),bStringHash("TOLL_BOOTH_GROUP"),FE_KEY_APPEAR))
         {
-            FEPrintf(GetPackageName(),0x8BB39726u,"%$0.0f %s",static_cast<double>(speed),GetLocalizedString(speedUnit));
-            FEPrintf(GetPackageName(),0x424BB244u,"%s",elapsed);
-            FEPrintf(GetPackageName(),0x8A7F929Cu,"+%s",remaining);
-            reward=0x42423E94u;
+            FEPrintf(GetPackageName(),FE_KEY_PHOTO_FINISH_SPEED,"%$0.0f %s",static_cast<double>(speed),GetLocalizedString(speedUnit));
+            FEPrintf(GetPackageName(),FE_KEY_PHOTO_FINISH_ELAPSED,"%s",elapsed);
+            FEPrintf(GetPackageName(),FE_KEY_PHOTO_FINISH_REMAINING,"+%s",remaining);
+            reward=FE_KEY_PHOTO_FINISH_TIME_REWARD;
         }
-        else if (FEngIsScriptSet(GetPackageName(),bStringHash("RIVAL_GROUP"),0x5079C8F8u))
+        else if (FEngIsScriptSet(GetPackageName(),bStringHash("RIVAL_GROUP"),FE_KEY_APPEAR))
         {
             GRaceParameters* race=GRaceStatus::Get().GetRaceParameters();
             if (race && static_cast<int>(race->GetRaceType())==5)
             {
                 const char* pointUnits=GetLocalizedString(speedUnit);
-                const char* label=GetLocalizedString(0x7F54569Du);
-                FEPrintf(GetPackageName(),0x37BEA03Bu,"%s: %$0.0f %s",label,static_cast<double>(points),pointUnits);
+                const char* label=GetLocalizedString(FE_TEXT_TOTAL_SPEED);
+                FEPrintf(GetPackageName(),FE_KEY_PHOTO_FINISH_SPEED_SUMMARY,"%s: %$0.0f %s",label,static_cast<double>(points),pointUnits);
             }
-            else FEPrintf(GetPackageName(),0x37BEA03Bu,"%s",summary);
-            reward=0x9F4DF5BBu;
+            else FEPrintf(GetPackageName(),FE_KEY_PHOTO_FINISH_SPEED_SUMMARY,"%s",summary);
+            reward=FE_KEY_PHOTO_FINISH_SPEED_REWARD;
         }
         else
         {
@@ -423,20 +422,20 @@ void PhotoFinishScreen::Setup()
             if (race && static_cast<int>(race->GetRaceType())==5)
             {
                 const char* pointUnits=GetLocalizedString(speedUnit);
-                const char* label=GetLocalizedString(0x7F54569Du);
-                FEPrintf(GetPackageName(),0xAB6AAFDDu,"%s: %$0.0f %s",label,static_cast<double>(points),pointUnits);
+                const char* label=GetLocalizedString(FE_TEXT_TOTAL_SPEED);
+                FEPrintf(GetPackageName(),FE_KEY_PHOTO_FINISH_TARGET_SUMMARY,"%s: %$0.0f %s",label,static_cast<double>(points),pointUnits);
             }
-            else FEPrintf(GetPackageName(),0xAB6AAFDDu,"%s",summary);
-            reward=0x3D1773DDu;
+            else FEPrintf(GetPackageName(),FE_KEY_PHOTO_FINISH_TARGET_SUMMARY,"%s",summary);
+            reward=FE_KEY_PHOTO_FINISH_TARGET_REWARD;
         }
         if (cash>0.0f && static_cast<int>(GRaceStatus::Get().GetRaceContext())!=0)
-            FEPrintf(GetPackageName(),reward,"%s: %$0.0f",GetLocalizedString(0xB7F2B3C8u),static_cast<double>(cash));
+            FEPrintf(GetPackageName(),reward,"%s: %$0.0f",GetLocalizedString(FE_TEXT_CASH_UPPER),static_cast<double>(cash));
         else FEngSetInvisible(FEngFindObject(GetPackageName(),reward));
     }
     GRaceParameters* race=GRaceStatus::Get().GetRaceParameters();
     if (race && race->GetEventHash()==Attrib::StringHash32("19.8.31"))
     {
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x1FAB5998u,0x4C54B7EAu);
-        FEDatabase->GetCareerSettings()->SpecialFlags|=0x2000u;
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,dialog_message_cancel,FE_TEXT_JUNKMAN_PARTS_UNLOCKED);
+        FEDatabase->GetCareerSettings()->SpecialFlags|=CS_AWARDED_BK_REWARD;
     }
 }

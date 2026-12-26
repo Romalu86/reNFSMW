@@ -4,27 +4,24 @@
 #include <stdlib.h>
 #include <string.h>
 
-// PC 005CA570..005CA5B1; original compare_entry_string__FPCvT0.
 int compare_entry_string(const void* first, const void* second)
 {
     return strcmp(static_cast<const StringToNumberEntry*>(first)->string,
                   static_cast<const StringToNumberEntry*>(second)->string);
 }
 
-// PC 005CA5C0..005CA5CD; original compare_entry_number__FPCvT0.
 int compare_entry_number(const void* first, const void* second)
 {
     return static_cast<const StringToNumberEntry*>(first)->number -
            static_cast<const StringToNumberEntry*>(second)->number;
 }
 
-// PC 005D2AC0..005D2B83. PC allocation label at 008A354C.
-StringToNumber::StringToNumber(StringToNumberEntry* table)
+StringToNumber::StringToNumber(StringToNumberEntry* null_terminated_table)
 {
     int count = 0;
-    while (table[count].string) ++count;
+    while (null_terminated_table[count].string) ++count;
     numItems = count;
-    unsorted_table = table;
+    unsorted_table = null_terminated_table;
     if (count > 30)
     {
         StringToNumberEntry* memory = static_cast<StringToNumberEntry*>(gFastMem.Alloc(count * sizeof(StringToNumberEntry) * 2, "StringToNumber"));
@@ -32,8 +29,8 @@ StringToNumber::StringToNumber(StringToNumberEntry* table)
         string_sorted_table = memory;
         for (int i = 0; i < numItems; ++i)
         {
-            string_sorted_table[i] = table[i];
-            number_sorted_table[i] = table[i];
+            string_sorted_table[i] = null_terminated_table[i];
+            number_sorted_table[i] = null_terminated_table[i];
         }
         qsort(string_sorted_table, numItems, sizeof(StringToNumberEntry), compare_entry_string);
         qsort(number_sorted_table, numItems, sizeof(StringToNumberEntry), compare_entry_number);
@@ -45,7 +42,6 @@ StringToNumber::StringToNumber(StringToNumberEntry* table)
     }
 }
 
-// PC 005D0560..005D0592. The PC body contains the inlined FastMem free-list update.
 StringToNumber::~StringToNumber()
 {
     if (string_sorted_table)
@@ -62,7 +58,6 @@ StringToNumber::~StringToNumber()
     }
 }
 
-// PC 005CA5D0..005CA69A. The original probes the final midpoint again on failure.
 int StringToNumber::BinarySearch(const char* string)
 {
     int low = 0;
@@ -83,7 +78,6 @@ int StringToNumber::BinarySearch(const char* string)
     }
 }
 
-// PC 005CA6A0..005CA6E4.
 int StringToNumber::BinarySearch(int number)
 {
     int low = 0;
@@ -100,7 +94,6 @@ int StringToNumber::BinarySearch(int number)
     return number == number_sorted_table[mid].number ? mid : -1;
 }
 
-// PC 005D05A0..005D0635.
 int StringToNumber::ConvertStringToNumber(const char* string)
 {
     StringToNumberEntry* sorted = string_sorted_table;
@@ -114,7 +107,6 @@ int StringToNumber::ConvertStringToNumber(const char* string)
     return -1;
 }
 
-// PC 005D0640..005D0693.
 const char* StringToNumber::ConvertNumberToString(int number)
 {
     StringToNumberEntry* sorted = number_sorted_table;

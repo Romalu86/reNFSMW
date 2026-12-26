@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "DrawVehicle.h"
 #include "../Bounds.h"
 #include "../SmokeableInfo.hpp"
@@ -7,7 +8,6 @@
 #include "../../Render/RenderConn.h"
 #include "../../../tools/attribsys/runtime/attribhash.h"
 
-// PC006B9E70..006B9FDE; original DrawVehicle.cpp constructor.
 DrawVehicle::DrawVehicle(const BehaviorParams& bp)
     : VehicleBehavior(bp,2),IRenderable(bp.fowner),IModel(this),
       IAttachable(this),mGeometry(0),mAttachments(new Sim::Attachments(this)),
@@ -19,37 +19,31 @@ DrawVehicle::DrawVehicle(const BehaviorParams& bp)
         mGeometry=const_cast<CollisionGeometry::Bounds*>(boundable->GetGeometryNode());
 }
 
-// PC00693900; original DrawVehicle.cpp own scope.
 void DrawVehicle::SetCausality(HCAUSE from,float time)
 {
     mCausality=from; mCausalityTime=time;
 }
 
-// PC00693920; original DrawVehicle.cpp own scope.
 HCAUSE DrawVehicle::GetCausality() const
 {
     return mCausality;
 }
 
-// PC00693940; original DrawVehicle.cpp own scope.
 UCrc32 DrawVehicle::GetName() const
 {
     return UCrc32(GetVehicle()->GetVehicleAttributes().MODEL().GetHash32());
 }
 
-// PC00693930; original DrawVehicle.cpp own scope.
 void DrawVehicle::ReleaseModel()
 {
     ReleaseChildModels();
 }
 
-// PC00693960; original DrawVehicle.cpp own scope.
 bool DrawVehicle::IsHidden() const
 {
     return !GetVehicle()->IsActive();
 }
 
-// PC00693980; original DrawVehicle.cpp own scope.
 void DrawVehicle::HideModel()
 {
     GetVehicle()->Deactivate();
@@ -163,7 +157,7 @@ void DrawVehicle::Part::OnBeginSimulation()
         mTrigger->Disable();
     RenderConn::Pkt_VehicleFragment_Open packet(GetWorldID(), mVehicleID,
         GetPartName(), GetCollisionGeometry()->fNameHash);
-    BeginDraw(UCrc32(0x804C146Eu), &packet);
+    BeginDraw(UCrc32(WORLD_SERVICE_KEY_RENDER_SERVICE), &packet);
     if (!mOffScreenTask && mAttributes.KILL_OFF_SCREEN() > 0.0f)
     {
         mOffScreenTask = true;
@@ -226,7 +220,6 @@ DrawVehicle::~DrawVehicle()
         delete *iter;
 }
 
-// PC006B03E0..006B0479; complete operation, original binding provisional.
 IModel::Enumerator* DrawVehicle::EnumerateChildren(IModel::Enumerator* enumerator) const
 {
     const IAttachable::List* attachements = GetAttachments();
@@ -246,7 +239,6 @@ IModel::Enumerator* DrawVehicle::EnumerateChildren(IModel::Enumerator* enumerato
     return enumerator;
 }
 
-// PC006B0480..006B04F3; complete operation, original binding provisional.
 IModel* DrawVehicle::GetChildModel(UCrc32 name) const
 {
     if (name == UCrc32::kNull)
@@ -267,7 +259,7 @@ IModel* DrawVehicle::GetChildModel(UCrc32 name) const
 
 IModel* DrawVehicle::SpawnModel(UCrc32 renderNode,UCrc32 collisionNode,UCrc32 attributes)
 {
-    static_assert(sizeof(Part)==0xC4,"PC detached vehicle part allocation extent");
+
     if (Vehicle_Part_Count>120 || IModel::Count()>2296 || !mGeometry) return 0;
     const CollisionGeometry::Bounds* child=mGeometry->fCollection->GetChild(mGeometry,collisionNode);
     if (!child) return 0;

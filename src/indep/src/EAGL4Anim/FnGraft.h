@@ -4,13 +4,13 @@
 namespace EAGL4Anim {
 class FnGraft : public FnAnim {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void* operator new(std::size_t);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void* operator new(std::size_t size);
     FnGraft() { mType=AnimTypeId::ANIM_GRAFT; }
     virtual ~FnGraft() {}
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
-    void Set(FnAnim**,int);
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
+    void Set(FnAnim** fnAnim,int animationCount);
     FnAnim** GetAnims();
     virtual void Eval(float previousTime,float currentTime,float* dofs)
     {

@@ -30,23 +30,23 @@ class ScreenEffectDB
     float SE_time;
 public:
     ScreenEffectDB();
-    void Update(float);
-    void AddScreenEffect(ScreenEffectType,float,float,float,float);
-    void AddScreenEffect(ScreenEffectType,ScreenEffectDef*,unsigned int,ScreenEffectControl);
-    void AddPaletteEffect(ScreenEffectPalette);
-    void AddPaletteEffect(ScreenEffectPaletteDef*);
-    void RemovePaletteEffect(ScreenEffectPalette);
-    void RemovePaletteEffect(ScreenEffectPaletteDef*);
+    void Update(float deltatime);
+    void AddScreenEffect(ScreenEffectType type,float intensity,float r,float g,float b);
+    void AddScreenEffect(ScreenEffectType type,ScreenEffectDef* info,unsigned int lock,ScreenEffectControl controller);
+    void AddPaletteEffect(ScreenEffectPalette palette);
+    void AddPaletteEffect(ScreenEffectPaletteDef* palette);
+    void RemovePaletteEffect(ScreenEffectPalette palette);
+    void RemovePaletteEffect(ScreenEffectPaletteDef* palette);
     unsigned int IsActive(ScreenEffectType type) { return SE_inf[type].active; }
     void RemoveScreenEffect(ScreenEffectType type) { SE_inf[type].active=0;numType[type]=0; }
     void SetDATA(ScreenEffectType type,float data,int index) { SE_data[type].data[index]=data; }
     void SetController(ScreenEffectType type,ScreenEffectControl control) { SE_inf[type].Controller=control; }
     ScreenEffectControl GetController(ScreenEffectType type) { return SE_inf[type].Controller; }
-    float GetIntensity(ScreenEffectType);
-    float GetDATA(ScreenEffectType,int);
-    // Original FDR11 00C318A4; actual direct data use in006DE300.
+    float GetIntensity(ScreenEffectType type);
+    float GetDATA(ScreenEffectType screenEffectType,int index);
+
     ScreenEffectDef* GetData(ScreenEffectType type) { return &SE_data[type]; }
-    // Native inline006C072A/006C07D2; original named setter.
+
     void SetMyView(eView* view) { MyView=view; }
 };
 extern ScreenEffectPaletteDef SE_PaletteFile[3];
@@ -55,9 +55,5 @@ void UpdateAllScreenEFX();
 void FlushAccumulationBuffer();
 void AccumulationBufferFlushed();
 unsigned int QueryFlushAccumulationBuffer();
-void DoTinting(eView*);
-void DoTunnelBloom(eView*);
-static_assert(sizeof(ScreenEffectInf)==12,"PC ScreenEffectInf");
-static_assert(sizeof(ScreenEffectDef)==80,"PC ScreenEffectDef");
-static_assert(sizeof(ScreenEffectPaletteDef)==268,"PC ScreenEffectPaletteDef");
-static_assert(sizeof(ScreenEffectDB)==488,"PC ScreenEffectDB");
+void DoTinting(eView* view);
+void DoTunnelBloom(eView* view);

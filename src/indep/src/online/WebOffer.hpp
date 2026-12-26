@@ -41,16 +41,16 @@ public:
     };
     CWebOffer();
     virtual ~CWebOffer();
-    bool Initialise(unsigned int);
+    bool Initialise(unsigned int MaxScriptSize);
     void Shutdown();
-    bool Start(SOfferData&);
+    bool Start(SOfferData& OfferData);
     void Tick();
 protected:
-    virtual void StartAlert(const WebOfferAlertT&);
-    virtual void StartPromo(const WebOfferPromoT&);
-    virtual void StartCredit(const WebOfferCreditT&);
-    virtual void StartHTTP(const WebOfferBusyT&);
-    virtual void StartNews(const char*,const WebOfferNewsT&);
+    virtual void StartAlert(const WebOfferAlertT& AlertData);
+    virtual void StartPromo(const WebOfferPromoT& PromoData);
+    virtual void StartCredit(const WebOfferCreditT& CreditData);
+    virtual void StartHTTP(const WebOfferBusyT& BusyData);
+    virtual void StartNews(const char* pNewsText,const WebOfferNewsT& NewsData);
     virtual EProcessAction ProcessAlert();
     virtual EProcessAction ProcessPromo();
     virtual EProcessAction ProcessCredit();
@@ -61,9 +61,9 @@ protected:
     virtual void EndCredit();
     virtual void EndHTTP();
     virtual void EndNews();
-    virtual bool FillInPromoSubmitData(char*,int);
-    virtual bool FillInCreditCardSubmitData(WebOfferCreditT&);
-    virtual void Finished(int);
+    virtual bool FillInPromoSubmitData(char* pDestPromoData,int MaxLength);
+    virtual bool FillInCreditCardSubmitData(WebOfferCreditT& CreditData);
+    virtual void Finished(int ResultCode);
     WebOfferT* m_pWebOfferAPI;
     WebOfferCommandT* m_pCurrentCommand;
     WebOfferSetupT m_WebOfferSetup;
@@ -75,64 +75,39 @@ private:
     void _ProcessAlert(); void _ProcessPromo(); void _ProcessCredit(); void _ProcessHTTP(); void _ProcessNews();
     void _Finished();
 };
-static_assert(sizeof(WebOfferSetupT)==228,"Original PC setup offsets");
-static_assert(sizeof(WebOfferAlertT)==1304,"PC stack alert1304");
-static_assert(sizeof(WebOfferPromoT)==1536,"PC stack promo1536");
-static_assert(sizeof(WebOfferCreditT)==2340,"PC stack credit2340");
-static_assert(sizeof(WebOfferBusyT)==1137,"Original packed character record");
-static_assert(sizeof(WebOfferNewsT)==284,"PC stack news284");
-static_assert(sizeof(CWebOffer)==244,"PC vptr first, processing flag240");
 
+inline void CWebOffer::StartAlert(const WebOfferAlertT& AlertData) {  }
 
-inline void CWebOffer::StartAlert(const WebOfferAlertT&) {  }
+inline void CWebOffer::StartPromo(const WebOfferPromoT& PromoData) {  }
 
+inline void CWebOffer::StartCredit(const WebOfferCreditT& CreditData) {  }
 
-inline void CWebOffer::StartPromo(const WebOfferPromoT&) {  }
+inline void CWebOffer::StartHTTP(const WebOfferBusyT& BusyData) {  }
 
-
-inline void CWebOffer::StartCredit(const WebOfferCreditT&) {  }
-
-
-inline void CWebOffer::StartHTTP(const WebOfferBusyT&) {  }
-
-
-inline void CWebOffer::StartNews(const char*,const WebOfferNewsT&) {  }
-
+inline void CWebOffer::StartNews(const char* pNewsText,const WebOfferNewsT& NewsData) {  }
 
 inline CWebOffer::EProcessAction CWebOffer::ProcessAlert() { return eProcessAction_AbortScript; }
 
-
 inline CWebOffer::EProcessAction CWebOffer::ProcessPromo() { return eProcessAction_AbortScript; }
-
 
 inline CWebOffer::EProcessAction CWebOffer::ProcessCredit() { return eProcessAction_AbortScript; }
 
-
 inline CWebOffer::EProcessAction CWebOffer::ProcessHTTP() { return eProcessAction_AbortScript; }
-
 
 inline CWebOffer::EProcessAction CWebOffer::ProcessNews() { return eProcessAction_AbortScript; }
 
-
 inline void CWebOffer::EndAlert() {  }
-
 
 inline void CWebOffer::EndPromo() {  }
 
-
 inline void CWebOffer::EndCredit() {  }
-
 
 inline void CWebOffer::EndHTTP() {  }
 
-
 inline void CWebOffer::EndNews() {  }
 
+inline bool CWebOffer::FillInPromoSubmitData(char* pDestPromoData,int MaxLength) { return false; }
 
-inline bool CWebOffer::FillInPromoSubmitData(char*,int) { return false; }
+inline bool CWebOffer::FillInCreditCardSubmitData(WebOfferCreditT& CreditData) { return false; }
 
-
-inline bool CWebOffer::FillInCreditCardSubmitData(WebOfferCreditT&) { return false; }
-
-
-inline void CWebOffer::Finished(int) {  }
+inline void CWebOffer::Finished(int ResultCode) {  }

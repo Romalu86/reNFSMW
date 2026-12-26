@@ -2,8 +2,7 @@
 #include "WGrid.h"
 #include "../../../libs/support/utility/UTLFastVector.h"
 UTL::Std::list<WGridManagedDynamicElem> WGridManagedDynamicElem::fgManagedDynamicElemList;
-// Native771120 clears the existing12-byte list and frees each72-byte node.
-// Init and Shutdown both retain this same list and sentinel allocation.
+
 void WGridManagedDynamicElem::Init() { fgManagedDynamicElemList.clear(); }
 void WGridManagedDynamicElem::Shutdown() { fgManagedDynamicElemList.clear(); }
 WGridManagedDynamicElem::WGridManagedDynamicElem()
@@ -28,26 +27,26 @@ void WGridManagedDynamicElem::UpdateElems()
     for(UTL::Std::list<WGridManagedDynamicElem>::iterator it=fgManagedDynamicElemList.begin();it!=fgManagedDynamicElemList.end();++it)
         it->Update();
 }
-void WGridManagedDynamicElem::AddElem(const UMath::Vector4* oldPosition,const UMath::Vector4* newPosition,WGridNode_ElemType type,unsigned int index)
+void WGridManagedDynamicElem::AddElem(const UMath::Vector4* oldPosRad,const UMath::Vector4* newPosRad,WGridNode_ElemType type,unsigned int dataInd)
 {
-    if(oldPosition)
+    if(oldPosRad)
     {
         UTL::FastVector<unsigned int,16> nodes;
         UMath::Vector3 position;
-        position.x=oldPosition->x;position.z=oldPosition->z;
-        WGrid::Get().FindNodes(position,oldPosition->w,nodes);
+        position.x=oldPosRad->x;position.z=oldPosRad->z;
+        WGrid::Get().FindNodes(position,oldPosRad->w,nodes);
         for(int i=0;i<static_cast<int>(nodes.size());++i)
         {
             WGridNode* node=WGrid::Get().GetNode(nodes.at(i));
-            if(node)node->RemoveDynamic(index,type);
+            if(node)node->RemoveDynamic(dataInd,type);
         }
     }
-    if(newPosition)
+    if(newPosRad)
     {
         UTL::FastVector<unsigned int,16> nodes;
         UMath::Vector3 position;
-        position.x=newPosition->x;position.z=newPosition->z;
-        WGrid::Get().FindNodes(position,newPosition->w,nodes);
+        position.x=newPosRad->x;position.z=newPosRad->z;
+        WGrid::Get().FindNodes(position,newPosRad->w,nodes);
         for(int i=0;i<static_cast<int>(nodes.size());++i)
         {
             WGridNode* node=WGrid::Get().GetNode(nodes.at(i));
@@ -56,18 +55,16 @@ void WGridManagedDynamicElem::AddElem(const UMath::Vector4* oldPosition,const UM
                 const unsigned int* indices=node->GetElemTypePtr(type);
                 const int count=static_cast<int>(node->GetElemTypeCount(type));
                 int j=0;
-                for(;j<count;++j)if(indices[j]==index)break;
-                if(j==count)node->AddDynamic(index,type);
+                for(;j<count;++j)if(indices[j]==dataInd)break;
+                if(j==count)node->AddDynamic(dataInd,type);
             }
         }
     }
 }
 
 #include "../WCollider.h"
-extern "C" void v3add(int,const UMath::Vector3*,const UMath::Vector3*,UMath::Vector3*);
+extern "C" void v3add(int num,const UMath::Vector3* src,const UMath::Vector3* vtoadd,UMath::Vector3* results);
 
-// No separate transform is supplied for the two in-place constructors.
-// Retain the owner's world transform across successive grid updates.
 #pragma optimize("y", off)
 void WGridManagedDynamicElem::Update()
 {

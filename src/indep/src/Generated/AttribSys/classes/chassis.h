@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Vehicles.hpp"
 #include "attribsys.h"
 #include "../../../misc/mwattribusertypes.h"
 
@@ -9,8 +10,7 @@ public:
     ~chassis();
     chassis(unsigned int nativeCollectionKey, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner);
     chassis(const RefSpec& nativeReference, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner);
-    // PC layout includes a real float at0x60; its member spelling is registered as temporary.
-    // PS2 original accessor RENDER_MOTION and all remaining field names are independently confirmed.
+
     struct _LayoutStruct
     {
         AxlePair SHOCK_DIGRESSION;
@@ -34,23 +34,18 @@ public:
         float DRAG_COEFFICIENT;
     };
 
+    static unsigned int ClassKey() { return PART_UPGRADE_KEY_CHASSIS; }
 
-    // PC 0068AE90.
-    static unsigned int ClassKey() { return 0xAFA210F0u; }
-    // PC 0068AE80.
     void Change(const Collection *collection) { Instance::Change(collection); }
-    // PC 006965B0.
+
     void Change(unsigned int collectionkey) { Instance::Change(FindCollection(ClassKey(), collectionkey)); }
-    // PC 0068AEA0: named layout field +0x5C.
+
     float& AERO_CG() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->AERO_CG; }
 
-    // PC 0068AEE0: named layout field +0x18.
     AxlePair& RIDE_HEIGHT() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->RIDE_HEIGHT; }
 
-    // PC 0068AF00: named layout field +0x58.
     float& SHOCK_BLOWOUT() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->SHOCK_BLOWOUT; }
 
-    // PC 0068AF30: named layout field +0x30.
     AxlePair& SHOCK_STIFFNESS() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->SHOCK_STIFFNESS; }
 
     AxlePair& SHOCK_EXT_STIFFNESS() const;
@@ -72,35 +67,27 @@ public:
 
 } }
 
-
 inline float& Attrib::Gen::chassis::FRONT_AXLE() const
 { return static_cast<_LayoutStruct*>(GetLayoutPointer())->FRONT_AXLE; }
-
 
 inline float& Attrib::Gen::chassis::FRONT_WEIGHT_BIAS() const
 { return static_cast<_LayoutStruct*>(GetLayoutPointer())->FRONT_WEIGHT_BIAS; }
 
-
 inline float& Attrib::Gen::chassis::RENDER_MOTION() const
 { return static_cast<_LayoutStruct*>(GetLayoutPointer())->RENDER_MOTION; }
-
 
 inline AxlePair& Attrib::Gen::chassis::SHOCK_DIGRESSION() const
 { return static_cast<_LayoutStruct*>(GetLayoutPointer())->SHOCK_DIGRESSION; }
 
-
 inline AxlePair& Attrib::Gen::chassis::SPRING_STIFFNESS() const
 { return static_cast<_LayoutStruct*>(GetLayoutPointer())->SPRING_STIFFNESS; }
-
 
 inline float& Attrib::Gen::chassis::AERO_COEFFICIENT() const
 { return static_cast<_LayoutStruct*>(GetLayoutPointer())->AERO_COEFFICIENT; }
 
-
 inline float& Attrib::Gen::chassis::DRAG_COEFFICIENT() const
 { return static_cast<_LayoutStruct*>(GetLayoutPointer())->DRAG_COEFFICIENT; }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::chassis::chassis(const RefSpec& nativeReference, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(nativeReference, nativeMsgPort, nativeOwner)
 {
@@ -108,7 +95,6 @@ inline Attrib::Gen::chassis::chassis(const RefSpec& nativeReference, unsigned in
         mLayoutPtr = DefaultDataArea(116);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::chassis::chassis(unsigned int nativeCollectionKey, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(FindCollection(ClassKey(), nativeCollectionKey), nativeMsgPort, nativeOwner)
 {
@@ -116,7 +102,6 @@ inline Attrib::Gen::chassis::chassis(unsigned int nativeCollectionKey, unsigned 
         mLayoutPtr = DefaultDataArea(116);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::chassis::~chassis()
 {
 

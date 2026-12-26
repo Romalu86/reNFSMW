@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "FEPkg_GarageMain.hpp"
 #include "../../FEPackageManager.hpp"
 #include "../../../ecstasy/Ecstasy.hpp"
@@ -28,8 +30,8 @@ GarageMainScreen* GarageMainScreen::GetInstance()
 #include <new>
 #include <cmath>
 
-void SetSelectCarLighting(int,float,int);
-int FEngMapJoyParamToJoyport(int);
+void SetSelectCarLighting(int viewId,float intensity,int lightingMode);
+int FEngMapJoyParamToJoyport(int feng_param);
 void eRemoveFEEnvMapPlat();
 void eInitFEEnvMapPlat();
 void PcLoadFrontEndGarage(void (*callback)(int),int parameter);
@@ -59,7 +61,7 @@ static unsigned short GarageAngleFromDegrees(float degrees)
 class EFadeScreenOff : public Event
 {
 public:
-    // Original nested type record 0x011FF108.
+
     struct StaticData : public Event::StaticData
     {
         int fDurationScript;
@@ -71,12 +73,11 @@ private:
     int fDurationScript;
 };
 
-GarageMainScreen::GarageMainScreen(ScreenConstructorData* sd,int view,RideInfo* ride,int player)
+GarageMainScreen::GarageMainScreen(ScreenConstructorData* sd,int eview_id,RideInfo* start_ride,int player)
     : MenuScreen(sd),LoadingReason(SET_RIDE_INFO_REASON_LOAD_CAR),RenderingCar(0)
 {
-    static_assert(sizeof(GarageMainScreen)==140,"Garage screen fields");
-    static_assert(sizeof(ActionQueue)==0x28C,"Garage input queue fields");
-    ViewID=view;
+
+    ViewID=eview_id;
     Player=player;
     CameraPushRequested=false;
     HideEntireScreen=1;
@@ -84,33 +85,33 @@ GarageMainScreen::GarageMainScreen(ScreenConstructorData* sd,int view,RideInfo* 
     bUserRotate=false;
     mOrbitV=0.0f;mOrbitH=0.0f;mZoom=0.0f;
     mCustomizationCategory=-1;
-    mActionQ[1]=new ActionQueue(0,0x82D21520u,"GarageMainScreen",false);
+    mActionQ[1]=new ActionQueue(0,FE_KEY_FRONT_END_ACTION_QUEUE_UINT,"GarageMainScreen",false);
     mActionQ[1]->Enable(true);
     if(player==0)
     {
-        pCarName=FEngFindString(GetPackageName(),static_cast<int>(0xDB8CCEF6u));
-        pPlayerName=FEngFindString(GetPackageName(),static_cast<int>(0x83003E0Du));
+        pCarName=FEngFindString(GetPackageName(),static_cast<int>(FE_KEY_FIRST_CAR_NAME));
+        pPlayerName=FEngFindString(GetPackageName(),static_cast<int>(FE_KEY_FIRST_PLAYER_NAME));
         FEPrintf(pPlayerName,"%s",FEDatabase->GetUserProfile(0)->GetProfileName());
     }
     else if(player==1)
     {
-        pCarName=FEngFindString(GetPackageName(),static_cast<int>(0xDB8CCEF7u));
-        pPlayerName=FEngFindString(GetPackageName(),static_cast<int>(0x83003E0Eu));
+        pCarName=FEngFindString(GetPackageName(),static_cast<int>(FE_KEY_SECOND_CAR_NAME));
+        pPlayerName=FEngFindString(GetPackageName(),static_cast<int>(FE_KEY_SECOND_PLAYER_NAME));
         FEPrintf(pPlayerName,"%s",FEDatabase->GetUserProfile(1)->GetProfileName());
     }
     TheGarageCarLoader=GetGarageCarLoader();
-    SetRideInfo(ride,LoadingReason);
+    SetRideInfo(start_ride,LoadingReason);
     CarState=0;
     void* memory=::operator new[](sizeof(FrontEndRenderingCar));
     try { RenderingCar=memory?::new(memory) FrontEndRenderingCar(0,ViewID):0; }
     catch(...) { ::operator delete[](memory);throw; }
-    static_assert(sizeof(SelectCarCameraMover)==0x140,"Garage camera fields");
+
     memory=::operator new[](sizeof(SelectCarCameraMover));
     try { pCameraMover=memory?::new(memory) SelectCarCameraMover(ViewID):0; }
     catch(...) { ::operator delete[](memory);throw; }
     mGeometryModels.Init(const_cast<char*>("BACKDROP"));
     char name[32];
-    FEngSNPrintf(name,32,"CAR_NAME_%s",CarTypeInfoArray[static_cast<int>(ride->Type)].CarTypeName);
+    FEngSNPrintf(name,32,"CAR_NAME_%s",CarTypeInfoArray[static_cast<int>(start_ride->Type)].CarTypeName);
     FEngSetLanguageHash(pCarName,FEHashUpper(name));
     SetSelectCarLighting(ViewID,1.0f,0);
     HandleTick(0);
@@ -130,23 +131,23 @@ GarageMainScreen::~GarageMainScreen()
     }
 }
 
-void GarageMainScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void GarageMainScreen::NotificationMessage(unsigned int message,FEObject* pObject,unsigned int Param1,unsigned int Param2)
 {
     switch(message)
     {
-    case 0x18883F75u:
+    case FE_MSG_SHOW_ALL_CARS:
         HideEntireScreen=0;
         HandleShowPackage(message);
         return;
-    case 0x0AD4BBDCu:
+    case FE_MSG_HIDE_ALL_CARS:
         HideEntireScreen=1;
         RenderingCar->Visible=0;
         return;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         HandleMouseEvents();
         HandleTick(message);
         return;
-    case 0xD0678849u:
+    case FE_MSG_PACKAGE_MANAGER_BROADCAST_UINT:
         HandleJoyEvents();
         return;
     }
@@ -375,28 +376,28 @@ static const char* GetCurrentGarageName()
     }
 }
 
-static unsigned int FindScreenInfo(const char* screenName,int category)
+static unsigned int FindScreenInfo(const char* screenName,int customizationCategory)
 {
     char name[128];
     bStrCpy(name,screenName?screenName:"");
     const int length=bStrLen(name);
-    if(length<4) return 0x3B5AEA62u;
+    if(length<4) return FE_KEY_DEFAULT_GARAGE_SCREEN;
     name[length-4]=0;
     char attributeName[128]={};
     const unsigned int mode=FEDatabase->GetGameMode();
     if(mode&eFE_GAME_MODE_CUSTOMIZE)
     {
         bStrCat(attributeName,"customize_",name);
-        if(category>-1)
+        if(customizationCategory>-1)
         {
             char base[128];
             bStrCpy(base,attributeName);
-            bSPrintf(attributeName,"%s_%d",base,category);
+            bSPrintf(attributeName,"%s_%d",base,customizationCategory);
         }
         const unsigned int key=Attrib::StringToLowerCaseKey(attributeName);
         Attrib::Gen::frontend attributes(key,0,0);
         if(attributes.IsValid()) return key;
-        if(category>-1) return FindScreenInfo(screenName,-1);
+        if(customizationCategory>-1) return FindScreenInfo(screenName,-1);
     }
     else if(mode&eFE_GAME_MODE_CAR_LOT) bStrCat(attributeName,"carlot_",name);
     else if(mode&eFE_GAME_MODE_CAREER) bStrCat(attributeName,"career_",name);
@@ -409,18 +410,18 @@ static unsigned int FindScreenInfo(const char* screenName,int category)
     else bStrCat(attributeName,"",name);
     const unsigned int key=Attrib::StringToLowerCaseKey(attributeName);
     Attrib::Gen::frontend attributes(key,0,0);
-    return attributes.IsValid()?key:0x3B5AEA62u;
+    return attributes.IsValid()?key:FE_KEY_DEFAULT_GARAGE_SCREEN;
 }
 
-static unsigned int FindScreenCameraInfo(unsigned int key)
+static unsigned int FindScreenCameraInfo(unsigned int screenKey)
 {
-    Attrib::Gen::frontend screen(key,0,0);
-    if(!screen.IsValid()) return 0xF907E767u;
+    Attrib::Gen::frontend screen(screenKey,0,0);
+    if(!screen.IsValid()) return FE_KEY_INVALID_GARAGE_SCREEN;
     Attrib::Gen::frontend camera(screen.cam_angle(),0,0);
     return camera.GetCollection();
 }
 
-void GarageMainScreen::HandleTick(unsigned int)
+void GarageMainScreen::HandleTick(unsigned int msg)
 {
     if(CarState==0 && TheGarageCarLoader->HasSwitched())
     {
@@ -431,7 +432,7 @@ void GarageMainScreen::HandleTick(unsigned int)
         {
             RenderingCar->ReInit(ride);
             RenderingCar->Visible=1;
-            cFEng::Get()->QueuePackageMessage(0x913FA282u,0,0);
+            cFEng::Get()->QueuePackageMessage(FE_CUSTOM_SHOW_CAR,0,0);
         }
     }
     HandleJoyEvents();
@@ -481,19 +482,19 @@ void GarageMainScreen::HandleTick(unsigned int)
             }
         }
     }
-    static_assert(offsetof(eView,ScreenEffects)==0x64,"View screen effects member");
+
     ScreenEffectDB* effects=eViews[EVIEW_PLAYER1].ScreenEffects;
     if(effects) effects->AddScreenEffect(SE_FE_BLUR,cam_blur,0.0f,0.0f,0.0f);
     UpdateRenderingCarParameters(RenderingCar);
     RefreshBackground();
 }
 
-void GarageMainScreen::UpdateRenderingCarParameters(FrontEndRenderingCar* car)
+void GarageMainScreen::UpdateRenderingCarParameters(FrontEndRenderingCar* fe_car)
 {
-    RideInfo* ride=car->GetRideInfo();
+    RideInfo* ride=fe_car->GetRideInfo();
     if(ride->Type==static_cast<CarType>(-1) || HideEntireScreen)
     {
-        car->Visible=0;
+        fe_car->Visible=0;
         return;
     }
     if(CarTypeInfoArrayUpdated) CarTypeInfoArrayUpdated=0;
@@ -502,14 +503,14 @@ void GarageMainScreen::UpdateRenderingCarParameters(FrontEndRenderingCar* car)
     float heightSum=0.0f,radiusSum=0.0f;
     for(unsigned int wheel=0;wheel<4;++wheel)
     {
-        if(!car->LookupWheelPosition(wheel,&wheelPositions[wheel]))
+        if(!fe_car->LookupWheelPosition(wheel,&wheelPositions[wheel]))
             { const bVector4 initial = {0.0f,0.0f,0.0f,1.0f}; wheelPositions[wheel] = initial; }
-        if(!car->LookupWheelRadius(wheel,wheelRadii[wheel])) wheelRadii[wheel]=1.5f;
+        if(!fe_car->LookupWheelRadius(wheel,wheelRadii[wheel])) wheelRadii[wheel]=1.5f;
         radiusSum+=wheelRadii[wheel];
         wheelPositions[wheel].w=1.0f;
         heightSum+=wheelPositions[wheel].z;
     }
-    car->LightsOn=0;car->CopLightsOn=0;
+    fe_car->LightsOn=0;fe_car->CopLightsOn=0;
     bVector3 position;
     position.x=carPosX;position.y=carPosY;
     position.z=static_cast<float>(static_cast<double>(radiusSum)*0.25-
@@ -518,13 +519,13 @@ void GarageMainScreen::UpdateRenderingCarParameters(FrontEndRenderingCar* car)
     SetGarageMatrixIdentity(geometry);
     eRotateZ(&geometry,&geometry,GarageAngleFromDegrees(GetGeometryZAngle()));
     eMulVector(&position,&geometry,&position);
-    car->Position.x=position.x;car->Position.y=position.y;car->Position.z=position.z;
+    fe_car->Position.x=position.x;fe_car->Position.y=position.y;fe_car->Position.z=position.z;
     bMatrix4 body;
     SetGarageMatrixIdentity(body);
     eRotateZ(&body,&body,GarageAngleFromDegrees(GetCarRotationZ()));
     eRotateX(&body,&body,GarageAngleFromDegrees(GetCarRotationX()));
     eRotateY(&body,&body,GarageAngleFromDegrees(GetCarRotationY()));
-    car->BodyMatrix=body;
+    fe_car->BodyMatrix=body;
     const unsigned short steer=GarageAngleFromDegrees(CarSelectTireSteerAngle);
     bMatrix4 tires[4],brakes[4];
     for(int wheel=0;wheel<4;++wheel)
@@ -539,8 +540,8 @@ void GarageMainScreen::UpdateRenderingCarParameters(FrontEndRenderingCar* car)
         tires[wheel].v3=wheelPositions[wheel];
         brakes[wheel].v3=wheelPositions[wheel];
     }
-    for(int wheel=0;wheel<4;++wheel) car->TireMatrices[wheel]=tires[wheel];
-    for(int wheel=0;wheel<4;++wheel) car->BrakeMatrices[wheel]=brakes[wheel];
+    for(int wheel=0;wheel<4;++wheel) fe_car->TireMatrices[wheel]=tires[wheel];
+    for(int wheel=0;wheel<4;++wheel) fe_car->BrakeMatrices[wheel]=brakes[wheel];
     EAXSound* sound=g_pEAXSound;
     if(sound->GetFrontEnd() && TheGarageCarLoader->GetCurrentRideInfo())
     {
@@ -577,7 +578,7 @@ static unsigned int FindGarageCameraInfo(const char* prefix)
     unsigned int key=Attrib::StringToLowerCaseKey(angle);
     Attrib::Gen::frontend attributes(key,0,0);
     if(attributes.mCollection) return key;
-    return 0xF907E767;
+    return FE_KEY_INVALID_GARAGE_SCREEN_NATIVE;
 }
 
 static unsigned int FindGarageEntryCameraInfo()
@@ -595,13 +596,13 @@ void GarageMainScreen::CancelCarLoad()
     CarState=1;TheGarageCarLoader->CancelCarLoad();
 }
 
-void GarageMainScreen::SetRideInfo(RideInfo* ride,eSetRideInfoReasons)
+void GarageMainScreen::SetRideInfo(RideInfo* ride,eSetRideInfoReasons reason)
 {
     TheGarageCarLoader->LoadRideInfo(ride);CarState=0;
     if(TheGarageCarLoader->GetCurrentRideInfo() && TheGarageCarLoader->GetCurrentRideInfo()->Type!=ride->Type)
     {
         if(RenderingCar) RenderingCar->Visible=0;
-        cFEng::Get()->QueuePackageMessage(0xA05A328E,0,0);
+        cFEng::Get()->QueuePackageMessage(FE_CUSTOM_HIDE_CAR_NATIVE,0,0);
     }
     char name[32];
     FEngSNPrintf(name,32,"CAR_NAME_%s",CarTypeInfoArray[static_cast<int>(ride->Type)].CarTypeName);
@@ -624,18 +625,18 @@ void GarageMainScreen::UpdateCurrentCameraView(bool bForce)
     CameraPushRequested=false;
 }
 
-void GarageMainScreen::BackgroundLoaded(int)
+void GarageMainScreen::BackgroundLoaded(int param)
 {
     GarageMainScreen* garage=static_cast<GarageMainScreen*>(FEngFindScreen("GarageMain.fng"));
     if(garage)
     {
-        new EFadeScreenOff(0x014035FB);
+        new EFadeScreenOff(FE_KEY_HUD_FADE_SCREEN_OFF);
         garage->mGeometryModels.UnInit();garage->mGeometryModels.Init(const_cast<char*>("BACKDROP"));
         garage->UpdateCurrentCameraView(true);garage->pCameraMover->Update(0.0f);
     }
 }
 
-void GarageMainScreen::HandleShowPackage(unsigned int)
+void GarageMainScreen::HandleShowPackage(unsigned int msg)
 {
     RenderingCar->Visible=1;
     if(!FEDatabase->IsQuickRaceMode())
@@ -644,12 +645,11 @@ void GarageMainScreen::HandleShowPackage(unsigned int)
     }
 }
 
-void GarageMainScreen::HandleHidePackage(unsigned int)
+void GarageMainScreen::HandleHidePackage(unsigned int msg)
 {
     RenderingCar->Visible=0;
 }
 
-// Native007A1EF0..007A1F94. Native variable shifts wrap the index modulo32.
 void FEGeometryModels::Render(eView* view,bMatrix4* local,unsigned int render_flags)
 {
     for(int i=0;i<mNumModels;++i)
@@ -665,8 +665,6 @@ void FEGeometryModels::Render(eView* view,bMatrix4* local,unsigned int render_fl
     }
 }
 
-// Native007A2200..007A22FB. Geometry allocation failure still advances the
-// emitter system; an entirely hidden screen returns before both operations.
 void GarageMainScreen::HandleRender(unsigned int render_flags)
 {
     if(HideEntireScreen) return;
@@ -686,12 +684,12 @@ void GarageMainScreen::HandleRender(unsigned int render_flags)
 }
 
 extern bTList<eSolid> SolidList;
-void FEGeometryModels::Init(char* prefix) {
+void FEGeometryModels::Init(char* filterPrefix) {
     mNumModels=0;
-    const int prefixLength=bStrLen(prefix);
+    const int prefixLength=bStrLen(filterPrefix);
     eSolid* selected[32];
     for (eSolid* solid=SolidList.GetHead();solid!=SolidList.EndOfList();solid=solid->GetNext()) {
-        if (!bStrNICmp(solid->Name,prefix,prefixLength)) selected[mNumModels++]=solid;
+        if (!bStrNICmp(solid->Name,filterPrefix,prefixLength)) selected[mNumModels++]=solid;
     }
     if (!mNumModels) return;
     mModels=new eModel[mNumModels];

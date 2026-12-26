@@ -1,49 +1,48 @@
 #include "smartbitstream.hpp"
 #include "../../bware/inc/bware.hpp"
 
-// PC 0078A4B0 | PS2 AddRawData__14SmartBitStreamPCci
-void SmartBitStream::AddRawData(const char* data,int size)
+void SmartBitStream::AddRawData(const char* data,int num_bytes)
 {
-    AddShort(static_cast<short>(size));
-    for(int i=0;i<size;++i)AddByte(static_cast<unsigned char>(data[i]));
+    AddShort(static_cast<short>(num_bytes));
+    for(int i=0;i<num_bytes;++i)AddByte(static_cast<unsigned char>(data[i]));
 }
-// PC 0078F8C0 | PS2 GetRawData__14SmartBitStreamPci
-int SmartBitStream::GetRawData(char* data,int size )
+
+int SmartBitStream::GetRawData(char* buffer,int bufsize )
 {
     int count=GetShort();
-    for(int i=0;i<count;++i)data[i]=static_cast<char>(GetByte());
+    for(int i=0;i<count;++i)buffer[i]=static_cast<char>(GetByte());
     return count;
 }
-// PC 0078A4F0 | PS2 AddTerminatedString__14SmartBitStreamPCc
-void SmartBitStream::AddTerminatedString(const char* string)
+
+void SmartBitStream::AddTerminatedString(const char* text)
 {
-    AddRawData(string,bStrLen(string));
+    AddRawData(text,bStrLen(text));
 }
-// PC 0078F920 | PS2 GetTerminatedString__14SmartBitStreamPci
-void SmartBitStream::GetTerminatedString(char* string,int size)
+
+void SmartBitStream::GetTerminatedString(char* buffer,int bufsize)
 {
-    int count=GetRawData(string,size);
-    string[count]=0;
+    int count=GetRawData(buffer,bufsize);
+    buffer[count]=0;
 }
-// PC 0078F940 | PS2 GetRawDataWithoutSize__14SmartBitStreamPci
-int SmartBitStream::GetRawDataWithoutSize(char* data,int size)
+
+int SmartBitStream::GetRawDataWithoutSize(char* buffer,int num_bytes)
 {
-    for(int i=0;i<size;++i)data[i]=static_cast<char>(GetByte());
-    return size;
+    for(int i=0;i<num_bytes;++i)buffer[i]=static_cast<char>(GetByte());
+    return num_bytes;
 }
-// PC 0078A540 | PS2 AddFloat__14SmartBitStreamf
+
 void SmartBitStream::AddFloat(float value)
 {
     AddBits(*reinterpret_cast<unsigned int*>(&value),32);
 }
-// PC 0078F980 | PS2 GetFloat__14SmartBitStreamRf
-void SmartBitStream::GetFloat(float& v)
+
+void SmartBitStream::GetFloat(float& value)
 {
-    unsigned int temp=0;
-    GetBits(temp,32);
-    std::memcpy(&v,&temp,sizeof(v));
+    unsigned int floatBits=0;
+    GetBits(floatBits,32);
+    std::memcpy(&value,&floatBits,sizeof(value));
 }
-// PC 0078F9B0 | PS2 GetFloat__14SmartBitStream
+
 float SmartBitStream::GetFloat()
 {
     unsigned int bits=0;

@@ -3,8 +3,8 @@
 class uiCareerManager : public IconScrollerMenu
 {
 public:
-    uiCareerManager(ScreenConstructorData*); ~uiCareerManager() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    uiCareerManager(ScreenConstructorData* sd); ~uiCareerManager() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
     void Setup() ;
 };
 

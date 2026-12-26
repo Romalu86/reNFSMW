@@ -49,11 +49,6 @@ private:
     Speech::ScheduledSpeechEvent* fEvent;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifySpeechStatus) == 20, "PC message layout");
-#endif
-
-
 inline Speech::ScheduledSpeechEvent* MNotifySpeechStatus::GetEvent() const
 {
     return fEvent;

@@ -6,13 +6,10 @@ extern void* NullPointer;
 #include "../interfaces/simables/IVehicle.h"
 #include "../eaxsound/Stream/SpeechManager.hpp"
 
-
-
 EAXCharacter::~EAXCharacter()
 {
 
 }
-
 
 void EAXCharacter::Reset()
 {
@@ -25,7 +22,6 @@ void EAXCharacter::Reset()
     mSuspectLOS = false;
 }
 
-
 void EAXCharacter::Ack()
 {
     Csis::AcknowledgeStruct data;
@@ -35,13 +31,11 @@ void EAXCharacter::Ack()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AcknowledgeId, Csis::gAcknowledgeHandle, this);
 }
 
-
 void EAXCharacter::InterruptStatic()
 {
     Csis::Interrupts_StaticInterruptStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_StaticInterruptId, Csis::gInterrupts_StaticInterruptHandle, this);
 }
-
 
 void EAXCharacter::InterruptExpletive()
 {
@@ -50,14 +44,12 @@ void EAXCharacter::InterruptExpletive()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptRamId, Csis::gInterrupts_InterruptRamHandle, this);
 }
 
-
 void EAXCharacter::InterruptViolent()
 {
     Csis::Interrupts_InterruptRamHighStruct data;
     data.speaker_id = mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptRamHighId, Csis::gInterrupts_InterruptRamHighHandle, this);
 }
-
 
 void EAXCharacter::InterruptComposedLow()
 {
@@ -67,7 +59,6 @@ void EAXCharacter::InterruptComposedLow()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptId, Csis::gInterrupts_InterruptHandle, this);
 }
 
-
 void EAXCharacter::InterruptComposedHigh()
 {
     Csis::Interrupts_InterruptStruct data;
@@ -76,7 +67,6 @@ void EAXCharacter::InterruptComposedHigh()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptId, Csis::gInterrupts_InterruptHandle, this);
 }
 
-
 void EAXCharacter::DriverHistory()
 {
     Csis::AnytimeEvents_DriverHistoryStruct data;
@@ -84,7 +74,6 @@ void EAXCharacter::DriverHistory()
     data.region = Csis::Type_region_Coastal;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_DriverHistoryId, Csis::gAnytimeEvents_DriverHistoryHandle, this);
 }
-
 
 #pragma optimize("y", off)
 void EAXCharacter::Deny()
@@ -97,7 +86,6 @@ void EAXCharacter::Deny()
 }
 #pragma optimize("", on)
 
-
 void EAXCharacter::HeatJump(Csis::Type_heat_level heat)
 {
     if (SoundAI::Get()) {
@@ -108,7 +96,6 @@ void EAXCharacter::HeatJump(Csis::Type_heat_level heat)
     }
 }
 
-
 void* EAXCharacter::operator new(std::size_t obj_size )
 {
     SoundAI* ai = SoundAI::Get();
@@ -118,14 +105,12 @@ void* EAXCharacter::operator new(std::size_t obj_size )
     return pool->Malloc(1, 0);
 }
 
-
 void EAXCharacter::operator delete(void* ptr)
 {
     SoundAI* ai = SoundAI::Get();
     if (ai) ai->GetActorPool()->Free(ptr);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void EAXCharacter::Update()
 {
     ISimable* simable = ISimable::FindInstance(GetHandle());

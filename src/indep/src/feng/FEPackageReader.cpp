@@ -1,3 +1,8 @@
+#include "../Identifiers/FrontEndFlags.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/FrontEnd.hpp"
+#include "../Identifiers/MenuObjects.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "FETypeNode.h"
 #include "FEKeyTrack.h"
 #include "FEngStandard.h"
@@ -16,20 +21,18 @@
 
 struct FETypeSize { unsigned int ID, Size; };
 
-// PC 005B8D10 | PS2 __15FEPackageReader
 FEPackageReader::FEPackageReader()
 { Reset(); }
 
 FEPackageReader::~FEPackageReader() {}
 
-// PC 005B2320 | PS2 ReadTypeSizes__15FEPackageReader
 bool FEPackageReader::ReadTypeSizes()
 {
     FEChunk* end = pChunk->GetLastChunk();
     FEChunk* sizes = pChunk->GetFirstChunk();
-    while (sizes->GetID() != 0x53707954 && sizes != end)
+    while (sizes->GetID() != FE_CHUNK_TAG_TYPE_SIZES && sizes != end)
         sizes = sizes->GetNext();
-    if (sizes->GetID() == 0x53707954)
+    if (sizes->GetID() == FE_CHUNK_TAG_TYPE_SIZES)
     {
         TypeSizeCount = sizes->GetSize() / sizeof(FETypeSize);
         TypeSizeList = reinterpret_cast<FETypeSize*>(sizes->GetData());
@@ -37,41 +40,39 @@ bool FEPackageReader::ReadTypeSizes()
     return true;
 }
 
-// PC 005B2380 | PS2 ReadLibraryRefsChunk__15FEPackageReader
 #pragma optimize("s", on)
 bool FEPackageReader::ReadLibraryRefsChunk()
 {
-    FEChunk* references = FindChild(pChunk, 0x5262694C);
+    FEChunk* references = FindChild(pChunk, FE_CHUNK_TAG_LIBRARY_BINDINGS);
     if (!references)
         return pPack->GetLibraryList().GetNumElements() == 0;
     const unsigned int count = references->GetSize() / sizeof(FELibraryRef);
     if (references->GetSize() != count * sizeof(FELibraryRef))
         return false;
-    unsigned int* data = reinterpret_cast<unsigned int*>(references->GetData());
+    unsigned int* pData = reinterpret_cast<unsigned int*>(references->GetData());
     pPack->SetNumLibraryRefs(count);
     FELibraryRef* reference = pPack->GetLibraryReference(0);
     for (unsigned int index = 0; index < count; ++index)
     {
-        reference[index].ObjGUID = data[0];
-        reference[index].PackNameHash = data[1];
-        reference[index].LibGUID = data[2];
-        data += 3;
+        reference[index].ObjGUID = pData[0];
+        reference[index].PackNameHash = pData[1];
+        reference[index].LibGUID = pData[2];
+        pData += 3;
     }
     return true;
 }
 #pragma optimize("", on)
 
-// PC 005B2420 | PS2 ReadResourceChunk__15FEPackageReader
 bool FEPackageReader::ReadResourceChunk()
 {
-    FEChunk* resources = FindChild(pChunk, 0xCC736552);
+    FEChunk* resources = FindChild(pChunk, FE_CHUNK_TAG_RESOURCE_LIST);
     if (!resources)
         return false;
     FEChunk* names = resources->GetFirstChunk();
-    if (names->GetID() != 0x6D4E7352)
+    if (names->GetID() != FE_CHUNK_TAG_RESOURCE_NAMES)
         return false;
     FEChunk* requests = names->GetNext();
-    if (requests->GetID() != 0x71527352)
+    if (requests->GetID() != FE_CHUNK_TAG_RESOURCE_REQUESTS)
         return false;
     unsigned int* data = reinterpret_cast<unsigned int*>(requests->GetData());
     const unsigned int count = *data++;
@@ -97,114 +98,108 @@ bool FEPackageReader::ReadResourceChunk()
     return true;
 }
 
-// PC 005BC710 | PS2 ReadHeaderChunk__15FEPackageReader
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 bool FEPackageReader::ReadHeaderChunk()
 {
-    if (pChunk->GetID() != 0xE76E4546)
+    if (pChunk->GetID() != FE_CHUNK_TAG_FRONT_END_NATIVE)
         return false;
     FEChunk* header = pChunk->GetFirstChunk();
-    if (header->GetID() != 0x64486B50)
+    if (header->GetID() != FE_CHUNK_TAG_PACKAGE_HEADER_INT)
         return false;
     unsigned int* data = reinterpret_cast<unsigned int*>(header->GetData());
-    if (data[0] < 0x20000)
+    if (data[0] < FE_PACKAGE_MIN_VERSION_INT)
         return false;
     pPack = new FEPackage;
     pPack->pCurrentButton = 0;
     ResourceCount = data[2];
     ObjectCount = data[3];
-    char* name = reinterpret_cast<char*>(&data[6]);
-    char* filename = name + data[4];
-    pPack->SetName(name);
-    pPack->SetFilename(filename);
+    char* pShortName = reinterpret_cast<char*>(&data[6]);
+    char* pFileName = pShortName + data[4];
+    pPack->SetName(pShortName);
+    pPack->SetFilename(pFileName);
     return true;
 }
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 005B2580 | PS2 ProcessImageTag__15FEPackageReaderP5FETag
-void FEPackageReader::ProcessImageTag(FETag* tag)
+void FEPackageReader::ProcessImageTag(FETag* pTag)
 {
-    if (tag->GetID() == 0x6649)
-        static_cast<FEImage*>(pObj)->ImageFlags = tag->Getu32(0);
+    if (pTag->GetID() == FE_CHUNK_TAG_IMAGE_FLAGS)
+        static_cast<FEImage*>(pObj)->ImageFlags = pTag->Getu32(0);
 }
 
-// PC 005B25A0 | PS2 ProcessMultiImageTag__15FEPackageReaderP5FETag
-void FEPackageReader::ProcessMultiImageTag(FETag* tag)
+void FEPackageReader::ProcessMultiImageTag(FETag* pTag)
 {
     FEMultiImage* image = static_cast<FEMultiImage*>(pObj);
-    switch (tag->GetID())
+    switch (pTag->GetID())
     {
-    case 0x314D: image->hTexture[0] = tag->Getu32(0); break;
-    case 0x324D: image->hTexture[1] = tag->Getu32(0); break;
-    case 0x334D: image->hTexture[2] = tag->Getu32(0); break;
-    case 0x614D: image->TextureFlags[0] = tag->Getu32(0); break;
-    case 0x624D: image->TextureFlags[1] = tag->Getu32(0); break;
-    case 0x634D: image->TextureFlags[2] = tag->Getu32(0); break;
+    case FE_CHUNK_TAG_TEXTURE1: image->hTexture[0] = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_TEXTURE2: image->hTexture[1] = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_TEXTURE3: image->hTexture[2] = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_TEXTURE_FLAGS1: image->TextureFlags[0] = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_TEXTURE_FLAGS2: image->TextureFlags[1] = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_TEXTURE_FLAGS3: image->TextureFlags[2] = pTag->Getu32(0); break;
     }
 }
 
-// PC 005BF060 | PS2 ProcessStringTag__15FEPackageReaderP5FETag
 void FEPackageReader::ProcessStringTag(FETag* pTag)
 {
     FEString* string = static_cast<FEString*>(pObj);
     switch (pTag->GetID())
     {
-    case 0x6253: string->string.SetLength(pTag->Getu32(0)); break;
-    case 0x7453: string->string = reinterpret_cast<const short*>(pTag->Data()); break;
-    case 0x6A53: string->Format = pTag->Getu32(0); break;
-    case 0x6C53: string->Leading = pTag->Getu32(0); break;
-    case 0x7753: string->MaxWidth = pTag->Getu32(0); break;
-    case 0x4C53:
+    case FE_CHUNK_TAG_STRING_LENGTH: string->string.SetLength(pTag->Getu32(0)); break;
+    case FE_CHUNK_TAG_STRING_TEXT: string->string = reinterpret_cast<const short*>(pTag->Data()); break;
+    case FE_CHUNK_TAG_STRING_FORMAT: string->Format = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_STRING_LEADING: string->Leading = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_STRING_MAX_WIDTH: string->MaxWidth = pTag->Getu32(0); break;
+    case FE_CHUNK_TAG_STRING_LABEL:
         if (bLoadObjectNames)
             string->SetLabel(reinterpret_cast<const char*>(pTag->Data()));
         break;
-    case 0x4853: string->SetLabelHash(pTag->Getu32(0)); break;
+    case FE_CHUNK_TAG_STRING_LABEL_HASH: string->SetLabelHash(pTag->Getu32(0)); break;
     }
 }
 
-// PC 005B8F20 | PS2 FindReferencedObject__15FEPackageReaderUiPP8FEObjectPP9FEPackage
-bool FEPackageReader::FindReferencedObject(unsigned int guid, FEObject** object, FEPackage** package)
+bool FEPackageReader::FindReferencedObject(unsigned int ObjGUID, FEObject** pRefObj, FEPackage** pRefPack)
 {
-    *object = 0;
-    *package = 0;
-    FELibraryRef* reference = pPack->FindLibraryReference(guid);
+    *pRefObj = 0;
+    *pRefPack = 0;
+    FELibraryRef* reference = pPack->FindLibraryReference(ObjGUID);
     if (!reference)
         return false;
-    *package = pEngine->FindLibraryPackage(reference->PackNameHash);
-    if (!*package)
+    *pRefPack = pEngine->FindLibraryPackage(reference->PackNameHash);
+    if (!*pRefPack)
         return false;
-    *object = (*package)->FindObjectByGUID(reference->LibGUID);
-    return *object != 0;
+    *pRefObj = (*pRefPack)->FindObjectByGUID(reference->LibGUID);
+    return *pRefObj != 0;
 }
 
-// PC 005B8D40 | PS2 ReadMessageTargetListChunk__15FEPackageReader
 bool FEPackageReader::ReadMessageTargetListChunk()
 {
-    FEChunk* targets = FindChild(pChunk, 0x67726154);
+    FEChunk* targets = FindChild(pChunk, FE_CHUNK_TAG_EVENT_TARGETS);
     if (targets)
     {
         FETag* tag = reinterpret_cast<FETag*>(targets->GetData());
         FETag* end = reinterpret_cast<FETag*>(reinterpret_cast<char*>(tag) + targets->GetSize());
-        unsigned int current = 0;
+        unsigned int CurMsgTarg = 0;
         for (; tag < end; tag = tag->Next())
         {
             switch (tag->GetID())
             {
-            case 0x6354:
+            case FE_CHUNK_TAG_TARGET_COUNT:
                 pPack->NumMsgTargets = tag->Getu32(0);
                 pPack->pMsgTargets = new FEMsgTargetList[pPack->NumMsgTargets];
                 break;
-            case 0x744D:
+            case FE_CHUNK_TAG_MESSAGE_TARGETS:
             {
                 const unsigned int count = tag->GetSize() / 4 - 1;
                 unsigned int* data = reinterpret_cast<unsigned int*>(tag->Data());
-                pPack->pMsgTargets[current].SetMsgID(*data++);
-                pPack->pMsgTargets[current].Allocate(count);
+                pPack->pMsgTargets[CurMsgTarg].SetMsgID(*data++);
+                pPack->pMsgTargets[CurMsgTarg].Allocate(count);
                 for (unsigned int index = 0; index < count; ++index)
-                    pPack->pMsgTargets[current].AppendTarget(pPack->FindObjectByGUID(data[index]));
-                ++current;
+                    pPack->pMsgTargets[CurMsgTarg].AppendTarget(pPack->FindObjectByGUID(data[index]));
+                ++CurMsgTarg;
                 break;
             }
             }
@@ -213,37 +208,35 @@ bool FEPackageReader::ReadMessageTargetListChunk()
     return true;
 }
 
-// PC 005C35B0 | PS2 ReadPackageResponseChunk__15FEPackageReader
 bool FEPackageReader::ReadPackageResponseChunk()
 {
-    FEChunk* responses = FindChild(pChunk, 0x52676B50);
+    FEChunk* responses = FindChild(pChunk, FE_CHUNK_TAG_PACKAGE_RESPONSES);
     if (responses)
         ReadMessageResponseTags(reinterpret_cast<FETag*>(responses->GetData()), responses->GetSize(), true);
     return true;
 }
 
-// PC 005C2C40 | PS2 ReadMessageResponseTags__15FEPackageReaderP5FETagUib
-bool FEPackageReader::ReadMessageResponseTags(FETag* tag, unsigned int length, bool package)
+bool FEPackageReader::ReadMessageResponseTags(FETag* pTag, unsigned int length, bool bPackage)
 {
-    FETag* end = reinterpret_cast<FETag*>(reinterpret_cast<unsigned char*>(tag) + length);
+    FETag* end = reinterpret_cast<FETag*>(reinterpret_cast<unsigned char*>(pTag) + length);
     FEMessageResponse* message = 0;
     FEResponse* response = 0;
     int current = -1;
-    for (; tag < end; tag = tag->Next())
+    for (; pTag < end; pTag = pTag->Next())
     {
-        switch (tag->GetID())
+        switch (pTag->GetID())
         {
-        case 0x694D:
+        case FE_CHUNK_TAG_MESSAGE_ID:
         {
-            unsigned int id = tag->Getu32(0);
+            unsigned int id = pTag->Getu32(0);
             message = 0;
-            if (!package && bIsReference)
+            if (!bPackage && bIsReference)
                 message = pObj->FindResponse(id);
             if (!message)
             {
                 message = new FEMessageResponse;
                 message->SetMsgID(id);
-                if (package)
+                if (bPackage)
                     pPack->AddResponse(message);
                 else
                     pObj->Responses.AddTail(message);
@@ -253,54 +246,52 @@ bool FEPackageReader::ReadMessageResponseTags(FETag* tag, unsigned int length, b
             current = -1;
             break;
         }
-        case 0x434D: message->SetCount(tag->Getu32(0)); break;
-        case 0x694D + 5:
+        case FE_CHUNK_TAG_RESPONSE_COUNT: message->SetCount(pTag->Getu32(0)); break;
+        case FE_CHUNK_TAG_MESSAGE_ID + 5:
             response = message->GetResponse(++current);
-            response->SetID(tag->Getu32(0));
+            response->SetID(pTag->Getu32(0));
             break;
-        case 0x7552: response->SetParam(tag->Getu32(0)); break;
-        case 0x7352: response->SetParam(reinterpret_cast<const char*>(tag->Data())); break;
-        case 0x7452: response->ResponseTarget = tag->Getu32(0); break;
+        case FE_CHUNK_TAG_RESPONSE_NUMBER: response->SetParam(pTag->Getu32(0)); break;
+        case FE_CHUNK_TAG_RESPONSE_STRING: response->SetParam(reinterpret_cast<const char*>(pTag->Data())); break;
+        case FE_CHUNK_TAG_RESPONSE_TARGET: response->ResponseTarget = pTag->Getu32(0); break;
         }
     }
     return true;
 }
 
-// PC 005BEE70 | PS2 CreateObject__15FEPackageReaderUi
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 FEObject* FEPackageReader::CreateObject(unsigned int type)
 {
-    FEObject* object;
+    FEObject* feObject;
     switch (type)
     {
     case FE_None: return 0;
-    case FE_String: object = new FEString; break;
-    case FE_List: object = new FEListBox; break;
+    case FE_String: feObject = new FEString; break;
+    case FE_List: feObject = new FEListBox; break;
     case FE_CodeList:
-        object = new FECodeListBox;
-        static_cast<FECodeListBox*>(object)->SetGameInterface(pInterface);
+        feObject = new FECodeListBox;
+        static_cast<FECodeListBox*>(feObject)->SetGameInterface(pInterface);
         break;
-    case FE_Group: object = new FEGroup; break;
-    case FE_Image: object = new FEImage; break;
-    case FE_Movie: object = new FEMovie; break;
-    case FE_ColoredImage: object = new FEColoredImage; break;
-    case FE_AnimImage: object = new FEAnimImage; break;
-    case FE_SimpleImage: object = new FESimpleImage; break;
-    case FE_MultiImage: object = new FEMultiImage; break;
-    default: object = new FEObject; break;
+    case FE_Group: feObject = new FEGroup; break;
+    case FE_Image: feObject = new FEImage; break;
+    case FE_Movie: feObject = new FEMovie; break;
+    case FE_ColoredImage: feObject = new FEColoredImage; break;
+    case FE_AnimImage: feObject = new FEAnimImage; break;
+    case FE_SimpleImage: feObject = new FESimpleImage; break;
+    case FE_MultiImage: feObject = new FEMultiImage; break;
+    default: feObject = new FEObject; break;
     }
-    object->Type = static_cast<FEObjType>(type);
-    object->SetDataSize(GetTypeSize(type));
-    return object;
+    feObject->Type = static_cast<FEObjType>(type);
+    feObject->SetDataSize(GetTypeSize(type));
+    return feObject;
 }
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 005C5180 | PS2 ReadReferencedPackagesChunk__15FEPackageReader
 bool FEPackageReader::ReadReferencedPackagesChunk()
 {
-    FEChunk* references = FindChild(pChunk, 0x4C62694C);
+    FEChunk* references = FindChild(pChunk, FE_CHUNK_TAG_LIBRARY_LIST);
     if (!references)
         return true;
     unsigned int* data = reinterpret_cast<unsigned int*>(references->GetData());
@@ -338,17 +329,16 @@ bool FEPackageReader::ReadReferencedPackagesChunk()
     return true;
 }
 
-// PC 005C4CB0 | PS2 Load__15FEPackageReaderPCvP15FEGameInterfaceP7FEnginebbb
-FEPackage* FEPackageReader::Load(const void* data, FEGameInterface* interface, FEngine* engine, bool objectNames, bool scriptNames, bool library)
+FEPackage* FEPackageReader::Load(const void* pDataPtr, FEGameInterface* interface, FEngine* pEng, bool bLoadObjNames, bool bLoadScrNames, bool bLibrary)
 {
-    FEPackage* result = 0;
+    FEPackage* pResult = 0;
     Reset();
-    bIsLibrary = library;
-    bLoadObjectNames = objectNames;
-    bLoadScriptNames = scriptNames;
-    pChunk = reinterpret_cast<FEChunk*>(const_cast<void*>(data));
+    bIsLibrary = bLibrary;
+    bLoadObjectNames = bLoadObjNames;
+    bLoadScriptNames = bLoadScrNames;
+    pChunk = reinterpret_cast<FEChunk*>(const_cast<void*>(pDataPtr));
     pInterface = interface;
-    pEngine = engine;
+    pEngine = pEng;
     if (ReadHeaderChunk() && ReadTypeSizes() && ReadReferencedPackagesChunk() &&
         ReadLibraryRefsChunk() && ReadResourceChunk() && ReadObjectChunk() &&
         ReadPackageResponseChunk() && ReadMessageTargetListChunk())
@@ -356,75 +346,74 @@ FEPackage* FEPackageReader::Load(const void* data, FEGameInterface* interface, F
         pPack->bIsLibrary = bIsLibrary;
         if (pPack->Startup(pInterface))
         {
-            result = pPack;
+            pResult = pPack;
             pPack = 0;
         }
     }
     delete pPack;
     pPack = 0;
-    return result;
+    return pResult;
 }
 
-void FEKeyInterp(FEScript*, unsigned char, int, FEObject*);
+void FEKeyInterp(FEScript* pScript, unsigned char TrackNum, int tTime, FEObject* pOutObj);
 
-// PC 005BC790 | PS2 ProcessListBoxTag__15FEPackageReaderP5FETag
 void FEPackageReader::ProcessListBoxTag(FETag* pTag)
 {
     FEListBox* list = static_cast<FEListBox*>(pObj);
     switch (pTag->GetID())
     {
-    case 0x644C:
+    case FE_CHUNK_TAG_LIST_DIMENSIONS:
         list->SetNumColumns(pTag->Getu32(0));
         list->SetNumRows(pTag->Getu32(1));
-        CurListCell = CurListRow = CurListCol = 0xFFFFFFFF;
+        CurListCell = CurListRow = CurListCol = FE_LIST_BEFORE_FIRST;
         list->SetCurrentColumn(0);
         list->SetCurrentRow(0);
         break;
-    case 0x774C: list->SetAutoWrap(pTag->Getu32(0) != 0); break;
-    case 0x764C:
+    case FE_CHUNK_TAG_LIST_AUTO_WRAP: list->SetAutoWrap(pTag->Getu32(0) != 0); break;
+    case FE_CHUNK_TAG_LIST_VISIBLE:
     {
         FEPoint point;
         point.h = pTag->Getf32(0); point.v = pTag->Getf32(1);
         list->SetViewDimensions(point);
         break;
     }
-    case 0x734C:
+    case FE_CHUNK_TAG_LIST_STYLE:
     {
         FEPoint point;
         point.h = pTag->Getf32(0); point.v = pTag->Getf32(1);
         list->SetSelectionSpeed(point);
         break;
     }
-    case 0x634C:
+    case FE_CHUNK_TAG_LIST_COLUMN:
     {
         FEListEntryData& column = list->mpstColumnData[++CurListCol];
         column.fValue = pTag->Getf32(0);
         column.ulJustification = pTag->Getu32(1);
         break;
     }
-    case 0x724C:
+    case FE_CHUNK_TAG_LIST_ROW:
     {
         FEListEntryData& row = list->mpstRowData[++CurListRow];
         row.fValue = pTag->Getf32(0);
         row.ulJustification = pTag->Getu32(1);
         break;
     }
-    case 0x6343:
+    case FE_CHUNK_TAG_CELL_COLOR:
         if (++CurListCell != 0)
             list->IncrementCellByColumn();
         list->SetCellColor(FEColor(pTag->Getu32(0)));
         break;
-    case 0x7343:
+    case FE_CHUNK_TAG_CELL_STYLE:
     {
         FEPoint point;
         point.h = pTag->Getf32(0); point.v = pTag->Getf32(1);
         list->SetCellScale(point);
         break;
     }
-    case 0x7243: list->SetCellResource(0, 0, pTag->Getu32(0)); break;
-    case 0x5443: list->SetCellType(pTag->Getu32(0)); break;
-    case 0x7443: list->SetCellString(reinterpret_cast<const short*>(pTag->Data())); break;
-    case 0x6943:
+    case FE_CHUNK_TAG_CELL_RESOURCE: list->SetCellResource(0, 0, pTag->Getu32(0)); break;
+    case FE_CHUNK_TAG_CELL_TYPE: list->SetCellType(pTag->Getu32(0)); break;
+    case FE_CHUNK_TAG_CELL_TEXT: list->SetCellString(reinterpret_cast<const short*>(pTag->Data())); break;
+    case FE_CHUNK_TAG_CELL_IMAGE:
     {
         const float left=pTag->Getf32(0);
         const float top=pTag->Getf32(1);
@@ -437,42 +426,40 @@ void FEPackageReader::ProcessListBoxTag(FETag* pTag)
     }
 }
 
-// PC 005BC9B0 | PS2 ProcessCodeListBoxTag__15FEPackageReaderP5FETag
 void FEPackageReader::ProcessCodeListBoxTag(FETag* pTag)
 {
-    FECodeListBox* list = static_cast<FECodeListBox*>(pObj);
+    FECodeListBox* listBox = static_cast<FECodeListBox*>(pObj);
     switch (pTag->GetID())
     {
-    case 0x444C: list->Initialize(pTag->Getu32(0), pTag->Getu32(1)); break;
-    case 0x764C:
+    case FE_CHUNK_TAG_LIST_INITIALIZE: listBox->Initialize(pTag->Getu32(0), pTag->Getu32(1)); break;
+    case FE_CHUNK_TAG_LIST_VISIBLE:
     {
         FEPoint point;
         point.h = pTag->Getf32(0); point.v = pTag->Getf32(1);
-        list->SetViewDimensions(point);
+        listBox->SetViewDimensions(point);
         break;
     }
-    case 0x4953: list->AllocateStrings(pTag->Getu32(0), pTag->Getu32(1)); break;
-    case 0x744C:
-        list->SetFlags(0xFFFFFFFE, false);
-        list->SetFlags(pTag->Getu32(0) & 0xFFFFFFFE, true);
+    case FE_CHUNK_TAG_LIST_ALLOCATE_STRINGS: listBox->AllocateStrings(pTag->Getu32(0), pTag->Getu32(1)); break;
+    case FE_CHUNK_TAG_LIST_FLAGS:
+        listBox->SetFlags(FE_LIST_WRITABLE_FLAGS, false);
+        listBox->SetFlags(pTag->Getu32(0) & FE_LIST_WRITABLE_FLAGS, true);
         break;
-    case 0x6A4C:
-        list->SetCellJustification(0, 0, pTag->Getu32(0), list->GetNumVisColumns(), list->GetNumVisRows());
+    case FE_CHUNK_TAG_LIST_JUSTIFICATION:
+        listBox->SetCellJustification(0, 0, pTag->Getu32(0), listBox->GetNumVisColumns(), listBox->GetNumVisRows());
         break;
-    case 0x6343:
-        list->SetCellColor(0, 0, pTag->Getu32(0), list->GetNumVisColumns(), list->GetNumVisRows());
+    case FE_CHUNK_TAG_CELL_COLOR:
+        listBox->SetCellColor(0, 0, pTag->Getu32(0), listBox->GetNumVisColumns(), listBox->GetNumVisRows());
         break;
-    case 0x7343:
+    case FE_CHUNK_TAG_CELL_STYLE:
     {
         FEPoint point;
         point.h = pTag->Getf32(0); point.v = pTag->Getf32(1);
-        list->SetCellScale(0, 0, point, list->GetNumVisColumns(), list->GetNumVisRows());
+        listBox->SetCellScale(0, 0, point, listBox->GetNumVisColumns(), listBox->GetNumVisRows());
         break;
     }
     }
 }
 
-// PC 005C4670 | PS2 ReadObjectTags__15FEPackageReaderP5FETagUi
 #pragma optimize("y", off)
 bool FEPackageReader::ReadObjectTags(FETag* pTag, unsigned int Length)
 {
@@ -482,18 +469,18 @@ bool FEPackageReader::ReadObjectTags(FETag* pTag, unsigned int Length)
     {
         switch (pTag->GetID())
         {
-        case 0x744F: pObj = CreateObject(pTag->Getu32(0)); break;
-        case 0x6E4F:
+        case FE_CHUNK_TAG_OBJECT_TYPE: pObj = CreateObject(pTag->Getu32(0)); break;
+        case FE_CHUNK_TAG_OBJECT_NAME:
             if (bLoadObjectNames)
                 pObj->SetName(reinterpret_cast<const char*>(pTag->Data()));
             break;
-        case 0x684F: pObj->SetNameHash(pTag->Getu32(0)); break;
-        case 0x504F:
+        case FE_CHUNK_TAG_OBJECT_NAME_HASH: pObj->SetNameHash(pTag->Getu32(0)); break;
+        case FE_CHUNK_TAG_OBJECT_GUID:
             pObj->GUID = pTag->Getu32(0);
             pObj->NameHash = pTag->Getu32(1);
             pObj->Flags = pTag->Getu32(2);
             pObj->ResourceIndex = static_cast<unsigned short>(pTag->Getu32(3));
-            if (pObj->Flags & 0x100000)
+            if (pObj->Flags & FF_USES_LIBRARY_OBJECT)
             {
                 if (!FindReferencedObject(pObj->GUID, &pRefObj, &pRefPack))
                 {
@@ -503,7 +490,7 @@ bool FEPackageReader::ReadObjectTags(FETag* pTag, unsigned int Length)
                 }
                 bIsReference = true;
                 pObj->Flags |= pRefObj->Flags;
-                if (pObj->ResourceIndex == 0xFFFF)
+                if (pObj->ResourceIndex == RESOURCE_INDEX_NOT_FOUND)
                 {
                     pObj->Handle = pRefObj->Handle;
                     pObj->UserParam = pRefObj->UserParam;
@@ -525,15 +512,15 @@ bool FEPackageReader::ReadObjectTags(FETag* pTag, unsigned int Length)
                     if (script->pChainTo)
                         script->pChainTo = reinterpret_cast<FEScript*>(script->pChainTo->ID);
             }
-            if (pObj->Flags & 0x10000000)
+            if (pObj->Flags & FF_IS_BUTTON_INT)
                 pPack->ButtonMap.SetButton(CurButton++, pObj);
             break;
-        case 0x4150:
+        case FE_CHUNK_TAG_PARENT:
             if (!pLastParent || pLastParent->GUID != pTag->Getu32(0))
                 pLastParent = static_cast<FEGroup*>(pPack->FindObjectByGUID(pTag->Getu32(0)));
             pParent = pLastParent;
             break;
-        case 0x4153:
+        case FE_CHUNK_TAG_SCRIPT_ARRAY:
             for (unsigned int index = 0; index < pTag->GetSize() / 4U; ++index)
                 reinterpret_cast<unsigned int*>(pObj->pData)[index] = pTag->Getu32(index);
             break;
@@ -559,21 +546,20 @@ bool FEPackageReader::ReadObjectTags(FETag* pTag, unsigned int Length)
 }
 #pragma optimize("", on)
 
-// PC 005C4A30 | PS2 ReadObjectChunk__15FEPackageReader
 bool FEPackageReader::ReadObjectChunk()
 {
-    FEChunk* objects = FindChild(pChunk, 0xCC6A624F);
+    FEChunk* objects = FindChild(pChunk, FE_CHUNK_TAG_OBJECT_LIST);
     if (!objects)
         return false;
     FEChunk* end = objects->GetLastChunk();
     FEChunk* object = objects->GetFirstChunk();
     if (!object || !end)
         return false;
-    while (object->GetID() != 0xEA624F46)
+    while (object->GetID() != FE_CHUNK_TAG_FRONT_END_OBJECT)
     {
         if (object >= end)
             return true;
-        if (object->GetID() == 0x6E747542)
+        if (object->GetID() == FE_CHUNK_TAG_BUTTON)
         {
             ButtonCount = *reinterpret_cast<unsigned int*>(object->GetData());
             pPack->ButtonMap.SetCount(ButtonCount);
@@ -582,23 +568,23 @@ bool FEPackageReader::ReadObjectChunk()
     }
     for (; object < end; object = object->GetNext())
     {
-        FEChunk* sub = object->GetFirstChunk();
+        FEChunk* childChunk = object->GetFirstChunk();
         FEChunk* subEnd = object->GetLastChunk();
         pObj = 0;
         pParent = 0;
-        for (; sub < subEnd; sub = sub->GetNext())
+        for (; childChunk < subEnd; childChunk = childChunk->GetNext())
         {
-            switch (sub->GetID())
+            switch (childChunk->GetID())
             {
-            case 0x446A624F:
-                if (!ReadObjectTags(reinterpret_cast<FETag*>(sub->GetData()), sub->GetSize()))
+            case FE_CHUNK_TAG_OBJECT_DATA:
+                if (!ReadObjectTags(reinterpret_cast<FETag*>(childChunk->GetData()), childChunk->GetSize()))
                     return false;
                 break;
-            case 0x70726353:
-                ReadScriptTags(reinterpret_cast<FETag*>(sub->GetData()), sub->GetSize());
+            case FE_CHUNK_TAG_SCRIPT:
+                ReadScriptTags(reinterpret_cast<FETag*>(childChunk->GetData()), childChunk->GetSize());
                 break;
-            case 0x5267734D:
-                ReadMessageResponseTags(reinterpret_cast<FETag*>(sub->GetData()), sub->GetSize(), false);
+            case FE_CHUNK_TAG_MESSAGE_RESPONSE:
+                ReadMessageResponseTags(reinterpret_cast<FETag*>(childChunk->GetData()), childChunk->GetSize(), false);
                 break;
             }
         }
@@ -611,7 +597,7 @@ bool FEPackageReader::ReadObjectChunk()
             for (FEScript* script = pObj->GetFirstScript(); script; script = script->GetNext())
                 if (script->pChainTo)
                     script->pChainTo = pObj->FindScript(reinterpret_cast<unsigned int>(script->pChainTo));
-            FEScript* script = pObj->FindScript(0x001744B3);
+            FEScript* script = pObj->FindScript(FE_KEY_INIT_INT);
             pObj->SetCurrentScript(script);
             script->CurTime = 0;
             if (!bIsLibrary)
@@ -626,58 +612,57 @@ bool FEPackageReader::ReadObjectChunk()
     return true;
 }
 
-// PC 005C3610 | PS2 ReadScriptTags__15FEPackageReaderP5FETagUi
-bool FEPackageReader::ReadScriptTags(FETag* tag, unsigned int length)
+bool FEPackageReader::ReadScriptTags(FETag* pTag, unsigned int length)
 {
-    FETag* end = reinterpret_cast<FETag*>(reinterpret_cast<unsigned char*>(tag) + length);
-    unsigned int currentTrack = 0xFFFFFFFF;
+    FETag* end = reinterpret_cast<FETag*>(reinterpret_cast<unsigned char*>(pTag) + length);
+    unsigned int currentTrack = FE_TRACK_BEFORE_FIRST;
     FEScript* script = 0;
     FEKeyTrack* track = 0;
     int runningOffset = 0;
-    for (; tag < end; tag = tag->Next())
+    for (; pTag < end; pTag = pTag->Next())
     {
-        switch (tag->GetID())
+        switch (pTag->GetID())
         {
-        case 0x6E53:
+        case FE_CHUNK_TAG_SCRIPT_NAME:
             script = new FEScript;
             script->CurTime = 0;
             if (bLoadScriptNames)
-                script->SetName(reinterpret_cast<const char*>(tag->Data()));
-            currentTrack = 0xFFFFFFFF;
+                script->SetName(reinterpret_cast<const char*>(pTag->Data()));
+            currentTrack = FE_TRACK_BEFORE_FIRST;
             runningOffset = 0;
             break;
-        case 0x6853:
+        case FE_CHUNK_TAG_SCRIPT_HASH:
             if (!script)
             {
                 script = new FEScript;
                 script->CurTime = 0;
-                currentTrack = 0xFFFFFFFF;
+                currentTrack = FE_TRACK_BEFORE_FIRST;
                 runningOffset = 0;
             }
-            script->ID = tag->Getu32(0);
-            script->Length = tag->Geti32(1);
-            script->Flags = tag->Getu32(2);
-            script->SetTrackCount(tag->Geti32(3));
+            script->ID = pTag->Getu32(0);
+            script->Length = pTag->Geti32(1);
+            script->Flags = pTag->Getu32(2);
+            script->SetTrackCount(pTag->Geti32(3));
             break;
-        case 0x6353: script->pChainTo = reinterpret_cast<FEScript*>(tag->Getu32(0)); break;
-        case 0x4953: track = 0; script = pObj->FindScript(tag->Getu32(0)); break;
-        case 0x6C53: script->Length = tag->Getu32(0); break;
-        case 0x6653: if (script) script->Flags = tag->Getu32(0); break;
-        case 0x4946:
+        case FE_CHUNK_TAG_SCRIPT_CHAIN: script->pChainTo = reinterpret_cast<FEScript*>(pTag->Getu32(0)); break;
+        case FE_CHUNK_TAG_LIST_ALLOCATE_STRINGS: track = 0; script = pObj->FindScript(pTag->Getu32(0)); break;
+        case FE_CHUNK_TAG_STRING_LEADING: script->Length = pTag->Getu32(0); break;
+        case FE_CHUNK_TAG_SCRIPT_FLAGS: if (script) script->Flags = pTag->Getu32(0); break;
+        case FE_CHUNK_TAG_TRACK_INFO:
             track = &script->pTracks[++currentTrack];
-            track->ParamType = tag->Data()[0];
-            track->ParamSize = tag->Data()[1];
-            track->InterpType = tag->Data()[2];
-            track->InterpAction = tag->Data()[3];
-            track->Length = tag->Getu32(1);
+            track->ParamType = pTag->Data()[0];
+            track->ParamSize = pTag->Data()[1];
+            track->InterpType = pTag->Data()[2];
+            track->InterpAction = pTag->Data()[3];
+            track->Length = pTag->Getu32(1);
             track->LongOffset = runningOffset;
             runningOffset += track->ParamSize >> 2;
             break;
-        case 0x6F54: track->LongOffset = tag->Data()[0]; break;
-        case 0x6954:
+        case FE_CHUNK_TAG_TRACK_OFFSET: track->LongOffset = pTag->Data()[0]; break;
+        case FE_CHUNK_TAG_TRACK_INDEX:
             if (script)
             {
-                unsigned short index = tag->Getu16(0);
+                unsigned short index = pTag->Getu16(0);
                 track = script->FindTrack(static_cast<FEKeyTrack_Indices>(index));
                 if (!track)
                 {
@@ -709,19 +694,19 @@ bool FEPackageReader::ReadScriptTags(FETag* tag, unsigned int length)
                 }
             }
             break;
-        case 0x7454: if (script) track->InterpType = tag->Data()[0]; break;
-        case 0x6154: if (script) track->InterpAction = tag->Data()[0]; break;
-        case 0x6254:
-            track->BaseKey.tTime = tag->Geti32(0);
+        case FE_CHUNK_TAG_TRACK_TYPE: if (script) track->InterpType = pTag->Data()[0]; break;
+        case FE_CHUNK_TAG_TRACK_ACTION: if (script) track->InterpAction = pTag->Data()[0]; break;
+        case FE_CHUNK_TAG_TRACK_BASE:
+            track->BaseKey.tTime = pTag->Geti32(0);
             for (unsigned int index = 0; index < static_cast<unsigned int>(track->ParamSize >> 2); ++index)
-                reinterpret_cast<unsigned int*>(&track->BaseKey.Val)[index] = tag->Getu32(index + 1);
+                reinterpret_cast<unsigned int*>(&track->BaseKey.Val)[index] = pTag->Getu32(index + 1);
             break;
-        case 0x644B:
+        case FE_CHUNK_TAG_KEY_DATA:
         {
             const unsigned int keySize = track->ParamSize + 4;
-            const unsigned int count = tag->GetSize() / keySize;
+            const unsigned int count = pTag->GetSize() / keySize;
             const unsigned int valueCount = keySize / 4 - 1;
-            unsigned char* data = tag->Data();
+            unsigned char* data = pTag->Data();
             unsigned int current = 0;
             if (track->IsReference())
                 track->DeltaKeys.ReferenceList(0);
@@ -739,12 +724,12 @@ bool FEPackageReader::ReadScriptTags(FETag* tag, unsigned int length)
             } while (current < count);
             break;
         }
-        case 0x5645:
+        case FE_CHUNK_TAG_EVENT:
         {
-            unsigned int count = tag->GetSize() / sizeof(FEEvent);
+            unsigned int count = pTag->GetSize() / sizeof(FEEvent);
             script->Events.SetCount(count);
             FEEvent* event = &script->Events[0];
-            unsigned int* data = reinterpret_cast<unsigned int*>(tag->Data());
+            unsigned int* data = reinterpret_cast<unsigned int*>(pTag->Data());
             do
             {
                 event->EventID = data[0];
@@ -759,12 +744,11 @@ bool FEPackageReader::ReadScriptTags(FETag* tag, unsigned int length)
     }
     if (!bIsReference)
         pObj->Scripts.AddTail(script);
-    if (script->ID == 0x001744B3)
+    if (script->ID == FE_KEY_INIT_INT)
         pObj->pCurrentScript = script;
     return true;
 }
 
-// PC 005B8D12 | PS2 Reset__15FEPackageReader
 void FEPackageReader::Reset()
 {
     pChunk = 0;
@@ -780,22 +764,20 @@ void FEPackageReader::Reset()
     ButtonCount = 0;
 }
 
-// PC 005B2320 | PS2 FindChild__15FEPackageReaderP7FEChunkUi
-FEChunk* FEPackageReader::FindChild(FEChunk* parent, unsigned int id)
+FEChunk* FEPackageReader::FindChild(FEChunk* pChunk, unsigned int id)
 {
-    FEChunk* last = parent->GetLastChunk();
-    FEChunk* child = parent->GetFirstChunk();
+    FEChunk* last = pChunk->GetLastChunk();
+    FEChunk* child = pChunk->GetFirstChunk();
     while (child->GetID() != id && child != last)
         child = child->GetNext();
     if (child->GetID() == id) return child;
     return 0;
 }
 
-// PC 005BEFD1 | PS2 GetTypeSize__15FEPackageReaderUi
-unsigned int FEPackageReader::GetTypeSize(unsigned int type)
+unsigned int FEPackageReader::GetTypeSize(unsigned int TypeID)
 {
     for (unsigned int index = 0; index < TypeSizeCount; ++index)
-        if (TypeSizeList[index].ID == type)
+        if (TypeSizeList[index].ID == TypeID)
             return TypeSizeList[index].Size;
     return 0;
 }

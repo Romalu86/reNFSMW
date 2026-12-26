@@ -1,0 +1,3 @@
+#pragma once
+
+#define FORCE_BACKEND_BUTTON_PORT_STRIDE 0x110

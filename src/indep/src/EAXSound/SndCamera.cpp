@@ -66,13 +66,11 @@ float SndCamera::m_WorldCarVel[2];
 EAXCar* SndCamera::m_PLayerCars[2];
 #pragma bss_seg(MW_ZERO_SECTION)
 
-
 void SetNewSndCamAction(Attrib::StringKey camtype,EVIEW_ID viewID)
 {
     if (viewID==EVIEW_PLAYER1) SndCamera::m_NewCamAction[0]=camtype;
     else if (viewID==EVIEW_PLAYER2) SndCamera::m_NewCamAction[1]=camtype;
 }
-
 
 void SndCamera::UpdateCameras()
 {
@@ -140,7 +138,6 @@ void SndCamera::UpdateCameras()
         }
     }
 }
-
 
 Camera* SndCamera::GetCam(int nPlayer)
 {

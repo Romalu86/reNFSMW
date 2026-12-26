@@ -4,7 +4,6 @@
 #include "../../common/feArrayScrollerMenu.hpp"
 #include "../../../../misc/Timer.hpp"
 
-// Native ArrayDatum24 + original Handle4.
 class CarDatum : public ArrayDatum
 {
 public:
@@ -15,15 +14,14 @@ public:
     unsigned int Handle;
 };
 
-// Complete PC440: base224, three68-byte sliders, pointer,Timer,bool.
 class MyCarsManager : public ArrayScrollerMenu
 {
 public:
     MyCarsManager(ScreenConstructorData* sd);
     ~MyCarsManager()  {}
     void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
-    // Independently identified PC virtual override; own authored scope remains pending.
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+
+    eMenuSoundTriggers NotifySoundMessage(unsigned int message,eMenuSoundTriggers maybe) ;
 private:
     void Setup();
     void RefreshHeader() ;

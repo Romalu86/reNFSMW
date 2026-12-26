@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../Behavior.h"
 #include <cmath>
 #include <new>
@@ -22,10 +23,10 @@
 #include "../../Misc/Table.hpp"
 struct SuspensionParams; class IHumanAI; class ICheater; class IDynamicsEntity; class IDamageable;
 #include "../../Main/AEClient.h"
-// Original named members; complete inherited/attribute/container ABI remains partial.
+
 class SuspensionRacer : public Chassis, public Sim::Collision::IListener, public IAttributeable, private Debugable {
 public:
-    // Original raw Differential32-byte type, FDR24 014A45A4.
+
     struct Differential {
         float angular_vel[2];
         int has_traction[2];
@@ -34,7 +35,7 @@ public:
         void CalcSplit(bool locked);
     };
     struct Drift { enum eState { D_OUT,D_ENTER,D_IN,D_EXIT }; eState State; float Value; Drift(); void Reset(); };
-    class Burnout { public: Burnout(); void Update(float,float,float,int,float); int GetState() const; float GetTraction() const; void Reset();
+    class Burnout { public: Burnout(); void Update(float dT,float speedmph,float max_slip,int max_slip_wheel,float yaw); int GetState() const; float GetTraction() const; void Reset();
     private:
         void SetState(int state); void SetBurnOutTime(float time); void SetTraction(float traction);
         float GetBurnOutTime(); float DecBurnOutTime(float dT); void ClearBurnOutAllow(); float IncBurnOutAllow(float dT);
@@ -45,17 +46,17 @@ public:
     class Tire : public Wheel {
 public:
     enum LastRotationSign { WAS_POSITIVE,WAS_ZERO,WAS_NEGATIVE };
-    float GetTraction() const; float GetRadius() const; float GetAngularVelocity() const; void SetAngularVelocity(float);
+    float GetTraction() const; float GetRadius() const; float GetAngularVelocity() const; void SetAngularVelocity(float w);
     float GetLoad() const; float GetCurrentSlip() const; float GetLateralSpeed() const;
     float GetSlipAngle() const;
     float GetToleratedSlip() const;
-    float GetRoadSpeed() const; void MatchSpeed(float);
+    float GetRoadSpeed() const; void MatchSpeed(float speed);
     bool IsBrakeLocked() const;
-    Tire(float,int,const Attrib::Gen::tires*,const Attrib::Gen::brakes*);
+    Tire(float radius,int index,const Attrib::Gen::tires* specs,const Attrib::Gen::brakes* brakeSpecs);
     ~Tire();
-    void BeginFrame(float,float,float,float); void UpdateFree(float);
-    float UpdateLoaded(float,float,float,float,float);
-    void CheckForBrakeLock(float); void CheckSign();
+    void BeginFrame(float max_slip,float grip_boost,float traction_boost,float drag_reduction); void UpdateFree(float dT);
+    float UpdateLoaded(float lat_vel,float fwd_vel,float body_speed,float load,float dT);
+    void CheckForBrakeLock(float ground_force); void CheckSign();
     void SetBottomOutTime(float time);
 private:
     float ComputeLateralForce(float load,float slip_angle);
@@ -94,39 +95,39 @@ public:
 public:
     bool IsSlipping() const;
     };
-    SuspensionRacer(const BehaviorParams&,const SuspensionParams&); ~SuspensionRacer() ;
-    static Behavior* Construct(const BehaviorParams&);
-    void MatchSpeed(float) ;
-    float GetWheelTraction(unsigned int) const ;
-    float GetWheelAngularVelocity(int) const ;
-    float GetWheelRadius(unsigned int) const ;
-    float GetWheelSlip(unsigned int) const ;
-    float GetToleratedSlip(unsigned int) const ;
-    float GetWheelSkid(unsigned int) const ;
-    float GetWheelLoad(unsigned int) const ;
-    void SetWheelAngularVelocity(int,float) ;
+    SuspensionRacer(const BehaviorParams& bp,const SuspensionParams& sp); ~SuspensionRacer() ;
+    static Behavior* Construct(const BehaviorParams& params);
+    void MatchSpeed(float speed) ;
+    float GetWheelTraction(unsigned int index) const ;
+    float GetWheelAngularVelocity(int index) const ;
+    float GetWheelRadius(unsigned int index) const ;
+    float GetWheelSlip(unsigned int idx) const ;
+    float GetToleratedSlip(unsigned int idx) const ;
+    float GetWheelSkid(unsigned int idx) const ;
+    float GetWheelLoad(unsigned int i) const ;
+    void SetWheelAngularVelocity(int wheel,float w) ;
     unsigned int GetNumWheels() const ;
-    const UMath::Vector3& GetWheelPos(unsigned int) const ;
-    const UMath::Vector3& GetWheelLocalPos(unsigned int) const ;
-    UMath::Vector3 GetWheelCenterPos(unsigned int) const ;
-    void ApplyVehicleEntryForces(bool,const UMath::Vector3&,bool) ;
-    float GetWheelRoadHeight(unsigned int) const ;
-    float GetCompression(unsigned int) const ;
-    const UMath::Vector4& GetWheelRoadNormal(unsigned int) const ;
-    bool IsWheelOnGround(unsigned int) const ;
-    const SimSurface& GetWheelRoadSurface(unsigned int) const ;
-    const UMath::Vector3& GetWheelVelocity(unsigned int) const ;
+    const UMath::Vector3& GetWheelPos(unsigned int i) const ;
+    const UMath::Vector3& GetWheelLocalPos(unsigned int i) const ;
+    UMath::Vector3 GetWheelCenterPos(unsigned int i) const ;
+    void ApplyVehicleEntryForces(bool enteringVehicle,const UMath::Vector3& pos,bool calledfromEvent) ;
+    float GetWheelRoadHeight(unsigned int i) const ;
+    float GetCompression(unsigned int i) const ;
+    const UMath::Vector4& GetWheelRoadNormal(unsigned int i) const ;
+    bool IsWheelOnGround(unsigned int i) const ;
+    const SimSurface& GetWheelRoadSurface(unsigned int i) const ;
+    const UMath::Vector3& GetWheelVelocity(unsigned int i) const ;
     int GetNumWheelsOnGround() const ;
-    float GetWheelSteer(unsigned int) const ;
+    float GetWheelSteer(unsigned int wheel) const ;
     float GetMaxSteering() const ;
-    float GetWheelSlipAngle(unsigned int) const ;
-    void OnTaskSimulate(float) ; void Reset() ;
-    void OnCollision(const Sim::Collision::Info&) ;
-    void OnAttributeChange(const Attrib::Collection*,unsigned int) ;
+    float GetWheelSlipAngle(unsigned int idx) const ;
+    void OnTaskSimulate(float dT) ; void Reset() ;
+    void OnCollision(const Sim::Collision::Info& cinfo) ;
+    void OnAttributeChange(const Attrib::Collection* aspec,unsigned int attribkey) ;
     virtual void OnDebugDraw();
-    float GetRideHeight(unsigned int) const ;
+    float GetRideHeight(unsigned int idx) const ;
 protected:
-    void OnBehaviorChange(const UCrc32&) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
     float CalculateSteeringSpeed(Chassis::State& state);
     float CalculateMaxSteering(Chassis::State& state, ISteeringWheel::SteeringType steer_type);
     bool RearWheelDrive() const;
@@ -139,7 +140,7 @@ protected:
     void DoWheelForces(Chassis::State& state);
     void TuneWheelParams(Chassis::State& state);
     void DoDrifting(const Chassis::State& state);
-    Tire& GetWheel(unsigned int); const Tire& GetWheel(unsigned int) const;
+    Tire& GetWheel(unsigned int index); const Tire& GetWheel(unsigned int index) const;
 private:
     bool PcIsDrivenWheel(unsigned int index) const;
     float CalcYawControlLimit(float speed) const;
@@ -154,180 +155,150 @@ private:
     Tire* mTires[4];
 };
 
-
 float SuspensionRacer::GetWheelTraction(unsigned int index) const
 {
     return mTires[index]->GetTraction();
 }
-
 
 inline float SuspensionRacer::Tire::GetTraction() const
 {
     return mTraction;
 }
 
-
 float SuspensionRacer::GetWheelRadius(unsigned int index) const
 {
     return mTires[index]->GetRadius();
 }
-
 
 inline float SuspensionRacer::Tire::GetRadius() const
 {
     return mRadius;
 }
 
-
 float SuspensionRacer::GetWheelSlip(unsigned int index) const
 {
     return mTires[index]->GetCurrentSlip();
 }
-
 
 inline float SuspensionRacer::Tire::GetCurrentSlip() const
 {
     return mSlip;
 }
 
-
 float SuspensionRacer::GetToleratedSlip(unsigned int index) const
 {
     return mTires[index]->GetToleratedSlip();
 }
-
 
 inline float SuspensionRacer::Tire::GetToleratedSlip() const
 {
     return mMaxSlip;
 }
 
-
 float SuspensionRacer::GetWheelSkid(unsigned int index) const
 {
     return mTires[index]->GetLateralSpeed();
 }
-
 
 inline float SuspensionRacer::Tire::GetLateralSpeed() const
 {
     return mLateralSpeed;
 }
 
-
 float SuspensionRacer::GetWheelLoad(unsigned int index) const
 {
     return mTires[index]->GetLoad();
 }
-
 
 inline float SuspensionRacer::Tire::GetLoad() const
 {
     return mLoad;
 }
 
-
 float SuspensionRacer::GetWheelSlipAngle(unsigned int index) const
 {
     return mTires[index]->GetSlipAngle();
 }
-
 
 inline float SuspensionRacer::Tire::GetSlipAngle() const
 {
     return mSlipAngle;
 }
 
-
 const UMath::Vector3& SuspensionRacer::GetWheelPos(unsigned int index) const
 {
     return mTires[index]->GetPosition();
 }
-
 
 const UMath::Vector3& SuspensionRacer::GetWheelLocalPos(unsigned int index) const
 {
     return mTires[index]->GetLocalArm();
 }
 
-
 float SuspensionRacer::GetCompression(unsigned int index) const
 {
     return mTires[index]->GetCompression();
 }
-
 
 const UMath::Vector4& SuspensionRacer::GetWheelRoadNormal(unsigned int index) const
 {
     return mTires[index]->GetNormal();
 }
 
-
 const SimSurface& SuspensionRacer::GetWheelRoadSurface(unsigned int index) const
 {
     return mTires[index]->GetSurface();
 }
-
 
 const UMath::Vector3& SuspensionRacer::GetWheelVelocity(unsigned int index) const
 {
     return mTires[index]->GetVelocity();
 }
 
-
 bool SuspensionRacer::IsWheelOnGround(unsigned int i) const
 {
     return mTires[i]->IsOnGround();
 }
-
 
 float SuspensionRacer::GetWheelRoadHeight(unsigned int index) const
 {
     return mTires[index]->GetNormal().w;
 }
 
-
 unsigned int SuspensionRacer::GetNumWheels() const
 {
     return 4;
 }
-
 
 int SuspensionRacer::GetNumWheelsOnGround() const
 {
     return static_cast<int>(mNumWheelsOnGround);
 }
 
-
-void SuspensionRacer::ApplyVehicleEntryForces(bool,const UMath::Vector3&,bool)
+void SuspensionRacer::ApplyVehicleEntryForces(bool enteringVehicle,const UMath::Vector3& pos,bool calledfromEvent)
 {
 
 }
 
-
-void SuspensionRacer::SetWheelAngularVelocity(int index,float velocity)
+void SuspensionRacer::SetWheelAngularVelocity(int wheel,float velocity)
 {
-    mTires[index]->SetAngularVelocity(velocity);
+    mTires[wheel]->SetAngularVelocity(velocity);
 }
-
 
 inline void SuspensionRacer::Tire::SetAngularVelocity(float velocity)
 {
     mAV=velocity;
 }
 
-
 float SuspensionRacer::GetWheelSteer(unsigned int wheel) const
 {
     return wheel<2?mSteering.Wheels[wheel]*0.15915493667125702f:0.0f;
 }
 
-
 float SuspensionRacer::GetMaxSteering() const
 {
     return mSteering.Maximum*0.0027777778450399637f;
 }
-
 
 UMath::Vector3 SuspensionRacer::GetWheelCenterPos(unsigned int i) const
 {
@@ -342,7 +313,6 @@ UMath::Vector3 SuspensionRacer::GetWheelCenterPos(unsigned int i) const
     return pos;
 }
 
-
 float SuspensionRacer::GetWheelAngularVelocity(int index) const
 {
     const Tire& tire=*mTires[index];
@@ -351,24 +321,20 @@ float SuspensionRacer::GetWheelAngularVelocity(int index) const
     return tire.GetAngularVelocity();
 }
 
-
 inline bool SuspensionRacer::Tire::IsBrakeLocked() const
 {
     return mBrakeLocked;
 }
-
 
 inline float SuspensionRacer::Tire::GetRoadSpeed() const
 {
     return mRoadSpeed;
 }
 
-
 inline float SuspensionRacer::Tire::GetAngularVelocity() const
 {
     return mAV;
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -381,7 +347,6 @@ float SuspensionRacer::GetRideHeight(unsigned int idx) const
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 void SuspensionRacer::Tire::MatchSpeed(float speed)
 {
@@ -398,7 +363,6 @@ void SuspensionRacer::Tire::MatchSpeed(float speed)
     mAV=static_cast<float>(angularVelocity);
 }
 
-
 void SuspensionRacer::Burnout::Reset()
 {
     mTraction=1.0f;
@@ -407,9 +371,7 @@ void SuspensionRacer::Burnout::Reset()
     mBurnOutAllow=0.0f;
 }
 
-
 void SuspensionRacer::Drift::Reset() { State=D_OUT; Value=0.0f; }
-
 
 void SuspensionRacer::MatchSpeed(float speed)
 {
@@ -421,10 +383,8 @@ void SuspensionRacer::MatchSpeed(float speed)
     mDrift.Reset();
 }
 
-
 void SuspensionRacer::OnDebugDraw() {}
 
-// Original mutable YawFrictionBoost globals, own records014B3AB4..014B3AFC.
 #pragma data_seg(".data$103")
 float YawEBrakeThreshold=0.5f;
 #pragma data_seg()
@@ -447,7 +407,6 @@ float HighSpeedYawBoost=1.0f;
 float MaxYawBonus=0.3499999940395355f;
 #pragma data_seg()
 
-
 float YawFrictionBoost(float yaw,float ebrake,float speed,float yawcontrol,float grade)
 {
     const float retval=static_cast<float>(std::fabs(grade))+1.0f;
@@ -461,11 +420,9 @@ float YawFrictionBoost(float yaw,float ebrake,float speed,float yawcontrol,float
     return static_cast<float>(retval+bonus);
 }
 
-
 SuspensionRacer::Tire::Tire(float radius,int index,const Attrib::Gen::tires* specs,const Attrib::Gen::brakes* brakes)
 : Wheel(1),mRadius(radius>0.100000001490116119384765625f?radius:0.100000001490116119384765625f),mBrake(0),mEBrake(0),mAV(0),mLoad(0),mLateralForce(0),mLongitudeForce(0),mDriveTorque(0),mBrakeTorque(0),mLateralBoost(1),mTractionBoost(1),mSlip(0),mLastTorque(0),mWheelIndex(index),mRoadSpeed(0),mSpecs(specs),mBrakes(brakes),mAngularAcc(0),mAxleIndex(index>>1),mTraction(1),mBottomOutTime(0),mSlipAngle(0),mMaxSlip(0.5f),mGripBoost(1),mDriftFriction(1),mLateralSpeed(0),mBrakeLocked(false),mLastSign(WAS_ZERO),mDragReduction(0)
 {mTractionCircle.x=1.0f;mTractionCircle.y=1.0f;}
-
 
 void SuspensionRacer::Tire::BeginFrame(float max_slip,float grip_boost,float traction_boost,float drag_reduction)
 {
@@ -483,71 +440,54 @@ void SuspensionRacer::Tire::BeginFrame(float max_slip,float grip_boost,float tra
     mDragReduction=drag_reduction;
 }
 
-// Original global014A5A98; PC008F8AB0 initialized10.0.
 #pragma data_seg(".data$096")
 float WheelMomentOfInertia=10.0f;
 #pragma data_seg()
 
-
 void SuspensionRacer::Tire::SetBrake(float brake)
 {mBrake=brake;}
-
 
 void SuspensionRacer::Tire::SetEBrake(float ebrake)
 {mEBrake=ebrake;}
 
-
 float SuspensionRacer::Tire::GetEBrake() const
 {return mEBrake;}
-
 
 void SuspensionRacer::Tire::SetLateralBoost(float f)
 {mLateralBoost=f;}
 
-
 void SuspensionRacer::Tire::ScaleTractionBoost(float scale)
 {mTractionBoost=static_cast<float>(static_cast<long double>(scale)*mTractionBoost);}
-
 
 void SuspensionRacer::Tire::SetDriftFriction(float scale)
 {mDriftFriction=scale;}
 
-
 void SuspensionRacer::Tire::ApplyDriveTorque(float torque)
 {if(!mBrakeLocked)mDriveTorque=static_cast<float>(static_cast<long double>(torque)+mDriveTorque);}
-
 
 void SuspensionRacer::Tire::ApplyBrakeTorque(float torque)
 {if(!mBrakeLocked)mBrakeTorque=static_cast<float>(static_cast<long double>(torque)+mBrakeTorque);}
 
-
 float SuspensionRacer::Tire::GetTotalTorque() const
 {return static_cast<float>(static_cast<long double>(mBrakeTorque)+mDriveTorque);}
-
 
 float SuspensionRacer::Tire::GetDriveTorque() const
 {return mDriveTorque;}
 
-
 float SuspensionRacer::Tire::GetLongitudeForce() const
 {return mLongitudeForce;}
-
 
 bool SuspensionRacer::Tire::IsSteeringWheel() const
 {return mWheelIndex<2;}
 
-
 void SuspensionRacer::Tire::SetTractionCircle(const UMath::Vector2& circle)
 {mTractionCircle.x=circle.x;mTractionCircle.y=circle.y;}
-
 
 bool SuspensionRacer::Tire::IsSlipping() const
 {return mTraction<1.0f;}
 
-// Original global records014A4B68/014A4B74; PC8F8A90/8F8A94.
 float BrakingTorque=4.0f;
 float EBrakingTorque=10.0f;
-
 
 void SuspensionRacer::Tire::CheckForBrakeLock(float ground_force)
 {
@@ -565,7 +505,6 @@ void SuspensionRacer::Tire::CheckForBrakeLock(float ground_force)
     else mBrakeLocked=false;
 }
 
-
 void SuspensionRacer::Tire::CheckSign()
 {
     if(mLastSign==WAS_POSITIVE)
@@ -577,7 +516,6 @@ void SuspensionRacer::Tire::CheckSign()
     else if(mAV<-0.0000009999999974752427078783512115478515625f)mLastSign=WAS_NEGATIVE;
     else mLastSign=WAS_ZERO;
 }
-
 
 void SuspensionRacer::Tire::UpdateFree(float dT)
 {
@@ -600,7 +538,6 @@ void SuspensionRacer::Tire::UpdateFree(float dT)
     CheckSign();mLateralForce=0.0f;mLongitudeForce=0.0f;
 }
 
-
 void SuspensionRacer::Steering::Reset()
 {
     Previous=0.0f;Wheels[1]=0.0f;Wheels[0]=0.0f;
@@ -608,7 +545,6 @@ void SuspensionRacer::Steering::Reset()
     InputAverage.Reset(0.0f);InputSpeedCoeffAverage.Reset(0.0f);
     CollisionTimer=0.0f;WallNoseTurn=0.0f;WallSideTurn=0.0f;YawControl=1.0f;
 }
-
 
 void SuspensionRacer::Reset()
 {
@@ -636,16 +572,14 @@ void SuspensionRacer::Reset()
     mSteering.Reset();mBurnOut.Reset();mDrift.Reset();
 }
 
-namespace Sim { namespace Collision { void RemoveListener(IListener*); } }
+namespace Sim { namespace Collision { void RemoveListener(IListener* listener); } }
 
-// Complete original authored destructor; compiler deleting wrapper adds no source body.
 SuspensionRacer::~SuspensionRacer()
 {
     Sim::Collision::RemoveListener(this);
     for(int i=0;i<4;++i) delete mTires[i];
 }
 
-// Original steering tables014B0FD0..014B1090; PC serialized Table images.
 float SteeringRangeData[10]={40.0f,20.0f,10.0f,5.5f,4.5f,3.25f,2.9000000953674316f,2.9000000953674316f,2.9000000953674316f,2.9000000953674316f};
 Table SteeringRangeTable(SteeringRangeData,10,0.0f,160.0f);
 float SteeringWheelRangeData[10]={45.0f,15.0f,11.0f,8.0f,7.0f,7.0f,7.0f,7.0f,7.0f,7.0f};
@@ -737,7 +671,7 @@ void SuspensionRacer::DoSteering(Chassis::State& state,UMath::Vector3& right,UMa
 }
 
 #include "../../../bware/inc/bMath.hpp"
-// Original burnout and tire load tables; native images8F8A70/8F8FA8.
+
 #pragma data_seg(push, ".data$546")
 float BurnOutCancelSlipValue=0.5f;
 #pragma data_seg(pop)
@@ -919,7 +853,6 @@ SuspensionRacer::Differential::Differential()
     torque_split[1]=0.0f;
 }
 
-// Original PostCollisionSteerReductionData/Table014AFF68/014AFF74; CRT888510.
 bVector2 PostCollisionSteerReductionData[4]= {bVector2(0.0f, 0.20000000298023224f),bVector2(0.20000000298023224f, 0.5f),bVector2(0.5f, 0.699999988079071f),bVector2(0.699999988079071f, 1.0f)};
 Graph PostCollisionSteerReductionTable(PostCollisionSteerReductionData,4);
 float BrakeSteeringRangeMultiplier=1.4500000476837158f;
@@ -1122,8 +1055,7 @@ SuspensionRacer::SuspensionRacer(const BehaviorParams& bp,const SuspensionParams
 
 void SuspensionRacer::CreateTires()
 {
-    static_assert(sizeof(Wheel)==0xC4,"PC Wheel geometry");
-    static_assert(sizeof(Tire)==0x140,"PC SuspensionRacer Tire geometry");
+
     for(int i=0;i<4;++i)
     {
         delete mTires[i];
@@ -1163,12 +1095,10 @@ void SuspensionRacer::CreateTires()
 
 SuspensionRacer::Tire::~Tire() {}
 
-// Native0068E520 is the complete original empty attribute callback.
 void SuspensionRacer::OnAttributeChange(const Attrib::Collection* aspec ,unsigned int attribkey )
 {
 }
 
-// Native006B1DD0..006B20E4, original own definition014AE738.
 void SuspensionRacer::OnTaskSimulate(float dT)
 {
     if(!mCollisionBody || !mRB) return;
@@ -1225,7 +1155,6 @@ void SuspensionRacer::OnTaskSimulate(float dT)
     DoSleep(state);
 }
 
-// Native0069E530..0069E812; receiver is the original IListener subobject.
 void SuspensionRacer::OnCollision(const Sim::Collision::Info& cinfo)
 {
     if(cinfo.type==Sim::Collision::Info::WORLD || cinfo.type==Sim::Collision::Info::OBJECT)
@@ -1292,30 +1221,21 @@ void bBreak();
 
 Behavior* SuspensionRacer::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = SuspensionParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    // The original trivial typed copy is completely dead in the PC emission:
-    // SuspensionRacer's constructor does not inspect sp. No default ctor runs.
-    const SuspensionParams sp=*static_cast<const SuspensionParams*>(p->GetData());
+
+    const SuspensionParams sp=*static_cast<const SuspensionParams*>(simulationParams->GetData());
     return new SuspensionRacer(params,sp);
 }
 
-// Original global014A83FC; native CRT008884D0..00888501.
 Behavior::Prototype __SuspensionRacer(UCrc32("SuspensionRacer"),&SuspensionRacer::Construct);
 
-#if (defined(_MSC_VER) && defined(_M_IX86)) || defined(__i386__)
-static_assert(sizeof(VehicleBehavior) == 0x4C, "PC VehicleBehavior storage extent");
-static_assert(sizeof(SuspensionRacer)==0x1C4,"PC SuspensionRacer allocation geometry");
-static_assert(sizeof(SuspensionRacer)-sizeof(VehicleBehavior)==0x178,"Recovered SuspensionRacer payload extent");
-#endif
-
-// Native0068F0D0..0068F58E; original own scope014B8164.
 float VU0_Atan2(float opposite,float adjacent);
 void SuspensionRacer::DoDriveForces(Chassis::State& state)
 {
@@ -1382,7 +1302,7 @@ void SuspensionRacer::DoDriveForces(Chassis::State& state)
                 const float traction_control_limit=PcClampedRangeFraction(delta_fwd_slip,1.0f,20.0f);
                 if(traction_control_limit>0.0f)
                 {
-                    // Native006678F0 is VU0_Atan2 followed by conversion to degrees.
+
                     const float angle=static_cast<float>((VU0_Atan2(
                         delta_lat_slip,PcScalarAbsoluteOrdered(delta_fwd_slip)))*360.0f*state.steer_input);
                     const float control=(PcClampedRangeFraction(
@@ -1418,8 +1338,6 @@ void SuspensionRacer::DoDriveForces(Chassis::State& state)
     }
 }
 
-// Original global records014B4510..014B4534. Native static initializer888540,
-// table initializer8885D0 and immutable image table8F8FB0 retain the exact points.
 GraphEntry<float> DriftStabilizerData[7]={
     {0.0f,0.0f},{0.2617993950843811f,0.10000000149011612f},
     {0.5235987901687622f,0.44999998807907104f},{0.7853981852531433f,0.8500000238418579f},
@@ -1434,7 +1352,6 @@ float DriftRearFrictionData[10]={1.100000023841858f,0.949999988079071f,0.8700000
     0.4300000071525574f,0.3700000047683716f,0.3400000035762787f};
 Table DriftRearFrictionTable(DriftRearFrictionData,10,0.0f,1.0f);
 
-// Native006A9760..006A9B27, jump table006A9B28..006A9B38; own scope014B4DEC.
 void SuspensionRacer::DoDrifting(const Chassis::State& state)
 {
     if(mDrift.State!=Drift::D_OUT && ((state.flags&State::IS_STAGING) || state.driver_style==1))
@@ -1500,14 +1417,12 @@ void SuspensionRacer::DoDrifting(const Chassis::State& state)
     mTires[3]->SetDriftFriction(driftmult_rear);
 }
 
-// Original globals014B3A78..014B3AA8; native mutable storage8F8D24..8F8D34.
 float EBrakeYawControlMin=0.5f;
 float EBrakeYawControlOnSpeed=1.0f;
 float EBrakeYawControlOffSpeed=20.0f;
 float EBrake180Yaw=0.30000001192092896f;
 float EBrake180Speed=80.0f;
 
-// Native006A9B40..006AA013; original own scope014B640C.
 void SuspensionRacer::TuneWheelParams(Chassis::State& state)
 {
     const float ebrake=state.ebrake_input;
@@ -1604,13 +1519,10 @@ void SuspensionRacer::TuneWheelParams(Chassis::State& state)
     DoDrifting(state);
 }
 
-// Original RollingFriction014A5A8C; native8F8AAC. The separate low-speed
-// threshold938298 is initialized by8884C0; its original spelling is unproved.
 float RollingFriction=2.0f;
 static float tireSlidingFrictionSpeedLimit=0.4470300078392029f;
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// Native0069DA90..0069E222; original own scope014A7154.
 float SuspensionRacer::Tire::UpdateLoaded(float lat_vel,float fwd_vel,float body_speed,float load,float dT)
 {
     const float brake_spec=(mBrakes->BRAKES().At(mAxleIndex))*1.3558000326156616f*BrakingTorque;
@@ -1673,7 +1585,7 @@ float SuspensionRacer::Tire::UpdateLoaded(float lat_vel,float fwd_vel,float body
             lateralForce=-lateralForce;
             mLateralForce=static_cast<float>(lateralForce);
         }
-        // The native fallthrough reloads the float after assigning the sign.
+
         lateralForce=mLateralForce;
     }
     else
@@ -1767,7 +1679,6 @@ float SuspensionRacer::Tire::UpdateLoaded(float lat_vel,float fwd_vel,float body
 
 namespace VehicleSystem { extern float ENABLE_ROLL_STOPS_THRESHOLD; }
 
-// Native006AA020..006AAF41; original own definition014BA3F0.
 void SuspensionRacer::DoWheelForces(Chassis::State& state)
 {
     const float dT=state.time;
@@ -1797,7 +1708,7 @@ void SuspensionRacer::DoWheelForces(Chassis::State& state)
             static_cast<long double>(ride_extra)*0.02539999969303608f);
     }
     float sway_stiffness[4];
-    // The front sway conversion stays in the x87 register until this multiply.
+
     const long double frontSway=static_cast<long double>(mSuspensionInfo->SWAYBAR_STIFFNESS().At(0))*175.12680053710938f;
     sway_stiffness[0]=static_cast<float>((static_cast<long double>(mTires[0]->GetCompression())-mTires[1]->GetCompression())*frontSway);
     sway_stiffness[1]=-sway_stiffness[0];

@@ -19,10 +19,6 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011EFE38.
-
-
-// PC00620930..0062098B.
 #pragma optimize("w", on)
 EAutoSave::~EAutoSave()
 {
@@ -31,24 +27,20 @@ EAutoSave::~EAutoSave()
 }
 #pragma optimize("", on)
 
-// PC 0x00620920; PS2 procedure 0x011EFE68.
 EAutoSave::EAutoSave()
     : Event(16)
 {
 }
 
-// PC 0x00620990; PS2 procedure 0x011F0168.
 const char* EAutoSave::GetEventName() const
 {
     return "EAutoSave";
 }
 
-// PC 0x006209A0; PS2 procedure 0x011F02F4.
-void EAutoSave_ResolveEvent_Callback(void* data , const UGroup* context )
+void EAutoSave_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062AA20; PS2 procedure 0x011F01E0.
 void EAutoSave_MakeEvent_Callback(const void* staticData )
 {
     void* memory = gCreationPoint;
@@ -57,7 +49,6 @@ void EAutoSave_MakeEvent_Callback(const void* staticData )
         ::new (memory) EAutoSave();
 }
 
-// PC 0x0062AA50; PS2 procedure 0x011F0258.
 int EAutoSave_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 0)

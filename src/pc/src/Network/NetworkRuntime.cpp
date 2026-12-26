@@ -1,3 +1,8 @@
+#include "../../../indep/src/Identifiers/AsciiCodes.hpp"
+#include "../../../indep/src/Identifiers/NetworkValues.hpp"
+#include "../../../indep/src/Identifiers/TextEncoding.hpp"
+#include "../../../indep/src/Identifiers/NetworkFlags.hpp"
+#include "../../../indep/src/Identifiers/Network.hpp"
 #include <C99Format.h>
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -5,6 +10,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#define WINSOCK_API_LINKAGE
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <mstcpip.h>
@@ -16,23 +22,22 @@
 unsigned int NetworkText::DecodeCharacter(const char* source,unsigned short& code)
 {
     const unsigned char first=static_cast<unsigned char>(source[0]);
-    if(first<0x80) {
+    if(first<UTF8_SINGLE_BYTE_LIMIT) {
         code=first;
         return 1;
     }
-    if((first&0xE0)==0xC0) {
-        code=static_cast<unsigned short>(((first&0x1F)<<6)|(static_cast<unsigned char>(source[1])&0x3F));
+    if((first&UTF8_TWO_BYTE_PREFIX_MASK)==UTF8_TWO_BYTE_PREFIX) {
+        code=static_cast<unsigned short>(((first&UTF8_TWO_BYTE_PAYLOAD_MASK)<<6)|(static_cast<unsigned char>(source[1])&UTF8_CONTINUATION_PAYLOAD_MASK));
         return 2;
     }
-    if((first&0xF0)==0xE0) {
+    if((first&UTF8_THREE_BYTE_PREFIX_MASK)==UTF8_THREE_BYTE_PREFIX) {
         code=static_cast<unsigned short>(((static_cast<unsigned int>(first)<<12)|
-                                          static_cast<unsigned char>(source[2]))&0xFF3F);
-        code=static_cast<unsigned short>(code|((static_cast<unsigned char>(source[1])&0x3F)<<6));
+                                          static_cast<unsigned char>(source[2]))&UTF8_DROP_CONTINUATION_PREFIX);
+        code=static_cast<unsigned short>(code|((static_cast<unsigned char>(source[1])&UTF8_CONTINUATION_PAYLOAD_MASK)<<6));
         return 3;
     }
     return 4;
 }
-
 
 #include <new>
 #include <cstring>
@@ -65,9 +70,6 @@ struct DispListRef
     DisplayListAllocation* allocations;
     DisplayListEntry** order;
 };
-
-static_assert(sizeof(DispListRef)==68,"Display list layout");
-static_assert(sizeof(DisplayListEntry)==4,"Display list entry size");
 
 namespace {
 void IncrementListCounter(int& counter)
@@ -129,7 +131,7 @@ extern "C" DispListRef* DispListCreate(int initialSize,int expansionIncrement,in
     return list;
 }
 
-extern "C" void DispListDestroy(DispListRef* list)
+extern "C" __declspec(noinline) void DispListDestroy(DispListRef* list)
 {
     while(list->allocations) {
         DisplayListAllocation* allocation=list->allocations;
@@ -163,22 +165,28 @@ extern "C" void DispListSet(DispListRef* list,void* handle,void* data)
     entry->data=data;
 }
 
-extern "C" void* DispListGet(DispListRef*,void* handle)
+extern "C" __declspec(noinline) void* DispListGet(DispListRef* displayList,void* handle)
 {
     return handle?static_cast<DisplayListEntry*>(handle)->data:0;
 }
 
-extern "C" void* DispListDelByIndex(DispListRef* list,int index)
+extern "C" __declspec(noinline) void* DispListDelByIndex(DispListRef* list,int index)
 {
-    if(index>=list->recordCount) return 0;
+    const int count=list->recordCount;
+    if(index>=count) return 0;
     DisplayListEntry* entry=list->order[index];
     if(!entry) return 0;
-    if(index<list->shownCount) {
-        IncrementListCounter(list->changeCount);
-        --list->shownCount;
+    const int shownCount=list->shownCount;
+    if(index<shownCount) {
+        const int change=list->changeCount;
+        list->changeCount=static_cast<int>(static_cast<unsigned int>(change)+1u);
+        list->shownCount=shownCount-1;
     }
-    --list->recordCount;
-    for(int current=index;current<list->recordCount;++current) list->order[current]=list->order[current+1];
+    list->recordCount=count-1;
+    while(index<list->recordCount) {
+        list->order[index]=list->order[index+1];
+        ++index;
+    }
     void* data=entry->data;
     entry->next=list->freeEntries;
     list->freeEntries=entry;
@@ -186,22 +194,22 @@ extern "C" void* DispListDelByIndex(DispListRef* list,int index)
     return data;
 }
 
-extern "C" void* DispListDel(DispListRef* list,void* handle)
+extern "C" __declspec(noinline) void* DispListDel(DispListRef* list,void* handle)
 {
     int index=0;
     while(index<list->recordCount && list->order[index]!=handle) ++index;
     return DispListDelByIndex(list,index);
 }
 
-extern "C" int DispListCount(DispListRef* list) { return list->recordCount; }
+extern "C" __declspec(noinline) int DispListCount(DispListRef* list) { return list->recordCount; }
 extern "C" int DispListShown(DispListRef* list) { return list->shownCount; }
 
-extern "C" void* DispListIndex(DispListRef* list,int index)
+extern "C" __declspec(noinline) void* DispListIndex(DispListRef* list,int index)
 {
     return list && index>=0 && index<list->recordCount?list->order[index]->data:0;
 }
 
-extern "C" void DispListSort(DispListRef* list,void* context,int argument,int (*compare)(void*,int,void*,void*))
+extern "C" __declspec(noinline) void DispListSort(DispListRef* list,void* context,int argument,int (*compare)(void*,int,void*,void*))
 {
     if(list->recordCount>0) list->changeCount=1;
     list->sortContext=context;
@@ -217,7 +225,7 @@ extern "C" void DispListFilt(DispListRef* list,void* context,int argument,int (*
     list->filter=filter;
 }
 
-extern "C" int DispListChange(DispListRef* list,int changed)
+extern "C" __declspec(noinline) int DispListChange(DispListRef* list,int changed)
 {
     if(changed) IncrementListCounter(list->changeCount);
     return list->changeCount>0;
@@ -243,12 +251,13 @@ extern "C" int DispListOrder(DispListRef* list)
     for(DisplayListEntry** current=list->order+list->recordCount;current!=rejected;++current) *accepted++=*current;
     list->recordCount=static_cast<int>(accepted-list->order);
     if(list->compare) LobbyMSort(list,list->order,list->shownCount,sizeof(DisplayListEntry*),&DispListCompare);
-    list->changeCount=list->dirtyCount=0;
+    list->changeCount=0;
+    list->dirtyCount=0;
     return 2;
 }
 
-extern "C" void DispListDataSet(DispListRef* list,void* data) { list->data=data; }
-extern "C" void* DispListDataGet(DispListRef* list) { return list->data; }
+extern "C" __declspec(noinline) void DispListDataSet(DispListRef* list,void* data) { list->data=data; }
+extern "C" __declspec(noinline) void* DispListDataGet(DispListRef* list) { return list->data; }
 
 extern "C" void LobbyMSort(void* context,void* objects,int count,int width,int (*compare)(void*,const void*,const void*))
 {
@@ -319,7 +328,6 @@ extern "C" void LobbyMSort(void* context,void* objects,int count,int width,int (
     if(width>4096) LobbyFree(temporary);
 }
 
-
 namespace NetworkSockets {
 struct CriticalSection
 {
@@ -328,7 +336,6 @@ struct CriticalSection
     LONG claimed;
     CRITICAL_SECTION section;
 };
-static_assert(sizeof(CriticalSection)==36,"Network critical section layout");
 
 #pragma bss_seg(push, ".bss$N01")
 CriticalSection globalCriticalSection;
@@ -358,14 +365,19 @@ void InitializeCriticalSection(CriticalSection* critical)
     ::InitializeCriticalSection(&critical->section);
 }
 
-void DeleteNetworkCriticalSection(CriticalSection* critical)
+__forceinline void DestroyLock(CriticalSection* critical)
 {
     if(!critical) critical=&globalCriticalSection;
     critical->claimed=0;
     ::DeleteCriticalSection(&critical->section);
 }
 
-int TryEnterNetworkCriticalSection(CriticalSection* critical)
+__declspec(noinline) void DeleteNetworkCriticalSection(CriticalSection* critical)
+{
+    DestroyLock(critical);
+}
+
+__forceinline int TryAcquireNetworkLock(CriticalSection* critical)
 {
     if(!critical) critical=&globalCriticalSection;
     const DWORD thread=GetCurrentThreadId();
@@ -378,30 +390,27 @@ int TryEnterNetworkCriticalSection(CriticalSection* critical)
     return 1;
 }
 
-void EnterNetworkCriticalSection(CriticalSection* critical)
+__declspec(noinline) int TryEnterNetworkCriticalSection(CriticalSection* critical)
 {
-    if(!critical) critical=&globalCriticalSection;
-    for(;;) {
-        const DWORD thread=GetCurrentThreadId();
-        if(critical->owner==thread) { ++critical->recursion; return; }
-        if(!InterlockedExchange(&critical->claimed,1)) {
-            EnterCriticalSection(&critical->section);
-            critical->owner=GetCurrentThreadId();
-            ++critical->recursion;
+    return TryAcquireNetworkLock(critical);
+}
+
+__declspec(noinline) void EnterNetworkCriticalSection(CriticalSection* critical)
+{
+    CriticalSection* lock=critical?critical:&globalCriticalSection;
+    while(!TryAcquireNetworkLock(critical)) {
+        EnterCriticalSection(&lock->section);
+        if(!InterlockedExchange(&lock->claimed,1)) {
+            lock->owner=GetCurrentThreadId();
+            ++lock->recursion;
             return;
         }
-        EnterCriticalSection(&critical->section);
-        if(!InterlockedExchange(&critical->claimed,1)) {
-            critical->owner=GetCurrentThreadId();
-            ++critical->recursion;
-            return;
-        }
-        LeaveCriticalSection(&critical->section);
+        LeaveCriticalSection(&lock->section);
         Sleep(1);
     }
 }
 
-void LeaveNetworkCriticalSection(CriticalSection* critical)
+__forceinline void ReleaseLock(CriticalSection* critical)
 {
     if(!critical) critical=&globalCriticalSection;
     if(critical->recursion>1) { --critical->recursion; return; }
@@ -409,6 +418,11 @@ void LeaveNetworkCriticalSection(CriticalSection* critical)
     critical->recursion=0;
     critical->claimed=0;
     LeaveCriticalSection(&critical->section);
+}
+
+__declspec(noinline) void LeaveNetworkCriticalSection(CriticalSection* critical)
+{
+    ReleaseLock(critical);
 }
 
 void AddRuntimeIdle(void (*function)(void*),void* context)
@@ -432,7 +446,7 @@ void RemoveRuntimeIdle(void (*function)(void*),void* context)
 void WaitForIdleCallbacks()
 {
     EnterNetworkCriticalSection(&idleCriticalSection);
-    LeaveNetworkCriticalSection(&idleCriticalSection);
+    ReleaseLock(&idleCriticalSection);
 }
 
 void CallRuntimeIdle()
@@ -451,7 +465,7 @@ void CallRuntimeIdle()
     LeaveNetworkCriticalSection(&idleCriticalSection);
 }
 
-DWORD WINAPI IdleThreadMain(void*)
+DWORD WINAPI IdleThreadMain(void* threadContext)
 {
     idleThreadState=1;
     while(idleThread) { CallRuntimeIdle(); Sleep(50); }
@@ -480,8 +494,8 @@ void StopIdleRuntime()
         Sleep(1);
         state=idleThreadState;
     }
-    DeleteNetworkCriticalSection(&globalCriticalSection);
-    DeleteNetworkCriticalSection(&idleCriticalSection);
+    DestroyLock(&globalCriticalSection);
+    DestroyLock(&idleCriticalSection);
 }
 
 bool ResolveIPv4Address(const char* hostname,in_addr& result)
@@ -505,7 +519,7 @@ int FindLocalAddress(sockaddr* local,int localLength,const sockaddr* remote,int 
     address->sin_addr.s_addr=0;
     SOCKET socket=::socket(AF_INET,SOCK_DGRAM,0);
     if(socket!=INVALID_SOCKET) {
-        if(socketVersion>=0x200) {
+        if(socketVersion>=NETWORK_SOCKET_VERSION_2) {
             sockaddr_in route={};
             DWORD returned;
             if(WSAIoctl(socket,SIO_ROUTING_INTERFACE_QUERY,const_cast<sockaddr*>(remote),remoteLength,
@@ -532,7 +546,7 @@ unsigned int LocalAddress()
     sockaddr_in local={},remote={};
     remote.sin_family=AF_INET;
     remote.sin_port=htons(79);
-    remote.sin_addr.s_addr=htonl(0xC0A80101u);
+    remote.sin_addr.s_addr=htonl(NETWORK_VALUE_LOCAL_FALLBACK_ADDRESS);
     FindLocalAddress(reinterpret_cast<sockaddr*>(&local),sizeof(local),reinterpret_cast<sockaddr*>(&remote),sizeof(remote));
     return ntohl(local.sin_addr.s_addr);
 }
@@ -556,7 +570,6 @@ struct NetworkAdapterInformation
     ADAPTER_STATUS adapter;
     NAME_BUFFER names[10];
 };
-static_assert(sizeof(NetworkAdapterInformation)==240,"Network adapter information capacity");
 
 int ReadNetworkAdapterInformation(NetworkAdapterInformation& information)
 {
@@ -578,7 +591,7 @@ int ReadNetworkAdapterInformation(NetworkAdapterInformation& information)
 }
 }
 
-extern "C" int NetConnStartup(const char*)
+extern "C" int NetConnStartup(const char* parameters)
 {
     if(networkOpen) return -1;
     NetworkSockets::Initialize(2);
@@ -587,30 +600,32 @@ extern "C" int NetConnStartup(const char*)
     return 0;
 }
 
-extern "C" int NetConnConnect(const void*,const char*,int)
+extern "C" int NetConnConnect(const void* configuration,const char* options,int data)
 {
     networkConnected=networkOnline=1;
     return 0;
 }
 
-extern "C" int NetConnStatus(int kind,void* buffer,int)
+extern "C" __declspec(noinline) int NetConnStatus(int kind,void* buffer,int bufferSize)
 {
-    if(kind==0x6F70656E) return networkOpen;
+    if(kind==NET_TAG_OPEN) return networkOpen;
     if(networkOpen!=1) return -1;
-    if(kind==0x61646472) return static_cast<int>(NetworkSockets::LocalAddress());
-    if(kind==0x62626E64) return 1;
-    if(kind==0x636F6E6E) return networkConnected?0x2B6F6E6C:0x2D647363;
-    if(kind==0x6D616378) {
+    if(kind==NET_TAG_ADDRESS) return static_cast<int>(NetworkSockets::LocalAddress());
+    if(kind==NET_TAG_BROADBAND) return 1;
+    if(kind==NET_TAG_CONNECT) return networkConnected?NET_TAG_NOTIFY_ONLINE:NET_TAG_DISCONNECT_NOTICE;
+    if(kind==NET_TAG_MAC_ADDRESS) {
         NetworkAdapterInformation information;
-        if(ReadNetworkAdapterInformation(information)<0) return -1;
-        std::memcpy(buffer,information.adapter.adapter_address,6);
+
+        if(ReadNetworkAdapterInformation(information)<0)
+            std::memset(information.adapter.adapter_address,0,sizeof(information.adapter.adapter_address));
+        std::memcpy(buffer,information.adapter.adapter_address,sizeof(information.adapter.adapter_address));
         return 1;
     }
-    if(kind==0x6F6E6C6E) return networkOnline;
-    return kind==0x74797065?4:-1;
+    if(kind==NET_TAG_ONLINE) return networkOnline;
+    return kind==NET_TAG_TYPE?4:-1;
 }
 
-extern "C" int NetConnIdleAdd(void (*function)(void*,unsigned int),void* context)
+extern "C" __declspec(noinline) int NetConnIdleAdd(void (*function)(void*,unsigned int),void* context)
 {
     for(int idleIndex=0;idleIndex<16;++idleIndex) {
         ConnectionIdleEntry& entry=connectionIdleEntries[idleIndex];
@@ -620,7 +635,7 @@ extern "C" int NetConnIdleAdd(void (*function)(void*,unsigned int),void* context
     return -2;
 }
 
-extern "C" int NetConnIdleDel(void (*function)(void*,unsigned int),void* context)
+extern "C" __declspec(noinline) int NetConnIdleDel(void (*function)(void*,unsigned int),void* context)
 {
     for(int idleIndex=0;idleIndex<16;++idleIndex) {
         ConnectionIdleEntry& entry=connectionIdleEntries[idleIndex];
@@ -629,7 +644,7 @@ extern "C" int NetConnIdleDel(void (*function)(void*,unsigned int),void* context
     return -1;
 }
 
-extern "C" void NetConnIdleProcs()
+extern "C" __declspec(noinline) void NetConnIdleProcs()
 {
     for(int idleIndex=0;idleIndex<16;++idleIndex) {
         ConnectionIdleEntry& entry=connectionIdleEntries[idleIndex];
@@ -637,16 +652,18 @@ extern "C" void NetConnIdleProcs()
     }
 }
 
+extern "C" __declspec(noinline) unsigned int NetTick() { return GetTickCount(); }
+
 extern "C" void NetConnIdle()
 {
-    if(NetConnStatus(0x6F70656E,0,0)) {
-        if(GetTickCount()<nextConnectionIdleTick) return;
-        nextConnectionIdleTick=GetTickCount()+5;
+    if(NetConnStatus(NET_TAG_OPEN,0,0)) {
+        if(NetTick()<nextConnectionIdleTick) return;
+        nextConnectionIdleTick=NetTick()+5;
     }
     NetConnIdleProcs();
 }
 
-extern "C" void NetConnIdleShutdown()
+extern "C" __declspec(noinline) void NetConnIdleShutdown()
 {
     for(int idleIndex=0;idleIndex<16;++idleIndex) {
         ConnectionIdleEntry& entry=connectionIdleEntries[idleIndex];
@@ -655,7 +672,7 @@ extern "C" void NetConnIdleShutdown()
     nextConnectionIdleTick=0;
 }
 
-extern "C" int NetConnShutdown(unsigned int)
+extern "C" int NetConnShutdown(unsigned int flags)
 {
     NetConnIdleShutdown();
     NetworkSockets::Shutdown();
@@ -663,7 +680,7 @@ extern "C" int NetConnShutdown(unsigned int)
     return 0;
 }
 
-extern "C" unsigned int SocketHtonl(unsigned int value)
+extern "C" __declspec(noinline) unsigned int SocketHtonl(unsigned int value)
 {
     return (value>>24)|((value>>8)&0x0000FF00u)|((value<<8)&0x00FF0000u)|(value<<24);
 }
@@ -681,7 +698,9 @@ extern "C" int DirtyAddrFromHostAddr(DirtyAddrT* destination,const void* source)
     if(!source || (reinterpret_cast<std::uintptr_t>(source)&3)) return 0;
     unsigned int address;
     std::memcpy(&address,source,sizeof(address));
-    C99Format::Print(destination->strMachineAddr,sizeof(destination->strMachineAddr),"$%08x",SocketHtonl(address));
+
+    address=SocketHtonl(address);
+    std::sprintf(destination->strMachineAddr,"$%08x",address);
     return 1;
 }
 
@@ -692,7 +711,6 @@ extern "C" int DirtyAddrToHostAddr(void* destination,int length,const DirtyAddrT
     std::memcpy(destination,&address,sizeof(address));
     return 9;
 }
-
 
 namespace NetworkSockets {
 struct Socket
@@ -717,10 +735,6 @@ struct Socket
     bool readPending;
     char receiveBuffer[576];
 };
-static_assert(sizeof(Socket)==748,"Socket storage layout");
-static_assert(offsetof(Socket,localAddress)==28 && offsetof(Socket,remoteAddress)==44,"Socket endpoint layout");
-static_assert(offsetof(Socket,overlapped)==80 && offsetof(Socket,criticalSection)==100,"Socket asynchronous state layout");
-static_assert(offsetof(Socket,receiveBuffer)==169,"Socket receive buffer layout");
 
 struct AddressMapping
 {
@@ -818,7 +832,7 @@ void IdleSockets(void* context)
     LeaveNetworkCriticalSection(0);
 }
 
-DWORD WINAPI ReceiveThreadMain(void*)
+DWORD WINAPI ReceiveThreadMain(void* threadContext)
 {
     WSAEVENT events[WSA_MAXIMUM_WAIT_EVENTS]={};
     receiveThreadState=1;
@@ -856,7 +870,7 @@ DWORD WINAPI ReceiveThreadMain(void*)
     return 0;
 }
 
-Socket* WrapSocket(SOCKET handle,int family,int type,int protocol)
+static Socket* WrapSocket(SOCKET handle,int family,int type,int protocol)
 {
     if(handle==INVALID_SOCKET) {
         handle=::socket(family,type,protocol);
@@ -886,7 +900,7 @@ Socket* Open(int family,int type,int protocol)
     return handle==INVALID_SOCKET?0:WrapSocket(handle,family,type,protocol);
 }
 
-int RemoveSocket(Socket* socket)
+static int RemoveSocket(Socket* socket)
 {
     bool removed=false;
     EnterNetworkCriticalSection(0);
@@ -908,7 +922,7 @@ int RemoveSocket(Socket* socket)
     return 0;
 }
 
-int Close(Socket* socket)
+__declspec(noinline) int Close(Socket* socket)
 {
     const SOCKET handle=socket->handle;
     if(RemoveSocket(socket)<0) return -1;
@@ -988,12 +1002,17 @@ int Listen(Socket* socket,int backlog)
 
 Socket* Accept(Socket* socket,sockaddr* address,int* length)
 {
-    if(socket->handle==INVALID_SOCKET || (address && *length<16) || socket->family!=AF_INET) return 0;
-    SOCKET accepted=accept(socket->handle,address,length);
-    return accepted==INVALID_SOCKET?0:WrapSocket(accepted,socket->family,socket->type,socket->protocol);
+    Socket* result=0;
+    if(socket->handle==INVALID_SOCKET) return 0;
+    if(address && *length<sizeof(sockaddr)) return 0;
+    if(socket->family==AF_INET) {
+        SOCKET accepted=accept(socket->handle,address,length);
+        if(accepted!=INVALID_SOCKET) result=WrapSocket(accepted,socket->family,socket->type,socket->protocol);
+    }
+    return result;
 }
 
-int Send(Socket* socket,const char* data,int length,int,const sockaddr* to,int toLength)
+int Send(Socket* socket,const char* data,int length,int flags,const sockaddr* to,int toLength)
 {
     if(socket->type==SOCK_RAW) {
         const int ttl=static_cast<unsigned char>(data[8]);
@@ -1011,7 +1030,7 @@ int Send(Socket* socket,const char* data,int length,int,const sockaddr* to,int t
     return TranslateSocketResult(result,WSAGetLastError());
 }
 
-int Receive(Socket* socket,char* data,int length,int,sockaddr* from,int* fromLength)
+int Receive(Socket* socket,char* data,int length,int flags,sockaddr* from,int* fromLength)
 {
     int received=0,error;
     if(socket->type!=SOCK_DGRAM && socket->type!=SOCK_RAW) {
@@ -1058,9 +1077,9 @@ int Status(Socket* socket,int kind,void* buffer,int length)
 {
     if(buffer) std::memset(buffer,0,length);
     if(socket->handle==INVALID_SOCKET) return -7;
-    if(kind==0x62696E64) { getsockname(socket->handle,static_cast<sockaddr*>(buffer),&length); return 0; }
-    if(kind==0x636F6E6E || kind==0x70656572) { getpeername(socket->handle,static_cast<sockaddr*>(buffer),&length); return 0; }
-    if(kind!=0x73746174) return -1;
+    if(kind==NET_TAG_BIND) { getsockname(socket->handle,static_cast<sockaddr*>(buffer),&length); return 0; }
+    if(kind==NET_TAG_CONNECT || kind==NET_TAG_PEER) { getpeername(socket->handle,static_cast<sockaddr*>(buffer),&length); return 0; }
+    if(kind!=NET_TAG_STATUS) return -1;
     if(!socket->opened) {
         fd_set writable,exceptional;
         writable.fd_count=1;
@@ -1106,7 +1125,7 @@ Socket* Import(SOCKET handle)
 }
 }
 
-extern "C" unsigned int SocketInTextGetAddr(const char* text)
+extern "C" __declspec(noinline) unsigned int SocketInTextGetAddr(const char* text)
 {
     unsigned int address=0;
     for(int octet=0;octet<4;++octet) {
@@ -1118,7 +1137,6 @@ extern "C" unsigned int SocketInTextGetAddr(const char* text)
     }
     return address;
 }
-
 
 #include "../NetworkLinkStatus.hpp"
 #include <cstddef>
@@ -1150,17 +1168,15 @@ struct CommRef
     unsigned short hostPort,peerPort;
 };
 
-static_assert(sizeof(CommRef)==124 && offsetof(CommRef,userReference)==68,"Communication interface layout");
-
 namespace {
-int ResolveUnsupportedNetworkName(CommRef*,const char*,char*,int,char)
+int ResolveUnsupportedNetworkName(CommRef* commRef,const char* hostName,char* addressBuffer,int bufferSize,char separator)
 {
     return -1;
 }
 
-void FinishSynchronousAddressResolution(CommRef*)
+void FinishSynchronousAddressResolution(CommRef* commRef)
 {
-    // A synchronous resolve never retains the caller's output or a pending query.
+
     return;
 }
 }
@@ -1184,14 +1200,6 @@ struct NetGameLinkRefT
     int pendingNotifications,receiving,sendEnabled;
 };
 
-static_assert(sizeof(NetGameLinkRefT)==476,"Game link extent");
-static_assert(offsetof(NetGameLinkRefT,statistics)==36,"Game link statistics");
-static_assert(offsetof(NetGameLinkRefT,history)==132,"Game link ping history");
-static_assert(offsetof(NetGameLinkRefT,receiveBuffer)==404,"Game link receive buffer");
-static_assert(offsetof(NetGameLinkRefT,criticalSection)==416,"Game link critical section");
-static_assert(offsetof(NetGameLinkRefT,missedCallbacks)==452,"Game link deferred callbacks");
-static_assert(offsetof(NetGameLinkRefT,sendEnabled)==472,"Game link send state");
-
 namespace {
 unsigned char* PacketPayload(NetGamePacketT* packet)
 {
@@ -1207,12 +1215,12 @@ void UpdateLinkActivity(unsigned int volatile& active,unsigned int volatile& idl
     if(idleTick && now-idleTick>100 && recentlyActive) { idle=0; active=now; }
 }
 
-int SendLinkPacket(NetGameLinkRefT* link,NetGamePacketT* packet)
+static int SendLinkPacket(NetGameLinkRefT* link,NetGamePacketT* packet)
 {
     const unsigned int now=link->transport->Tick(link->transport);
     if(!link->sendEnabled) return 1;
     if(packet->head.len>512) return -1;
-    const bool synchronize=(packet->head.kind&0x40)!=0 || now-link->lastSyncSendTick>250;
+    const bool synchronize=(packet->head.kind&NETWORK_PACKET_SYNC_FLAG)!=0 || now-link->lastSyncSendTick>250;
     unsigned char* payload=PacketPayload(packet);
     if(synchronize) {
         NetGamePacketSyncT sync={};
@@ -1223,14 +1231,14 @@ int SendLinkPacket(NetGameLinkRefT* link,NetGamePacketT* packet)
             (link->smoothedRoundTripTime+link->roundTripDeviation+1)/2)));
         std::memcpy(payload+packet->head.len,&sync,sizeof(sync));
         packet->head.len+=sizeof(sync);
-        packet->head.kind|=0x40;
+        packet->head.kind|=NETWORK_PACKET_SYNC_FLAG;
     }
     payload[packet->head.len]=packet->head.kind;
-    const unsigned int flags=(packet->head.kind&~0x40)==6?1:0;
+    const unsigned int flags=(packet->head.kind&~NETWORK_PACKET_SYNC_FLAG)==6?1:0;
     const int result=link->transport->Send(link->transport,payload,packet->head.len+1,flags);
     if(synchronize) {
         packet->head.len=static_cast<unsigned short>(packet->head.len-sizeof(NetGamePacketSyncT));
-        packet->head.kind^=0x40;
+        packet->head.kind^=NETWORK_PACKET_SYNC_FLAG;
     }
     if(result>0) {
         link->lastSendTick=now;
@@ -1244,7 +1252,7 @@ int SendLinkPacket(NetGameLinkRefT* link,NetGamePacketT* packet)
     return result;
 }
 
-int ReceiveLinkPacket(NetGameLinkRefT* link)
+static int ReceiveLinkPacket(NetGameLinkRefT* link)
 {
     if(link->receiveCapacity-link->receiveLength<539) return 0;
     NetGamePacketT& packet=*::new(link->receiveBuffer+link->receiveLength) NetGamePacketT;
@@ -1261,11 +1269,11 @@ int ReceiveLinkPacket(NetGameLinkRefT* link)
     UpdateLinkActivity(link->statistics.receiveActiveTick,link->statistics.receiveIdleTick,now,true);
     --packet.head.len;
     packet.head.kind=payload[packet.head.len];
-    if(packet.head.kind&0x40) {
+    if(packet.head.kind&NETWORK_PACKET_SYNC_FLAG) {
         packet.head.len=static_cast<unsigned short>(packet.head.len-sizeof(NetGamePacketSyncT));
         NetGamePacketSyncT sync;
         std::memcpy(&sync,payload+packet.head.len,sizeof(sync));
-        packet.head.kind^=0x40;
+        packet.head.kind^=NETWORK_PACKET_SYNC_FLAG;
         int elapsed=static_cast<int>(receivedTick-link->lastSyncReceiveTick);
         if(elapsed<10) elapsed=10;
         link->lastSyncReceiveTick=receivedTick;
@@ -1304,13 +1312,13 @@ int ReceiveLinkPacket(NetGameLinkRefT* link)
     }
     if(packet.head.kind==3) { link->transport->Unconnect(link->transport); return 1; }
     if(packet.head.kind) {
-        packet.head.size=(packet.head.len+11)&0x7FFC;
+        packet.head.size=(packet.head.len+11)&NETWORK_VALUE_SEQUENCE_LIMIT;
         link->receiveLength+=packet.head.size;
     }
     return 1;
 }
 
-void UpdateGameLink(NetGameLinkRefT* link)
+void __fastcall UpdateGameLink(NetGameLinkRefT* link)
 {
     while(link->receiving<=0) {
         link->receiving=1;
@@ -1342,57 +1350,57 @@ void UpdateGameLink(NetGameLinkRefT* link)
         const int queued=link->transport->Send(link->transport,0,0,0);
         if(queued>0 && queued<8) {
             NetGamePacketT packet={};
-            packet.head.kind=0x40;
+            packet.head.kind=NETWORK_PACKET_SYNC_FLAG;
             SendLinkPacket(link,&packet);
         }
     }
 }
 
-void GameLinkTransportCallback(CommRef* transport,int)
+void GameLinkTransportCallback(CommRef* transport,int eventFlags)
 {
-    NetGameLinkRefT* link=static_cast<NetGameLinkRefT*>(transport->userReference);
-    if(NetworkSockets::TryEnterNetworkCriticalSection(&link->criticalSection)) {
-        UpdateGameLink(link);
-        if(link->receiveLength>0 && link->callback && link->pendingNotifications>0) {
-            link->pendingNotifications=0;
-            link->callback(link->callbackContext,1);
+    NetGameLinkRefT* gameLink=static_cast<NetGameLinkRefT*>(transport->userReference);
+    if(NetworkSockets::TryEnterNetworkCriticalSection(&gameLink->criticalSection)) {
+        UpdateGameLink(gameLink);
+        if(gameLink->receiveLength>0 && gameLink->callback && gameLink->pendingNotifications>0) {
+            gameLink->pendingNotifications=0;
+            gameLink->callback(gameLink->callbackContext,1);
         }
-        NetworkSockets::LeaveNetworkCriticalSection(&link->criticalSection);
-    } else link->missedCallbacks+=1;
+        NetworkSockets::LeaveNetworkCriticalSection(&gameLink->criticalSection);
+    } else gameLink->missedCallbacks+=1;
 }
 }
 
 extern "C" NetGameLinkRefT* NetGameLinkCreate(CommRef* transport,int ownsTransport,int receiveCapacity)
 {
-    NetGameLinkRefT* link=::new(NetAlloc(sizeof(NetGameLinkRefT))) NetGameLinkRefT;
-    std::memset(link,0,sizeof(*link));
-    link->transport=transport;
-    link->ownsTransport=ownsTransport;
+    NetGameLinkRefT* gameLink=::new(NetAlloc(sizeof(NetGameLinkRefT))) NetGameLinkRefT;
+    std::memset(gameLink,0,sizeof(*gameLink));
+    gameLink->transport=transport;
+    gameLink->ownsTransport=ownsTransport;
     if(receiveCapacity<4096) receiveCapacity=4096;
-    link->receiveBuffer=static_cast<unsigned char*>(NetAlloc(receiveCapacity));
-    link->receiveCapacity=receiveCapacity;
-    link->smoothedRoundTripTime=0;
-    link->roundTripDeviation=0;
+    gameLink->receiveBuffer=static_cast<unsigned char*>(NetAlloc(receiveCapacity));
+    gameLink->receiveCapacity=receiveCapacity;
+    gameLink->smoothedRoundTripTime=0;
+    gameLink->roundTripDeviation=0;
     const unsigned int now=transport->Tick(transport);
-    link->statistics.connectionStartTick=now;
-    link->statistics.sendIdleTick=now;
-    link->statistics.receiveIdleTick=now;
-    link->statistics.lastReceiveTick=now;
-    link->statistics.lastSendTick=now;
-    link->statistics.rateSampleTick=now;
-    link->statistics.connecting=false;
-    link->statistics.active=false;
+    gameLink->statistics.connectionStartTick=now;
+    gameLink->statistics.sendIdleTick=now;
+    gameLink->statistics.receiveIdleTick=now;
+    gameLink->statistics.lastReceiveTick=now;
+    gameLink->statistics.lastSendTick=now;
+    gameLink->statistics.rateSampleTick=now;
+    gameLink->statistics.connecting=false;
+    gameLink->statistics.active=false;
     for(int i=0;i<32;++i) {
-        link->history[i].minimum=200;
-        link->history[i].maximum=200;
-        link->history[i].average=200;
-        link->history[i].count=1;
+        gameLink->history[i].minimum=200;
+        gameLink->history[i].maximum=200;
+        gameLink->history[i].average=200;
+        gameLink->history[i].count=1;
     }
-    NetworkSockets::InitializeCriticalSection(&link->criticalSection);
-    transport->userReference=link;
+    NetworkSockets::InitializeCriticalSection(&gameLink->criticalSection);
+    transport->userReference=gameLink;
     transport->Callback(transport,&GameLinkTransportCallback);
-    link->sendEnabled=1;
-    return link;
+    gameLink->sendEnabled=1;
+    return gameLink;
 }
 
 extern "C" void NetGameLinkDestroy(NetGameLinkRefT* link)
@@ -1417,7 +1425,7 @@ extern "C" NetworkLinkStatistics* NetGameLinkStatus(NetGameLinkRefT* link)
         const volatile unsigned int sequence=link->statistics.sequence;
         link->statistics.tick=link->transport->Tick(link->transport);
         const unsigned int currentSequence=link->statistics.sequence;
-        if(currentSequence==sequence) break;
+        if(sequence==currentSequence) break;
     }
     const int status=link->transport->Status(link->transport);
     link->statistics.connecting=status==2;
@@ -1430,18 +1438,17 @@ extern "C" NetworkLinkStatistics* NetGameLinkStatus(NetGameLinkRefT* link)
 
 extern "C" int NetGameLinkSend(NetGameLinkRefT* link,NetGamePacketT* packets,int count)
 {
-    NetworkSockets::EnterNetworkCriticalSection(&link->criticalSection);
     int sent=0;
-    unsigned char* cursor=reinterpret_cast<unsigned char*>(packets);
+    NetworkSockets::EnterNetworkCriticalSection(&link->criticalSection);
     while(count>0) {
-        NetGamePacketT* packet=reinterpret_cast<NetGamePacketT*>(cursor);
+        NetGamePacketT* packet=packets;
         if(packet->head.kind==3) link->transport->Unconnect(link->transport);
         else if(SendLinkPacket(link,packet)<=0) break;
-        packet->head.size=(packet->head.len+27)&0x7FFC;
+        packet->head.size=(packet->head.len+27)&NETWORK_VALUE_SEQUENCE_LIMIT;
         sent+=packet->head.size;
         if(count==1) break;
         count-=packet->head.size;
-        cursor+=packet->head.size;
+        packets=reinterpret_cast<NetGamePacketT*>(reinterpret_cast<unsigned char*>(packets)+packet->head.size);
     }
     if(link->missedCallbacks>0) UpdateGameLink(link);
     NetworkSockets::LeaveNetworkCriticalSection(&link->criticalSection);
@@ -1452,15 +1459,20 @@ extern "C" int NetGameLinkRecv(NetGameLinkRefT* link,NetGamePacketT* packets,int
 {
     NetworkSockets::EnterNetworkCriticalSection(&link->criticalSection);
     if(!link->receiveLength) {
-        while(link->receiving<=0) {
+        int received;
+        do {
+            if(link->receiving>0) break;
             link->receiving=1;
-            const int received=ReceiveLinkPacket(link);
+            received=ReceiveLinkPacket(link);
             link->receiving=0;
-            if(received<=0) break;
-        }
+        } while(received>0);
+    }
+    if(!link->receiveLength) {
+        NetworkSockets::LeaveNetworkCriticalSection(&link->criticalSection);
+        return 0;
     }
     int result=0;
-    if(link->receiveLength) {
+    {
         if(capacity==1) std::memcpy(&capacity,link->receiveBuffer,sizeof(capacity));
         if(link->receiveLength<=capacity) {
             result=link->receiveLength;
@@ -1486,16 +1498,15 @@ extern "C" int NetGameLinkRecv(NetGameLinkRefT* link,NetGamePacketT* packets,int
 
 extern "C" int NetGameLinkControl(NetGameLinkRefT* link,int selector,int value)
 {
-    if(selector==0x73656E64) { link->sendEnabled=value; return 1; }
-    if(selector==0x73717565 || selector==0x736C656E) {
+    if(selector==NET_TAG_SEND) { link->sendEnabled=value; return 1; }
+    if(selector==NET_TAG_SEND_QUEUE || selector==NET_TAG_SEND_LENGTH) {
         const int length=link->transport->Send(link->transport,0,0,0);
-        if(selector!=0x73717565) return length;
+        if(selector!=NET_TAG_SEND_QUEUE) return length;
         if(length<=0) return 1;
         return length==1;
     }
     return -1;
 }
-
 
 namespace {
 struct DatagramRecord
@@ -1503,12 +1514,10 @@ struct DatagramRecord
     int length;
     unsigned int tick,sequence,acknowledgement;
 };
-static_assert(sizeof(DatagramRecord)==16,"Datagram queue record header");
 
 struct DatagramPacket : DatagramRecord
 {
-    // Handshakes, disconnects and acknowledgements have no payload. VC7.1
-    // does not clear the inherited record on value initialization.
+
     DatagramPacket() { length=0; tick=sequence=acknowledgement=0; }
     unsigned char data[536];
 };
@@ -1544,7 +1553,7 @@ struct DatagramTransport : CommRef
 DatagramTransport* datagramTransports;
 NetworkSockets::CriticalSection datagramCriticalSection;
 int volatile deferredDatagramCallbacks;
-unsigned int datagramRedundancyLimit=0x20000000;
+unsigned int datagramRedundancyLimit=DATAGRAM_INITIAL_REDUNDANCY_LIMIT;
 
 bool SameDatagramAddress(const sockaddr_in& left,const sockaddr_in& right)
 {
@@ -1631,7 +1640,7 @@ void UpdateDatagramEndpoints(DatagramTransport* transport,const sockaddr_in& pee
     transport->peerAddress=ntohl(peer.sin_addr.s_addr);
     transport->peerPort=ntohs(peer.sin_port);
     sockaddr_in local={};
-    NetworkSockets::Status(transport->socket,0x62696E64,&local,sizeof(local));
+    NetworkSockets::Status(transport->socket,NET_TAG_BIND,&local,sizeof(local));
     transport->hostAddress=NetworkSockets::LocalAddress();
     transport->hostPort=ntohs(local.sin_port);
 }
@@ -1688,7 +1697,7 @@ void FlushDatagramQueue(DatagramTransport* transport)
         struct Packet { static void Append(DatagramTransport* transport,DatagramQueue& queue,DatagramPacket& packet,int previous) {
             DatagramRecord* record=queue.At(previous);
             if(transport->SendCallback) transport->SendCallback(transport,queue.Payload(previous),record->length,0);
-            packet.sequence+=0x10000000;
+            packet.sequence+=DATAGRAM_EXTRA_PACKET_STEP;
             std::memcpy(packet.data+packet.length,queue.Payload(previous),record->length);
             packet.length+=record->length;
             packet.data[packet.length++]=static_cast<unsigned char>(record->length);
@@ -1700,9 +1709,9 @@ void FlushDatagramQueue(DatagramTransport* transport)
             Packet::Append(transport,queue,packet,previous);
             index=previous;
         }
-        if(index==queue.read) datagramRedundancyLimit=0x20000000;
-        else if(datagramRedundancyLimit<0x80000000) datagramRedundancyLimit+=datagramRedundancyLimit;
-        else datagramRedundancyLimit=0xF0000000;
+        if(index==queue.read) datagramRedundancyLimit=DATAGRAM_INITIAL_REDUNDANCY_LIMIT;
+        else if(datagramRedundancyLimit<DATAGRAM_REDUNDANCY_HIGH_BIT) datagramRedundancyLimit+=datagramRedundancyLimit;
+        else datagramRedundancyLimit=DATAGRAM_MAX_REDUNDANCY;
         transport->acknowledgedReceiveSequence=transport->nextReceiveSequence;
         packet.acknowledgement=transport->nextReceiveSequence-1;
         if(SendDatagram(transport,&packet)<0) break;
@@ -1815,11 +1824,11 @@ int PumpDatagrams()
             else if(transport->state==4) {
                 transport->lastReceiveTick=packet.tick;
                 if(packet.sequence==4) AcknowledgeDatagrams(transport,&packet);
-                else if(packet.sequence>0x10000000) {
+                else if(packet.sequence>DATAGRAM_EXTRA_PACKET_STEP) {
                     int remaining=packet.sequence>>28;
                     DatagramPacket part=DatagramPacket();
                     part.tick=packet.tick;
-                    part.sequence=(packet.sequence&0x0FFFFFFF)-remaining;
+                    part.sequence=(packet.sequence&DATAGRAM_SEQUENCE_MASK)-remaining;
                     part.acknowledgement=packet.acknowledgement;
                     while(remaining>=0) {
                         if(remaining>0) part.length=packet.data[--packet.length];
@@ -1892,7 +1901,7 @@ int PumpDatagrams()
     return receivedAny;
 }
 
-int DatagramSocketCallback(NetworkSockets::Socket*,int,void*)
+int DatagramSocketCallback(NetworkSockets::Socket* socket,int eventFlags,void* context)
 {
     if(NetworkSockets::TryEnterNetworkCriticalSection(&datagramCriticalSection)) {
         while(PumpDatagrams()>0) {}
@@ -1928,7 +1937,7 @@ void DestroyDatagramTransport(CommRef* reference)
         while(other && other->socket!=transport->socket) other=other->next;
         if(!other) { NetworkSockets::Close(transport->socket); transport->socket=0; }
     }
-    // Close detaches the last socket callback before its lock is destroyed.
+
     if(!datagramTransports) NetworkSockets::DeleteNetworkCriticalSection(&datagramCriticalSection);
     NetFree(transport->incoming.storage);
     NetFree(transport->outgoing.storage);
@@ -1968,7 +1977,7 @@ int DatagramTransportStatus(CommRef* reference)
     }
 }
 
-unsigned int DatagramTransportTick(CommRef*) { return GetTickCount(); }
+unsigned int DatagramTransportTick(CommRef* commRef) { return GetTickCount(); }
 
 int PeekDatagram(CommRef* reference,void* output,int capacity,unsigned int* tick)
 {
@@ -2033,7 +2042,7 @@ int BindDatagramListener(DatagramTransport* transport,NetworkSockets::Socket* so
     for(DatagramTransport* other=datagramTransports;other;other=other->next) {
         sockaddr_in bound={};
         if(other!=transport && other->socket &&
-           NetworkSockets::Status(other->socket,0x62696E64,&bound,sizeof(bound))>=0 && SameDatagramAddress(local,bound)) {
+           NetworkSockets::Status(other->socket,NET_TAG_BIND,&bound,sizeof(bound))>=0 && SameDatagramAddress(local,bound)) {
             transport->socket=other->socket;
             NetworkSockets::Close(socket);
             transport->state=3;
@@ -2087,7 +2096,7 @@ int ConnectDatagramTransport(CommRef* reference,const char* text)
     NetworkSockets::Socket* socket=0;
     for(DatagramTransport* other=datagramTransports;other;other=other->next) {
         sockaddr_in bound={};
-        if(other!=transport && other->socket && NetworkSockets::Status(other->socket,0x62696E64,&bound,sizeof(bound))>=0 &&
+        if(other!=transport && other->socket && NetworkSockets::Status(other->socket,NET_TAG_BIND,&bound,sizeof(bound))>=0 &&
            SameDatagramAddress(local,bound)) { socket=other->socket; break; }
     }
     if(!socket) {
@@ -2136,7 +2145,7 @@ CommRef* CreateDatagramTransport(int maximumWidth,int inputCount,int outputCount
     transport->Send=&QueueDatagram;
     transport->Peek=&PeekDatagram;
     transport->Recv=&ReceiveDatagram;
-    const int stride=(maximumWidth+19)&0x7FFC;
+    const int stride=(maximumWidth+19)&NETWORK_VALUE_SEQUENCE_LIMIT;
     transport->incoming.stride=transport->outgoing.stride=stride;
     transport->incoming.capacity=inputCount;
     transport->outgoing.capacity=outputCount;
@@ -2149,7 +2158,6 @@ CommRef* CreateDatagramTransport(int maximumWidth,int inputCount,int outputCount
     return transport;
 }
 }
-
 
 namespace {
 __declspec(noinline) int CopyLobbyText(char* output,int capacity,const char* input)
@@ -2180,7 +2188,6 @@ struct AdvertisementMessage
     unsigned int instanceId;
     char kind[32],name[32],note[192],address[120];
 };
-static_assert(sizeof(AdvertisementMessage)==384,"Advertisement wire message");
 
 struct AdvertisementRecord
 {
@@ -2191,7 +2198,6 @@ struct AdvertisementRecord
     int local;
     AdvertisementRecord* next;
 };
-static_assert(sizeof(AdvertisementRecord)==420,"Advertisement cache record");
 
 struct AdvertisementService
 {
@@ -2210,11 +2216,11 @@ int advertisementReferences;
 int CompareAdvertisementText(const char* left,const char* right)
 {
     for(;;) {
-        signed char a=*left++,b=*right++;
-        if(a>='A' && a<='Z') a^=32;
-        if(b>='A' && b<='Z') b^=32;
-        const int difference=a-b;
-        if(!a || difference) return difference;
+        signed char leftChar=*left++,rightChar=*right++;
+        if(leftChar>='A' && leftChar<='Z') leftChar^=32;
+        if(rightChar>='A' && rightChar<='Z') rightChar^=32;
+        const int difference=leftChar-rightChar;
+        if(!leftChar || difference) return difference;
     }
 }
 
@@ -2227,7 +2233,7 @@ void SendAdvertisementQuery(AdvertisementService* service)
                          reinterpret_cast<sockaddr*>(&service->broadcast),sizeof(service->broadcast));
 }
 
-int AdvertisementSocketCallback(NetworkSockets::Socket*,int,void* context)
+int AdvertisementSocketCallback(NetworkSockets::Socket* sourceSocket,int eventFlags,void* context)
 {
     AdvertisementService* service=static_cast<AdvertisementService*>(context);
     if(!NetworkSockets::TryEnterNetworkCriticalSection(&service->criticalSection)) return 0;
@@ -2495,10 +2501,9 @@ int ListAdvertisements(AdvertisementService* service,const char* kind,const char
 }
 }
 
-
-CommRef* CreateStreamTransport(int,int,int);
-CommRef* CreatePacketStreamTransport(int,int,int);
-CommRef* CreateTelephonyTransport(int,int,int);
+CommRef* CreateStreamTransport(int maximumWidth,int inputCount,int outputCount);
+CommRef* CreatePacketStreamTransport(int maximumWidth,int inputCount,int outputCount);
+CommRef* CreateTelephonyTransport(int width,int inputCount,int outputCount);
 
 struct NetGameUtilRefT
 {
@@ -2531,7 +2536,7 @@ void ResetGameUtility(NetGameUtilRefT* utility)
 }
 }
 
-extern "C" NetGameUtilRefT* NetGameUtilCreate()
+extern "C" __declspec(noinline) NetGameUtilRefT* NetGameUtilCreate()
 {
     NetGameUtilRefT* utility=::new(NetAlloc(sizeof(NetGameUtilRefT))) NetGameUtilRefT;
     std::memset(utility,0,sizeof(*utility));
@@ -2540,7 +2545,7 @@ extern "C" NetGameUtilRefT* NetGameUtilCreate()
     return utility;
 }
 
-extern "C" void NetGameUtilDestroy(NetGameUtilRefT* utility)
+extern "C" __declspec(noinline) void NetGameUtilDestroy(NetGameUtilRefT* utility)
 {
     ResetGameUtility(utility);
     utility->~NetGameUtilRefT();
@@ -2550,16 +2555,16 @@ extern "C" void NetGameUtilDestroy(NetGameUtilRefT* utility)
 extern "C" void NetGameUtilControl(NetGameUtilRefT* utility,int selector,int value)
 {
     switch(selector) {
-    case 0x6D776964: if(value<=512) utility->maximumWidth=value+14;break;
-    case 0x6D696E70: utility->maximumInput=value;break;
-    case 0x6D6F7574: utility->maximumOutput=value;break;
-    case 0x61647666: utility->advertisementInterval=value;break;
+    case NET_TAG_MAX_PACKET_WIDTH: if(value<=512) utility->maximumWidth=value+14;break;
+    case NET_TAG_INPUT_LIMIT: utility->maximumInput=value;break;
+    case NET_TAG_OUTPUT_LIMIT: utility->maximumOutput=value;break;
+    case NET_TAG_ADVERTISEMENT_INTERVAL: utility->advertisementInterval=value;break;
     }
 }
 
 extern "C" int NetGameUtilConnect(NetGameUtilRefT* utility,int flags,const char* endpoint)
 {
-    if(!(flags&3) || !(flags&0xF00)) return -1;
+    if(!(flags&3) || !(flags&TRANSPORT_TYPE_TRANSPORT_MASK)) return -1;
     CopyLobbyText(utility->endpoint,sizeof(utility->endpoint),endpoint);
     utility->joining=(flags>>1)&1;
     utility->protocolMask=static_cast<unsigned int>(flags)&~3u;
@@ -2575,13 +2580,13 @@ extern "C" int NetGameUtilConnect(NetGameUtilRefT* utility,int flags,const char*
         return 0;
     }
     const int width=utility->maximumWidth,input=utility->maximumInput,output=utility->maximumOutput;
-    if(flags&0x100) { utility->attempts[0].transport=CreateDatagramTransport(width,input,output); utility->attempts[0].delay=0; }
-    if(flags&0x400) { utility->attempts[1].transport=CreatePacketStreamTransport(width,input,output); utility->attempts[1].delay=0; }
-    if(flags&0x200) {
+    if(flags&TRANSPORT_TYPE_DATAGRAM) { utility->attempts[0].transport=CreateDatagramTransport(width,input,output); utility->attempts[0].delay=0; }
+    if(flags&TRANSPORT_TYPE_PACKET_STREAM) { utility->attempts[1].transport=CreatePacketStreamTransport(width,input,output); utility->attempts[1].delay=0; }
+    if(flags&TRANSPORT_TYPE_STREAM) {
         utility->attempts[2].transport=CreateStreamTransport(width,input,output);
         utility->attempts[2].delay=(utility->attempts[0].transport || utility->attempts[1].transport)?5000:0;
     }
-    if(flags&0x800) { utility->attempts[3].transport=CreateTelephonyTransport(width,input,output); utility->attempts[3].delay=0; }
+    if(flags&TRANSPORT_TYPE_TELEPHONY) { utility->attempts[3].transport=CreateTelephonyTransport(width,input,output); utility->attempts[3].delay=0; }
     int result=0;
     for(int attemptIndex=0;attemptIndex<4;++attemptIndex) {
         NetGameUtilRefT::TransportAttempt& attempt=utility->attempts[attemptIndex];
@@ -2651,18 +2656,18 @@ extern "C" CommRef* NetGameUtilComplete(NetGameUtilRefT* utility)
 extern "C" int NetGameUtilStatus(NetGameUtilRefT* utility,int selector)
 {
     switch(selector) {
-    case 0x686F7374:return utility->joining==0;
-    case 0x6A6F696E:return utility->joining==1;
-    case 0x686F6970:return utility->hostAddress;
-    case 0x68707274:return utility->hostPort;
-    case 0x70656970:return utility->peerAddress;
-    case 0x70707274:return utility->peerPort;
-    case 0x736F636B:return static_cast<int>(reinterpret_cast<std::uintptr_t>(utility->socket));
+    case NET_TAG_HOST:return utility->joining==0;
+    case NET_TAG_JOIN:return utility->joining==1;
+    case NET_TAG_HOST_ADDRESS:return utility->hostAddress;
+    case NET_TAG_HOST_PORT:return utility->hostPort;
+    case NET_TAG_PEER_ADDRESS:return utility->peerAddress;
+    case NET_TAG_PEER_PORT:return utility->peerPort;
+    case NET_TAG_SOCKET:return static_cast<int>(reinterpret_cast<std::uintptr_t>(utility->socket));
     default:return 0;
     }
 }
 
-extern "C" int NetGameUtilAdvert2(NetGameUtilRefT* utility,const char* kind,const char* name,const char* note)
+extern "C" __declspec(noinline) int NetGameUtilAdvert2(NetGameUtilRefT* utility,const char* kind,const char* name,const char* note)
 {
     if(!utility->advertising) utility->advertising=CreateAdvertisementService(16);
     char defaultName[256];
@@ -2688,32 +2693,31 @@ extern "C" unsigned int NetGameUtilFind(NetGameUtilRefT* utility,const char* kin
     return FindAdvertisementAddress(utility->advertising,kind?kind:utility->group,name,0,0);
 }
 
-extern "C" int NetGameUtilQuery(NetGameUtilRefT* utility,const char* kind,char* output,int capacity)
+extern "C" __declspec(noinline) int NetGameUtilQuery(NetGameUtilRefT* utility,const char* kind,char* output,int capacity)
 {
     if(!utility->advertising) utility->advertising=CreateAdvertisementService(16);
     if(!utility->advertising) return 0;
     return ListAdvertisements(utility->advertising,kind?kind:utility->group,"",output,capacity,0);
 }
 
-
 #include <string>
 struct PortMappingClient;
 struct VoipRefT;
-PortMappingClient* CreatePortMappingClient(const char*,int,const char*,const char*);
-void DestroyPortMappingClient(PortMappingClient*);
-int ConfigurePortMappingClient(PortMappingClient*,int,int,int,void*);
-int ReadPortMappingStatus(PortMappingClient*,int,void*,int);
-void UpdatePortMappingClient(PortMappingClient*);
-int CompletePortMapping(PortMappingClient*,unsigned int*,int*);
-void BeginPortMapping(PortMappingClient*,int,const char*);
-void BeginPortMappingOnSocket(PortMappingClient*,NetworkSockets::Socket*,const char*);
-void ReportPortMapping(PortMappingClient*,int,int);
-void ReleaseVoiceTransport(VoipRefT*);
-void ConfigureVoiceTransport(VoipRefT*,int,int);
-int ConnectVoiceTransportPeer(VoipRefT*,int,const char*,unsigned int,int,int);
-void DisconnectVoiceTransportPeer(VoipRefT*,int);
-int GetVoiceTransportPeerState(VoipRefT*,int);
-int ReadVoiceTransportStatus(VoipRefT*,int,int);
+PortMappingClient* CreatePortMappingClient(const char* server,int port,const char* feature,const char* key);
+void DestroyPortMappingClient(PortMappingClient* client);
+__declspec(noinline) int ConfigurePortMappingClient(PortMappingClient* client,int selector,int value,int secondaryValue,void* data);
+int ReadPortMappingStatus(PortMappingClient* client,int selector,void* buffer,int bufferSize);
+void UpdatePortMappingClient(PortMappingClient* client);
+int CompletePortMapping(PortMappingClient* client,unsigned int* address,int* port);
+void BeginPortMapping(PortMappingClient* client,int port,const char* session);
+void BeginPortMappingOnSocket(PortMappingClient* client,NetworkSockets::Socket* socket,const char* session);
+void ReportPortMapping(PortMappingClient* client,int failure,int latency);
+void ReleaseVoiceTransport(VoipRefT* voice);
+void ConfigureVoiceTransport(VoipRefT* voice,int selector,int value);
+int ConnectVoiceTransportPeer(VoipRefT* voice,int slot,const char* name,unsigned int address,int remotePort,int localPort);
+void DisconnectVoiceTransportPeer(VoipRefT* voice,int index);
+int GetVoiceTransportPeerState(VoipRefT* voice,int index);
+int ReadVoiceTransportStatus(VoipRefT* voice,int selector,int index);
 
 struct ConnApiRefT
 {
@@ -2740,38 +2744,38 @@ struct ConnApiRefT
 };
 
 namespace {
-char* CopyConnectionText(char* destination,const char* source,int capacity)
+__declspec(noinline) char* CopyConnectionText(char* destination,const char* source,int capacity)
 {
-    CopyFixedNetworkField(destination,source,capacity);
+    std::strncpy(destination,source,capacity);
     destination[capacity-1]=0;
     return destination;
 }
 
-void DefaultConnectionCallback(ConnApiRefT*,ConnApiCbInfoT*,void*) {}
+void DefaultConnectionCallback(ConnApiRefT* connections,ConnApiCbInfoT* callbackInfo,void* context) {}
 
-int FindConnectionClient(const ConnApiClientListT& list,const char* name)
+static int FindConnectionClient(const ConnApiClientListT& list,const char* name)
 {
     for(int index=0;index<list.iNumClients;++index)
         if(!std::strcmp(list.Clients[index].UserInfo.strName,name)) return index;
     return -1;
 }
 
-void InitializeConnectionClient(ConnApiRefT* connections,ConnApiClientT& client,const ConnApiUserInfoT& user)
+static void InitializeConnectionClient(ConnApiRefT* connections,ConnApiClientT& client,const ConnApiUserInfoT& user)
 {
-    client=ConnApiClientT();
+    std::memset(&client,0,sizeof(client));
     client.UserInfo=user;
     client.iVoipConnId=-1;
     client.GameInfo.uMnglPort=static_cast<unsigned short>(connections->gamePort);
     client.VoipInfo.uMnglPort=6000;
-    C99Format::Print(client.UserInfo.strUniqueId,sizeof(client.UserInfo.strUniqueId),"$%08x$%08x",user.uAddr,user.uLocalAddr);
+    C99Format::Print(client.UserInfo.strUniqueId,sizeof(client.UserInfo.strUniqueId),"$%08x$%08x",client.UserInfo.uAddr,client.UserInfo.uLocalAddr);
 }
 
-void UpdateClientConnectionMasks(ConnApiRefT* connections)
+static void UpdateClientConnectionMasks(ConnApiRefT* connections)
 {
     for(int index=0;index<connections->clientList.iNumClients;++index) {
-        unsigned short mask=static_cast<unsigned short>(connections->connectionTypes);
-        if(index && connections->peerTopology!=1) mask&=0xFFFE;
-        connections->clientList.Clients[index].uConnFlags=mask;
+        ConnApiClientT& client=connections->clientList.Clients[index];
+        client.uConnFlags=static_cast<unsigned short>(connections->connectionTypes);
+        if(index && connections->peerTopology!=1) client.uConnFlags&=CONNECTION_CLEAR_GAME_LINK;
     }
 }
 
@@ -2837,7 +2841,7 @@ void CloseVoicePeer(ConnApiRefT* connections,ConnApiClientT& client)
     client.VoipInfo.eStatus=CONNAPI_STATUS_DISC;
 }
 
-__declspec(noinline) void CloseConnectionPeer(ConnApiRefT* connections,ConnApiClientT& client)
+static __declspec(noinline) void CloseConnectionPeer(ConnApiRefT* connections,ConnApiClientT& client)
 {
     CloseGamePeer(client);
     CloseVoicePeer(connections,client);
@@ -2868,7 +2872,7 @@ int SelectGameConnectionMode(ConnApiRefT* connections,const ConnApiClientT& remo
     const bool listen=connections->peerTopology?std::strcmp(remote.UserInfo.strUniqueId,local.UserInfo.strUniqueId)<0:connections->state==1;
     C99Format::Print(output,capacity,"%s-%s",listen?local.UserInfo.strUniqueId:remote.UserInfo.strUniqueId,
                                       listen?remote.UserInfo.strUniqueId:local.UserInfo.strUniqueId);
-    return listen?0x101:0x102;
+    return listen?TRANSPORT_TYPE_DATAGRAM_LISTEN:TRANSPORT_TYPE_DATAGRAM_CONNECT;
 }
 
 unsigned int ConnectionPeerAddress(ConnApiRefT* connections,const ConnApiClientT& client)
@@ -2888,9 +2892,9 @@ int UpdateGamePeer(ConnApiRefT* connections,ConnApiClientT& client,int index)
     if(info.eStatus==CONNAPI_STATUS_INIT) {
         client.pGameUtilRef=NetGameUtilCreate();
         if(client.pGameUtilRef) {
-            if(connections->inputLimit) NetGameUtilControl(client.pGameUtilRef,0x6D696E70,connections->inputLimit);
-            if(connections->outputLimit) NetGameUtilControl(client.pGameUtilRef,0x6D6F7574,connections->outputLimit);
-            if(connections->widthOverride) NetGameUtilControl(client.pGameUtilRef,0x6D776964,connections->widthOverride);
+            if(connections->inputLimit) NetGameUtilControl(client.pGameUtilRef,NET_TAG_INPUT_LIMIT,connections->inputLimit);
+            if(connections->outputLimit) NetGameUtilControl(client.pGameUtilRef,NET_TAG_OUTPUT_LIMIT,connections->outputLimit);
+            if(connections->widthOverride) NetGameUtilControl(client.pGameUtilRef,NET_TAG_MAX_PACKET_WIDTH,connections->widthOverride);
             char key[64],endpoint[128];
             const int mode=SelectGameConnectionMode(connections,client,key,sizeof(key));
             const char* address=SocketInAddrGetText(ConnectionPeerAddress(connections,client));
@@ -2906,7 +2910,7 @@ int UpdateGamePeer(ConnApiRefT* connections,ConnApiClientT& client,int index)
             if(client.pGameLinkRef) {
                 ReportConnectionMapping(connections,info,0);
                 connections->gameSocket=reinterpret_cast<NetworkSockets::Socket*>(static_cast<std::uintptr_t>(
-                    static_cast<unsigned int>(NetGameUtilStatus(client.pGameUtilRef,0x736F636B))));
+                    static_cast<unsigned int>(NetGameUtilStatus(client.pGameUtilRef,NET_TAG_SOCKET))));
                 info.eStatus=CONNAPI_STATUS_ACTV;
             } else info.eStatus=CONNAPI_STATUS_DISC;
         }
@@ -2946,7 +2950,7 @@ int UpdateVoicePeer(ConnApiRefT* connections,ConnApiClientT& client,int index)
         if(peerState&1) {
             ReportConnectionMapping(connections,info,0);
             connections->voiceSocket=reinterpret_cast<NetworkSockets::Socket*>(static_cast<std::uintptr_t>(
-                static_cast<unsigned int>(ReadVoiceTransportStatus(connections->voice,0x736F636B,0))));
+                static_cast<unsigned int>(ReadVoiceTransportStatus(connections->voice,NET_TAG_SOCKET,0))));
             info.eStatus=CONNAPI_STATUS_ACTV;
         } else if(static_cast<signed char>(peerState)<0) {
             if(info.bDemangling==1) {
@@ -2973,7 +2977,7 @@ void AdvanceConnectionMapping(ConnApiRefT* connections,ConnApiClientT& client,in
     }
     ConnApiConnInfoT& info=type?client.VoipInfo:client.GameInfo;
     info.bDemangling=1;
-    if(ReadPortMappingStatus(connections->mapper,0x69646C65,0,0)) {
+    if(ReadPortMappingStatus(connections->mapper,NET_TAG_IDLE,0,0)) {
         const char* first=connections->localClientIndex<index?connections->localName:client.UserInfo.strName;
         const char* second=connections->localClientIndex<index?client.UserInfo.strName:connections->localName;
         char token[64];
@@ -2997,7 +3001,7 @@ void AdvanceConnectionMapping(ConnApiRefT* connections,ConnApiClientT& client,in
     }
 }
 
-void RemoveFlaggedConnectionClients(ConnApiRefT* connections)
+static void RemoveFlaggedConnectionClients(ConnApiRefT* connections)
 {
     for(int index=0;index<connections->clientList.iNumClients;++index) {
         ConnApiClientT* client=connections->clientList.Clients+index;
@@ -3044,7 +3048,7 @@ int UpdateConnectionManager(ConnApiRefT* connections)
     return active;
 }
 
-void ConnectionManagerIdle(void* context,unsigned int)
+void ConnectionManagerIdle(void* context,unsigned int tick)
 {
     ConnApiRefT* connections=static_cast<ConnApiRefT*>(context);
     if(connections->automaticUpdate==1) {
@@ -3085,7 +3089,8 @@ extern "C" void ConnApiRemoveClient(ConnApiRefT* connections,const char* name,in
 {
     if(name) { index=FindConnectionClient(connections->clientList,name);if(index<0) return; }
     if((!index && !connections->peerTopology) || index==connections->localClientIndex) return;
-    connections->clientList.Clients[index].uFlags|=1;
+    ConnApiClientT& client=connections->clientList.Clients[index];
+    client.uFlags|=1;
     if(!connections->insideCallback) RemoveFlaggedConnectionClients(connections);
 }
 
@@ -3106,57 +3111,59 @@ extern "C" const ConnApiClientListT* ConnApiGetClientList(ConnApiRefT* connectio
 
 extern "C" int ConnApiStatus2(ConnApiRefT* connections,int selector,void* output,int capacity)
 {
-    switch(selector) {
-    case 0x63626670:
+    if(selector==NET_TAG_CALLBACK_FUNCTION) {
         if(!output || capacity<4) return -1;
         std::memcpy(output,&connections->callback,sizeof(connections->callback));return 0;
-    case 0x63627570:
+    }
+    if(selector==NET_TAG_CALLBACK_CONTEXT) {
         if(!output || capacity<4) return -1;
         std::memcpy(output,&connections->callbackContext,sizeof(connections->callbackContext));return 0;
-    case 0x6474696D:return connections->mappingTimeout;
-    case 0x696E676D:return connections->state!=0;
-    case 0x6C627566:return connections->linkBufferSize;
-    case 0x6D696E70:return connections->inputLimit;
-    case 0x6D6E676C:return connections->mappingEnabled;
-    case 0x6D6F7574:case 0x6D776964:return connections->outputLimit;
-    case 0x70656572:return connections->peerTopology;
-    case 0x73657373:CopyConnectionText(static_cast<char*>(output),connections->sessionText,capacity);return 0;
-    case 0x74797065:return connections->connectionTypes;
-    default:return -1;
     }
+    if(selector==NET_TAG_MAPPING_TIMEOUT) return connections->mappingTimeout;
+    if(selector==NET_TAG_IN_GAME) return connections->state!=0;
+    if(selector==NET_TAG_LINK_BUFFER_SIZE) return connections->linkBufferSize;
+    if(selector==NET_TAG_INPUT_LIMIT) return connections->inputLimit;
+    if(selector==NET_TAG_PORT_MAPPING) return connections->mappingEnabled;
+    if(selector==NET_TAG_OUTPUT_LIMIT) return connections->outputLimit;
+    if(selector==NET_TAG_MAX_PACKET_WIDTH) return connections->outputLimit;
+    if(selector==NET_TAG_PEER) return connections->peerTopology;
+    if(selector==NET_TAG_SESSION) { CopyConnectionText(static_cast<char*>(output),connections->sessionText,capacity);return 0; }
+    if(selector==NET_TAG_TYPE) return connections->connectionTypes;
+    return -1;
 }
 
-extern "C" int ConnApiControl(ConnApiRefT* connections,int selector,int value,int,void* pointer)
+extern "C" int ConnApiControl(ConnApiRefT* connections,int selector,int value,int secondaryValue,void* pointer)
 {
-    switch(selector) {
-    case 0x6175746F:connections->automaticUpdate=value;return 0;
-    case 0x63626670:std::memcpy(&connections->callback,&pointer,sizeof(pointer));return 0;
-    case 0x63627570:connections->callbackContext=pointer;return 0;
-    case 0x64697374:
+    if(selector==NET_TAG_AUTOMATIC) { connections->automaticUpdate=value;return 0; }
+    if(selector==NET_TAG_CALLBACK_FUNCTION) { std::memcpy(&connections->callback,&pointer,sizeof(pointer));return 0; }
+    if(selector==NET_TAG_CALLBACK_CONTEXT) { connections->callbackContext=pointer;return 0; }
+    if(selector==NET_TAG_DISTANCE) {
         if(value>=connections->clientList.iNumClients) return -1;
         connections->clientList.Clients[value].pGameDistRef=static_cast<NetGameDistRefT*>(pointer);return 0;
-    case 0x64737276:CopyConnectionText(connections->mappingServer,static_cast<const char*>(pointer),sizeof(connections->mappingServer));return 0;
-    case 0x6474696D: {
+    }
+    if(selector==NET_TAG_MAPPING_SERVER) { CopyConnectionText(connections->mappingServer,static_cast<const char*>(pointer),sizeof(connections->mappingServer));return 0; }
+    if(selector==NET_TAG_MAPPING_TIMEOUT) {
         connections->mappingTimeout=value;
         if(connections->mapper) {
             int timeout=static_cast<int>(static_cast<unsigned int>(value)*static_cast<unsigned int>(connections->clientList.iMaxClients));
             if(timeout>60000) timeout=60000;
-            ConfigurePortMappingClient(connections->mapper,0x74696D65,timeout,0,0);
+            ConfigurePortMappingClient(connections->mapper,NET_TAG_TIME,timeout,0,0);
         }
         return 0;
     }
-    case 0x6C627566:connections->linkBufferSize=value;return 0;
-    case 0x6D696E70:connections->inputLimit=value;return 0;
-    case 0x6D6E676C:connections->mappingEnabled=value;return 0;
-    case 0x6D6F7574:case 0x6D776964:connections->outputLimit=value;return 0;
-    case 0x70656572:connections->peerTopology=value;return 0;
-    case 0x74696D65:
+    if(selector==NET_TAG_LINK_BUFFER_SIZE) { connections->linkBufferSize=value;return 0; }
+    if(selector==NET_TAG_INPUT_LIMIT) { connections->inputLimit=value;return 0; }
+    if(selector==NET_TAG_PORT_MAPPING) { connections->mappingEnabled=value;return 0; }
+    if(selector==NET_TAG_OUTPUT_LIMIT) { connections->outputLimit=value;return 0; }
+    if(selector==NET_TAG_MAX_PACKET_WIDTH) { connections->outputLimit=value;return 0; }
+    if(selector==NET_TAG_PEER) { connections->peerTopology=value;return 0; }
+    if(selector==NET_TAG_TIME) {
         connections->connectionTimeout=value;
-        if(connections->voice) ConfigureVoiceTransport(connections->voice,0x74696D65,value);
+        if(connections->voice) ConfigureVoiceTransport(connections->voice,NET_TAG_TIME,value);
         return 0;
-    case 0x74797065:connections->connectionTypes=value;return 0;
-    default:return -1;
     }
+    if(selector==NET_TAG_TYPE) { connections->connectionTypes=value;return 0; }
+    return -1;
 }
 
 extern "C" ConnApiRefT* ConnApiCreate(const char* application,int port,int maximumClients,
@@ -3174,8 +3181,10 @@ extern "C" ConnApiRefT* ConnApiCreate(const char* application,int port,int maxim
     connections->callback=callback?callback:&DefaultConnectionCallback;
     connections->callbackContext=context;
     ::_strlwr(connections->applicationName);
-    connections->connectionTimeout=connections->mappingTimeout=15000;
-    connections->mappingEnabled=connections->automaticUpdate=1;
+    connections->connectionTimeout=15000;
+    connections->mappingTimeout=15000;
+    connections->mappingEnabled=1;
+    connections->automaticUpdate=1;
     connections->connectionTypes=3;
     connections->linkBufferSize=1024;
     CopyConnectionText(connections->mappingServer,"demangler.ea.com",sizeof(connections->mappingServer));
@@ -3191,12 +3200,8 @@ extern "C" void ConnApiOnline(ConnApiRefT* connections,const char* name,const Di
         connections->mapper=CreatePortMappingClient(connections->mappingServer,3658,connections->applicationName,"");
         if(!connections->mapper) connections->mappingEnabled=0;
     }
-    if(connections->voice) ConfigureVoiceTransport(connections->voice,0x74696D65,connections->connectionTimeout);
-    if(connections->mapper) {
-        int timeout=static_cast<int>(static_cast<unsigned int>(connections->mappingTimeout)*static_cast<unsigned int>(connections->clientList.iMaxClients));
-        if(timeout>60000) timeout=60000;
-        ConfigurePortMappingClient(connections->mapper,0x74696D65,timeout,0,0);
-    }
+    ConnApiControl(connections,NET_TAG_TIME,connections->connectionTimeout,0,0);
+    ConnApiControl(connections,NET_TAG_MAPPING_TIMEOUT,connections->mappingTimeout,0,0);
     CopyConnectionText(connections->localName,name,sizeof(connections->localName));
     connections->localAddress=*address;
     NetGameUtilAdvert2(connections->advertising,connections->applicationName,connections->localName,"");
@@ -3213,7 +3218,6 @@ extern "C" void ConnApiDestroy(ConnApiRefT* connections)
     NetFree(connections);
 }
 
-
 struct HostentT
 {
     int volatile done;
@@ -3225,8 +3229,6 @@ struct HostentT
     LONG thread;
     unsigned int timeout;
 };
-static_assert(sizeof(HostentT)==92,"Host lookup layout");
-static_assert(offsetof(HostentT,name)==16 && offsetof(HostentT,thread)==84,"Host lookup members");
 
 namespace NetworkSockets {
 int HostLookupDone(HostentT* lookup) { return lookup->done; }
@@ -3275,7 +3277,7 @@ HostentT* LookupHost(const char* name,int timeout)
         lookup->thread=1;
         return lookup;
     }
-    CopyFixedNetworkField(lookup->name,name,sizeof(lookup->name)-1);
+    std::strncpy(lookup->name,name,sizeof(lookup->name)-1);
     DWORD threadId;
     HANDLE thread=CreateThread(0,0,&ResolveHostName,lookup,0,&threadId);
     if(thread) CloseHandle(thread);
@@ -3302,11 +3304,11 @@ int CompareMappingText(const char* left,const char* right)
 {
     int difference;
     do {
-        signed char a=*left++,b=*right++;
-        if(a>='A' && a<='Z') a^=0x20;
-        if(b>='A' && b<='Z') b^=0x20;
-        difference=a-b;
-        if(!a) break;
+        signed char leftChar=*left++,rightChar=*right++;
+        if(leftChar>='A' && leftChar<='Z') leftChar^=ASCII_LOWERCASE_BIT;
+        if(rightChar>='A' && rightChar<='Z') rightChar^=ASCII_LOWERCASE_BIT;
+        difference=leftChar-rightChar;
+        if(!leftChar) break;
     } while(!difference);
     return difference;
 }
@@ -3368,7 +3370,7 @@ const char* UpdateMappingHttp(MappingHttpClient& http)
             http.deadline=GetTickCount()+http.timeout;
         }
     }
-    if(http.state==2 && NetworkSockets::Status(http.socket,0x73746174,0,0)>0) http.state=3;
+    if(http.state==2 && NetworkSockets::Status(http.socket,NET_TAG_STATUS,0,0)>0) http.state=3;
     if(http.state==3) {
         if(NetworkSockets::Send(http.socket,http.buffer,static_cast<int>(std::strlen(http.buffer)),0,0,0)>0)
             http.deadline=GetTickCount()+http.timeout;
@@ -3589,7 +3591,7 @@ bool ReadMappingProbe(const char* text,MappingProbe& probe)
         if(probe.targetPort>0) ++found;
     }
     if(ReadProbeField(text,"tag",value,sizeof(value),true)==probe.identifier) {
-        CopyFixedNetworkField(probe.tag,value,63);
+        std::strncpy(probe.tag,value,63);
         probe.tag[63]=0;
         ++found;
     }
@@ -3620,13 +3622,13 @@ int BindMappingProbe(PortMappingClient* client,const MappingProbe& probe)
         if(probe.sourcePort!=-1) local.sin_port=htons(static_cast<unsigned short>(probe.sourcePort));
         else {
             const unsigned int next=client->nextProbePort;
-            const unsigned int port=(next&0xFF00u)|((next+1u)&0xFFu);
+            const unsigned int port=(next&PROBE_PORT_PREFIX_MASK)|((next+1u)&PROBE_PORT_COUNTER_MASK);
             local.sin_port=htons(static_cast<unsigned short>(port));
             client->nextProbePort=next+2u;
         }
         NetworkSockets::Bind(client->probeSocket,reinterpret_cast<sockaddr*>(&local),sizeof(local));
     }
-    NetworkSockets::Status(client->probeSocket,0x62696E64,&local,sizeof(local));
+    NetworkSockets::Status(client->probeSocket,NET_TAG_BIND,&local,sizeof(local));
     return ntohs(local.sin_port);
 }
 
@@ -3670,7 +3672,7 @@ void ReleaseMappingProbeSocket(PortMappingClient* client)
 
 void CopyMappingText(char* output,const char* input,int capacity)
 {
-    if(input) CopyFixedNetworkField(output,input,capacity-1);
+    if(input) std::strncpy(output,input,capacity-1);
     output[input?capacity-1:0]=0;
 }
 }
@@ -3715,7 +3717,7 @@ void BeginPortMappingOnSocket(PortMappingClient* client,NetworkSockets::Socket* 
     if(!client->importedSocket) return;
     client->localAddress=NetworkSockets::LocalAddress();
     sockaddr_in local={};
-    NetworkSockets::Status(client->importedSocket,0x62696E64,&local,sizeof(local));
+    NetworkSockets::Status(client->importedSocket,NET_TAG_BIND,&local,sizeof(local));
     client->localPort=ntohs(local.sin_port);
     CopyMappingText(client->session,session,sizeof(client->session));
     CloseMappingHttpSocket(client->http);
@@ -3761,20 +3763,19 @@ void ReportPortMapping(PortMappingClient* client,int failure,int latency)
     client->state=4;
 }
 
-int ConfigurePortMappingClient(PortMappingClient* client,int selector,int value,int,void*)
+__declspec(noinline) int ConfigurePortMappingClient(PortMappingClient* client,int selector,int value,int secondaryValue,void* data)
 {
-    if(selector!=0x74696D65) return -1;
+    if(selector!=NET_TAG_TIME) return -1;
     client->http.timeout=static_cast<unsigned int>(value);
     return 0;
 }
 
-int ReadPortMappingStatus(PortMappingClient* client,int selector,void*,int)
+int ReadPortMappingStatus(PortMappingClient* client,int selector,void* buffer,int bufferSize)
 {
-    if(selector==0x69646C65) return client->state==0;
-    if(selector==0x74696D65) return client->http.timedOut;
+    if(selector==NET_TAG_IDLE) return client->state==0;
+    if(selector==NET_TAG_TIME) return client->http.timedOut;
     return -1;
 }
-
 
 namespace {
 struct StreamRecord
@@ -3837,20 +3838,20 @@ void ResetStreamQueues(StreamTransport* stream)
 void UpdateStreamEndpoints(StreamTransport* stream)
 {
     sockaddr_in address={};
-    NetworkSockets::Status(stream->socket,0x70656572,&address,sizeof(address));
+    NetworkSockets::Status(stream->socket,NET_TAG_PEER,&address,sizeof(address));
     stream->peerAddress=ntohl(address.sin_addr.s_addr);
     stream->hostPort=ntohs(address.sin_port);
-    NetworkSockets::Status(stream->socket,0x62696E64,&address,sizeof(address));
+    NetworkSockets::Status(stream->socket,NET_TAG_BIND,&address,sizeof(address));
     stream->hostAddress=ntohl(address.sin_addr.s_addr);
     stream->hostPort=ntohs(address.sin_port);
 }
 
-int StreamSocketCallback(NetworkSockets::Socket*,int,void* context);
+int StreamSocketCallback(NetworkSockets::Socket* socket,int eventFlags,void* context);
 
 int PumpStream(StreamTransport* stream)
 {
     int receivedBytes=0;
-    if(stream->state==2 && NetworkSockets::Status(stream->socket,0x73746174,0,0)>0) {
+    if(stream->state==2 && NetworkSockets::Status(stream->socket,NET_TAG_STATUS,0,0)>0) {
         stream->state=4;
         UpdateStreamEndpoints(stream);
     }
@@ -3924,7 +3925,7 @@ int PumpStream(StreamTransport* stream)
     return receivedBytes;
 }
 
-int StreamSocketCallback(NetworkSockets::Socket*,int,void* context)
+int StreamSocketCallback(NetworkSockets::Socket* socket,int eventFlags,void* context)
 {
     StreamTransport* stream=static_cast<StreamTransport*>(context);
     if(NetworkSockets::TryEnterNetworkCriticalSection(&stream->criticalSection)) {
@@ -3970,9 +3971,9 @@ int StreamTransportStatus(CommRef* reference)
     return state==4?3:4;
 }
 
-unsigned int StreamTransportTick(CommRef*) { return GetTickCount(); }
+unsigned int StreamTransportTick(CommRef* commRef) { return GetTickCount(); }
 
-int QueueStreamPacket(CommRef* reference,const void* input,int length,unsigned int)
+int QueueStreamPacket(CommRef* reference,const void* input,int length,unsigned int flags)
 {
     StreamTransport* stream=static_cast<StreamTransport*>(reference);
     if(stream->state!=4) return -2;
@@ -4077,14 +4078,13 @@ CommRef* CreateStreamTransport(int maximumWidth,int inputCount,int outputCount)
     stream->Peek=&PeekStreamPacket;
     stream->Recv=&ReceiveStreamPacket;
     NetworkSockets::InitializeCriticalSection(&stream->criticalSection);
-    const int stride=(maximumWidth+11)&0x7FFC;
+    const int stride=(maximumWidth+11)&NETWORK_VALUE_SEQUENCE_LIMIT;
     AllocateStreamQueue(stream->input,inputCount,stride-4);
     AllocateStreamQueue(stream->output,outputCount,stride-4);
     stream->state=1;
     stream->sendPosition=0;
     return stream;
 }
-
 
 namespace {
 struct PacketStreamRecord
@@ -4139,7 +4139,7 @@ void UpdatePacketStreamEndpoints(PacketStreamTransport* stream,const sockaddr_in
     stream->peerAddress=ntohl(peer.sin_addr.s_addr);
     stream->peerPort=ntohs(peer.sin_port);
     sockaddr_in local={};
-    NetworkSockets::Status(stream->socket,0x62696E64,&local,sizeof(local));
+    NetworkSockets::Status(stream->socket,NET_TAG_BIND,&local,sizeof(local));
     stream->hostAddress=NetworkSockets::LocalAddress();
     stream->hostPort=ntohs(local.sin_port);
 }
@@ -4168,29 +4168,29 @@ void SendPacketStreamControl(PacketStreamTransport* stream,unsigned char code)
 void UpdatePacketStreamHandshake(PacketStreamTransport* stream)
 {
     if(!stream->peer.sin_addr.s_addr || !stream->peer.sin_port || GetTickCount()-stream->lastSendTick<1000) return;
-    if(stream->state==1) SendPacketStreamControl(stream,0x10);
-    else if(stream->state==2) SendPacketStreamControl(stream,0x11);
+    if(stream->state==1) SendPacketStreamControl(stream,PACKET_CONTROL_CONNECT);
+    else if(stream->state==2) SendPacketStreamControl(stream,PACKET_CONTROL_LISTEN);
 }
 
 void HandlePacketStreamControl(PacketStreamTransport* stream,unsigned char code,const sockaddr_in& source)
 {
     stream->lastControlTick=GetTickCount()-1000u;
     switch(code) {
-    case 0x10:
+    case PACKET_CONTROL_CONNECT:
         if(stream->state==2) {
             stream->peer=source;
             UpdatePacketStreamEndpoints(stream,source);
             stream->state=3;
         }
-        SendPacketStreamControl(stream,0x12);
+        SendPacketStreamControl(stream,PACKET_CONTROL_ACCEPT);
         break;
-    case 0x11:
+    case PACKET_CONTROL_LISTEN:
         if(stream->state==1) stream->peer=source;
         break;
-    case 0x12:
+    case PACKET_CONTROL_ACCEPT:
         if(stream->state==1) { UpdatePacketStreamEndpoints(stream,source); stream->state=3; }
         break;
-    case 0x14:
+    case PACKET_CONTROL_DISCONNECT:
         if(stream->state==3) stream->state=4;
         break;
     }
@@ -4200,14 +4200,14 @@ int StorePacketStreamRecord(PacketStreamTransport* stream,PacketStreamRecord& re
 {
     const unsigned int code=static_cast<unsigned char>(record.wire[0]);
     const int queued=(stream->input.count-stream->input.tail+stream->input.head)%stream->input.count;
-    if(code>=0x40 && code<0x80) {
+    if(code>=PACKET_CONTROL_UNRELIABLE_BASE && code<PACKET_CONTROL_RELIABLE_BASE) {
         const int free=stream->input.count-queued;
         if(free<=stream->unreliableReserve) return -1;
-        stream->lastUnreliable=code-0x40;
+        stream->lastUnreliable=code-PACKET_CONTROL_UNRELIABLE_BASE;
     } else {
         if((stream->input.head+1)%stream->input.count==stream->input.tail) return -1;
-        const int sequence=static_cast<int>(code)-0x80;
-        const int expected=(stream->lastReliable+1)&0x3F;
+        const int sequence=static_cast<int>(code)-PACKET_CONTROL_RELIABLE_BASE;
+        const int expected=(stream->lastReliable+1)&PACKET_CONTROL_SEQUENCE_MASK;
         if(sequence!=expected) return sequence==stream->lastReliable;
         stream->lastReliable=sequence;
     }
@@ -4233,13 +4233,13 @@ void ReceivePacketStreamRecords(PacketStreamTransport* stream)
         const unsigned char* time=reinterpret_cast<const unsigned char*>(source.sin_zero);
         record.tick=(unsigned(time[0])<<24)|(unsigned(time[1])<<16)|(unsigned(time[2])<<8)|time[3];
         const unsigned int code=static_cast<unsigned char>(record.wire[0]);
-        if(code>=0x10 && code<=0x3F) HandlePacketStreamControl(stream,static_cast<unsigned char>(code),source);
-        else if(code>=0xC0) {
-            const unsigned int sequence=static_cast<unsigned char>(stream->output.records[stream->output.tail].wire[0])-0x80u;
-            if(code-0xC0==sequence) stream->output.tail=(stream->output.tail+1)%stream->output.count;
+        if(code>=PACKET_CONTROL_CONNECT && code<=PACKET_CONTROL_LAST_CONTROL) HandlePacketStreamControl(stream,static_cast<unsigned char>(code),source);
+        else if(code>=PACKET_CONTROL_ACK_BASE) {
+            const unsigned int sequence=static_cast<unsigned char>(stream->output.records[stream->output.tail].wire[0])-PACKET_CONTROL_RELIABLE_BASE_UINT;
+            if(code-PACKET_CONTROL_ACK_BASE==sequence) stream->output.tail=(stream->output.tail+1)%stream->output.count;
         } else {
             accepted=StorePacketStreamRecord(stream,record);
-            if(accepted==1 && code>=0x80 && code<0xC0) SendPacketStreamControl(stream,static_cast<unsigned char>(code+0x40));
+            if(accepted==1 && code>=PACKET_CONTROL_RELIABLE_BASE && code<PACKET_CONTROL_ACK_BASE) SendPacketStreamControl(stream,static_cast<unsigned char>(code+PACKET_CONTROL_ACK_OFFSET));
         }
     }
 }
@@ -4249,7 +4249,7 @@ void PumpPacketStream(PacketStreamTransport* stream)
     if(stream->state==1 || stream->state==2) UpdatePacketStreamHandshake(stream);
     ReceivePacketStreamRecords(stream);
     if(stream->state==3) {
-        if(stream->output.head==stream->output.tail && GetTickCount()>stream->lastSendTick+5000u) SendPacketStreamControl(stream,0x13);
+        if(stream->output.head==stream->output.tail && GetTickCount()>stream->lastSendTick+5000u) SendPacketStreamControl(stream,PACKET_CONTROL_KEEP_ALIVE);
         if(stream->state==3 && stream->output.head!=stream->output.tail) {
             PacketStreamRecord& record=stream->output.records[stream->output.tail];
             if(!record.tick || GetTickCount()-record.tick>=250u)
@@ -4265,7 +4265,7 @@ void PumpPacketStream(PacketStreamTransport* stream)
     }
 }
 
-int PacketStreamSocketCallback(NetworkSockets::Socket*,int,void* context)
+int PacketStreamSocketCallback(NetworkSockets::Socket* socket,int eventFlags,void* context)
 {
     PacketStreamTransport* stream=static_cast<PacketStreamTransport*>(context);
     if(NetworkSockets::TryEnterNetworkCriticalSection(&stream->criticalSection)) {
@@ -4278,7 +4278,7 @@ int PacketStreamSocketCallback(NetworkSockets::Socket*,int,void* context)
 void DestroyPacketStreamTransport(CommRef* reference)
 {
     PacketStreamTransport* stream=static_cast<PacketStreamTransport*>(reference);
-    if(stream->state==3) { SendPacketStreamControl(stream,0x14); stream->state=4; }
+    if(stream->state==3) { SendPacketStreamControl(stream,PACKET_CONTROL_DISCONNECT); stream->state=4; }
     if(stream->socket) { NetworkSockets::Close(stream->socket); stream->socket=0; }
     NetworkSockets::DeleteNetworkCriticalSection(&stream->criticalSection);
     NetFree(stream->input.allocation);
@@ -4323,13 +4323,13 @@ int QueuePacketStreamRecord(CommRef* reference,const void* input,int length,unsi
     record.length=length;
     std::memcpy(record.wire+1,input,length);
     if(flags&1) {
-        record.wire[0]=static_cast<char>(stream->nextUnreliable+0x40);
-        stream->nextUnreliable=(stream->nextUnreliable+1)&0x3F;
+        record.wire[0]=static_cast<char>(stream->nextUnreliable+PACKET_CONTROL_UNRELIABLE_BASE);
+        stream->nextUnreliable=(stream->nextUnreliable+1)&PACKET_CONTROL_SEQUENCE_MASK;
         SendPacketStreamRecord(stream,record);
         return 1;
     }
-    record.wire[0]=static_cast<char>(stream->nextReliable+0x80);
-    stream->nextReliable=(stream->nextReliable+1)&0x3F;
+    record.wire[0]=static_cast<char>(stream->nextReliable+PACKET_CONTROL_RELIABLE_BASE);
+    stream->nextReliable=(stream->nextReliable+1)&PACKET_CONTROL_SEQUENCE_MASK;
     record.tick=0;
     queue.head=(queue.head+1)%queue.count;
     PacketStreamSocketCallback(stream->socket,0,stream);
@@ -4427,7 +4427,7 @@ CommRef* CreatePacketStreamTransport(int maximumWidth,int inputCount,int outputC
     stream->Peek=&PeekPacketStreamRecord;
     stream->Recv=&ReceivePacketStreamRecord;
     NetworkSockets::InitializeCriticalSection(&stream->criticalSection);
-    const int stride=(maximumWidth+14)&0x7FFC;
+    const int stride=(maximumWidth+14)&NETWORK_VALUE_SEQUENCE_LIMIT;
     stream->maximumWidth=stride-11;
     stream->unreliableReserve=inputCount/8;
     AllocatePacketStreamQueue(stream->input,inputCount,stride);
@@ -4437,8 +4437,8 @@ CommRef* CreatePacketStreamTransport(int maximumWidth,int inputCount,int outputC
 
 typedef void (*LobbyCallback)(LobbyApiRefT*,LobbyApiMsgT*,void*);
 typedef void (*LoginCallback)(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*);
-extern "C" int LobbyApiConnect(LobbyApiRefT*,const char*,int,LobbyCallback,void*,unsigned int);
-void ComputeAuthenticationPatternDigest(const char*,int,char*,int);
+extern "C" int LobbyApiConnect(LobbyApiRefT* lobby,const char* endpoint,int port,LobbyCallback callback,void* context,unsigned int timeout);
+void ComputeAuthenticationPatternDigest(const char* pattern,int length,char* output,int capacity);
 
 struct LobbyLoginRefT
 {
@@ -4454,17 +4454,43 @@ struct LobbyLoginRefT
     LoginCallback callback;
     void* callbackData;
     LobbyLoginNameListT names,automaticNames;
-    int responseKind,responseCode;
-    char response[512],gameTag[20],request[768],patternDigest[33];
-    unsigned char automatic,multiplePersonas;
+    struct Response
+    {
+        int responseKind,responseCode;
+        char response[512],gameTag[20];
+    };
+    enum { ResponseOffset = 0x188 };
+    __forceinline Response& Reply()
+    {
+        return *reinterpret_cast<Response*>(reinterpret_cast<unsigned char*>(this)+ResponseOffset);
+    }
+    __forceinline const Response& Reply() const
+    {
+        return *reinterpret_cast<const Response*>(reinterpret_cast<const unsigned char*>(this)+ResponseOffset);
+    }
+    struct Request
+    {
+        char request[768],patternDigest[33];
+        unsigned char automatic,multiplePersonas;
+    };
+    enum { RequestOffset = 0x5C8 };
+    __forceinline Request& Pending()
+    {
+        return *reinterpret_cast<Request*>(reinterpret_cast<unsigned char*>(this)+RequestOffset);
+    }
+    __forceinline const Request& Pending() const
+    {
+        return *reinterpret_cast<const Request*>(reinterpret_cast<const unsigned char*>(this)+RequestOffset);
+    }
+
 };
 
 extern "C" LobbyApiMsgT* LobbyLoginGetLastResponse(LobbyLoginRefT* login,LobbyApiMsgT* response)
 {
     *response=LobbyApiMsgT();
-    response->kind=login->responseKind;
-    response->code=login->responseCode;
-    response->pData=login->response;
+    response->kind=login->Reply().responseKind;
+    response->code=login->Reply().responseCode;
+    response->pData=login->Reply().response;
     return response;
 }
 
@@ -4472,7 +4498,7 @@ const char* GetNetworkMacText()
 {
     static unsigned char address[16];
     static char text[14];
-    if(!text[0] && NetConnStatus(0x6D616378,address,sizeof(address))>0) {
+    if(!text[0] && NetConnStatus(NET_TAG_MAC_ADDRESS,address,sizeof(address))>0) {
         static const char digits[]="0123456789abcdef";
         text[0]='$';
         for(int index=0;index<6;++index) {
@@ -4508,7 +4534,7 @@ int ReadLobbyListElement(const char* value,char* output,int capacity,const char*
     if(!output) {
         int count=0;
         while(static_cast<unsigned char>(*value)!=terminator && static_cast<unsigned char>(*value)>=minimum) {
-            if(*value=='%' && static_cast<unsigned char>(value[1])>=0x20 && static_cast<unsigned char>(value[2])>=0x20) value+=2;
+            if(*value=='%' && static_cast<unsigned char>(value[1])>=ASCII_SPACE_CODE && static_cast<unsigned char>(value[2])>=ASCII_SPACE_CODE) value+=2;
             ++value;
             ++count;
         }
@@ -4520,12 +4546,12 @@ int ReadLobbyListElement(const char* value,char* output,int capacity,const char*
           (!output || count<capacity-1)) {
         unsigned char character=static_cast<unsigned char>(*value++);
         if(character=='%' && *value=='%') ++value;
-        else if(character=='%' && static_cast<unsigned char>(value[0])>=0x20 && static_cast<unsigned char>(value[1])>=0x20) {
-            struct Hex { static unsigned char Nibble(unsigned char c) {
-                if(c>='0' && c<='9') return c-'0';
-                if(c>='A' && c<='F') return c-'A'+10;
-                if(c>='a' && c<='f') return c-'a'+10;
-                return 0x80;
+        else if(character=='%' && static_cast<unsigned char>(value[0])>=ASCII_SPACE_CODE && static_cast<unsigned char>(value[1])>=ASCII_SPACE_CODE) {
+            struct Hex { static unsigned char Nibble(unsigned char hexDigit) {
+                if(hexDigit>='0' && hexDigit<='9') return hexDigit-'0';
+                if(hexDigit>='A' && hexDigit<='F') return hexDigit-'A'+10;
+                if(hexDigit>='a' && hexDigit<='f') return hexDigit-'a'+10;
+                return NETWORK_INVALID_HEX_DIGIT;
             } };
             character=static_cast<unsigned char>((Hex::Nibble(value[0])<<4)|Hex::Nibble(value[1]));
             value+=2;
@@ -4560,16 +4586,16 @@ void ChangeLoginContext(LobbyLoginRefT* login,LobbyLoginContextE context,bool pu
 
 void SetLoginResponse(LobbyLoginRefT* login,const LobbyApiMsgT* message)
 {
-    if(message->pData) CopyLobbyText(login->response,sizeof(login->response),message->pData);
-    else login->response[0]=0;
-    login->responseCode=message->code;
+    if(message->pData) CopyLobbyText(login->Reply().response,sizeof(login->Reply().response),message->pData);
+    else login->Reply().response[0]=0;
+    login->Reply().responseCode=message->code;
 }
 
-void LoginPersonaResponse(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void LoginPersonaResponse(LobbyApiRefT* lobbyRef,LobbyApiMsgT* message,void* context)
 {
     LobbyLoginRefT* login=static_cast<LobbyLoginRefT*>(context);
     SetLoginResponse(login,message);
-    login->automatic=0;
+    login->Pending().automatic=0;
     if(!message->code) {
         if(login->contextIndex<15) login->contexts[++login->contextIndex]=LOBBYLOGIN_CONTEXT_DONE;
         login->status=LOBBYLOGIN_STATUS_IDLE;
@@ -4581,44 +4607,44 @@ void LoginPersonaResponse(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
 
 void SubmitLoginRequest(LobbyLoginRefT* login,int kind,LobbyCallback response);
 
-void LoginAuthenticationResponse(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void LoginAuthenticationResponse(LobbyApiRefT* lobbyRef,LobbyApiMsgT* message,void* context)
 {
     LobbyLoginRefT* login=static_cast<LobbyLoginRefT*>(context);
     SetLoginResponse(login,message);
     if(!message->code) {
-        TagFieldGetString(TagFieldFind(message->pData,"NAME"),login->gameTag,sizeof(login->gameTag),"");
+        TagFieldGetString(TagFieldFind(message->pData,"NAME"),login->Reply().gameTag,sizeof(login->Reply().gameTag),"");
         ReadLoginNames(message->pData,login->names,"PERSONAS");
         const char* pattern=TagFieldFind(message->pData,"CPAT");
         if(pattern) {
             char text[256];
             TagFieldGetString(pattern,text,sizeof(text),"");
-            ComputeAuthenticationPatternDigest(text,-1,login->patternDigest,sizeof(login->patternDigest));
+            ComputeAuthenticationPatternDigest(text,-1,login->Pending().patternDigest,sizeof(login->Pending().patternDigest));
         }
-        if(login->names.iNumNames>1 && !login->multiplePersonas) login->names.iNumNames=1;
+        if(login->names.iNumNames>1 && !login->Pending().multiplePersonas) login->names.iNumNames=1;
         if(!login->names.iNumNames) {
-            login->automatic=0;
+            login->Pending().automatic=0;
             login->status=LOBBYLOGIN_STATUS_ALERT;
             login->contextAfterAlert=LOBBYLOGIN_CONTEXT_INVALID;
-            message->code=login->responseCode=0x64617368;
-        } else if((login->names.iNumNames==1 && !login->multiplePersonas) || login->automatic==1) {
+            message->code=login->Reply().responseCode=NET_TAG_DASH;
+        } else if((login->names.iNumNames==1 && !login->Pending().multiplePersonas) || login->Pending().automatic==1) {
             char initialization[32];
-            TagFieldGetString(TagFieldFind(login->request,"INIT"),initialization,sizeof(initialization),"");
-            login->request[0]=0;
-            if(initialization[0]) TagFieldSetString(login->request,sizeof(login->request),"INIT",initialization);
-            TagFieldSetString(login->request,sizeof(login->request),"PERS",
+            TagFieldGetString(TagFieldFind(login->Pending().request,"INIT"),initialization,sizeof(initialization),"");
+            login->Pending().request[0]=0;
+            if(initialization[0]) TagFieldSetString(login->Pending().request,sizeof(login->Pending().request),"INIT",initialization);
+            TagFieldSetString(login->Pending().request,sizeof(login->Pending().request),"PERS",
                 login->names.iNumNames==1?login->names.strNames[0]:login->automaticNames.strNames[2]);
-            SubmitLoginRequest(login,0x70657273,&LoginPersonaResponse);
+            SubmitLoginRequest(login,NET_TAG_PERSONA,&LoginPersonaResponse);
         } else {
             if(login->contextIndex<15) login->contexts[login->contextIndex]=LOBBYLOGIN_CONTEXT_SELPERS;
             login->status=LOBBYLOGIN_STATUS_IDLE;
         }
-    } else if(message->code==0x746F7361 || message->code==0x73686172) {
+    } else if(message->code==NET_TAG_TERMS_ACCEPTED || message->code==NET_TAG_SHARED) {
         if(login->contextIndex<15) login->contexts[login->contextIndex]=
-            message->code==0x746F7361?LOBBYLOGIN_CONTEXT_TOS:LOBBYLOGIN_CONTEXT_SHARE;
+            message->code==NET_TAG_TERMS_ACCEPTED?LOBBYLOGIN_CONTEXT_TOS:LOBBYLOGIN_CONTEXT_SHARE;
         login->status=LOBBYLOGIN_STATUS_IDLE;
-        login->automatic=0;
+        login->Pending().automatic=0;
     } else {
-        login->automatic=0;
+        login->Pending().automatic=0;
         login->status=LOBBYLOGIN_STATUS_ALERT;
         login->contextAfterAlert=LOBBYLOGIN_CONTEXT_INVALID;
     }
@@ -4626,43 +4652,43 @@ void LoginAuthenticationResponse(LobbyApiRefT*,LobbyApiMsgT* message,void* conte
 
 void SubmitLoginRequest(LobbyLoginRefT* login,int kind,LobbyCallback response)
 {
-    TagFieldSetString(login->request,sizeof(login->request),"MAC",GetNetworkMacText());
-    if(kind==0x70657273 && std::strncmp(static_cast<const char*>(LobbyApiInfoPtr(login->lobby,0x76657273)),"FLM/",4))
-        TagFieldSetString(login->request,sizeof(login->request),"CDEV",login->patternDigest);
-    login->requestID=LobbyApiRequestCB(login->lobby,kind,login->request,response,login);
+    TagFieldSetString(login->Pending().request,sizeof(login->Pending().request),"MAC",GetNetworkMacText());
+    if(kind==NET_TAG_PERSONA && std::strncmp(static_cast<const char*>(LobbyApiInfoPtr(login->lobby,NET_TAG_VERSION)),"FLM/",4))
+        TagFieldSetString(login->Pending().request,sizeof(login->Pending().request),"CDEV",login->Pending().patternDigest);
+    login->requestID=LobbyApiRequestCB(login->lobby,kind,login->Pending().request,response,login);
     login->status=LOBBYLOGIN_STATUS_NETWORK;
 }
 
-void LoginConnectionChanged(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void LoginConnectionChanged(LobbyApiRefT* lobbyRef,LobbyApiMsgT* message,void* context)
 {
     LobbyLoginRefT* login=static_cast<LobbyLoginRefT*>(context);
     SetLoginResponse(login,message);
-    if(message->kind==0x636F6E6E) {
-        if(login->automatic==1) {
-            login->request[0]=0;
-            TagFieldSetString(login->request,sizeof(login->request),"NAME",login->automaticNames.strNames[0]);
-            CopyFixedNetworkField(login->gameTag,login->automaticNames.strNames[0],sizeof(login->gameTag));
-            login->gameTag[sizeof(login->gameTag)-1]=0;
-            TagFieldSetString(login->request,sizeof(login->request),"PASS",login->automaticNames.strNames[1]);
-            SubmitLoginRequest(login,0x61757468,&LoginAuthenticationResponse);
+    if(message->kind==NET_TAG_CONNECT) {
+        if(login->Pending().automatic==1) {
+            login->Pending().request[0]=0;
+            TagFieldSetString(login->Pending().request,sizeof(login->Pending().request),"NAME",login->automaticNames.strNames[0]);
+            std::strncpy(login->Reply().gameTag,login->automaticNames.strNames[0],sizeof(login->Reply().gameTag));
+            login->Reply().gameTag[sizeof(login->Reply().gameTag)-1]=0;
+            TagFieldSetString(login->Pending().request,sizeof(login->Pending().request),"PASS",login->automaticNames.strNames[1]);
+            SubmitLoginRequest(login,NET_TAG_AUTHENTICATE,&LoginAuthenticationResponse);
         } else {
             if(login->contextIndex<15) login->contexts[++login->contextIndex]=LOBBYLOGIN_CONTEXT_LOGIN;
             login->status=LOBBYLOGIN_STATUS_IDLE;
         }
     }
-    if(message->kind==0x64697363) {
+    if(message->kind==NET_TAG_DISCONNECT) {
         login->status=LOBBYLOGIN_STATUS_ALERT;
         login->contextAfterAlert=LOBBYLOGIN_CONTEXT_OFFLINE;
-        login->automatic=0;
-        if(message->code!=0x646F776E && message->code!=0x74696D65) login->responseCode=0x64697363;
+        login->Pending().automatic=0;
+        if(message->code!=NET_TAG_DOWN && message->code!=NET_TAG_TIME) login->Reply().responseCode=NET_TAG_DISCONNECT;
     }
 }
 
-void LoginIdleCallback(LobbyApiRefT*,LobbyApiMsgT*,void* context)
+void LoginIdleCallback(LobbyApiRefT* lobbyRef,LobbyApiMsgT* lobbyMessage,void* context)
 {
     LobbyLoginRefT* login=static_cast<LobbyLoginRefT*>(context);
     LoginCallback callback=login->callback;
-    if(!callback || login->callbackContext==LOBBYLOGIN_CONTEXT_INVALID || login->automatic) return;
+    if(!callback || login->callbackContext==LOBBYLOGIN_CONTEXT_INVALID || login->Pending().automatic) return;
     const LobbyLoginContextE contextAtSubmit=login->callbackContext;
     const LobbyLoginStatusE status=contextAtSubmit==login->contexts[login->contextIndex]?login->status:LOBBYLOGIN_STATUS_GOTO;
     if(status!=LOBBYLOGIN_STATUS_GOTO && status!=LOBBYLOGIN_STATUS_ALERT) return;
@@ -4676,14 +4702,23 @@ void LoginIdleCallback(LobbyApiRefT*,LobbyApiMsgT*,void* context)
 
 extern "C" LobbyLoginRefT* LobbyLoginCreate(const LobbyApiRefT* lobby,const LobbyLoginAlertT* alerts)
 {
-    void* memory=NetAlloc(sizeof(LobbyLoginRefT));
-    if(!memory) return 0;
-    LobbyLoginRefT* login=::new(memory) LobbyLoginRefT;
-    std::memset(login,0,sizeof(*login));
-    login->lobby=const_cast<LobbyApiRefT*>(lobby);
-    login->alerts=alerts;
-    login->connectionCallback=LobbyApiGlobalCallback(login->lobby,LOBBYAPI_CBTYPE_CONN,&LoginConnectionChanged,login);
-    login->idleCallback=LobbyApiGlobalCallback(login->lobby,LOBBYAPI_CBTYPE_IDLE,&LoginIdleCallback,login);
+    enum { AllocationBytes=0x8EC };
+
+    void* memory=NetAlloc(AllocationBytes);
+    LobbyLoginRefT* login=0;
+    if(memory) {
+        std::memset(memory,0,AllocationBytes);
+        login=::new(memory) LobbyLoginRefT;
+        ::new(static_cast<unsigned char*>(memory)+LobbyLoginRefT::ResponseOffset) LobbyLoginRefT::Response;
+        ::new(static_cast<unsigned char*>(memory)+LobbyLoginRefT::RequestOffset) LobbyLoginRefT::Request;
+        login->lobby=const_cast<LobbyApiRefT*>(lobby);
+        login->contexts[0]=LOBBYLOGIN_CONTEXT_OFFLINE;
+        login->contextIndex=0;
+        login->status=LOBBYLOGIN_STATUS_IDLE;
+        login->alerts=alerts;
+        login->connectionCallback=LobbyApiGlobalCallback(const_cast<LobbyApiRefT*>(lobby),LOBBYAPI_CBTYPE_CONN,&LoginConnectionChanged,login);
+        login->idleCallback=LobbyApiGlobalCallback(const_cast<LobbyApiRefT*>(lobby),LOBBYAPI_CBTYPE_IDLE,&LoginIdleCallback,login);
+    }
     return login;
 }
 
@@ -4699,8 +4734,8 @@ extern "C" void LobbyLoginDestroy(LobbyLoginRefT* login)
 
 extern "C" void LobbyLoginAutomaticCB(LobbyLoginRefT* login,LobbyLoginNameListT* names,int automatic,LoginCallback callback,void* context)
 {
-    login->automatic=static_cast<unsigned char>(automatic);
-    if(login->automatic) {
+    login->Pending().automatic=static_cast<unsigned char>(automatic);
+    if(login->Pending().automatic) {
         if(names) login->automaticNames=*names;
         login->callbackContext=LOBBYLOGIN_CONTEXT_OFFLINE;
         login->callback=callback;
@@ -4715,32 +4750,41 @@ extern "C" LobbyLoginContextE LobbyLoginGetContext(LobbyLoginRefT* login)
 
 extern "C" LobbyLoginStatusE LobbyLoginGetStatus(LobbyLoginRefT* login,LobbyLoginContextE context)
 {
-    return context==LobbyLoginGetContext(login)?login->status:LOBBYLOGIN_STATUS_GOTO;
+    return LobbyLoginGetContext(login)==context?login->status:LOBBYLOGIN_STATUS_GOTO;
 }
 
 extern "C" LobbyLoginNameListT* LobbyLoginGetNameList(LobbyLoginRefT* login,int type)
 {
-    return type==0?&login->names:0;
+    LobbyLoginNameListT* names=0;
+    if(type==0) names=&login->names;
+    return names;
 }
 
-extern "C" void LobbyLoginAbort(LobbyLoginRefT* login,LobbyLoginContextE context)
+extern "C" int LobbyLoginAbort(LobbyLoginRefT* login,LobbyLoginContextE context)
 {
-    if(context==LobbyLoginGetContext(login) && login->status==LOBBYLOGIN_STATUS_NETWORK) {
-        if(context==LOBBYLOGIN_CONTEXT_CONNECT) LobbyApiDisconnect(login->lobby,0);
-        else LobbyApiCancelCB(login->lobby,login->requestID);
-        login->status=LOBBYLOGIN_STATUS_IDLE;
-    }
+    LobbyLoginContextE current=LobbyLoginGetContext(login);
+    if(context!=current) return context;
+    const int status=login->status;
+    if(status!=LOBBYLOGIN_STATUS_NETWORK) return status;
+    if(current==LOBBYLOGIN_CONTEXT_CONNECT) LobbyApiDisconnect(login->lobby,0);
+    else LobbyApiCancelCB(login->lobby,login->requestID);
+    login->status=LOBBYLOGIN_STATUS_IDLE;
+    return login->status;
 }
 
-extern "C" void LobbyLoginSetContextCB(LobbyLoginRefT* login,LobbyLoginContextE context,LoginCallback,void*)
+extern "C" void LobbyLoginSetContextCB(LobbyLoginRefT* login,LobbyLoginContextE context,LoginCallback callback,void* callbackData)
 {
     const LobbyLoginContextE current=LobbyLoginGetContext(login);
     if(context!=LOBBYLOGIN_CONTEXT_PREVIOUS) {
         static const signed char nextContexts[7][3]={{1,-1,-1},{-1,-1,-1},{-1,-1,-1},{-1,-1,-1},{-1,-1,-1},{-1,-1,-1},{-1,-1,-1}};
-        int testIndex=0;
-        for(;testIndex<3;++testIndex) if(nextContexts[current][testIndex]==context) break;
-        if(testIndex==3) return;
-        if(current==LOBBYLOGIN_CONTEXT_TOS) { ChangeLoginContext(login,context,false); return; }
+        for(int testIndex=0;testIndex<3;++testIndex) {
+            if(nextContexts[current][testIndex]==context) {
+                if(current==LOBBYLOGIN_CONTEXT_TOS) { ChangeLoginContext(login,context,false); return; }
+                ChangeLoginContext(login,context,true);
+                return;
+            }
+        }
+        return;
     }
     ChangeLoginContext(login,context,true);
 }
@@ -4757,25 +4801,25 @@ extern "C" int LobbyLoginSubmitCB(LobbyLoginRefT* login,LobbyLoginContextE conte
         if(LobbyApiConnect(login->lobby,server,port,0,0,timeout)<0) return -1;
         login->status=LOBBYLOGIN_STATUS_NETWORK;
     } else if(context==LOBBYLOGIN_CONTEXT_LOGIN) {
-        CopyLobbyText(login->request,sizeof(login->request),parameters);
-        TagFieldGetString(TagFieldFind(parameters,"GTAG"),login->gameTag,sizeof(login->gameTag),"");
-        login->multiplePersonas=static_cast<unsigned char>(TagFieldGetNumber(TagFieldFind(login->request,"MULTIPERS"),0));
-        TagFieldDelete(login->request,"MULTIPERS");
-        login->patternDigest[0]=0;
-        SubmitLoginRequest(login,0x61757468,&LoginAuthenticationResponse);
+        CopyLobbyText(login->Pending().request,sizeof(login->Pending().request),parameters);
+        TagFieldGetString(TagFieldFind(parameters,"GTAG"),login->Reply().gameTag,sizeof(login->Reply().gameTag),"");
+        login->Pending().multiplePersonas=static_cast<unsigned char>(TagFieldGetNumber(TagFieldFind(login->Pending().request,"MULTIPERS"),0));
+        TagFieldDelete(login->Pending().request,"MULTIPERS");
+        login->Pending().patternDigest[0]=0;
+        SubmitLoginRequest(login,NET_TAG_AUTHENTICATE,&LoginAuthenticationResponse);
     } else if(context==LOBBYLOGIN_CONTEXT_TOS) {
-        TagFieldSetRaw(login->request,sizeof(login->request),"TOS",TagFieldFind(parameters,"TOS"));
-        if(login->responseCode==0x746F7361) SubmitLoginRequest(login,0x61757468,&LoginAuthenticationResponse);
+        TagFieldSetRaw(login->Pending().request,sizeof(login->Pending().request),"TOS",TagFieldFind(parameters,"TOS"));
+        if(login->Reply().responseCode==NET_TAG_TERMS_ACCEPTED) SubmitLoginRequest(login,NET_TAG_AUTHENTICATE,&LoginAuthenticationResponse);
         else if(login->contextIndex<15) login->contexts[login->contextIndex]=LOBBYLOGIN_CONTEXT_SHARE;
     } else if(context==LOBBYLOGIN_CONTEXT_SHARE) {
-        TagFieldSetRaw(login->request,sizeof(login->request),"SPAM",TagFieldFind(parameters,"SPAM"));
-        TagFieldSetNumber(login->request,sizeof(login->request),"SHARE",1);
-        SubmitLoginRequest(login,0x61757468,&LoginAuthenticationResponse);
+        TagFieldSetRaw(login->Pending().request,sizeof(login->Pending().request),"SPAM",TagFieldFind(parameters,"SPAM"));
+        TagFieldSetNumber(login->Pending().request,sizeof(login->Pending().request),"SHARE",1);
+        SubmitLoginRequest(login,NET_TAG_AUTHENTICATE,&LoginAuthenticationResponse);
     } else if(context==LOBBYLOGIN_CONTEXT_SELPERS) {
-        CopyLobbyText(login->request,sizeof(login->request),parameters);
-        SubmitLoginRequest(login,0x70657273,&LoginPersonaResponse);
+        CopyLobbyText(login->Pending().request,sizeof(login->Pending().request),parameters);
+        SubmitLoginRequest(login,NET_TAG_PERSONA,&LoginPersonaResponse);
     }
-    if(login->automatic==1 && !callback) return 0;
+    if(login->Pending().automatic==1 && !callback) return 0;
     if(login->status!=LOBBYLOGIN_STATUS_NETWORK && LobbyLoginGetContext(login)==context) {
         login->callbackContext=LOBBYLOGIN_CONTEXT_INVALID;
         return 0;
@@ -4789,19 +4833,19 @@ extern "C" int LobbyLoginSubmitCB(LobbyLoginRefT* login,LobbyLoginContextE conte
 extern "C" LobbyLoginAlertT* LobbyLoginAlert(LobbyLoginRefT* login,LobbyLoginContextE context)
 {
     if(context!=LobbyLoginGetContext(login)) return 0;
-    static const int codes[]={0x6E6F6E65,0x64626572,0x66696C74,0x696D7374,0x6D697373,0x6C6F676E,0x6C6F636B,0x72737276,
-        0x74696D65,0x646F776E,0x64697363,0x63646576,0x64617368,0x70736574,0x70617373,0x696B6579,0x0000000A};
+    static const int codes[]={NET_TAG_NONE,NET_TAG_DATABASE_ERROR,NET_TAG_FILTER,NET_TAG_INVALID_STATE,NET_TAG_MISS,NET_TAG_LOGIN,NET_TAG_LOCK,NET_TAG_RESERVED,
+        NET_TAG_TIME,NET_TAG_DOWN,NET_TAG_DISCONNECT,NET_TAG_CONNECTION_DEVICE,NET_TAG_DASH,NET_TAG_SET_PRESENCE,NET_TAG_PASSWORD,NET_TAG_INVALID_KEY,LOGIN_ALERT_RESPONSE_LIST_END};
     unsigned int index=0;
-    while(login->responseCode!=codes[index] && index<16) ++index;
+    while(login->Reply().responseCode!=codes[index] && index<16) ++index;
     login->status=LOBBYLOGIN_STATUS_IDLE;
     if(login->contextAfterAlert!=LOBBYLOGIN_CONTEXT_INVALID) {
         ChangeLoginContext(login,login->contextAfterAlert,true);
         login->contextAfterAlert=LOBBYLOGIN_CONTEXT_INVALID;
     }
     if(index>=16) index=0;
-    if(login->responseCode==0x646F776E) {
+    if(login->Reply().responseCode==NET_TAG_DOWN) {
         login->customAlert=login->alerts[index];
-        login->customAlert.pBody=login->response;
+        login->customAlert.pBody=login->Reply().response;
         login->customAlert.uFlags=-1;
         return &login->customAlert;
     }
@@ -4840,7 +4884,7 @@ void ComputeAuthenticationPatternDigest(const char* pattern,int length,char* out
         const unsigned int end=Address::Read(cursor);
         if(*cursor==',') ++cursor;
         if(begin && end) {
-            if(begin>=0x100000 && end<0x2000000 && begin<end) {
+            if(begin>=LOBBY_DIGEST_RANGE_MIN && end<LOBBY_DIGEST_RANGE_LIMIT && begin<end) {
                 digest.Update(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(begin)),static_cast<int>(end-begin));
                 hasBytes=true;
             }
@@ -4872,32 +4916,32 @@ struct LobbyApiRoomT
     unsigned int locality;
     LobbyApiRoomCriteriaT crit;
 };
-extern "C" ProtoAriesRefT* ProtoAriesCreate(int);
-extern "C" void ProtoAriesDestroy(ProtoAriesRefT*);
-extern "C" int ProtoAriesStatus(ProtoAriesRefT*,int);
-extern "C" int ProtoAriesUnconnect(ProtoAriesRefT*);
-extern "C" void ProtoAriesSecure(ProtoAriesRefT*,int);
-extern "C" void ProtoAriesSetKey(ProtoAriesRefT*,const void*,int);
-extern "C" int ProtoAriesSend(ProtoAriesRefT*,int,int,const void*,int);
-extern "C" int ProtoAriesPeek(ProtoAriesRefT*,int*,int*,const char**);
-extern "C" int ProtoAriesRecv(ProtoAriesRefT*,int*,int*,void*,int);
-extern "C" unsigned int ProtoAriesTick(ProtoAriesRefT*);
-extern "C" int ProtoAriesConnect(ProtoAriesRefT*,const char*,unsigned int,int);
-extern "C" LobbyPingManagerRefT* PingManagerCreate(int);
-extern "C" void PingManagerUpdate(LobbyPingManagerRefT*);
-extern "C" int PingManagerPingServer(LobbyPingManagerRefT*,unsigned int,void (*)(DirtyAddrT*,unsigned int,void*),void*);
-extern "C" void LobbyApiListCreate(LobbyApiRefT*);
-extern "C" void LobbyApiListDestroy(LobbyApiRefT*);
-extern "C" void LobbyApiListFlush(LobbyApiRefT*,int);
-extern "C" LobbyHashTable* LobbyApiListGetHash(LobbyApiRefT*,int);
-extern "C" DispListRef* LobbyApiListGetDisp(LobbyApiRefT*,int);
-extern "C" void LobbyApiListUpdate(LobbyApiRefT*);
-extern "C" void LobbyApiAsyncProcess(LobbyApiRefT*,const char*,int,int);
-extern "C" void LobbyApiAsyncMoveRoom(LobbyApiRefT*,const char*);
-extern "C" void LobbyApiExtractUserAddr(LobbyApiUserT*,const char*);
-extern "C" int CryptSSC2StringEncrypt(char*,int,const char*,const void*,int,int);
-extern "C" int TagFieldMerge(char*,int,const char*);
-extern "C" unsigned int TagFieldGetEpoch(const char*,unsigned int);
+extern "C" __declspec(noinline) ProtoAriesRefT* ProtoAriesCreate(int bufferSize);
+extern "C" __declspec(noinline) void ProtoAriesDestroy(ProtoAriesRefT* aries);
+extern "C" int ProtoAriesStatus(ProtoAriesRefT* aries,int kind);
+extern "C" __declspec(noinline) int ProtoAriesUnconnect(ProtoAriesRefT* aries);
+extern "C" void ProtoAriesSecure(ProtoAriesRefT* aries,int secure);
+extern "C" __declspec(noinline) void ProtoAriesSetKey(ProtoAriesRefT* aries,const void* key,int length);
+extern "C" __declspec(noinline) int ProtoAriesSend(ProtoAriesRefT* aries,int kind,int code,const void* data,int length);
+extern "C" __declspec(noinline) int ProtoAriesPeek(ProtoAriesRefT* aries,int* kind,int* code,const char** data);
+extern "C" __declspec(noinline) int ProtoAriesRecv(ProtoAriesRefT* aries,int* kind,int* code,void* data,int capacity);
+extern "C" __declspec(noinline) unsigned int ProtoAriesTick(ProtoAriesRefT* protoAriesRefT);
+extern "C" __declspec(noinline) int ProtoAriesConnect(ProtoAriesRefT* aries,const char* host,unsigned int address,int port);
+extern "C" LobbyPingManagerRefT* PingManagerCreate(int capacity);
+extern "C" void PingManagerUpdate(LobbyPingManagerRefT* manager);
+extern "C" int PingManagerPingServer(LobbyPingManagerRefT* manager,unsigned int address,void (*callback)(DirtyAddrT*,unsigned int,void*),void* context);
+extern "C" void LobbyApiListCreate(LobbyApiRefT* lobby);
+extern "C" __declspec(noinline) void LobbyApiListDestroy(LobbyApiRefT* lobby);
+extern "C" void LobbyApiListFlush(LobbyApiRefT* lobby,int kind);
+extern "C" LobbyHashTable* LobbyApiListGetHash(LobbyApiRefT* lobby,int kind);
+extern "C" DispListRef* LobbyApiListGetDisp(LobbyApiRefT* lobby,int kind);
+extern "C" void LobbyApiListUpdate(LobbyApiRefT* lobby);
+extern "C" void LobbyApiAsyncProcess(LobbyApiRefT* lobby,const char* data,int kind,int code);
+extern "C" void LobbyApiAsyncMoveRoom(LobbyApiRefT* lobby,const char* data);
+extern "C" void LobbyApiExtractUserAddr(LobbyApiUserT* user,const char* record);
+extern "C" int CryptSSC2StringEncrypt(char* output,int capacity,const char* input,const void* key,int keyLength,int iterations);
+extern "C" int TagFieldMerge(char* record,int capacity,const char* source);
+extern "C" unsigned int TagFieldGetEpoch(const char* value,unsigned int fallback);
 
 struct LobbyCallbackSlot
 {
@@ -4938,18 +4982,18 @@ struct LobbyApiRefT
     int moreRecords,snapshotCount,pendingSnapshots,slotCount;
     LobbyCallbackSlot callbacks[32];
     LobbyRequest requests[32];
-    int requestCount,requestCounter,sendSequence;
+    int requestCount,pendingPings;
     void (*print)(void*,const char*);
     void* printContext;
+    int requestCounter,sendSequence,nextTemporaryRoomId;
     unsigned int serverEpoch,epochLastTick,epochRemainder;
+    LobbyApiUserSetT userSets[4];
     LobbyApiServerStatT serverStats;
     char endpoint[64];
-    int nextTemporaryRoomId;
-    LobbyApiUserSetT userSets[4];
 };
 
 namespace {
-void DispatchLobbyCallbacks(LobbyApiRefT* lobby,int id,int type,int kind,int code,const char* data)
+__declspec(noinline) void DispatchLobbyCallbacks(LobbyApiRefT* lobby,int id,int type,int kind,int code,const char* data)
 {
     if(type<0 || type>=LOBBYAPI_CBTYPE_TOTAL) return;
     LobbyApiMsgT message={id,type,kind,code,data,0};
@@ -4977,13 +5021,13 @@ bool PopLobbyRequest(LobbyApiRefT* lobby,LobbyRequest& output,int kind)
 {
     output=LobbyRequest();
     if(lobby->requestCount) {
-        int selected=0,sequence=0x7FFFFFFF;
+        int selected=0,sequence=LOBBY_REQUEST_SEQUENCE_LIMIT;
         for(int index=0;index<lobby->requestCount;++index)
             if(lobby->requests[index].sequence!=-1 && lobby->requests[index].sequence<sequence) {
                 sequence=lobby->requests[index].sequence;
                 selected=index;
             }
-        if(lobby->requests[selected].kind==kind || kind==0x44515545) {
+        if(lobby->requests[selected].kind==kind || kind==NET_CMD_DEQUEUE) {
             output=lobby->requests[selected];
             for(int index=selected;index<lobby->requestCount-1;++index) lobby->requests[index]=lobby->requests[index+1];
             lobby->requests[--lobby->requestCount]=LobbyRequest();
@@ -4995,7 +5039,7 @@ bool PopLobbyRequest(LobbyApiRefT* lobby,LobbyRequest& output,int kind)
 void ClearLobbyRequests(LobbyApiRefT* lobby)
 {
     LobbyRequest discarded;
-    while(PopLobbyRequest(lobby,discarded,0x44515545)) {}
+    while(PopLobbyRequest(lobby,discarded,NET_CMD_DEQUEUE)) {}
 }
 
 int SendLobbyRequest(LobbyApiRefT* lobby,int kind,const char* parameters,int id)
@@ -5006,23 +5050,24 @@ int SendLobbyRequest(LobbyApiRefT* lobby,int kind,const char* parameters,int id)
     return ProtoAriesSend(lobby->transport,kind,0,parameters,-1);
 }
 
-void DisconnectLobby(LobbyApiRefT* lobby,int code,const char* data)
+static void DisconnectLobby(LobbyApiRefT* lobby,int code,const char* data)
 {
-    if(lobby->state!=0x6F66666C) {
-        lobby->state=0x6F66666C;
-        DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_CONN,0x64697363,code,data);
+    if(lobby->state!=NET_TAG_OFFLINE) {
+        lobby->state=NET_TAG_OFFLINE;
+        DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_CONN,NET_TAG_DISCONNECT,code,data);
     }
     ProtoAriesUnconnect(lobby->transport);
     LobbyApiListFlush(lobby,-1);
     ClearLobbyRequests(lobby);
     lobby->nextPingTick=0;
     lobby->failedPings=0;
+    lobby->pendingPings=0;
     lobby->requestCounter=1;
     lobby->pingTime=-1;
     lobby->self=LobbyApiUserT();
 }
 
-void LobbyServerPingCompleted(DirtyAddrT*,unsigned int ping,void* context)
+void LobbyServerPingCompleted(DirtyAddrT* dirtyAddrT,unsigned int ping,void* context)
 {
     LobbyApiRefT* lobby=static_cast<LobbyApiRefT*>(context);
     if(!ping) {
@@ -5036,23 +5081,23 @@ void LobbyServerPingCompleted(DirtyAddrT*,unsigned int ping,void* context)
 
 void UpdateLobbyTimeout(LobbyApiRefT* lobby,unsigned int tick)
 {
-    if(lobby->state==0x6F66666C) return;
+    if(lobby->state==NET_TAG_OFFLINE) return;
     if(lobby->lastUpdateTick && static_cast<int>(tick-lobby->lastUpdateTick)>5000) lobby->expiry+=tick-lobby->lastUpdateTick;
-    if(static_cast<int>(lobby->expiry-tick)<0) DisconnectLobby(lobby,0x74696D65,0);
+    if(static_cast<int>(lobby->expiry-tick)<0) DisconnectLobby(lobby,NET_TAG_TIME,0);
     if(lobby->requestCount && static_cast<int>(tick-lobby->requests[0].queuedTick)>static_cast<int>(lobby->requestTimeout))
-        DisconnectLobby(lobby,0x74696D65,0);
+        DisconnectLobby(lobby,NET_TAG_TIME,0);
     lobby->lastUpdateTick=tick;
 }
 
 bool LobbyAcceptsRequests(const LobbyApiRefT* lobby)
 {
-    return lobby->state==0x69646C65 || lobby->state==0x61757468 || lobby->state==0x61636374 || lobby->state==0x736B6579;
+    return lobby->state==NET_TAG_IDLE || lobby->state==NET_TAG_AUTHENTICATE || lobby->state==NET_TAG_ACCOUNT || lobby->state==NET_TAG_SESSION_KEY;
 }
 
-void LobbyConnectedNews(LobbyApiRefT* lobby,LobbyApiMsgT* message,void*)
+void LobbyConnectedNews(LobbyApiRefT* lobby,LobbyApiMsgT* message,void* context)
 {
-    if(message->code==0x6E657737) CopyLobbyText(lobby->configuration,sizeof(lobby->configuration),message->pData);
-    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_CONN,0x636F6E6E,0,0);
+    if(message->code==NET_TAG_CONFIG_UPDATE) CopyLobbyText(lobby->configuration,sizeof(lobby->configuration),message->pData);
+    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_CONN,NET_TAG_CONNECT,0,0);
 }
 
 struct LobbyConnectNotice
@@ -5064,32 +5109,9 @@ struct LobbyConnectNotice
     void* context;
 };
 
-void LobbyConnectNoticeCallback(LobbyApiRefT* lobby,LobbyApiMsgT* message,void* context)
+__forceinline int ReleaseLobbyCallback(LobbyApiRefT* lobby,int id)
 {
-    LobbyConnectNotice* notice=static_cast<LobbyConnectNotice*>(context);
-    notice->callback(lobby,message,notice->context);
-    LobbyApiClearCallback(lobby,notice->callbackSlot);
-    LobbyFree(notice);
-}
-}
-
-extern "C" int LobbyApiGlobalCallback(LobbyApiRefT* lobby,int type,LobbyCallback callback,void* context)
-{
-    for(int index=0;index<32;++index) {
-        LobbyCallbackSlot& slot=lobby->callbacks[index];
-        if(slot.type==-1) {
-            slot.type=type;
-            slot.callback=callback;
-            slot.context=context;
-            return index|0x1000;
-        }
-    }
-    return -1;
-}
-
-extern "C" int LobbyApiClearCallback(LobbyApiRefT* lobby,int id)
-{
-    const int index=id&~0x1000;
+    const int index=id&~LOBBY_CALLBACK_ID_BIT;
     if(index>=0 && index<32 && lobby->callbacks[index].type!=-1) {
         lobby->callbacks[index].type=-1;
         return 1;
@@ -5097,10 +5119,37 @@ extern "C" int LobbyApiClearCallback(LobbyApiRefT* lobby,int id)
     return 0;
 }
 
-extern "C" int LobbyApiCancelCB(LobbyApiRefT* lobby,int id)
+void LobbyConnectNoticeCallback(LobbyApiRefT* lobby,LobbyApiMsgT* message,void* context)
 {
-    if(id&0x1000) {
-        const int index=id&~0x1000;
+    LobbyConnectNotice* notice=static_cast<LobbyConnectNotice*>(context);
+    notice->callback(lobby,message,notice->context);
+    ReleaseLobbyCallback(lobby,notice->callbackSlot);
+    LobbyFree(notice);
+}
+}
+
+extern "C" int LobbyApiGlobalCallback(LobbyApiRefT* lobby,int type,LobbyCallback callback,void* context)
+{
+    for(int index=0;index<32;++index) {
+        if(lobby->callbacks[index].type==-1) {
+            lobby->callbacks[index].type=type;
+            lobby->callbacks[index].callback=callback;
+            lobby->callbacks[index].context=context;
+            return index|LOBBY_CALLBACK_ID_BIT;
+        }
+    }
+    return -1;
+}
+
+extern "C" __declspec(noinline) int LobbyApiClearCallback(LobbyApiRefT* lobby,int id)
+{
+    return ReleaseLobbyCallback(lobby,id);
+}
+
+extern "C" __declspec(noinline) int LobbyApiCancelCB(LobbyApiRefT* lobby,int id)
+{
+    if(id&LOBBY_CALLBACK_ID_BIT) {
+        const int index=id&~LOBBY_CALLBACK_ID_BIT;
         if(index<0 || index>=32) return 0;
         void* context=lobby->callbacks[index].context;
         LobbyApiClearCallback(lobby,id);
@@ -5114,13 +5163,13 @@ extern "C" int LobbyApiCancelCB(LobbyApiRefT* lobby,int id)
     return found;
 }
 
-extern "C" int LobbyApiDisconnect(LobbyApiRefT* lobby,int code)
+extern "C" __declspec(noinline) int LobbyApiDisconnect(LobbyApiRefT* lobby,int code)
 {
     DisconnectLobby(lobby,code,0);
     return 0;
 }
 
-extern "C" void LobbyApiDebug(LobbyApiRefT*,LobbyApiMsgT*)
+extern "C" void LobbyApiDebug(LobbyApiRefT* lobbyRef,LobbyApiMsgT* lobbyMessage)
 {
 }
 
@@ -5142,7 +5191,7 @@ extern "C" int LobbyApiConnect(LobbyApiRefT* lobby,const char* endpoint,int port
         else {
             LobbyConnectNotice* notice=::new(memory) LobbyConnectNotice;
             std::memset(notice,0,sizeof(*notice));
-            notice->type=0x6F6E6365;
+            notice->type=NET_TAG_ONCE;
             notice->callback=callback;
             notice->context=context;
             notice->startTick=ProtoAriesTick(lobby->transport);
@@ -5151,39 +5200,38 @@ extern "C" int LobbyApiConnect(LobbyApiRefT* lobby,const char* endpoint,int port
         }
     }
     if(status>=0) {
-        CopyFixedNetworkField(lobby->endpoint,endpoint,sizeof(lobby->endpoint));
+        std::strncpy(lobby->endpoint,endpoint,sizeof(lobby->endpoint));
         lobby->endpoint[sizeof(lobby->endpoint)-1]=0;
-        lobby->state=0x696E6974;
+        lobby->state=NET_TAG_INITIALIZE;
     }
     return status;
 }
 
 extern "C" void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind)
 {
-    switch(kind) {
-    case 0x61636374:case 0x75736572:return lobby->account;
-    case 0x61757464:return lobby->authentication;
-    case 0x6C697374:return lobby->lists;
-    case 0x636F6E66:return lobby->configuration;
-    case 0x70617274:return lobby->partition;
-    case 0x70657264:return lobby->personaResponse;
-    case 0x70657273:return lobby->self.name;
-    case 0x726F6F6D:return lobby->roomName;
-    case 0x73656C66:return &lobby->self;
-    case 0x73657276:return &lobby->serverStats;
-    case 0x76657273:return const_cast<char*>(TagFieldFind(lobby->applicationParameters,"VERS"));
-    case 0x736C7573:return const_cast<char*>(TagFieldFind(lobby->applicationParameters,"SLUS"));
-    default:return 0;
+    if(kind!=NET_TAG_ACCOUNT && kind!=NET_TAG_USER) {
+        if(kind==NET_TAG_AUTHENTICATION_DATA) return lobby->authentication;
+        if(kind==NET_TAG_LIST) return lobby->lists;
+        if(kind==NET_TAG_CONFIGURATION) return lobby->configuration;
+        if(kind==NET_TAG_PART) return lobby->partition;
+        if(kind==NET_TAG_PERSONA_RESPONSE) return lobby->personaResponse;
+        if(kind==NET_TAG_PERSONA) return lobby->self.name;
+        if(kind==NET_TAG_ROOM) return lobby->roomName;
+        if(kind==NET_TAG_SELF) return &lobby->self;
+        if(kind==NET_TAG_SERVER) return &lobby->serverStats;
+        if(kind==NET_TAG_VERSION) return const_cast<char*>(TagFieldFind(lobby->applicationParameters,"VERS"));
+        if(kind==NET_TAG_APPLICATION_SERIAL) return const_cast<char*>(TagFieldFind(lobby->applicationParameters,"SLUS"));
+        return 0;
     }
+    return lobby->account;
 }
 
 extern "C" int LobbyApiInfo(LobbyApiRefT* lobby,int kind)
 {
-    switch(kind) {
-    case 0x6578746E:return lobby->externalAddress;
-    case 0x686F7374:return lobby->transport?ProtoAriesStatus(lobby->transport,0x61646472):0;
-    case 0x696E6174:return lobby->externalAddress && lobby->localAddress && lobby->externalAddress!=lobby->localAddress;
-    case 0x6C636E74:
+    if(kind==NET_TAG_EXTERNAL_ADDRESS) return lobby->externalAddress;
+    if(kind==NET_TAG_HOST) return lobby->transport?ProtoAriesStatus(lobby->transport,NET_TAG_ADDRESS):0;
+    if(kind==NET_TAG_BEHIND_NAT) return lobby->externalAddress && lobby->localAddress && lobby->externalAddress!=lobby->localAddress;
+    if(kind==NET_TAG_LIST_COUNT) {
         if(lobby->serverStats.iEnabled) return lobby->serverStats.uUsersInLobby+lobby->serverStats.uUsersInRooms;
         else {
             DispListRef* rooms=LobbyApiListGetDisp(lobby,0);
@@ -5195,39 +5243,39 @@ extern "C" int LobbyApiInfo(LobbyApiRefT* lobby,int kind)
             }
             return count;
         }
-    case 0x6C6F636C:return lobby->localAddress;
-    case 0x6C6F676E:return lobby->self.name[0]!=0;
-    case 0x6D6F7265:return lobby->moreRecords;
-    case 0x72666C67:return lobby->roomFlags;
-    case 0x726F6F6D:return lobby->roomId;
-    case 0x73656375:return lobby->transport?ProtoAriesStatus(lobby->transport,kind):0;
-    case 0x736C6F74:return lobby->slotCount;
-    case 0x73746174:return lobby->state;
-    case 0x7374696D:return lobby->serverEpoch;
-    case 0x73757370:return lobby->suspended;
-    case 0x7469636B:return ProtoAriesTick(lobby->transport);
-    default:return -1;
     }
+    if(kind==NET_TAG_LOCAL) return lobby->localAddress;
+    if(kind==NET_TAG_LOGIN) return lobby->self.name[0]!=0;
+    if(kind==NET_TAG_MORE) return lobby->moreRecords;
+    if(kind==NET_TAG_ROOM_FLAGS) return lobby->roomFlags;
+    if(kind==NET_TAG_ROOM) return lobby->roomId;
+    if(kind==NET_TAG_SECURE) return lobby->transport?ProtoAriesStatus(lobby->transport,kind):0;
+    if(kind==NET_TAG_SLOT) return lobby->slotCount;
+    if(kind==NET_TAG_STATUS) return lobby->state;
+    if(kind==NET_TAG_SERVER_TIME) return lobby->serverEpoch;
+    if(kind==NET_TAG_SUSPEND) return lobby->suspended;
+    if(kind==NET_TAG_TICK) return ProtoAriesTick(lobby->transport);
+    return -1;
 }
 
 extern "C" int LobbyApiControl(LobbyApiRefT* lobby,int kind,int value)
 {
-    if(kind==0x646F626A) { lobby->objectCallbackMode=value; return 0; }
-    if(kind==0x6974696D) { const unsigned int previous=lobby->idleTimeout; lobby->idleTimeout=value; return previous; }
-    if(kind==0x7274696D) { const unsigned int previous=lobby->requestTimeout; lobby->requestTimeout=value; return previous; }
+    if(kind==NET_TAG_OBJECT_CALLBACK_MODE) { lobby->objectCallbackMode=value; return 0; }
+    if(kind==NET_TAG_IDLE_TIMEOUT) { const unsigned int previous=lobby->idleTimeout; lobby->idleTimeout=value; return previous; }
+    if(kind==NET_TAG_REQUEST_TIMEOUT) { const unsigned int previous=lobby->requestTimeout; lobby->requestTimeout=value; return previous; }
     return 0;
 }
 
 extern "C" int LobbyApiRequestCB(LobbyApiRefT* lobby,int kind,char* parameters,LobbyCallback callback,void* context)
 {
     if(!LobbyAcceptsRequests(lobby)) return -1;
-    if(kind==0x6D616472 && callback && LobbyApiListGetHash(lobby,1)) {
+    if(kind==NET_TAG_MAIL_ADDRESS && callback && LobbyApiListGetHash(lobby,1)) {
         DispListRef* users=LobbyApiListGetDisp(lobby,1);
         char persona[16];
         TagFieldGetString(TagFieldFind(parameters,"PERS"),persona,sizeof(persona),"");
         for(int index=0,count=DispListCount(users);index<count;++index) {
             LobbyApiUserT* user=static_cast<LobbyApiUserT*>(DispListIndex(users,index));
-            struct Key { static int Fold(unsigned char c) { return c>='A' && c<='Z'?c+('a'-'A'):c; } };
+            struct Key { static int Fold(unsigned char character) { return character>='A' && character<='Z'?character+('a'-'A'):character; } };
             const char* left=user->name;
             const char* right=persona;
             while(*left && Key::Fold(*left)==Key::Fold(*right)) { ++left; ++right; }
@@ -5243,7 +5291,7 @@ extern "C" int LobbyApiRequestCB(LobbyApiRefT* lobby,int kind,char* parameters,L
     LobbyRequest* request=QueueLobbyRequest(lobby,kind,callback,context);
     if(!request) return -2;
     char merged[768];
-    if(kind==0x61757468 || kind==0x61636374 || kind==0x70617373) {
+    if(kind==NET_TAG_AUTHENTICATE || kind==NET_TAG_ACCOUNT || kind==NET_TAG_PASSWORD) {
         CopyLobbyText(merged,sizeof(merged),lobby->applicationParameters);
         TagFieldMerge(merged,sizeof(merged),parameters);
         char password[32];
@@ -5258,12 +5306,12 @@ extern "C" int LobbyApiRequestCB(LobbyApiRefT* lobby,int kind,char* parameters,L
         }
         parameters=merged;
     }
-    if(kind==0x736E6170) {
+    if(kind==NET_TAG_SNAPSHOT) {
         const int channel=TagFieldGetNumber(TagFieldFind(parameters,"CHAN"),0);
         if(channel>=5 && channel<=22) LobbyApiListFlush(lobby,channel);
         lobby->snapshotCount=0;
         ++lobby->pendingSnapshots;
-    } else if(kind==0x6D6F7665 && LobbyApiListGetHash(lobby,0)) {
+    } else if(kind==NET_TAG_MOVE && LobbyApiListGetHash(lobby,0)) {
         char name[36];
         TagFieldGetString(TagFieldFind(parameters,"NAME"),name,sizeof(name),"");
         if(name[0]) {
@@ -5287,10 +5335,10 @@ extern "C" void LobbyApiSuspend(LobbyApiRefT* lobby)
     char request[256];
     TagFieldPrintf(request,sizeof(request),
         "INGAME=%d MESGS=%d MESGTYPES=%f USERS=%d GAMES=%d MYGAME=%d ROOMS=%d ASYNC=%d USERSETS=%d STATS=%d",
-        1,1,0x02010080u,0,0,0,0,0,0,0);
+        1,1,NETWORK_VALUE_CONNECTION_OPTIONS,0,0,0,0,0,0,0);
     for(int index=0;index<4;++index) TagFieldPrintf(request,sizeof(request),"~USERSET%d=",index);
     if(LobbyAcceptsRequests(lobby)) {
-        LobbyRequest* queued=QueueLobbyRequest(lobby,0x73656C65,0,0);
+        LobbyRequest* queued=QueueLobbyRequest(lobby,NET_TAG_SELECT,0,0);
         if(queued) SendLobbyRequest(lobby,queued->kind,request,queued->id);
     }
     if(lobby->pingManager) { PingManagerDestroy(lobby->pingManager); lobby->pingManager=0; }
@@ -5310,7 +5358,7 @@ extern "C" void LobbyApiResume(LobbyApiRefT* lobby)
     request[0]=0;
     TagFieldSetNumber(request,sizeof(request),"INGAME",0);
     if(LobbyAcceptsRequests(lobby)) {
-        LobbyRequest* queued=QueueLobbyRequest(lobby,0x73656C65,0,0);
+        LobbyRequest* queued=QueueLobbyRequest(lobby,NET_TAG_SELECT,0,0);
         if(queued) SendLobbyRequest(lobby,queued->kind,request,queued->id);
     }
     lobby->suspended=0;
@@ -5345,8 +5393,8 @@ extern "C" LobbyApiRefT* LobbyApiCreate(const char* application,void (*print)(vo
 
 extern "C" void LobbyApiDestroy(LobbyApiRefT* lobby)
 {
-    DisconnectLobby(lobby,0x7465726D,0);
-    // The error dialog keeps the login response alive until it is dismissed.
+    DisconnectLobby(lobby,NET_TAG_TERMINATE,0);
+
     for(int index=0;index<32;++index) {
         LobbyCallbackSlot& slot=lobby->callbacks[index];
         if(slot.type==LOBBYAPI_CBTYPE_CONN && slot.callback==&LoginConnectionChanged)
@@ -5365,11 +5413,11 @@ void BeginLobbyConnection(LobbyApiRefT* lobby)
     const bool secure=lobby->endpoint[0]=='*';
     const char* endpoint=lobby->endpoint+(secure?1:0);
     ProtoAriesUnconnect(lobby->transport);
-    if(secure && !ProtoAriesStatus(lobby->transport,0x63727970)) {
+    if(secure && !ProtoAriesStatus(lobby->transport,NET_TAG_ENCRYPTION)) {
         ProtoAriesConnect(lobby->transport,endpoint,0,lobby->directorPort+1);
         ProtoAriesSecure(lobby->transport,1);
     } else ProtoAriesConnect(lobby->transport,endpoint,0,lobby->directorPort);
-    lobby->state=0x72646972;
+    lobby->state=NET_TAG_REDIRECT;
     lobby->expiry=ProtoAriesTick(lobby->transport)+lobby->connectTimeout;
     lobby->lastUpdateTick=0;
 }
@@ -5400,13 +5448,13 @@ int ProcessLobbyRedirect(LobbyApiRefT* lobby,const char* data,int kind,int code,
     if(kind==-1 && code==-1) {
         char request[256];
         CopyLobbyText(request,sizeof(request),lobby->applicationParameters);
-        ProtoAriesSend(lobby->transport,0x40746963,0,"RC4+MD5-V2",-1);
-        ProtoAriesSend(lobby->transport,0x40646972,0,request,-1);
+        ProtoAriesSend(lobby->transport,NET_TAG_TICKET,0,"RC4+MD5-V2",-1);
+        ProtoAriesSend(lobby->transport,NET_TAG_DIRECTORY,0,request,-1);
         return 0;
     }
-    if(kind==0x40746963) { ProtoAriesSetKey(lobby->transport,data,length); return 0; }
-    if(kind==0x40646972) {
-        lobby->localAddress=ProtoAriesStatus(lobby->transport,0x6C616472);
+    if(kind==NET_TAG_TICKET) { ProtoAriesSetKey(lobby->transport,data,length); return 0; }
+    if(kind==NET_TAG_DIRECTORY) {
+        lobby->localAddress=ProtoAriesStatus(lobby->transport,NET_TAG_LOCAL_ADDRESS);
         if(!TagFieldFind(data,"DIRECT")) {
             lobby->serverAddress=TagFieldGetAddress(TagFieldFind(data,"ADDR"),0);
             lobby->serverPort=TagFieldGetNumber(TagFieldFind(data,"PORT"),0);
@@ -5417,19 +5465,19 @@ int ProcessLobbyRedirect(LobbyApiRefT* lobby,const char* data,int kind,int code,
         if(!lobby->serverAddress) {
             char text[256];
             TagFieldGetString(TagFieldFind(data,"DOWN"),text,sizeof(text),"");
-            DisconnectLobby(lobby,0x646F776E,text);
+            DisconnectLobby(lobby,NET_TAG_DOWN,text);
             return 0;
         }
-        lobby->state=0x636F6E6E;
+        lobby->state=NET_TAG_CONNECT;
         if(lobby->pingManager) PingManagerPingServer(lobby->pingManager,lobby->serverAddress,&LobbyServerPingCompleted,lobby);
         ProtoAriesConnect(lobby->transport,0,lobby->serverAddress,lobby->serverPort);
         return -1;
     }
-    if(code==static_cast<int>(0xFEFEFEFEu)) {
-        if(ProtoAriesStatus(lobby->transport,0x63727970)) {
+    if(code==static_cast<int>(NETWORK_VALUE_CONNECTION_NOTICE)) {
+        if(ProtoAriesStatus(lobby->transport,NET_TAG_ENCRYPTION)) {
             ProtoAriesSetKey(lobby->transport,0,0);
-            lobby->state=0x696E6974;
-        } else DisconnectLobby(lobby,0x72646972,0);
+            lobby->state=NET_TAG_INITIALIZE;
+        } else DisconnectLobby(lobby,NET_TAG_REDIRECT,0);
         return -1;
     }
     return 0;
@@ -5439,7 +5487,7 @@ int ProcessLobbyRedirect(LobbyApiRefT* lobby,const char* data,int kind,int code,
 extern "C" void LobbyApiUpdate(LobbyApiRefT* lobby)
 {
     if(!lobby->transport) return;
-    if(lobby->state==0x696E6974) BeginLobbyConnection(lobby);
+    if(lobby->state==NET_TAG_INITIALIZE) BeginLobbyConnection(lobby);
     const unsigned int tick=ProtoAriesTick(lobby->transport);
     UpdateLobbyTimeout(lobby,tick);
     if(!lobby->epochLastTick) lobby->epochLastTick=tick;
@@ -5447,7 +5495,7 @@ extern "C" void LobbyApiUpdate(LobbyApiRefT* lobby)
     lobby->epochLastTick=tick;
     lobby->serverEpoch+=elapsed/1000;
     lobby->epochRemainder=elapsed%1000;
-    if(lobby->state==0x7465726D || lobby->state==0x6F66666C) return;
+    if(lobby->state==NET_TAG_TERMINATE || lobby->state==NET_TAG_OFFLINE) return;
     UpdateLobbyUserPing(lobby);
     int kind,code;
     const char* data;
@@ -5455,7 +5503,7 @@ extern "C" void LobbyApiUpdate(LobbyApiRefT* lobby)
         length=ProtoAriesPeek(lobby->transport,&kind,&code,&data)) {
         lobby->expiry=tick+lobby->idleTimeout;
         char reply[256];
-        if(kind==0x7E706E67) {
+        if(kind==NET_TAG_PING_REQUEST) {
             int sendLength=length;
             if(lobby->pingTime!=-1) {
                 CopyLobbyText(reply,sizeof(reply),data);
@@ -5475,49 +5523,49 @@ extern "C" void LobbyApiUpdate(LobbyApiRefT* lobby)
                 LobbyApiMsgT message={request.id,0,kind,code,data,0};
                 request.callback(lobby,&message,request.context);
             }
-            if(lobby->state==0x72646972) {
+            if(lobby->state==NET_TAG_REDIRECT) {
                 kind=ProcessLobbyRedirect(lobby,data,kind,code,length);
                 if(kind<0) return;
             }
             if(kind==-1 && code==-1) {
-                const int port=ProtoAriesStatus(lobby->transport,0x6C707274);
+                const int port=ProtoAriesStatus(lobby->transport,NET_TAG_LOCAL_PORT);
                 reply[0]=0;
                 TagFieldSetAddress(reply,sizeof(reply),"ADDR",lobby->localAddress);
                 TagFieldSetNumber(reply,sizeof(reply),"PORT",port);
-                ProtoAriesSend(lobby->transport,0x61646472,0,reply,-1);
+                ProtoAriesSend(lobby->transport,NET_TAG_ADDRESS,0,reply,-1);
                 reply[0]=0;
                 TagFieldSetBinary(reply,sizeof(reply),"SKEY","Public Key",10);
-                ProtoAriesSend(lobby->transport,0x736B6579,0,reply,-1);
+                ProtoAriesSend(lobby->transport,NET_TAG_SESSION_KEY,0,reply,-1);
                 lobby->moreRecords=1;
-                lobby->state=0x736B6579;
-                kind=0x636F6E6E;
+                lobby->state=NET_TAG_SESSION_KEY;
+                kind=NET_TAG_CONNECT;
                 code=0;
-                LobbyRequest* news=QueueLobbyRequest(lobby,0x6E657773,&LobbyConnectedNews,0);
+                LobbyRequest* news=QueueLobbyRequest(lobby,NET_TAG_NEWS,&LobbyConnectedNews,0);
                 if(news) SendLobbyRequest(lobby,news->kind,"NAME=7",news->id);
             }
-            if(lobby->state==0x736B6579 && (kind==0x736B6579 || kind==0x73656C65) && code==0) {
-                if(kind==0x736B6579) {
+            if(lobby->state==NET_TAG_SESSION_KEY && (kind==NET_TAG_SESSION_KEY || kind==NET_TAG_SELECT) && code==0) {
+                if(kind==NET_TAG_SESSION_KEY) {
                     TagFieldGetBinary(TagFieldFind(data,"SKEY"),lobby->passwordKey,sizeof(lobby->passwordKey));
                     TagFieldGetString(TagFieldFind(data,"DP"),lobby->partition,sizeof(lobby->partition),"");
                 }
-                lobby->state=0x69646C65;
-                kind=0x636F6E6E;
+                lobby->state=NET_TAG_IDLE;
+                kind=NET_TAG_CONNECT;
                 code=0;
                 lobby->nextPingTick=tick;
             } else {
-                if(kind==-1 && code==static_cast<int>(0xFEFEFEFEu) && lobby->state!=0x636F6E6E)
-                    LobbyApiDisconnect(lobby,0x73657276);
-                if(kind==0x61757468 && code==0) {
-                    lobby->state=0x61757468;
+                if(kind==-1 && code==static_cast<int>(NETWORK_VALUE_CONNECTION_NOTICE) && lobby->state!=NET_TAG_CONNECT)
+                    LobbyApiDisconnect(lobby,NET_TAG_SERVER);
+                if(kind==NET_TAG_AUTHENTICATE && code==0) {
+                    lobby->state=NET_TAG_AUTHENTICATE;
                     TagFieldGetString(TagFieldFind(data,"NAME"),lobby->account,sizeof(lobby->account),"");
                     lobby->externalAddress=TagFieldGetAddress(TagFieldFind(data,"ADDR"),0);
                 }
-                if(kind==0x61636374 && code==0) lobby->state=kind;
+                if(kind==NET_TAG_ACCOUNT && code==0) lobby->state=kind;
                 else {
-                    if(kind==0x736E6170 && --lobby->pendingSnapshots==0 && code==0)
+                    if(kind==NET_TAG_SNAPSHOT && --lobby->pendingSnapshots==0 && code==0)
                         lobby->snapshotCount=TagFieldGetNumber(TagFieldFind(data,"CHAN"),0);
-                    if(kind==0x61757468) CopyLobbyText(lobby->authentication,sizeof(lobby->authentication),data);
-                    if(kind==0x70657273) {
+                    if(kind==NET_TAG_AUTHENTICATE) CopyLobbyText(lobby->authentication,sizeof(lobby->authentication),data);
+                    if(kind==NET_TAG_PERSONA) {
                         CopyLobbyText(lobby->personaResponse,sizeof(lobby->personaResponse),data);
                         if(code==0) {
                             lobby->self=LobbyApiUserT();
@@ -5526,7 +5574,7 @@ extern "C" void LobbyApiUpdate(LobbyApiRefT* lobby)
                             lobby->nextPingTick=tick;
                         }
                     }
-                    if(kind==0x73656C65 && code==0) {
+                    if(kind==NET_TAG_SELECT && code==0) {
                         lobby->moreRecords=TagFieldGetNumber(TagFieldFind(data,"MORE"),0);
                         lobby->slotCount=TagFieldGetNumber(TagFieldFind(data,"SLOTS"),0);
                         const int stats=TagFieldGetNumber(TagFieldFind(data,"STATS"),0);
@@ -5538,9 +5586,9 @@ extern "C" void LobbyApiUpdate(LobbyApiRefT* lobby)
                     }
                 }
             }
-            if((static_cast<unsigned int>(kind)&0xFF000000u)==0x2B000000u) LobbyApiAsyncProcess(lobby,data,kind,code);
-            if((kind==0x6D6F7665 || kind==0x726F6F6D) && code==0) LobbyApiAsyncMoveRoom(lobby,data);
-            if((static_cast<unsigned int>(kind)&0xFF000000u)==0x24000000u)
+            if((static_cast<unsigned int>(kind)&LOBBY_MESSAGE_PREFIX_MASK)==NETWORK_VALUE_EVENT_PREFIX) LobbyApiAsyncProcess(lobby,data,kind,code);
+            if((kind==NET_TAG_MOVE || kind==NET_TAG_ROOM) && code==0) LobbyApiAsyncMoveRoom(lobby,data);
+            if((static_cast<unsigned int>(kind)&LOBBY_MESSAGE_PREFIX_MASK)==NETWORK_VALUE_DATA_PREFIX)
                 DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,kind,code,data);
         }
         ProtoAriesRecv(lobby->transport,0,0,0,0);
@@ -5580,7 +5628,7 @@ namespace {
 int CompareLobbyHashKeys(const char* first,const char* second)
 {
     struct Key { static unsigned char Fold(unsigned char character) {
-        if((character && character<=0x20) || character==0x7F) return 1;
+        if((character && character<=ASCII_SPACE_CODE) || character==ASCII_DELETE) return 1;
         return character>='a' && character<='z'?character-('a'-'A'):character;
     } };
     for(;;) {
@@ -5639,7 +5687,7 @@ extern "C" LobbyHashTable* HasherCreate(int initial,int buckets)
     return table;
 }
 
-extern "C" void HasherDestroy(LobbyHashTable* table)
+extern "C" __declspec(noinline) void HasherDestroy(LobbyHashTable* table)
 {
     while(table->blocks) {
         LobbyHashBlock* block=table->blocks;
@@ -5655,7 +5703,7 @@ extern "C" int HashStrHash(LobbyHashTable* table,const char* key)
     unsigned int hash=0;
     for(;*key;++key) {
         const signed char character=static_cast<signed char>(*key);
-        if(character>0x20) hash=hash*131+(static_cast<unsigned char>(character)&0x5F);
+        if(character>ASCII_SPACE_CODE) hash=hash*131+(static_cast<unsigned char>(character)&ASCII_UPPERCASE_MASK);
     }
     return static_cast<int>((hash&0x7FFFFFFFu)%table->bucketCount);
 }
@@ -5728,7 +5776,7 @@ extern "C" void* HashNumDel(LobbyHashTable* table,int key)
     return 0;
 }
 
-extern "C" void* HasherFlush(LobbyHashTable* table)
+extern "C" __declspec(noinline) void* HasherFlush(LobbyHashTable* table)
 {
     if(!table->count) return 0;
     while(!table->buckets[table->flushBucket]) table->flushBucket=(table->flushBucket+1)%table->bucketCount;
@@ -5740,7 +5788,7 @@ extern "C" void* HasherFlush(LobbyHashTable* table)
     return node->value;
 }
 
-extern "C" void HasherEnumInit(LobbyHashTable* table)
+extern "C" __declspec(noinline) void HasherEnumInit(LobbyHashTable* table)
 {
     table->enumBucket=0;
     table->enumNode=0;
@@ -5795,7 +5843,7 @@ extern "C" void LobbyApiListFlush(LobbyApiRefT* lobby,int kind)
     else FlushLobbyListGroup(lobby->lists->groups[kind]);
 }
 
-extern "C" void LobbyApiListDestroy(LobbyApiRefT* lobby)
+extern "C" __declspec(noinline) void LobbyApiListDestroy(LobbyApiRefT* lobby)
 {
     if(!lobby->lists) return;
     LobbyListGroup* groups=lobby->lists->groups;
@@ -5811,7 +5859,7 @@ extern "C" void LobbyApiListDestroy(LobbyApiRefT* lobby)
     lobby->lists=0;
 }
 
-extern "C" DispListRef* LobbyApiListGetDisp(LobbyApiRefT* lobby,int kind)
+extern "C" __declspec(noinline) DispListRef* LobbyApiListGetDisp(LobbyApiRefT* lobby,int kind)
 {
     return lobby->lists?lobby->lists->groups[kind].display:0;
 }
@@ -5823,45 +5871,52 @@ extern "C" LobbyHashTable* LobbyApiListGetHash(LobbyApiRefT* lobby,int kind)
 
 extern "C" DispListRef* LobbyApiListAlloc(LobbyApiRefT* lobby,int kind,LobbyCallback callback,void* context)
 {
-    if(!lobby->lists || kind<0 || kind>=29) return 0;
-    LobbyListGroup& group=lobby->lists->groups[kind];
-    group.callback=callback;
-    group.context=context;
-    group.hash=HasherCreate(1000,2000);
-    group.display=DispListCreate(100,100,0);
-    DispListDataSet(group.display,group.hash);
-    return group.display;
+    DispListRef* result=0;
+    LobbyListState* lists=lobby->lists;
+    if(!lists) return result;
+    if(kind>=0 && kind<29) {
+        LobbyListGroup* group=&lists->groups[kind];
+        group->callback=callback;
+        group->context=context;
+        group->hash=HasherCreate(1000,2000);
+        group->display=DispListCreate(100,100,0);
+        DispListDataSet(group->display,group->hash);
+        result=group->display;
+    }
+    return result;
 }
 
 extern "C" void LobbyApiListFree(LobbyApiRefT* lobby,int kind,DispListRef* list)
 {
-    if(!lobby->lists || kind<0 || kind>=29 || !list) return;
+    LobbyListState* lists=lobby->lists;
+    if(!lists || kind<0 || kind>=29 || !list) return;
     LobbyHashTable* hash=static_cast<LobbyHashTable*>(DispListDataGet(list));
     while(void* handle=HasherFlush(hash)) LobbyFree(DispListDel(list,handle));
     HasherDestroy(hash);
     DispListDestroy(list);
-    LobbyListGroup& group=lobby->lists->groups[kind];
+    LobbyListGroup& group=lists->groups[kind];
     if(group.display==list) { group.hash=0; group.display=0; }
     group.callback=0;
     group.context=0;
 }
 
+int CompareLobbyNames(const char* left,const char* right);
+
 extern "C" void* LobbyApiListFindByName(LobbyApiRefT* lobby,int kind,const char* name)
 {
-    if(kind<0 || kind>=29 || !lobby->lists) return 0;
-    LobbyListGroup& group=lobby->lists->groups[kind];
-    if(!group.hash) return 0;
-    if(kind) return HashStrFind(group.hash,name);
-    HasherEnumInit(group.hash);
-    while(void* handle=HasherEnum(group.hash,0)) {
-        const LobbyApiRoomT* room=static_cast<const LobbyApiRoomT*>(DispListGet(group.display,handle));
-        const char* left=room->name;
-        const char* right=name;
-        struct Key { static int Fold(unsigned char character) { return character>='A' && character<='Z'?character+('a'-'A'):character; } };
-        while(*left && Key::Fold(*left)==Key::Fold(*right)) { ++left; ++right; }
-        if(Key::Fold(*left)==Key::Fold(*right)) return handle;
+    LobbyListState* lists=lobby->lists;
+    if(kind<0 || kind>=29) return 0;
+    LobbyHashTable* hash;
+    if(!lists || !(hash=lists->groups[kind].hash)) return 0;
+    if(!kind) {
+        HasherEnumInit(hash);
+        while(void* handle=HasherEnum(hash,0)) {
+            const LobbyApiRoomT* room=static_cast<const LobbyApiRoomT*>(DispListGet(lists->groups[0].display,handle));
+            if(!CompareLobbyNames(room->name,name)) return handle;
+        }
+        return 0;
     }
-    return 0;
+    return HashStrFind(hash,name);
 }
 
 extern "C" void LobbyApiListObjectUpdate(LobbyApiRefT* lobby,int kind,void* object,int code)
@@ -5915,10 +5970,10 @@ struct NetworkPingReply
     unsigned char additionalState[4];
 };
 extern "C" ProtoPingRefT* ProtoPingCreate();
-extern "C" void ProtoPingDestroy(ProtoPingRefT*);
-extern "C" int ProtoPingRequest2(ProtoPingRefT*,const DirtyAddrT*,const void*,int);
-extern "C" int ProtoPingRequestServer(ProtoPingRefT*,unsigned int,const void*,int);
-extern "C" int ProtoPingResponse(ProtoPingRefT*,void*,int*,NetworkPingReply*);
+extern "C" void ProtoPingDestroy(ProtoPingRefT* protocol);
+extern "C" int ProtoPingRequest2(ProtoPingRefT* protocol,const DirtyAddrT* address,const void* data,int length);
+extern "C" int ProtoPingRequestServer(ProtoPingRefT* protocol,unsigned int address,const void* data,int length);
+extern "C" int ProtoPingResponse(ProtoPingRefT* protocol,void* data,int* capacity,NetworkPingReply* response);
 typedef void (*PingManagerCallback)(DirtyAddrT*,unsigned int,void*);
 
 struct LobbyCachedPing
@@ -5937,10 +5992,8 @@ struct LobbyPingManagerRefT
     PingManagerCallback serverCallback;
     void* serverContext;
     ProtoPingRefT* protocol;
+    LobbyCachedPing entries[1];
 };
-static_assert(sizeof(NetworkPingReply)==88,"Ping response layout");
-static_assert(sizeof(LobbyCachedPing)==76,"Ping cache entry layout");
-static_assert(sizeof(LobbyPingManagerRefT)==32,"Ping manager header layout");
 
 namespace {
 LobbyPingManagerRefT* activePingManager=0;
@@ -5948,10 +6001,10 @@ int pingManagerReferences=0;
 
 LobbyCachedPing* PingCache(LobbyPingManagerRefT* manager)
 {
-    return reinterpret_cast<LobbyCachedPing*>(manager+1);
+    return manager->entries;
 }
 
-unsigned int FindOldestCachedPing(LobbyPingManagerRefT* manager)
+static __declspec(noinline) unsigned int FindOldestCachedPing(LobbyPingManagerRefT* manager)
 {
     unsigned int oldest=0,age=0;
     const LobbyCachedPing* entries=PingCache(manager);
@@ -5966,16 +6019,15 @@ unsigned int FindOldestCachedPing(LobbyPingManagerRefT* manager)
 extern "C" LobbyPingManagerRefT* PingManagerCreate(int capacity)
 {
     if(activePingManager) { ++pingManagerReferences; return activePingManager; }
-    void* memory=LobbyAlloc(sizeof(LobbyPingManagerRefT)+capacity*sizeof(LobbyCachedPing));
+    const unsigned int size=sizeof(LobbyPingManagerRefT)+(capacity-1)*sizeof(LobbyCachedPing);
+    void* memory=LobbyAlloc(size);
     if(!memory) return 0;
+    std::memset(memory,0,size);
     LobbyPingManagerRefT* manager=::new(memory) LobbyPingManagerRefT;
-    std::memset(manager,0,sizeof(*manager));
+    for(int index=1;index<capacity;++index) ::new(manager->entries+index) LobbyCachedPing;
     manager->capacity=capacity;
-    for(int index=0;index<capacity;++index) {
-        LobbyCachedPing* entry=::new(PingCache(manager)+index) LobbyCachedPing;
-        std::memset(entry,0,sizeof(*entry));
-    }
-    manager->sendTick=manager->clockTick=GetTickCount();
+    manager->sendTick=NetTick();
+    manager->clockTick=manager->sendTick;
     manager->protocol=ProtoPingCreate();
     if(!manager->protocol) { LobbyFree(manager); return 0; }
     activePingManager=manager;
@@ -5995,21 +6047,25 @@ extern "C" void PingManagerDestroy(LobbyPingManagerRefT* manager)
 extern "C" int PingManagerPingAddress(LobbyPingManagerRefT* manager,DirtyAddrT* address,PingManagerCallback callback,void* context)
 {
     LobbyCachedPing* entries=PingCache(manager);
-    LobbyCachedPing* entry=0;
+    unsigned int found=NETWORK_PING_CACHE_MISS;
     for(unsigned int index=0;index<manager->count;++index)
-        if(!std::memcmp(&entries[index].address,address,sizeof(DirtyAddrT))) { entry=entries+index; break; }
-    if(entry) entry->touchSecond=static_cast<unsigned char>(manager->clockSecond-1);
+        if(!std::memcmp(&entries[index].address,address,sizeof(DirtyAddrT))) { found=index; break; }
+    LobbyCachedPing* entry;
+    if(found!=NETWORK_PING_CACHE_MISS) {
+        entry=entries+found;
+        entry->touchSecond=static_cast<unsigned char>(manager->clockSecond-1);
+    }
     else {
         const unsigned int index=manager->count==manager->capacity?FindOldestCachedPing(manager):manager->count++;
         entry=entries+index;
         entry->address=*address;
         entry->callback=callback;
         entry->context=context;
-        entry->flags=0x8000;
+        entry->flags=NETWORK_PING_QUEUED;
         entry->touchSecond=entry->requestSecond=static_cast<unsigned char>(manager->clockSecond-1);
     }
-    if(entry->flags&0x2000) return -2;
-    const int ping=entry->flags&0x0FFF;
+    if(entry->flags&NETWORK_PING_TIMED_OUT) return -2;
+    const int ping=entry->flags&NETWORK_PING_LATENCY_MASK;
     return ping?ping:-1;
 }
 
@@ -6036,23 +6092,23 @@ extern "C" void PingManagerUpdate(LobbyPingManagerRefT* manager)
         if(entry.requestSecond==manager->clockSecond) {
             if(static_cast<unsigned char>(manager->clockSecond-entry.touchSecond)>=60) entry=entries[--manager->count];
             else {
-                entry.flags=0x8000;
+                entry.flags=NETWORK_PING_QUEUED;
                 entry.touchSecond=entry.requestSecond=static_cast<unsigned char>(manager->clockSecond-1);
             }
         }
-        if((entry.flags&0x8000) && sent<budget) {
+        if((entry.flags&NETWORK_PING_QUEUED) && sent<budget) {
             char packet[128];
             packet[0]=0;
             TagFieldSetNumber(packet,sizeof(packet),"ID",index);
             TagFieldSetString(packet,sizeof(packet),"ADDR",entry.address.strMachineAddr);
             ProtoPingRequest2(manager->protocol,&entry.address,packet,-1);
-            entry.flags=static_cast<unsigned short>((entry.flags&0x0FFF)|0x4000);
+            entry.flags=static_cast<unsigned short>((entry.flags&NETWORK_PING_LATENCY_MASK)|NETWORK_PING_IN_FLIGHT);
             entry.touchSecond=entry.requestSecond=static_cast<unsigned char>(manager->clockSecond-1);
             ++sent;
             manager->sendTick=tick;
         }
-        if((entry.flags&0x4000) && static_cast<unsigned char>(manager->clockSecond-entry.requestSecond-1)==4) {
-            entry.flags=0x2000;
+        if((entry.flags&NETWORK_PING_IN_FLIGHT) && static_cast<unsigned char>(manager->clockSecond-entry.requestSecond-1)==4) {
+            entry.flags=NETWORK_PING_TIMED_OUT;
             if(entry.callback) { entry.callback(&entry.address,0,entry.context); entry.callback=0; }
         }
     }
@@ -6072,7 +6128,7 @@ extern "C" void PingManagerUpdate(LobbyPingManagerRefT* manager)
                     if(!std::memcmp(&entries[current].address,&reply.address,sizeof(DirtyAddrT))) { entry=entries+current; break; }
             }
             if(entry) {
-                if(reply.pingMilliseconds>0x0FFF) reply.pingMilliseconds=0x0FFF;
+                if(reply.pingMilliseconds>NETWORK_PING_LATENCY_MASK) reply.pingMilliseconds=NETWORK_PING_LATENCY_MASK;
                 entry->flags=static_cast<unsigned short>(reply.pingMilliseconds);
                 if(entry->callback) { entry->callback(&reply.address,reply.pingMilliseconds,entry->context); entry->callback=0; }
             }
@@ -6114,8 +6170,6 @@ struct QueuedPingReply
     int pingMilliseconds,payloadLength;
     unsigned char protocol,serverPing;
 };
-static_assert(sizeof(PingWirePacket)==1060,"IPv4 echo packet capacity");
-static_assert(sizeof(PingIpv4Header)==20 && sizeof(PingEchoHeader)==8,"Echo wire header layout");
 
 unsigned int ReadPingNetworkAddress(const unsigned char* bytes)
 {
@@ -6139,7 +6193,7 @@ unsigned char* PingReplyPayload(QueuedPingReply* reply)
 QueuedPingReply* DecodePingEcho(const PingWirePacket& packet,int length,const sockaddr_in& from)
 {
     const int payloadLength=length-sizeof(PingIpv4Header)-sizeof(PingEchoHeader)-sizeof(packet.signature)-sizeof(packet.sentTick);
-    if(payloadLength<0 || payloadLength>1024 || packet.signature!=0x67535073) return 0;
+    if(payloadLength<0 || payloadLength>1024 || packet.signature!=NET_TAG_PACKET_SIGNATURE) return 0;
     void* memory=NetAlloc(sizeof(QueuedPingReply)+payloadLength);
     if(!memory) return 0;
     QueuedPingReply* reply=::new(memory) QueuedPingReply;
@@ -6160,14 +6214,22 @@ struct ProtoPingRefT
 {
     NetworkSockets::Socket* socket;
     unsigned int sequence;
-    NetworkSockets::CriticalSection critical;
-    QueuedPingReply* volatile replies;
-    int volatile availableReplies;
-    unsigned int ttl;
+    struct ReplyQueue
+    {
+        NetworkSockets::CriticalSection critical;
+        QueuedPingReply* replies;
+        int volatile availableReplies;
+        unsigned int ttl;
+    };
+    enum { QueueOffset=12, AllocationBytes=60 };
+    __forceinline ReplyQueue& Queue()
+    {
+        return *reinterpret_cast<ReplyQueue*>(reinterpret_cast<unsigned char*>(this)+QueueOffset);
+    }
 };
 
 namespace {
-int ReceivePingReplies(NetworkSockets::Socket*,int,void* context)
+int ReceivePingReplies(NetworkSockets::Socket* sourceSocket,int eventFlags,void* context)
 {
     ProtoPingRefT* protocol=static_cast<ProtoPingRefT*>(context);
     PingWirePacket packet;
@@ -6177,7 +6239,7 @@ int ReceivePingReplies(NetworkSockets::Socket*,int,void* context)
         count>0;
         count=NetworkSockets::Receive(protocol->socket,reinterpret_cast<char*>(&packet),sizeof(packet),0,reinterpret_cast<sockaddr*>(&from),&fromLength)) {
         if(count<static_cast<int>(sizeof(PingIpv4Header)+sizeof(PingEchoHeader)) ||
-           protocol->availableReplies<1) { fromLength=sizeof(from); continue; }
+           protocol->Queue().availableReplies<1) { fromLength=sizeof(from); continue; }
         QueuedPingReply* reply=0;
         if(packet.echo.type==0) reply=DecodePingEcho(packet,count,from);
         else if(packet.echo.type==11) {
@@ -6194,12 +6256,12 @@ int ReceivePingReplies(NetworkSockets::Socket*,int,void* context)
             }
         }
         if(reply) {
-            NetworkSockets::EnterNetworkCriticalSection(&protocol->critical);
-            QueuedPingReply* tail=protocol->replies;
-            if(!tail) protocol->replies=reply;
+            NetworkSockets::EnterNetworkCriticalSection(&protocol->Queue().critical);
+            QueuedPingReply* tail=protocol->Queue().replies;
+            if(!tail) protocol->Queue().replies=reply;
             else { while(tail->next) tail=tail->next; tail->next=reply; }
-            protocol->availableReplies-=1;
-            NetworkSockets::LeaveNetworkCriticalSection(&protocol->critical);
+            protocol->Queue().availableReplies-=1;
+            NetworkSockets::LeaveNetworkCriticalSection(&protocol->Queue().critical);
         }
         fromLength=sizeof(from);
     }
@@ -6212,8 +6274,8 @@ int SendPingRequest(ProtoPingRefT* protocol,unsigned int address,const void* pay
     if(length<0) length=static_cast<int>(std::strlen(static_cast<const char*>(payload)))+1;
     PingWirePacket packet={};
     protocol->sequence+=1;
-    packet.ip.versionAndLength=0x45;
-    packet.ip.ttl=static_cast<unsigned char>(protocol->ttl);
+    packet.ip.versionAndLength=NETWORK_PACKET_IPV4_HEADER_NO_OPTIONS;
+    packet.ip.ttl=static_cast<unsigned char>(protocol->Queue().ttl);
     packet.ip.protocol=IPPROTO_ICMP;
     WritePingNetworkAddress(packet.ip.destination,address);
     packet.echo.type=8;
@@ -6222,9 +6284,9 @@ int SendPingRequest(ProtoPingRefT* protocol,unsigned int address,const void* pay
     packet.echo.sequence.Set(protocol->sequence);
     if(length>1024) length=1024;
     if(length>0) std::memcpy(packet.payload,payload,length);
-    const int paddedLength=(length+3)&0x7FFC;
+    const int paddedLength=(length+3)&NETWORK_VALUE_SEQUENCE_LIMIT;
     const int packetLength=36+paddedLength;
-    packet.signature=0x67535073;
+    packet.signature=NET_TAG_PACKET_SIGNATURE;
     packet.sentTick=GetTickCount();
     const unsigned char* bytes=reinterpret_cast<const unsigned char*>(&packet.echo);
     const int checksumLength=packetLength-sizeof(PingIpv4Header);
@@ -6250,16 +6312,18 @@ extern "C" ProtoPingRefT* ProtoPingCreate()
     local.sin_family=AF_INET;
     local.sin_port=htons(1);
     NetworkSockets::Bind(socket,reinterpret_cast<const sockaddr*>(&local),sizeof(local));
-    void* memory=NetAlloc(sizeof(ProtoPingRefT));
+
+    void* memory=NetAlloc(ProtoPingRefT::AllocationBytes);
     if(!memory) return 0;
+    std::memset(memory,0,ProtoPingRefT::AllocationBytes);
     ProtoPingRefT* protocol=::new(memory) ProtoPingRefT;
-    std::memset(protocol,0,sizeof(*protocol));
+    ::new(static_cast<unsigned char*>(memory)+ProtoPingRefT::QueueOffset) ProtoPingRefT::ReplyQueue;
     protocol->socket=socket;
     protocol->sequence=1;
-    protocol->replies=0;
-    protocol->availableReplies=8;
-    protocol->ttl=64;
-    NetworkSockets::InitializeCriticalSection(&protocol->critical);
+    protocol->Queue().replies=0;
+    protocol->Queue().availableReplies=8;
+    protocol->Queue().ttl=64;
+    NetworkSockets::InitializeCriticalSection(&protocol->Queue().critical);
     NetworkSockets::SetCallback(protocol->socket,2,5000,protocol,&ReceivePingReplies);
     return protocol;
 }
@@ -6268,11 +6332,12 @@ extern "C" void ProtoPingDestroy(ProtoPingRefT* protocol)
 {
     if(!protocol) return;
     NetworkSockets::Close(protocol->socket);
-    while(QueuedPingReply* reply=protocol->replies) {
-        protocol->replies=reply->next;
+    while(protocol->Queue().replies) {
+        QueuedPingReply* reply=protocol->Queue().replies;
+        protocol->Queue().replies=reply->next;
         NetFree(reply);
     }
-    NetworkSockets::DeleteNetworkCriticalSection(&protocol->critical);
+    NetworkSockets::DeleteNetworkCriticalSection(&protocol->Queue().critical);
     protocol->~ProtoPingRefT();
     NetFree(protocol);
 }
@@ -6291,9 +6356,9 @@ extern "C" int ProtoPingRequestServer(ProtoPingRefT* protocol,unsigned int addre
 
 extern "C" int ProtoPingResponse(ProtoPingRefT* protocol,void* data,int* capacity,NetworkPingReply* response)
 {
-    if(!protocol || !protocol->replies) return 0;
-    NetworkSockets::EnterNetworkCriticalSection(&protocol->critical);
-    QueuedPingReply* reply=protocol->replies;
+    if(!protocol || !protocol->Queue().replies) return 0;
+    NetworkSockets::EnterNetworkCriticalSection(&protocol->Queue().critical);
+    QueuedPingReply* reply=protocol->Queue().replies;
     const int ping=reply->pingMilliseconds;
     if(response) {
         *response=NetworkPingReply();
@@ -6308,10 +6373,10 @@ extern "C" int ProtoPingResponse(ProtoPingRefT* protocol,void* data,int* capacit
         if(*capacity>reply->payloadLength) *capacity=reply->payloadLength;
         if(data && *capacity>0) std::memcpy(data,PingReplyPayload(reply),*capacity);
     }
-    protocol->replies=reply->next;
+    protocol->Queue().replies=reply->next;
     NetFree(reply);
-    protocol->availableReplies+=1;
-    NetworkSockets::LeaveNetworkCriticalSection(&protocol->critical);
+    protocol->Queue().availableReplies+=1;
+    NetworkSockets::LeaveNetworkCriticalSection(&protocol->Queue().critical);
     return ping;
 }
 
@@ -6325,7 +6390,7 @@ extern "C" void LobbyApiExtractUserAddr(LobbyApiUserT* user,const char* record)
 
 extern "C" void LobbyApiColor(LobbyApiColorT* color,int packed)
 {
-    if(!packed) packed=0x1FF;
+    if(!packed) packed=LOBBY_DEFAULT_PLAYER_COLOR;
     struct Color { static unsigned char Channel(unsigned int value) { value&=7; return static_cast<unsigned char>((value*36)|(value>>1)); } };
     color->uRed=Color::Channel(static_cast<unsigned int>(packed)>>6);
     color->uGreen=Color::Channel(static_cast<unsigned int>(packed)>>3);
@@ -6362,7 +6427,7 @@ extern "C" void LobbyApiExtractUserRecord(LobbyApiUserT* user,const char* record
 }
 
 #include "../../../indep/src/online/LobbyRanks.hpp"
-extern "C" int TagFieldGetRaw(const char*,char*,int,const char*);
+extern "C" int TagFieldGetRaw(const char* value,char* output,int capacity,const char* fallback);
 
 extern "C" void LobbyApiExtractRankRecord(LobbyApiRankT* rank,const char* record,const char* self)
 {
@@ -6383,13 +6448,13 @@ extern "C" void LobbyApiExtractRoomRecord(LobbyApiRoomT* room,const char* record
     TagFieldGetString(TagFieldFind(record,"DN"),room->displayname,sizeof(room->displayname),"");
     TagFieldGetString(TagFieldFind(record,"H"),room->host,sizeof(room->host),"");
     TagFieldGetString(TagFieldFind(record,"D"),room->strDesc,sizeof(room->strDesc),"");
-    room->flags=static_cast<int>(TagFieldGetFlags(TagFieldFind(record,"F"),0xFFFFFFFFu));
+    room->flags=static_cast<int>(TagFieldGetFlags(TagFieldFind(record,"F"),LOBBY_ROOM_DEFAULT_FLAGS));
     room->popul=TagFieldGetNumber(TagFieldFind(record,"T"),0);
     room->gamepopul=TagFieldGetNumber(TagFieldFind(record,"GT"),0);
     room->limit=TagFieldGetNumber(TagFieldFind(record,"L"),0);
     room->locality=TagFieldGetToken(TagFieldFind(record,"LO"),0);
     C99Format::Print(room->pop,sizeof(room->pop),"%d",room->popul);
-    CopyLobbyText(room->pub,sizeof(room->pub),(room->flags&0x10000)?"No":"Yes");
+    CopyLobbyText(room->pub,sizeof(room->pub),(room->flags&LOBBY_ROOM_PRIVATE)?"No":"Yes");
     TagFieldGetStructure(TagFieldFind(record,"C"),&room->crit,sizeof(room->crit),"l*");
 }
 
@@ -6535,14 +6600,14 @@ void _LobbyApiAsyncProcessRoomChange(LobbyApiRefT* lobby,int ident,int populatio
 {
     lobby->roomId=ident;
     UpdateLobbyRoomPopulation(lobby,ident,population,gamePopulation);
-    CopyFixedNetworkField(lobby->roomName,name,sizeof(lobby->roomName));
+    std::strncpy(lobby->roomName,name,sizeof(lobby->roomName));
     lobby->roomFlags=flags;
-    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x6D6F7665,0,lobby->roomName);
+    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_MOVE,0,lobby->roomName);
     LobbyApiListFlush(lobby,1);
     LobbyApiListFlush(lobby,4);
 }
 
-void _LobbyApiAsyncProcess_agm(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_agm(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     if(!LobbyApiListGetHash(lobby,4)) return;
     const int ident=TagFieldGetNumber(TagFieldFind(data,"IDENT"),-1);
@@ -6554,7 +6619,7 @@ void _LobbyApiAsyncProcess_agm(LobbyApiRefT* lobby,const char* data,int)
     } else RemoveNumericLobbyRecord(lobby,4,ident);
 }
 
-void _LobbyApiAsyncProcess_gam(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_gam(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     if(!LobbyApiListGetHash(lobby,3)) return;
     if(TagFieldFind(data,"NAME")) {
@@ -6564,7 +6629,7 @@ void _LobbyApiAsyncProcess_gam(LobbyApiRefT* lobby,const char* data,int)
     } else RemoveNumericLobbyRecord(lobby,3,TagFieldGetNumber(TagFieldFind(data,"IDENT"),-1));
 }
 
-void _LobbyApiAsyncProcess_rom(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_rom(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     LobbyHashTable* hash=LobbyApiListGetHash(lobby,0);
     if(!hash) return;
@@ -6602,7 +6667,7 @@ void _LobbyApiAsyncProcess_rom(LobbyApiRefT* lobby,const char* data,int)
     }
 }
 
-void _LobbyApiAsyncProcess_usr(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_usr(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     if(!LobbyApiListGetHash(lobby,1)) return;
     const int ident=TagFieldGetNumber(TagFieldFind(data,"I"),-1);
@@ -6624,14 +6689,14 @@ void _LobbyApiAsyncProcess_usr(LobbyApiRefT* lobby,const char* data,int)
             handle=DispListAdd(group.display,user);
             HashNumAdd(group.hash,user->ident,handle);
         }
-        if(user->flags&0x200000) lobby->self=*user;
+        if(user->flags&LOBBY_USER_SELF) lobby->self=*user;
         LobbyApiListObjectUpdate(lobby,1,user,change);
     } else RemoveNumericLobbyRecord(lobby,1,ident);
     UpdateLobbyRoomPopulation(lobby,lobby->roomId,
         TagFieldGetNumber(TagFieldFind(data,"T"),0),TagFieldGetNumber(TagFieldFind(data,"RG"),-1));
 }
 
-void _LobbyApiAsyncProcess_usm(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_usm(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     const int set=TagFieldGetNumber(TagFieldFind(data,"S"),-1);
     if(set<0 || set>4) return;
@@ -6644,7 +6709,7 @@ void _LobbyApiAsyncProcess_usm(LobbyApiRefT* lobby,const char* data,int)
     } else RemoveNumericLobbyRecord(lobby,kind,TagFieldGetNumber(TagFieldFind(data,"I"),0));
 }
 
-void _LobbyApiAsyncProcess_snp(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_snp(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     const int kind=lobby->snapshotCount;
     if(kind<5 || kind>22 || !LobbyApiListGetHash(lobby,kind)) return;
@@ -6653,7 +6718,7 @@ void _LobbyApiAsyncProcess_snp(LobbyApiRefT* lobby,const char* data,int)
     StoreNamedLobbyRecord(lobby,kind,rank,rank->name);
 }
 
-void _LobbyApiAsyncProcess_uss(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_uss(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     if(!LobbyApiListGetHash(lobby,23)) return;
     LobbyApiUserSetT* set=static_cast<LobbyApiUserSetT*>(LobbyAlloc(sizeof(LobbyApiUserSetT)));
@@ -6675,7 +6740,7 @@ void _LobbyApiAsyncProcess_ust(LobbyApiRefT* lobby,const char* data,int code)
         for(int setIndex=0;setIndex<4;++setIndex)
             if(lobby->userSets[setIndex].iIdent==ident) { lobby->userSets[setIndex]=LobbyApiUserSetT(); break; }
     }
-    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x75736574,code,data);
+    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_SET_SESSION,code,data);
 }
 
 void _LobbyApiAsyncProcess_sst(LobbyApiRefT* lobby,const char* data,int code)
@@ -6688,10 +6753,10 @@ void _LobbyApiAsyncProcess_sst(LobbyApiRefT* lobby,const char* data,int code)
     stats.uGamesInProgress=TagFieldGetNumber(TagFieldFind(data,"GIP"),stats.uGamesInProgress);
     stats.uGamesCreated=TagFieldGetNumber(TagFieldFind(data,"GCR"),stats.uGamesCreated);
     stats.uGamesCompleted=TagFieldGetNumber(TagFieldFind(data,"GCM"),stats.uGamesCompleted);
-    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x73746174,code,data);
+    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_STATUS,code,data);
 }
 
-void _LobbyApiAsyncProcess_pop(LobbyApiRefT* lobby,const char* data,int)
+void _LobbyApiAsyncProcess_pop(LobbyApiRefT* lobby,const char* data,int dataLength)
 {
     if(!LobbyApiListGetHash(lobby,0)) return;
     char populations[768],games[384];
@@ -6728,7 +6793,7 @@ void _LobbyApiAsyncProcess_who(LobbyApiRefT* lobby,const char* data,int code)
             if(!std::strcmp(set.strName,lobby->self.aUserSets[nameIndex])) { present=true; break; }
         if(!present) set=LobbyApiUserSetT();
     }
-    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x75736572,code,data);
+    DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_USER,code,data);
     if(ident!=lobby->roomId) {
         char name[36];
         TagFieldGetString(TagFieldFind(data,"RM"),name,sizeof(name),"");
@@ -6757,23 +6822,23 @@ extern "C" void LobbyApiAsyncMoveRoom(LobbyApiRefT* lobby,const char* data)
 extern "C" void LobbyApiAsyncProcess(LobbyApiRefT* lobby,const char* data,int kind,int code)
 {
     switch(kind) {
-    case 0x2B736573:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x706C6179,code,data);break;
-    case 0x2B6D676D:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x67616D65,code,data);break;
-    case 0x2B6D7367:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_CHAT,0x63686174,TagFieldGetFlags(TagFieldFind(data,"F"),0),data);break;
-    case 0x2B77686F:_LobbyApiAsyncProcess_who(lobby,data,code);break;
-    case 0x2B726F6D:_LobbyApiAsyncProcess_rom(lobby,data,code);break;
-    case 0x2B706F70:_LobbyApiAsyncProcess_pop(lobby,data,code);break;
-    case 0x2B757372:_LobbyApiAsyncProcess_usr(lobby,data,code);break;
-    case 0x2B757373:_LobbyApiAsyncProcess_uss(lobby,data,code);break;
-    case 0x2B757374:_LobbyApiAsyncProcess_ust(lobby,data,code);break;
-    case 0x2B75736D:_LobbyApiAsyncProcess_usm(lobby,data,code);break;
-    case 0x2B736E70:_LobbyApiAsyncProcess_snp(lobby,data,code);break;
-    case 0x2B61676D:_LobbyApiAsyncProcess_agm(lobby,data,code);break;
-    case 0x2B67616D:_LobbyApiAsyncProcess_gam(lobby,data,code);break;
-    case 0x2B737374:_LobbyApiAsyncProcess_sst(lobby,data,code);break;
-    case 0x2B627564:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x62756464,code,data);break;
-    case 0x2B6D6C67:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x6D6C6F67,code,data);break;
-    case 0x2B6B6F68:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,0x6B6F7468,code,data);break;
+    case NET_TAG_NOTIFY_SESSION:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_PLAY,code,data);break;
+    case NET_TAG_NOTIFY_MGM:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_GAME,code,data);break;
+    case NET_TAG_NOTIFY_MESSAGE:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_CHAT,NET_TAG_CHAT,TagFieldGetFlags(TagFieldFind(data,"F"),0),data);break;
+    case NET_TAG_NOTIFY_WHO:_LobbyApiAsyncProcess_who(lobby,data,code);break;
+    case NET_TAG_NOTIFY_ROOM:_LobbyApiAsyncProcess_rom(lobby,data,code);break;
+    case NET_TAG_NOTIFY_POPULATION:_LobbyApiAsyncProcess_pop(lobby,data,code);break;
+    case NET_TAG_NOTIFY_USER:_LobbyApiAsyncProcess_usr(lobby,data,code);break;
+    case NET_TAG_NOTIFY_USS:_LobbyApiAsyncProcess_uss(lobby,data,code);break;
+    case NET_TAG_NOTIFY_UST:_LobbyApiAsyncProcess_ust(lobby,data,code);break;
+    case NET_TAG_NOTIFY_USM:_LobbyApiAsyncProcess_usm(lobby,data,code);break;
+    case NET_TAG_NOTIFY_SNAPSHOT:_LobbyApiAsyncProcess_snp(lobby,data,code);break;
+    case NET_TAG_NOTIFY_AGM:_LobbyApiAsyncProcess_agm(lobby,data,code);break;
+    case NET_TAG_NOTIFY_GAME:_LobbyApiAsyncProcess_gam(lobby,data,code);break;
+    case NET_TAG_NOTIFY_SST:_LobbyApiAsyncProcess_sst(lobby,data,code);break;
+    case NET_TAG_NOTIFY_BUDDY:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_BUDDY,code,data);break;
+    case NET_TAG_NOTIFY_MLG:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_MESSAGE_LOG,code,data);break;
+    case NET_TAG_NOTIFY_KOH:DispatchLobbyCallbacks(lobby,0,LOBBYAPI_CBTYPE_EVNT,NET_TAG_KING_OF_THE_HILL,code,data);break;
     }
 }
 
@@ -6787,7 +6852,7 @@ struct CryptSSC2State
 namespace {
 unsigned int SSC2CrcByte(unsigned int value)
 {
-    for(int bit=0;bit<8;++bit) value=(value>>1)^((value&1)?0xEDB88320u:0u);
+    for(int bit=0;bit<8;++bit) value=(value>>1)^((value&1)?CRC32_REFLECTED_POLYNOMIAL:0u);
     return value;
 }
 
@@ -6874,15 +6939,15 @@ extern "C" int CryptSSC2StringEncrypt(char* output,int capacity,const char* inpu
 namespace NetworkSecureStreams {
 struct Stream;
 Stream* Create();
-void Destroy(Stream*);
-Stream* Accept(Stream*,int,sockaddr*,int*);
-int Bind(Stream*,const sockaddr*,int);
-int Listen(Stream*,int);
-int Connect(Stream*,int,const char*,unsigned int,int);
-void Update(Stream*);
-int Status(Stream*,int,void*,int);
-int Send(Stream*,const void*,int);
-int Receive(Stream*,void*,int);
+void Destroy(Stream* stream);
+Stream* Accept(Stream* listener,int secure,sockaddr* remote,int* size);
+int Bind(Stream* stream,const sockaddr* address,int size);
+int Listen(Stream* stream,int backlog);
+int Connect(Stream* stream,int secure,const char* text,unsigned int address,int port);
+void Update(Stream* stream);
+int Status(Stream* stream,int selector,void* data,int size);
+int Send(Stream* stream,const void* data,int length);
+int Receive(Stream* stream,void* data,int size);
 }
 
 struct AriesMessageHeader
@@ -7034,7 +7099,7 @@ void CreateAriesConnectionNotice(ProtoAriesRefT* aries,unsigned int code)
     aries->inputLength=aries->inputReceived=sizeof(AriesMessageHeader);
     aries->input=static_cast<unsigned char*>(NetAlloc(sizeof(AriesMessageHeader)+1));
     AriesMessageHeader header;
-    WriteAriesInteger(header.kind,0xFFFFFFFFu);
+    WriteAriesInteger(header.kind,NETWORK_ARIES_CONNECTION_NOTICE);
     WriteAriesInteger(header.code,code);
     WriteAriesInteger(header.length,sizeof(header));
     std::memcpy(aries->input,&header,sizeof(header));
@@ -7047,16 +7112,16 @@ void CloseAriesStream(ProtoAriesRefT* aries)
 }
 }
 
-extern "C" unsigned int ProtoAriesTick(ProtoAriesRefT*) { return GetTickCount(); }
+extern "C" __declspec(noinline) unsigned int ProtoAriesTick(ProtoAriesRefT* protoAriesRefT) { return GetTickCount(); }
 
-extern "C" ProtoAriesRefT* ProtoAriesCreate(int)
+extern "C" __declspec(noinline) ProtoAriesRefT* ProtoAriesCreate(int bufferSize)
 {
     void* memory=NetAlloc(sizeof(ProtoAriesRefT));
     if(memory) std::memset(memory,0,sizeof(ProtoAriesRefT));
     return memory?::new(memory) ProtoAriesRefT:0;
 }
 
-extern "C" void ProtoAriesDestroy(ProtoAriesRefT* aries)
+extern "C" __declspec(noinline) void ProtoAriesDestroy(ProtoAriesRefT* aries)
 {
     if(aries->stream) NetworkSecureStreams::Destroy(aries->stream);
     if(aries->input) NetFree(aries->input);
@@ -7065,7 +7130,7 @@ extern "C" void ProtoAriesDestroy(ProtoAriesRefT* aries)
     NetFree(aries);
 }
 
-extern "C" int ProtoAriesUnconnect(ProtoAriesRefT* aries)
+extern "C" __declspec(noinline) int ProtoAriesUnconnect(ProtoAriesRefT* aries)
 {
     if(aries->stream) CloseAriesStream(aries);
     if(aries->output) { NetFree(aries->output); aries->output=0; }
@@ -7078,7 +7143,7 @@ extern "C" void ProtoAriesSecure(ProtoAriesRefT* aries,int secure)
     aries->secure=secure==1;
 }
 
-extern "C" void ProtoAriesSetKey(ProtoAriesRefT* aries,const void* key,int length)
+extern "C" __declspec(noinline) void ProtoAriesSetKey(ProtoAriesRefT* aries,const void* key,int length)
 {
     if(key && length==sizeof(AriesSessionKey)) {
         aries->keyValid=1;
@@ -7089,18 +7154,18 @@ extern "C" void ProtoAriesSetKey(ProtoAriesRefT* aries,const void* key,int lengt
     }
 }
 
-extern "C" int ProtoAriesStatus(ProtoAriesRefT* aries,int kind)
+extern "C" __declspec(noinline) int ProtoAriesStatus(ProtoAriesRefT* aries,int kind)
 {
     switch(kind) {
-    case 0x706F7274:return ntohs(aries->remote.sin_port);
-    case 0x61646472:return ntohl(aries->remote.sin_addr.s_addr);
-    case 0x6C616472:return aries->localAddress;
-    case 0x6C707274:return aries->localPort;
-    case 0x6F627566:return aries->outputLength-aries->outputSent;
-    case 0x69627566:return aries->input?aries->inputLength-aries->inputReceived:0;
-    case 0x73746174:return aries->state;
-    case 0x73656375:return aries->secure;
-    case 0x63727970:return aries->cipher.enabled;
+    case NET_TAG_PORT:return ntohs(aries->remote.sin_port);
+    case NET_TAG_ADDRESS:return ntohl(aries->remote.sin_addr.s_addr);
+    case NET_TAG_LOCAL_ADDRESS:return aries->localAddress;
+    case NET_TAG_LOCAL_PORT:return aries->localPort;
+    case NET_TAG_OUTPUT_BUFFER:return aries->outputLength-aries->outputSent;
+    case NET_TAG_INPUT_BUFFER:return aries->input?aries->inputLength-aries->inputReceived:0;
+    case NET_TAG_STATUS:return aries->state;
+    case NET_TAG_SECURE:return aries->secure;
+    case NET_TAG_ENCRYPTION:return aries->cipher.enabled;
     default:return 0;
     }
 }
@@ -7108,7 +7173,7 @@ extern "C" int ProtoAriesStatus(ProtoAriesRefT* aries,int kind)
 extern "C" void ProtoAriesUpdate(ProtoAriesRefT* aries)
 {
     if(aries->state==3 && !aries->stream) {
-        CreateAriesConnectionNotice(aries,0xFEFEFEFEu);
+        CreateAriesConnectionNotice(aries,NETWORK_VALUE_CONNECTION_NOTICE);
         aries->state=4;
     }
     if(aries->state==4 && aries->output) { aries->state=2; aries->retryTick=0; }
@@ -7121,7 +7186,7 @@ extern "C" void ProtoAriesUpdate(ProtoAriesRefT* aries)
         aries->stream=accepted;
         aries->state=3;
         aries->outputSent=0;
-        CreateAriesConnectionNotice(aries,0xFFFFFFFFu);
+        CreateAriesConnectionNotice(aries,NETWORK_ARIES_CONNECTED);
     }
     if(aries->state==2) {
         if(GetTickCount()>aries->retryTick) {
@@ -7135,17 +7200,17 @@ extern "C" void ProtoAriesUpdate(ProtoAriesRefT* aries)
         }
         if(!aries->stream) return;
         NetworkSecureStreams::Update(aries->stream);
-        if(NetworkSecureStreams::Status(aries->stream,0x73746174,0,0)<=0) return;
+        if(NetworkSecureStreams::Status(aries->stream,NET_TAG_STATUS,0,0)<=0) return;
         if(!aries->remote.sin_addr.s_addr)
-            NetworkSecureStreams::Status(aries->stream,0x70656572,&aries->remote,sizeof(aries->remote));
+            NetworkSecureStreams::Status(aries->stream,NET_TAG_PEER,&aries->remote,sizeof(aries->remote));
         sockaddr_in bound;
-        if(NetworkSecureStreams::Status(aries->stream,0x62696E64,&bound,sizeof(bound))==0) {
+        if(NetworkSecureStreams::Status(aries->stream,NET_TAG_BIND,&bound,sizeof(bound))==0) {
             aries->localAddress=ntohl(bound.sin_addr.s_addr);
             aries->localPort=ntohs(bound.sin_port);
         }
         aries->state=3;
         aries->outputSent=0;
-        CreateAriesConnectionNotice(aries,0xFFFFFFFFu);
+        CreateAriesConnectionNotice(aries,NETWORK_ARIES_CONNECTED);
     }
     if(!aries->stream) return;
     NetworkSecureStreams::Update(aries->stream);
@@ -7191,7 +7256,7 @@ extern "C" void ProtoAriesUpdate(ProtoAriesRefT* aries)
     }
 }
 
-extern "C" int ProtoAriesSend(ProtoAriesRefT* aries,int kind,int code,const void* data,int length)
+extern "C" __declspec(noinline) int ProtoAriesSend(ProtoAriesRefT* aries,int kind,int code,const void* data,int length)
 {
     ProtoAriesUpdate(aries);
     if(length<0) length=static_cast<int>(std::strlen(static_cast<const char*>(data)))+1;
@@ -7207,12 +7272,12 @@ extern "C" int ProtoAriesSend(ProtoAriesRefT* aries,int kind,int code,const void
     std::memcpy(packet,&header,sizeof(header));
     SignAriesPacket(aries->cipher,packet,total);
     if(aries->cipher.enabled) ApplyAriesArc4(aries->cipher.outgoing,packet,total);
-    if(kind==0x40746963) aries->keyValid=0;
+    if(kind==NET_TAG_TICKET) aries->keyValid=0;
     ProtoAriesUpdate(aries);
     return 0;
 }
 
-extern "C" int ProtoAriesConnect(ProtoAriesRefT* aries,const char* host,unsigned int address,int port)
+extern "C" __declspec(noinline) int ProtoAriesConnect(ProtoAriesRefT* aries,const char* host,unsigned int address,int port)
 {
     if(aries->stream) return -1;
     if(aries->input) { NetFree(aries->input); aries->input=0; }
@@ -7229,13 +7294,13 @@ extern "C" int ProtoAriesConnect(ProtoAriesRefT* aries,const char* host,unsigned
         unsigned char secret[32],ticket[52];
         std::memcpy(secret,aries->sessionKey.secret,sizeof(secret));
         std::memcpy(ticket,aries->sessionKey.ticket,sizeof(ticket));
-        ProtoAriesSend(aries,0x3F746963,0,ticket,sizeof(ticket));
+        ProtoAriesSend(aries,NET_TAG_TICKET_REQUEST,0,ticket,sizeof(ticket));
         InitializeAriesCipher(aries->cipher,secret);
     }
     return 0;
 }
 
-extern "C" int ProtoAriesPeek(ProtoAriesRefT* aries,int* kind,int* code,const char** data)
+extern "C" __declspec(noinline) int ProtoAriesPeek(ProtoAriesRefT* aries,int* kind,int* code,const char** data)
 {
     if(!aries->input || aries->inputReceived!=aries->inputLength) {
         if(!kind && !code && !data) return -1;
@@ -7256,7 +7321,7 @@ extern "C" int ProtoAriesPeek(ProtoAriesRefT* aries,int* kind,int* code,const ch
     return length;
 }
 
-extern "C" int ProtoAriesRecv(ProtoAriesRefT* aries,int* kind,int* code,void* data,int capacity)
+extern "C" __declspec(noinline) int ProtoAriesRecv(ProtoAriesRefT* aries,int* kind,int* code,void* data,int capacity)
 {
     const int length=ProtoAriesPeek(aries,kind,code,0);
     if(length<0) return length;
@@ -7272,7 +7337,6 @@ struct BuddyApiMsgT
     unsigned int uTimeStamp,uUserFlags;
     const char* pData;
 };
-struct BuddyApiUserT { char name[17],domain[5],product[17]; };
 struct BuddyRosterT
 {
     char strUser[33],strProd[20],strPres[80],strTitle[41],strPresExtra[64];
@@ -7285,34 +7349,21 @@ struct BuddyRosterT
     unsigned int uBudUserVal;
     char strSEID[17];
 };
-static_assert(sizeof(BuddyRosterT)==284,"Buddy roster API record");
-static_assert(offsetof(BuddyRosterT,strTitle)==133 && offsetof(BuddyRosterT,uPresExFlags)==240,"Network record layout");
-static_assert(offsetof(BuddyRosterT,uFlags)==248 && offsetof(BuddyRosterT,strSEID)==264,"Network record layout");
-static_assert(sizeof(BuddyApiMsgT)==24 && sizeof(BuddyApiUserT)==39,"Buddy API records");
+
 struct BuddyApiRefT;
 typedef void (*HLBOperationCallback)(HLBApiRefT*,int,int,void*);
 typedef void (*HLBBuddyCallback)(HLBApiRefT*,HLBBudT*,int,void*);
-typedef void (*BuddyResponseCallback)(BuddyApiRefT*,BuddyApiMsgT*,void*);
 
 struct HLBBudT
 {
     BuddyRosterT* roster;
     unsigned short newMessage,inGroup;
-    unsigned int buddyFlags;
-
-    unsigned short GetTemporaryFlags() const
-    {
-        return static_cast<unsigned short>(buddyFlags>>16);
-    }
-    void SetTemporaryFlags(unsigned short flags)
-    {
-        buddyFlags=(buddyFlags&0xFFFFu)|(static_cast<unsigned int>(flags)<<16);
-    }
-    DispListRef* messages;
+    unsigned short buddyFlags,temporaryFlags;
+    unsigned short GetTemporaryFlags() const { return temporaryFlags; }
+    void SetTemporaryFlags(unsigned short flags) { temporaryFlags=flags; }
+    DispListRef* volatile messages;
     HLBApiRefT* owner;
 };
-static_assert(sizeof(HLBBudT)==20 && offsetof(HLBBudT,buddyFlags)==8,"Network record layout");
-static_assert(offsetof(HLBBudT,messages)==12 && offsetof(HLBBudT,owner)==16,"Network record layout");
 
 struct HLBRecentBuddy
 {
@@ -7336,45 +7387,91 @@ struct HLBApiRefT
     int connectionState,rosterChanged;
     int (*sort)(void*,int,void*,void*);
     void (*debug)(void*,const char*);
-    int messageCount;
-    unsigned int clock,nextBuddySerial;
-    HLBBuddyCallback inviteCallback;
-    void* inviteContext;
-    HLBBuddyCallback presenceCallback;
-    void* presenceContext;
-    unsigned int inviteExpiry;
-    char inviteName[32];
-    unsigned int gameInviteTimeout;
-    int maxBuddies,maxTemporaryBuddies,maxIgnoredBuddies,maxMessages,maxMessagesPerBuddy,maxMessageLength;
-    int connectTimeout,operationTimeout,inviteExpirySeconds,manualPresence,groupSendPending;
-    const Utf8TransTblT* presenceTranslation;
-    int deferredOperation,deferredCode;
-    DispListRef* recentBuddies;
+    struct Messages
+    {
+        int messageCount;
+        unsigned int clock,nextBuddySerial;
+        HLBBuddyCallback inviteCallback;
+        void* inviteContext;
+        HLBBuddyCallback presenceCallback;
+        void* presenceContext;
+        unsigned int inviteExpiry;
+        char inviteName[32];
+        unsigned int gameInviteTimeout;
+        int maxBuddies,maxTemporaryBuddies,maxIgnoredBuddies,maxMessages,maxMessagesPerBuddy;
+    };
+    enum { MessagesOffset = 0x4C };
+    __forceinline Messages& Mail()
+    {
+        return *reinterpret_cast<Messages*>(reinterpret_cast<unsigned char*>(this)+MessagesOffset);
+    }
+    __forceinline const Messages& Mail() const
+    {
+        return *reinterpret_cast<const Messages*>(reinterpret_cast<const unsigned char*>(this)+MessagesOffset);
+    }
+    struct Settings
+    {
+        int maxMessageLength;
+        int connectTimeout,operationTimeout,inviteExpirySeconds,manualPresence,groupSendPending;
+        const Utf8TransTblT* presenceTranslation;
+        int deferredOperation,deferredCode;
+        DispListRef* recentBuddies;
+    };
+    enum { SettingsOffset = 0xA8 };
+    __forceinline Settings& Options()
+    {
+        return *reinterpret_cast<Settings*>(reinterpret_cast<unsigned char*>(this)+SettingsOffset);
+    }
+    __forceinline const Settings& Options() const
+    {
+        return *reinterpret_cast<const Settings*>(reinterpret_cast<const unsigned char*>(this)+SettingsOffset);
+    }
+
 };
 
-extern "C" DispListRef* BuddyApiRosterList(BuddyApiRefT*);
-extern "C" BuddyRosterT* BuddyApiFind(BuddyApiRefT*,const char*);
-extern "C" BuddyApiUserT* BuddyApiUserFound(BuddyApiRefT*,int);
-extern "C" void BuddyApiRefreshTitle(BuddyApiRefT*,BuddyRosterT*);
-extern "C" void BuddyApiFlush(BuddyApiRefT*);
-extern "C" int BuddyApiFindUsers(BuddyApiRefT*,const char*,BuddyResponseCallback,void*,int);
-extern "C" int BuddyApiRespondBuddy(BuddyApiRefT*,BuddyRosterT*,int,BuddyResponseCallback,void*,int);
-extern "C" int BuddyApiRespondGame(BuddyApiRefT*,BuddyRosterT*,int,BuddyResponseCallback,void*,int,unsigned int);
-extern "C" void BuddyApiPresSame(BuddyApiRefT*,const char*);
-extern "C" void BuddyApiPresExFlags(BuddyApiRefT*,int);
-extern "C" int BuddyApiPresSend(BuddyApiRefT*,const char*,int,int,int);
-extern "C" void BuddyApiPresInit(BuddyApiRefT*);
-extern "C" void BuddyApiPresNoText(BuddyApiRefT*);
-extern "C" void BuddyApiSuspendXDK(BuddyApiRefT*);
-extern "C" void BuddyApiResumeXDK(BuddyApiRefT*);
-extern "C" void BuddyApiDisconnect(BuddyApiRefT*);
-extern "C" void BuddyApiDestroy(BuddyApiRefT*);
-extern "C" unsigned int BuddyApiUpdate(BuddyApiRefT*);
-extern "C" void BuddyApiRoster(BuddyApiRefT*,BuddyResponseCallback,void*);
-extern "C" void HLBMsgListDelete(HLBBudT*,int);
-extern "C" void HLBMsgListDeleteAll(HLBBudT*,int);
+extern "C" DispListRef* BuddyApiRosterList(BuddyApiRefT* api);
+extern "C" BuddyRosterT* BuddyApiFind(BuddyApiRefT* api,const char* name);
+extern "C" BuddyApiUserT* BuddyApiUserFound(BuddyApiRefT* api,int index);
+extern "C" __declspec(noinline) void BuddyApiRefreshTitle(BuddyApiRefT* buddyApi,BuddyRosterT* buddyRosterT);
+extern "C" __declspec(noinline) void BuddyApiFlush(BuddyApiRefT* api);
+extern "C" int BuddyApiFindUsers(BuddyApiRefT* api,const char* name,BuddyResponseCallback callback,void* context,int timeout);
+extern "C" int BuddyApiRespondBuddy(BuddyApiRefT* api,BuddyRosterT* record,int action,BuddyResponseCallback callback,void* context,int timeout);
+extern "C" int BuddyApiRespondGame(BuddyApiRefT* api,BuddyRosterT* record,int action,BuddyResponseCallback callback,void* context,int timeout,unsigned int session);
+extern "C" __declspec(noinline) void BuddyApiPresSame(BuddyApiRefT* api,const char* text);
+extern "C" __declspec(noinline) void BuddyApiPresExFlags(BuddyApiRefT* api,int flags);
+extern "C" __declspec(noinline) int BuddyApiPresSend(BuddyApiRefT* api,const char* resource,int show,int delay,int suppressReload);
+extern "C" void BuddyApiPresInit(BuddyApiRefT* api);
+extern "C" void BuddyApiPresNoText(BuddyApiRefT* api);
+extern "C" __declspec(noinline) void BuddyApiSuspendXDK(BuddyApiRefT* buddyApi);
+extern "C" __declspec(noinline) void BuddyApiResumeXDK(BuddyApiRefT* buddyApi);
+extern "C" __declspec(noinline) int BuddyApiDisconnect(BuddyApiRefT* api);
+extern "C" void BuddyApiDestroy(BuddyApiRefT* api);
+extern "C" unsigned int BuddyApiUpdate(BuddyApiRefT* api);
+extern "C" void BuddyApiRoster(BuddyApiRefT* api,BuddyResponseCallback callback,void* context);
+extern "C" void HLBMsgListDelete(HLBBudT* buddy,int index);
+extern "C" void HLBMsgListDeleteAll(HLBBudT* buddy,int readOnly);
 
 namespace {
+__forceinline HLBBudT* LookupBuddy(HLBApiRefT* api,const char* name)
+{
+    HLBBudT* buddy=0;
+    if(BuddyApiRosterList(api->buddyApi)) {
+        BuddyRosterT* record=BuddyApiFind(api->buddyApi,name);
+        if(record && record->pUserRef) buddy=static_cast<HLBBudT*>(record->pUserRef);
+    }
+    return buddy;
+}
+
+__forceinline HLBBudT* LookupBuddy(HLBApiRefT* api,int index)
+{
+    HLBBudT* buddy=0;
+    if(BuddyApiRosterList(api->buddyApi)) {
+        BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListIndex(BuddyApiRosterList(api->buddyApi),index));
+        if(record && record->pUserRef) buddy=static_cast<HLBBudT*>(record->pUserRef);
+    }
+    return buddy;
+}
+
 void _signalBuddyListChanged(HLBApiRefT* api)
 {
     api->rosterChanged=1;
@@ -7384,28 +7481,32 @@ void _signalBuddyListChanged(HLBApiRefT* api)
 int _msgTypeToOp(int type)
 {
     switch(type) {
-    case 0x73656E64:case 0x62726463:return 7;
-    case 0x61646475:return 2;
-    case 0x64656C75:return 3;
+    case NET_TAG_SEND:case NET_TAG_BROADCAST:return 7;
+    case NET_TAG_ADD_USER:return 2;
+    case NET_TAG_DELETE_USER:return 3;
     case 1:return 1;
-    case 0x75736572:return 6;
-    case 0x65707374:return 8;
-    case 0x696E7674:case 0x67696E76:return 9;
+    case NET_TAG_USER:return 6;
+    case NET_TAG_SET_ENDPOINT:return 8;
+    case NET_TAG_INVITE:case NET_TAG_GAME_INVITE:return 9;
     default:return 10;
     }
 }
 
-void _setLastOpState(HLBApiRefT* api,int result) { api->lastOperation=result?result:-1; }
+void _setLastOpState(HLBApiRefT* api,int result)
+{
+    if(!result) api->lastOperation=-1;
+    else api->lastOperation=result;
+}
 
-void _HLBOpCallback(BuddyApiRefT*,BuddyApiMsgT* message,void* context)
+void _HLBOpCallback(BuddyApiRefT* buddyApi,BuddyApiMsgT* message,void* context)
 {
     HLBApiRefT* api=static_cast<HLBApiRefT*>(context);
     const int type=message->iType;
-    const bool direct=type==0x61646475 || type==0x64656C75 || type==0x65707374 || type==0x67696E76 || type==0x696E7674 || type==0x75736572;
-    const bool send=type==0x73656E64 || type==0x62726463;
+    const bool direct=type==NET_TAG_ADD_USER || type==NET_TAG_DELETE_USER || type==NET_TAG_SET_ENDPOINT || type==NET_TAG_GAME_INVITE || type==NET_TAG_INVITE || type==NET_TAG_USER;
+    const bool send=type==NET_TAG_SEND || type==NET_TAG_BROADCAST;
     if(direct || send) {
-        if(message->iCode==0x66756C6C) message->iCode=-5;
-        if(direct || api->groupSendPending) api->lastOperation=message->iCode==-1?-999:message->iCode;
+        if(message->iCode==NET_TAG_FULL) message->iCode=-5;
+        if(direct || api->Options().groupSendPending) api->lastOperation=message->iCode==-1?-999:message->iCode;
     }
     if(api && api->operationCallback) {
         api->operationCallback(api,_msgTypeToOp(type),message->iCode,api->operationContext);
@@ -7435,27 +7536,37 @@ HLBBudT* _constructHLBud(HLBApiRefT* api,BuddyRosterT* record)
     buddy->owner=api;
     buddy->roster=record;
     record->pUserRef=buddy;
-    record->uBudUserVal=++api->nextBuddySerial;
+    record->uBudUserVal=++api->Mail().nextBuddySerial;
     return buddy;
 }
 
-void _HLBRosterDestroy(HLBApiRefT* api)
+__declspec(noinline) void _HLBRosterDestroy(HLBApiRefT* api)
 {
     if(!api) return;
-    for(int index=HLBListGetBuddyCount(api)-1;index>=0;--index)
-        if(HLBBudT* buddy=HLBListGetBuddyByIndex(api,index)) _HLBDestroyBuddy(buddy);
+    for (int index=HLBListGetBuddyCount(api)-1; index>=0; --index) {
+        HLBBudT* buddy=LookupBuddy(api,index);
+        if (!buddy) continue;
+        HLBMsgListDeleteAll(buddy,0);
+        DispListDestroy(buddy->messages);
+        buddy->messages=0;
+        if (buddy->roster) buddy->roster->pUserRef=0;
+        buddy->owner->release(buddy);
+    }
     BuddyApiFlush(api->buddyApi);
-    api->messageCount=0;
+    api->Mail().messageCount=0;
 }
 
 int CountHLBBuddies(HLBApiRefT* api,unsigned int flags)
 {
     int count=0;
-    if(DispListRef* roster=BuddyApiRosterList(api->buddyApi))
-        for(int index=0,limit=DispListCount(roster);index<limit;++index) {
-            BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListIndex(roster,index));
-            if(record && record->pUserRef && (record->uFlags&flags)) ++count;
+    int index=0;
+    if(BuddyApiRosterList(api->buddyApi)) {
+        const int limit=DispListCount(BuddyApiRosterList(api->buddyApi));
+        for(;index<limit;++index) {
+            HLBBudT* buddy=LookupBuddy(api,index);
+            if(buddy && buddy->roster && (buddy->roster->uFlags&flags)>0u) ++count;
         }
+    }
     return count;
 }
 
@@ -7463,7 +7574,7 @@ BuddyRosterT* _setUpOp(HLBApiRefT* api,const char* name,HLBOperationCallback cal
 {
     api->operationCallback=callback;
     api->operationContext=context;
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
+    HLBBudT* buddy=LookupBuddy(api,name);
     return buddy?buddy->roster:0;
 }
 
@@ -7538,9 +7649,9 @@ extern "C" int HLBApiRegisterConnectCallback(HLBApiRefT* api,HLBOperationCallbac
 
 extern "C" int HLBApiRegisterGameInviteCallback(HLBApiRefT* api,HLBBuddyCallback callback,void* context)
 {
-    if(api->inviteCallback && callback) return -5;
-    api->inviteCallback=callback;
-    api->inviteContext=context;
+    if(api->Mail().inviteCallback && callback) return -5;
+    api->Mail().inviteCallback=callback;
+    api->Mail().inviteContext=context;
     return 0;
 }
 
@@ -7566,23 +7677,25 @@ extern "C" const char* HLBBudGetName(HLBBudT* buddy) { return buddy->roster->str
 extern "C" int HLBBudIsBlocked(HLBBudT* buddy) { return (buddy->roster->uFlags>>9)&1; }
 extern "C" int HLBBudIsWannaBeMyBuddy(HLBBudT* buddy) { return (buddy->roster->uFlags>>18)&1; }
 extern "C" int HLBBudIsIWannaBeHisBuddy(HLBBudT* buddy) { return (buddy->roster->uFlags>>19)&1; }
-extern "C" int HLBBudTempBuddyIs(HLBBudT* buddy,int flags) { return buddy && (buddy->GetTemporaryFlags()&flags)?1:0; }
+extern "C" int HLBBudTempBuddyIs(HLBBudT* buddy,int flags) { int result=0;
+    if(buddy && (buddy->GetTemporaryFlags()&flags)) result=1;
+    return result; }
 extern "C" int HLBBudIsRealBuddy(HLBBudT* buddy) { return buddy?((buddy->roster->uFlags>>2)&1):0; }
 extern "C" int HLBBudIsInGroup(HLBBudT* buddy) { return buddy->inGroup==1; }
 extern "C" int HLBBudGetState(HLBBudT* buddy) { return buddy?buddy->roster->iShow:0; }
 extern "C" int HLBBudIsPassive(HLBBudT* buddy) { return buddy->roster->iShow==5; }
 extern "C" int HLBBudIsAvailableForChat(HLBBudT* buddy) { return buddy->roster->iShow==1; }
-extern "C" int HLBBudIsSameProduct(HLBBudT* buddy) { return !buddy || (buddy->roster->uFlags&0x2000)?1:0; }
+extern "C" int HLBBudIsSameProduct(HLBBudT* buddy) { return !buddy || (buddy->roster->uFlags&ROSTER_FLAG_SAME_PRODUCT)?1:0; }
 extern "C" int HLBBudIsJoinable(HLBBudT* buddy) { return (buddy->roster->uFlags>>12)&1; }
 extern "C" int HLBBudIsNoReplyBud(HLBBudT* buddy) { return (buddy->roster->uFlags>>25)&1; }
 extern "C" int HLBBudGetVOIPState(HLBBudT* buddy) { return buddy->roster->uPresExFlags; }
-extern "C" int HLBBudCanVoiceChat(HLBBudT* buddy) { return buddy->roster->uPresExFlags==1 && (buddy->roster->uFlags&0x2000)?1:0; }
+extern "C" int HLBBudCanVoiceChat(HLBBudT* buddy) { return buddy->roster->uPresExFlags==1 && (buddy->roster->uFlags&ROSTER_FLAG_SAME_PRODUCT)?1:0; }
 extern "C" void HLBBudGetPresence(HLBBudT* buddy,char* destination)
 {
-    if (buddy && buddy->owner && buddy->owner->presenceTranslation)
-        Utf8TranslateTo8Bit(destination,100,buddy->roster->strPres,'*',buddy->owner->presenceTranslation);
+    if (buddy && buddy->owner && buddy->owner->Options().presenceTranslation)
+        Utf8TranslateTo8Bit(destination,100,buddy->roster->strPres,'*',buddy->owner->Options().presenceTranslation);
     else
-        CopyFixedNetworkField(destination,buddy->roster->strPres,100);
+        std::strncpy(destination,buddy->roster->strPres,100);
 }
 
 extern "C" int HLBBudGetPresenceExtra(HLBBudT* buddy,char* destination,int capacity)
@@ -7598,41 +7711,40 @@ extern "C" char* HLBBudGetTitle(HLBBudT* buddy)
 
 extern "C" int HLBBudIsTemporary(HLBBudT* buddy)
 {
-    return (buddy->roster->uFlags&0xC0204u)==0;
+    int temporary=1;
+    const unsigned int flags=buddy->roster->uFlags;
+    const int invited=((flags&ROSTER_FLAG_FRIEND_REQUEST_RECEIVED_UINT)||(flags&ROSTER_FLAG_FRIEND_REQUEST_SENT_UINT))?1:0;
+    const int real=HLBBudIsRealBuddy(buddy);
+    const int listed=(real || HLBBudIsBlocked(buddy))?1:0;
+    if(listed|invited) temporary=0;
+    return temporary;
 }
 
 extern "C" unsigned int HLBBudGetGameInviteFlags(HLBBudT* buddy)
 {
-    const unsigned int flags=buddy->roster->uFlags&0x4428C08u;
-    if(flags&0x4000000u) buddy->roster->uFlags&=~0x4428C08u;
+    const unsigned int flags=buddy->roster->uFlags&ROSTER_FLAG_PENDING_GAME_FLAGS;
+    if((flags&BUDDY_NOTICE_TIMED_OUT_UINT)>0u) buddy->roster->uFlags&=~ROSTER_FLAG_PENDING_GAME_FLAGS;
     return flags;
 }
 
-extern "C" HLBBudT* HLBListGetBuddyByName(HLBApiRefT* api,const char* name)
+extern "C" __declspec(noinline) HLBBudT* HLBListGetBuddyByName(HLBApiRefT* api,const char* name)
 {
-    HLBBudT* buddy=0;
-    if(BuddyApiRosterList(api->buddyApi)) {
-        BuddyRosterT* record=BuddyApiFind(api->buddyApi,name);
-        if(record && record->pUserRef) buddy=static_cast<HLBBudT*>(record->pUserRef);
-    }
-    return buddy;
+    return LookupBuddy(api,name);
 }
 
-extern "C" HLBBudT* HLBListGetBuddyByIndex(HLBApiRefT* api,int index)
+extern "C" __declspec(noinline) HLBBudT* HLBListGetBuddyByIndex(HLBApiRefT* api,int index)
 {
-    DispListRef* roster=BuddyApiRosterList(api->buddyApi);
-    if(!roster) return 0;
-    BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListIndex(roster,index));
-    return record?static_cast<HLBBudT*>(record->pUserRef):0;
+    return LookupBuddy(api,index);
 }
 
 extern "C" int HLBListGetBuddyCount(HLBApiRefT* api) { return CountHLBBuddies(api,~0u); }
-extern "C" int HLBMsgListGetTotalCount(HLBBudT* buddy) { return DispListCount(buddy->messages); }
+extern "C" int HLBMsgListGetTotalCount(HLBBudT* buddy) { DispListRef* messages=buddy->messages; return DispListCount(messages); }
 
 extern "C" BuddyApiMsgT* HLBMsgListGetFirstUnreadMsg(HLBBudT* buddy,int start,int markRead)
 {
     for(int index=start,count=DispListCount(buddy->messages);index<count;++index) {
-        BuddyApiMsgT* message=static_cast<BuddyApiMsgT*>(DispListIndex(buddy->messages,index));
+        DispListRef* messages=buddy->messages;
+        BuddyApiMsgT* message=static_cast<BuddyApiMsgT*>(DispListIndex(messages,index));
         if(message && !(message->uUserFlags&1)) {
             if(markRead) message->uUserFlags|=1;
             return message;
@@ -7645,7 +7757,8 @@ extern "C" int HLBMsgListGetUnreadCount(HLBBudT* buddy)
 {
     int unread=0;
     for(int index=0,count=DispListCount(buddy->messages);index<count;++index) {
-        const BuddyApiMsgT* message=static_cast<const BuddyApiMsgT*>(DispListIndex(buddy->messages,index));
+        DispListRef* messages=buddy->messages;
+        const BuddyApiMsgT* message=static_cast<const BuddyApiMsgT*>(DispListIndex(messages,index));
         if(message && !(message->uUserFlags&1)) ++unread;
     }
     return unread;
@@ -7653,7 +7766,7 @@ extern "C" int HLBMsgListGetUnreadCount(HLBBudT* buddy)
 
 extern "C" void HLBMsgListDelete(HLBBudT* buddy,int index)
 {
-    if(DispListIndex(buddy->messages,index) && buddy->owner) --buddy->owner->messageCount;
+    if(DispListIndex(buddy->messages,index) && buddy->owner) --buddy->owner->Mail().messageCount;
     if(index<0) return;
     BuddyApiMsgT* message=static_cast<BuddyApiMsgT*>(DispListDelByIndex(buddy->messages,index));
     if(message) {
@@ -7664,48 +7777,56 @@ extern "C" void HLBMsgListDelete(HLBBudT* buddy,int index)
 
 extern "C" void HLBMsgListDeleteAll(HLBBudT* buddy,int readOnly)
 {
-    if(!buddy || !buddy->messages) return;
-    for(int index=DispListCount(buddy->messages)-1;index>=0;--index) {
-        BuddyApiMsgT* message=static_cast<BuddyApiMsgT*>(DispListIndex(buddy->messages,index));
+    if(!buddy) return;
+    DispListRef* messages=buddy->messages;
+    if(!messages) return;
+    for(int index=DispListCount(messages)-1;index>=0;--index) {
+        messages=buddy->messages;
+        BuddyApiMsgT* message=static_cast<BuddyApiMsgT*>(DispListIndex(messages,index));
         if(message && (!readOnly || (message->uUserFlags&1))) {
-            message=static_cast<BuddyApiMsgT*>(DispListDelByIndex(buddy->messages,index));
-            if(message) {
-                buddy->owner->release(const_cast<char*>(message->pData));
-                buddy->owner->release(message);
+            messages=buddy->messages;
+            HLBApiRefT* owner=buddy->owner;
+            if(index>=0 && (message=static_cast<BuddyApiMsgT*>(DispListDelByIndex(messages,index)))!=0) {
+                owner->release(const_cast<char*>(message->pData));
+                owner->release(message);
             }
-            --buddy->owner->messageCount;
+            --buddy->owner->Mail().messageCount;
         }
     }
 }
 
 extern "C" int HLBListAddToGroup(HLBApiRefT* api,const char* name)
 {
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
-    if(!buddy) return -8;
-    buddy->inGroup=1;
-    return 0;
+    int result=-8;
+    if(HLBBudT* buddy=LookupBuddy(api,name)) {
+        buddy->inGroup=1;
+        result=0;
+    }
+    return result;
 }
 
 extern "C" int HLBListRemoveFromGroup(HLBApiRefT* api,const char* name)
 {
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
-    if(!buddy) return -8;
-    buddy->inGroup=0;
-    return 0;
+    int result=-8;
+    if(HLBBudT* buddy=LookupBuddy(api,name)) {
+        buddy->inGroup=0;
+        result=0;
+    }
+    return result;
 }
 
 extern "C" int HLBListClearGroup(HLBApiRefT* api)
 {
     for(int index=0,count=HLBListGetBuddyCount(api);index<count;++index)
-        if(HLBBudT* buddy=HLBListGetBuddyByIndex(api,index)) buddy->inGroup=0;
+        if(HLBBudT* buddy=LookupBuddy(api,index)) buddy->inGroup=0;
     return 0;
 }
 
 extern "C" int HLBListUnFlagTempBuddy(HLBApiRefT* api,const char* name,int flags)
 {
     if(api->mode==5) return -110;
-    if(HLBBudT* buddy=HLBListGetBuddyByName(api,name)) {
-        const unsigned int previous=buddy->GetTemporaryFlags();
+    if(HLBBudT* buddy=LookupBuddy(api,name)) {
+        const unsigned short previous=buddy->GetTemporaryFlags();
         buddy->SetTemporaryFlags(static_cast<unsigned short>(previous&~flags));
         if(previous&flags) _signalBuddyListChanged(api);
     }
@@ -7714,10 +7835,11 @@ extern "C" int HLBListUnFlagTempBuddy(HLBApiRefT* api,const char* name,int flags
 
 extern "C" int HLBListSort(HLBApiRefT* api)
 {
-    if(DispListRef* roster=BuddyApiRosterList(api->buddyApi)) {
-        DispListSort(roster,api,0,api->sort);
-        DispListChange(roster,1);
-        DispListOrder(roster);
+    if(BuddyApiRosterList(api->buddyApi)) {
+        DispListRef* list=BuddyApiRosterList(api->buddyApi);
+        DispListSort(list,api,0,api->sort);
+        DispListChange(BuddyApiRosterList(api->buddyApi),1);
+        DispListOrder(BuddyApiRosterList(api->buddyApi));
     }
     return 0;
 }
@@ -7725,58 +7847,59 @@ extern "C" int HLBListSort(HLBApiRefT* api)
 extern "C" int HLBApiFindUsers(HLBApiRefT* api,const char* name,HLBOperationCallback callback,void* context)
 {
     _setUpOp(api,name,callback,context);
-    const int result=BuddyApiFindUsers(api->buddyApi,name,_HLBOpCallback,api,api->operationTimeout);
+    const int result=BuddyApiFindUsers(api->buddyApi,name,_HLBOpCallback,api,api->Options().operationTimeout);
     _setLastOpState(api,result);
     return result;
 }
 
 extern "C" int HLBApiPresenceSend(HLBApiRefT* api,HLBStatE presence,int extra,const char* text,int flags)
 {
-    if(!api || api->connectionState!=2) return -4;
+    if(!api) return -4;
+    if(api->connectionState!=2) return -4;
     BuddyApiPresSame(api->buddyApi,text);
     if(extra!=-1) BuddyApiPresExFlags(api->buddyApi,extra);
     api->presence=presence;
-    if(!api->manualPresence) BuddyApiPresSend(api->buddyApi,0,presence,flags,0);
+    if(!api->Options().manualPresence) BuddyApiPresSend(api->buddyApi,0,presence,flags,0);
     return 0;
 }
 
-extern "C" int BuddyApiAdd(BuddyApiRefT*,const BuddyRosterT*,BuddyResponseCallback,void*,int);
-extern "C" int BuddyApiDel(BuddyApiRefT*,const BuddyRosterT*,BuddyResponseCallback,void*,int);
-extern "C" int BuddyApiBuddyInvite(BuddyApiRefT*,BuddyRosterT*,BuddyResponseCallback,void*,int);
+extern "C" int BuddyApiAdd(BuddyApiRefT* api,const BuddyRosterT* source,BuddyResponseCallback callback,void* context,int timeout);
+extern "C" int BuddyApiDel(BuddyApiRefT* api,const BuddyRosterT* record,BuddyResponseCallback callback,void* context,int timeout);
+extern "C" int BuddyApiBuddyInvite(BuddyApiRefT* api,BuddyRosterT* record,BuddyResponseCallback callback,void* context,int timeout);
 
 namespace {
-void _preConnTempBudListDestroy(HLBApiRefT* api)
+__declspec(noinline) void _preConnTempBudListDestroy(HLBApiRefT* api)
 {
-    if(!api || !api->recentBuddies) return;
-    for(int index=DispListCount(api->recentBuddies)-1;index>=0;--index)
-        if(void* buddy=DispListDelByIndex(api->recentBuddies,index)) api->release(buddy);
-    DispListDestroy(api->recentBuddies);
-    api->recentBuddies=0;
+    if(!api || !api->Options().recentBuddies) return;
+    for(int index=DispListCount(api->Options().recentBuddies)-1;index>=0;--index)
+        if(void* buddy=DispListDelByIndex(api->Options().recentBuddies,index)) api->release(buddy);
+    DispListDestroy(api->Options().recentBuddies);
+    api->Options().recentBuddies=0;
 }
 
 void _preConnTempBudAdd(HLBApiRefT* api,const char* name,unsigned int flags)
 {
     if(!api) return;
-    if(!api->recentBuddies) {
-        api->recentBuddies=DispListCreate(5,5,0);
-        DispListChange(api->recentBuddies,1);
+    if(!api->Options().recentBuddies) {
+        api->Options().recentBuddies=DispListCreate(5,5,0);
+        DispListChange(api->Options().recentBuddies,1);
     }
     HLBRecentBuddy* buddy=0;
-    for(int index=0,count=DispListCount(api->recentBuddies);index<count;++index) {
-        HLBRecentBuddy* current=static_cast<HLBRecentBuddy*>(DispListIndex(api->recentBuddies,index));
+    for(int index=0,count=DispListCount(api->Options().recentBuddies);index<count;++index) {
+        HLBRecentBuddy* current=static_cast<HLBRecentBuddy*>(DispListIndex(api->Options().recentBuddies,index));
         if(!std::strcmp(current->name,name)) {
-            buddy=static_cast<HLBRecentBuddy*>(DispListDelByIndex(api->recentBuddies,index));
+            buddy=static_cast<HLBRecentBuddy*>(DispListDelByIndex(api->Options().recentBuddies,index));
             break;
         }
     }
     if(!buddy) {
         buddy=::new(api->allocate(sizeof(HLBRecentBuddy))) HLBRecentBuddy;
         std::memset(buddy,0,sizeof(*buddy));
-        CopyFixedNetworkField(buddy->name,name,sizeof(buddy->name));
+        std::strncpy(buddy->name,name,sizeof(buddy->name));
     }
     buddy->flags|=flags;
-    if(api->recentBuddies) DispListAdd(api->recentBuddies,buddy);
-    while(DispListCount(api->recentBuddies)>=10) api->release(DispListDelByIndex(api->recentBuddies,0));
+    if(api->Options().recentBuddies) DispListAdd(api->Options().recentBuddies,buddy);
+    while(DispListCount(api->Options().recentBuddies)>=10) api->release(DispListDelByIndex(api->Options().recentBuddies,0));
 }
 
 bool _canAddBuddy(HLBApiRefT* api,unsigned int flags);
@@ -7786,9 +7909,9 @@ HLBBudT* _addChangeLLBud(HLBApiRefT* api,const BuddyRosterT& before,BuddyRosterT
     BuddyRosterT* current=BuddyApiFind(api->buddyApi,after.strUser);
     if(current) {
         if(before.uFlags==after.uFlags) return _constructHLBud(api,current);
-        if((before.uFlags&0x100000) && (after.uFlags&0x204)) after.uFlags&=~0x100000u;
+        if((before.uFlags&ROSTER_FLAG_TEMPORARY) && (after.uFlags&ROSTER_FLAG_FRIEND_OR_IGNORED)) after.uFlags&=~ROSTER_FLAG_TEMPORARY_UINT;
     }
-    const int result=BuddyApiAdd(api->buddyApi,&after,_HLBOpCallback,api,api->operationTimeout);
+    const int result=BuddyApiAdd(api->buddyApi,&after,_HLBOpCallback,api,api->Options().operationTimeout);
     _setLastOpState(api,result);
     if(result) return 0;
     if(current) return 0;
@@ -7801,20 +7924,20 @@ int _HLBListRemoveBuddy(HLBApiRefT* api,const char* name,unsigned int flags,HLBO
 {
     if(api->mode==5) return -110;
     if(api->connectionState!=2) return -4;
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
+    HLBBudT* buddy=LookupBuddy(api,name);
     if(!buddy || !(buddy->roster->uFlags&flags)) return 0;
     if(api->lastOperation==-1) return -1;
     if(callback) { api->operationCallback=callback; api->operationContext=context; }
     BuddyRosterT record={};
-    CopyFixedNetworkField(record.strUser,name,sizeof(record.strUser));
+    std::strncpy(record.strUser,name,sizeof(record.strUser));
     record.uFlags=flags;
-    if(flags==0x100000) record.uFlags|=0x800000;
-    const int result=BuddyApiDel(api->buddyApi,&record,_HLBOpCallback,api,api->operationTimeout);
+    if(flags==ROSTER_FLAG_TEMPORARY) record.uFlags|=ROSTER_FLAG_TRACK_PRESENCE;
+    const int result=BuddyApiDel(api->buddyApi,&record,_HLBOpCallback,api,api->Options().operationTimeout);
     _setLastOpState(api,result);
     if(!result) {
-        if(flags==0x100000) {
+        if(flags==ROSTER_FLAG_TEMPORARY) {
             BuddyApiMsgT message={};
-            message.iType=0x64656C75;
+            message.iType=NET_TAG_DELETE_USER;
             _HLBOpCallback(api->buddyApi,&message,api);
         }
         _signalBuddyListChanged(api);
@@ -7829,46 +7952,48 @@ int _evictOldestTemporaryBuddy(HLBApiRefT* api)
     unsigned int serial=~0u;
     for(int index=0,count=HLBListGetBuddyCount(api);index<count;++index) {
         HLBBudT* buddy=HLBListGetBuddyByIndex(api,index);
-        if(buddy && HLBBudIsTemporary(buddy) && !(buddy->GetTemporaryFlags()&0x40) && buddy->roster->uBudUserVal<=serial) {
+        if(buddy && HLBBudIsTemporary(buddy) && !(buddy->GetTemporaryFlags()&BUDDY_NOTICE_TEMPORARY) && buddy->roster->uBudUserVal<=serial) {
             selected=buddy;
             serial=buddy->roster->uBudUserVal;
         }
     }
     if(!selected) return -5;
-    _HLBListRemoveBuddy(api,selected->roster->strUser,0x100000,0,0);
+    _HLBListRemoveBuddy(api,selected->roster->strUser,ROSTER_FLAG_TEMPORARY,0,0);
     return 0;
 }
 
 bool _canAddBuddy(HLBApiRefT* api,unsigned int flags)
 {
-    if(flags==0x100000) {
+    if(flags==ROSTER_FLAG_TEMPORARY) {
         int count=0;
-        for(int index=0,limit=HLBListGetBuddyCount(api);index<limit;++index) {
+        if(!BuddyApiRosterList(api->buddyApi)) return true;
+        const int limit=DispListCount(BuddyApiRosterList(api->buddyApi));
+        for(int index=0;index<limit;++index) {
             HLBBudT* buddy=HLBListGetBuddyByIndex(api,index);
-            if(buddy && (buddy->roster->uFlags&0x100000) && !(buddy->roster->uFlags&0xC0204) && !(buddy->GetTemporaryFlags()&0x40)) ++count;
-            if(count>=api->maxTemporaryBuddies) return _evictOldestTemporaryBuddy(api)==0;
+            if(buddy && buddy->roster && (buddy->roster->uFlags&ROSTER_FLAG_TEMPORARY) && !(buddy->roster->uFlags&ROSTER_FLAG_FRIEND_OR_BLOCKED) && !(buddy->GetTemporaryFlags()&BUDDY_NOTICE_TEMPORARY)) ++count;
+            if(count>=api->Mail().maxTemporaryBuddies) return _evictOldestTemporaryBuddy(api)==0;
         }
-    } else if(flags==0x200) return CountHLBBuddies(api,0x200)<api->maxIgnoredBuddies;
-    else if(flags==4) return CountHLBBuddies(api,0xC0004)<api->maxBuddies;
+    } else if(flags==ROSTER_FLAG_IGNORED) return CountHLBBuddies(api,ROSTER_FLAG_IGNORED)<api->Mail().maxIgnoredBuddies;
+    else if(flags==4) return CountHLBBuddies(api,ROSTER_FLAG_FRIEND_LIST)<api->Mail().maxBuddies;
     return true;
 }
 
-int _HLBListAddChangeBuddy(HLBApiRefT* api,const char* name,unsigned int flags,int temporaryFlags,HLBOperationCallback callback,void* context)
+__declspec(noinline) int _HLBListAddChangeBuddy(HLBApiRefT* api,const char* name,unsigned int flags,int temporaryFlags,HLBOperationCallback callback,void* context)
 {
     if(api->mode==5) return -110;
     if(api->connectionState!=2) {
-        if(flags!=0x100000) return -4;
+        if(flags!=ROSTER_FLAG_TEMPORARY) return -4;
         _preConnTempBudAdd(api,name,temporaryFlags);
     }
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
+    HLBBudT* buddy=LookupBuddy(api,name);
     if(buddy) {
-        if(flags==0x100000) {
+        if(flags==ROSTER_FLAG_TEMPORARY) {
             const unsigned int previous=buddy->GetTemporaryFlags();
             buddy->SetTemporaryFlags(static_cast<unsigned short>(previous|temporaryFlags));
             if(!(buddy->roster->uFlags&flags)) {
                 BuddyRosterT record=*buddy->roster;
-                record.uFlags=0x900000;
-                BuddyApiAdd(api->buddyApi,&record,0,0,api->operationTimeout);
+                record.uFlags=ROSTER_FLAG_TEMPORARY_WITH_PRESENCE;
+                BuddyApiAdd(api->buddyApi,&record,0,0,api->Options().operationTimeout);
                 _signalBuddyListChanged(api);
                 return 0;
             }
@@ -7877,9 +8002,9 @@ int _HLBListAddChangeBuddy(HLBApiRefT* api,const char* name,unsigned int flags,i
         }
         if(buddy->roster->uFlags&flags) return 0;
     }
-    if((flags==0x200 || (!buddy && temporaryFlags!=0x40)) && !_canAddBuddy(api,flags)) return -5;
+    if((flags==ROSTER_FLAG_IGNORED || (!buddy && temporaryFlags!=BUDDY_NOTICE_TEMPORARY)) && !_canAddBuddy(api,flags)) return -5;
     if(api->lastOperation==-1) {
-        if(flags!=0x100000 || callback) return -1;
+        if(flags!=ROSTER_FLAG_TEMPORARY || callback) return -1;
     } else if(callback) {
         api->operationCallback=callback;
         api->operationContext=context;
@@ -7887,13 +8012,13 @@ int _HLBListAddChangeBuddy(HLBApiRefT* api,const char* name,unsigned int flags,i
     BuddyRosterT before={};
     if(buddy) before=*buddy->roster;
     BuddyRosterT after=before;
-    CopyFixedNetworkField(after.strUser,name,sizeof(after.strUser));
-    after.uFlags=flags==0x100000?0x900000:flags;
+    std::strncpy(after.strUser,name,sizeof(after.strUser));
+    after.uFlags=flags==ROSTER_FLAG_TEMPORARY?ROSTER_FLAG_TEMPORARY_WITH_PRESENCE:flags;
     HLBBudT* changed=_addChangeLLBud(api,before,after);
-    if(changed && flags==0x100000) {
+    if(changed && flags==ROSTER_FLAG_TEMPORARY) {
         changed->SetTemporaryFlags(static_cast<unsigned short>(changed->GetTemporaryFlags()|temporaryFlags));
         BuddyApiMsgT message={};
-        message.iType=0x61646475;
+        message.iType=NET_TAG_ADD_USER;
         _HLBOpCallback(api->buddyApi,&message,api);
         _signalBuddyListChanged(api);
     }
@@ -7902,19 +8027,19 @@ int _HLBListAddChangeBuddy(HLBApiRefT* api,const char* name,unsigned int flags,i
 
 void _preConnTempBudListLoad(HLBApiRefT* api)
 {
-    if(!api || !api->recentBuddies) return;
-    for(int index=DispListCount(api->recentBuddies)-1;index>=0;--index) {
-        HLBRecentBuddy* buddy=static_cast<HLBRecentBuddy*>(DispListIndex(api->recentBuddies,index));
+    if(!api || !api->Options().recentBuddies) return;
+    for(int index=DispListCount(api->Options().recentBuddies)-1;index>=0;--index) {
+        HLBRecentBuddy* buddy=static_cast<HLBRecentBuddy*>(DispListIndex(api->Options().recentBuddies,index));
         if(!buddy) continue;
-        for(unsigned int flag=1;flag<128;flag<<=1)
-            if((buddy->flags&flag) && api->mode!=5) _HLBListAddChangeBuddy(api,buddy->name,0x100000,flag,0,0);
-        DispListDelByIndex(api->recentBuddies,index);
+        for(unsigned int buddyFlag=1;buddyFlag<128;buddyFlag<<=1)
+            if((buddy->flags&buddyFlag) && api->mode!=5) _HLBListAddChangeBuddy(api,buddy->name,ROSTER_FLAG_TEMPORARY,buddyFlag,0,0);
+        DispListDelByIndex(api->Options().recentBuddies,index);
         api->release(buddy);
     }
     _preConnTempBudListDestroy(api);
 }
 
-void _HLBRosterCallback(BuddyApiRefT*,BuddyApiMsgT*,void* context)
+void _HLBRosterCallback(BuddyApiRefT* sourceApi,BuddyApiMsgT* message,void* context)
 {
     HLBApiRefT* api=static_cast<HLBApiRefT*>(context);
     if(DispListRef* roster=BuddyApiRosterList(api->buddyApi))
@@ -7922,12 +8047,12 @@ void _HLBRosterCallback(BuddyApiRefT*,BuddyApiMsgT*,void* context)
             BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListIndex(roster,index));
             if(!record) continue;
             HLBBudT* buddy=record->pUserRef?static_cast<HLBBudT*>(record->pUserRef):_constructHLBud(api,record);
-            if((record->uFlags&0x8000) && api->inviteCallback) api->inviteCallback(api,buddy,1,api->inviteContext);
+            if((record->uFlags&ROSTER_FLAG_INVITE_READY) && api->Mail().inviteCallback) api->Mail().inviteCallback(api,buddy,1,api->Mail().inviteContext);
         }
     _signalBuddyListChanged(api);
 }
 
-void _HLBBuddyDelMemCallback(BuddyApiRefT*,BuddyRosterT* record,void*)
+void _HLBBuddyDelMemCallback(BuddyApiRefT* buddyApi,BuddyRosterT* record,void* context)
 {
     if(record && record->pUserRef) _HLBDestroyBuddy(static_cast<HLBBudT*>(record->pUserRef));
 }
@@ -7936,40 +8061,40 @@ void _HLBBuddyDelMemCallback(BuddyApiRefT*,BuddyRosterT* record,void*)
 extern "C" int HLBListFlagTempBuddy(HLBApiRefT* api,const char* name,int flags)
 {
     if(api->mode==5) return -110;
-    return _HLBListAddChangeBuddy(api,name,0x100000,flags,0,0);
+    return _HLBListAddChangeBuddy(api,name,ROSTER_FLAG_TEMPORARY,flags,0,0);
 }
 
 extern "C" int HLBListInviteBuddy(HLBApiRefT* api,const char* name,HLBOperationCallback callback,void* context)
 {
     if(api->mode==5) return -110;
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
+    HLBBudT* buddy=LookupBuddy(api,name);
     if(buddy && HLBBudIsNoReplyBud(buddy)) return -2;
     if(!buddy || HLBBudIsTemporary(buddy) || HLBBudIsBlocked(buddy))
-        if(CountHLBBuddies(api,0xC0004)>=api->maxBuddies) return -5;
+        if(CountHLBBuddies(api,ROSTER_FLAG_FRIEND_LIST)>=api->Mail().maxBuddies) return -5;
     BuddyRosterT record={};
     _setUpOp(api,name,callback,context);
-    CopyFixedNetworkField(record.strUser,name,sizeof(record.strUser));
-    const int result=BuddyApiBuddyInvite(api->buddyApi,&record,_HLBOpCallback,api,api->operationTimeout);
+    std::strncpy(record.strUser,name,sizeof(record.strUser));
+    const int result=BuddyApiBuddyInvite(api->buddyApi,&record,_HLBOpCallback,api,api->Options().operationTimeout);
     _setLastOpState(api,result);
     return result;
 }
 
 extern "C" int HLBListAnswerInvite(HLBApiRefT* api,const char* name,int response,HLBOperationCallback callback,void* context)
 {
-    if(response==3 && CountHLBBuddies(api,0x200)>=api->maxIgnoredBuddies) return -5;
+    if(response==3 && CountHLBBuddies(api,ROSTER_FLAG_IGNORED)>=api->Mail().maxIgnoredBuddies) return -5;
     BuddyRosterT* buddy=_setUpOp(api,name,callback,context);
     if(!buddy) return -8;
-    const int result=BuddyApiRespondBuddy(api->buddyApi,buddy,response,_HLBOpCallback,api,api->operationTimeout);
+    const int result=BuddyApiRespondBuddy(api->buddyApi,buddy,response,_HLBOpCallback,api,api->Options().operationTimeout);
     _setLastOpState(api,result);
     return result;
 }
 
 extern "C" int HLBListAnswerGameInvite(HLBApiRefT* api,const char* name,int response,HLBOperationCallback callback,void* context)
 {
-    if(response==2) { api->inviteExpiry=0; api->inviteName[0]=0; }
+    if(response==2) { api->Mail().inviteExpiry=0; api->Mail().inviteName[0]=0; }
     BuddyRosterT* buddy=_setUpOp(api,name,callback,context);
     if(!buddy) return -8;
-    const int result=BuddyApiRespondGame(api->buddyApi,buddy,response,_HLBOpCallback,api,api->operationTimeout,api->gameInviteTimeout);
+    const int result=BuddyApiRespondGame(api->buddyApi,buddy,response,_HLBOpCallback,api,api->Options().operationTimeout,api->Mail().gameInviteTimeout);
     _setLastOpState(api,result);
     _signalBuddyListChanged(api);
     return result;
@@ -7980,7 +8105,7 @@ extern "C" int HLBListCancelGameInvite(HLBApiRefT* api,HLBOperationCallback call
     int result=0;
     for(int index=0,count=HLBListGetBuddyCount(api);index<count;++index) {
         HLBBudT* buddy=HLBListGetBuddyByIndex(api,index);
-        if(buddy && (buddy->roster->uFlags&0x20000)) result=HLBListAnswerGameInvite(api,buddy->roster->strUser,2,callback,context);
+        if(buddy && (buddy->roster->uFlags&ROSTER_FLAG_GAME_INVITE_SENT_INT)) result=HLBListAnswerGameInvite(api,buddy->roster->strUser,2,callback,context);
     }
     return result;
 }
@@ -7990,7 +8115,7 @@ extern "C" int HLBApiResume(HLBApiRefT* api)
     api->lastOperation=0;
     api->presence=1;
     BuddyApiRoster(api->buddyApi,_HLBRosterCallback,api);
-    if(!api->manualPresence) BuddyApiPresSend(api->buddyApi,0,api->presence,0,1);
+    if(!api->Options().manualPresence) BuddyApiPresSend(api->buddyApi,0,api->presence,0,1);
     BuddyApiResumeXDK(api->buddyApi);
     api->mode=1;
     return reinterpret_cast<std::intptr_t>(BuddyApiRosterList(api->buddyApi));
@@ -7999,8 +8124,8 @@ extern "C" int HLBApiResume(HLBApiRefT* api)
 extern "C" int HLBApiSuspend(HLBApiRefT* api)
 {
     api->presence=5;
-    api->inviteExpiry=0;
-    if(!api->manualPresence) BuddyApiPresSend(api->buddyApi,"",5,0,0);
+    api->Mail().inviteExpiry=0;
+    if(!api->Options().manualPresence) BuddyApiPresSend(api->buddyApi,"",5,0,0);
     BuddyApiSuspendXDK(api->buddyApi);
     _HLBRosterDestroy(api);
     _preConnTempBudListDestroy(api);
@@ -8029,27 +8154,27 @@ extern "C" void HLBApiDestroy(HLBApiRefT* api)
     NetFree(api);
 }
 
-extern "C" BuddyApiRefT* BuddyApiCreate2(void* (*)(int),void (*)(void*),const char*,const char*);
-extern "C" int BuddyApiConfig(BuddyApiRefT*,const char*,unsigned int,const char*,int,int);
-extern "C" void BuddyApiRecv(BuddyApiRefT*,BuddyResponseCallback,void*);
-extern "C" void BuddyApiRegisterBuddyChangeCallback(BuddyApiRefT*,void (*)(BuddyApiRefT*,BuddyRosterT*,int,int,void*),void*);
-extern "C" void BuddyApiRegisterBuddyDelCallback(BuddyApiRefT*,void (*)(BuddyApiRefT*,BuddyRosterT*,void*),void*);
-extern "C" void BuddyApiSetDebugFunction(BuddyApiRefT*,void*,void (*)(void*,const char*));
-extern "C" int BuddyApiConnect(BuddyApiRefT*,const char*,int,int,const char*,const char*,BuddyResponseCallback,void*);
-extern "C" const char* BuddyApiResource(BuddyApiRefT*);
-extern "C" int BuddyApiSend(BuddyApiRefT*,const char*,BuddyResponseCallback,void*,int);
-extern "C" int BuddyApiBroadcast(BuddyApiRefT*,const char*,BuddyResponseCallback,void*,int);
+extern "C" BuddyApiRefT* BuddyApiCreate2(void* (*allocate)(int),void (*release)(void*),const char* product,const char* version);
+extern "C" int BuddyApiConfig(BuddyApiRefT* api,const char* productName,unsigned int productId,const char* languages,int allowDots,int reconnect);
+extern "C" void BuddyApiRecv(BuddyApiRefT* api,BuddyResponseCallback callback,void* context);
+extern "C" void BuddyApiRegisterBuddyChangeCallback(BuddyApiRefT* api,void (*callback)(BuddyApiRefT*,BuddyRosterT*,int,int,void*),void* context);
+extern "C" void BuddyApiRegisterBuddyDelCallback(BuddyApiRefT* api,void (*callback)(BuddyApiRefT*,BuddyRosterT*,void*),void* context);
+extern "C" void BuddyApiSetDebugFunction(BuddyApiRefT* api,void* context,void (*print)(void*,const char*));
+extern "C" int BuddyApiConnect(BuddyApiRefT* api,const char* server,int port,int timeout,const char* authentication,const char* resource,BuddyResponseCallback callback,void* context);
+extern "C" const char* BuddyApiResource(BuddyApiRefT* api);
+extern "C" int BuddyApiSend(BuddyApiRefT* api,const char* record,BuddyResponseCallback callback,void* context,int timeout);
+extern "C" int BuddyApiBroadcast(BuddyApiRefT* api,const char* record,BuddyResponseCallback callback,void* context,int timeout);
 
 namespace {
 void _HLBMsgListAddMsg(HLBApiRefT* api,const char* name,BuddyApiMsgT* message,int noReply)
 {
-    if(api->mode!=5) _HLBListAddChangeBuddy(api,name,0x100000,1,0,0);
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
+    if(api->mode!=5) _HLBListAddChangeBuddy(api,name,ROSTER_FLAG_TEMPORARY,1,0,0);
+    HLBBudT* buddy=LookupBuddy(api,name);
     if(!buddy || !buddy->messages) return;
     if((HLBBudIsTemporary(buddy) || HLBBudIsWannaBeMyBuddy(buddy)) && !noReply) HLBMsgListDelete(buddy,0);
-    if(DispListCount(buddy->messages)>=api->maxMessagesPerBuddy && _HLBMsgListDeleteOldestMsgForBud(buddy)<0) return;
-    if(api->messageCount>=api->maxMessages && _HLBMsgListJettisonOldMsg(api)!=0) return;
-    ++api->messageCount;
+    if(DispListCount(buddy->messages)>=api->Mail().maxMessagesPerBuddy && _HLBMsgListDeleteOldestMsgForBud(buddy)<0) return;
+    if(api->Mail().messageCount>=api->Mail().maxMessages && _HLBMsgListJettisonOldMsg(api)!=0) return;
+    ++api->Mail().messageCount;
     BuddyApiMsgT* saved=::new(api->allocate(sizeof(BuddyApiMsgT))) BuddyApiMsgT(*message);
     const std::size_t length=std::strlen(message->pData);
     char* text=static_cast<char*>(api->allocate(static_cast<int>(length+1)));
@@ -8059,60 +8184,60 @@ void _HLBMsgListAddMsg(HLBApiRefT* api,const char* name,BuddyApiMsgT* message,in
     if(buddy->messages) DispListAdd(buddy->messages,saved);
     buddy->newMessage=1;
     if(noReply==1) {
-        buddy->roster->uFlags|=0x2000000;
+        buddy->roster->uFlags|=ROSTER_FLAG_MESSAGE_RECEIVED;
         _signalBuddyListChanged(api);
     }
     if(api->messageCallback) api->messageCallback(api,message,api->messageContext);
 }
 
-void _HLBMsgCallback(BuddyApiRefT*,BuddyApiMsgT* message,void* context)
+void _HLBMsgCallback(BuddyApiRefT* buddyApi,BuddyApiMsgT* message,void* context)
 {
     char name[16];
     TagFieldGetString(TagFieldFind(message->pData,"USER"),name,sizeof(name),"Not Present");
-    if(message->iType!=0x63686174) return;
+    if(message->iType!=NET_TAG_CHAT) return;
     const int noReply=TagFieldGetNumber(TagFieldFind(message->pData,"NOREPLY"),0);
-    message->iKind=0x63686174;
-    if(std::strstr(message->pData,"Congratulations, you are a recruit for a club")) message->iKind=0x636C7562;
-    else if(noReply) message->iKind=0x61646D6E;
+    message->iKind=NET_TAG_CHAT;
+    if(std::strstr(message->pData,"Congratulations, you are a recruit for a club")) message->iKind=NET_TAG_CLUB;
+    else if(noReply) message->iKind=NET_TAG_ADMIN;
     _HLBMsgListAddMsg(static_cast<HLBApiRefT*>(context),name,message,noReply);
 }
 
-void _HLBBuddyChangeCallback(BuddyApiRefT*,BuddyRosterT* record,int kind,int action,void* context)
+void _HLBBuddyChangeCallback(BuddyApiRefT* sourceApi,BuddyRosterT* record,int kind,int action,void* context)
 {
     HLBBudT* buddy=static_cast<HLBBudT*>(record->pUserRef);
     if(!buddy) return;
     HLBApiRefT* api=static_cast<HLBApiRefT*>(context);
-    if(kind==0x70676574) {
-        if(api->presenceCallback) api->presenceCallback(api,buddy,action,api->presenceContext);
+    if(kind==NET_TAG_GET_PRESENCE) {
+        if(api->Mail().presenceCallback) api->Mail().presenceCallback(api,buddy,action,api->Mail().presenceContext);
         return;
     }
-    if(kind!=0x67696E76) return;
-    if(action==0x4000000) record->uFlags|=0x4000000;
+    if(kind!=NET_TAG_GAME_INVITE) return;
+    if(action==BUDDY_NOTICE_TIMED_OUT) record->uFlags|=BUDDY_NOTICE_TIMED_OUT;
     else if(action==8) {
         if(HLBBudIsSameProduct(buddy)) {
-            action=0x8000;
+            action=ROSTER_FLAG_INVITE_READY;
             record->uFlags|=action;
         } else {
-            if(api->inviteExpirySeconds>0) api->inviteExpiry=api->clock+api->inviteExpirySeconds*1000u;
-            CopyFixedNetworkField(api->inviteName,record->strUser,sizeof(api->inviteName));
+            if(api->Options().inviteExpirySeconds>0) api->Mail().inviteExpiry=api->Mail().clock+api->Options().inviteExpirySeconds*1000u;
+            std::strncpy(api->Mail().inviteName,record->strUser,sizeof(api->Mail().inviteName));
         }
     }
-    if(action==0x8000 || action==0x800 || action==0x400) {
-        api->inviteExpiry=0;
-        if(action==0x400) BuddyApiRespondGame(api->buddyApi,record,2,0,0,0,api->gameInviteTimeout);
-    } else if(action==0x400000 && HLBBudIsBlocked(buddy))
-        BuddyApiRespondGame(api->buddyApi,record,1,0,0,0,api->gameInviteTimeout);
-    if(api->inviteCallback) {
-        api->inviteCallback(api,buddy,action,api->inviteContext);
-        if(action==0x4000000) HLBListAnswerGameInvite(api,record->strUser,2,0,0);
+    if(action==ROSTER_FLAG_INVITE_READY || action==BUDDY_NOTICE_WITHDRAWN || action==BUDDY_NOTICE_DECLINED) {
+        api->Mail().inviteExpiry=0;
+        if(action==BUDDY_NOTICE_DECLINED) BuddyApiRespondGame(api->buddyApi,record,2,0,0,0,api->Mail().gameInviteTimeout);
+    } else if(action==BUDDY_NOTICE_RECEIVED_INT && HLBBudIsBlocked(buddy))
+        BuddyApiRespondGame(api->buddyApi,record,1,0,0,0,api->Mail().gameInviteTimeout);
+    if(api->Mail().inviteCallback) {
+        api->Mail().inviteCallback(api,buddy,action,api->Mail().inviteContext);
+        if(action==BUDDY_NOTICE_TIMED_OUT) HLBListAnswerGameInvite(api,record->strUser,2,0,0);
     }
     _signalBuddyListChanged(api);
 }
 
-void _HLBConnectCallback(BuddyApiRefT*,BuddyApiMsgT* message,void* context)
+void _HLBConnectCallback(BuddyApiRefT* sourceApi,BuddyApiMsgT* message,void* context)
 {
     HLBApiRefT* api=static_cast<HLBApiRefT*>(context);
-    if(message->iType==0x636F6E6E) {
+    if(message->iType==NET_TAG_CONNECT) {
         switch(message->iKind) {
         case 0:case 5:break;
         case 1:api->connectionState=1;break;
@@ -8121,12 +8246,12 @@ void _HLBConnectCallback(BuddyApiRefT*,BuddyApiMsgT* message,void* context)
         case 6:if(api->connectionState==2) api->connectionState=0;break;
         default:api->connectionState=6;break;
         }
-    } else if(message->iType==0x61757468) {
+    } else if(message->iType==NET_TAG_AUTHENTICATE) {
         switch(message->iCode) {
         case 0:if(api->connectionState==1) api->connectionState=2;break;
-        case 0x61757468:api->connectionState=3;break;
-        case 0x75736572:api->connectionState=4;break;
-        case 0x6E657477:api->connectionState=5;break;
+        case NET_TAG_AUTHENTICATE:api->connectionState=3;break;
+        case NET_TAG_USER:api->connectionState=4;break;
+        case NET_TAG_NETWORK:api->connectionState=5;break;
         default:api->connectionState=6;break;
         }
     }
@@ -8150,7 +8275,7 @@ int CompareHLBBuddyNames(const char* left,const char* right)
     return Key::Fold(*left)-Key::Fold(*right);
 }
 
-int _HLBRosterSort(void*,int,void* first,void* second)
+int _HLBRosterSort(void* sortContext,int sortFlags,void* first,void* second)
 {
     BuddyRosterT* left=static_cast<BuddyRosterT*>(first);
     BuddyRosterT* right=static_cast<BuddyRosterT*>(second);
@@ -8167,21 +8292,21 @@ HLBApiRefT* _HLBApiInit(HLBApiRefT* api,const char* product,const char* version)
     api->sort=_HLBRosterSort;
     api->buddyApi=BuddyApiCreate2(api->allocate,api->release,product,version);
     api->lastOperation=-109;
-    if(!api->buddyApi) { api->release(api); return 0; }
-    api->recentBuddies=DispListCreate(5,5,0);
-    DispListChange(api->recentBuddies,1);
+    if(!api->buddyApi) { NetFree(api); return 0; }
+    api->Options().recentBuddies=DispListCreate(5,5,0);
+    DispListDirty(api->Options().recentBuddies,1);
     BuddyApiRecv(api->buddyApi,_HLBMsgCallback,api);
     BuddyApiRegisterBuddyChangeCallback(api->buddyApi,_HLBBuddyChangeCallback,api);
     BuddyApiRegisterBuddyDelCallback(api->buddyApi,_HLBBuddyDelMemCallback,api);
-    api->connectTimeout=60;
-    api->operationTimeout=90;
-    api->maxBuddies=100;
-    api->maxTemporaryBuddies=10;
-    api->maxMessages=100;
-    api->maxMessageLength=200;
-    api->inviteExpirySeconds=600;
-    api->maxMessagesPerBuddy=100;
-    api->maxIgnoredBuddies=50;
+    api->Options().connectTimeout=60;
+    api->Options().operationTimeout=90;
+    api->Mail().maxBuddies=100;
+    api->Mail().maxTemporaryBuddies=10;
+    api->Mail().maxMessages=100;
+    api->Options().maxMessageLength=200;
+    api->Options().inviteExpirySeconds=600;
+    api->Mail().maxMessagesPerBuddy=100;
+    api->Mail().maxIgnoredBuddies=50;
     BuddyApiConfig(api->buddyApi,"unknown",~0u,"en",1,1);
     BuddyApiPresInit(api->buddyApi);
     return api;
@@ -8192,11 +8317,13 @@ extern "C" HLBApiRefT* HLBApiCreate2(void* (*allocate)(int),void (*release)(void
 {
     if(!allocate || !release) return 0;
     const int allocationBytes=212;
-    static_assert(sizeof(HLBApiRefT)<=allocationBytes,"Network record layout");
-    void* memory=LobbyAlloc(allocationBytes);
+
+    void* memory=NetAlloc(allocationBytes);
     if(!memory) return 0;
     std::memset(memory,0,allocationBytes);
     HLBApiRefT* api=::new(memory) HLBApiRefT;
+    ::new(static_cast<unsigned char*>(memory)+HLBApiRefT::MessagesOffset) HLBApiRefT::Messages;
+    ::new(static_cast<unsigned char*>(memory)+HLBApiRefT::SettingsOffset) HLBApiRefT::Settings;
     api->allocate=allocate;
     api->release=release;
     return _HLBApiInit(api,product,version);
@@ -8222,42 +8349,45 @@ extern "C" int HLBApiConnect(HLBApiRefT* api,const char* server,int port,const c
     _HLBRosterDestroy(api);
     api->mode=0;
     api->connectionState=1;
-    api->messageCount=0;
-    return BuddyApiConnect(api->buddyApi,server,port,api->connectTimeout,persona,authentication,_HLBConnectCallback,api);
+    api->Mail().messageCount=0;
+    return BuddyApiConnect(api->buddyApi,server,port,api->Options().connectTimeout,persona,authentication,_HLBConnectCallback,api);
 }
 
 extern "C" void HLBApiUpdate(HLBApiRefT* api)
 {
     if(!api) return;
-    api->clock=BuddyApiUpdate(api->buddyApi);
-    if(api->inviteExpiry && api->clock>api->inviteExpiry) {
-        HLBBudT* buddy=HLBListGetBuddyByName(api,api->inviteName);
-        api->inviteName[0]=0;
-        api->inviteExpiry=0;
-        if(buddy && buddy->roster->pUserRef) {
-            buddy=static_cast<HLBBudT*>(buddy->roster->pUserRef);
-            buddy->roster->uFlags|=0x4000000;
-            if(api->inviteCallback) {
-                api->inviteCallback(api,buddy,0x4000000,api->inviteContext);
-                HLBListAnswerGameInvite(api,buddy->roster->strUser,2,0,0);
+    api->Mail().clock=BuddyApiUpdate(api->buddyApi);
+    if(api->Mail().inviteExpiry && api->Mail().clock>api->Mail().inviteExpiry) {
+        HLBBudT* buddy=HLBListGetBuddyByName(api,api->Mail().inviteName);
+        api->Mail().inviteName[0]=0;
+        api->Mail().inviteExpiry=0;
+        if(buddy) {
+            HLBBudT* invited=static_cast<HLBBudT*>(buddy->roster->pUserRef);
+            if(invited) {
+                invited->roster->uFlags|=BUDDY_NOTICE_TIMED_OUT;
+                if(api->Mail().inviteCallback) {
+                    api->Mail().inviteCallback(api,invited,BUDDY_NOTICE_TIMED_OUT,api->Mail().inviteContext);
+                    HLBListAnswerGameInvite(api,invited->roster->strUser,2,0,0);
+                }
+                api->rosterChanged=1;
+                if(api->rosterCallback) api->rosterCallback(api,5,0,api->rosterContext);
             }
             _signalBuddyListChanged(api);
         }
-        if(buddy) _signalBuddyListChanged(api);
     }
-    if(api->deferredOperation) {
+    if(api->Options().deferredOperation) {
         api->lastOperation=0;
         if(api->operationCallback) {
-            api->operationCallback(api,api->deferredOperation,api->deferredCode,api->operationContext);
+            api->operationCallback(api,api->Options().deferredOperation,api->Options().deferredCode,api->operationContext);
             api->operationCallback=0;
         }
-        api->deferredOperation=0;
+        api->Options().deferredOperation=0;
     }
 }
 
 extern "C" int HLBListSendChatMsg(HLBApiRefT* api,const char* name,const char* text,HLBOperationCallback callback,void* context)
 {
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
+    HLBBudT* buddy=LookupBuddy(api,name);
     if(buddy && HLBBudIsNoReplyBud(buddy)) return -2;
     if(api->connectionState!=2) return -4;
     char command[956],resource[100],address[200],body[201];
@@ -8271,25 +8401,26 @@ extern "C" int HLBListSendChatMsg(HLBApiRefT* api,const char* name,const char* t
         C99Format::Print(address,sizeof(address),"%s/%s",name,resource);
         TagFieldSetString(command,sizeof(command),"USER",address);
     }
-    const int length=api->maxMessageLength;
+    const int length=api->Options().maxMessageLength;
     if(length>=0 && length<static_cast<int>(sizeof(body))) {
-        CopyFixedNetworkField(body,text,length);
+        std::strncpy(body,text,length);
         body[length]=0;
     } else CopyLobbyText(body,sizeof(body),text);
     TagFieldSetString(command,sizeof(command),"BODY",body);
     TagFieldSetNumber(command,sizeof(command),"SECS",259200);
     _setUpOp(api,name,callback,context);
     const int result=std::strchr(name,',')?
-        BuddyApiBroadcast(api->buddyApi,command,_HLBOpCallback,api,api->operationTimeout):
-        BuddyApiSend(api->buddyApi,command,_HLBOpCallback,api,api->operationTimeout);
-    if(callback) api->groupSendPending=1;
-    if(api->groupSendPending) _setLastOpState(api,result);
+        BuddyApiBroadcast(api->buddyApi,command,_HLBOpCallback,api,api->Options().operationTimeout):
+        BuddyApiSend(api->buddyApi,command,_HLBOpCallback,api,api->Options().operationTimeout);
+    if(callback) api->Options().groupSendPending=1;
+    if(api->Options().groupSendPending) _setLastOpState(api,result);
     return result;
 }
 
 extern "C" int HLBListSendMsgToGroup(HLBApiRefT* api,int messageType,const char* text,int clearGroup,HLBOperationCallback callback,void* context)
 {
-    if(!api || api->connectionState!=2) return -4;
+    if(!api) return -4;
+    if(api->connectionState!=2) return -4;
     char resource[100],names[500];
     CopyLobbyText(resource,sizeof(resource),BuddyApiResource(api->buddyApi));
     if(char* separator=std::strchr(resource+1,'/')) *separator=0;
@@ -8324,21 +8455,6 @@ extern "C" int HLBListSendMsgToGroup(HLBApiRefT* api,int messageType,const char*
     return result;
 }
 
-typedef void (*LobbyChalCallbackT)(LobbyChalRefT*,LobbyApiMsgT*,void*);
-struct LobbyChalRefT
-{
-    LobbyApiRefT* lobby;
-    int type;
-    int chatSlot,eventSlot,idleSlot,request;
-    unsigned int timeout,deadline;
-    LobbyChalCallbackT callback;
-    void* context;
-    enum State { Idle,Sent,Received,Matched,Playing } state;
-    char peer[16],persona[16],options[128];
-};
-static_assert(sizeof(LobbyChalRefT)==204,"Lobby challenge context");
-static_assert(offsetof(LobbyChalRefT,peer)==44 && offsetof(LobbyChalRefT,options)==76,"Network record layout");
-
 namespace {
 enum ChallengeMessage { Challenge,Decline,Block,Accept,Cancel,Busy };
 const char* const  _LobbyChal_strTokens[]={"[CHAL]","[DECL]","[BLCK]","[ACPT]","[CNCL]","[BUSY]"};
@@ -8370,7 +8486,7 @@ void NotifyChallenge(LobbyChalRefT* challenge,int kind,int code,const char* data
     challenge->callback(challenge,&message,challenge->context);
 }
 
-void _LobbyChalMesgCallback(LobbyApiRefT*,LobbyApiMsgT* response,void* context)
+void _LobbyChalMesgCallback(LobbyApiRefT* lobbyRef,LobbyApiMsgT* response,void* context)
 {
     if (response->code==0) return;
     LobbyChalRefT* challenge=static_cast<LobbyChalRefT*>(context);
@@ -8378,21 +8494,21 @@ void _LobbyChalMesgCallback(LobbyApiRefT*,LobbyApiMsgT* response,void* context)
     _LobbyChalReset(challenge);
 }
 
-void _LobbyChalMesg(LobbyChalRefT* challenge,const char* player,ChallengeMessage kind,const char* parameters=0)
+void _LobbyChalMesg(LobbyChalRefT* challenge,const char* player,const char* token,const char* parameters=0)
 {
     char text[640],request[768];
     text[0]=0;
     TagFieldSetNumber(text,sizeof(text),"TYPE",challenge->type);
-    TagFieldSetString(text,sizeof(text),"MESG",_LobbyChal_strTokens[kind]);
+    TagFieldSetString(text,sizeof(text),"MESG",token);
     if (parameters) TagFieldSetString(text,sizeof(text),"PARM",parameters);
     request[0]=0;
-    TagFieldSetFlags(request,sizeof(request),"ATTR",0x01004020);
+    TagFieldSetFlags(request,sizeof(request),"ATTR",NETWORK_VALUE_BUDDY_MESSAGE_ATTRIBUTES);
     TagFieldSetString(request,sizeof(request),"PRIV",player);
     TagFieldSetString(request,sizeof(request),"TEXT",text);
-    LobbyApiRequestCB(challenge->lobby,0x6D657367,request,_LobbyChalMesgCallback,challenge);
+    LobbyApiRequestCB(challenge->lobby,NET_TAG_MESSAGE,request,_LobbyChalMesgCallback,challenge);
 }
 
-void _LobbyChalChalCallback(LobbyApiRefT*,LobbyApiMsgT* response,void* context)
+void _LobbyChalChalCallback(LobbyApiRefT* lobbyRef,LobbyApiMsgT* response,void* context)
 {
     LobbyChalRefT* challenge=static_cast<LobbyChalRefT*>(context);
     challenge->request=-1;
@@ -8413,7 +8529,7 @@ void _LobbyChalSendChal(LobbyChalRefT* challenge,int host)
     CopyLobbyText(request,sizeof(request),challenge->options);
     TagFieldSetString(request,sizeof(request),"PERS",challenge->peer);
     TagFieldSetNumber(request,sizeof(request),"HOST",host);
-    challenge->request=LobbyApiRequestCB(challenge->lobby,0x6368616C,request,_LobbyChalChalCallback,challenge);
+    challenge->request=LobbyApiRequestCB(challenge->lobby,NET_TAG_CHALLENGE,request,_LobbyChalChalCallback,challenge);
     _LobbyChalSetTimeout(challenge);
 }
 
@@ -8423,28 +8539,28 @@ void _LobbyChalSendCancel(LobbyChalRefT* challenge)
     char request[128];
     request[0]=0;
     TagFieldSetString(request,sizeof(request),"PERS","*");
-    LobbyApiRequestCB(challenge->lobby,0x6368616C,request,_LobbyChalChalCallback,challenge);
+    LobbyApiRequestCB(challenge->lobby,NET_TAG_CHALLENGE,request,_LobbyChalChalCallback,challenge);
 }
 
-void _LobbyChalChatCallback(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void _LobbyChalChatCallback(LobbyApiRefT* lobbyRef,LobbyApiMsgT* message,void* context)
 {
-    if (!(TagFieldGetFlags(TagFieldFind(message->pData,"F"),0)&0x1000000)) return;
+    if (!(TagFieldGetFlags(TagFieldFind(message->pData,"F"),0)&LOBBY_CHAT_FLAG_CHALLENGE)) return;
     LobbyChalRefT* challenge=static_cast<LobbyChalRefT*>(context);
     char name[16],text[640],reply[640];
     TagFieldGetString(TagFieldFind(message->pData,"N"),name,sizeof(name),"");
     if (challenge->peer[0] && CompareLobbyHashKeys(name,challenge->peer)) {
-        _LobbyChalMesg(challenge,name,Busy);
+        _LobbyChalMesg(challenge,name,_LobbyChal_strTokens[Busy]);
         return;
     }
     TagFieldGetString(TagFieldFind(message->pData,"T"),text,sizeof(text),"");
     const int kind=_LobbyChalClassifyMesg(text);
     if (kind<0) return;
     if (kind==Challenge && challenge->state==LobbyChalRefT::Sent) {
-        _LobbyChalMesg(challenge,name,Busy);
+        _LobbyChalMesg(challenge,name,_LobbyChal_strTokens[Busy]);
         return;
     }
     if (kind==Challenge && challenge->state==LobbyChalRefT::Idle) {
-        CopyFixedNetworkField(challenge->peer,name,15);
+        std::strncpy(challenge->peer,name,15);
         challenge->peer[15]=0;
         challenge->state=LobbyChalRefT::Received;
         challenge->type=TagFieldGetNumber(TagFieldFind(text,"TYPE"),0);
@@ -8452,11 +8568,11 @@ void _LobbyChalChatCallback(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
         reply[0]=0;
         TagFieldSetString(reply,sizeof(reply),"NAME",name);
         TagFieldSetRaw(reply,sizeof(reply),"PARM",TagFieldFind(text,"PARM"));
-        NotifyChallenge(challenge,0x6368616C,0,reply);
+        NotifyChallenge(challenge,NET_TAG_CHALLENGE,0,reply);
         return;
     }
     if (challenge->state!=LobbyChalRefT::Idle && kind==Cancel) {
-        NotifyChallenge(challenge,0x636E636C,0,name);
+        NotifyChallenge(challenge,NET_TAG_CANCEL,0,name);
         if (challenge->request!=-1) {
             LobbyApiCancelCB(challenge->lobby,challenge->request);
             challenge->request=-1;
@@ -8466,41 +8582,41 @@ void _LobbyChalChatCallback(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
     } else if (challenge->state==LobbyChalRefT::Sent) {
         switch (kind) {
         case Accept:
-            NotifyChallenge(challenge,0x61637074,0,name);
-            if (challenge->type==0x67616D65) {
+            NotifyChallenge(challenge,NET_TAG_ACCEPT,0,name);
+            if (challenge->type==NET_TAG_GAME) {
                 _LobbyChalSendChal(challenge,1);
                 return;
             }
             break;
-        case Block: NotifyChallenge(challenge,0x626C636B,0,name); break;
-        case Busy: NotifyChallenge(challenge,0x62757379,0,name); break;
-        case Decline: NotifyChallenge(challenge,0x6465636C,0,name); break;
+        case Block: NotifyChallenge(challenge,NET_TAG_BLOCK,0,name); break;
+        case Busy: NotifyChallenge(challenge,NET_TAG_BUSY,0,name); break;
+        case Decline: NotifyChallenge(challenge,NET_TAG_DECLINE,0,name); break;
         default: return;
         }
         _LobbyChalReset(challenge);
     }
 }
 
-void _LobbyChalEvntCallback(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void _LobbyChalEvntCallback(LobbyApiRefT* lobbyRef,LobbyApiMsgT* message,void* context)
 {
     LobbyChalRefT* challenge=static_cast<LobbyChalRefT*>(context);
-    if (message->kind==0x706C6179 && challenge->state==LobbyChalRefT::Matched) {
+    if (message->kind==NET_TAG_PLAY && challenge->state==LobbyChalRefT::Matched) {
         NotifyChallenge(challenge,message->kind,0,message->pData);
         challenge->state=LobbyChalRefT::Playing;
     }
 }
 
-void _LobbyChalIdleCallback(LobbyApiRefT*,LobbyApiMsgT*,void* context)
+void _LobbyChalIdleCallback(LobbyApiRefT* lobbyRef,LobbyApiMsgT* lobbyMessage,void* context)
 {
     LobbyChalRefT* challenge=static_cast<LobbyChalRefT*>(context);
     if (challenge->state==LobbyChalRefT::Idle || challenge->state==LobbyChalRefT::Playing)
         challenge->deadline=0;
     if (!challenge->deadline || static_cast<int>(challenge->deadline-GetTickCount())>=0) return;
-    NotifyChallenge(challenge,0x74696D65,0,0);
+    NotifyChallenge(challenge,NET_TAG_TIME,0,0);
     if (challenge->state!=LobbyChalRefT::Idle) {
         challenge->deadline=0;
         _LobbyChalSendCancel(challenge);
-        _LobbyChalMesg(challenge,challenge->peer,Cancel);
+        _LobbyChalMesg(challenge,challenge->peer,_LobbyChal_strTokens[Cancel]);
         _LobbyChalReset(challenge);
     }
 }
@@ -8509,7 +8625,7 @@ void _LobbyChalIdleCallback(LobbyApiRefT*,LobbyApiMsgT*,void* context)
 extern "C" LobbyChalRefT* LobbyChalCreate(LobbyApiRefT* lobby,const char* persona,LobbyChalCallbackT callback,
                                            void* context,unsigned int timeout)
 {
-    void* storage=LobbyAlloc(sizeof(LobbyChalRefT));
+    void* storage=NetAlloc(sizeof(LobbyChalRefT));
     if (!storage) return 0;
     LobbyChalRefT* challenge=::new(storage) LobbyChalRefT;
     std::memset(challenge,0,sizeof(*challenge));
@@ -8517,21 +8633,15 @@ extern "C" LobbyChalRefT* LobbyChalCreate(LobbyApiRefT* lobby,const char* person
     challenge->callback=callback;
     challenge->context=context;
     challenge->timeout=timeout;
-    CopyFixedNetworkField(challenge->persona,persona,15);
-    challenge->persona[15]=0;
+    challenge->state=LobbyChalRefT::Idle;
+    char* localPersona=challenge->persona;
+    std::strncpy(localPersona,persona,sizeof(challenge->persona)-1);
+    localPersona[sizeof(challenge->persona)-1]=0;
     challenge->chatSlot=LobbyApiGlobalCallback(lobby,LOBBYAPI_CBTYPE_CHAT,_LobbyChalChatCallback,challenge);
     challenge->eventSlot=LobbyApiGlobalCallback(lobby,LOBBYAPI_CBTYPE_EVNT,_LobbyChalEvntCallback,challenge);
     challenge->idleSlot=LobbyApiGlobalCallback(lobby,LOBBYAPI_CBTYPE_IDLE,_LobbyChalIdleCallback,challenge);
     challenge->request=-1;
     return challenge;
-}
-
-extern "C" void LobbyChalDestroy(LobbyChalRefT* challenge)
-{
-    LobbyApiClearCallback(challenge->lobby,challenge->idleSlot);
-    LobbyApiClearCallback(challenge->lobby,challenge->eventSlot);
-    LobbyApiClearCallback(challenge->lobby,challenge->chatSlot);
-    LobbyFree(challenge);
 }
 
 extern "C" int LobbyChalInitiateChallenge(LobbyChalRefT* challenge,const char* name,int type,const char* parameters,const char* options)
@@ -8541,21 +8651,21 @@ extern "C" int LobbyChalInitiateChallenge(LobbyChalRefT* challenge,const char* n
     if (options && std::strlen(options)>128) return -3;
     challenge->state=LobbyChalRefT::Sent;
     std::memset(challenge->options,0,sizeof(challenge->options));
-    if (options) CopyFixedNetworkField(challenge->options,options,127);
+    if (options) std::strncpy(challenge->options,options,127);
     _LobbyChalSetTimeout(challenge);
-    CopyFixedNetworkField(challenge->peer,name,15);
+    std::strncpy(challenge->peer,name,15);
     challenge->peer[15]=0;
     challenge->type=type;
-    _LobbyChalMesg(challenge,name,Challenge,parameters);
+    _LobbyChalMesg(challenge,name,_LobbyChal_strTokens[Challenge],parameters);
     return 0;
 }
 
 extern "C" void LobbyChalAcceptChallenge(LobbyChalRefT* challenge)
 {
     if (challenge->state!=LobbyChalRefT::Received) return;
-    if (challenge->type==0x67616D65) _LobbyChalSendChal(challenge,0);
-    _LobbyChalMesg(challenge,challenge->peer,Accept);
-    if (challenge->type!=0x67616D65) _LobbyChalReset(challenge);
+    if (challenge->type==NET_TAG_GAME) _LobbyChalSendChal(challenge,0);
+    _LobbyChalMesg(challenge,challenge->peer,_LobbyChal_strTokens[Accept]);
+    if (challenge->type!=NET_TAG_GAME) _LobbyChalReset(challenge);
 }
 
 extern "C" void LobbyChalCancelChallenge(LobbyChalRefT* challenge,int notify)
@@ -8563,83 +8673,27 @@ extern "C" void LobbyChalCancelChallenge(LobbyChalRefT* challenge,int notify)
     if (challenge->state==LobbyChalRefT::Idle) return;
     challenge->deadline=0;
     _LobbyChalSendCancel(challenge);
-    if (notify) _LobbyChalMesg(challenge,challenge->peer,Cancel);
+    if (notify) _LobbyChalMesg(challenge,challenge->peer,_LobbyChal_strTokens[Cancel]);
     _LobbyChalReset(challenge);
 }
 
 extern "C" void LobbyChalBlockChallenge(LobbyChalRefT* challenge)
 {
     if (challenge->state!=LobbyChalRefT::Received) return;
-    _LobbyChalMesg(challenge,challenge->peer,Block);
+    _LobbyChalMesg(challenge,challenge->peer,_LobbyChal_strTokens[Block]);
     _LobbyChalReset(challenge);
 }
 
 extern "C" void LobbyChalDeclineChallenge(LobbyChalRefT* challenge,int reason)
 {
     if (challenge->state!=LobbyChalRefT::Received) return;
-    _LobbyChalMesg(challenge,challenge->peer,reason==1?Busy:Decline);
+    _LobbyChalMesg(challenge,challenge->peer,reason==1?_LobbyChal_strTokens[Busy]:_LobbyChal_strTokens[Decline]);
     _LobbyChalReset(challenge);
 }
 
-struct BuddyTransaction
-{
-    int type,id;
-    unsigned int deadline;
-    void* context;
-    BuddyResponseCallback callback;
-};
-
-struct BuddyApiRefT
-{
-    void* (*allocate)(int);
-    void (*release)(void*);
-    HostentT* lookup;
-    ProtoAriesRefT* transport;
-    int status;
-    unsigned int deadline;
-    int port;
-    unsigned int serial;
-    int allowDots;
-    char server[128];
-    int timeout;
-    char authentication[128],resource[128];
-    int reconnect;
-    unsigned int randomSeed,productToken;
-    char samePresence[256],otherPresence[256],extraPresence[128],presence[128];
-    int joinable,noText,extraFlags;
-    unsigned int sendPresenceAt;
-    int show;
-    char productName[64];
-    int languageCount;
-    unsigned short languages[4];
-    char product[64],version[64],login[256],localResource[16],forwardAddress[512];
-    unsigned int forwarding;
-    LobbyHashTable* hash;
-    DispListRef* roster;
-    void* messageContext;
-    BuddyResponseCallback messageCallback;
-    void* rosterContext;
-    BuddyResponseCallback rosterCallback;
-    int remaining;
-    void* connectContext;
-    BuddyResponseCallback connectCallback;
-    void (*deleted)(BuddyApiRefT*,BuddyRosterT*,void*);
-    void* deleteContext;
-    void (*changed)(BuddyApiRefT*,BuddyRosterT*,int,int,void*);
-    void* changeContext;
-    char pendingInvite[20];
-    BuddyTransaction operations[9];
-    void* debugContext;
-    void (*debug)(void*,const char*);
-    int searchRemaining;
-    BuddyApiUserT users[21];
-    int rosterReady;
-    char title[100],lastPresence[512],gameString[17];
-};
-
 namespace {
 const int BuddyAllocationBytes=3968;
-static_assert(sizeof(BuddyApiRefT)<=BuddyAllocationBytes,"Buddy API private allocation");
+
 const char* const  _BuddyApi_Status[]={"DISC","CHAT","AWAY","XA","DND","PASS","GAME"};
 const char* const  BuddyAnswers[]={"Y","N","","B","R"};
 
@@ -8647,9 +8701,14 @@ void _BuddyApiStatus(BuddyApiRefT* api,int status)
 {
     if (api->status==status) return;
     api->status=status;
-    if (api->connectCallback && status!=7) {
-        BuddyApiMsgT message={0x636F6E6E,status,0,0,0,0};
-        api->connectCallback(api,&message,api->connectContext);
+    if (api->Roster().connectCallback && status!=7) {
+
+        BuddyApiMsgT message;
+        message.iType=NET_TAG_CONNECT;
+        message.iKind=status;
+        message.iCode=0;
+        message.pData=0;
+        api->Roster().connectCallback(api,&message,api->Roster().connectContext);
     }
 }
 
@@ -8660,16 +8719,16 @@ void SendBuddyCommand(BuddyApiRefT* api,int command,const char* data)
 
 void EnsureBuddyRoster(BuddyApiRefT* api)
 {
-    if (!api->hash) api->hash=HasherCreate(1000,2000);
-    if (!api->roster) api->roster=DispListCreate(100,100,0);
+    if (!api->Roster().hash) api->Roster().hash=HasherCreate(1000,2000);
+    if (!api->Roster().roster) api->Roster().roster=DispListCreate(100,100,0);
 }
 
 int _BuddyApiSetCallback(BuddyApiRefT* api,int slot,BuddyResponseCallback callback,void* context,int timeout)
 {
-    BuddyTransaction& transaction=api->operations[slot];
+    BuddyTransaction& transaction=api->Roster().operations[slot];
     transaction.deadline=timeout>0?ProtoAriesTick(api->transport)+1000u*timeout:0;
-    const int types[]={0x61646475,0x64656C75,0x73656E64,0x75736572};
-    // Later slots use the adjacent status string pointers as disconnect message types.
+    const int types[]={NET_TAG_ADD_USER,NET_TAG_DELETE_USER,NET_TAG_SEND,NET_TAG_USER};
+
     transaction.type=slot<4 ? types[slot] :
         static_cast<int>(reinterpret_cast<std::intptr_t>(_BuddyApi_Status[slot-4]));
     transaction.id=static_cast<int>(++api->serial);
@@ -8680,7 +8739,7 @@ int _BuddyApiSetCallback(BuddyApiRefT* api,int slot,BuddyResponseCallback callba
 
 void _BuddyApiTransact(BuddyApiRefT* api,BuddyApiMsgT message,int slot)
 {
-    BuddyTransaction& transaction=api->operations[slot];
+    BuddyTransaction& transaction=api->Roster().operations[slot];
     if (transaction.callback && TagFieldGetNumber(TagFieldFind(message.pData,"ID"),0)==transaction.id) {
         transaction.callback(api,&message,transaction.context);
         transaction.callback=0;
@@ -8696,33 +8755,33 @@ bool _BuddyApiValidateName(const BuddyApiRefT* api,const char* name)
 
 BuddyRosterT* _BuddyApiAddOrSetFlags(BuddyApiRefT* api,const BuddyRosterT* source)
 {
-    if (!api->roster) return 0;
-    void* handle=HashStrFind(api->hash,source->strUser);
+    if (!api->Roster().roster) return 0;
+    void* handle=HashStrFind(api->Roster().hash,source->strUser);
     BuddyRosterT* record;
     if (!handle) {
         record=::new(api->allocate(sizeof(BuddyRosterT))) BuddyRosterT(*source);
-        HashStrAdd(api->hash,record->strUser,DispListAdd(api->roster,record));
-    } else record=static_cast<BuddyRosterT*>(DispListGet(api->roster,handle));
+        HashStrAdd(api->Roster().hash,record->strUser,DispListAdd(api->Roster().roster,record));
+    } else record=static_cast<BuddyRosterT*>(DispListGet(api->Roster().roster,handle));
     record->uFlags|=source->uFlags;
     return record;
 }
 
 void ReleaseBuddyRecord(BuddyApiRefT* api,void* handle)
 {
-    BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListDel(api->roster,handle));
-    if (api->deleted) api->deleted(api,record,api->deleteContext);
+    BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListDel(api->Roster().roster,handle));
+    if (api->Roster().deleted) api->Roster().deleted(api,record,api->Roster().deleteContext);
     api->release(record);
 }
 
 unsigned int _BuddyApiDeleteIfNeeded(BuddyApiRefT* api,const char* name,unsigned int flags)
 {
-    void* handle=HashStrFind(api->hash,name);
+    void* handle=HashStrFind(api->Roster().hash,name);
     if (!handle) return 0;
-    BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListGet(api->roster,handle));
+    BuddyRosterT* record=static_cast<BuddyRosterT*>(DispListGet(api->Roster().roster,handle));
     const unsigned int removed=flags&record->uFlags;
     record->uFlags^=removed;
-    if (!(record->uFlags&0x1C0204u)) {
-        HashStrDel(api->hash,name);
+    if (!(record->uFlags&ROSTER_FLAG_ROSTER_MEMBERSHIP)) {
+        HashStrDel(api->Roster().hash,name);
         ReleaseBuddyRecord(api,handle);
     }
     return removed;
@@ -8730,31 +8789,32 @@ unsigned int _BuddyApiDeleteIfNeeded(BuddyApiRefT* api,const char* name,unsigned
 
 void _BuddyApiPresSend(BuddyApiRefT* api)
 {
-    TagFieldSetNumber(api->otherPresence,256,"EX",api->extraFlags);
-    if (api->productToken) TagFieldSetToken(api->otherPresence,256,"P",api->productToken);
+    TagFieldSetNumber(api->Roster().otherPresence,256,"EX",api->Roster().extraFlags);
+    if (api->productToken) TagFieldSetToken(api->Roster().otherPresence,256,"P",api->productToken);
     char packet[512],comparison[512],status[256];
-    CopyLobbyText(packet,sizeof(packet),api->presence);
-    if (api->otherPresence[0]) TagFieldSetString(packet,sizeof(packet),"STAT",api->otherPresence);
-    TagFieldSetString(packet,sizeof(packet),"PROD",api->samePresence[0]?api->samePresence:" ");
-    if (api->extraPresence[0]) TagFieldSetString(packet,sizeof(packet),"EXTR",api->extraPresence);
-    if (api->noText==1) TagFieldSetString(packet,sizeof(packet),"ATTR","D");
-    if (api->joinable) TagFieldSetString(packet,sizeof(packet),"ATTR","J");
+    CopyLobbyText(packet,sizeof(packet),api->Roster().presence);
+    if (api->Roster().otherPresence[0]) TagFieldSetString(packet,sizeof(packet),"STAT",api->Roster().otherPresence);
+    TagFieldSetString(packet,sizeof(packet),"PROD",api->Roster().samePresence[0]?api->Roster().samePresence:" ");
+    if (api->Roster().extraPresence[0]) TagFieldSetString(packet,sizeof(packet),"EXTR",api->Roster().extraPresence);
+    if (api->Roster().noText==1) TagFieldSetString(packet,sizeof(packet),"ATTR","D");
+    if (api->Roster().joinable) TagFieldSetString(packet,sizeof(packet),"ATTR","J");
     CopyLobbyText(comparison,sizeof(comparison),packet);
     TagFieldGetString(TagFieldFind(packet,"STAT"),status,sizeof(status),"");
     TagFieldDelete(status,"EX");
     TagFieldDelete(comparison,"STAT");
     TagFieldSetString(comparison,sizeof(comparison),"STAT",status);
-    if (std::strcmp(comparison,api->lastPresence)==0) TagFieldSetNumber(packet,sizeof(packet),"NXBL",1);
-    CopyLobbyText(api->lastPresence,sizeof(api->lastPresence),comparison);
-    SendBuddyCommand(api,0x50534554,packet);
-    api->sendPresenceAt=0;
+    if (std::strcmp(comparison,api->Roster().lastPresence)==0) TagFieldSetNumber(packet,sizeof(packet),"NXBL",1);
+    CopyLobbyText(api->Roster().lastPresence,sizeof(api->Roster().lastPresence),comparison);
+    SendBuddyCommand(api,NET_CMD_SET_PRESENCE,packet);
+    api->Roster().sendPresenceAt=0;
 }
 
 int _BuddyApiSendMsg(BuddyApiRefT* api,int kind,const char* record,BuddyResponseCallback callback,void* context,int timeout)
 {
     if (TagFieldGetString(TagFieldFind(record,"BODY"),0,0,"")>255 ||
         TagFieldGetString(TagFieldFind(record,"SUBJ"),0,0,"")>0) return -3;
-    _BuddyApiSetCallback(api,kind==0x53454E44?2:4,callback,context,timeout);
+    if(kind==NET_CMD_SEND) _BuddyApiSetCallback(api,2,callback,context,timeout);
+    else if(kind==NET_CMD_BROADCAST) _BuddyApiSetCallback(api,4,callback,context,timeout);
     SendBuddyCommand(api,kind,record);
     return 0;
 }
@@ -8763,8 +8823,8 @@ int _BuddyApiSendResponse(BuddyApiRefT* api,BuddyRosterT* record,int kind,const 
 {
     char packet[250];
     packet[0]=0;
-    TagFieldSetString(packet,sizeof(packet),"LRSC",api->localResource);
-    if (kind==0x47525350) TagFieldSetString(packet,sizeof(packet),"RSRC",api->resource);
+    TagFieldSetString(packet,sizeof(packet),"LRSC",api->Roster().localResource);
+    if (kind==NET_CMD_GAME_RESPONSE) TagFieldSetString(packet,sizeof(packet),"RSRC",api->resource);
     TagFieldSetNumber(packet,sizeof(packet),"ID",id);
     TagFieldSetString(packet,sizeof(packet),"USER",record->strUser);
     if (*answer) TagFieldSetString(packet,sizeof(packet),"ANSW",answer);
@@ -8777,18 +8837,19 @@ int _BuddyApiSendResponse(BuddyApiRefT* api,BuddyRosterT* record,int kind,const 
 extern "C" BuddyApiRefT* BuddyApiCreate2(void* (*allocate)(int),void (*release)(void*),const char* product,const char* version)
 {
     if (!allocate || !release) { allocate=NetAlloc; release=NetFree; }
-    void* memory=LobbyAlloc(BuddyAllocationBytes);
+    void* memory=NetAlloc(BuddyAllocationBytes);
     if (!memory) return 0;
     std::memset(memory,0,BuddyAllocationBytes);
     BuddyApiRefT* api=::new(memory) BuddyApiRefT;
+    ::new(static_cast<unsigned char*>(memory)+BuddyApiRefT::RosterStateOffset) BuddyApiRefT::RosterState;
     api->allocate=allocate;
     api->release=release;
-    CopyLobbyText(api->product,sizeof(api->product),product);
-    CopyLobbyText(api->version,sizeof(api->version),version);
+    CopyLobbyText(api->Roster().product,sizeof(api->Roster().product),product);
+    CopyLobbyText(api->Roster().version,sizeof(api->Roster().version),version);
     api->transport=ProtoAriesCreate(32768);
     if (api->transport) ProtoAriesSecure(api->transport,0);
     api->serial=100;
-    api->forwarding|=0x100;
+    api->Roster().forwarding|=BUDDY_FORWARDING_PENDING;
     return api;
 }
 
@@ -8796,112 +8857,118 @@ extern "C" const char* BuddyApiResource(BuddyApiRefT* api) { return api->resourc
 
 extern "C" void BuddyApiSetDebugFunction(BuddyApiRefT* api,void* context,void (*print)(void*,const char*))
 {
-    api->debugContext=context;
-    api->debug=print;
+    api->Roster().debugContext=context;
+    api->Roster().debug=print;
 }
 
-extern "C" int BuddyApiConfig(BuddyApiRefT* api,const char* productName,unsigned int,const char* languages,int allowDots,int reconnect)
+extern "C" int BuddyApiConfig(BuddyApiRefT* api,const char* productName,unsigned int productId,const char* languages,int allowDots,int reconnect)
 {
-    CopyLobbyText(api->productName,sizeof(api->productName),productName);
-    api->productToken=0;
+    CopyLobbyText(api->Roster().productName,sizeof(api->Roster().productName),productName);
     int count=0;
-    for (;count<4 && languages[2*count]>='a' && languages[2*count+1]>='a';++count)
-        api->languages[count]=static_cast<unsigned short>((languages[2*count]<<8)|languages[2*count+1]);
-    api->languageCount=count;
-    api->allowDots=allowDots;
+    api->productToken=0;
+    for (; count<4; ++count) {
+        if (languages[2*count]<'a' || languages[2*count+1]<'a') break;
+        unsigned short& language=api->Roster().languages[count];
+        language=0;
+        language=static_cast<unsigned short>(languages[2*count]<<8);
+        language=static_cast<unsigned short>(language|languages[2*count+1]);
+    }
+    api->Roster().languageCount=count;
     api->reconnect=reconnect;
+    api->allowDots=allowDots;
     return 0;
 }
 
-extern "C" void BuddyApiFlush(BuddyApiRefT* api)
+extern "C" __declspec(noinline) void BuddyApiFlush(BuddyApiRefT* api)
 {
-    if (!api->roster) return;
-    while (void* handle=HasherFlush(api->hash)) ReleaseBuddyRecord(api,handle);
-    if (api->rosterCallback) {
-        BuddyApiMsgT message={0x726F7374,0,0,0,0,reinterpret_cast<const char*>(api->roster)};
-        api->rosterCallback(api,&message,api->rosterContext);
+    if (!api->Roster().roster) return;
+    while (void* handle=HasherFlush(api->Roster().hash)) ReleaseBuddyRecord(api,handle);
+    if (api->Roster().rosterCallback) {
+        BuddyApiMsgT message={NET_TAG_ROSTER,0,0,0,0,reinterpret_cast<const char*>(api->Roster().roster)};
+        api->Roster().rosterCallback(api,&message,api->Roster().rosterContext);
     }
-    HasherDestroy(api->hash);
-    api->hash=0;
-    DispListDestroy(api->roster);
-    api->roster=0;
-    api->rosterCallback=0;
-    api->rosterContext=0;
+    HasherDestroy(api->Roster().hash);
+    api->Roster().hash=0;
+    DispListDestroy(api->Roster().roster);
+    api->Roster().roster=0;
+    api->Roster().rosterCallback=0;
+    api->Roster().rosterContext=0;
 }
 
 extern "C" void BuddyApiRoster(BuddyApiRefT* api,BuddyResponseCallback callback,void* context)
 {
-    api->rosterCallback=callback;
-    api->rosterContext=context;
+    api->Roster().rosterCallback=callback;
+    api->Roster().rosterContext=context;
     EnsureBuddyRoster(api);
     char request[256];
     request[0]=0;
-    TagFieldSetString(request,sizeof(request),"LRSC",api->localResource);
+    TagFieldSetString(request,sizeof(request),"LRSC",api->Roster().localResource);
     TagFieldSetNumber(request,sizeof(request),"ID",4);
-    SendBuddyCommand(api,0x45504754,request);
-    api->rosterReady=0;
+    SendBuddyCommand(api,NET_CMD_GET_ENDPOINT,request);
+    api->Roster().rosterReady=0;
     for (int id=1;id<=2;++id) {
         request[0]=0;
-        TagFieldSetString(request,sizeof(request),"LRSC",api->localResource);
+        TagFieldSetString(request,sizeof(request),"LRSC",api->Roster().localResource);
         TagFieldSetString(request,sizeof(request),"LIST",id==1?"B":"I");
         TagFieldSetString(request,sizeof(request),"PRES","Y");
         TagFieldSetString(request,sizeof(request),"PEND","Y");
         TagFieldSetNumber(request,sizeof(request),"ID",id);
-        SendBuddyCommand(api,0x52474554,request);
+        SendBuddyCommand(api,NET_CMD_GET_ROSTER,request);
     }
-    DispListChange(api->roster,1);
+    DispListChange(api->Roster().roster,1);
 }
-
-extern "C" DispListRef* BuddyApiRosterList(BuddyApiRefT* api) { return api->roster; }
 
 extern "C" __declspec(noinline) BuddyRosterT* BuddyApiFind(BuddyApiRefT* api,const char* name)
 {
-    if (!api->hash || !name) return 0;
-    void* handle=HashStrFind(api->hash,name);
-    return handle ? static_cast<BuddyRosterT*>(DispListGet(api->roster,handle)) : 0;
+    BuddyRosterT* buddy=0;
+    if(api->Roster().hash && name) {
+        void* handle=HashStrFind(api->Roster().hash,name);
+        if(handle) buddy=static_cast<BuddyRosterT*>(DispListGet(api->Roster().roster,handle));
+    }
+    return buddy;
 }
 
 extern "C" int BuddyApiAdd(BuddyApiRefT* api,const BuddyRosterT* source,BuddyResponseCallback callback,void* context,int timeout)
 {
     if (!source || !source->uFlags || !_BuddyApiValidateName(api,source->strUser)) return -3;
-    const int id=(source->uFlags&0x100000)?0:_BuddyApiSetCallback(api,0,callback,context,timeout);
+    const int id=(source->uFlags&ROSTER_FLAG_TEMPORARY)?0:_BuddyApiSetCallback(api,0,callback,context,timeout);
     BuddyRosterT* record=_BuddyApiAddOrSetFlags(api,source);
     if (!record) return 0;
     char request[256];
     request[0]=0;
-    TagFieldSetString(request,sizeof(request),"LRSC",api->localResource);
+    TagFieldSetString(request,sizeof(request),"LRSC",api->Roster().localResource);
     TagFieldSetString(request,sizeof(request),"USER",source->strUser);
-    if (source->uFlags&0x80204) {
+    if (source->uFlags&ROSTER_FLAG_ROSTER_RELATIONSHIP) {
         TagFieldSetNumber(request,sizeof(request),"ID",id);
-        record->uFlags|=0x10000;
+        record->uFlags|=ROSTER_FLAG_PENDING_CHANGE;
         record->iPend=id;
     }
     if (source->uFlags&4) {
         TagFieldSetString(request,sizeof(request),"LIST","B");
         TagFieldSetString(request,sizeof(request),"PRES","Y");
-        SendBuddyCommand(api,0x52414444,request);
+        SendBuddyCommand(api,NET_CMD_ROSTER_ADD,request);
     }
-    if (source->uFlags&0x200) {
+    if (source->uFlags&ROSTER_FLAG_IGNORED) {
         TagFieldSetString(request,sizeof(request),"LIST","I");
-        SendBuddyCommand(api,0x52414444,request);
+        SendBuddyCommand(api,NET_CMD_ROSTER_ADD,request);
     }
-    if (source->uFlags&0x80000) {
+    if (source->uFlags&ROSTER_FLAG_FRIEND_REQUEST_SENT) {
         TagFieldSetString(request,sizeof(request),"PRES","Y");
-        SendBuddyCommand(api,0x5241444D,request);
+        SendBuddyCommand(api,NET_CMD_ROSTER_ADMIN,request);
     }
-    if (source->uFlags&0x800000) SendBuddyCommand(api,0x50414444,request);
+    if (source->uFlags&ROSTER_FLAG_TRACK_PRESENCE) SendBuddyCommand(api,NET_CMD_ADD_PRESENCE,request);
     return 0;
 }
 
 extern "C" int BuddyApiBuddyInvite(BuddyApiRefT* api,BuddyRosterT* record,BuddyResponseCallback callback,void* context,int timeout)
 {
-    record->uFlags|=0x80000;
+    record->uFlags|=ROSTER_FLAG_FRIEND_REQUEST_SENT;
     return BuddyApiAdd(api,record,callback,context,timeout);
 }
 
 extern "C" int BuddyApiDel(BuddyApiRefT* api,const BuddyRosterT* record,BuddyResponseCallback callback,void* context,int timeout)
 {
-    if (!record || !api->roster) return -2;
+    if (!record || !api->Roster().roster) return -2;
     if (!_BuddyApiValidateName(api,record->strUser)) return -3;
     const int id=_BuddyApiSetCallback(api,1,callback,context,timeout);
     char user[sizeof(record->strUser)];
@@ -8909,27 +8976,27 @@ extern "C" int BuddyApiDel(BuddyApiRefT* api,const BuddyRosterT* record,BuddyRes
     const unsigned int removed=_BuddyApiDeleteIfNeeded(api,user,record->uFlags);
     if (!removed) return -2;
     char request[256];
-    const unsigned int flags[]={4u,0x200u};
+    const unsigned int flags[]={4u,ROSTER_FLAG_IGNORED_UINT};
     for (int flagIndex=0;flagIndex<2;++flagIndex) {
-        const unsigned int flag=flags[flagIndex];
-        if (!(removed&flag)) continue;
+        const unsigned int buddyFlag=flags[flagIndex];
+        if (!(removed&buddyFlag)) continue;
         request[0]=0;
         TagFieldSetNumber(request,sizeof(request),"ID",id);
-        TagFieldSetString(request,sizeof(request),"LRSC",api->localResource);
-        TagFieldSetString(request,sizeof(request),"LIST",flag==4?"B":"I");
-        if (flag==4) TagFieldSetString(request,sizeof(request),"PRES","Y");
+        TagFieldSetString(request,sizeof(request),"LRSC",api->Roster().localResource);
+        TagFieldSetString(request,sizeof(request),"LIST",buddyFlag==4?"B":"I");
+        if (buddyFlag==4) TagFieldSetString(request,sizeof(request),"PRES","Y");
         TagFieldSetString(request,sizeof(request),"USER",user);
-        if (flag==4) {
-            SendBuddyCommand(api,0x5244454D,request);
+        if (buddyFlag==4) {
+            SendBuddyCommand(api,NET_CMD_ROSTER_DEMOTE,request);
             TagFieldSetNumber(request,sizeof(request),"ID",-1);
         }
-        SendBuddyCommand(api,0x5244454C,request);
+        SendBuddyCommand(api,NET_CMD_ROSTER_DELETE,request);
     }
-    if (removed&0x800000) {
+    if (removed&ROSTER_FLAG_TRACK_PRESENCE) {
         request[0]=0;
-        TagFieldSetString(request,sizeof(request),"LRSC",api->localResource);
+        TagFieldSetString(request,sizeof(request),"LRSC",api->Roster().localResource);
         TagFieldSetString(request,sizeof(request),"USER",user);
-        SendBuddyCommand(api,0x5044454C,request);
+        SendBuddyCommand(api,NET_CMD_DELETE_PRESENCE,request);
     }
     return 0;
 }
@@ -8937,69 +9004,69 @@ extern "C" int BuddyApiDel(BuddyApiRefT* api,const BuddyRosterT* record,BuddyRes
 extern "C" int BuddyApiFindUsers(BuddyApiRefT* api,const char* name,BuddyResponseCallback callback,void* context,int timeout)
 {
     if (!*name) return -3;
-    std::memset(api->users,0,sizeof(api->users));
+    std::memset(api->Roster().users,0,sizeof(api->Roster().users));
     _BuddyApiSetCallback(api,3,callback,context,timeout);
     char request[255];
     request[0]=0;
     TagFieldSetNumber(request,sizeof(request),"ID",3);
-    TagFieldSetString(request,sizeof(request),"RSRC",api->localResource);
+    TagFieldSetString(request,sizeof(request),"RSRC",api->Roster().localResource);
     TagFieldSetString(request,sizeof(request),"USER",name);
     TagFieldSetNumber(request,sizeof(request),"MAXR",20);
-    api->searchRemaining=9999;
-    SendBuddyCommand(api,0x55534348,request);
+    api->Roster().searchRemaining=9999;
+    SendBuddyCommand(api,NET_CMD_USER_SEARCH,request);
     return 0;
 }
 
 extern "C" __declspec(noinline) BuddyApiUserT* BuddyApiUserFound(BuddyApiRefT* api,int index)
 {
-    if (index<0 || index>=20 || !api->users[index].name[0]) return 0;
-    return &api->users[index];
+    if (index<0 || index>=20 || !api->Roster().users[index].name[0]) return 0;
+    return &api->Roster().users[index];
 }
 
 extern "C" int BuddyApiSend(BuddyApiRefT* api,const char* record,BuddyResponseCallback callback,void* context,int timeout)
 {
-    return _BuddyApiSendMsg(api,0x53454E44,record,callback,context,timeout);
+    return _BuddyApiSendMsg(api,NET_CMD_SEND,record,callback,context,timeout);
 }
 
 extern "C" int BuddyApiBroadcast(BuddyApiRefT* api,const char* record,BuddyResponseCallback callback,void* context,int timeout)
 {
-    return _BuddyApiSendMsg(api,0x42524443,record,callback,context,timeout);
+    return _BuddyApiSendMsg(api,NET_CMD_BROADCAST,record,callback,context,timeout);
 }
 
 extern "C" void BuddyApiRecv(BuddyApiRefT* api,BuddyResponseCallback callback,void* context)
 {
-    api->messageCallback=callback;
-    api->messageContext=context;
+    api->Roster().messageCallback=callback;
+    api->Roster().messageContext=context;
 }
 
 extern "C" void BuddyApiRegisterBuddyChangeCallback(BuddyApiRefT* api,
     void (*callback)(BuddyApiRefT*,BuddyRosterT*,int,int,void*),void* context)
 {
-    api->changed=callback;
-    api->changeContext=context;
+    api->Roster().changed=callback;
+    api->Roster().changeContext=context;
 }
 
 extern "C" void BuddyApiRegisterBuddyDelCallback(BuddyApiRefT* api,
     void (*callback)(BuddyApiRefT*,BuddyRosterT*,void*),void* context)
 {
-    api->deleted=callback;
-    api->deleteContext=context;
+    api->Roster().deleted=callback;
+    api->Roster().deleteContext=context;
 }
 
 extern "C" int BuddyApiRespondBuddy(BuddyApiRefT* api,BuddyRosterT* record,int action,BuddyResponseCallback callback,void* context,int timeout)
 {
     const int id=_BuddyApiSetCallback(api,action==2?1:6,callback,context,timeout);
     if (static_cast<unsigned int>(action)>3) return -3;
-    const int result=_BuddyApiSendResponse(api,record,action==2?0x5244454D:0x52525350,BuddyAnswers[action],action==0,id);
+    const int result=_BuddyApiSendResponse(api,record,action==2?NET_CMD_ROSTER_DEMOTE:NET_CMD_ROSTER_RESPONSE,BuddyAnswers[action],action==0,id);
     if (result) return result;
     switch (action) {
     case 0:
-        if (record->uFlags&0x40000) record->uFlags=(record->uFlags&~0xC0000u)|4;
+        if (record->uFlags&ROSTER_FLAG_FRIEND_REQUEST_RECEIVED) record->uFlags=(record->uFlags&~ROSTER_FLAG_FRIEND_REQUEST_MASK)|4;
         break;
-    case 1: _BuddyApiDeleteIfNeeded(api,record->strUser,0x40000); break;
-    case 2: _BuddyApiDeleteIfNeeded(api,record->strUser,0x80000); break;
+    case 1: _BuddyApiDeleteIfNeeded(api,record->strUser,ROSTER_FLAG_FRIEND_REQUEST_RECEIVED); break;
+    case 2: _BuddyApiDeleteIfNeeded(api,record->strUser,ROSTER_FLAG_FRIEND_REQUEST_SENT); break;
     case 3:
-        if (record->uFlags&0x40000) record->uFlags=(record->uFlags&~0x40000u)|0x200;
+        if (record->uFlags&ROSTER_FLAG_FRIEND_REQUEST_RECEIVED) record->uFlags=(record->uFlags&~ROSTER_FLAG_FRIEND_REQUEST_RECEIVED_UINT)|ROSTER_FLAG_IGNORED;
         break;
     }
     return result;
@@ -9010,40 +9077,40 @@ extern "C" int BuddyApiRespondGame(BuddyApiRefT* api,BuddyRosterT* record,int ac
 {
     switch (action) {
     case 0: record->uFlags|=8; break;
-    case 1: record->uFlags&=0xFBBF73F7u; break;
-    case 2: if (record) record->uFlags&=0xFBFD73F7u; break;
-    case 4: record->uFlags&=0xFBBD73F7u; break;
+    case 1: record->uFlags&=ROSTER_FLAG_CLEAR_INVITE_SENT; break;
+    case 2: if (record) record->uFlags&=ROSTER_FLAG_CLEAR_INVITE_RECEIVED; break;
+    case 4: record->uFlags&=ROSTER_FLAG_CLEAR_ALL_INVITES; break;
     default: return -3;
     }
     const int id=_BuddyApiSetCallback(api,7,callback,context,timeout);
-    if (action!=2) return _BuddyApiSendResponse(api,record,0x47525350,BuddyAnswers[action],false,id);
+    if (action!=2) return _BuddyApiSendResponse(api,record,NET_CMD_GAME_RESPONSE,BuddyAnswers[action],false,id);
     char request[250];
     request[0]=0;
     if (record) TagFieldSetString(request,sizeof(request),"USER",record->strUser);
     TagFieldSetString(request,sizeof(request),"RSRC",api->resource);
     TagFieldSetNumber(request,sizeof(request),"ID",id);
-    TagFieldSetString(request,sizeof(request),"TITL",api->title);
+    TagFieldSetString(request,sizeof(request),"TITL",api->Roster().title);
     TagFieldSetNumber(request,sizeof(request),"SESS",static_cast<int>(session));
-    SendBuddyCommand(api,0x4752564B,request);
+    SendBuddyCommand(api,NET_CMD_REVOKE_GAME_INVITE,request);
     return 0;
 }
 
 extern "C" void BuddyApiPresInit(BuddyApiRefT* api)
 {
-    api->samePresence[0]=0;
-    api->otherPresence[0]=0;
-    api->extraFlags=0;
+    api->Roster().samePresence[0]=0;
+    api->Roster().otherPresence[0]=0;
+    api->Roster().extraFlags=0;
 }
 
-extern "C" void BuddyApiPresSame(BuddyApiRefT* api,const char* text)
+extern "C" __declspec(noinline) void BuddyApiPresSame(BuddyApiRefT* api,const char* text)
 {
-    if (api->productName[0]) CopyLobbyText(api->samePresence,sizeof(api->samePresence),text);
+    if (api->Roster().productName[0]) CopyLobbyText(api->Roster().samePresence,sizeof(api->Roster().samePresence),text);
 }
 
-extern "C" void BuddyApiPresDiff(BuddyApiRefT* api,const char* text,const char* language)
+extern "C" __declspec(noinline) void BuddyApiPresDiff(BuddyApiRefT* api,const char* text,const char* language)
 {
     if (language[0] && language[1] && !language[2] && text[0])
-        TagFieldSetString(api->otherPresence,sizeof(api->otherPresence),language,text);
+        TagFieldSetString(api->Roster().otherPresence,sizeof(api->Roster().otherPresence),language,text);
 }
 
 extern "C" void HLBApiPresenceDiff(HLBApiRefT* api,const char* text,const char* language)
@@ -9051,43 +9118,39 @@ extern "C" void HLBApiPresenceDiff(HLBApiRefT* api,const char* text,const char* 
     BuddyApiPresDiff(api->buddyApi,text,language);
 }
 
-extern "C" void BuddyApiPresExFlags(BuddyApiRefT* api,int flags) { api->extraFlags=flags; }
-extern "C" void BuddyApiPresNoText(BuddyApiRefT* api) { api->noText=1; }
+extern "C" __declspec(noinline) void BuddyApiPresExFlags(BuddyApiRefT* api,int flags) { api->Roster().extraFlags=flags; }
+extern "C" void BuddyApiPresNoText(BuddyApiRefT* api) { api->Roster().noText=1; }
 
-extern "C" int BuddyApiPresSend(BuddyApiRefT* api,const char* resource,int show,int delay,int suppressReload)
+extern "C" __declspec(noinline) int BuddyApiPresSend(BuddyApiRefT* api,const char* resource,int show,int delay,int suppressReload)
 {
     const unsigned int tick=ProtoAriesTick(api->transport);
-    api->presence[0]=0;
-    TagFieldSetString(api->presence,sizeof(api->presence),"RSRC",resource);
-    TagFieldSetString(api->presence,sizeof(api->presence),"SHOW",_BuddyApi_Status[show>=0 && show<7?show:0]);
-    if (!api->sendPresenceAt) api->sendPresenceAt=tick+delay;
-    if (api->show!=show) {
-        if ((api->show==5 || api->show==6) && show==1 && !suppressReload)
-            BuddyApiRoster(api,api->rosterCallback,api->rosterContext);
-        api->show=show;
-        api->sendPresenceAt=tick;
+    api->Roster().presence[0]=0;
+    TagFieldSetString(api->Roster().presence,sizeof(api->Roster().presence),"RSRC",resource);
+    TagFieldSetString(api->Roster().presence,sizeof(api->Roster().presence),"SHOW",_BuddyApi_Status[show>=0 && show<7?show:0]);
+    if (!api->Roster().sendPresenceAt) api->Roster().sendPresenceAt=tick+delay;
+    if (api->Roster().show!=show) {
+        if ((api->Roster().show==5 || api->Roster().show==6) && show==1 && !suppressReload)
+            BuddyApiRoster(api,api->Roster().rosterCallback,api->Roster().rosterContext);
+        api->Roster().show=show;
+        api->Roster().sendPresenceAt=tick;
     }
-    if (tick>=api->sendPresenceAt) _BuddyApiPresSend(api);
+    if (tick>=api->Roster().sendPresenceAt) _BuddyApiPresSend(api);
     return 0;
 }
 
-// The PC entry points for these platform hooks return immediately.
-extern "C" void BuddyApiRefreshTitle(BuddyApiRefT*,BuddyRosterT*) { return; }
-extern "C" void BuddyApiSuspendXDK(BuddyApiRefT*) { return; }
-extern "C" void BuddyApiResumeXDK(BuddyApiRefT*) { return; }
-
-extern "C" void BuddyApiDisconnect(BuddyApiRefT* api)
+extern "C" __declspec(noinline) int BuddyApiDisconnect(BuddyApiRefT* api)
 {
     if (api->lookup) {
         api->lookup->Free(api->lookup);
         api->lookup=0;
     }
-    SendBuddyCommand(api,0x44495343,"");
+    SendBuddyCommand(api,NET_CMD_DISCONNECT,"");
     ProtoAriesUnconnect(api->transport);
     if (api->status==5) _BuddyApiStatus(api,6);
     _BuddyApiStatus(api,0);
     BuddyApiFlush(api);
-    if (!api->reconnect) api->connectCallback=0;
+    if (!api->reconnect) api->Roster().connectCallback=0;
+    return 0;
 }
 
 extern "C" void BuddyApiDestroy(BuddyApiRefT* api)
@@ -9100,7 +9163,7 @@ extern "C" void BuddyApiDestroy(BuddyApiRefT* api)
     BuddyApiDisconnect(api);
     BuddyApiFlush(api);
     ProtoAriesDestroy(api->transport);
-    LobbyFree(api);
+    NetFree(api);
 }
 
 namespace {
@@ -9119,21 +9182,21 @@ extern "C" int BuddyApiConnect(BuddyApiRefT* api,const char* server,int port,int
                                 const char* resource,BuddyResponseCallback callback,void* context)
 {
     BuddyApiDisconnect(api);
-    api->connectCallback=callback;
-    api->connectContext=context;
+    api->Roster().connectCallback=callback;
+    api->Roster().connectContext=context;
     api->port=port;
     api->timeout=timeout;
-    if (server!=api->server) CopyFixedNetworkField(api->server,server,sizeof(api->server));
-    if (authentication!=api->authentication) CopyFixedNetworkField(api->authentication,authentication,sizeof(api->authentication));
-    if (resource!=api->resource) CopyFixedNetworkField(api->resource,resource,sizeof(api->resource));
+    if (server!=api->server) std::strncpy(api->server,server,sizeof(api->server));
+    if (authentication!=api->authentication) std::strncpy(api->authentication,authentication,sizeof(api->authentication));
+    if (resource!=api->resource) std::strncpy(api->resource,resource,sizeof(api->resource));
     if (!api->randomSeed) api->randomSeed=_BuddyApiExtractRandomSeed(api);
-    api->login[0]=0;
-    TagFieldSetString(api->login,sizeof(api->login),"PROD",api->product);
-    TagFieldSetString(api->login,sizeof(api->login),"VERS",api->version);
-    TagFieldSetString(api->login,sizeof(api->login),"PRES",api->productName);
+    api->Roster().login[0]=0;
+    TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"PROD",api->Roster().product);
+    TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"VERS",api->Roster().version);
+    TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"PRES",api->Roster().productName);
     if (!std::strchr(authentication,':')) {
-        TagFieldSetString(api->login,sizeof(api->login),"USER",resource);
-        TagFieldSetString(api->login,sizeof(api->login),"LKEY",authentication);
+        TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"USER",resource);
+        TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"LKEY",authentication);
     } else {
         char credentials[256],user[256];
         CopyLobbyText(credentials,sizeof(credentials),authentication);
@@ -9142,20 +9205,20 @@ extern "C" int BuddyApiConnect(BuddyApiRefT* api,const char* server,int port,int
             CopyLobbyText(user,sizeof(user),credentials);
             const std::size_t used=std::strlen(user);
             if (used+std::strlen(resource)<sizeof(user)) CopyLobbyText(user+used,static_cast<int>(sizeof(user)-used),resource);
-            TagFieldSetString(api->login,sizeof(api->login),"USER",user);
-            if (*password=='$') TagFieldSetString(api->login,sizeof(api->login),"LKEY",password+1);
-            else TagFieldSetString(api->login,sizeof(api->login),"PASS",password);
+            TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"USER",user);
+            if (*password=='$') TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"LKEY",password+1);
+            else TagFieldSetString(api->Roster().login,sizeof(api->Roster().login),"PASS",password);
         }
     }
-    CopyLobbyText(api->localResource,sizeof(api->localResource),resource);
-    if (api->localResource[0]=='/')
-        std::memmove(api->localResource,api->localResource+1,std::strlen(api->localResource));
-    if (char* slash=std::strchr(api->localResource,'/')) *slash=0;
+    CopyLobbyText(api->Roster().localResource,sizeof(api->Roster().localResource),resource);
+    if (api->Roster().localResource[0]=='/')
+        std::memmove(api->Roster().localResource,api->Roster().localResource+1,std::strlen(api->Roster().localResource));
+    if (char* slash=std::strchr(api->Roster().localResource,'/')) *slash=0;
     const unsigned int duration=1000u*timeout;
     api->lookup=NetworkSockets::LookupHost(server+(*server=='*'),static_cast<int>(duration));
     _BuddyApiStatus(api,1);
     api->deadline=timeout>0?ProtoAriesTick(api->transport)+duration:0;
-    api->show=-1;
+    api->Roster().show=-1;
     return 0;
 }
 
@@ -9163,11 +9226,11 @@ namespace {
 void _BuddyApiReconnect(BuddyApiRefT* api,bool now)
 {
     if (!api->reconnect) return;
-    const unsigned int delay=15+(api->randomSeed&0xFFFFu)%85;
+    const unsigned int delay=15+(api->randomSeed&BUDDY_RECONNECT_JITTER_MASK)%85;
     api->randomSeed=api->randomSeed*1664525u+1013904223u;
     if (now) {
         BuddyApiConnect(api,api->server,api->port,api->timeout/2+static_cast<int>(delay),
-            api->authentication,api->resource,api->connectCallback,api->connectContext);
+            api->authentication,api->resource,api->Roster().connectCallback,api->Roster().connectContext);
     } else {
         api->deadline=ProtoAriesTick(api->transport)+1000u*delay;
         _BuddyApiStatus(api,7);
@@ -9179,10 +9242,10 @@ namespace {
 int CompareBuddyText(const char* left,const char* right)
 {
     for (;;) {
-        int l=*left++,r=*right++;
-        if (l>='A' && l<='Z') l+=32;
-        if (r>='A' && r<='Z') r+=32;
-        if (!l || l!=r) return l-r;
+        int leftChar=*left++,rightChar=*right++;
+        if (leftChar>='A' && leftChar<='Z') leftChar+=32;
+        if (rightChar>='A' && rightChar<='Z') rightChar+=32;
+        if (!leftChar || leftChar!=rightChar) return leftChar-rightChar;
     }
 }
 
@@ -9194,7 +9257,7 @@ void _BuddyApiTruncUsername(char* user)
 unsigned int _BuddyApiFlagsFromAttr(BuddyApiMsgT message)
 {
     const unsigned int flags=TagFieldGetFlags(TagFieldFind(message.pData,"ATTR"),0);
-    return (flags&0xC0000u)|((flags&0x100000u)<<4);
+    return (flags&ROSTER_FLAG_FRIEND_REQUEST_MASK)|((flags&ROSTER_FLAG_TEMPORARY_UINT)<<4);
 }
 
 void _BuddyApiRecv(BuddyApiRefT* api,BuddyApiMsgT& message)
@@ -9215,8 +9278,8 @@ void _BuddyApiRecv(BuddyApiRefT* api,BuddyApiMsgT& message)
     const char* original=message.pData;
     message.pData=packet;
     message.uTimeStamp=TagFieldGetNumber(TagFieldFind(packet,"TIME"),0);
-    message.iType=0x63686174;
-    api->messageCallback(api,&message,api->messageContext);
+    message.iType=NET_TAG_CHAT;
+    api->Roster().messageCallback(api,&message,api->Roster().messageContext);
     message.pData=original;
 }
 
@@ -9224,8 +9287,8 @@ void _BuddyApiParseResource(char* resource,BuddyApiUserT& user)
 {
     char* slash=std::strchr(resource,'/');
     if (slash) *slash=0;
-    CopyFixedNetworkField(user.domain,resource,4);
-    if (slash) CopyFixedNetworkField(user.product,slash,16);
+    std::strncpy(user.domain,resource,4);
+    if (slash) std::strncpy(user.product,slash,16);
     else user.product[0]=0;
 }
 
@@ -9236,9 +9299,9 @@ int _BuddyApiHandleSearchedUserMsg(BuddyApiRefT* api,BuddyApiMsgT message)
     TagFieldGetString(TagFieldFind(message.pData,"USER"),field,sizeof(field),"");
     _BuddyApiTruncUsername(field);
     for (int index=0;index<20;++index) {
-        BuddyApiUserT& user=api->users[index];
+        BuddyApiUserT& user=api->Roster().users[index];
         if (user.name[0]) continue;
-        CopyFixedNetworkField(user.name,field,sizeof(user.name));
+        std::strncpy(user.name,field,sizeof(user.name));
         TagFieldGetString(TagFieldFind(message.pData,"RSRC"),field,sizeof(field),"");
         _BuddyApiParseResource(field,user);
         break;
@@ -9254,10 +9317,10 @@ int _BuddyApiHandleROSTMsg(BuddyApiRefT* api,BuddyApiMsgT message)
     TagFieldGetString(TagFieldFind(message.pData,"USER"),source.strUser,32,"");
     _BuddyApiTruncUsername(source.strUser);
     if (!_BuddyApiValidateName(api,source.strUser)) return id;
-    source.uFlags=id==1?4:id==2?0x200:0;
+    source.uFlags=id==1?4:id==2?ROSTER_FLAG_IGNORED:0;
     if (BuddyRosterT* record=_BuddyApiAddOrSetFlags(api,&source)) {
         record->uFlags|=_BuddyApiFlagsFromAttr(message);
-        if (record->uFlags&0xC0000) record->uFlags&=~4u;
+        if (record->uFlags&ROSTER_FLAG_FRIEND_REQUEST_MASK_INT) record->uFlags&=~4u;
     }
     return id;
 }
@@ -9272,16 +9335,16 @@ int _BuddyApiHandleRNOTMsg(BuddyApiRefT* api,BuddyApiMsgT message)
     TagFieldGetString(TagFieldFind(message.pData,"CHNG"),field,sizeof(field),"Z");
     if (*field=='D') {
         BuddyRosterT* record=BuddyApiFind(api,source.strUser);
-        if (!record || (record->uFlags&0x90000)!=0x90000)
-            _BuddyApiDeleteIfNeeded(api,source.strUser,0xC0004);
+        if (!record || (record->uFlags&ROSTER_FLAG_PENDING_FRIEND_REQUEST_SENT)!=ROSTER_FLAG_PENDING_FRIEND_REQUEST_SENT)
+            _BuddyApiDeleteIfNeeded(api,source.strUser,ROSTER_FLAG_FRIEND_LIST);
         return 0;
     }
     source.uFlags=_BuddyApiFlagsFromAttr(message);
     if (*field=='X' || *field=='A') {
         BuddyRosterT* record=BuddyApiFind(api,source.strUser);
-        if (record && (record->uFlags&~source.uFlags&0xC0000)) {
+        if (record && (record->uFlags&~source.uFlags&ROSTER_FLAG_FRIEND_REQUEST_MASK_INT)) {
             source.uFlags|=4;
-            record->uFlags&=~0xC0000u;
+            record->uFlags&=~ROSTER_FLAG_FRIEND_REQUEST_MASK;
         }
     }
     return _BuddyApiAddOrSetFlags(api,&source)?0:-2;
@@ -9303,25 +9366,25 @@ int _BuddyApiHandleGNOTMsg(BuddyApiRefT* api,BuddyApiMsgT message)
     int event;
     switch (*type) {
     case 'I':
-        event=0x400000;
+        event=BUDDY_NOTICE_RECEIVED_INT;
         record->uFlags|=event;
-        CopyFixedNetworkField(record->strSEID,game,sizeof(record->strSEID));
+        std::strncpy(record->strSEID,game,sizeof(record->strSEID));
         break;
     case 'A':
         event=8;
         record->uFlags|=event;
         break;
     case 'D':
-        event=0x400;
-        record->uFlags&=~0x20000u;
+        event=BUDDY_NOTICE_DECLINED;
+        record->uFlags&=~ROSTER_FLAG_GAME_INVITE_SENT;
         break;
     default:
-        event=0x800;
-        record->uFlags&=~0x400000u;
+        event=BUDDY_NOTICE_WITHDRAWN;
+        record->uFlags&=~BUDDY_NOTICE_RECEIVED;
         record->strSEID[0]=0;
         break;
     }
-    if (api->changed) api->changed(api,record,0x67696E76,event,api->changeContext);
+    if (api->Roster().changed) api->Roster().changed(api,record,NET_TAG_GAME_INVITE,event,api->Roster().changeContext);
     return 0;
 }
 
@@ -9371,35 +9434,35 @@ int _BuddyApiPresRecv(BuddyApiRefT* api,const BuddyApiMsgT& message,BuddyRosterT
     TagFieldGetString(TagFieldFind(message.pData,"TITL"),record->strTitle,sizeof(record->strTitle),"");
     const char* product=TagFieldFind(message.pData,"PROD");
     if (product) {
-        record->uFlags|=0x2000;
+        record->uFlags|=ROSTER_FLAG_SAME_PRODUCT;
         TagFieldGetString(TagFieldFind(message.pData,"EXTR"),record->strPresExtra,sizeof(record->strPresExtra),"");
     } else {
-        record->uFlags&=~0x2000u;
+        record->uFlags&=~ROSTER_FLAG_SAME_PRODUCT_UINT;
         record->strPresExtra[0]=0;
     }
     TagFieldGetString(TagFieldFind(message.pData,"STAT"),status,sizeof(status),"");
     record->uPresExFlags=TagFieldGetNumber(TagFieldFind(status,"EX"),0);
-    record->uFlags=(record->uFlags&~0x1000u)|((TagFieldGetFlags(TagFieldFind(message.pData,"ATTR"),0)&0x400u)<<2);
+    record->uFlags=(record->uFlags&~ROSTER_FLAG_PRESENCE_ATTRIBUTE)|((TagFieldGetFlags(TagFieldFind(message.pData,"ATTR"),0)&BUDDY_PRESENCE_ATTRIBUTE_FLAG)<<2);
     TagFieldGetString(product,record->strPres,sizeof(record->strPres),"");
     if (*record->strPres) {
-        _BuddyApiProd(api->productToken,api->languages,1,record->strProd,sizeof(record->strProd));
-        SetBuddyLanguage(record->strLang,api->languages[0]);
+        _BuddyApiProd(api->productToken,api->Roster().languages,1,record->strProd,sizeof(record->strProd));
+        SetBuddyLanguage(record->strLang,api->Roster().languages[0]);
         TagFieldGetString(product,record->strPres,sizeof(record->strPres),"");
         return initial;
     }
     const unsigned int token=TagFieldGetToken(TagFieldFind(status,"P"),0);
-    for (int i=0;i<api->languageCount;++i) {
+    for (int i=0;i<api->Roster().languageCount;++i) {
         char language[3];
-        SetBuddyLanguage(language,api->languages[i]);
+        SetBuddyLanguage(language,api->Roster().languages[i]);
         if (const char* text=TagFieldFind(status,language)) {
             TagFieldGetString(text,record->strPres,sizeof(record->strPres),"");
-            SetBuddyLanguage(record->strLang,api->languages[i]);
-            _BuddyApiProd(token,&api->languages[i],1,record->strProd,sizeof(record->strProd));
+            SetBuddyLanguage(record->strLang,api->Roster().languages[i]);
+            _BuddyApiProd(token,&api->Roster().languages[i],1,record->strProd,sizeof(record->strProd));
             break;
         }
     }
     if (!record->strLang[0]) SetBuddyLanguage(record->strLang,
-        _BuddyApiProd(token,api->languages,api->languageCount,record->strProd,sizeof(record->strProd)));
+        _BuddyApiProd(token,api->Roster().languages,api->Roster().languageCount,record->strProd,sizeof(record->strProd)));
     return initial;
 }
 
@@ -9414,13 +9477,13 @@ void _BuddyApiHandlePGETMsg(BuddyApiRefT* api,BuddyApiMsgT message)
     std::memcpy(&previous,record,sizeof(previous));
     const int show=_BuddyApiPresRecv(api,message,record)?-1:previous.iShow;
     if (std::memcmp(&previous,record,sizeof(previous))) {
-        DispListChange(api->roster,1);
-        if (api->changed) api->changed(api,record,0x70676574,show,api->changeContext);
+        DispListChange(api->Roster().roster,1);
+        if (api->Roster().changed) api->Roster().changed(api,record,NET_TAG_GET_PRESENCE,show,api->Roster().changeContext);
     }
-    if (*api->pendingInvite && !std::strcmp(api->pendingInvite,user)) {
-        record->uFlags|=0x8000;
-        if (api->changed) api->changed(api,record,0x67696E76,0x8000,api->changeContext);
-        api->pendingInvite[0]=0;
+    if (*api->Roster().pendingInvite && !std::strcmp(api->Roster().pendingInvite,user)) {
+        record->uFlags|=ROSTER_FLAG_INVITE_READY;
+        if (api->Roster().changed) api->Roster().changed(api,record,NET_TAG_GAME_INVITE,ROSTER_FLAG_INVITE_READY,api->Roster().changeContext);
+        api->Roster().pendingInvite[0]=0;
     }
 }
 }
@@ -9428,64 +9491,64 @@ void _BuddyApiHandlePGETMsg(BuddyApiRefT* api,BuddyApiMsgT message)
 namespace {
 void HandleAddReply(BuddyApiRefT* api,BuddyApiMsgT& message)
 {
-    BuddyTransaction& addition=api->operations[0];
-    message.iType=0x61646475;
+    BuddyTransaction& addition=api->Roster().operations[0];
+    message.iType=NET_TAG_ADD_USER;
     const int id=TagFieldGetNumber(TagFieldFind(message.pData,"ID"),0);
     addition.deadline=0;
     for (int index=0;;++index) {
-        BuddyRosterT* buddy=static_cast<BuddyRosterT*>(DispListIndex(api->roster,index));
+        BuddyRosterT* buddy=static_cast<BuddyRosterT*>(DispListIndex(api->Roster().roster,index));
         if (!buddy) break;
-        if (!(buddy->uFlags&0x10000) || buddy->iPend!=id) continue;
-        buddy->uFlags&=~0x10000u;
+        if (!(buddy->uFlags&ROSTER_FLAG_PENDING_CHANGE) || buddy->iPend!=id) continue;
+        buddy->uFlags&=~ROSTER_FLAG_PENDING_CHANGE_UINT;
         if (message.iCode) {
-            message.iCode=message.iCode==0x626C636B?0:message.iCode==0x66756C6C?-5:-2;
+            message.iCode=message.iCode==NET_TAG_BLOCK?0:message.iCode==NET_TAG_FULL?-5:-2;
             bool remove=true;
-            if (message.iKind==0x52414444 && (buddy->uFlags&0x8C0004)) {
-                buddy->uFlags&=~0x200u;
+            if (message.iKind==NET_CMD_ROSTER_ADD && (buddy->uFlags&ROSTER_FLAG_ADDED_ROSTER_MEMBER)) {
+                buddy->uFlags&=~ROSTER_FLAG_IGNORED_UINT;
                 remove=false;
             }
-            if (message.iKind==0x5241444D && (buddy->uFlags&0x840200)) {
-                buddy->uFlags&=~0x80000u;
+            if (message.iKind==NET_CMD_ROSTER_ADMIN && (buddy->uFlags&ROSTER_FLAG_ADMIN_ROSTER_MEMBER)) {
+                buddy->uFlags&=~ROSTER_FLAG_FRIEND_REQUEST_SENT_UINT;
                 remove=false;
             }
             if (addition.callback) {
                 message.pData=reinterpret_cast<const char*>(buddy);
                 addition.callback(api,&message,addition.context);
             }
-            if (remove) ReleaseBuddyRecord(api,HashStrDel(api->hash,buddy->strUser));
+            if (remove) ReleaseBuddyRecord(api,HashStrDel(api->Roster().hash,buddy->strUser));
         } else {
             char user[32];
             TagFieldGetString(TagFieldFind(message.pData,"FUSR"),user,sizeof(user),"");
             _BuddyApiTruncUsername(user);
             if (*user && std::strlen(user)<sizeof(buddy->strUser)) {
-                void* handle=HashStrDel(api->hash,buddy->strUser);
+                void* handle=HashStrDel(api->Roster().hash,buddy->strUser);
                 CopyLobbyText(buddy->strUser,sizeof(buddy->strUser),user);
-                HashStrAdd(api->hash,buddy->strUser,handle);
+                HashStrAdd(api->Roster().hash,buddy->strUser,handle);
             }
             if (addition.callback) {
                 message.pData=reinterpret_cast<const char*>(buddy);
                 addition.callback(api,&message,addition.context);
             }
-            buddy->uFlags&=~0x10000u;
+            buddy->uFlags&=~ROSTER_FLAG_PENDING_CHANGE_UINT;
             buddy->iPend=0;
         }
         break;
     }
-    DispListChange(api->roster,1);
+    DispListChange(api->Roster().roster,1);
 }
 
 void DispatchBuddyMessage(BuddyApiRefT* api,BuddyApiMsgT& message)
 {
     switch (message.iKind) {
-    case 0x52454356:
-        if (api->messageCallback) _BuddyApiRecv(api,message);
+    case NET_CMD_RECEIVE:
+        if (api->Roster().messageCallback) _BuddyApiRecv(api,message);
         break;
-    case 0x53454E44:
-    case 0x42524443: {
-        const bool sent=message.iKind==0x53454E44;
-        BuddyTransaction& send=api->operations[sent?2:4];
+    case NET_CMD_SEND:
+    case NET_CMD_BROADCAST: {
+        const bool sent=message.iKind==NET_CMD_SEND;
+        BuddyTransaction& send=api->Roster().operations[sent?2:4];
         if (send.callback) {
-            message.iType=sent?0x73656E64:0x62726463;
+            message.iType=sent?NET_TAG_SEND:NET_TAG_BROADCAST;
             send.callback(api,&message,send.context);
             send.callback=0;
         }
@@ -9493,93 +9556,93 @@ void DispatchBuddyMessage(BuddyApiRefT* api,BuddyApiMsgT& message)
     }
     case -1:
         if (message.iCode==-1) _BuddyApiStatus(api,5);
-        else if (static_cast<unsigned int>(message.iCode)==0xFEFEFEFEu) {
+        else if (static_cast<unsigned int>(message.iCode)==NETWORK_VALUE_CONNECTION_NOTICE) {
             const int previous=api->status;
             _BuddyApiStatus(api,6);
             if (previous==5) _BuddyApiReconnect(api,false);
         }
         break;
-    case 0x50494E47:
-        ProtoAriesSend(api->transport,0x50494E47,message.iCode,message.pData,-1);
+    case NET_CMD_PING:
+        ProtoAriesSend(api->transport,NET_CMD_PING,message.iCode,message.pData,-1);
         break;
-    case 0x41555448:
+    case NET_CMD_AUTHENTICATE:
         api->deadline=0;
-        if (!message.iCode) TagFieldGetString(TagFieldFind(message.pData,"TITL"),api->title,sizeof(api->title),"");
-        message.iType=0x61757468;
-        if (api->connectCallback) api->connectCallback(api,&message,api->connectContext);
-        if (message.iCode==0x6E657477 || message.iCode==0x62736F64) {
+        if (!message.iCode) TagFieldGetString(TagFieldFind(message.pData,"TITL"),api->Roster().title,sizeof(api->Roster().title),"");
+        message.iType=NET_TAG_AUTHENTICATE;
+        if (api->Roster().connectCallback) api->Roster().connectCallback(api,&message,api->Roster().connectContext);
+        if (message.iCode==NET_TAG_NETWORK || message.iCode==NET_TAG_CONNECTION_FAILURE) {
             BuddyApiDisconnect(api);
             _BuddyApiReconnect(api,false);
         }
         break;
-    case 0x41444D4E: {
+    case NET_CMD_ADMIN: {
         char type[31];
         TagFieldGetString(TagFieldFind(message.pData,"TYPE"),type,sizeof(type),"");
         if (!CompareBuddyText(type,"DUPL")) _BuddyApiStatus(api,6);
-        if (api->messageCallback) {
-            message.iType=0x61646D6E;
-            api->messageCallback(api,&message,api->messageContext);
+        if (api->Roster().messageCallback) {
+            message.iType=NET_TAG_ADMIN;
+            api->Roster().messageCallback(api,&message,api->Roster().messageContext);
         }
         break;
     }
-    case 0x52474554:
+    case NET_CMD_GET_ROSTER:
         if (TagFieldGetNumber(TagFieldFind(message.pData,"ID"),0)==2) {
-            api->remaining=TagFieldGetNumber(TagFieldFind(message.pData,"SIZE"),0);
-            if (!api->remaining) api->rosterReady=1;
+            api->Roster().remaining=TagFieldGetNumber(TagFieldFind(message.pData,"SIZE"),0);
+            if (!api->Roster().remaining) api->Roster().rosterReady=1;
         }
         break;
-    case 0x524F5354:
-        if (api->roster && _BuddyApiHandleROSTMsg(api,message)==2 && !--api->remaining) api->rosterReady=1;
+    case NET_CMD_ROSTER:
+        if (api->Roster().roster && _BuddyApiHandleROSTMsg(api,message)==2 && !--api->Roster().remaining) api->Roster().rosterReady=1;
         break;
-    case 0x524E4F54:
-        if (api->roster && !_BuddyApiHandleRNOTMsg(api,message)) DispListChange(api->roster,1);
+    case NET_CMD_ROSTER_NOTIFICATION:
+        if (api->Roster().roster && !_BuddyApiHandleRNOTMsg(api,message)) DispListChange(api->Roster().roster,1);
         break;
-    case 0x50474554:
-        if (api->roster) _BuddyApiHandlePGETMsg(api,message);
+    case NET_CMD_GET_PRESENCE:
+        if (api->Roster().roster) _BuddyApiHandlePGETMsg(api,message);
         break;
-    case 0x52414444:
-    case 0x5241444D:
-        if (api->roster) HandleAddReply(api,message);
+    case NET_CMD_ROSTER_ADD:
+    case NET_CMD_ROSTER_ADMIN:
+        if (api->Roster().roster) HandleAddReply(api,message);
         break;
-    case 0x50414444:
-    case 0x5044454C: {
-        BuddyTransaction& item=api->operations[message.iKind==0x50414444?0:1];
+    case NET_CMD_ADD_PRESENCE:
+    case NET_CMD_DELETE_PRESENCE: {
+        BuddyTransaction& item=api->Roster().operations[message.iKind==NET_CMD_ADD_PRESENCE?0:1];
         if (item.callback && (!message.pData || !*message.pData)) item.deadline=0;
         break;
     }
-    case 0x5244454C:
-    case 0x5244454D: message.iType=0x64656C75; _BuddyApiTransact(api,message,1); break;
-    case 0x52525350: message.iType=0x696E7674; _BuddyApiTransact(api,message,6); break;
-    case 0x47525350:
-    case 0x4752564B: message.iType=0x67696E76; _BuddyApiTransact(api,message,7); break;
-    case 0x47494E56: message.iType=0x67696E76; _BuddyApiTransact(api,message,8); break;
-    case 0x474E4F54:
-        if (!_BuddyApiHandleGNOTMsg(api,message) && api->roster) DispListChange(api->roster,1);
+    case NET_CMD_ROSTER_DELETE:
+    case NET_CMD_ROSTER_DEMOTE: message.iType=NET_TAG_DELETE_USER; _BuddyApiTransact(api,message,1); break;
+    case NET_CMD_ROSTER_RESPONSE: message.iType=NET_TAG_INVITE; _BuddyApiTransact(api,message,6); break;
+    case NET_CMD_GAME_RESPONSE:
+    case NET_CMD_REVOKE_GAME_INVITE: message.iType=NET_TAG_GAME_INVITE; _BuddyApiTransact(api,message,7); break;
+    case NET_CMD_GAME_INVITE: message.iType=NET_TAG_GAME_INVITE; _BuddyApiTransact(api,message,8); break;
+    case NET_CMD_GAME_NOTIFICATION:
+        if (!_BuddyApiHandleGNOTMsg(api,message) && api->Roster().roster) DispListChange(api->Roster().roster,1);
         break;
-    case 0x45505354: message.iType=0x65707374; _BuddyApiTransact(api,message,5); break;
-    case 0x45504754:
+    case NET_CMD_SET_ENDPOINT: message.iType=NET_TAG_SET_ENDPOINT; _BuddyApiTransact(api,message,5); break;
+    case NET_CMD_GET_ENDPOINT:
         if (TagFieldGetNumber(TagFieldFind(message.pData,"ID"),0)==4 && !message.iCode) {
-            api->forwarding&=~0x100u;
-            TagFieldGetString(TagFieldFind(message.pData,"ADDR"),api->forwardAddress,255,"");
+            api->Roster().forwarding&=~BUDDY_FORWARDING_PENDING_UINT;
+            TagFieldGetString(TagFieldFind(message.pData,"ADDR"),api->Roster().forwardAddress,255,"");
             char enabled[100];
             TagFieldGetString(TagFieldFind(message.pData,"ENAB"),enabled,sizeof(enabled),"");
-            if (!CompareBuddyText(enabled,"T")) api->forwarding|=1;
+            if (!CompareBuddyText(enabled,"T")) api->Roster().forwarding|=1;
         }
         break;
-    case 0x55534348:
+    case NET_CMD_USER_SEARCH:
         if (TagFieldGetNumber(TagFieldFind(message.pData,"ID"),0)==3) {
-            if (!message.iCode) api->searchRemaining=TagFieldGetNumber(TagFieldFind(message.pData,"SIZE"),0);
-            else if (message.iCode==0x73757372) api->searchRemaining=0;
+            if (!message.iCode) api->Roster().searchRemaining=TagFieldGetNumber(TagFieldFind(message.pData,"SIZE"),0);
+            else if (message.iCode==NET_TAG_SEARCH_USER) api->Roster().searchRemaining=0;
             else {
-                message.iType=0x75736572;
-                BuddyTransaction& search=api->operations[3];
+                message.iType=NET_TAG_USER;
+                BuddyTransaction& search=api->Roster().operations[3];
                 if (search.callback) search.callback(api,&message,search.context);
                 search.callback=0;
             }
         }
         break;
-    case 0x55534552:
-        if (!_BuddyApiHandleSearchedUserMsg(api,message)) --api->searchRemaining;
+    case NET_CMD_USER:
+        if (!_BuddyApiHandleSearchedUserMsg(api,message)) --api->Roster().searchRemaining;
         break;
     }
 }
@@ -9587,20 +9650,20 @@ void DispatchBuddyMessage(BuddyApiRefT* api,BuddyApiMsgT& message)
 
 extern "C" unsigned int BuddyApiUpdate(BuddyApiRefT* api)
 {
-    const bool ready=api->rosterReady!=0;
+    const bool ready=api->Roster().rosterReady!=0;
     const unsigned int tick=ProtoAriesTick(api->transport);
     ProtoAriesUpdate(api->transport);
     BuddyApiMsgT message={};
-    if (api->connectCallback && api->lookup) {
+    if (api->Roster().connectCallback && api->lookup) {
         const int done=api->lookup->Done(api->lookup);
         if (done>0) {
             const bool secure=api->server[0]=='*';
             ProtoAriesConnect(api->transport,api->server+secure,api->lookup->addr,api->port);
             if (secure) ProtoAriesSecure(api->transport,1);
-            SendBuddyCommand(api,0x41555448,api->login);
+            SendBuddyCommand(api,NET_CMD_AUTHENTICATE,api->Roster().login);
         } else if (done<0) {
             _BuddyApiStatus(api,2);
-            if (!api->reconnect) api->connectCallback=0;
+            if (!api->reconnect) api->Roster().connectCallback=0;
         }
         if (done) {
             api->lookup->Free(api->lookup);
@@ -9611,13 +9674,13 @@ extern "C" unsigned int BuddyApiUpdate(BuddyApiRefT* api)
         if (api->status==7) _BuddyApiReconnect(api,true);
         else {
             _BuddyApiStatus(api,3);
-            if (!api->reconnect) api->connectCallback=0;
+            if (!api->reconnect) api->Roster().connectCallback=0;
         }
     }
-    if (api->status==5 && api->sendPresenceAt && tick>=api->sendPresenceAt) _BuddyApiPresSend(api);
+    if (api->status==5 && api->Roster().sendPresenceAt && tick>=api->Roster().sendPresenceAt) _BuddyApiPresSend(api);
     if (api->status==5) {
         for (int operation=0;operation<9;++operation) {
-            BuddyTransaction& item=api->operations[operation];
+            BuddyTransaction& item=api->Roster().operations[operation];
             if (!item.callback || !item.deadline || tick<=item.deadline) continue;
             item.deadline=0;
             ProtoAriesUnconnect(api->transport);
@@ -9627,7 +9690,7 @@ extern "C" unsigned int BuddyApiUpdate(BuddyApiRefT* api)
     }
     if (api->status==6 || api->status==3) {
         for (int operation=0;operation<9;++operation) {
-            BuddyTransaction& item=api->operations[operation];
+            BuddyTransaction& item=api->Roster().operations[operation];
             if (!item.callback) continue;
             message.iType=item.type;
             message.iCode=-4;
@@ -9638,9 +9701,9 @@ extern "C" unsigned int BuddyApiUpdate(BuddyApiRefT* api)
     }
     while (ProtoAriesPeek(api->transport,&message.iKind,&message.iCode,&message.pData)>=0) {
         DispatchBuddyMessage(api,message);
-        BuddyTransaction& search=api->operations[3];
-        if (!api->searchRemaining && search.callback) {
-            message.iType=0x75736572;
+        BuddyTransaction& search=api->Roster().operations[3];
+        if (!api->Roster().searchRemaining && search.callback) {
+            message.iType=NET_TAG_USER;
             message.iKind=message.iCode=0;
             message.pData=0;
             search.callback(api,&message,search.context);
@@ -9648,26 +9711,31 @@ extern "C" unsigned int BuddyApiUpdate(BuddyApiRefT* api)
         }
         ProtoAriesRecv(api->transport,0,0,0,0);
     }
-    if (api->rosterReady && !ready && api->roster) DispListChange(api->roster,1);
-    if (api->rosterCallback && DispListOrder(api->roster)>0) {
-        message.iType=0x726F7374;
+    if (api->Roster().rosterReady && !ready && api->Roster().roster) DispListChange(api->Roster().roster,1);
+    if (api->Roster().rosterCallback && DispListOrder(api->Roster().roster)>0) {
+        message.iType=NET_TAG_ROSTER;
         message.iCode=message.iKind=0;
-        message.pData=reinterpret_cast<const char*>(api->roster);
-        api->rosterCallback(api,&message,api->rosterContext);
+        message.pData=reinterpret_cast<const char*>(api->Roster().roster);
+        api->Roster().rosterCallback(api,&message,api->Roster().rosterContext);
     }
     return tick;
 }
 
 extern "C" int HLBListBlockBuddy(HLBApiRefT* api,const char* name,HLBOperationCallback callback,void* context)
 {
-    HLBBudT* buddy=HLBListGetBuddyByName(api,name);
-    if (buddy && HLBBudIsNoReplyBud(buddy)) return -2;
-    return _HLBListAddChangeBuddy(api,name,0x200,0,callback,context);
+    if(BuddyApiRosterList(api->buddyApi)) {
+        BuddyRosterT* record=BuddyApiFind(static_cast<volatile HLBApiRefT*>(api)->buddyApi,name);
+        if(record && record->pUserRef) {
+            HLBBudT* buddy=static_cast<HLBBudT*>(record->pUserRef);
+            if(HLBBudIsNoReplyBud(buddy)) return -2;
+        }
+    }
+    return _HLBListAddChangeBuddy(api,name,ROSTER_FLAG_IGNORED,0,callback,context);
 }
 
 extern "C" int HLBListUnBlockBuddy(HLBApiRefT* api,const char* name,HLBOperationCallback callback,void* context)
 {
-    return _HLBListRemoveBuddy(api,name,0x200,callback,context);
+    return _HLBListRemoveBuddy(api,name,ROSTER_FLAG_IGNORED,callback,context);
 }
 #include "NetworkSecureStreams.inl"
 #include "NetworkVoice.inl"

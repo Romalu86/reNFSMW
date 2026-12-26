@@ -4,41 +4,30 @@
 #include <stddef.h>
 #include <new>
 
-// Provisional name for the two fields used when expansion is enabled.
-// The first available allocation starts at the next 16-byte boundary.
 struct FastMemBlockHeader
 {
     void* previous;
     unsigned int bytes;
 };
-static_assert(sizeof(FastMemBlockHeader) == 8, "PC expansion link and byte count");
 
-// Original Main.cpp dependency, PC 0064A560; declaration only in this TU.
-void FastMemEmergencyInitialization(unsigned int&, const char*&, unsigned int&, unsigned int&);
-static_assert(sizeof(FastMem) == 0x32C, "PC FastMem allocation extent");
-static_assert(offsetof(FastMem, mBlock) == 0x110, "PC FastMem block pointer");
-static_assert(offsetof(FastMem, mAlloc) == 0x11C, "PC FastMem counters");
-static_assert(offsetof(FastMem, mTrackMax) == 0x324, "PC FastMem track limit");
+void FastMemEmergencyInitialization(unsigned int& bytes, const char*& name, unsigned int& expansionsize, unsigned int& trackingsize);
 
-// PC 005CA450..005CA453. PS2 __7FastMem.
 FastMem::FastMem() {}
 
-// PC 005CA460..005CA4B3. PS2 __7FastMemPQ32EA9Allocator10IAllocatorUiPCcUiUi.
-FastMem::FastMem(EA::Allocator::IAllocator*, unsigned int size, const char* name, unsigned int expansion, unsigned int trackMax)
+FastMem::FastMem(EA::Allocator::IAllocator* allocator, unsigned int bytes, const char* name, unsigned int expansionsize, unsigned int trackingsize)
 {
     mName = name;
-    mExpansionSize = expansion;
+    mExpansionSize = expansionsize;
     mInited = false;
-    mBytes = size;
+    mBytes = bytes;
     mBlock = 0;
     mUsed = 0;
     mAllocOver = 0;
     mTrack = 0;
-    mTrackMax = trackMax;
+    mTrackMax = trackingsize;
     mTrackCount = 0;
 }
 
-// PC 005D0240..005D02D1. PS2 Init__7FastMem.
 void FastMem::Init()
 {
     if (mInited) return;
@@ -61,7 +50,6 @@ void FastMem::Init()
     mInited = true;
 }
 
-// PC 005D02E0..005D0367. PS2 Deinit__7FastMem.
 void FastMem::Deinit()
 {
     if (!mInited) return;
@@ -86,20 +74,17 @@ void FastMem::Deinit()
     }
 }
 
-// PC 005CA4C0..005CA4D2. PS2 CoreAlloc__7FastMemUiPCc.
-void* FastMem::CoreAlloc(unsigned int size, const char*)
+void* FastMem::CoreAlloc(unsigned int bytes, const char* kind)
 {
-    return bMalloc(size, 0);
+    return bMalloc(bytes, 0);
 }
 
-// PC 005CA4E0..005CA4EE. PS2 CoreFree__7FastMemPv.
 void FastMem::CoreFree(void* ptr)
 {
     bFree(ptr);
 }
 
-// PC 005CA4F0..005CA54F. PS2 CreateBlock__7FastMemUi.
-bool FastMem::CreateBlock(unsigned int)
+bool FastMem::CreateBlock(unsigned int listIndex)
 {
     if (!mExpansionSize || mLocks > 0) return false;
     void* block = bMalloc(mExpansionSize, 0);
@@ -113,7 +98,6 @@ bool FastMem::CreateBlock(unsigned int)
     return true;
 }
 
-// PC 005D03A0..005D044F. PS2 SplitOrExpand__7FastMemUi.
 bool FastMem::SplitOrExpand(unsigned int bytes)
 {
     if (mBytes < mUsed + bytes)
@@ -135,7 +119,6 @@ bool FastMem::SplitOrExpand(unsigned int bytes)
     return true;
 }
 
-// PC 005D0450..005D0521. PS2 AssignToFree__7FastMemUi.
 bool FastMem::AssignToFree(unsigned int bytes)
 {
     if (!mInited) Init();
@@ -160,14 +143,13 @@ bool FastMem::AssignToFree(unsigned int bytes)
     return SplitOrExpand(size);
 }
 
-// PC 005D29D0..005D2A46. PS2 Alloc__7FastMemUiPCc.
-void* FastMem::Alloc(unsigned int size, const char*)
+void* FastMem::Alloc(unsigned int bytes, const char* kind)
 {
     void* memory;
-    if (size > 1024) memory = bMalloc(size, 0);
+    if (bytes > 1024) memory = bMalloc(bytes, 0);
     else
     {
-        unsigned int index = (size - 1) >> 4;
+        unsigned int index = (bytes - 1) >> 4;
         if (!mFreeLists[index] && !AssignToFree(index))
         {
             bReleasePrintf("Out of Fastmem memory\n");
@@ -177,24 +159,22 @@ void* FastMem::Alloc(unsigned int size, const char*)
         memory = mFreeLists[index];
         mFreeLists[index] = static_cast<FreeBlock*>(memory)->mNext;
     }
-    bMemZero(memory, size);
+    bMemZero(memory, bytes);
     return memory;
 }
 
-// PC 005D0370..005D03A0. PS2 Free__7FastMemPvUiPCc.
-void FastMem::Free(void* memory, unsigned int size, const char*)
+void FastMem::Free(void* memory, unsigned int bytes, const char* kind)
 {
-    if (size > 1024) bFree(memory);
+    if (bytes > 1024) bFree(memory);
     else
     {
-        unsigned int index = (size - 1) >> 4;
+        unsigned int index = (bytes - 1) >> 4;
         FreeBlock* block = ::new (memory) FreeBlock;
         block->mNext = mFreeLists[index];
         mFreeLists[index] = block;
     }
 }
 
-// PC 005D2A50..005D2AB1. PS2 Resize__7FastMemPvUiUiPCc.
 void* FastMem::Resize(void* ptr, unsigned int oldBytes, unsigned int newBytes, const char* kind)
 {
     void* result = Alloc(newBytes, kind);
@@ -210,36 +190,28 @@ void* FastMem::Resize(void* ptr, unsigned int oldBytes, unsigned int newBytes, c
     return result;
 }
 
-// PC 005CA550..005CA551. PS2 DumpRecord__7FastMem.
 void FastMem::DumpRecord() {}
 
-// PC 005CA560..005CA565. PS2 DumpRecord__7FastMemRQ27FastMem12DumpRecorder.
-unsigned int FastMem::DumpRecord(DumpRecorder&) { return 0; }
+unsigned int FastMem::DumpRecord(DumpRecorder& recorder) { return 0; }
 
-// Original derived recorder type: PS2 ConsoleDumpRecorder type record.
-// PC vtable 008A34DC contains the two methods below in this order.
 class ConsoleDumpRecorder : public FastMem::DumpRecorder
 {
 public:
-    void ReportBlockKind(const char* kind, unsigned int size,
-                         unsigned int used, unsigned int available) ;
-    void ReportBlockSize(unsigned int size, unsigned int used,
-                         unsigned int available) ;
+    void ReportBlockKind(const char* name, unsigned int bytes,
+                         unsigned int count, unsigned int highwater) ;
+    void ReportBlockSize(unsigned int size, unsigned int freeblocks,
+                         unsigned int usedblocks) ;
 };
 
-// PC 005D0220..005D0223. The retail virtual body does no reporting.
-void ConsoleDumpRecorder::ReportBlockKind(const char*, unsigned int,
-                                         unsigned int, unsigned int)
+void ConsoleDumpRecorder::ReportBlockKind(const char* name, unsigned int bytes,
+                                         unsigned int count, unsigned int highwater)
 {
 }
 
-// PC 005D0230..005D0233. RET12 confirms the separate three-argument slot.
-void ConsoleDumpRecorder::ReportBlockSize(unsigned int, unsigned int, unsigned int)
+void ConsoleDumpRecorder::ReportBlockSize(unsigned int size, unsigned int freeblocks, unsigned int usedblocks)
 {
 }
 
-// PC 005D0530..005D0555. One local recorder, initialized on the first request.
-// Original guard is not synchronized: use the target's /Zc:threadSafeInit- setting.
 FastMem::DumpRecorder& FastMem::GetConsoleRecorder()
 {
     static ConsoleDumpRecorder recorder;

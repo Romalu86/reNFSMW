@@ -5,20 +5,19 @@
 #include "../../world/WCollisionMgr.h"
 #include "../../Sim/SimSurface.h"
 
-extern bool PcCollisionTriangleContainsXZ(const UMath::Vector3&,const WCollisionTri&);
+extern bool PcCollisionTriangleContainsXZ(const UMath::Vector3& point,const WCollisionTri& triangle);
 
-// PC00789190.
 bool WWorldPos::FindClosestFace(const UMath::Vector3& ptRaw,bool quitIfOnSameFace)
 {
     return FindClosestFaceInternal(static_cast<const WCollisionInstanceCacheList*>(0),ptRaw,quitIfOnSameFace);
 }
-// PC00789C90, original collider tri-list at native+5C.
+
 bool WWorldPos::FindClosestFace(const WCollider* collider,const UMath::Vector3& ptRaw,bool quitIfOnSameFace)
 {
     if (collider) return FindClosestFace(collider->GetTriList(),ptRaw,quitIfOnSameFace);
     return FindClosestFace(ptRaw,quitIfOnSameFace);
 }
-// PC00768200; named UNormal boundary retains its unresolved nested normal worker.
+
 float WWorldPos::HeightAtPoint(const UMath::Vector3& pt) const
 {
     if (!OnValidFace()) return 0.0f;
@@ -29,7 +28,7 @@ float WWorldPos::HeightAtPoint(const UMath::Vector3& pt) const
         ((static_cast<float>(pt.z)-fFace.fPt0.z)*norm.z+
          (static_cast<float>(pt.x)-fFace.fPt0.x)*norm.x)/norm.y);
 }
-// PC00789CC0: preserve previous-valid recovery, normal refresh and dot order z/y/x.
+
 bool WWorldPos::Update(const UMath::Vector3& pos,UMath::Vector4& dest,bool usecache,const WCollider* collider,bool keep_valid)
 {
     bool was_valid=OnValidFace();
@@ -45,12 +44,12 @@ bool WWorldPos::Update(const UMath::Vector3& pos,UMath::Vector4& dest,bool useca
         (static_cast<float>(FacePoint(0).x)-pos.x)*dest.x);
     return true;
 }
-// PC0077902F/0077912F, complete inline body; dead leaf00768290 is supporting only.
+
 void WWorldPos::FindSurface(const WCollisionArticle& cArt)
 {
     fSurface=cArt.GetSurface(fFace.fSurface.Surface());
 }
-// PC00786750. Legacy vector reserve77FDF0 is SDK/container code, zero source credit.
+
 bool WWorldPos::FindClosestFaceInternal(const WCollisionInstanceCacheList* instList,const UMath::Vector3& ptRaw,bool quitIfOnSameFace)
 {
     ++fUsageCount;
@@ -67,7 +66,7 @@ bool WWorldPos::FindClosestFaceInternal(const WCollisionInstanceCacheList* instL
     }
     return true;
 }
-// PC00778F80. Both declared original collision overloads remain calls.
+
 bool WWorldPos::FindClosestFaceInternal(const WCollisionInstanceCacheList& instList,const UMath::Vector3& pt)
 {
     fFaceValid=0;
@@ -110,7 +109,6 @@ bool WWorldPos::FindClosestFaceInternal(const WCollisionInstanceCacheList& instL
     return foundFace;
 }
 
-// Native00779170..00779306. The return reports whether the old face contained the input.
 bool WWorldPos::FindClosestFace(const WCollisionTriList& triList,const UMath::Vector3& ipt,bool quitIfOnSameFace)
 {
     ++fUsageCount;
@@ -149,7 +147,6 @@ bool WWorldPos::FindClosestFace(const WCollisionTriList& triList,const UMath::Ve
     return true;
 }
 
-// Native00779310..00779426. The original bool return is always false.
 bool WWorldPos::FindClosestFace(const WCollisionInstanceCacheList& instList,const UMath::Vector3& pt,const UMath::Vector3& endPt)
 {
     ++fUsageCount;

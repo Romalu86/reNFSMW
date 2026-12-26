@@ -34,4 +34,3 @@ void FEMouse::Update(FEMouseInfo &Info, unsigned int tDelta) {
         }
     }
 }
-

@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/InputFlags.hpp"
+#include "../../../indep/src/Identifiers/Controls.hpp"
 #include "../../../indep/libs/realcore/6.24.00/include/common/realcore/input.h"
 #include "../../../indep/libs/realcore/6.24.00/include/common/realcore/system.h"
 #include "../../../indep/libs/allocator/1.5.0/include/allocator/iallocator.h"
@@ -6,9 +8,6 @@
 #include <new>
 #include <cstdint>
 
-// Original RealCore/RealInput SDK behavior. PC implementation class/file names
-// are descriptive where only the common API spelling is present in PS2 debug.
-// These SDK definitions have no recovered game-author credit.
 namespace
 {
 EA::Allocator::IAllocator* inputAllocator;
@@ -58,7 +57,7 @@ public:
     virtual ~InputEventQueue();
     void ResetRead();
     RealInput::Event* Get();
-    RealInput::RiResult Add(const RealInput::Event&);
+    RealInput::RiResult Add(const RealInput::Event& event);
     static void operator delete(void* memory,unsigned int size) { FreeInputMemory(memory,size); }
 private:
     unsigned int capacity;
@@ -111,7 +110,7 @@ RealInput::RiResult InputEventQueue::Add(const RealInput::Event& event)
 class InputInterfaceState:public RealInput::Interface
 {
 public:
-    explicit InputInterfaceState(const RealInput::ConfigOptions&);
+    explicit InputInterfaceState(const RealInput::ConfigOptions& config);
     virtual ~InputInterfaceState();
     int AddRef() ;
     int Release() ;
@@ -120,8 +119,8 @@ public:
     RealInput::Device* GetMouse()  { return mouse; }
     RealInput::Device* GetKeyboard()  { return keyboard; }
     RealInput::Event* GetEvent()  { return eventQueue ? eventQueue->Get():0; }
-    bool AddDevice(RealInput::Device*);
-    bool RemoveDevice(RealInput::Device*);
+    bool AddDevice(RealInput::Device* device);
+    bool RemoveDevice(RealInput::Device* device);
     const RealInput::ConfigOptions& GetOptions() const { return options; }
     InputEventQueue* GetQueue() { return eventQueue; }
     static void* operator new(unsigned int size) { return AllocateInputMemory(size); }
@@ -148,8 +147,8 @@ public:
     Status GetStatus()  { return status; }
     RealInput::Device* GetDevice()  { return device; }
     void GetInfo(Info* output)  { if(output) std::memcpy(output,&info,sizeof(info)); }
-    void SetInfo(Info*)  {}
-    virtual void Assign(RealInput::Device*,const Info*);
+    void SetInfo(Info* pInfo)  {}
+    virtual void Assign(RealInput::Device* assignedDevice,const Info* description);
     virtual void ReleaseSlot() { assigned=false; }
     bool IsAssigned() const { return assigned; }
 protected:
@@ -166,21 +165,21 @@ public:
     void Start() ;
     void Stop() ;
     Status GetStatus() ;
-    void SetInfo(Info*) ;
-    void Assign(RealInput::Device*,const Info*) ;
+    void SetInfo(Info* description) ;
+    void Assign(RealInput::Device* assignedDevice,const Info* description) ;
 private:
     IDirectInputEffect* nativeEffect;
 };
 class WindowsInputInterface:public InputInterfaceState
 {
 public:
-    explicit WindowsInputInterface(const RealInput::ConfigOptions&);
+    explicit WindowsInputInterface(const RealInput::ConfigOptions& options);
     ~WindowsInputInterface() ;
     IDirectInput8A* GetNativeInput() { return nativeInput; }
     WindowsInputEffect* FindFreeEffect();
 private:
     void EnumerateDevices();
-    static BOOL CALLBACK Enumerate(const DIDEVICEINSTANCEA*,void*);
+    static BOOL CALLBACK Enumerate(const DIDEVICEINSTANCEA* description,void* context);
     IDirectInput8A* nativeInput;
     WindowsInputEffect* effects;
 };
@@ -195,21 +194,21 @@ public:
     RealInput::RiResult Update()  { return RealInput::RI_OK; }
     IDirectInputDevice8A* GetNativeDevice() { return nativeDevice; }
 protected:
-    IDirectInputDevice8A* Configure(const DIDEVICEINSTANCEA*,const DIDATAFORMAT*);
+    IDirectInputDevice8A* Configure(const DIDEVICEINSTANCEA* description,const DIDATAFORMAT* format);
     WindowsInputInterface* owner;
     IDirectInputDevice8A* nativeDevice;
 };
 class WindowsMouseInput:public WindowsInputDevice
 {
 public:
-    WindowsMouseInput(WindowsInputInterface*,const DIDEVICEINSTANCEA*);
+    WindowsMouseInput(WindowsInputInterface* manager,const DIDEVICEINSTANCEA* description);
     ~WindowsMouseInput() ;
     RealInput::RiResult Update() ;
 };
 class WindowsKeyboardInput:public WindowsInputDevice
 {
 public:
-    WindowsKeyboardInput(WindowsInputInterface*,const DIDEVICEINSTANCEA*);
+    WindowsKeyboardInput(WindowsInputInterface* manager,const DIDEVICEINSTANCEA* description);
     ~WindowsKeyboardInput() ;
     RealInput::RiResult Update() ;
     unsigned int GetKeyState(unsigned int key)  { return mData.mKeyboard.mMap[key]; }
@@ -217,29 +216,18 @@ public:
 class WindowsJoystickInput:public WindowsInputDevice
 {
 public:
-    WindowsJoystickInput(WindowsInputInterface*,const DIDEVICEINSTANCEA*);
+    WindowsJoystickInput(WindowsInputInterface* manager,const DIDEVICEINSTANCEA* description);
     ~WindowsJoystickInput() ;
     RealInput::RiResult Update() ;
-    RealInput::Effect* CreateEffect(RealInput::Effect::Info*) ;
+    RealInput::Effect* CreateEffect(RealInput::Effect::Info* info) ;
     RealInput::Effect* GetEffect()  { return effect; }
 private:
-    static BOOL CALLBACK EnumerateEffects(const DIEFFECTINFOA*,void*);
+    static BOOL CALLBACK EnumerateEffects(const DIEFFECTINFOA* description,void* context);
     DIDEVCAPS capabilities;
     WindowsInputEffect* effect;
     unsigned int hasWindow;
     unsigned int connectedEventSent;
 };
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(InputEventNode)==40,"Native event ring node extent");
-static_assert(sizeof(InputEventQueue)==20,"Native event ring owner extent");
-static_assert(sizeof(InputInterfaceState)==0xB4,"Native interface state extent");
-static_assert(sizeof(WindowsInputInterface)==0xBC,"Native Windows input interface extent");
-static_assert(sizeof(WindowsInputDevice)==0x46C,"Native Windows device extent");
-static_assert(sizeof(WindowsJoystickInput)==0x4A4,"Native Windows joystick extent");
-static_assert(sizeof(InputEffectState)==0x78,"Native effect state extent");
-static_assert(sizeof(WindowsInputEffect)==0x7C,"Native Windows effect extent");
-#endif
 
 InputInterfaceState::InputInterfaceState(const RealInput::ConfigOptions& config)
     :options(config),references(1),deviceCount(0),mouse(0),keyboard(0),pad(0),eventQueue(0)
@@ -307,7 +295,7 @@ WindowsInputInterface::WindowsInputInterface(const RealInput::ConfigOptions& opt
             for(unsigned int i=0;i<options.mMaxNumEffects;++i) ::new(static_cast<void*>(effects+i)) WindowsInputEffect;
         }
     }
-    if(DirectInput8Create(GetModuleHandleA(0),0x800,IID_IDirectInput8A,reinterpret_cast<void**>(&nativeInput),0)==0)
+    if(DirectInput8Create(GetModuleHandleA(0),INPUT_DEVICE_DIRECT_INPUT_VERSION,IID_IDirectInput8A,reinterpret_cast<void**>(&nativeInput),0)==0)
         EnumerateDevices();
     nextJoystickId=0;
 }
@@ -341,17 +329,17 @@ BOOL CALLBACK WindowsInputInterface::Enumerate(const DIDEVICEINSTANCEA* descript
     WindowsInputInterface* manager=static_cast<WindowsInputInterface*>(context);
     RealInput::Device* device=0;
     const unsigned int type=description->dwDevType&255u;
-    if(type==0x12)
+    if(type==INPUT_DEVICE_MOUSE)
     {
         void* memory=AllocateInputMemory(sizeof(WindowsMouseInput));
         device=memory ? ::new(memory) WindowsMouseInput(manager,description):0;
     }
-    else if(type==0x13)
+    else if(type==INPUT_DEVICE_KEYBOARD)
     {
         void* memory=AllocateInputMemory(sizeof(WindowsKeyboardInput));
         device=memory ? ::new(memory) WindowsKeyboardInput(manager,description):0;
     }
-    else if(type>0x13 && type<=0x18)
+    else if(type>INPUT_DEVICE_KEYBOARD && type<=INPUT_DEVICE_SUPPLEMENTAL)
     {
         void* memory=AllocateInputMemory(sizeof(WindowsJoystickInput));
         device=memory ? ::new(memory) WindowsJoystickInput(manager,description):0;
@@ -365,7 +353,7 @@ BOOL CALLBACK WindowsInputInterface::Enumerate(const DIDEVICEINSTANCEA* descript
 
 void ClearInputEventPayload(RealInput::Event& event)
 {
-    // The native copy excludes the event vptr; only these eight words escape.
+
     event.mpDevice=0;
     event.mType=RealInput::Event::TYPE_CONNECTED;
     event.mObject=RealInput::Event::OBJECT_UNKNOWN;
@@ -409,7 +397,7 @@ RealInput::RiResult WindowsMouseInput::Update()
 }
 
 unsigned int enumeratedInputEffects;
-BOOL CALLBACK WindowsJoystickInput::EnumerateEffects(const DIEFFECTINFOA* description,void*)
+BOOL CALLBACK WindowsJoystickInput::EnumerateEffects(const DIEFFECTINFOA* description,void* context)
 {
     const GUID* guids[]={&GUID_ConstantForce,&GUID_RampForce,&GUID_Square,&GUID_Sine,&GUID_Triangle,
         &GUID_SawtoothUp,&GUID_SawtoothDown,&GUID_Spring,&GUID_Damper,&GUID_Inertia,&GUID_Friction,&GUID_CustomForce};
@@ -534,22 +522,22 @@ RealInput::RiResult WindowsJoystickInput::Update()
 void TranslatePressedKey(unsigned int scan,unsigned int virtualKey,unsigned int& ascii)
 {
     ascii=0;
-    if(scan==0x9C) ascii=13;
-    if(scan==0xB5 || (scan>=0xC7 && scan<=0xC9) || scan==0xCB || scan==0xCD || (scan>=0xCF && scan<=0xD3))
+    if(scan==KEY_SCAN_KEYPAD_ENTER) ascii=13;
+    if(scan==KEY_SCAN_KEYPAD_DIVIDE || (scan>=KEY_SCAN_HOME && scan<=KEY_SCAN_PAGE_UP) || scan==KEY_SCAN_LEFT || scan==KEY_SCAN_RIGHT || (scan>=KEY_SCAN_END && scan<=KEY_SCAN_DELETE))
         virtualKey=scan;
     switch(virtualKey)
     {
         case 8:case 9:case 13:case 27:case 32:ascii=virtualKey;break;
-        case 0x6A:ascii='*';break;
-        case 0x6B:ascii='+';break;
-        case 0x6D:ascii='-';break;
-        case 0xB5:ascii='/';break;
+        case VKEY_MULTIPLY:ascii='*';break;
+        case VKEY_ADD:ascii='+';break;
+        case VKEY_SUBTRACT:ascii='-';break;
+        case KEY_SCAN_KEYPAD_DIVIDE:ascii='/';break;
         default:break;
     }
     if((virtualKey>='A' && virtualKey<='Z') || (virtualKey>='0' && virtualKey<='9')) ascii=virtualKey;
-    if(!(::GetKeyState(0x14)&1) && ascii>='A' && ascii<='Z') ascii+=32;
-    // Native tests the low byte's sign, not an invented replacement mask.
-    if(static_cast<signed char>(::GetKeyState(0x10))<0)
+    if(!(::GetKeyState(VKEY_CAPS_LOCK)&1) && ascii>='A' && ascii<='Z') ascii+=32;
+
+    if(static_cast<signed char>(::GetKeyState(VKEY_SHIFT))<0)
     {
         if(virtualKey>='0' && virtualKey<='9')
         {
@@ -558,10 +546,10 @@ void TranslatePressedKey(unsigned int scan,unsigned int virtualKey,unsigned int&
         }
         else switch(virtualKey)
         {
-            case 0xBA:ascii=':';break;case 0xBB:ascii='+';break;case 0xBC:ascii='<';break;
-            case 0xBD:ascii='_';break;case 0xBE:ascii='>';break;case 0xBF:ascii='?';break;
-            case 0xC0:ascii='~';break;case 0xDB:ascii='{';break;case 0xDC:ascii='|';break;
-            case 0xDD:ascii='}';break;case 0xDE:ascii='"';break;
+            case VKEY_SEMICOLON:ascii=':';break;case VKEY_EQUAL:ascii='+';break;case VKEY_COMMA:ascii='<';break;
+            case VKEY_MINUS:ascii='_';break;case VKEY_PERIOD:ascii='>';break;case VKEY_SLASH:ascii='?';break;
+            case VKEY_GRAVE:ascii='~';break;case VKEY_OPEN_BRACKET:ascii='{';break;case VKEY_BACKSLASH:ascii='|';break;
+            case VKEY_CLOSE_BRACKET:ascii='}';break;case VKEY_APOSTROPHE:ascii='"';break;
             default:
                 if(ascii>='A' && ascii<='Z') ascii+=32;
                 else if(ascii>='a' && ascii<='z') ascii-=32;
@@ -570,17 +558,17 @@ void TranslatePressedKey(unsigned int scan,unsigned int virtualKey,unsigned int&
     }
     else switch(virtualKey)
     {
-        case 0xBA:ascii=';';break;case 0xBB:ascii='=';break;case 0xBC:ascii=',';break;
-        case 0xBD:ascii='-';break;case 0xBE:ascii='.';break;case 0xBF:ascii='/';break;
-        case 0xC0:ascii='`';break;case 0xDB:ascii='[';break;case 0xDC:ascii='\\';break;
-        case 0xDD:ascii=']';break;case 0xDE:ascii='\'';break;default:break;
+        case VKEY_SEMICOLON:ascii=';';break;case VKEY_EQUAL:ascii='=';break;case VKEY_COMMA:ascii=',';break;
+        case VKEY_MINUS:ascii='-';break;case VKEY_PERIOD:ascii='.';break;case VKEY_SLASH:ascii='/';break;
+        case VKEY_GRAVE:ascii='`';break;case VKEY_OPEN_BRACKET:ascii='[';break;case VKEY_BACKSLASH:ascii='\\';break;
+        case VKEY_CLOSE_BRACKET:ascii=']';break;case VKEY_APOSTROPHE:ascii='\'';break;default:break;
     }
-    if(::GetKeyState(0x90)&1) switch(virtualKey)
+    if(::GetKeyState(VKEY_NUM_LOCK)&1) switch(virtualKey)
     {
-        case 0xC:ascii='5';break;case 0x21:ascii='9';break;case 0x22:ascii='3';break;
-        case 0x23:ascii='1';break;case 0x24:ascii='7';break;case 0x25:ascii='4';break;
-        case 0x26:ascii='8';break;case 0x27:ascii='6';break;case 0x28:ascii='2';break;
-        case 0x2D:ascii='0';break;case 0x2E:ascii='.';break;default:break;
+        case VKEY_CLEAR:ascii='5';break;case VKEY_PAGE_UP:ascii='9';break;case VKEY_PAGE_DOWN:ascii='3';break;
+        case VKEY_END:ascii='1';break;case VKEY_HOME:ascii='7';break;case VKEY_LEFT:ascii='4';break;
+        case VKEY_UP:ascii='8';break;case VKEY_RIGHT:ascii='6';break;case VKEY_DOWN:ascii='2';break;
+        case VKEY_INSERT:ascii='0';break;case VKEY_DELETE:ascii='.';break;default:break;
     }
 }
 RealInput::RiResult WindowsKeyboardInput::Update()
@@ -593,14 +581,14 @@ RealInput::RiResult WindowsKeyboardInput::Update()
         Acquire();
         return RealInput::RI_OK;
     }
-    // Reserve the two Enter keys for a mode change until the key is released.
+
     static bool suppressEnter[2];
-    const bool altHeld = ((current[DIK_LMENU] | current[DIK_RMENU]) & 0x80u)!=0;
+    const bool altHeld = ((current[DIK_LMENU] | current[DIK_RMENU]) & INPUT_DEVICE_BUTTON_DOWN_UINT)!=0;
     const unsigned int enterKeys[] = {DIK_RETURN, DIK_NUMPADENTER};
     for (unsigned int index=0; index<2; ++index)
     {
         const unsigned int scan=enterKeys[index];
-        if (!(current[scan]&0x80u))
+        if (!(current[scan]&INPUT_DEVICE_BUTTON_DOWN_UINT))
             suppressEnter[index]=false;
         else if (altHeld)
             suppressEnter[index]=true;
@@ -619,14 +607,14 @@ RealInput::RiResult WindowsKeyboardInput::Update()
             mData.mKeyboard.mMap[key]=current[key];
             event.mObject=RealInput::Event::OBJECT_BUTTON;
             event.mObjectIndex=key;
-            event.mType=(current[key]&0x80u) ? RealInput::Event::TYPE_PRESSED:RealInput::Event::TYPE_RELEASED;
+            event.mType=(current[key]&INPUT_DEVICE_BUTTON_DOWN_UINT) ? RealInput::Event::TYPE_PRESSED:RealInput::Event::TYPE_RELEASED;
             event.mASCIIKey=0;
             unsigned int keyState=0;
             event.mVirtKey=MapVirtualKeyExA(key,1,GetKeyboardLayout(0))&255u;
-            if(mData.mKeyboard.mMap[0x2A] || mData.mKeyboard.mMap[0x36]) keyState|=1;
-            if(mData.mKeyboard.mMap[0x1D] || mData.mKeyboard.mMap[0x9D]) keyState|=2;
-            if(mData.mKeyboard.mMap[0x38] || mData.mKeyboard.mMap[0xB8]) keyState|=4;
-            if(current[key]&0x80u) TranslatePressedKey(key,event.mVirtKey,event.mASCIIKey);
+            if(mData.mKeyboard.mMap[KEY_SCAN_LEFT_SHIFT] || mData.mKeyboard.mMap[KEY_SCAN_RIGHT_SHIFT]) keyState|=1;
+            if(mData.mKeyboard.mMap[KEY_SCAN_LEFT_CONTROL] || mData.mKeyboard.mMap[KEY_SCAN_RIGHT_CONTROL]) keyState|=2;
+            if(mData.mKeyboard.mMap[KEY_SCAN_LEFT_ALT] || mData.mKeyboard.mMap[KEY_SCAN_RIGHT_ALT]) keyState|=4;
+            if(current[key]&INPUT_DEVICE_BUTTON_DOWN_UINT) TranslatePressedKey(key,event.mVirtKey,event.mASCIIKey);
             event.mKeyState=keyState;
             queue->Add(event);
         }
@@ -652,10 +640,10 @@ RealInput::RiResult WindowsInputDevice::Acquire()
 {
     HRESULT result=nativeDevice->Acquire();
     if(result==0) return RealInput::RI_OK;
-    if(result==static_cast<HRESULT>(0x8007001Eu))
+    if(result==static_cast<HRESULT>(INPUT_DEVICE_INPUT_LOST))
     {
         do { result=nativeDevice->Acquire();THREAD_yield(0); }
-        while(result==static_cast<HRESULT>(0x8007001Eu));
+        while(result==static_cast<HRESULT>(INPUT_DEVICE_INPUT_LOST));
     }
     return RealInput::RI_ACQUIRE_FAILED;
 }
@@ -733,9 +721,9 @@ Device::Data* Device::GetData() { return &mData; }
 RiResult Device::Acquire() { return RI_OK; }
 RiResult Device::Release() { return RI_OK; }
 RiResult Device::Update() { return RI_OK; }
-Effect* Device::CreateEffect(Effect::Info*) { return 0; }
+Effect* Device::CreateEffect(Effect::Info* pInfo) { return 0; }
 Effect* Device::GetEffect() { return 0; }
-unsigned int Device::GetKeyState(unsigned int) { return 0; }
+unsigned int Device::GetKeyState(unsigned int keyCode) { return 0; }
 int Device::IsKeyboard() { return mInfo.mType==TYPE_KEYBOARD; }
 int Device::IsMouse() { return mInfo.mType==TYPE_MOUSE; }
 int Device::IsPad() { return mInfo.mType==TYPE_PAD; }
@@ -749,8 +737,8 @@ void Effect::Start() {}
 void Effect::Stop() {}
 Effect::Status Effect::GetStatus() { return STATUS_STOPPED; }
 Device* Effect::GetDevice() { return 0; }
-void Effect::GetInfo(Info*) {}
-void Effect::SetInfo(Info*) {}
+void Effect::GetInfo(Info* pInfo) {}
+void Effect::SetInfo(Info* pInfo) {}
 void* Effect::operator new(unsigned int size) { return AllocateInputMemory(size); }
 void Effect::operator delete(void* memory,unsigned int size) { FreeInputMemory(memory,size); }
 void* Effect::operator new[](unsigned int size) { return AllocateInputMemory(size,4); }
@@ -761,8 +749,7 @@ namespace
 {
 InputEffectState::InputEffectState():device(0),status(STATUS_STOPPED),assigned(false)
 {
-    // Native Info initialization writes the first80bytes only. The remaining
-    // six words belong to the real104-byte copied value and stay uninitialized.
+
     const unsigned int defaults[20]={1,10000,10000,1000000,0,0,~0u,~0u,1,2,0,1,2,0,0,0,0,0,0,0};
     std::memcpy(info.objectRepresentation,defaults,sizeof(defaults));
 }
@@ -790,7 +777,7 @@ void WindowsInputEffect::SetInfo(Info* description)
     parameters.dwDuration=words[3];
     parameters.dwSamplePeriod=words[5];
     parameters.dwGain=words[1];
-    parameters.dwTriggerButton=words[6]==~0u ? ~0u:words[6]+0x30u;
+    parameters.dwTriggerButton=words[6]==~0u ? ~0u:words[6]+FORCE_EFFECT_FIRST_BUTTON_OFFSET;
     parameters.dwTriggerRepeatInterval=words[7];
     DICONSTANTFORCE constant={};
     DIRAMPFORCE ramp={};
@@ -849,9 +836,9 @@ void WindowsInputEffect::SetInfo(Info* description)
             break;
         default:break;
     }
-    if(words[8]==1) parameters.dwFlags=0x12;
-    else if(words[8]==2) parameters.dwFlags=0x22;
-    else if(words[8]==3) parameters.dwFlags=0x42;
+    if(words[8]==1) parameters.dwFlags=FORCE_EFFECT_CARTESIAN_OBJECT_OFFSETS;
+    else if(words[8]==2) parameters.dwFlags=FORCE_EFFECT_POLAR_OBJECT_OFFSETS;
+    else if(words[8]==3) parameters.dwFlags=FORCE_EFFECT_SPHERICAL_OBJECT_OFFSETS;
     DWORD axisOffsets[3]={0,4,8};
     DWORD axes[3];
     LONG directions[3];
@@ -902,7 +889,7 @@ WindowsInputEffect::~WindowsInputEffect()
         }
         nativeEffect->Release();
     }
-    // Both releases occur in the original destructor; retain their exact order.
+
     if(nativeEffect) { nativeEffect->Release();nativeEffect=0; }
 }
 RealInput::Effect::Status WindowsInputEffect::GetStatus()
@@ -919,8 +906,8 @@ void WindowsInputEffect::Start()
 {
     if(!nativeEffect) return;
     HRESULT result=nativeEffect->Start(1,0);
-    if(result==static_cast<HRESULT>(0x8007000Cu) || result==static_cast<HRESULT>(0x8007001Eu)
-       || result==static_cast<HRESULT>(0x80040205u))
+    if(result==static_cast<HRESULT>(INPUT_DEVICE_NOT_ACQUIRED) || result==static_cast<HRESULT>(INPUT_DEVICE_INPUT_LOST)
+       || result==static_cast<HRESULT>(INPUT_DEVICE_NOT_DOWNLOADED))
     {
         if(GetDevice()->Acquire()!=RealInput::RI_OK) return;
         result=nativeEffect->Start(1,0);

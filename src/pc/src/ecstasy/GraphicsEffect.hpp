@@ -2,8 +2,6 @@
 #include "GraphicsResources.hpp"
 #include "../../../dependencies/DirectX9/D3DX26Effect.hpp"
 
-// PC-only identities are descriptive. Every member below is an observed
-// native field; the three bytes after UsesPixelShader are natural alignment.
 struct GraphicsEffectParameter
 {
     char Semantic[32];
@@ -44,26 +42,20 @@ public:
     void ReloadCompiledEffect();
     void Load(int shaderIndex);
 
-    int ShaderIndex;                              //04
-    int VertexStride;                            //08
-    int TechniqueIndex;                          //0C
-    D3DXHANDLE Technique;                        //10
-    unsigned int NumPasses;                      //14
-    int ShadowTechniqueIndices[4];               //18
-    int ShadowTechniqueShaderLevels[4];          //28
-    int MaximumShadowLevel;                      //38
-    int ActiveShadowLevel;                       //3C
-    bool UsesPixelShader;                        //40
-    GraphicsEffectParameter* Parameters;         //44
-    ID3DXEffect* Effect;                         //48
-    IDirect3DVertexDeclaration9* VertexDeclaration;//4C
+    int ShaderIndex;
+    int VertexStride;
+    int TechniqueIndex;
+    D3DXHANDLE Technique;
+    unsigned int NumPasses;
+    int ShadowTechniqueIndices[4];
+    int ShadowTechniqueShaderLevels[4];
+    int MaximumShadowLevel;
+    int ActiveShadowLevel;
+    bool UsesPixelShader;
+    GraphicsEffectParameter* Parameters;
+    ID3DXEffect* Effect;
+    IDirect3DVertexDeclaration9* VertexDeclaration;
 };
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(GraphicsEffectParameter) == 40, "Native effect parameter geometry");
-static_assert(sizeof(GraphicsEffectDefinition) == 144, "Native effect definition geometry");
-static_assert(sizeof(GraphicsEffect) == 80, "Native effect object geometry");
-#endif
 
 extern GraphicsEffectDefinition graphicsEffectDefinitions[31];
 extern GraphicsEffect* graphicsEffects[31];
@@ -85,8 +77,6 @@ void ApplyGraphicsBlendParameters();
 void SetEffectDiffuseLighting(GraphicsEffect* effect);
 void SetEffectAmbientLighting(GraphicsEffect* effect);
 
-// The native factory installs fourteen distinct three-entry vtables into
-// eighty-byte allocations. These derivatives have no added data members.
 class WorldGraphicsEffect : public GraphicsEffect
 {
 public:

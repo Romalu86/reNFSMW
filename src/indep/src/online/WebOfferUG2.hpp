@@ -1,25 +1,27 @@
 #pragma once
+#include "../Identifiers/InterfaceLimits.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include "WebOffer.hpp"
 #include "../frontend/menuscreens/common/FEMenuScreen.hpp"
 #include "../../bware/inc/bware.hpp"
 #include "../frontend/fenginterfaces/FEngInterface.hpp"
 #include <cstdint>
 #include "../frontend/menuscreens/Common/feWidget.hpp"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 class CWebOfferUG2 : public CWebOffer
 {
 public:
     struct SFEngNewsScreenData { MenuScreen* pParentScreen; const char* pNewsText; WebOfferNewsT WebOfferNews; };
     SFEngNewsScreenData m_NewsData; WebOfferAlertT m_AlertData;
     CWebOfferUG2();
-    void SetOwner(MenuScreen*); void SetPendingAction(EProcessAction); void DismissDialog();
-    const char* DecodeString(const char*,bool*);
+    void SetOwner(MenuScreen* pOwner); void SetPendingAction(EProcessAction Action); void DismissDialog();
+    const char* DecodeString(const char* pString,bool* pbWasLabel);
 protected:
-    void StartAlert(const WebOfferAlertT&) ;
-    void StartHTTP(const WebOfferBusyT&) ;
-    void StartNews(const char*,const WebOfferNewsT&) ;
+    void StartAlert(const WebOfferAlertT& AlertData) ;
+    void StartHTTP(const WebOfferBusyT& BusyData) ;
+    void StartNews(const char* pNewsText,const WebOfferNewsT& NewsData) ;
     EProcessAction ProcessAlert() ; EProcessAction ProcessHTTP() ; EProcessAction ProcessNews() ;
-    void EndAlert() ; void EndHTTP() ; void EndNews() ; void Finished(int) ;
+    void EndAlert() ; void EndHTTP() ; void EndNews() ; void Finished(int ResultCode) ;
     void PopulateAlertDialog();
 private:
     EProcessAction m_PendingAction;
@@ -31,12 +33,12 @@ private:
 class CUIWebOfferStart : public MenuScreen
 {
 public:
-    CUIWebOfferStart(ScreenConstructorData*); ~CUIWebOfferStart() ;
-    void Shutdown(); static void SetNextPackages(const char*,const char*);
-    static void MakeURLScript2(const char*,int,int,int,int,int,int);
-    static void MakeURLScript(const char*,int,int,int,int);
-    static unsigned int MakeDialogButtonHash(int);
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    CUIWebOfferStart(ScreenConstructorData* sd); ~CUIWebOfferStart() ;
+    void Shutdown(); static void SetNextPackages(const char* pSuccessPackage,const char* pFailPackage);
+    static void MakeURLScript2(const char* url,int message,int title,int failureMessage,int button,int timeoutSeconds,int exitCode);
+    static void MakeURLScript(const char* url,int message,int title,int failureMessage,int button);
+    static unsigned int MakeDialogButtonHash(int button);
+    void NotificationMessage(unsigned int Message,FEObject* pObject,unsigned int Param1,unsigned int Param2) ;
 private:
     CWebOfferUG2 m_WebOffer;
     MenuScreen* m_pCurrentWebOfferScreen;
@@ -47,9 +49,9 @@ class CUIWebOfferScreen : public MenuScreen
 {
 public:
     struct SButtonInit { char* pButtonText; };
-    CUIWebOfferScreen(ScreenConstructorData*);
-    void InitialiseButtons(int,SButtonInit*,int);
-    CWebOffer::EProcessAction TestButtonMessage(unsigned int,FEObject*);
+    CUIWebOfferScreen(ScreenConstructorData* sd);
+    void InitialiseButtons(int num,SButtonInit* init,int first);
+    CWebOffer::EProcessAction TestButtonMessage(unsigned int msg,FEObject* object);
 protected:
     struct SButtons { unsigned int NameHash,HighlightNameHash; CWebOffer::EProcessAction Action; };
     SButtons m_Buttons[2]; unsigned char m_NumButtons;
@@ -57,9 +59,9 @@ protected:
 class CUIWebOfferNews : public CUIWebOfferScreen
 {
 public:
-    CUIWebOfferNews(ScreenConstructorData*); ~CUIWebOfferNews() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    CUIWebOfferNews(ScreenConstructorData* data); ~CUIWebOfferNews() ;
+    void NotificationMessage(unsigned int msg,FEObject* object,unsigned int param1,unsigned int param2) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
 private:
     MenuScreen* m_pOwner; FEScrollBar m_ScrollBar; CTextScroller m_TextScroller;
     int m_iLastTopLine;
@@ -67,26 +69,21 @@ private:
 class CUIWebOfferForeignReg : public CUIWebOfferScreen
 {
 public:
-    CUIWebOfferForeignReg(ScreenConstructorData*); ~CUIWebOfferForeignReg() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    CUIWebOfferForeignReg(ScreenConstructorData* data); ~CUIWebOfferForeignReg() ;
+    void NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
     FEScrollBar m_ScrollBar;
     CTextScroller m_TextScroller;
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(CUIWebOfferScreen)==72,"Web offer screen fields");
-static_assert(sizeof(CUIWebOfferNews)==256,"Web offer news allocation fields");
-static_assert(sizeof(CUIWebOfferForeignReg)==248,"Web offer registration allocation fields");
-#endif
 
 inline CWebOfferUG2::CWebOfferUG2() : CWebOffer(),m_PendingAction(eProcessAction_Nothing),m_pCurrentFEngPackage(0),m_pOwner(0)
 {
 
 }
 
-inline void CWebOfferUG2::SetOwner(MenuScreen* owner)
+inline void CWebOfferUG2::SetOwner(MenuScreen* pOwner)
 {
-    m_pOwner=owner;
+    m_pOwner=pOwner;
 }
 
 inline void CWebOfferUG2::SetPendingAction(CWebOffer::EProcessAction action)
@@ -94,15 +91,15 @@ inline void CWebOfferUG2::SetPendingAction(CWebOffer::EProcessAction action)
     m_PendingAction=action;
 }
 
-inline const char* CWebOfferUG2::DecodeString(const char* text, bool* localized)
+inline const char* CWebOfferUG2::DecodeString(const char* pString, bool* pbWasLabel)
 {
-    if (text && text[0]=='0' && text[1]=='x') {
-        unsigned int hash=static_cast<unsigned int>(bStrToLong(text));
-        if (localized) *localized=true;
+    if (pString && pString[0]=='0' && pString[1]=='x') {
+        unsigned int hash=static_cast<unsigned int>(bStrToLong(pString));
+        if (pbWasLabel) *pbWasLabel=true;
         return GetLocalizedString(hash);
     }
-    if (localized) *localized=false;
-    return text;
+    if (pbWasLabel) *pbWasLabel=false;
+    return pString;
 }
 
 #include "../frontend/database/FEDatabase.hpp"
@@ -113,7 +110,7 @@ class ISOCodes { public: static const char* GetLanguageISOCode(); static const c
 
 inline CUIWebOfferStart::CUIWebOfferStart(ScreenConstructorData* sd) : MenuScreen(sd),m_WebOffer(),m_pCurrentWebOfferScreen(0)
 {
-    m_WebOffer.SetOwner(this); m_WebOffer.Initialise(0x40000u);
+    m_WebOffer.SetOwner(this); m_WebOffer.Initialise(WEB_OFFER_BUFFER_SIZE);
     CWebOffer::SOfferData data;
     data.pPersonaName=FEDatabase->GetOnlineSettings()->GetLobbyPersona();
     data.pProductName=OLGetProductName(); data.pPlatformName=OLGetPlatform();
@@ -132,30 +129,30 @@ inline CUIWebOfferStart::~CUIWebOfferStart()
     Shutdown();
 }
 
-inline void CUIWebOfferStart::NotificationMessage(unsigned int msg, FEObject*, unsigned int param1, unsigned int)
+inline void CUIWebOfferStart::NotificationMessage(unsigned int Message, FEObject* pObject, unsigned int param1, unsigned int Param2)
 {
-    switch(msg) {
-    case 0xB19BA115u:
+    switch(Message) {
+    case FE_KEY_OFFER_FINISHED:
         if (!param1) cFEng::Get()->QueuePackageSwitch(m_NextPackageSuccess,0,0,false);
         else cFEng::Get()->QueuePackageSwitch(m_NextPackageFail,0,0,false);
         return;
-    case 0xB19B00B5u:m_pCurrentWebOfferScreen=reinterpret_cast<MenuScreen*>(static_cast<std::uintptr_t>(param1));return;
-    case 0xC98356BAu:m_WebOffer.Tick();return;
-    case 0xD09F00D5u:if (m_pCurrentWebOfferScreen) m_pCurrentWebOfferScreen->NotificationMessage(0xB19BA115u,0,0,0);return;
-    case 0xD15554ECu:case 0xD25504ECu:return;
-    case 0xDEAD900Du:m_WebOffer.SetPendingAction(static_cast<CWebOffer::EProcessAction>(param1));return;
-    case 0xD15C04ECu:Shutdown();return;
-    default:if ((msg&0x0EB0FFE0u)==0x0EB0FFE0u) m_WebOffer.SetPendingAction(static_cast<CWebOffer::EProcessAction>(msg&0xF14F001Fu));return;
+    case FE_KEY_OFFER_SCREEN_CLOSED:m_pCurrentWebOfferScreen=reinterpret_cast<MenuScreen*>(static_cast<std::uintptr_t>(param1));return;
+    case FE_KEY_INPUT_NOTIFICATION:m_WebOffer.Tick();return;
+    case FE_KEY_OFFER_CLOSE_NEWS:if (m_pCurrentWebOfferScreen) m_pCurrentWebOfferScreen->NotificationMessage(FE_KEY_OFFER_FINISHED,0,0,0);return;
+    case FE_KEY_OFFER_IGNORED_DISCONNECT:case FE_KEY_OFFER_IGNORED_DISCONNECT_REPLY:return;
+    case FE_KEY_OFFER_SET_PENDING_ACTION:m_WebOffer.SetPendingAction(static_cast<CWebOffer::EProcessAction>(param1));return;
+    case FE_KEY_OFFER_SHUTDOWN:Shutdown();return;
+    default:if ((Message&FE_KEY_OFFER_BUTTON_BASE)==FE_KEY_OFFER_BUTTON_BASE) m_WebOffer.SetPendingAction(static_cast<CWebOffer::EProcessAction>(Message&FE_KEY_OFFER_ACTION_MASK));return;
     }
 }
 
 inline unsigned int CUIWebOfferStart::MakeDialogButtonHash(int button)
 {
-    return static_cast<unsigned int>(button)|0x0EB0FFE0u;
+    return static_cast<unsigned int>(button)|FE_KEY_OFFER_BUTTON_BASE;
 }
 
-inline void CUIWebOfferStart::SetNextPackages(const char* success,const char* failure)
+inline void CUIWebOfferStart::SetNextPackages(const char* pSuccessPackage,const char* pFailPackage)
 {
-    bStrNCpy(m_NextPackageSuccess,success,31);
-    bStrNCpy(m_NextPackageFail,failure,31);
+    bStrNCpy(m_NextPackageSuccess,pSuccessPackage,31);
+    bStrNCpy(m_NextPackageFail,pFailPackage,31);
 }

@@ -1,3 +1,4 @@
+#include "../../Identifiers/Menus.hpp"
 #include "../../../bware/inc/bware.hpp"
 #include "../../Gameplay/GRaceStatus.h"
 #include "../../../bware/inc/bware.hpp"
@@ -6,23 +7,18 @@
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeLeaderBoard.hpp"
 
-// PC 00568950 | PS2 SetRacerName__11LeaderBoardiPCc
 void LeaderBoard::SetRacerName(int position, const char* name)
 { if (position<4) bStrCpy(mTopRacers[position].mRacerName,name); }
 
-// PC 00568980 | PS2 SetRacerNum__11LeaderBoardii
 void LeaderBoard::SetRacerNum(int position, int value)
 { if (position<4) mTopRacers[position].mRacerNum=value; }
 
-// PC 005689A0 | PS2 SetRacerTotalPoints__11LeaderBoardif
-void LeaderBoard::SetRacerTotalPoints(int position, float value)
-{ if (position<4) mTopRacers[position].mTotalPoints=value; }
+void LeaderBoard::SetRacerTotalPoints(int position, float points)
+{ if (position<4) mTopRacers[position].mTotalPoints=points; }
 
-// PC 00568AB0 | PS2 SetRacerHasHeadset__11LeaderBoardib
-void LeaderBoard::SetRacerHasHeadset(int position, bool value)
-{ if (position<4) mTopRacers[position].mHasHeadset=value; }
+void LeaderBoard::SetRacerHasHeadset(int position, bool racerHasHeadset)
+{ if (position<4) mTopRacers[position].mHasHeadset=racerHasHeadset; }
 
-// PC 005689C0 | PS2 SetRacerPercentComplete__11LeaderBoardiffP7IPlayer
 void LeaderBoard::SetRacerPercentComplete(int position, float percent, float time, IPlayer* player )
 {
     if (position>=4) return;
@@ -51,19 +47,17 @@ void LeaderBoard::SetRacerPercentComplete(int position, float percent, float tim
     mTopRacers[position].mPercentComplete=percent;
 }
 
-// PC 0058C590 | PS2 SetRacerNumLapsCompleted__11LeaderBoardiifP7IPlayer
-void LeaderBoard::SetRacerNumLapsCompleted(int position, int laps, float time, IPlayer* player)
+void LeaderBoard::SetRacerNumLapsCompleted(int position, int numLaps, float time, IPlayer* player)
 {
     if (position<4) {
-        if (laps>0 && laps<mNumLaps && laps>mTopRacers[position].mNumLapsCompleted && position==mPlayerIndex) ShowLapTime(player);
-        mTopRacers[position].mNumLapsCompleted=laps;
+        if (numLaps>0 && numLaps<mNumLaps && numLaps>mTopRacers[position].mNumLapsCompleted && position==mPlayerIndex) ShowLapTime(player);
+        mTopRacers[position].mNumLapsCompleted=numLaps;
         mTopRacers[position].mRaceTimeOfLastLap=time;
     }
 }
 
-
 LeaderBoard::LeaderBoard(UTL::COM::Object* pOutter,const char* pkg_name,int player_number )
-    : HudElement(pkg_name,0x18ULL),ILeaderBoard(pOutter),mNumRacers(-1),mPlayerIndex(-1),
+    : HudElement(pkg_name,HUD_FEATURE_LEADERBOARD_GROUP),ILeaderBoard(pOutter),mNumRacers(-1),mPlayerIndex(-1),
       mSplitTimeQueued(false),mNumFramesBeforeTogglingPlayerTimes(90),mShowingRacerTimes(false)
 {
     mDataLeaderboardGroup=RegisterGroup(FEHashUpper("LeaderBoardGroup"));
@@ -90,7 +84,7 @@ LeaderBoard::LeaderBoard(UTL::COM::Object* pOutter,const char* pkg_name,int play
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../database/FEDatabase.hpp"
 #include "../../misc/Timer.hpp"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 
 #pragma inline_depth(0)
 bool LeaderBoard::ShowLapTime(IPlayer* player) const
@@ -104,9 +98,9 @@ bool LeaderBoard::ShowLapTime(IPlayer* player) const
         static_cast<float>(mTopRacers[mPlayerIndex].mRaceTimeOfLastLap) * 4000.0f + 0.5f)));
     char timeText[16], displayText[32];
     lapTime.PrintToString(timeText, 4);
-    bSNPrintf(displayText, 32, "%s\n%s", GetTranslatedString(0x7A6F9F0A), timeText);
-    message->RequestGenericMessage(displayText, false, 0x8AB83EDBu,
-        bStringHash("TIMER_ICON"), 0x609F6B15u, GenericMessage_Priority_3);
+    bSNPrintf(displayText, 32, "%s\n%s", GetTranslatedString(FE_KEY_HUD_LAP_TIME), timeText);
+    message->RequestGenericMessage(displayText, false, FE_KEY_ZOOM_IN,
+        bStringHash("TIMER_ICON"), FE_KEY_TIME_BONUS, GenericMessage_Priority_3);
     return true;
 }
 #pragma inline_depth()
@@ -136,13 +130,13 @@ bool LeaderBoard::ShowSplitTime(IPlayer* player)
     unsigned int script;
     if (mPlayerIndex == 0)
     {
-        bSNPrintf(displayText, 32, "%s\n+%s", GetTranslatedString(0x7771A159), timeText);
-        script = 0xA19BB14Cu;
+        bSNPrintf(displayText, 32, "%s\n+%s", GetTranslatedString(FE_KEY_HUD_SPLIT_TIME), timeText);
+        script = FE_KEY_LEADERBOARD_AHEAD;
     }
     else
     {
-        bSNPrintf(displayText, 32, "%s\n-%s", GetTranslatedString(0x7771A159), timeText);
-        script = 0x5230FAF6u;
+        bSNPrintf(displayText, 32, "%s\n-%s", GetTranslatedString(FE_KEY_HUD_SPLIT_TIME), timeText);
+        script = FE_KEY_LEADERBOARD_BEHIND;
     }
     message->RequestGenericMessage(displayText, false, script, 0, 0, GenericMessage_Priority_3);
     return true;
@@ -156,7 +150,7 @@ void LeaderBoard::Update(IPlayer* player)
     } };
     if (player->GetSettings()->LeaderboardOn)
     {
-        ScriptUpdate::Apply(mDataLeaderboardGroup, 0x001744B3u);
+        ScriptUpdate::Apply(mDataLeaderboardGroup, FE_KEY_INIT);
         --mNumFramesBeforeTogglingPlayerTimes;
         if (mNumFramesBeforeTogglingPlayerTimes <= 0)
         {
@@ -164,12 +158,12 @@ void LeaderBoard::Update(IPlayer* player)
             for (int racer = 0; racer < mNumRacers && racer < 4; ++racer)
             {
                 if (mNumFramesBeforeTogglingPlayerTimes == 0)
-                    FEngSetScript(mDataRacerText[racer], 0x033113ACu, true);
-                else if (FEngIsScriptSet(mDataRacerText[racer], 0x033113ACu) &&
-                         !FEngIsScriptRunning(mDataRacerText[racer], 0x033113ACu) &&
-                         !FEngIsScriptSet(mDataRacerText[racer], 0x5079C8F8u))
+                    FEngSetScript(mDataRacerText[racer], FE_KEY_LEAVE, true);
+                else if (FEngIsScriptSet(mDataRacerText[racer], FE_KEY_LEAVE) &&
+                         !FEngIsScriptRunning(mDataRacerText[racer], FE_KEY_LEAVE) &&
+                         !FEngIsScriptSet(mDataRacerText[racer], FE_KEY_APPEAR))
                 {
-                    FEngSetScript(mDataRacerText[racer], 0x5079C8F8u, true);
+                    FEngSetScript(mDataRacerText[racer], FE_KEY_APPEAR, true);
                     toggled = true;
                 }
             }
@@ -187,20 +181,20 @@ void LeaderBoard::Update(IPlayer* player)
                 if (mShowingRacerTimes)
                 {
                     if (data.mIsBusted)
-                        FEPrintf(mDataRacerText[racer], "%s", GetTranslatedString(0x532B5186));
+                        FEPrintf(mDataRacerText[racer], "%s", GetTranslatedString(FE_KEY_BUSTED));
                     else if (data.mIsKoed)
-                        FEPrintf(mDataRacerText[racer], "%s", GetTranslatedString(0x5D82DBA2));
+                        FEPrintf(mDataRacerText[racer], "%s", GetTranslatedString(FE_TEXT_KO_INT));
                     else
                     {
                         GRaceParameters* parameters = GRaceStatus::Get().GetRaceParameters();
                         if (parameters && static_cast<int>(parameters->GetRaceType()) == 5)
                         {
                             double points = data.mTotalPoints;
-                            unsigned int unitHash = 0x8569A25Fu;
+                            unsigned int unitHash = FE_KEY_HUD_KMH;
                             if (!FEDatabase->GetGameplaySettings()->SpeedoUnits)
                             {
                                 points *= 0.2777799963951111f;
-                                unitHash = 0x8569AB44u;
+                                unitHash = FE_KEY_HUD_MPH;
                                 points *= 2.236989974975586f;
                             }
                             FEPrintf(mDataRacerText[racer], "%$0.0f %s", points, GetTranslatedString(unitHash));
@@ -210,11 +204,11 @@ void LeaderBoard::Update(IPlayer* player)
                         else
                         {
                             double length = GRaceStatus::Get().GetRaceLength();
-                            unsigned int unitHash = 0xE2078322u;
+                            unsigned int unitHash = FE_TEXT_M_UPPER;
                             if (!FEDatabase->GetGameplaySettings()->SpeedoUnits)
                             {
                                 length *= 3.2808001041412354f;
-                                unitHash = 0x2E8496B1u;
+                                unitHash = FE_TEXT_FT;
                             }
                             const char* unit = GetTranslatedString(unitHash);
                             double percent = data.mPercentComplete;
@@ -245,12 +239,12 @@ void LeaderBoard::Update(IPlayer* player)
         }
         for (int racer = 0; racer < 4; ++racer)
             if (racer == mPlayerIndex)
-                ScriptUpdate::Apply(mDataRacerTextBackings[racer], 0x249DB7B7u);
+                ScriptUpdate::Apply(mDataRacerTextBackings[racer], FE_KEY_HIGHLIGHT);
             else
-                ScriptUpdate::Apply(mDataRacerTextBackings[racer], 0x001744B3u);
+                ScriptUpdate::Apply(mDataRacerTextBackings[racer], FE_KEY_INIT);
     }
     else
-        ScriptUpdate::Apply(mDataLeaderboardGroup, 0x0016A259u);
+        ScriptUpdate::Apply(mDataLeaderboardGroup, FE_KEY_HIDE);
     if (mSplitTimeQueued && ShowSplitTime(player)) mSplitTimeQueued = false;
 }
 #pragma optimize("", on)

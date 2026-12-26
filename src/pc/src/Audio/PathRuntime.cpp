@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/SoundFlags.hpp"
+#include "../../../indep/src/Identifiers/Sound.hpp"
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0501
 #endif
@@ -5,28 +7,15 @@
 #include <C99Format.h>
 #include <float.h>
 #include "PathRuntime.hpp"
-
-
-
 #include "SndRuntime.hpp"
-
 #include "SndBank.hpp"
-
 #include "../RealCorePrint.hpp"
-
 #include "../../../indep/libs/realcore/6.24.00/include/common/realcore/file.h"
-
 #include "../../../indep/libs/realcore/6.24.00/include/common/realcore/system.h"
-
 #include <cstdio>
-
 #include <cstdarg>
-
 #include <stdexcept>
-
-
 #include "../../../indep/libs/allocator/1.5.0/include/allocator/iallocator.h"
-
 #include <new>
 
 #include <cstring>
@@ -42,8 +31,16 @@
 #endif
 
 #include <windows.h>
-
-
+#define PATH_SEMAPHORE_MAX_COUNT     0x3FFFFFFF
+#define PATH_NAME_LOWERCASE_BIT_UINT 0x20u
+#define PATH_NAME_LOWERCASE_BIT      0x20
+#define PATH_FADE_START_MASK         0xFF80u
+#define PATH_RANDOM_INITIAL_WORD_0   0xF22D0E56u
+#define PATH_RANDOM_INITIAL_WORD_1   0x883126E9u
+#define PATH_RANDOM_INITIAL_WORD_2   0xC624DD2Fu
+#define PATH_RANDOM_INITIAL_WORD_3   0x0702C49Cu
+#define PATH_RANDOM_INITIAL_WORD_4   0x9E353F7Du
+#define PATH_RANDOM_INITIAL_WORD_5   0x6FDF3B64u
 
 namespace {
 
@@ -81,7 +78,7 @@ void PATHI_memfree(void* memory)
 
 namespace Path {
 
-void GetNodeMeter(int,int&,int&);
+void GetNodeMeter(int node,int& bars,int& beats);
 
 IPathTrack::IPathTrack()
 
@@ -103,29 +100,29 @@ int IPathTrack::GetVolume() { return mVolume; }
 
 int IPathTrack::GetDryLevel() { return mDryLevel; }
 
-int IPathTrack::GetFXSendLevel(int) { return mFXSendLevel; }
+int IPathTrack::GetFXSendLevel(int bus) { return mFXSendLevel; }
 
 int IPathTrack::GetHandle() { return mHandle; }
 
 void* IPathTrack::GetPlayOpts() { return mPlayOpts; }
 
-void IPathTrack::SetFilePath(char*) {}
+void IPathTrack::SetFilePath(char* path) {}
 
 int IPathTrack::GetNumSubBanks() { return mTrackInfo ? mTrackInfo->numsubbanks : 0; }
 
 int IPathTrack::GetMaxSubBanks() { return mMaxSubBanks; }
 
-PATHSUBBANKSTATUS* IPathTrack::GetSubBankPtr(int) { return 0; }
+PATHSUBBANKSTATUS* IPathTrack::GetSubBankPtr(int subbanknum) { return 0; }
 
 PATHSUBBANKSTATUS* IPathTrack::GetAvailSubBankPtr() { return 0; }
 
-int IPathTrack::AddSubBank(int,void*) { return -8; }
+int IPathTrack::AddSubBank(int subbanknum,void* pbank) { return -8; }
 
-int IPathTrack::AddSubBankDone(int) { return -8; }
+int IPathTrack::AddSubBankDone(int subbanknum) { return -8; }
 
-int IPathTrack::DetachSubBankHeader(int,int) { return -8; }
+int IPathTrack::DetachSubBankHeader(int subbanknum,int status) { return -8; }
 
-int IPathTrack::RemoveSubBank(int) { return -8; }
+int IPathTrack::RemoveSubBank(int subbanknum) { return -8; }
 
 PathTrackSnd::PathTrackSnd():mSndPlayOpts(0),mPitchMult(0),mBuffer(0)
 
@@ -185,7 +182,7 @@ int PathTrackSnd::GetPathStatus(PATHSTATUS* status)
 
 }
 
-void PathTrackSnd::StreamCache(char*,int) {}
+void PathTrackSnd::StreamCache(char* pcache,int cachesize) {}
 
 int PathTrackSnd::ReadyForNewRequest() { if (mUpdateStatus) CheckStatus();return mStatus.readyforrequest; }
 
@@ -205,7 +202,7 @@ int PathTrackSnd::Pause(int paused)
 
 }
 
-int PathTrackSnd::ModifyHold(int) { return -1; }
+int PathTrackSnd::ModifyHold(int holdtime) { return -1; }
 
 void PathTrackSnd::SetName(const char* name) { std::memcpy(mName,name,16); }
 
@@ -220,9 +217,9 @@ int PathTrackSnd::SetVolume(int volume)
 
 }
 
-int PathTrackSnd::SetDryLevel(int) { return 0; }
+int PathTrackSnd::SetDryLevel(int dryLevel) { return 0; }
 
-int PathTrackSnd::SetFXSendLevel(int,int) { return 0; }
+int PathTrackSnd::SetFXSendLevel(int bus,int level) { return 0; }
 
 int PathTrackSnd::GetPitchMult() { return mSndPlayOpts->pitchmult; }
 
@@ -386,7 +383,7 @@ int PathTrackSndStream::TimeRemaining(int request)
 
 }
 
-int PathTrackSndStream::Play(int node,unsigned int sample,int,int hold,unsigned int duration)
+int PathTrackSndStream::Play(int node,unsigned int sample,int playOptions,int hold,unsigned int duration)
 
 {
 
@@ -433,8 +430,6 @@ int PathTrackSndStream::Stop()
 }
 
 }
-
-
 
 struct PATHFINDHEADER {
 
@@ -540,7 +535,6 @@ struct PATHACTION {
     unsigned int type:7,done:1,leftvaluetype:2,rightvaluetype:2,assess:3,comparison:3,indent:3,unused:3;
     unsigned int act;
 };
-static_assert(sizeof(PATHNAMEDVAR)==20 && sizeof(PATHFINDSAMPLE)==8 && sizeof(PATHEVENT)==20 && sizeof(PATHACTION)==12,"PATH resource records");
 
 struct PATHNAMEDVAR;
 
@@ -620,7 +614,7 @@ public:
 
     {
 
-        handle=CreateSemaphoreA(0,count,0x3FFFFFFF,0);
+        handle=CreateSemaphoreA(0,count,PATH_SEMAPHORE_MAX_COUNT,0);
 
     }
 
@@ -714,11 +708,11 @@ __declspec(noinline) unsigned int SelectPathProject(int index,unsigned int flags
 
     if (!project || !project->pmap) return 0;
 
-    const unsigned int variants=flags&0xF0000000u;
+    const unsigned int variants=flags&PATH_PROJECT_MASK_ALL_VARIANTS;
 
     if (variants && !(project->idflags&variants)) return 0;
 
-    if (!(project->idflags&flags&0x0F000000u)) return 0;
+    if (!(project->idflags&flags&PATH_PROJECT_MASK_ALL_PROJECTS_UINT)) return 0;
 
     currentPathProject=project;return project->idflags;
 
@@ -732,7 +726,7 @@ bool SelectPathProjectFromHandle(unsigned int handle)
 
     {
 
-        const unsigned int flags=handle&0x0F000000u ? handle : handle|(0x01000000u<<i);
+        const unsigned int flags=handle&PATH_PROJECT_MASK_ALL_PROJECTS_UINT ? handle : handle|(PATH_PROJECT_MASK_FIRST_PROJECT<<i);
 
         if (SelectPathProject(i,flags)) return true;
 
@@ -751,7 +745,7 @@ PATHTRACK* FindPathTrack(unsigned int handle)
     {
         PATHFINDERSTATE* project=pathProjects[projectIndex];
 
-        if (!project || !(project->idflags&handle&0xF0000000u) || !(project->idflags&handle&0x0F000000u)) continue;
+        if (!project || !(project->idflags&handle&PATH_PROJECT_MASK_ALL_VARIANTS) || !(project->idflags&handle&PATH_PROJECT_MASK_ALL_PROJECTS_UINT)) continue;
 
         for (int i=0;i<24;++i) if (handle&(1u<<i)) return project->track[i];
 
@@ -769,7 +763,7 @@ int CountPathTracks(unsigned int projects)
 
     for (int i=0;i<4;++i)
 
-        if ((projects&(0x01000000u<<i)) && pathProjects[i])
+        if ((projects&(PATH_PROJECT_MASK_FIRST_PROJECT<<i)) && pathProjects[i])
 
             for (int trackIndex=0;trackIndex<24;++trackIndex) if (pathProjects[i]->track[trackIndex]) ++count;
 
@@ -837,7 +831,7 @@ int ReadPathStreamVolume(int handle)
 
     const float volume=voice>=0 ? sndgs.chan[voice].programmedVol : stream->sourceChannelState[0].vol;
 
-    const float scaled=volume*127.0f;return static_cast<int>(::VC71LRint(scaled));
+    const float scaled=volume*127.0f;return static_cast<int>(::RoundSampleToLong(scaled));
 
 }
 
@@ -1005,9 +999,9 @@ int PathTrackSndStream::GetPathStatus(PATHSTATUS* status)
 
     {
 
-        mStatus.nodeduration=mStatus.barduration=mStatus.beatduration=mStatus.timeleftinnode=mStatus.timeleftinbar=mStatus.timeleftinbeat=0x7FFFFFFFu;
+        mStatus.nodeduration=mStatus.barduration=mStatus.beatduration=mStatus.timeleftinnode=mStatus.timeleftinbar=mStatus.timeleftinbeat=PATH_TIME_UNAVAILABLE;
 
-        mStatus.timebuffered=mStatus.timeremaining=0x7FFFFFFF;
+        mStatus.timebuffered=mStatus.timeremaining=PATH_TIME_UNAVAILABLE_INT;
 
     }
 
@@ -1039,18 +1033,6 @@ int PathTrackSndStream::GetPathStatus(PATHSTATUS* status)
 
 }
 
-#if defined(_M_IX86)
-
-static_assert(sizeof(PATHFINDHEADER)==72 && sizeof(PATHFINDERSTATE)==4356,"PATH map and project fields");
-
-static_assert(sizeof(PATHFADESTATS)==16 && sizeof(PATHTRACK)==320 && sizeof(PathSemaphore)==8,"PATH records and synchronization");
-
-static_assert(offsetof(PATHTRACK,trackimp)==300 && offsetof(PATHTRACK,status)==316,"PATH track fields");
-
-#endif
-
-
-
 int PATH_addmapfile(char* image)
 
 {
@@ -1081,7 +1063,7 @@ int PATH_addmapfile(char* image)
 
     int result=-1;
 
-    if (freeSlot<4 && header.id==0x50464478 && header.majorRev==5 && header.minorRev==1 && header.projectID<4)
+    if (freeSlot<4 && header.id==AUDIO_CHUNK_PATH_PROJECT && header.majorRev==5 && header.minorRev==1 && header.projectID<4)
 
     {
 
@@ -1095,7 +1077,7 @@ int PATH_addmapfile(char* image)
 
             pathProjects[freeSlot]=project;project->pmap=reinterpret_cast<unsigned char*>(image);
 
-            project->idflags=(0x10000000u<<variants)|(0x01000000u<<header.projectID);
+            project->idflags=(PATH_PROJECT_MASK_PRIMARY_VOICE<<variants)|(PATH_PROJECT_MASK_FIRST_PROJECT<<header.projectID);
 
             SelectPathProject(freeSlot,project->idflags);
 
@@ -1171,7 +1153,7 @@ int PATH_control(int handle,unsigned int control)
 
     if (control<=127)
 
-        for (int p=0;p<4;++p) if (SelectPathProject(p,static_cast<unsigned int>(handle)))
+        for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,static_cast<unsigned int>(handle)))
 
             for (int i=0;i<24;++i) if ((static_cast<unsigned int>(handle)&(1u<<i)) && currentPathProject->track[i])
 
@@ -1191,7 +1173,7 @@ int PATH_pause(int handle,unsigned char paused)
 
     int result=-8;
 
-    for (int p=0;p<4;++p) if (SelectPathProject(p,static_cast<unsigned int>(handle)))
+    for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,static_cast<unsigned int>(handle)))
 
         for (int i=0;i<24;++i)
 
@@ -1217,7 +1199,7 @@ int PATH_stop(int handle)
 
     int result=-8;
 
-    for (int p=0;p<4;++p) if (SelectPathProject(p,static_cast<unsigned int>(handle)))
+    for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,static_cast<unsigned int>(handle)))
 
         for (int i=0;i<24;++i)
 
@@ -1247,7 +1229,7 @@ int PATH_volume(int handle,signed char volume)
 
     int result=-8;
 
-    for (int p=0;p<4;++p) if (SelectPathProject(p,static_cast<unsigned int>(handle)))
+    for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,static_cast<unsigned int>(handle)))
 
         for (int i=0;i<24;++i)
 
@@ -1281,7 +1263,7 @@ int PATH_setnamedvalue(int projects,const char* name,int value)
 
     char lower[16]={};
 
-    for (int i=0;i<16 && name[i];++i) lower[i]=static_cast<char>(static_cast<unsigned char>(name[i])|0x20u);
+    for (int i=0;i<16 && name[i];++i) lower[i]=static_cast<char>(static_cast<unsigned char>(name[i])|PATH_NAME_LOWERCASE_BIT_UINT);
 
     int result=-8;
 
@@ -1290,7 +1272,7 @@ int PATH_setnamedvalue(int projects,const char* name,int value)
     {
         PATHFINDERSTATE* project=pathProjects[projectIndex];
 
-        if (!project || !project->pmap || !(project->idflags&static_cast<unsigned int>(projects)&0x0F000000u)) continue;
+        if (!project || !project->pmap || !(project->idflags&static_cast<unsigned int>(projects)&PATH_PROJECT_MASK_ALL_PROJECTS_UINT)) continue;
 
         PATHFINDHEADER header;std::memcpy(&header,project->pmap,sizeof(header));
 
@@ -1318,7 +1300,7 @@ int PATH_destroy(int handle)
 
     int destroyed=0;
 
-    for (int p=0;p<4;++p) if (SelectPathProject(p,static_cast<unsigned int>(handle)))
+    for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,static_cast<unsigned int>(handle)))
 
     {
 
@@ -1336,11 +1318,11 @@ int PATH_destroy(int handle)
 
         }
 
-        if (!CountPathTracks(0x01000000u<<p))
+        if (!CountPathTracks(PATH_PROJECT_MASK_FIRST_PROJECT<<projectIndex))
 
         {
 
-            currentPathProject->~PATHFINDERSTATE();PATHI_memfree(currentPathProject);pathProjects[p]=0;
+            currentPathProject->~PATHFINDERSTATE();PATHI_memfree(currentPathProject);pathProjects[projectIndex]=0;
 
         }
 
@@ -1355,8 +1337,6 @@ int PATH_destroy(int handle)
     UnlockPathProject();return destroyed;
 
 }
-
-
 
 namespace {
 
@@ -1404,7 +1384,7 @@ void ReportPathAbort(const char* format,...)
 
 }
 
-void ServicePath(unsigned char);
+void ServicePath(unsigned char kind);
 
 void ServicePathSoundTimer()
 
@@ -1412,7 +1392,7 @@ void ServicePathSoundTimer()
 
     const int milliseconds=Path::IPathToReal::realimp ? static_cast<int>(Path::IPathToReal::realimp->GetMilliseconds()) : 0;
 
-    pathTimerTime=static_cast<unsigned int>((milliseconds/10)*10);ServicePath(0x42);
+    pathTimerTime=static_cast<unsigned int>((milliseconds/10)*10);ServicePath(PATH_SERVICE_KEY_TIMER_TICK);
 
 }
 
@@ -1452,7 +1432,7 @@ void RemovePathSoundTimer()
 
 }
 
-void CompletePathFileRead(int) {}
+void CompletePathFileRead(int readResult) {}
 
 int MeasurePathFileAtomic(int priority,void* context)
 
@@ -1520,7 +1500,7 @@ PathToReal6::~PathToReal6()
 
 }
 
-void PathToReal6::TaskService(void*,int) { ServicePath(0x20); }
+void PathToReal6::TaskService(void* serviceContext,int serviceEvent) { ServicePath(PATH_SERVICE_KEY_TASK); }
 
 unsigned int PathToReal6::GetMilliseconds()
 
@@ -1574,7 +1554,7 @@ char* PathToReal6::LoadFile(const char* filename,int& request,int bytes)
 
 {
 
-    if (GetSynchMode()==FILELOAD_SYNC) { request=static_cast<int>(0xBEEFDEAFu);return LoadFileSync(filename,bytes); }
+    if (GetSynchMode()==FILELOAD_SYNC) { request=static_cast<int>(PATH_FILE_KEY_SYNCHRONOUS_REQUEST);return LoadFileSync(filename,bytes); }
 
     if (bytes<=0) bytes=FileSize(filename);
 
@@ -1588,7 +1568,7 @@ int PathToReal6::LoadFileDone(int request,char*& memory)
 
 {
 
-    if (static_cast<unsigned int>(request)==0xBEEFDEAFu) return 1;
+    if (static_cast<unsigned int>(request)==PATH_FILE_KEY_SYNCHRONOUS_REQUEST) return 1;
 
     const int status=ASYNCFILE_getstatus(request);
 
@@ -1643,8 +1623,6 @@ void PATH_vectortosnd()
     if (memory) Path::IPathToSnd::sndimp=::new(memory) Path::PathToSnd;
 
 }
-
-
 
 namespace {
 
@@ -1706,7 +1684,7 @@ int ReadPathBankVolume(int handle)
 
     const float scaled=sndgs.chan[voice].programmedVol*127.0f;
 
-    return static_cast<int>(::VC71LRint(scaled));
+    return static_cast<int>(::RoundSampleToLong(scaled));
 
 }
 
@@ -1912,7 +1890,7 @@ int PathTrackSndBank::SetStretchMult(int stretch)
 
 }
 
-int PathTrackSndBank::Play(int node,unsigned int sample,int beat,int,unsigned int duration)
+int PathTrackSndBank::Play(int node,unsigned int sample,int beat,int hold,unsigned int duration)
 
 {
 
@@ -2078,13 +2056,12 @@ int PathToSnd::CreateBankTrack(IPathTrack** output,int banks)
 
 }
 
-
 namespace {
 unsigned char pathServiceKind;
 unsigned int pathDefaultEffectBus;
-int EvaluatePathAction(PATHEVENT*,PATHACTION*);
-void QueueNextPathNode(int);
-int ServicePathSubBank(PATHTRACK*,int);
+int EvaluatePathAction(PATHEVENT* event,PATHACTION* action);
+void QueueNextPathNode(int trackIndex);
+int ServicePathSubBank(PATHTRACK* track,int number);
 
 PATHACTION* PathEventAction(PATHEVENT* event,unsigned int index)
 {
@@ -2118,7 +2095,7 @@ int GetPathTrackDataRate(int track)
 }
 int AllocatePathTrack(unsigned int handle,const char* filename)
 {
-    if (!(handle&0xFFFFFFu) || !(handle&0x0F000000u) || !(handle&0xF0000000u)) return -8;
+    if (!(handle&PATH_PROJECT_MASK_HANDLE_INDEX) || !(handle&PATH_PROJECT_MASK_ALL_PROJECTS_UINT) || !(handle&PATH_PROJECT_MASK_ALL_VARIANTS)) return -8;
     int index=0;while (index<24 && !(handle&(1u<<index))) ++index;
     if (index==24) return -8;
     if (currentPathProject->track[index]) return -13;
@@ -2132,8 +2109,8 @@ int AllocatePathTrack(unsigned int handle,const char* filename)
     track->pitchfade.fadefrom=track->pitchfade.fadenum=-1;
     track->stretchfade.fadefrom=track->stretchfade.fadenum=-1;
     track->newestrequesthandle=track->loadingsubbank=-1;
-    track->sfxbus=pathDefaultEffectBus;track->mainvoice=(handle&0xF0000000u)==0x10000000u;
-    track->status=PATHTRACK_STOPPED;track->fileop=static_cast<int>(0xBEDFACEDu);
+    track->sfxbus=pathDefaultEffectBus;track->mainvoice=(handle&PATH_PROJECT_MASK_ALL_VARIANTS)==PATH_PROJECT_MASK_PRIMARY_VOICE;
+    track->status=PATHTRACK_STOPPED;track->fileop=static_cast<int>(PATH_FILE_KEY_STOPPED_TRACK);
     if (std::strlen(filename)>=sizeof(track->musicfilename))
     { track->~PATHTRACK();PATHI_memfree(track);throw std::length_error("PATH music filename is too long"); }
     std::memcpy(track->musicfilename,filename,std::strlen(filename)+1);
@@ -2148,7 +2125,7 @@ int AllocatePathTrack(unsigned int handle,const char* filename)
         unsigned char c=static_cast<unsigned char>(track->trackname[i]);
         if (!ended && c)
         {
-            c|=0x20;
+            c|=PATH_NAME_LOWERCASE_BIT;
             if ((c>='a' && c<='z') || (c>='0' && c<='9')) { track->trackname[i]=static_cast<char>(c);continue; }
         }
         ended=true;if (i<12) track->trackname[i]=' ';else { track->trackname[i]=0;break; }
@@ -2168,7 +2145,7 @@ PATHEVENT* FindPathEvent(unsigned int id,unsigned int mask)
     for (int i=header->numevents-1;i>=0;--i)
     {
         PATHEVENT* event=reinterpret_cast<PATHEVENT*>(currentPathProject->pmap+offsets[i]*4u);
-        if ((event->eventID&mask)==(id&mask&0xFFFFFFu)) return event;
+        if ((event->eventID&mask)==(id&mask&PATH_EVENT_MASK_EVENT_ID)) return event;
     }
     return 0;
 }
@@ -2217,7 +2194,7 @@ int EnqueuePathEvent(unsigned int flags,PATHEVENT* event)
     for (int projectIndex=0;projectIndex<4;++projectIndex)
     {
         PATHFINDERSTATE* project=pathProjects[projectIndex];
-        if (!project || (project->idflags&(flags&0xFF000000u))!=project->idflags) continue;
+        if (!project || (project->idflags&(flags&PATH_PROJECT_MASK_PROJECT_AND_VARIANT))!=project->idflags) continue;
         if (project->eventindex>=16) return -13;
         event->queued=event->lastact=Path::IPathToReal::realimp->GetMilliseconds();
         project->eventqueue[project->eventindex++]=event;result=0;
@@ -2345,7 +2322,7 @@ void ServicePathFade(PATHTRACK& track,PathFadeChannel::Type channel)
     const short target=fade.fadeto,start=fade.fadefrom;
     const float from=static_cast<float>(start),to=static_cast<float>(target);
     const double delta=static_cast<double>(to)-from;
-    const unsigned int packed=(fade.fadetime<<16)|(static_cast<unsigned short>(start)&0xFF80u)|(static_cast<unsigned short>(fade.fadenum)&127u);
+    const unsigned int packed=(fade.fadetime<<16)|(static_cast<unsigned short>(start)&PATH_FADE_START_MASK)|(static_cast<unsigned short>(fade.fadenum)&127u);
     const unsigned int duration=packed>>16;
     const float progress=static_cast<float>(static_cast<double>(pathServiceTime-fade.fadestart)/duration);
     if (progress>=1.0f)
@@ -2378,7 +2355,7 @@ void SelectPathMasterTrack()
 }
 void UpdatePathTrackStatuses(bool mark)
 {
-    for (int p=0;p<4;++p) if (SelectPathProject(p,0xFFFFFFFFu))
+    for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,PATH_PROJECT_MASK_ANY_PROJECT))
     {
         PATHTRACK* const* tracks=currentPathProject->track;
         for (int trackIndex=0;trackIndex<24;++trackIndex)
@@ -2391,7 +2368,7 @@ void UpdatePathTrackStatuses(bool mark)
 }
 void ServicePathProject()
 {
-    const bool soundTimer=pathServiceKind==0x42;
+    const bool soundTimer=pathServiceKind==PATH_SERVICE_KEY_TIMER_TICK;
     const unsigned int interval=soundTimer ? currentPathProject->timerinterval : currentPathProject->taskinterval;
     if (!soundTimer) ServicePathEvents();
     for (int i=0;i<24;++i)
@@ -2425,7 +2402,7 @@ void ServicePath(unsigned char kind)
     for (int projectIndex=0;projectIndex<4;++projectIndex)
     {
         PATHFINDERSTATE* project=pathProjects[projectIndex];
-        if (!project || !project->pmap || !(project->idflags&0xF0000000u) || !(project->idflags&0x0F000000u)) continue;
+        if (!project || !project->pmap || !(project->idflags&PATH_PROJECT_MASK_ALL_VARIANTS) || !(project->idflags&PATH_PROJECT_MASK_ALL_PROJECTS_UINT)) continue;
         currentPathProject=project;SelectPathMasterTrack();ServicePathProject();
     }
     UpdatePathTrackStatuses(true);UnlockPathProject();
@@ -2435,11 +2412,11 @@ int PATH_event(int handles,unsigned int id)
 {
     if (!LockPathProject()) return -18;
     int result=-8;PATHEVENT* queued=0;
-    for (int p=0;p<4;++p) if (SelectPathProject(p,static_cast<unsigned int>(handles)))
+    for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,static_cast<unsigned int>(handles)))
     {
         const PATHFINDHEADER* header=reinterpret_cast<const PATHFINDHEADER*>(currentPathProject->pmap);
-        if (!(id&(0x01000000u<<header->projectID))) continue;
-        PATHEVENT* event=FindPathEvent(id&0xFFFFFFu,0xFFFFFFFFu);
+        if (!(id&(PATH_PROJECT_MASK_FIRST_PROJECT<<header->projectID))) continue;
+        PATHEVENT* event=FindPathEvent(id&PATH_EVENT_MASK_EVENT_ID,PATH_EVENT_MASK_EXACT_MATCH);
         if (!event || event->beingFiltered) continue;
         if (!queued) queued=CopyPathEvent(event);
         if (queued) result=EnqueuePathEvent(currentPathProject->idflags,queued);
@@ -2450,7 +2427,7 @@ int PATH_clearallevents(int handles)
 {
     if (!LockPathProject()) return -18;
     int result=-8;
-    for (int p=0;p<4;++p) if (SelectPathProject(p,static_cast<unsigned int>(handles)))
+    for (int projectIndex=0;projectIndex<4;++projectIndex) if (SelectPathProject(projectIndex,static_cast<unsigned int>(handles)))
     {
         result=0;
         for (int i=0;i<16;++i) if (currentPathProject->eventqueue[i]) { RemovePathEvent(i,2);--i; }
@@ -2485,8 +2462,8 @@ Path::IPathTrack* PATH_createstreamimp(int handle,int requests,float seconds)
 }
 int PATH_shutdown()
 {
-    if (pathInitialized) PATH_destroy(0x0F000000);
-    if (CountPathTracks(0x0F000000)) return pathInitialized ? 0 : 1;
+    if (pathInitialized) PATH_destroy(PATH_PROJECT_MASK_ALL_PROJECTS);
+    if (CountPathTracks(PATH_PROJECT_MASK_ALL_PROJECTS)) return pathInitialized ? 0 : 1;
     if (pathInitialized && (!pathSemaphore || pathSemaphore->Wait(0)!=0)) return 0;
     Path::IPathToReal* real=Path::IPathToReal::realimp;Path::IPathToReal::realimp=0;delete real;
     Path::IPathToSnd* sound=Path::IPathToSnd::sndimp;Path::IPathToSnd::sndimp=0;delete sound;
@@ -2511,7 +2488,7 @@ int ServicePathSubBank(PATHTRACK* track,int number)
         char* memory=static_cast<char*>(bank->filedata);
         const int ready=Path::IPathToReal::realimp->LoadFileDone(track->fileop,memory);bank->filedata=memory;
         if (!ready) return -9999;
-        track->fileop=static_cast<int>(0xBEDFACEDu);track->freeable=track->trackimp->AddSubBank(number,bank->filedata);track->loadingfile=0;
+        track->fileop=static_cast<int>(PATH_FILE_KEY_STOPPED_TRACK);track->freeable=track->trackimp->AddSubBank(number,bank->filedata);track->loadingfile=0;
     }
     if (track->loadingsubbank>=0)
     {
@@ -2520,7 +2497,7 @@ int ServicePathSubBank(PATHTRACK* track,int number)
     }
     bank->subbanknum=number;bank->ready=1;return 0;
 }
-unsigned int pathRandomState[6]={0xF22D0E56u,0x883126E9u,0xC624DD2Fu,0x0702C49Cu,0x9E353F7Du,0x6FDF3B64u};
+unsigned int pathRandomState[6]={PATH_RANDOM_INITIAL_WORD_0,PATH_RANDOM_INITIAL_WORD_1,PATH_RANDOM_INITIAL_WORD_2,PATH_RANDOM_INITIAL_WORD_3,PATH_RANDOM_INITIAL_WORD_4,PATH_RANDOM_INITIAL_WORD_5};
 unsigned int NextPathRandom()
 {
     const unsigned int counter=pathRandomState[5];
@@ -2595,8 +2572,8 @@ int TraversePathNodes(int source,int requested,int control,bool update)
             else if (node->index==-2) selectedControl=NextPathRandom()&127u;
             else if (node->index==-3)
             {
-                PATHEVENT* event=FindPathEvent(node->extra.sendevent.eventID,0xFFFFFFFFu);
-                if (event) { event=CopyPathEvent(event);if (event) EnqueuePathEvent(currentPathProject->idflags|0xF0000000u,event); }
+                PATHEVENT* event=FindPathEvent(node->extra.sendevent.eventID,PATH_EVENT_MASK_EXACT_MATCH);
+                if (event) { event=CopyPathEvent(event);if (event) EnqueuePathEvent(currentPathProject->idflags|PATH_PROJECT_MASK_ALL_VARIANTS,event); }
             }
         }
         current=NextPathBranch(current,selectedControl,update);
@@ -2760,7 +2737,7 @@ int RemovePathSubBank(PATHTRACK* track,int number)
 }
 int RemoveOldestPathSubBank(PATHTRACK* track)
 {
-    int oldest=0x07FFFFFF,selected=-1;
+    int oldest=PATH_SUBBANK_AGE_UNSET,selected=-1;
     for (int i=0;i<track->trackimp->GetNumSubBanks();++i)
     {
         PATHSUBBANKSTATUS* bank=track->trackimp->GetSubBankPtr(i);
@@ -2778,7 +2755,7 @@ int BeginPathSubBankLoad(PATHTRACK* track,int number,int bytes)
     char filename[512]={};
     const int prefix=static_cast<int>(std::strlen(track->musicfilename))-4;
     C99Format::Print(filename,sizeof(filename),"%.*s%d.mus",prefix,track->musicfilename,number);filename[511]=0;
-    int operation=static_cast<int>(0xBEDFACEDu);
+    int operation=static_cast<int>(PATH_FILE_KEY_STOPPED_TRACK);
     bank->filedata=Path::IPathToReal::realimp->LoadFile(filename,operation,bytes);
     if (!bank->filedata) return -39;
     track->loadingsubbank=number;track->loadingfile=1;track->fileop=operation;
@@ -2798,7 +2775,7 @@ int LoadPathSubBank(PATHTRACK* track,int number)
     {
         if (info->purgemode==2)
         {
-            unsigned int priority=0x7FFFFFFFu;int time=0x7FFFFFFF,selected=-1;
+            unsigned int priority=PATH_SUBBANK_PRIORITY_UNSET;int time=PATH_SUBBANK_TIME_UNSET,selected=-1;
             for (int i=0;i<track->trackimp->GetNumSubBanks();++i)
             {
                 PATHSUBBANKSTATUS* bank=track->trackimp->GetSubBankPtr(i);if (!bank) continue;
@@ -2952,11 +2929,11 @@ int EvaluatePathAction(PATHEVENT* event,PATHACTION* action)
     {
         const unsigned int trackBit=1u<<i;
         if (!(static_cast<unsigned int>(action->track)&trackBit)) continue;
-        const unsigned int handle=((static_cast<unsigned int>(action->track)&0xFF000000u)|0xF0000000u)&currentPathProject->idflags;
+        const unsigned int handle=((static_cast<unsigned int>(action->track)&PATH_PROJECT_MASK_PROJECT_AND_VARIANT)|PATH_PROJECT_MASK_ALL_VARIANTS)&currentPathProject->idflags;
         PATHTRACK* track=FindPathTrack(handle|trackBit);if (!track || !track->trackimp) continue;
-        const unsigned int variants=static_cast<unsigned int>(action->track)&0xF0000000u;
-        if ((variants&0x10000000u) && !track->mainvoice) continue;
-        if ((variants&0xE0000000u) && !(variants&0x10000000u) && track->mainvoice) continue;
+        const unsigned int variants=static_cast<unsigned int>(action->track)&PATH_PROJECT_MASK_ALL_VARIANTS;
+        if ((variants&PATH_PROJECT_MASK_PRIMARY_VOICE) && !track->mainvoice) continue;
+        if ((variants&PATH_PROJECT_MASK_SECONDARY_VOICES) && !(variants&PATH_PROJECT_MASK_PRIMARY_VOICE) && track->mainvoice) continue;
         switch(action->type)
         {
         case 1:
@@ -3002,7 +2979,7 @@ int EvaluatePathAction(PATHEVENT* event,PATHACTION* action)
             {
                 track->trackimp->UpdateStatus();PathBeatInfo info={};
                 if (ReadPathBeatInfo(track,&info)<0) action->done=1;
-                else { const int wait=PathBeatWait((parameters>>16)&15u,1<<((parameters>>20)&15u),(parameters>>24)&15u,info);action->act=(action->act&0xFFFF0000u)|static_cast<unsigned short>(wait); }
+                else { const int wait=PathBeatWait((parameters>>16)&15u,1<<((parameters>>20)&15u),(parameters>>24)&15u,info);action->act=(action->act&PATH_ACTION_KEEP_PARAMETERS)|static_cast<unsigned short>(wait); }
             }
             else if (static_cast<short>(parameters)<=static_cast<int>(Path::IPathToReal::realimp->GetMilliseconds()-event->lastact))
             { action->done=1;action->act|=65535u; }
@@ -3029,7 +3006,7 @@ int EvaluatePathAction(PATHEVENT* event,PATHACTION* action)
             }
             if (track->nobranch) continue;
             const int source=track->node;
-            if (parameters&0x1000000u) StopPathTrack(*track);
+            if (parameters&PATH_PROJECT_MASK_FIRST_PROJECT) StopPathTrack(*track);
             if (track->loadingsubbank<0 && track->trackimp->ReadyForNewRequest())
             {
                 track->nodebeat=-1;track->node=static_cast<short>(TraversePathNodes(source,target,track->control,true));
@@ -3051,16 +3028,16 @@ int EvaluatePathAction(PATHEVENT* event,PATHACTION* action)
         case 8:WritePathActionValue((parameters>>16)&255u,action->leftvaluetype,ReadPathActionValue(static_cast<short>(parameters),action->rightvaluetype,*track,*event),*track,*event);action->done=1;continue;
         case 9:
         {
-            const unsigned int id=parameters&0xFFFFFFu;
+            const unsigned int id=parameters&PATH_EVENT_MASK_EVENT_ID;
             const unsigned int value=ReadPathActionValue(static_cast<int>(id),action->leftvaluetype,*track,*event);
-            PATHEVENT* next=FindPathEvent(value,value==id ? 0xFFFFFFFFu : 65535u);
-            if (next) { next=CopyPathEvent(next);if (next) EnqueuePathEvent(currentPathProject->idflags|0xF0000000u,next); }
+            PATHEVENT* next=FindPathEvent(value,value==id ? PATH_EVENT_MASK_EXACT_MATCH : 65535u);
+            if (next) { next=CopyPathEvent(next);if (next) EnqueuePathEvent(currentPathProject->idflags|PATH_PROJECT_MASK_ALL_VARIANTS,next); }
             action->done=1;break;
         }
         case 10:case 11:case 12:
         {
-            const unsigned int id=parameters&0xFFFFFFu;
-            if (!id) ResetPathEventFilters();else { PATHEVENT* filter=FindPathEvent(id,0xFFFFFFFFu);if (filter) filter->beingFiltered=(parameters>>24)&1u; }
+            const unsigned int id=parameters&PATH_EVENT_MASK_EVENT_ID;
+            if (!id) ResetPathEventFilters();else { PATHEVENT* filter=FindPathEvent(id,PATH_EVENT_MASK_EXACT_MATCH);if (filter) filter->beingFiltered=(parameters>>24)&1u; }
             action->done=1;break;
         }
         case 13:

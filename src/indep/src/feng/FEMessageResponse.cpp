@@ -1,3 +1,5 @@
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/FrontEnd.hpp"
 #include "FEMessageResponse.h"
 #include "FEngStandard.h"
 #include "ObjectPool.h"
@@ -17,20 +19,20 @@ FEResponse& FEResponse::operator=(FEResponse& response)
     ResponseTarget = response.ResponseTarget;
     return *this;
 }
-void FEResponse::SetParam(const char* text)
+void FEResponse::SetParam(const char* pString)
 {
     ReleaseParam();
-    if (text)
+    if (pString)
     {
-        char* copy = new char[FEngStrLen(text) + 1];
-        FEngStrCpy(copy, text);
+        char* copy = new char[FEngStrLen(pString) + 1];
+        FEngStrCpy(copy, pString);
         ResponseParam = reinterpret_cast<unsigned int>(copy);
     }
 }
 
 ObjectPool<FEMessageResponse, 64> FEMessageResponse::NodePool;
 FEMessageResponse::~FEMessageResponse() { PurgeResponses(); }
-void* FEMessageResponse::operator new(std::size_t)
+void* FEMessageResponse::operator new(std::size_t size)
 {
     FEMessageResponse* node = NodePool.AllocSingle();
     node->Init();
@@ -47,23 +49,23 @@ void FEMessageResponse::PurgeResponses()
     pResponseList = 0;
     Count = 0;
 }
-void FEMessageResponse::SetCount(unsigned int count)
+void FEMessageResponse::SetCount(unsigned int NewCount)
 {
-    if (count == Count) return;
-    if (count == 0) { PurgeResponses(); return; }
-    FEResponse* responses = new FEResponse[count];
+    if (NewCount == Count) return;
+    if (NewCount == 0) { PurgeResponses(); return; }
+    FEResponse* responses = new FEResponse[NewCount];
     unsigned int copyCount = Count;
-    if (count < copyCount) copyCount = count;
+    if (NewCount < copyCount) copyCount = NewCount;
     for (unsigned int i = 0; i < copyCount; ++i) responses[i] = pResponseList[i];
     delete[] pResponseList;
     pResponseList = responses;
-    Count = count;
+    Count = NewCount;
 }
-unsigned int FEMessageResponse::FindResponse(unsigned int id) const
+unsigned int FEMessageResponse::FindResponse(unsigned int CommandID) const
 {
     for (unsigned int i = 0; i < Count; ++i)
-        if (pResponseList[i].ResponseID == id) return i;
-    return 0xffffffff;
+        if (pResponseList[i].ResponseID == CommandID) return i;
+    return FE_RESPONSE_NOT_FOUND;
 }
 unsigned int FEMessageResponse::FindConditionBranchTarget(unsigned int index) const
 {
@@ -75,9 +77,9 @@ unsigned int FEMessageResponse::FindConditionBranchTarget(unsigned int index) co
         ++cursor;
         switch (pResponseList[cursor].ResponseID)
         {
-            case 0x300: case 0x301: ++nest; break;
-            case 0x500: if (nest == 1) nest = 0; break;
-            case 0x501: --nest; break;
+            case FE_RESPONSE_IF_CONDITION: case FE_RESPONSE_IF_ALTERNATE: ++nest; break;
+            case FE_RESPONSE_ELSE_BRANCH: if (nest == 1) nest = 0; break;
+            case FE_RESPONSE_END_CONDITION: --nest; break;
         }
     } while (cursor < Count && nest != 0);
     return cursor;

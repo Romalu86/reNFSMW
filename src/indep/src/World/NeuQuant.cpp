@@ -1,17 +1,11 @@
-// Original NeuQuant.cpp names from FDR30. Every body was checked against the
-// complete PC CFG; upstream text was only a supplementary candidate.
-// Native globals: netsize904A10, alphadec9AF27C, thepicture9B0788,
-// lengthcount9AF284, samplefac9AF280, network9AF388, netindex9AE4A0,
-// bias9AEE70, freq9AEA70, radpower9AE8B0. Original array types are preserved.
-
+#include "../Identifiers/GraphicsValues.hpp"
 int netsize = 256;
 int alphadec;
 static unsigned char *thepicture;
 static int lengthcount;
 static int samplefac;
 typedef int pixel[5];
-// Single native009AF388 owner. The PC skin compositor also directly uses
-// these same five-word neurons after learn(); external linkage is binding glue.
+
 #pragma bss_seg(push, ".bss$X10")
 pixel network[256];
 #pragma bss_seg(pop)
@@ -33,9 +27,9 @@ void initnet(unsigned char *thepic, int len, int num_colours, int sample) {
     samplefac = sample;
 
     if (num_colours > 0) {
-        // Native clears all bias entries, then fills all frequencies, then colours.
+
         for (i = 0; i < num_colours; ++i) bias[i] = 0;
-        for (i = 0; i < num_colours; ++i) freq[i] = 0x10000 / num_colours;
+        for (i = 0; i < num_colours; ++i) freq[i] = NEUQUANT_FREQUENCY_SCALE / num_colours;
         for (i = 0; i < num_colours; ++i) {
             p = network[i];
             p[3] = (i << 12) / num_colours;
@@ -222,8 +216,8 @@ static int contest(int b, int g, int r, int aa) {
     int *f;
     int *n;
 
-    bestd = 0x7fffffff;
-    bestbiasd = 0x7fffffff;
+    bestd = NEUQUANT_INITIAL_BEST_DISTANCE;
+    bestbiasd = NEUQUANT_INITIAL_BEST_DISTANCE;
     bestpos = -1;
     bestbiaspos = -1;
     p = bias;
@@ -273,8 +267,8 @@ static int contest(int b, int g, int r, int aa) {
         p++;
     }
 
-    freq[bestpos] += 0x40;
-    bias[bestpos] -= 0x10000;
+    freq[bestpos] += NEUQUANT_BETA;
+    bias[bestpos] -= NEUQUANT_BETA_GAMMA;
     return bestbiaspos;
 }
 

@@ -1,7 +1,6 @@
 #include "ICEAnchor.hpp"
 #include <cmath>
 
-
 ICEAnchor::ICEAnchor()
 {
     mVelMag = 0.0f;
@@ -21,13 +20,13 @@ ICEAnchor::ICEAnchor()
 }
 
 #pragma optimize("y", off)
-void ICEAnchor::Update(float elapsed,const ICE::Matrix4& matrix,const ICE::Vector3& velocity,const ICE::Vector3&)
+void ICEAnchor::Update(float elapsed,const ICE::Matrix4& orientpos,const ICE::Vector3& velocity,const ICE::Vector3& acceleration)
 {
-    const float dx=mGeomPos.x-matrix.v3.x,dy=mGeomPos.y-matrix.v3.y,dz=mGeomPos.z-matrix.v3.z;
+    const float dx=mGeomPos.x-orientpos.v3.x,dy=mGeomPos.y-orientpos.v3.y,dz=mGeomPos.z-orientpos.v3.z;
     const float distance=std::sqrt((dz*dz+dy*dy)+dx*dx);
-    PcCopyMatrix4(reinterpret_cast<bMatrix4*>(&mGeomRot),reinterpret_cast<const bMatrix4*>(&matrix));
+    PcCopyMatrix4(reinterpret_cast<bMatrix4*>(&mGeomRot),reinterpret_cast<const bMatrix4*>(&orientpos));
     mGeomRot.v3.x=0.0f;mGeomRot.v3.y=0.0f;mGeomRot.v3.z=0.0f;
-    mGeomPos.x=matrix.v3.x;mGeomPos.y=matrix.v3.y;mGeomPos.z=matrix.v3.z;
+    mGeomPos.x=orientpos.v3.x;mGeomPos.y=orientpos.v3.y;mGeomPos.z=orientpos.v3.z;
     mVelocity.x=velocity.x;mVelocity.y=velocity.y;mVelocity.z=velocity.z;
     const float previousSpeed=mVelMag;
     mVelMag=std::sqrt((velocity.z*velocity.z+velocity.y*velocity.y)+velocity.x*velocity.x);

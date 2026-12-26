@@ -1,15 +1,13 @@
 #pragma once
 #include "../../common/FEIconScrollerMenu.hpp"
-// Original class has no own fields. Inherited IconScroller/ArrayScroller ABI
-// remains partial; accepting this constructor does not accept a factory.
+
 class UIQRMainMenu : public IconScrollerMenu {
 public:
-    UIQRMainMenu(ScreenConstructorData*);~UIQRMainMenu() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    UIQRMainMenu(ScreenConstructorData* sd);~UIQRMainMenu() ;
+    void NotificationMessage(unsigned int msg,FEObject* object,unsigned int param1,unsigned int param2) ;
     void RefreshHeader() ;
 private:
     void Setup() ;
 };
-
 
 inline UIQRMainMenu::~UIQRMainMenu() {}

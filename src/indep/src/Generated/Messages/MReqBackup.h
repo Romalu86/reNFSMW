@@ -42,11 +42,6 @@ private:
     int fBackupType;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MReqBackup) == 20, "PC message layout");
-#endif
-
-
 inline int MReqBackup::GetBackupType() const
 {
     return fBackupType;

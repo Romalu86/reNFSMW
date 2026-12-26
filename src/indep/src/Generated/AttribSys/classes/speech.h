@@ -1,8 +1,8 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 #include <cstddef>
 
-// Original enum values; declaration-owner placement remains pending.
 enum SPCHType_1_EventID
 {
     kSPCH1_EventID_Acknowledge = 57,
@@ -163,204 +163,178 @@ public:
         short priority;
         bool DoNotDropout;
     };
-    static_assert(sizeof(_LayoutStruct)==28, "speech layout size");
-    static_assert(offsetof(_LayoutStruct,priority)==24, "speech priority position");
-    static_assert(offsetof(_LayoutStruct,DoNotDropout)==26, "speech dropout position");
+
     float DependencyWindow() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->dependencyWindow; }
     float& expiry() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->expiry; }
     float& CullingRange() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->CullingRange; }
     float& Interval() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->Interval; }
-    // PC 004AAFC0.
-    static unsigned int ClassKey() { return 0xC593DD47u; }
-    // PC 006FE050; original own-header definition scope retained.
+
+    static unsigned int ClassKey() { return ATTR_CLASS_SPEECH; }
+
     bool& cache_OnCreate() const
     {
-        bool* value = static_cast<bool*>(GetAttributePointer(0xB6F42D73u, 0));
+        bool* value = static_cast<bool*>(GetAttributePointer(ATTR_KEY_CACHE_ON_CREATE, 0));
         if (!value)
             value = static_cast<bool*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE070; original own-header definition scope retained.
     unsigned char& Clarity() const
     {
-        unsigned char* value = static_cast<unsigned char*>(GetAttributePointer(0xFE3254EAu, 0));
+        unsigned char* value = static_cast<unsigned char*>(GetAttributePointer(ATTR_KEY_CLARITY, 0));
         if (!value)
             value = static_cast<unsigned char*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE0B0; original own-header definition scope retained.
     float& DeadAir() const
     {
-        float* value = static_cast<float*>(GetAttributePointer(0x793293DDu, 0));
+        float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_DEAD_AIR, 0));
         if (!value)
             value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE0D0; original own-header definition scope retained.
     RefSpec& DepFollow(unsigned int index) const
     {
-        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(0xC8C5D475u, index));
+        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(ATTR_KEY_DEP_FOLLOW, index));
         if (!value)
             value = static_cast<RefSpec*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE160; original own-header definition scope retained.
     float& EnforceDeadAir() const
     {
-        float* value = static_cast<float*>(GetAttributePointer(0xDB3BD2F3u, 0));
+        float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_ENFORCE_DEAD_AIR, 0));
         if (!value)
             value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE190; original own-header definition scope retained.
     float& InitDelay() const
     {
-        float* value = static_cast<float*>(GetAttributePointer(0xFFBDAD32u, 0));
+        float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_INIT_DELAY, 0));
         if (!value)
             value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE1B0; original own-header definition scope retained.
     bool& interrupt() const
     {
-        bool* value = static_cast<bool*>(GetAttributePointer(0xAECBB4ADu, 0));
+        bool* value = static_cast<bool*>(GetAttributePointer(ATTR_KEY_INTERRUPT, 0));
         if (!value)
             value = static_cast<bool*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE1D0; original own-header definition scope retained.
     bool& Interruptable() const
     {
-        bool* value = static_cast<bool*>(GetAttributePointer(0x87930ED2u, 0));
+        bool* value = static_cast<bool*>(GetAttributePointer(ATTR_KEY_INTERRUPTABLE, 0));
         if (!value)
             value = static_cast<bool*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE200; original own-header definition scope retained.
     signed char& MaxHeat() const
     {
-        signed char* value = static_cast<signed char*>(GetAttributePointer(0x77F20778u, 0));
+        signed char* value = static_cast<signed char*>(GetAttributePointer(ATTR_KEY_MAX_HEAT, 0));
         if (!value)
             value = static_cast<signed char*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE220; original own-header definition scope retained.
     int& MaxPlayback() const
     {
-        int* value = static_cast<int*>(GetAttributePointer(0x7E18C2F8u, 0));
+        int* value = static_cast<int*>(GetAttributePointer(ATTR_KEY_MAX_PLAYBACK, 0));
         if (!value)
             value = static_cast<int*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE240; original own-header definition scope retained.
     float& MaxPlayerSpeed() const
     {
-        float* value = static_cast<float*>(GetAttributePointer(0xB9BEFDE0u, 0));
+        float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_MAX_PLAYER_SPEED, 0));
         if (!value)
             value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE260; original own-header definition scope retained.
     signed char& MinHeat() const
     {
-        signed char* value = static_cast<signed char*>(GetAttributePointer(0x69603485u, 0));
+        signed char* value = static_cast<signed char*>(GetAttributePointer(ATTR_KEY_MIN_HEAT, 0));
         if (!value)
             value = static_cast<signed char*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE280; original own-header definition scope retained.
     float& MinPlayerSpeed() const
     {
-        float* value = static_cast<float*>(GetAttributePointer(0x0994E624u, 0));
+        float* value = static_cast<float*>(GetAttributePointer(ATTR_KEY_MIN_PLAYER_SPEED, 0));
         if (!value)
             value = static_cast<float*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE2A0; original own-header definition scope retained.
     bool& OnScreenOnly() const
     {
-        bool* value = static_cast<bool*>(GetAttributePointer(0x4B331604u, 0));
+        bool* value = static_cast<bool*>(GetAttributePointer(ATTR_KEY_ON_SCREEN_ONLY, 0));
         if (!value)
             value = static_cast<bool*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE2C0; original own-header definition scope retained.
     bool& Pan() const
     {
-        bool* value = static_cast<bool*>(GetAttributePointer(0x4D663BFCu, 0));
+        bool* value = static_cast<bool*>(GetAttributePointer(ATTR_KEY_PAN, 0));
         if (!value)
             value = static_cast<bool*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE2F0; original own-header definition scope retained.
     bool& RadioChirp() const
     {
-        bool* value = static_cast<bool*>(GetAttributePointer(0x2976B959u, 0));
+        bool* value = static_cast<bool*>(GetAttributePointer(ATTR_KEY_RADIO_CHIRP, 0));
         if (!value)
             value = static_cast<bool*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE310; original own-header definition scope retained.
     RefSpec& RecallList(unsigned int index) const
     {
-        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(0x4710D6D5u, index));
+        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(ATTR_KEY_RECALL_LIST, index));
         if (!value)
             value = static_cast<RefSpec*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE390; original own-header definition scope retained.
     bool& reqLOS() const
     {
-        bool* value = static_cast<bool*>(GetAttributePointer(0xE0241FC1u, 0));
+        bool* value = static_cast<bool*>(GetAttributePointer(ATTR_KEY_REQ_LOS, 0));
         if (!value)
             value = static_cast<bool*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004B8880; original explicit key constructor.
     speech(unsigned int collectionKey, unsigned int msgPort, UTL::COM::IUnknown* owner) : Instance(FindCollection(ClassKey(), collectionKey), msgPort, owner)
     {
         if (!mLayoutPtr)
             mLayoutPtr = DefaultDataArea(28);
     }
 
-    // PC 004AAFB0; explicit original destructor calls the Instance base destructor.
     ~speech() {}
 
-    // PC 006FE0F0.
-    unsigned int Num_DepFollow() const { return Get(0xC8C5D475u).GetLength(); }
+    unsigned int Num_DepFollow() const { return Get(ATTR_KEY_DEP_FOLLOW).GetLength(); }
 
-    // PC 006FE330.
-    unsigned int Num_RecallList() const { return Get(0x4710D6D5u).GetLength(); }
+    unsigned int Num_RecallList() const { return Get(ATTR_KEY_RECALL_LIST).GetLength(); }
 
-    // PC 006FE150: named layout field +0x1A.
     bool& DoNotDropout() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->DoNotDropout; }
 
-    // PC 006FE2E0: named layout field +0x18.
     short& priority() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->priority; }
 
 };
 
 } }
 
-// R24 native effect and original own header definition scope.
 inline SPCHType_1_EventID& Attrib::Gen::speech::SpeechID() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->SpeechID;

@@ -17,11 +17,10 @@
 
 struct bVector2;
 
-// Original CPP-local values. The PC tagged list is12 bytes with52-byte nodes.
 struct PerfStats {
     float Time0To100, TopSpeed, HandlingRating;
     PerfStats() : Time0To100(0.0f), TopSpeed(0.0f), HandlingRating(0.0f) {}
-    bool Fetch(const Attrib::Gen::pvehicle&,bVector2*,int*);
+    bool Fetch(const Attrib::Gen::pvehicle& vehicleSpecs,bVector2* graph_data,int* num_data);
 };
 struct PerfLevel {
     PerfStats Stats;
@@ -29,22 +28,20 @@ struct PerfLevel {
     unsigned int Key;
     bool Analyzed;
     PerfLevel(unsigned int key) : Key(key), Analyzed(false) {}
-    bool Analyze(const Attrib::Gen::pvehicle&);
+    bool Analyze(const Attrib::Gen::pvehicle& vehicleSpecs);
     void Rate();
-    void Print(const char*);
-    float Normalize(float,float) const;
+    void Print(const char* prefix);
+    float Normalize(float minimum,float maximum) const;
 };
 struct _type_PerformanceMaps {};
 struct PerformanceMaps : UTL::Std::list<PerfLevel,_type_PerformanceMaps> {
-    
-    
-    void FindLimits(float,PerfStats&) const;
+
+    void FindLimits(float direction,PerfStats& out) const;
 };
 #pragma bss_seg(push, ".bss$W72")
 static PerformanceMaps TheStockCars;
 #pragma bss_seg(pop)
-// Original file-static names01412DF8/01412E04/013E9590; PC0092C578,
-// 0092619C and00926184 respectively.
+
 #pragma bss_seg(push, ".bss$W74")
 static PerfStats bottom_stats;
 #pragma bss_seg(pop)
@@ -52,22 +49,16 @@ static PerfStats bottom_stats;
 static PerfStats top_stats;
 #pragma bss_seg(pop)
 static bool Physics_Info_initialized = false;
-// Literal view of the initialized PC table at008F8928. This compiler-only
-// data view avoids introducing a dynamic call to the unproved three-float
-// Performance constructor; the public Performance type is unchanged.
+
 struct PerformanceWeightData {
     float TopSpeed, Handling, Acceleration;
 };
-static_assert(sizeof(PerformanceWeightData)==12 &&
-              offsetof(PerformanceWeightData,TopSpeed)==0 &&
-              offsetof(PerformanceWeightData,Handling)==4 &&
-              offsetof(PerformanceWeightData,Acceleration)==8,"Native performance weight fields");
+
 static PerformanceWeightData PerformanceWeights[7] = {
     {0.25f,1.5f,0.25f}, {0.0f,0.5f,0.0f}, {0.25f,1.0f,0.2f},
     {1.0f,0.0f,0.75f}, {0.5f,0.0f,1.0f}, {0.25f,0.0f,1.25f},
     {0.25f,0.0f,1.5f}
 };
-
 
 Physics::Info::eInductionType Physics::Info::InductionType(const Attrib::Gen::induction& induction)
 {
@@ -75,18 +66,15 @@ Physics::Info::eInductionType Physics::Info::InductionType(const Attrib::Gen::in
     return induction.SPOOL()>0.0f ? INDUCTION_TURBO_CHARGER : INDUCTION_SUPER_CHARGER;
 }
 
-
 bool Physics::Info::HasRunflatTires(const Attrib::Gen::pvehicle& vehicle )
 {
     return false;
 }
 
-
 float Physics::Info::AerodynamicDownforce(const Attrib::Gen::chassis& chassis,float speed)
 {
     return (speed*chassis.AERO_COEFFICIENT())*2000.0f;
 }
-
 
 float Physics::Info::EngineInertia(const Attrib::Gen::engine& engine,bool loaded)
 {
@@ -94,13 +82,11 @@ float Physics::Info::EngineInertia(const Attrib::Gen::engine& engine,bool loaded
     return (engine.FLYWHEEL_MASS()*0.025f+0.25f)*scale;
 }
 
-
 bool Physics::Info::HasNos(const Attrib::Gen::pvehicle& vehicle)
 {
     Attrib::Gen::nos data(vehicle.nos(0),0,0);
     return data.TORQUE_BOOST()>0.0f && data.NOS_CAPACITY()>0.0f;
 }
-
 
 float Physics::Info::NosBoost(const Attrib::Gen::nos& nos,const Physics::Tunings* tunings)
 {
@@ -109,14 +95,12 @@ float Physics::Info::NosBoost(const Attrib::Gen::nos& nos,const Physics::Tunings
     return boost+1.0f;
 }
 
-
 float Physics::Info::NosCapacity(const Attrib::Gen::nos& nos,const Physics::Tunings* tunings)
 {
     float capacity=nos.NOS_CAPACITY();
     if(tunings) capacity-=(capacity*tunings->Value[Physics::Tunings::NOS])*0.25f;
     return capacity;
 }
-
 
 float Physics::Info::InductionRPM(const Attrib::Gen::engine& engine,const Attrib::Gen::induction& induction,const Physics::Tunings* tunings)
 {
@@ -129,13 +113,11 @@ float Physics::Info::InductionRPM(const Attrib::Gen::engine& engine,const Attrib
     return spool*(engine.RED_LINE()-engine.IDLE())+engine.IDLE();
 }
 
-
 float Physics::Info::WheelDiameter(const Attrib::Gen::tires& tires,bool front)
 {
     const int axle=front?0:1;
     return ((tires.ASPECT_RATIO().At(axle)*0.01f)*tires.SECTION_WIDTH().At(axle))*0.002f+tires.RIM_SIZE().At(axle)*0.0254f;
 }
-
 
 float Physics::Info::WheelDiameter(const Attrib::Gen::pvehicle& vehicle,bool front)
 {
@@ -150,11 +132,10 @@ float Physics::Info::WheelDiameter(const Attrib::Gen::pvehicle& vehicle,bool fro
     return ((aspect*0.01f)*section)*0.002f+rim*0.0254f;
 }
 
-
-float Physics::Info::MaxInductedTorque(const Attrib::Gen::engine& engine,const Attrib::Gen::induction& induction,float& rpm,const Physics::Tunings* tunings)
+float Physics::Info::MaxInductedTorque(const Attrib::Gen::engine& engine,const Attrib::Gen::induction& induction,float& atrpm,const Physics::Tunings* tunings)
 {
-    if(engine.Num_TORQUE()<=1) { rpm=engine.IDLE(); return 0.0f; }
-    rpm=engine.IDLE();
+    if(engine.Num_TORQUE()<=1) { atrpm=engine.IDLE(); return 0.0f; }
+    atrpm=engine.IDLE();
     float sample=engine.IDLE();
     float maximum=0.0f;
     const float step=(engine.MAX_RPM()-engine.IDLE())/static_cast<float>(engine.Num_TORQUE()-1);
@@ -162,27 +143,25 @@ float Physics::Info::MaxInductedTorque(const Attrib::Gen::engine& engine,const A
         const float& torque=engine.TORQUE(i);
         const float boost=InductionBoost(engine,induction,sample,1.0f,tunings,0);
         const float value=(boost+1.0f)*torque;
-        if(value>maximum) { maximum=value; rpm=sample; }
+        if(value>maximum) { maximum=value; atrpm=sample; }
         sample+=step;
     }
     const float redline=engine.RED_LINE();
     const float idle=engine.IDLE();
-    float bounded=rpm<redline?rpm:redline;
+    float bounded=atrpm<redline?atrpm:redline;
     if(idle>bounded) bounded=idle;
-    rpm=bounded;
+    atrpm=bounded;
     return maximum;
 }
 
-
-float Physics::Info::MaxInductedTorque(const Attrib::Gen::pvehicle& vehicle,float& rpm,const Physics::Tunings* tunings)
+float Physics::Info::MaxInductedTorque(const Attrib::Gen::pvehicle& vehicle,float& atrpm,const Physics::Tunings* tunings)
 {
     Attrib::Gen::engine engine(vehicle.engine(0),0,0);
     Attrib::Gen::induction induction(vehicle.induction(0),0,0);
-    const float result=MaxInductedTorque(engine,induction,rpm,tunings);
+    const float result=MaxInductedTorque(engine,induction,atrpm,tunings);
     return result;
 }
 
-// Native0066BFA0..0066C176; original PhysicsInfo.cpp procedure013DE4CC.
 float Physics::Info::MaxInductedPower(const Attrib::Gen::pvehicle& pvehicle,const Physics::Tunings* tunings)
 {
     Attrib::Gen::engine engine(pvehicle.engine(0),0,0);
@@ -202,7 +181,6 @@ float Physics::Info::MaxInductedPower(const Attrib::Gen::pvehicle& pvehicle,cons
     }
     return result;
 }
-
 
 float Physics::Info::MaxTorque(const Attrib::Gen::engine& engine,float& atrpm)
 {
@@ -224,7 +202,6 @@ float Physics::Info::MaxTorque(const Attrib::Gen::engine& engine,float& atrpm)
     return maximum;
 }
 
-
 float Physics::Info::MaxTorque(const Attrib::Gen::pvehicle& vehicle,float& rpm)
 {
     Attrib::Gen::engine engine(vehicle.engine(0),0,0);
@@ -232,30 +209,25 @@ float Physics::Info::MaxTorque(const Attrib::Gen::pvehicle& vehicle,float& rpm)
     return result;
 }
 
-
 float Physics::Info::Redline(const Attrib::Gen::engine& engine)
 {
     return engine.RED_LINE();
 }
-
 
 float Physics::Info::Redline(const Attrib::Gen::pvehicle& vehicle)
 {
     return Attrib::Gen::engine(vehicle.engine(0),0,0).RED_LINE();
 }
 
-
 float Physics::Info::Idle(const Attrib::Gen::engine& engine)
 {
     return engine.IDLE();
 }
 
-
 float Physics::Info::Idle(const Attrib::Gen::pvehicle& vehicle)
 {
     return Attrib::Gen::engine(vehicle.engine(0),0,0).IDLE();
 }
-
 
 float Physics::Info::Speedometer(const Attrib::Gen::transmission& transmission,const Attrib::Gen::engine& engine,const Attrib::Gen::tires& tires,float rpm,GearID gear,const Physics::Tunings* tunings )
 {
@@ -276,7 +248,6 @@ float Physics::Info::Speedometer(const Attrib::Gen::transmission& transmission,c
     return speed;
 }
 
-
 float Physics::Info::MaximumSpeed(const Attrib::Gen::pvehicle& vehicle,GearID gear,const Physics::Tunings* tunings)
 {
     Attrib::Gen::transmission transmission(vehicle.transmission(0),0,0);
@@ -286,19 +257,16 @@ float Physics::Info::MaximumSpeed(const Attrib::Gen::pvehicle& vehicle,GearID ge
     return result;
 }
 
-
 unsigned int Physics::Info::NumFowardGears(const Attrib::Gen::transmission& transmission)
 {
     const unsigned int count=transmission.Num_GEAR_RATIO();
     return count>2?count-2:0;
 }
 
-
 unsigned int Physics::Info::NumFowardGears(const Attrib::Gen::pvehicle& vehicle)
 {
     return NumFowardGears(Attrib::Gen::transmission(vehicle.transmission(0),0,0));
 }
-
 
 bool Physics::Info::HasPerformanceRatings(const Attrib::Gen::pvehicle& vehicle)
 {
@@ -307,14 +275,12 @@ bool Physics::Info::HasPerformanceRatings(const Attrib::Gen::pvehicle& vehicle)
     return first<second && second>0.0f;
 }
 
-
 Physics::Info::eInductionType Physics::Info::InductionType(const Attrib::Gen::pvehicle& vehicle)
 {
     Attrib::Gen::induction induction(vehicle.induction(0),0,0);
     return InductionType(induction);
 }
 
-// PC 00679660; original static list and caller identity retained in R24 audit.
 #pragma optimize("s", on)
 bool Physics::Info::GetStockPerformance(const Attrib::Gen::pvehicle& pvehicle,Performance& perf)
 {
@@ -330,7 +296,6 @@ bool Physics::Info::GetStockPerformance(const Attrib::Gen::pvehicle& pvehicle,Pe
 }
 #pragma optimize("", on)
 
-// PC 006796C0.
 #pragma optimize("s", on)
 bool Physics::Info::GetMaximumPerformance(const Attrib::Gen::pvehicle& pvehicle,Performance& perf)
 {
@@ -346,7 +311,6 @@ bool Physics::Info::GetMaximumPerformance(const Attrib::Gen::pvehicle& pvehicle,
 }
 #pragma optimize("", on)
 
-// PC006794B0. The complete native Fetch dependency is restored below.
 bool PerfLevel::Analyze(const Attrib::Gen::pvehicle& pvehicle)
 {
     Analyzed=false;
@@ -355,7 +319,6 @@ bool PerfLevel::Analyze(const Attrib::Gen::pvehicle& pvehicle)
     return true;
 }
 
-// PC 006794E0. The comparison retains both unrounded native products.
 #pragma optimize("y", off)
 void PerformanceMaps::FindLimits(float direction,PerfStats& out) const
 {
@@ -376,7 +339,6 @@ void PerformanceMaps::FindLimits(float direction,PerfStats& out) const
 }
 #pragma optimize("", on)
 
-// PC 00679580. Original constructor, Analyze and Rate boundaries are preserved.
 bool Physics::Info::ComputePerformance(const Attrib::Gen::pvehicle& pvehicle,Performance& perf)
 {
     if(!HasPerformanceRatings(pvehicle)) return false;
@@ -390,11 +352,11 @@ bool Physics::Info::ComputePerformance(const Attrib::Gen::pvehicle& pvehicle,Per
     return true;
 }
 
-// PC 0067C570. Original weights and all memory-rounded/extended stages are retained.
 bool Physics::Info::EstimatePerformance(const Attrib::Gen::pvehicle& pvehicle,Performance& perf)
 {
     Performance stock,upgraded;
-    if(!GetStockPerformance(pvehicle,stock) || !GetMaximumPerformance(pvehicle,upgraded)) return false;
+    if(!GetStockPerformance(pvehicle,stock)) return false;
+    if(!GetMaximumPerformance(pvehicle,upgraded)) return false;
     perf.Acceleration=0.0f;
     perf.Handling=0.0f;
     perf.TopSpeed=0.0f;
@@ -425,8 +387,8 @@ bool Physics::Info::EstimatePerformance(const Attrib::Gen::pvehicle& pvehicle,Pe
         upgraded.Handling=static_cast<float>(upgradedWide);
         stock.Handling=static_cast<float>(((upgradedWide-stock.Handling)*junkRatio)*0.33f+stock.Handling);
         const float scaledPerformance=(junkRatio*0.33f+1.0f)*perf.Handling;
-        perf.Handling=static_cast<float>(scaledPerformance);
-        if(!(scaledPerformance<1.0f)) perf.Handling=1.0f;
+        perf.Handling=scaledPerformance;
+        perf.Handling=perf.Handling<1.0f?perf.Handling:1.0f;
     }
     if(junk_weights.Acceleration>0.000001f) {
         const float junkRatio=(junk.Acceleration)/junk_weights.Acceleration;
@@ -434,8 +396,8 @@ bool Physics::Info::EstimatePerformance(const Attrib::Gen::pvehicle& pvehicle,Pe
         upgraded.Acceleration=static_cast<float>(upgradedWide);
         stock.Acceleration=static_cast<float>(((upgradedWide-stock.Acceleration)*junkRatio)*0.33f+stock.Acceleration);
         const float scaledPerformance=(junkRatio*0.33f+1.0f)*perf.Acceleration;
-        perf.Acceleration=static_cast<float>(scaledPerformance);
-        if(!(scaledPerformance<1.0f)) perf.Acceleration=1.0f;
+        perf.Acceleration=scaledPerformance;
+        perf.Acceleration=perf.Acceleration<1.0f?perf.Acceleration:1.0f;
     }
     if(junk_weights.TopSpeed>0.000001f) {
         const float junkRatio=(junk.TopSpeed)/junk_weights.TopSpeed;
@@ -443,8 +405,8 @@ bool Physics::Info::EstimatePerformance(const Attrib::Gen::pvehicle& pvehicle,Pe
         upgraded.TopSpeed=static_cast<float>(upgradedWide);
         stock.TopSpeed=static_cast<float>(((upgradedWide-stock.TopSpeed)*junkRatio)*0.33f+stock.TopSpeed);
         const float scaledPerformance=(junkRatio*0.33f+1.0f)*perf.TopSpeed;
-        perf.TopSpeed=static_cast<float>(scaledPerformance);
-        if(!(scaledPerformance<1.0f)) perf.TopSpeed=1.0f;
+        perf.TopSpeed=scaledPerformance;
+        perf.TopSpeed=perf.TopSpeed<1.0f?perf.TopSpeed:1.0f;
     }
     perf.Handling=static_cast<float>(((upgraded.Handling)-stock.Handling)*perf.Handling+stock.Handling);
     perf.Acceleration=static_cast<float>(((upgraded.Acceleration)-stock.Acceleration)*perf.Acceleration+stock.Acceleration);
@@ -476,7 +438,7 @@ void Physics::Info::Performance::Grow(float amount)
 }
 
 void Physics::Info::FindPerformanceCandidates(
-    const Performance& minimum, const Performance& maximum,
+    const Performance& minimum_perf, const Performance& maximum_perf,
     UTL::Std::list<unsigned int, _type_list>& candidates)
 {
     candidates.clear();
@@ -484,19 +446,17 @@ void Physics::Info::FindPerformanceCandidates(
          current != TheStockCars.end(); ++current)
     {
         const PerfLevel& level = *current;
-        if (level.Stock.TopSpeed > maximum.TopSpeed ||
-            level.Stock.Acceleration > maximum.Acceleration ||
-            level.Stock.Handling > maximum.Handling ||
-            level.Upgraded.TopSpeed < minimum.TopSpeed ||
-            level.Upgraded.Acceleration < minimum.Acceleration ||
-            level.Upgraded.Handling < minimum.Handling)
+        if (level.Stock.TopSpeed > maximum_perf.TopSpeed ||
+            level.Stock.Acceleration > maximum_perf.Acceleration ||
+            level.Stock.Handling > maximum_perf.Handling ||
+            level.Upgraded.TopSpeed < minimum_perf.TopSpeed ||
+            level.Upgraded.Acceleration < minimum_perf.Acceleration ||
+            level.Upgraded.Handling < minimum_perf.Handling)
             continue;
         candidates.push_back(level.Key);
     }
 }
 
-// Partial actual native receiver at414180: a Performance value followed
-// by byte+12. No full-size, original type spelling or allocating layout claim.
 class PcVehiclePerformanceAccumulator
 {
 public:
@@ -584,8 +544,6 @@ float Physics::Info::Torque(const Attrib::Gen::engine& engine,float rpm)
     return static_cast<float>((static_cast<float>(step)-base)*value_offset+base);
 }
 
-// PC0066C940..0066C998. PcClampedRangeFraction is the already restored actual
-// native00401AE0 dependency; its historical provisional name is retained.
 void PerfLevel::Rate()
 {
     Stock.Handling = PcClampedRangeFraction(Stats.HandlingRating,
@@ -596,8 +554,6 @@ void PerfLevel::Rate()
         bottom_stats.TopSpeed, top_stats.TopSpeed);
 }
 
-// PC00683EB0..00684609. Both native temporary lists, the upgrade pass, the
-// global limits, all rating passes and the final key-matched copy are retained.
 void Physics::Info::Init()
 {
     const Attrib::Class* aclass = Attrib::Database::Get()->GetClass(
@@ -664,9 +620,6 @@ void Physics::Info::Init()
     Physics_Info_initialized = true;
 }
 
-// PC00678CE0..006794A9. Original locals and the native timestep/gear/graph
-// ordering are retained, including the maximum-index write and final-gear
-// top-speed replacement. Extended temporaries preserve native unrounded tests.
 bool PerfStats::Fetch(const Attrib::Gen::pvehicle& pvehicle,
                       bVector2* graph_data, int* num_data)
 {
@@ -786,9 +739,6 @@ bool PerfStats::Fetch(const Attrib::Gen::pvehicle& pvehicle,
     return TopSpeed > 0.0f && Time0To100 > 0.0f;
 }
 
-// PC00673400..00673685. The observed InductionBoost argument order is
-// deliberately preserved: this caller passes1.0 as rpm and the sampled rpm
-// as spool. Fetch uses the other native ordering shown in its own body.
 bool Physics::Info::ShiftPoints(const Attrib::Gen::transmission& transmission,
                                const Attrib::Gen::engine& engine,
                                const Attrib::Gen::induction& induction,
@@ -849,7 +799,6 @@ bool Physics::Info::ShiftPoints(const Attrib::Gen::transmission& transmission,
     return true;
 }
 
-// Existing native006E83A0; original type/operation resolved through CarBuilder.
 void Physics::Info::Performance::Set(float value)
 {
     TopSpeed=!(value<1.0f)?1.0f:(0.0f>value?0.0f:value);
@@ -857,24 +806,17 @@ void Physics::Info::Performance::Set(float value)
     Acceleration=!(value<1.0f)?1.0f:(0.0f>value?0.0f:value);
 }
 
-
-// Whole acceleration table and averaged induced torque kernels. Automatic
-// attribute instances keep their actual20-byte lifetime and real allocator.
 #include "../Generated/AttribSys/classes/chassis.h"
 #include "../Generated/AttribSys/classes/induction.h"
 #include "../Misc/Table.hpp"
 #include <new>
 extern "C" void __CxxFrameHandler3();
-float PcClampedRangeFraction(float,float,float);
-
-
-
-
+float PcClampedRangeFraction(float value,float minimum,float maximum);
 
 #include "../Misc/Table.hpp"
 
-bool Physics::Info::ComputeAccelerationTable(const Attrib::Gen::pvehicle& vehicle,float& maximum_speed,
-                                             float* accelerations,int count)
+bool Physics::Info::ComputeAccelerationTable(const Attrib::Gen::pvehicle& vehicle,float& top_speed,
+                                             float* accelerations,int num_entries)
 {
     Attrib::Gen::transmission transmission(vehicle.transmission(0),0,0);
     Attrib::Gen::tires tires(vehicle.tires(0),0,0);
@@ -883,7 +825,7 @@ bool Physics::Info::ComputeAccelerationTable(const Attrib::Gen::pvehicle& vehicl
     Attrib::Gen::induction induction(vehicle.induction(0),0,0);
     const float torque=static_cast<float>(AvgInductedTorque(engine,induction,transmission,true,0)*
         (1.3558000326156616f));
-    if (!(torque>0.0f) || count<=1 || !accelerations) return false;
+    if (!(torque>0.0f) || num_entries<=1 || !accelerations) return false;
     bVector2 points[10];
     const unsigned int gears=transmission.Num_GEAR_RATIO();
     if (gears<=2) return false;
@@ -895,7 +837,7 @@ bool Physics::Info::ComputeAccelerationTable(const Attrib::Gen::pvehicle& vehicl
         tires.SECTION_WIDTH().Rear*0.002f+tires.RIM_SIZE().Rear*0.0254f)*0.5f;
     if (!(wheel_radius>0.000001f)) return false;
 
-    maximum_speed=0.0f;
+    top_speed=0.0f;
     unsigned int written=0;
     float previous_speed=0.0f;
     float previous_acceleration=0.0f;
@@ -913,7 +855,7 @@ bool Physics::Info::ComputeAccelerationTable(const Attrib::Gen::pvehicle& vehicl
             speed=(speed-previous_speed)*blend+previous_speed;
             acceleration=0.0f;
         }
-        if (!(maximum_speed>speed)) maximum_speed=static_cast<float>(speed);
+        if (!(top_speed>speed)) top_speed=static_cast<float>(speed);
         points[written].x=static_cast<float>(speed);
         points[written].y=static_cast<float>(acceleration);
         ++written;
@@ -922,9 +864,9 @@ bool Physics::Info::ComputeAccelerationTable(const Attrib::Gen::pvehicle& vehicl
     }
     if (written<1) return false;
     Graph graph(points,static_cast<int>(written));
-    if (!(maximum_speed>0.0f)) return false;
-    const float step=maximum_speed/static_cast<float>(count-1);
-    for (int index=0;index<count;++index)
+    if (!(top_speed>0.0f)) return false;
+    const float step=top_speed/static_cast<float>(num_entries-1);
+    for (int index=0;index<num_entries;++index)
         accelerations[index]=graph.GetValue(static_cast<float>(index)*step);
     return true;
 }

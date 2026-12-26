@@ -1,10 +1,12 @@
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/IFengHud.h"
 #include "../../Gameplay/GMilestone.h"
 #include "../../frontend/database/FEDatabase.hpp"
 #include "../../frontend/menuscreens/ingame/FEPkg_PostRace.hpp"
 #include "../../../bware/inc/bware.hpp"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 #include <new>
 #include "../../../libs/support/miscellaneous/CARP.h"
 extern "C" {
@@ -56,11 +58,11 @@ void EReportMilestoneAtStake_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EReportMilestoneAtStake))) EReportMilestoneAtStake(data->fMilestonePtr);
 }
 
-int EReportMilestoneAtStake_MakeEvent_LuaBinding(lua_State* L)
+int EReportMilestoneAtStake_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (static_cast<int>(sizeof(EReportMilestoneAtStake))) EReportMilestoneAtStake(reinterpret_cast<GMilestone*>(const_cast<char*>(lua_tostring(L, 1))));
+        new (static_cast<int>(sizeof(EReportMilestoneAtStake))) EReportMilestoneAtStake(reinterpret_cast<GMilestone*>(const_cast<char*>(lua_tostring(luaState, 1))));
     }
     return 0;
 }
@@ -70,8 +72,6 @@ void EReportMilestoneAtStake_ResolveEvent_Callback(void* staticData, const UGrou
     EReportMilestoneAtStake::StaticData* data = static_cast<EReportMilestoneAtStake::StaticData*>(staticData);
     new (&data->fMilestonePtr) CARP::TagReference(context);
 }
-
-
 
 EReportMilestoneAtStake::EReportMilestoneAtStake(GMilestone* pMilestonePtr)
     : Event(16), fMilestonePtr(pMilestonePtr)
@@ -83,9 +83,9 @@ EReportMilestoneAtStake::EReportMilestoneAtStake(GMilestone* pMilestonePtr)
         if (hud->PcQueryInterface(&message))
         {
             char description[64];
-            bSNPrintf(description, 64, "%s\n%s", GetTranslatedString(0xFB197367u),
+            bSNPrintf(description, 64, "%s\n%s", GetTranslatedString(GAME_EVENT_TEXT_KEY_MILESTONE_AT_STAKE),
                 GetTranslatedString(FEDatabase->GetMilestoneHeaderHash(fMilestonePtr->GetLocalizationTag())));
-            message->RequestGenericMessage(description,false,0x8AB83EDBu,0,0,GenericMessage_Priority_2);
+            message->RequestGenericMessage(description,false,FE_KEY_ZOOM_IN,0,0,GenericMessage_Priority_2);
         }
     }
     PostRacePursuitScreen::GetPursuitData().AddMilestone(fMilestonePtr);

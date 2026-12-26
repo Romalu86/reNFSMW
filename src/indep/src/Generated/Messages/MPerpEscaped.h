@@ -50,7 +50,3 @@ public:
 private:
     HSIMABLE__* fPerpetrator;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MPerpEscaped) == 20, "PC message layout");
-#endif

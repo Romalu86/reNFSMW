@@ -12,12 +12,12 @@ struct StatelessQ : public AnimMemoryMap {
     unsigned short* GetFrameData(unsigned short* dataBuf,int frameIdx) { return dataBuf+frameIdx*mNumBones*4; }
     unsigned short* GetConstData(unsigned short* dataBuf) { return dataBuf+mNumKeys*mNumBones*4; }
     unsigned char* GetConstBoneIdx() { return mBoneIdxs+mNumBones; }
-    static int ComputeSize(int,int,int,bool);
-    static unsigned short Compress2UShort(float);
-    static float Uncompress2Float(unsigned short);
+    static int ComputeSize(int keyCount,int boneCount,int constantBoneCount,bool includeAttributes);
+    static unsigned short Compress2UShort(float value);
+    static float Uncompress2Float(unsigned short packedValue);
     static int GetFnOffset() { return 24; }
     void* GetFnLocation() { return reinterpret_cast<char*>(this)-GetFnOffset(); }
-    static void InitAnimMemoryMap(AnimMemoryMap*);
+    static void InitAnimMemoryMap(AnimMemoryMap* anim);
     AttributeBlock* mAttributeBlock;
     unsigned short* mTimes;
     unsigned char* mBoneIdxs;

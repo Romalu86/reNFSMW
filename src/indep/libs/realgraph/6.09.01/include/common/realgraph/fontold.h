@@ -1,4 +1,6 @@
 #pragma once
+#include "../../../../../../src/Identifiers/InterfaceValues.hpp"
+#include "../../../../../../src/Identifiers/EngineFlags.hpp"
 #include <stddef.h>
 namespace RealFontOld
 {
@@ -14,15 +16,15 @@ struct Glyph
     unsigned short mKernIndex;
     short mAdvanceX;
 };
-Glyph* BSearch(wchar_t, const Glyph*, unsigned int, int);
+Glyph* BSearch(wchar_t unicode, const Glyph* glyphs, unsigned int count, int stride);
 class Font
 {
 public:
-    static Font* Create(void*);
-    static void Destroy(Font*);
+    static Font* Create(void* data);
+    static void Destroy(Font* font);
     int GetHeight() const;
     Glyph* GetGlyph(wchar_t unicode) const;
-    int GetKern(const Glyph*, wchar_t) const;
+    int GetKern(const Glyph* glyph, wchar_t previous) const;
 private:
     char mSignature[4];
     unsigned int mSize;
@@ -37,9 +39,9 @@ private:
 
 inline RealFontOld::Glyph* RealFontOld::Font::GetGlyph(wchar_t unicode) const
 {
-    int stride = (mFlags & 0x40000) ? 16 : 12;
+    int stride = (mFlags & FONT_EXTENDED_GLYPH_RECORDS) ? 16 : 12;
     char* table = reinterpret_cast<char*>(const_cast<Font*>(this)) + mGlyphTbl;
-    int index = static_cast<unsigned short>(unicode) - 0x20;
+    int index = static_cast<unsigned short>(unicode) - FONT_FIRST_GLYPH_CODE;
     if (index < static_cast<int>(mNum))
     {
         Glyph* glyph = reinterpret_cast<Glyph*>(table + index * stride);
@@ -47,6 +49,5 @@ inline RealFontOld::Glyph* RealFontOld::Font::GetGlyph(wchar_t unicode) const
     }
     return BSearch(unicode, reinterpret_cast<const Glyph*>(table), mNum, stride);
 }
-
 
 inline int RealFontOld::Font::GetHeight() const { return mStates[1]; }

@@ -48,7 +48,7 @@ const char* EAIEngineRev::GetEventName() const
     return "EAIEngineRev";
 }
 
-void EAIEngineRev_ResolveEvent_Callback(void* data , const UGroup* context )
+void EAIEngineRev_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -58,16 +58,14 @@ void EAIEngineRev_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EAIEngineRev))) EAIEngineRev(gEventDynamicData.fhSimable, data->fCarID, data->fPatterPlay);
 }
 
-int EAIEngineRev_MakeEvent_LuaBinding(lua_State* L)
+int EAIEngineRev_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 2)
+    if (lua_gettop(luaState) == 2)
     {
-        new (static_cast<int>(sizeof(EAIEngineRev))) EAIEngineRev(gEventDynamicData.fhSimable, static_cast<unsigned int>(lua_tonumber(L, 1)), static_cast<unsigned int>(lua_tonumber(L, 2)));
+        new (static_cast<int>(sizeof(EAIEngineRev))) EAIEngineRev(gEventDynamicData.fhSimable, static_cast<unsigned int>(lua_tonumber(luaState, 1)), static_cast<unsigned int>(lua_tonumber(luaState, 2)));
     }
     return 0;
 }
-
-
 
 EAIEngineRev::EAIEngineRev(unsigned int phSimable, unsigned int pCarID, unsigned int pPatterPlay)
     : Event(32), fhSimable(phSimable), fCarID(pCarID), fPatterPlay(pPatterPlay)

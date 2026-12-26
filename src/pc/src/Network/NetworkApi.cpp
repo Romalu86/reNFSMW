@@ -1,3 +1,7 @@
+#include "../../../indep/src/Identifiers/AsciiCodes.hpp"
+#include "../../../indep/src/Identifiers/NetworkValues.hpp"
+#include "../../../indep/src/Identifiers/TextEncoding.hpp"
+#include "../../../indep/src/Identifiers/NetworkFlags.hpp"
 #include <C99Format.h>
 #include "NetworkRuntime.hpp"
 #include <cstring>
@@ -10,9 +14,9 @@ extern "C" int Utf8StrLen(const char* string)
     int count=0;
     while(*string) {
         const unsigned char first=static_cast<unsigned char>(*string);
-        if(first<0x80) ++string;
-        else if((first&0xE0)==0xC0) string+=2;
-        else if((first&0xF0)==0xE0) string+=3;
+        if(first<UTF8_SINGLE_BYTE_LIMIT) ++string;
+        else if((first&UTF8_TWO_BYTE_PREFIX_MASK)==UTF8_TWO_BYTE_PREFIX) string+=2;
+        else if((first&UTF8_THREE_BYTE_PREFIX_MASK)==UTF8_THREE_BYTE_PREFIX) string+=3;
         else string+=4;
         ++count;
     }
@@ -33,18 +37,27 @@ extern "C" int Utf8DecodeToUCS2(unsigned short* destination,int length,const cha
 
 extern "C" int Utf8EncodeFrom8Bit(char* destination,int length,const char* source,const Utf8EncodeTblT* table)
 {
+    length-=2;
     int count=0;
-    while(*source && count<length-2) {
-        const unsigned short code=table->uCodeTbl[static_cast<unsigned char>(*source++)];
-        if(code<0x80) destination[count++]=static_cast<char>(code);
-        else if(code<0x800) {
-            destination[count++]=static_cast<char>((code>>6)|0xC0);
-            destination[count++]=static_cast<char>((code&0x3F)|0x80);
+    while(*source && count<length) {
+        const unsigned short code=table->uCodeTbl[static_cast<unsigned char>(*source)];
+        char* output=destination+count;
+        int bytes;
+        if(code<UTF8_SINGLE_BYTE_LIMIT) {
+            output[0]=static_cast<char>(code);
+            bytes=1;
+        } else if(code<UTF8_TWO_BYTE_LIMIT) {
+            output[0]=static_cast<char>((code>>6)|UTF8_TWO_BYTE_PREFIX);
+            output[1]=static_cast<char>((code&UTF8_CONTINUATION_PAYLOAD_MASK)|UTF8_CONTINUATION_PREFIX);
+            bytes=2;
         } else {
-            destination[count++]=static_cast<char>((code>>12)|0xE0);
-            destination[count++]=static_cast<char>(((code>>6)&0x3F)|0x80);
-            destination[count++]=static_cast<char>((code&0x3F)|0x80);
+            output[0]=static_cast<char>((code>>12)|UTF8_THREE_BYTE_PREFIX);
+            output[1]=static_cast<char>(((code>>6)&UTF8_CONTINUATION_PAYLOAD_MASK)|UTF8_CONTINUATION_PREFIX);
+            output[2]=static_cast<char>((code&UTF8_CONTINUATION_PAYLOAD_MASK)|UTF8_CONTINUATION_PREFIX);
+            bytes=3;
         }
+        count+=bytes;
+        ++source;
     }
     destination[count]=0;
     return count+1;
@@ -53,28 +66,108 @@ extern "C" int Utf8EncodeFrom8Bit(char* destination,int length,const char* sourc
 extern "C" int Utf8TranslateTo8Bit(char* destination,int length,const char* source,char replacement,const Utf8TransTblT* tables)
 {
     int count=0;
-    unsigned short code;
+    unsigned short code=0;
+    bool haveCode=false;
     while(*source && count<length-1) {
         const unsigned int bytes=NetworkText::DecodeCharacter(source,code);
+
+        if(bytes==4 && (!source[1] || !source[2] || !source[3])) break;
         source+=bytes;
-        if(bytes>3) continue;
+        if(bytes<=3) haveCode=true;
+        if(!haveCode) continue;
         const Utf8TransTblT* table=tables;
         while(table->uRangeEnd && !(code>=table->uRangeBegin && code<=table->uRangeEnd)) ++table;
         if(table->uRangeEnd) {
             const unsigned char mapped=table->pCodeTbl[static_cast<unsigned short>(code-table->uRangeBegin)];
-            destination[count++]=mapped==0xFF && replacement?replacement:static_cast<char>(mapped);
+            destination[count++]=mapped==UTF8_TRANSLATION_UNMAPPED && replacement?replacement:static_cast<char>(mapped);
         } else if(replacement) destination[count++]=replacement;
     }
     destination[count]=0;
     return count+1;
 }
 
-
 namespace NetworkFields {
 char divider='\n';
 int appendDivider=1;
 const char hexDigits[]="0123456789abcdef";
 const char flagCharacters[]="@ABCDEFGHIJKLMNOPQRSTUVWXYZ0123-";
+
+inline const unsigned char* DigitValues()
+{
+    static const unsigned char digitValues[384] = {
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+          0,  1,  2,  3,  4,  5,  6,  7,  8,  9,128,128,128,128,128,128,
+        128, 10, 11, 12, 13, 14, 15,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128, 10, 11, 12, 13, 14, 15,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+        128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128
+    };
+    return digitValues;
+}
+
+inline const signed char* FlagBits()
+{
+    static const signed char flagBits[256] = {
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 31, -1, -1,
+         27, 28, 29, 30, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+          0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15,
+         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, -1, -1, -1, -1, -1,
+          0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15,
+         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, -1, -1, -1, -1, -1
+    };
+    return flagBits;
+}
+
+inline const unsigned char* EscapeFlags()
+{
+    static const unsigned char escapeFlags[256] = {
+          7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,
+          7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,
+         14,  4,  7,  4,  4,  7,  4,  4,  4,  4,  4,  4, 12,  4,  4,  4,
+          0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  7,  0,  0,
+          0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+          0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+          0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+          0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  7,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+          2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2
+    };
+    return escapeFlags;
+}
 
 unsigned char FoldCase(unsigned char value)
 {
@@ -86,10 +179,9 @@ unsigned char HexValue(unsigned char value)
     if(value>='0' && value<='9') return static_cast<unsigned char>(value-'0');
     if(value>='A' && value<='F') return static_cast<unsigned char>(value-'A'+10);
     if(value>='a' && value<='f') return static_cast<unsigned char>(value-'a'+10);
-    return 0x80;
+    return NETWORK_INVALID_HEX_DIGIT;
 }
 
-// Share case folding and field parsing in the VC71 network codec.
 #pragma inline_depth(0)
 bool SameName(const char* field,const char* name,int length)
 {
@@ -100,9 +192,9 @@ bool SameName(const char* field,const char* name,int length)
 
 bool NeedsEscape(unsigned char value,int mode)
 {
-    if(mode==4) return value<0x30 || value=='=' || value==0x7F;
-    return value<0x20 || value=='"' || value=='%' || value=='=' || value==0x7F ||
-           (mode==2 && (value==' ' || value>=0x80));
+    if(mode==4) return value<TAG_FIELD_DIGIT_START || value=='=' || value==ASCII_DELETE;
+    return value<ASCII_SPACE_CODE || value=='"' || value=='%' || value=='=' || value==ASCII_DELETE ||
+           (mode==2 && (value==' ' || value>=ASCII_EXTENDED_START));
 }
 
 char* PrepareAppend(char* record,int length,const char* name,int valueLength)
@@ -115,18 +207,18 @@ char* PrepareAppend(char* record,int length,const char* name,int valueLength)
     for(int index=0;index<nameLength && *end;++index) ++end;
     while(*end) {
         if(*end=='=') {
-            if(static_cast<unsigned char>(end[-1])<=0x20) return 0;
+            if(static_cast<unsigned char>(end[-1])<=ASCII_SPACE_CODE) return 0;
             char* candidate=end-nameLength;
-            if((candidate==record || static_cast<unsigned char>(candidate[-1])<=0x20) &&
+            if((candidate==record || static_cast<unsigned char>(candidate[-1])<=ASCII_SPACE_CODE) &&
                SameName(candidate,name,nameLength)) {
                 char* next=end;
                 char* space=0;
-                while(static_cast<unsigned char>(*next)>=0x20) {
+                while(static_cast<unsigned char>(*next)>=ASCII_SPACE_CODE) {
                     if(*next==' ') space=next;
                     else if(*next=='=' && space) { next=space; break; }
                     ++next;
                 }
-                while(*next && static_cast<unsigned char>(*next)<0x20) ++next;
+                while(*next && static_cast<unsigned char>(*next)<ASCII_SPACE_CODE) ++next;
                 const std::size_t tailLength=std::strlen(next);
                 std::memmove(candidate,next,tailLength+1);
                 end=candidate+tailLength;
@@ -135,7 +227,7 @@ char* PrepareAppend(char* record,int length,const char* name,int valueLength)
         }
         ++end;
     }
-    const int separator=end!=record && static_cast<unsigned char>(end[-1])>=0x20 &&
+    const int separator=end!=record && static_cast<unsigned char>(end[-1])>=ASCII_SPACE_CODE &&
                         static_cast<unsigned char>(end[-1])!=static_cast<unsigned char>(divider)?1:0;
     if(length-static_cast<int>(end-record)<nameLength+valueLength+separator+appendDivider+2) return 0;
     if(separator) *end++=divider;
@@ -156,7 +248,7 @@ int CancelAppend(char* record,char* end)
 {
     while(end!=record) {
         --end;
-        if(static_cast<unsigned char>(*end)<0x20) {
+        if(static_cast<unsigned char>(*end)<ASCII_SPACE_CODE) {
             if(*end=='\n') ++end;
             break;
         }
@@ -195,9 +287,9 @@ extern "C" const char* TagFieldFind(const char* record,const char* name)
     if(!*end) return 0;
     for(++end;*end;++end) {
         if(*end!='=') continue;
-        if(static_cast<unsigned char>(end[-1])<=0x20) return 0;
+        if(static_cast<unsigned char>(end[-1])<=ASCII_SPACE_CODE) return 0;
         const char* candidate=end-nameLength;
-        if(static_cast<unsigned char>(candidate[-1])<=0x20 && NetworkFields::SameName(candidate,name,nameLength)) return end+1;
+        if(static_cast<unsigned char>(candidate[-1])<=ASCII_SPACE_CODE && NetworkFields::SameName(candidate,name,nameLength)) return end+1;
     }
     return 0;
 }
@@ -207,37 +299,40 @@ extern "C" int TagFieldDelete(char* record,const char* name)
     const char* found=TagFieldFind(record,name);
     if(!found) return -1;
     char* start=record+(found-record);
-    while(start!=record && static_cast<unsigned char>(start[-1])>0x20) --start;
+    while(start!=record && static_cast<unsigned char>(start[-1])>ASCII_SPACE_CODE) --start;
     const char* cursor=found;
     const char* next=found;
-    while(static_cast<unsigned char>(*cursor)>=0x20) {
+    while(static_cast<unsigned char>(*cursor)>=ASCII_SPACE_CODE) {
         if(*cursor=='=') break;
         if(*cursor==' ') next=cursor;
         ++cursor;
     }
     if(*cursor!='=') next=cursor;
-    while(*next && static_cast<unsigned char>(*next)<=0x20) ++next;
+    while(static_cast<unsigned char>(*next)>0 && static_cast<unsigned char>(*next)<=ASCII_SPACE_CODE) ++next;
     while(*next) *start++=*next++;
-    while(start!=record && static_cast<unsigned char>(start[-1])<=0x20) --start;
+    while(start!=record && static_cast<unsigned char>(start[-1])<=ASCII_SPACE_CODE) --start;
     *start=0;
     return 0;
 }
 
+#pragma inline_depth(8)
 extern "C" int TagFieldGetNumber(const char* value,int defaultValue)
 {
-    if(!value) return defaultValue;
+    int sign=1;
     unsigned int base=10;
-    bool negative=false;
-    if(*value=='-') { negative=true; ++value; }
-    else if(*value=='$') { base=16; ++value; }
+    if(!value) return defaultValue;
+    if(*value=='-') { ++value; sign=-1; }
+    else if(*value=='$') { ++value; base=16; }
     else if(*value=='+') ++value;
     unsigned int result=0;
-    for(unsigned int digit=NetworkFields::HexValue(static_cast<unsigned char>(*value));digit<base;
-        digit=NetworkFields::HexValue(static_cast<unsigned char>(*++value))) result=result*base+digit;
-    return static_cast<int>(negative?0u-result:result);
+    unsigned int digit;
+    while((digit=NetworkFields::DigitValues()[128+static_cast<signed char>(*value)])<base) {
+        result=result*base+digit;
+        ++value;
+    }
+    return static_cast<int>(result*sign);
 }
 
-#pragma inline_depth(8)
 extern "C" int TagFieldSetNumber(char* record,int length,const char* name,int value)
 {
     char text[16];
@@ -254,36 +349,43 @@ extern "C" int TagFieldGetString(const char* value,char* destination,int length,
     if(!value) {
         if(!defaultValue) return -1;
         if(!destination) return static_cast<int>(std::strlen(defaultValue));
-        int count=0;
-        while(count<length-1 && defaultValue[count]) { destination[count]=defaultValue[count]; ++count; }
-        destination[count]=0;
-        return count;
+        int count=1;
+        while(count<length && *defaultValue) {
+            *destination++=*defaultValue++;
+            ++count;
+        }
+        *destination=0;
+        return count-1;
     }
-    const unsigned char terminator=*value=='"'?'"':' ';
-    if(*value=='"') ++value;
-    int count=0;
+    unsigned char terminator;
+    if(*value=='"') { terminator='"'; ++value; }
+    else terminator=' ';
     if(!destination) {
-        while(static_cast<unsigned char>(*value)!=terminator && static_cast<unsigned char>(*value)>=0x20) {
-            if(*value=='%' && static_cast<unsigned char>(value[1])>=0x20 && static_cast<unsigned char>(value[2])>=0x20) value+=2;
-            ++value; ++count;
+        int count=0;
+        while(*value!=terminator) {
+            if(static_cast<unsigned char>(*value)<ASCII_SPACE_CODE) break;
+            if(*value=='%' && static_cast<unsigned char>(value[1])>=ASCII_SPACE_CODE && static_cast<unsigned char>(value[2])>=ASCII_SPACE_CODE) value+=2;
+            ++value;
+            ++count;
         }
         return count;
     }
     if(length<1) return -1;
-    while(count<length-1 && static_cast<unsigned char>(*value)!=terminator && static_cast<unsigned char>(*value)>=0x20) {
-        unsigned char character=static_cast<unsigned char>(*value++);
-        if(character=='%') {
-            if(*value=='%') ++value;
-            else if(static_cast<unsigned char>(value[0])>=0x20 && static_cast<unsigned char>(value[1])>=0x20) {
-                character=static_cast<unsigned char>((NetworkFields::HexValue(static_cast<unsigned char>(value[0]))<<4)|
-                                                       NetworkFields::HexValue(static_cast<unsigned char>(value[1])));
-                value+=2;
-            }
-        }
-        destination[count++]=static_cast<char>(character);
+    int count=1;
+    const unsigned char* cursor=reinterpret_cast<const unsigned char*>(value);
+    while(count<length && *cursor!=terminator && *cursor>=ASCII_SPACE_CODE) {
+        if(*cursor=='%' && cursor[1]=='%') {
+            *destination++='%';
+            cursor+=2;
+        } else if(*cursor=='%' && cursor[1]>=ASCII_SPACE_CODE && cursor[2]>=ASCII_SPACE_CODE) {
+            *destination++=static_cast<char>((NetworkFields::DigitValues()[128+cursor[1]]<<4)|
+                                               NetworkFields::DigitValues()[128+cursor[2]]);
+            cursor+=3;
+        } else *destination++=static_cast<char>(*cursor++);
+        ++count;
     }
-    destination[count]=0;
-    return count;
+    *destination=0;
+    return count-1;
 }
 
 extern "C" int TagFieldSetString(char* record,int length,const char* name,const char* value)
@@ -292,19 +394,42 @@ extern "C" int TagFieldSetString(char* record,int length,const char* name,const 
     char* destination=NetworkFields::PrepareAppend(record,length,name,2);
     if(!destination) return -1;
     int remaining=length-static_cast<int>(destination-record)-1;
-    bool quoted=false;
-    for(const char* cursor=value;*cursor;++cursor) if(*cursor==' ' || *cursor==',') { quoted=true; break; }
-    if(quoted) { *destination++='"'; remaining-=2; }
+    const char* cursor=value;
+    while(*cursor) {
+        if(*cursor==' ' || *cursor==',') {
+            *destination++='"';
+            remaining-=2;
+            break;
+        }
+        ++cursor;
+    }
     while(*value && remaining>0) {
-        const unsigned char character=static_cast<unsigned char>(*value++);
-        if(NetworkFields::NeedsEscape(character,1)) {
-            if(remaining>=3) destination=NetworkFields::PutEscaped(destination,character);
+        const unsigned char character=static_cast<unsigned char>(*value);
+        if(NetworkFields::EscapeFlags()[character]&1) {
+            if(remaining>=3) {
+                *destination++='%';
+                *destination++=NetworkFields::hexDigits[static_cast<unsigned char>(*value)>>4];
+                *destination++=NetworkFields::hexDigits[static_cast<unsigned char>(*value)&15];
+            }
             remaining-=3;
         } else { *destination++=static_cast<char>(character); --remaining; }
+        ++value;
     }
-    if(quoted) *destination++='"';
-    if(remaining<NetworkFields::appendDivider) return NetworkFields::CancelAppend(record,destination);
-    return NetworkFields::FinishAppend(record,destination,name);
+    if(*cursor==' ' || *cursor==',') *destination++='"';
+    if(remaining<NetworkFields::appendDivider) {
+        while(destination!=record) {
+            --destination;
+            if(static_cast<unsigned char>(*destination)<ASCII_SPACE_CODE) {
+                if(*destination=='\n') ++destination;
+                break;
+            }
+        }
+        *destination=0;
+        return -1;
+    }
+    if(NetworkFields::appendDivider && name) *destination++=NetworkFields::divider;
+    *destination=0;
+    return static_cast<int>(destination-record);
 }
 
 extern "C" int TagFieldSetFlags(char* record,int length,const char* name,unsigned int flags)
@@ -325,11 +450,10 @@ extern "C" unsigned int TagFieldGetFlags(const char* value,unsigned int defaultV
 {
     if(!value) return defaultValue;
     unsigned int result=0;
-    for(;*value;++value) {
-        const unsigned char character=*value=='`'?'@':NetworkFields::FoldCase(static_cast<unsigned char>(*value));
-        const char* position=std::strchr(NetworkFields::flagCharacters,character);
-        if(!position) break;
-        result|=1u<<static_cast<unsigned int>(position-NetworkFields::flagCharacters);
+    int bit;
+    while((bit=NetworkFields::FlagBits()[128+static_cast<signed char>(*value)])>=0) {
+        result|=1u<<bit;
+        ++value;
     }
     return result;
 }
@@ -348,7 +472,7 @@ extern "C" unsigned int TagFieldGetAddress(const char* value,unsigned int defaul
     unsigned int result=0;
     for(;*value;++value) {
         const unsigned char character=static_cast<unsigned char>(*value);
-        if(character>='0' && character<='9') result=(result&0xFFFFFF00)|((result&255)*10+character-'0');
+        if(character>='0' && character<='9') result=(result&TAG_FIELD_ADDRESS_OCTET_PREFIX)|((result&255)*10+character-'0');
         else if(character=='.') result<<=8;
         else break;
     }
@@ -369,11 +493,11 @@ extern "C" int TagFieldSetToken(char* record,int length,const char* name,unsigne
 
 extern "C" unsigned int TagFieldGetToken(const char* value,unsigned int defaultValue)
 {
-    if(!value || static_cast<unsigned char>(*value)<=0x20) return defaultValue;
+    if(!value || static_cast<unsigned char>(*value)<=ASCII_SPACE_CODE) return defaultValue;
     unsigned int result=0;
     for(int index=0;index<4;++index) {
         unsigned char character=static_cast<unsigned char>(*value);
-        if(character<0x20) character=' ';
+        if(character<ASCII_SPACE_CODE) character=' ';
         else if(character=='%') {
             character=static_cast<unsigned char>((NetworkFields::HexValue(static_cast<unsigned char>(value[1]))<<4)|
                                                    NetworkFields::HexValue(static_cast<unsigned char>(value[2])));
@@ -404,18 +528,20 @@ extern "C" int TagFieldSetEpoch(char* record,int length,const char* name,unsigne
 
 extern "C" float TagFieldGetFloat(const char* value,float defaultValue)
 {
-    if(!value) return defaultValue;
     float sign=1.0f;
-    if(*value=='-') { sign=-1.0f; ++value; }
-    else if(*value=='+') ++value;
     unsigned int integer=0,fraction=0,divisor=1;
-    while(*value>='0' && *value<='9') { integer=integer*10+(*value++-'0'); }
+    if(!value) return defaultValue;
+    if(*value=='+') ++value;
+    else if(*value=='-') { sign=-1.0f; ++value; }
+    while(*value>='0' && *value<='9') { integer=integer*10+(*value++&15); }
     if(*value=='.') {
         ++value;
-        while(*value>='0' && *value<='9') { fraction=fraction*10+(*value++-'0'); divisor*=10; }
+        while(*value>='0' && *value<='9') { fraction=fraction*10+(*value++&15); divisor*=10; }
     }
-    return static_cast<float>((static_cast<double>(static_cast<int>(fraction))/static_cast<int>(divisor)+
-                               static_cast<int>(integer))*sign);
+    const double decimal=static_cast<int>(fraction);
+    const double scale=static_cast<int>(divisor);
+    const double whole=static_cast<int>(integer);
+    return static_cast<float>(sign*(decimal/scale+whole));
 }
 
 extern "C" int TagFieldSetRaw(char* record,int length,const char* name,const char* value)
@@ -423,7 +549,7 @@ extern "C" int TagFieldSetRaw(char* record,int length,const char* name,const cha
     if(!value) { TagFieldDelete(record,name); return 0; }
     char* destination=NetworkFields::PrepareAppend(record,length,name,0);
     if(!destination) return -1;
-    unsigned char threshold=0x21;
+    unsigned char threshold=TAG_FIELD_FIRST_NONSPACE;
     if(static_cast<unsigned char>(*value)>=threshold) {
         const char* limit=record+length-2;
         do {
@@ -456,15 +582,15 @@ extern "C" int TagFieldGetBinary(const char* value,void* destination,int length)
     const bool hexadecimal=*value++=='$';
     if(!destination) {
         int count=0;
-        if(hexadecimal) { while(static_cast<unsigned char>(value[0])>=0x30 && static_cast<unsigned char>(value[1])>=0x30) { ++count; value+=2; } }
-        else { while(static_cast<unsigned char>(*value++)>=0x80) ++count; count=count*7/8; }
+        if(hexadecimal) { while(static_cast<unsigned char>(value[0])>=TAG_FIELD_DIGIT_START && static_cast<unsigned char>(value[1])>=TAG_FIELD_DIGIT_START) { ++count; value+=2; } }
+        else { while(static_cast<unsigned char>(*value++)>=TAG_FIELD_BINARY_BYTE_MIN) ++count; count=count*7/8; }
         return count;
     }
     if(length<1) return -1;
     unsigned char* bytes=static_cast<unsigned char*>(destination);
     int count=0;
     if(hexadecimal) {
-        while(count<length && static_cast<unsigned char>(value[0])>=0x30 && static_cast<unsigned char>(value[1])>=0x30) {
+        while(count<length && static_cast<unsigned char>(value[0])>=TAG_FIELD_DIGIT_START && static_cast<unsigned char>(value[1])>=TAG_FIELD_DIGIT_START) {
             bytes[count++]=static_cast<unsigned char>((NetworkFields::HexValue(static_cast<unsigned char>(value[0]))<<4)|
                                                       NetworkFields::HexValue(static_cast<unsigned char>(value[1])));
             value+=2;
@@ -472,8 +598,8 @@ extern "C" int TagFieldGetBinary(const char* value,void* destination,int length)
     } else {
         unsigned int bits=0;
         int bitCount=0;
-        while(count<length && static_cast<unsigned char>(*value)>=0x80) {
-            bits|=(static_cast<unsigned int>(static_cast<unsigned char>(*value++))&0x7F)<<bitCount;
+        while(count<length && static_cast<unsigned char>(*value)>=TAG_FIELD_BINARY_BYTE_MIN) {
+            bits|=(static_cast<unsigned int>(static_cast<unsigned char>(*value++))&TAG_FIELD_BINARY_DATA_MASK)<<bitCount;
             bitCount+=7;
             if(bitCount>=8) { bytes[count++]=static_cast<unsigned char>(bits); bits>>=8; bitCount-=8; }
         }
@@ -481,65 +607,103 @@ extern "C" int TagFieldGetBinary(const char* value,void* destination,int length)
     return count;
 }
 
+#pragma inline_depth(8)
 extern "C" int TagFieldSetStructure(char* record,int length,const char* name,const void* source,int byteCount,const char* pattern)
 {
+    using namespace NetworkFields;
+    static const unsigned char escapeFlags[256]={
+        7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,
+        7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,
+        14,4,7,4,4,7,4,4,4,4,4,4,12,4,4,4,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+    };
+    unsigned int value=0;
     const unsigned char* data=static_cast<const unsigned char*>(source);
-    const unsigned char* dataEnd=data+(byteCount<0?65536:byteCount);
-    char* destination=NetworkFields::PrepareAppend(record,length,name,0);
-    if(!destination) return -1;
+    const unsigned char* dataEnd;
+    if(byteCount<0) dataEnd=data+65536;
+    else dataEnd=data+byteCount;
     const char* limit=record+length-2;
+    char* destination=PrepareAppend(record,length,name,0);
+    if(!destination) return -1;
     while(*pattern && data<dataEnd) {
-        if(*pattern=='#') { ++pattern; while(*pattern) { if(*pattern++=='=') break; } }
+        if(*pattern=='#') { ++pattern; while(*pattern && *pattern++!='=') {} }
         int fieldLength=0;
-        while(*pattern>='0' && *pattern<='9') fieldLength=fieldLength*10+(*pattern++-'0');
-        const char type=*pattern;
-        if(type=='a') data+=fieldLength?fieldLength:1;
+        while(*pattern>='0' && *pattern<='9') fieldLength=fieldLength*10+(*pattern++&15);
+        if(*pattern=='a') data+=fieldLength?fieldLength:1;
         int digits=0;
-        unsigned int value=0;
-        if(type=='b') { value=*data++; digits=2; }
-        else if(type=='w') { unsigned short word; std::memcpy(&word,data,2); value=word; data+=2; digits=4; }
-        else if(type=='l') { std::memcpy(&value,data,4); data+=4; digits=8; }
-        if(digits) {
-            if(destination+digits>limit) return NetworkFields::CancelAppend(record,destination);
+        if(*pattern=='b') { value=*data++; digits=2; }
+        if(*pattern=='w') { unsigned short word; std::memcpy(&word,data,2); value=word; data+=2; digits=4; }
+        if(*pattern=='l') { std::memcpy(&value,data,4); data+=4; digits=8; }
+        if(digits>0) {
+            if(destination+digits>limit) {
+                while(destination!=record) {
+                    --destination;
+                    if(static_cast<unsigned char>(*destination)<ASCII_SPACE_CODE) {
+                        if(*destination=='\n') ++destination;
+                        break;
+                    }
+                }
+                *destination=0;
+                return -1;
+            }
             char* fieldStart=destination;
-            if(value>0xFFFF0000u) { value=0u-value; *destination++='-'; }
+            if(value>TAG_FIELD_NEGATIVE_HEX_THRESHOLD) { value=0u-value; *destination++='-'; }
             int shift=28;
-            while(shift>=0 && !((value>>shift)&15)) shift-=4;
-            for(;shift>=0;shift-=4) *destination++=NetworkFields::hexDigits[(value>>shift)&15];
+            for(;shift>=0;shift-=4) if((value>>shift)&15) break;
+            for(;shift>=0;shift-=4) *destination++=hexDigits[(value>>shift)&15];
             if(destination<fieldStart+digits) *destination++=',';
         }
-        if(type=='s' && fieldLength>0) {
+        if(*pattern=='s' && fieldLength>0) {
             int count=0;
-            char* reservedEnd=destination+3;
-            while(count<fieldLength && *data) {
-                if(reservedEnd>limit) return NetworkFields::CancelAppend(record,destination);
-                const unsigned char character=*data++;
-                if(NetworkFields::NeedsEscape(character,4)) { destination=NetworkFields::PutEscaped(destination,character); reservedEnd+=2; }
-                else *destination++=static_cast<char>(character);
-                ++reservedEnd; ++count;
+            for(;count<fieldLength && *data;++count,++data) {
+                if(destination+3>limit) return CancelAppend(record,destination);
+                if(escapeFlags[*data]&4) {
+                    *destination++='%';
+                    *destination++=hexDigits[*data>>4];
+                    *destination++=hexDigits[*data&15];
+                } else *destination++=static_cast<char>(*data);
             }
             data+=fieldLength-count;
-            if(destination+1>limit) return NetworkFields::CancelAppend(record,destination);
+            if(destination+1>limit) return CancelAppend(record,destination);
             *destination++=',';
         }
         if(pattern[1]!='*') ++pattern;
     }
-    while(destination>record && destination[-1]==',') --destination;
-    return NetworkFields::FinishAppend(record,destination,name);
+
+    while(destination[-1]==',') --destination;
+    return FinishAppend(record,destination,name);
 }
+#pragma inline_depth(0)
 
 extern "C" int TagFieldGetStructure(const char* value,void* destination,int byteCount,const char* pattern)
 {
-    unsigned char scratch[1024];
-    unsigned char* data=destination?static_cast<unsigned char*>(destination):scratch;
+    unsigned char* data=static_cast<unsigned char*>(destination);
     unsigned char* start=data;
     const int bound=byteCount<0?65535:byteCount;
     if(!value) value="";
-    while(*pattern && static_cast<unsigned char>(*value)>0x20) {
+    while(*pattern && static_cast<unsigned char>(*value)>ASCII_SPACE_CODE) {
         int fieldLength=0;
         while(*pattern>='0' && *pattern<='9') fieldLength=fieldLength*10+(*pattern++-'0');
         const char type=*pattern;
         const int digits=type=='b'?2:type=='w'?4:type=='l'?8:0;
+        if(!destination) {
+
+            if(digits) return digits/2;
+            if(type=='a') return fieldLength?fieldLength:1;
+            return type=='s' && fieldLength>0?fieldLength:0;
+        }
         if(digits) {
             const bool negative=*value=='-';
             if(negative) ++value;
@@ -555,7 +719,7 @@ extern "C" int TagFieldGetStructure(const char* value,void* destination,int byte
             else { std::memcpy(data,&number,4); data+=4; }
         } else if(type=='s' && fieldLength>0) {
             int count=0;
-            while(count<fieldLength-1 && (static_cast<unsigned char>(*value)>=0x30 || *value=='%')) {
+            while(count<fieldLength-1 && (static_cast<unsigned char>(*value)>=TAG_FIELD_DIGIT_START || *value=='%')) {
                 if(*value=='%') {
                     data[count++]=static_cast<unsigned char>((NetworkFields::HexValue(static_cast<unsigned char>(value[1]))<<4)|
                                                              NetworkFields::HexValue(static_cast<unsigned char>(value[2])));
@@ -569,6 +733,7 @@ extern "C" int TagFieldGetStructure(const char* value,void* destination,int byte
         if(data-start>=bound) break;
         if(pattern[1]!='*') ++pattern;
     }
+    if(!destination) return 0;
     const int result=static_cast<int>(data-start);
     if(result<byteCount) std::memset(data,0,byteCount-result);
     return result;
@@ -582,25 +747,24 @@ extern "C" int TagFieldPrintf(char* record,int length,const char* format,...)
     if(*format=='~') {
         ++format;
         while(*destination && remaining>1) { ++destination; --remaining; }
-        if(remaining>1 && remaining<length && destination[-1]>=0x20) { *destination++=NetworkFields::divider; --remaining; }
+        if(remaining>1 && remaining<length && destination[-1]>=ASCII_SPACE_CODE) { *destination++=NetworkFields::divider; --remaining; }
     } else if(*format==',') {
         while(*destination && remaining>1) { ++destination; --remaining; }
-        while(remaining<length && destination[-1]<=0x20) { --destination; ++remaining; }
+        while(remaining<length && destination[-1]<=ASCII_SPACE_CODE) { --destination; ++remaining; }
         if(remaining<length && destination[-1]=='=') ++format;
     }
     va_list arguments;
     va_start(arguments,format);
-    while(*format && remaining>1) {
+    while(*format) {
         const unsigned char character=static_cast<unsigned char>(*format++);
-        if(character<=0x20) {
+        if(remaining<=1) break;
+        if(character<=ASCII_SPACE_CODE) {
             *destination++=NetworkFields::divider; --remaining;
-            while(*format && *format<=0x20) ++format;
+            while(*format && *format<=ASCII_SPACE_CODE) ++format;
         } else if(character=='#') {
-            char number[12];
-            const int count=C99Format::Print(number,sizeof(number),"%d",va_arg(arguments,int));
-            const int copied=count<remaining?count:remaining;
-            std::memcpy(destination,number,copied);
-            destination+=copied; remaining-=copied;
+            const int count=_snprintf(destination,remaining,"%d",va_arg(arguments,int));
+            if(count<0) remaining=0;
+            else { destination+=count; remaining-=count; }
         } else if(character!='%') { *destination++=static_cast<char>(character); --remaining; }
         else if(*format) {
             const char conversion=*format++;
@@ -653,7 +817,7 @@ extern "C" int TagFieldMerge(char* record,int capacity,const char* source)
     char* name=record;
     while(*input) {
         const unsigned char character=static_cast<unsigned char>(*input);
-        if(character<=0x20) { *output++=*input++; name=input; }
+        if(character<=ASCII_SPACE_CODE) { *output++=*input++; name=input; }
         else if(character!='=') *output++=*input++;
         else {
             if(input==name) { *output=0; break; }
@@ -664,12 +828,12 @@ extern "C" int TagFieldMerge(char* record,int capacity,const char* source)
                 output-=input-name;
                 ++input;
                 while(*input && *input!='=') ++input;
-                if(*input) while(input>record && static_cast<unsigned char>(input[-1])>0x20) --input;
+                if(*input) while(input>record && static_cast<unsigned char>(input[-1])>ASCII_SPACE_CODE) --input;
                 name=input;
             }
         }
     }
-    while(output!=record && static_cast<unsigned char>(output[-1])<=0x20) --output;
+    while(output!=record && static_cast<unsigned char>(output[-1])<=ASCII_SPACE_CODE) --output;
     if(output>=record+capacity-2) {
         *output=0;
         if(output+1<record+capacity) {
@@ -713,7 +877,7 @@ extern "C" unsigned int TagFieldGetEpoch(const char* value,unsigned int fallback
     if(*value<'0' || *value>'9') return Epoch::Default(fallback);
     const char* cursor=value;
     const unsigned int seconds=Epoch::Number(cursor,256);
-    if(static_cast<unsigned char>(*cursor)<=0x20) return seconds?seconds:Epoch::Default(fallback);
+    if(static_cast<unsigned char>(*cursor)<=ASCII_SPACE_CODE) return seconds?seconds:Epoch::Default(fallback);
     cursor=value;
     const unsigned int year=Epoch::Number(cursor,4);
     const unsigned int month=Epoch::Component(cursor),day=Epoch::Component(cursor),hour=Epoch::Component(cursor),minute=Epoch::Component(cursor),second=Epoch::Component(cursor);
@@ -725,7 +889,7 @@ extern "C" unsigned int TagFieldGetEpoch(const char* value,unsigned int fallback
     for(unsigned int current=1;current<month;++current) days+=monthDays[current-1]+(current==2 && Epoch::Leap(year));
     days+=day-1;
     const unsigned __int64 result=days*86400+hour*3600+minute*60+second;
-    return result && result<=0xFFFFFFFFui64?static_cast<unsigned int>(result):Epoch::Default(fallback);
+    return result && result<=EPOCH_SECONDS_MAX?static_cast<unsigned int>(result):Epoch::Default(fallback);
 }
 
 extern "C" int TagFieldGetRaw(const char* value,char* output,int capacity,const char* fallback)
@@ -738,7 +902,7 @@ extern "C" int TagFieldGetRaw(const char* value,char* output,int capacity,const 
         return count;
     }
     int count=0;
-    unsigned char minimum=0x21;
+    unsigned char minimum=TAG_FIELD_FIRST_NONSPACE;
     while(count<capacity-1 && static_cast<unsigned char>(*value)>=minimum) {
         const unsigned char character=static_cast<unsigned char>(*value++);
         if(character=='"') minimum^=1;
@@ -746,4 +910,35 @@ extern "C" int TagFieldGetRaw(const char* value,char* output,int capacity,const 
     }
     output[count]=0;
     return count;
+}
+
+#pragma inline_depth()
+extern "C" DispListRef* BuddyApiRosterList(BuddyApiRefT* api) { return api->Roster().roster; }
+
+extern "C" __declspec(noinline) void BuddyApiRefreshTitle(BuddyApiRefT* buddyApi,BuddyRosterT* buddyRosterT) { return; }
+extern "C" __declspec(noinline) void BuddyApiSuspendXDK(BuddyApiRefT* buddyApi) { return; }
+extern "C" __declspec(noinline) void BuddyApiResumeXDK(BuddyApiRefT* buddyApi) { return; }
+
+int CompareLobbyNames(const char* left,const char* right)
+{
+    char leftChar,rightChar;
+    int difference;
+    do {
+        leftChar=*left++;
+        if(leftChar>='A' && leftChar<='Z') leftChar^=ASCII_LOWERCASE_BIT;
+        rightChar=*right++;
+        if(rightChar>='A' && rightChar<='Z') rightChar^=ASCII_LOWERCASE_BIT;
+        difference=leftChar-rightChar;
+    } while(leftChar && !difference);
+    return difference;
+}
+
+extern "C" void NetFree(void* pMem);
+
+extern "C" void LobbyChalDestroy(LobbyChalRefT* challenge)
+{
+    LobbyApiClearCallback(challenge->lobby,challenge->idleSlot);
+    LobbyApiClearCallback(challenge->lobby,challenge->eventSlot);
+    LobbyApiClearCallback(challenge->lobby,challenge->chatSlot);
+    NetFree(challenge);
 }

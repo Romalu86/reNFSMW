@@ -16,22 +16,22 @@
 #include "../../Sim/Simulation.h"
 class ISuspension; class ICheater;
 #include "../../Main/AEClient.h"
-// Native fields, COM subobjects and attribute instances retain the PC layout.
+
 #include "../../interfaces/simables/IEngineDamage.h"
 #include "../../interfaces/simables/IInductable.h"
 #include "../../Main/Event.h"
 struct Clutch {
 public:
     enum State { ENGAGED,ENGAGING,DISENGAGED };
-    Clutch(); void Disengage(); void Engage(float); void Reset(); float Update(float); State GetState() const;
+    Clutch(); void Disengage(); void Engage(float engagement); void Reset(); float Update(float dT); State GetState() const;
 private:
     State mState; float mTime; float mEngageTime;
 };
-// Identical original generated-event declaration; allocation is Event::operator new.
+
 class EEngineBlown : public Event {
 public:
     struct StaticData : public Event::StaticData { HSIMABLE__* fhSimable; };
-    EEngineBlown(HSIMABLE__*);
+    EEngineBlown(HSIMABLE__* phSimable);
     virtual ~EEngineBlown();
     virtual const char* GetEventName() const;
 private:
@@ -39,7 +39,7 @@ private:
 };
 class EPlayerShift : public Event {
 public:
-    EPlayerShift(HSIMABLE__*,ShiftStatus,bool,GearID,GearID);
+    EPlayerShift(HSIMABLE__* phSimable,ShiftStatus pStatus,bool pAutomatic,GearID pFrom,GearID pTo);
     virtual ~EPlayerShift();
     virtual const char* GetEventName() const;
 private:
@@ -48,7 +48,7 @@ private:
 class EngineRacer : protected VehicleBehavior, protected ITransmission, protected IEngine,
     public IAttributeable, public IInductable, public ITiptronic, public IRaceEngine, public IEngineDamage {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
     float GetMaxHorsePower() const ;
     float GetMinHorsePower() const ;
     float GetHorsePower() const ;
@@ -57,13 +57,13 @@ public:
     float GetPeakTorqueRPM() const ;
     float GetRedline() const ;
     float GetMinRPM() const ;
-    void MatchSpeed(float) ;
+    void MatchSpeed(float speed) ;
     float GetNOSCapacity() const ;
     float GetNOSBoost() const ;
     bool IsNOSEngaged() const ;
     bool HasNOS() const ;
     float GetNOSFlowRate() const ;
-    void ChargeNOS(float) ;
+    void ChargeNOS(float amount) ;
     virtual bool IsEngineBraking();
     virtual bool IsShiftingGear();
     bool IsReversing() const ;
@@ -71,64 +71,64 @@ public:
     GearID GetTopGear() const ;
     GearID GetGear() const ;
     bool IsGearChanging() const ;
-    bool Shift(GearID) ;
+    bool Shift(GearID gear) ;
     float GetSpeedometer() const ;
     float GetMaxSpeedometer() const ;
-    float GetShiftPoint(GearID,GearID) const ;
-    // Original method remains emitted on PC, without a PC interface vtable entry.
-    float GetOptimalShiftRange(GearID) const;
+    float GetShiftPoint(GearID from_gear,GearID to_gear) const ;
+
+    float GetOptimalShiftRange(GearID to_gear) const;
     ShiftStatus GetShiftStatus() const ;
     ShiftPotential GetShiftPotential() const ;
     void Reset() ;
-    void OnTaskSimulate(float) ;
-    void OnBehaviorChange(const UCrc32&) ;
-    void OnAttributeChange(const Attrib::Collection*,unsigned int) ;
-    float GetPerfectLaunchRange(float&) ;
+    void OnTaskSimulate(float dT) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
+    void OnAttributeChange(const Attrib::Collection* collection,unsigned int attribkey) ;
+    float GetPerfectLaunchRange(float& range) ;
     Physics::Info::eInductionType InductionType() const ;
     float GetInductionPSI() const ;
     float InductionSpool() const ;
     float GetMaxInductionPSI() const ;
     bool IsBlown() const ;
     bool Blow() ;
-    void Sabotage(float) ;
+    void Sabotage(float timeValue) ;
     void Repair() ;
     bool IsSabotaged() const ;
-    bool SportShift(GearID) ;
+    bool SportShift(GearID gear) ;
 protected:
-    EngineRacer(const BehaviorParams&);
+    EngineRacer(const BehaviorParams& bp);
     ~EngineRacer() ;
-    virtual ShiftStatus OnGearChange(GearID);
+    virtual ShiftStatus OnGearChange(GearID gear);
     virtual bool UseRevLimiter() const;
     virtual void DoECU();
     virtual float DoThrottle();
-    virtual void DoInduction(const Physics::Tunings*,float);
-    virtual float DoNos(const Physics::Tunings*,float,bool);
-    virtual void DoShifting(float);
-    virtual ShiftPotential UpdateShiftPotential(GearID,float);
-    virtual float GetEngineTorque(float) const;
-    float GetBrakingTorque(float,float) const;
+    virtual void DoInduction(const Physics::Tunings* tunings,float dT);
+    virtual float DoNos(const Physics::Tunings* tunings,float dT,bool engaged);
+    virtual void DoShifting(float dT);
+    virtual ShiftPotential UpdateShiftPotential(GearID gear,float rpm);
+    virtual float GetEngineTorque(float rpm) const;
+    float GetBrakingTorque(float engine_torque,float rpm) const;
     unsigned int GetNumGearRatios() const;
-    float GetGearRatio(unsigned int) const;
-    float GetGearEfficiency(unsigned int) const;
+    float GetGearRatio(unsigned int idx) const;
+    float GetGearEfficiency(unsigned int idx) const;
     float GetFinalGear() const;
-    float GetShiftDelay(unsigned int) const;
+    float GetShiftDelay(unsigned int gear) const;
     bool RearWheelDrive() const;
     bool FrontWheelDrive() const;
     void AutoShift();
     void CalcShiftPoints();
-    float GetRatioChange(unsigned int,unsigned int) const;
-    float GetDifferentialAngularVelocity(bool) const;
+    float GetRatioChange(unsigned int from,unsigned int to) const;
+    float GetDifferentialAngularVelocity(bool locked) const;
     float GetDriveWheelSlippage() const;
-    void SetDifferentialAngularVelocity(float);
-    void LimitFreeWheels(float);
-    float CalcSpeedometer(float,unsigned int) const;
-    float GetShiftUpRPM(int) const;
-    float GetShiftDownRPM(int) const;
+    void SetDifferentialAngularVelocity(float w);
+    void LimitFreeWheels(float w);
+    float CalcSpeedometer(float rpm,unsigned int gear) const;
+    float GetShiftUpRPM(int gear) const;
+    float GetShiftDownRPM(int gear) const;
 private:
-    GearID GuessGear(float) const;
-    float GuessRPM(float,GearID) const;
-    bool DoGearChange(GearID,bool);
-    ShiftPotential FindShiftPotential(GearID,float) const;
+    GearID GuessGear(float speed) const;
+    float GuessRPM(float speed,GearID atgear) const;
+    bool DoGearChange(GearID gear,bool automatic);
+    ShiftPotential FindShiftPotential(GearID gear,float rpm) const;
     float mDriveTorque; int mGear; float mGearShiftTimer; float mThrottle;
     float mSpool; float mPSI; float mInductionBoost;
     float mShiftUpRPM[10]; float mShiftDownRPM[10];
@@ -147,72 +147,63 @@ private:
 };
 class EngineDragster : public EngineRacer, public IDragEngine, public IDragTransmission {
 public:
-    EngineDragster(const BehaviorParams&); ~EngineDragster() ;
-    static Behavior* Construct(const BehaviorParams&);
-    void Reset() ; void OnTaskSimulate(float) ;
-    ShiftPotential UpdateShiftPotential(GearID,float) ;
-    void OnBehaviorChange(const UCrc32&) ;
-    bool Blow() ; void Repair() ; bool SportShift(GearID) ;
-    float GetEngineTorque(float) const ;
+    EngineDragster(const BehaviorParams& bp); ~EngineDragster() ;
+    static Behavior* Construct(const BehaviorParams& parms);
+    void Reset() ; void OnTaskSimulate(float dT) ;
+    ShiftPotential UpdateShiftPotential(GearID gear,float rpm) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
+    bool Blow() ; void Repair() ; bool SportShift(GearID gear) ;
+    float GetEngineTorque(float rpm) const ;
     float GetShiftBoost() const ; float GetOverRev() const ; float GetHeat() const ;
     bool UseRevLimiter() const ;
 protected:
-    ShiftStatus OnGearChange(GearID) ;
-    float CalcPotentialShiftBonus(float,GearID,GearID) const; void ComputeEngineHeat(float);
+    ShiftStatus OnGearChange(GearID gear) ;
+    float CalcPotentialShiftBonus(float rpm,GearID gear,GearID nextgear) const; void ComputeEngineHeat(float t);
 private:
-    // mShiftBonus in PS2 type is absent in original PC; no synthetic filler.
+
     float mPotentialBonus; float mPerfectShiftTime; float mBoost; float mOverrev; float mHeat;
     ISuspension* mSuspension;
 };
-
 
 float EngineRacer::GetMaxHorsePower() const
 {
     return mMaxHP;
 }
 
-
 float EngineRacer::GetRPM() const
 {
     return mRPM;
 }
-
 
 float EngineRacer::GetMaxRPM() const
 {
     return mEngineInfo.MAX_RPM();
 }
 
-
 float EngineRacer::GetPeakTorqueRPM() const
 {
     return mPeakTorqueRPM;
 }
-
 
 float EngineRacer::GetRedline() const
 {
     return mEngineInfo.RED_LINE();
 }
 
-
 float EngineRacer::GetMinRPM() const
 {
     return mEngineInfo.IDLE();
 }
-
 
 float EngineRacer::GetDriveTorque() const
 {
     return mDriveTorque;
 }
 
-
 GearID EngineRacer::GetGear() const
 {
     return static_cast<GearID>(mGear);
 }
-
 
 bool EngineRacer::IsGearChanging() const
 {
@@ -220,24 +211,20 @@ bool EngineRacer::IsGearChanging() const
     return false;
 }
 
-
 bool EngineRacer::IsReversing() const
 {
     return mGear==G_REVERSE;
 }
-
 
 ShiftStatus EngineRacer::GetShiftStatus() const
 {
     return mShiftStatus;
 }
 
-
 ShiftPotential EngineRacer::GetShiftPotential() const
 {
     return mShiftPotential;
 }
-
 
 float EngineRacer::GetShiftPoint(GearID from_gear,GearID to_gear) const
 {
@@ -248,66 +235,55 @@ float EngineRacer::GetShiftPoint(GearID from_gear,GearID to_gear) const
     return 0.0f;
 }
 
-
 GearID EngineRacer::GetTopGear() const
 {
     return static_cast<GearID>(GetNumGearRatios()-1);
 }
-
 
 unsigned int EngineRacer::GetNumGearRatios() const
 {
     return mTranyInfo.Num_GEAR_RATIO();
 }
 
-
 bool EngineRacer::IsEngineBraking()
 {
     return mEngineBraking;
 }
-
 
 bool EngineRacer::IsShiftingGear()
 {
     return mGearShiftTimer>0.0f;
 }
 
-
-void EngineRacer::OnAttributeChange(const Attrib::Collection*,unsigned int)
+void EngineRacer::OnAttributeChange(const Attrib::Collection* collection,unsigned int attribkey)
 {
 
 }
-
 
 float EngineRacer::GetNOSCapacity() const
 {
     return mNOSCapacity;
 }
 
-
 float EngineRacer::GetNOSBoost() const
 {
     return mNOSBoost;
 }
-
 
 bool EngineRacer::IsNOSEngaged() const
 {
     return mNOSEngaged>=1.0f;
 }
 
-
 bool EngineRacer::HasNOS() const
 {
     return mNOSInfo.NOS_CAPACITY()>0.0f && mNOSInfo.TORQUE_BOOST()>0.0f;
 }
 
-
 float EngineRacer::GetNOSFlowRate() const
 {
     return mNOSInfo.FLOW_RATE();
 }
-
 
 void EngineRacer::ChargeNOS(float charge)
 {
@@ -317,7 +293,6 @@ void EngineRacer::ChargeNOS(float charge)
     if (0.0f > result) result = 0.0f;
     mNOSCapacity = result;
 }
-
 
 float EngineRacer::GetPerfectLaunchRange(float& range)
 {
@@ -329,32 +304,27 @@ float EngineRacer::GetPerfectLaunchRange(float& range)
     return (candidate<upper?candidate:upper)-width;
 }
 
-
 void EngineRacer::Repair()
 {
     mSabotage=0.0f;
     mBlown=false;
 }
 
-
 bool EngineRacer::IsBlown() const
 {
     return mBlown;
 }
-
 
 bool EngineRacer::IsSabotaged() const
 {
     return mSabotage>0.0f;
 }
 
-
 void EngineRacer::Sabotage(float time)
 {
     if(mSabotage<=0.0f && time>9.999999974752427e-7f && !IsBlown())
         mSabotage=Sim::GetTime()+time;
 }
-
 
 bool EngineRacer::Blow()
 {
@@ -367,48 +337,40 @@ bool EngineRacer::Blow()
     return false;
 }
 
-
 Physics::Info::eInductionType EngineRacer::InductionType() const
 {
     return Physics::Info::InductionType(mInductionInfo);
 }
-
 
 float EngineRacer::GetInductionPSI() const
 {
     return mPSI;
 }
 
-
 float EngineRacer::InductionSpool() const
 {
     return mSpool;
 }
-
 
 float EngineRacer::GetMaxInductionPSI() const
 {
     return mInductionInfo.PSI();
 }
 
-
 bool EngineRacer::UseRevLimiter() const
 {
     return true;
 }
-
 
 bool EngineRacer::Shift(GearID gear)
 {
     return DoGearChange(gear,false);
 }
 
-
 ShiftPotential EngineRacer::UpdateShiftPotential(GearID gear,float rpm)
 {
     return FindShiftPotential(gear,rpm);
 }
-
 
 float EngineRacer::DoThrottle()
 {
@@ -416,7 +378,6 @@ float EngineRacer::DoThrottle()
     if(mIInput) return mIInput->GetControls().fGas;
     return 0.0f;
 }
-
 
 float EngineRacer::GetEngineTorque(float rpm) const
 {
@@ -426,13 +387,11 @@ float EngineRacer::GetEngineTorque(float rpm) const
     return torque*mNOSBoost;
 }
 
-
 float EngineRacer::GetMinHorsePower() const
 {
     const float rpm=mEngineInfo.IDLE();
     return Physics::Info::Torque(mEngineInfo,rpm)*rpm*0.00019040366169065237f;
 }
-
 
 float EngineRacer::GetHorsePower() const
 {
@@ -441,13 +400,11 @@ float EngineRacer::GetHorsePower() const
     return power*0.00019040366169065237f;
 }
 
-
 float EngineRacer::CalcSpeedometer(float rpm,unsigned int gear) const
 {
     const Physics::Tunings* tunings=GetVehicle()->GetTunings();
     return Physics::Info::Speedometer(mTranyInfo,mEngineInfo,mTireInfo,rpm,static_cast<GearID>(gear),tunings);
 }
-
 
 void EngineRacer::Reset()
 {
@@ -473,13 +430,11 @@ void EngineRacer::Reset()
     CalcShiftPoints();
 }
 
-
 void EngineDragster::Repair()
 {
     EngineRacer::Repair();
     mHeat=0.0f;
 }
-
 
 void EngineDragster::Reset()
 {
@@ -490,7 +445,6 @@ void EngineDragster::Reset()
     mOverrev=0.0f;
 }
 
-
 bool EngineDragster::Blow()
 {
     if (EngineRacer::Blow()) {
@@ -500,12 +454,10 @@ bool EngineDragster::Blow()
     return false;
 }
 
-
-bool EngineDragster::SportShift(GearID)
+bool EngineDragster::SportShift(GearID gear)
 {
     return false;
 }
-
 
 float EngineDragster::GetShiftBoost() const
 {
@@ -514,12 +466,10 @@ float EngineDragster::GetShiftBoost() const
     return 1.0f;
 }
 
-
 float EngineDragster::GetOverRev() const
 {
     return mOverrev;
 }
-
 
 #include "../../../bware/inc/bMath.hpp"
 float EngineDragster::GetHeat() const
@@ -527,19 +477,16 @@ float EngineDragster::GetHeat() const
     return bMath::Maximum(0.0f,bMath::Minimum(mHeat,1.0f));
 }
 
-
 bool EngineDragster::UseRevLimiter() const
 {
     return (GetVehicle()->IsStaging()!=false) ? true : false;
 }
-
 
 inline void Clutch::Reset()
 {
     mState=ENGAGED;
     mTime=0.0f;
 }
-
 
 void EngineRacer::CalcShiftPoints()
 {
@@ -549,7 +496,6 @@ void EngineRacer::CalcShiftPoints()
     mMaxHP=Physics::Info::MaxInductedPower(vehicle,0);
 }
 
-
 float EngineRacer::GetSpeedometer() const
 {
     const float rpm=mTransmissionVelocity*9.549296379089355f;
@@ -557,7 +503,6 @@ float EngineRacer::GetSpeedometer() const
     const Physics::Tunings* tunings=GetVehicle()->GetTunings();
     return Physics::Info::Speedometer(mTranyInfo,mEngineInfo,mTireInfo,rpm,gear,tunings);
 }
-
 
 float EngineRacer::GetMaxSpeedometer() const
 {
@@ -571,7 +516,6 @@ float EngineRacer::GetMaxSpeedometer() const
     return speed;
 }
 
-
 bool EngineRacer::DoGearChange(GearID gear,bool automatic)
 {
     if(gear>GetTopGear() || gear<G_REVERSE) return false;
@@ -580,17 +524,15 @@ bool EngineRacer::DoGearChange(GearID gear,bool automatic)
     if(status==SHIFT_STATUS_NONE) return false;
     mShiftStatus=status;
     mShiftPotential=SHIFT_POTENTIAL_NONE;
-    ISimable* owner=GetOwner();
-    if(owner->IsPlayer()) new EPlayerShift(owner->GetInstanceHandle(),status,automatic,previous,gear);
+    ISimable* simable=GetOwner();
+    if(simable->IsPlayer()) new EPlayerShift(simable->GetInstanceHandle(),status,automatic,previous,gear);
     return true;
 }
-
 
 inline void Clutch::Disengage()
 {
     if(mState==ENGAGED) mState=DISENGAGED;
 }
-
 
 ShiftStatus EngineRacer::OnGearChange(GearID gear)
 {
@@ -603,11 +545,10 @@ ShiftStatus EngineRacer::OnGearChange(GearID gear)
     return SHIFT_STATUS_NORMAL;
 }
 
-// Identical original generated-event declaration; no constructor/body credit.
 class EPerfectShift : public Event
 {
 public:
-    // Original nested type record 0x01217570.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -621,11 +562,10 @@ private:
     float fBonus;
 };
 
-// Identical original generated-event declaration; no constructor/body credit.
 class EMissShift : public Event
 {
 public:
-    // Original nested type record 0x012087BC.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -639,18 +579,15 @@ private:
     float fBonus;
 };
 
-
 float EngineRacer::GetGearRatio(unsigned int idx) const
 {
     return mTranyInfo.GEAR_RATIO(idx);
 }
 
-
 float EngineRacer::GetGearEfficiency(unsigned int idx) const
 {
     return mTranyInfo.GEAR_EFFICIENCY(idx);
 }
-
 
 bool EngineRacer::SportShift(GearID gear)
 {
@@ -661,7 +598,6 @@ bool EngineRacer::SportShift(GearID gear)
     mSportShifting=1.25f;
     return true;
 }
-
 
 float Engine_SmoothRPM(bool is_shifting,GearID gear,float dT,float old_rpm,float new_rpm,float engine_inertia)
 {
@@ -678,7 +614,6 @@ float Engine_SmoothRPM(bool is_shifting,GearID gear,float dT,float old_rpm,float
     return static_cast<float>((rpm)*0.550000011920928955078125f+
                               (old_rpm)*0.449999988079071044921875f);
 }
-
 
 float EngineRacer::GetDriveWheelSlippage() const
 {
@@ -700,7 +635,6 @@ float EngineRacer::GetDriveWheelSlippage() const
     }
     return static_cast<float>((retval)/drivewheels);
 }
-
 
 float EngineRacer::GetDifferentialAngularVelocity(bool locked) const
 {
@@ -736,7 +670,6 @@ float EngineRacer::GetDifferentialAngularVelocity(bool locked) const
     return into_gearbox;
 }
 
-
 void EngineRacer::LimitFreeWheels(float w)
 {
     const unsigned int numwheels=mSuspension->GetNumWheels();
@@ -754,7 +687,6 @@ void EngineRacer::LimitFreeWheels(float w)
     }
 }
 
-
 GearID EngineRacer::GuessGear(float speed) const
 {
     if (speed<0.0f) return G_REVERSE;
@@ -768,7 +700,6 @@ GearID EngineRacer::GuessGear(float speed) const
     }
     return result;
 }
-
 
 float EngineRacer::GuessRPM(float speed,GearID atgear) const
 {
@@ -792,7 +723,6 @@ float EngineRacer::GuessRPM(float speed,GearID atgear) const
     return static_cast<float>(selectedRPM);
 }
 
-
 void EngineRacer::MatchSpeed(float speed)
 {
     Reset();
@@ -807,7 +737,6 @@ void EngineRacer::MatchSpeed(float speed)
     mTransmissionVelocity=static_cast<float>(angularVelocity);
     mClutch.Engage(0.0f);
 }
-
 
 void EngineRacer::SetDifferentialAngularVelocity(float w)
 {
@@ -837,7 +766,6 @@ void EngineRacer::SetDifferentialAngularVelocity(float w)
     }
 }
 
-
 ShiftPotential EngineRacer::FindShiftPotential(GearID gear,float rpm) const
 {
     if (gear<=G_NEUTRAL) return SHIFT_POTENTIAL_NONE;
@@ -860,7 +788,6 @@ ShiftPotential EngineRacer::FindShiftPotential(GearID gear,float rpm) const
     return SHIFT_POTENTIAL_NONE;
 }
 
-
 void EngineRacer::DoShifting(float dT)
 {
     if (mIInput && mIInput->IsAutomaticShift()) AutoShift();
@@ -881,7 +808,6 @@ void EngineRacer::DoShifting(float dT)
         else mSportShifting=0.0f;
     }
 }
-
 
 ShiftStatus EngineDragster::OnGearChange(GearID gear)
 {
@@ -914,7 +840,6 @@ ShiftStatus EngineDragster::OnGearChange(GearID gear)
     return status;
 }
 
-
 void Clutch::Engage(float time)
 {
     if (mState==DISENGAGED)
@@ -926,21 +851,15 @@ void Clutch::Engage(float time)
     }
 }
 
-
 float EngineRacer::GetFinalGear() const { return mTranyInfo.FINAL_GEAR(); }
-
 
 float EngineRacer::GetShiftUpRPM(int gear) const { return mShiftUpRPM[gear]; }
 
-
 float EngineRacer::GetShiftDownRPM(int gear) const { return mShiftDownRPM[gear]; }
-
 
 bool EngineRacer::RearWheelDrive() const { return mTranyInfo.TORQUE_SPLIT()<1.0f; }
 
-
 bool EngineRacer::FrontWheelDrive() const { return mTranyInfo.TORQUE_SPLIT()>0.0f; }
-
 
 float EngineRacer::GetRatioChange(unsigned int from,unsigned int to) const
 {
@@ -950,7 +869,6 @@ float EngineRacer::GetRatioChange(unsigned int from,unsigned int to) const
         return ratio1/ratio2;
     return 0.0f;
 }
-
 
 float EngineRacer::GetShiftDelay(unsigned int gear) const
 {
@@ -962,7 +880,6 @@ float EngineRacer::GetShiftDelay(unsigned int gear) const
     const float* fallback = static_cast<const float*>(Attrib::DefaultDataArea(sizeof(float)));
     return shiftSpeed * *fallback;
 }
-
 
 void EngineRacer::AutoShift()
 {
@@ -1019,7 +936,6 @@ void EngineDragster::ComputeEngineHeat(float t)
     if (f >= 1.0f && Blow()) mHeat = 1.0f;
 }
 
-// Complete original authored destructor; compiler deleting wrapper adds no source body.
 EngineRacer::~EngineRacer()
 {}
 
@@ -1059,7 +975,7 @@ float EngineDragster::CalcPotentialShiftBonus(float rpm,GearID gear,GearID nextg
 
 ShiftPotential EngineDragster::UpdateShiftPotential(GearID gear,float rpm)
 {
-    // The complete original base method is inlined in both native branches.
+
     if(!GetOwner()->IsPlayer()) return EngineRacer::UpdateShiftPotential(gear,rpm);
     rpm=GetRPM();
     ShiftPotential potential=EngineRacer::UpdateShiftPotential(gear,rpm);
@@ -1164,7 +1080,6 @@ void EngineRacer::DoECU()
     }
 }
 
-// R26: complete PC braking curve, including its native ordered/NaN branches.
 float EngineRacer::GetBrakingTorque(float engine_torque,float rpm) const
 {
     const unsigned int numpts=mEngineInfo.Num_ENGINE_BRAKING();
@@ -1198,7 +1113,6 @@ float EngineRacer::GetBrakingTorque(float engine_torque,float rpm) const
     return static_cast<float>(-(static_cast<float>(engine_torque)*base));
 }
 
-// Actual byte at937804; its original name and owner remain unproved.
 unsigned char gPcUnlimitedNos;
 
 float EngineRacer::DoNos(const Physics::Tunings* tunings,float dT,bool engaged)
@@ -1351,8 +1265,6 @@ float Clutch::Update(float dT)
 #include "../../Misc/Table.hpp"
 #include <cmath>
 
-// Original globals014FA0F8/014FD2F0..014FD308; the supplied PC image retains
-// these exact float values and the five-entry graph at008F8DA0/008F8FD8.
 float ClutchStiffness=20.0f;
 GraphEntry<float> ClutchPlayData[5]={
     {-10.0f,1.0f},
@@ -1364,7 +1276,6 @@ GraphEntry<float> ClutchPlayData[5]={
 tGraph<float> ClutchPlayTable(ClutchPlayData,5);
 float ClutchLimiter=300.0f;
 
-// Native006B37B0..006B3B2F; original own definition014EE6E0.
 #pragma optimize("s", on)
 EngineRacer::EngineRacer(const BehaviorParams& bp)
     : VehicleBehavior(bp,0),ITransmission(bp.fowner),IEngine(bp.fowner),
@@ -1391,7 +1302,6 @@ EngineRacer::EngineRacer(const BehaviorParams& bp)
 }
 #pragma optimize("", on)
 
-// Native006AF740..006B00EB; original own definition014FD32C.
 void EngineRacer::OnTaskSimulate(float dT)
 {
     IInput* iinput=mIInput;
@@ -1608,8 +1518,6 @@ void EngineRacer::OnTaskSimulate(float dT)
     else mShiftPotential=SHIFT_POTENTIAL_NONE;
 }
 
-// Native006B3DF0..006B3E75 has only the two real interface destructors and
-// EngineRacer base destruction; no additional authored cleanup.
 EngineDragster::~EngineDragster() {}
 
 Behavior* EngineRacer::Construct(const BehaviorParams& params)
@@ -1622,14 +1530,5 @@ Behavior* EngineDragster::Construct(const BehaviorParams& parms)
     return new EngineDragster(parms);
 }
 
-// Original globals014EE6BC/01500D10; native CRT008886F0/00888730.
 Behavior::Prototype __EngineRacer(UCrc32("EngineRacer"),&EngineRacer::Construct);
 Behavior::Prototype __EngineDragster(UCrc32("EngineDragster"),&EngineDragster::Construct);
-
-#if (defined(_MSC_VER) && defined(_M_IX86)) || defined(__i386__)
-static_assert(sizeof(VehicleBehavior) == 0x4C, "PC VehicleBehavior storage extent");
-static_assert(sizeof(EngineRacer)==0x1AC,"PC EngineRacer allocation geometry");
-static_assert(sizeof(EngineDragster)==0x1D4,"PC EngineDragster allocation geometry");
-static_assert(sizeof(EngineRacer)-sizeof(VehicleBehavior)==0x160,"Recovered EngineRacer payload extent");
-static_assert(sizeof(EngineDragster)-sizeof(VehicleBehavior)==0x188,"Recovered EngineDragster payload extent");
-#endif

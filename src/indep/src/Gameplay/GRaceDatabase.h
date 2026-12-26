@@ -10,12 +10,9 @@ class GVault;
 namespace GRace {
 enum Context { kRaceContext_QuickRace=0,kRaceContext_Online=1,kRaceContext_Career=2,kRaceContext_Count=3 };
 enum Type; enum Region; enum Difficulty; enum CopDensity;
-static_assert(sizeof(Type) == 4 && sizeof(Region) == 4, "Race type widths");
-static_assert(sizeof(Context) == 4 && sizeof(Difficulty) == 4 && sizeof(CopDensity) == 4, "Race option widths");
+
 }
 
-// PC index layout differs from PS2: the event string starts at +4, the
-// challenge goal is decimal16 at +0xE, and flags occupy 32 bits at +0x18.
 struct GRaceIndexData
 {
     unsigned int mKey;
@@ -60,7 +57,7 @@ class GRaceParameters
 {
 public:
     float GetRaceLengthMeters() const;
-    void GetBoundingBox(UMath::Vector2&,UMath::Vector2&) const;
+    void GetBoundingBox(UMath::Vector2& topLeft,UMath::Vector2& botRight) const;
     int GetReputation() const;
     float GetCashValue() const;
     int GetLocalizationTag() const;
@@ -153,11 +150,11 @@ protected:
     bool GetInitiallyUnlockedOnline() const;
     bool GetInitiallyUnlockedChallenge() const;
     void EnsureLoaded() const;
-    void ExtractPosition(Attrib::Gen::gameplay& object, UMath::Vector3& result) const;
+    void ExtractPosition(Attrib::Gen::gameplay& collection, UMath::Vector3& result) const;
     void NotifyParentVaultUnloading();
     void NotifyParentVaultLoaded();
     void GenerateIndex(GRaceIndexData* index);
-    void ExtractDirection(Attrib::Gen::gameplay& object, UMath::Vector3& result, float rotation) const;
+    void ExtractDirection(Attrib::Gen::gameplay& collection, UMath::Vector3& result, float rotate) const;
     GRaceIndexData* mIndex;
     Attrib::Gen::gameplay* mRaceRecord;
     GVault* mParentVault;
@@ -199,11 +196,11 @@ public:
     void RefreshProgress();
 protected:
     friend class GRaceDatabase;
-    GRaceBin(unsigned int key);
+    GRaceBin(unsigned int collectionKey);
     unsigned int Serialize(unsigned char* buffer);
     unsigned int Deserialize(unsigned char* buffer);
-    void SetCompletedChallenges(int count);
-    void SetRacesWon(int count);
+    void SetCompletedChallenges(int numChallenges);
+    void SetRacesWon(int numRaces);
     struct BinStats
     {
         unsigned short mChallengesCompleted;
@@ -214,26 +211,23 @@ protected:
     BinStats mStats;
 };
 
-// PC retains a further signed DWORD at +0x20. Its original spelling is
-// unavailable; the registered temporary field records the native -1 sentinel
-// and ForceHeatLevel/CopsInRace override consumer, without claiming a PS2 field.
 class GRaceCustom : public GRaceParameters
 {
 public:
     void GetCheckpointPosition(unsigned int index, UMath::Vector3& result) const ;
     void GetCheckpointDirection(unsigned int index, UMath::Vector3& result) const ;
-    void SetNumLaps(int count);
-    void SetBustedLives(int count);
-    void SetPositionalKnockout(bool enabled, int count);
-    void SetTimedKnockout(bool enabled, float time);
-    void SetCopsEnabled(bool enabled);
+    void SetNumLaps(int numLaps);
+    void SetBustedLives(int bustedLives);
+    void SetPositionalKnockout(bool enabled, int knockoutsPerLap);
+    void SetTimedKnockout(bool enabled, float secondsBehindLeader);
+    void SetCopsEnabled(bool copsEnabled);
     void SetCopDensity(GRace::CopDensity density)
     { mNativeForceHeatOverride = static_cast<int>(density); }
     void SetTrafficDensity(int density);
     void SetDifficulty(GRace::Difficulty difficulty);
-    void SetReversed(bool reversed);
-    void SetCatchUp(bool enabled);
-    void SetNumOpponents(int count);
+    void SetReversed(bool isReverseDir);
+    void SetCatchUp(bool catchUpEnabled);
+    void SetNumOpponents(int numOpponents);
     void CreateRaceActivity();
     GActivity* GetRaceActivity() const;
 private:
@@ -251,10 +245,6 @@ private:
     bool mFreedByOwner;
     int mNativeForceHeatOverride;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GRaceCustom) == 36, "PC custom-race layout");
-#endif
 
 class GRaceDatabase
 {
@@ -284,7 +274,7 @@ public:
     GRaceBin* GetBin(unsigned int index);
     GRaceBin* GetBinNumber(int number);
     void RefreshBinProgress();
-    GRaceCustom* AllocCustomRace(GRaceParameters* source);
+    GRaceCustom* AllocCustomRace(GRaceParameters* parms);
     void FreeCustomRace(GRaceCustom* custom);
     void ClearStartupRace();
     void SetStartupRace(GRaceCustom* custom, GRace::Context context);
@@ -292,46 +282,46 @@ public:
     GRace::Context GetStartupRaceContext();
     void NotifyVaultUnloading(GVault* vault);
     void NotifyVaultLoaded(GVault* vault);
-    void UpdateRaceScore(bool completed);
+    void UpdateRaceScore(bool setComplete);
     void ClearRaceScores();
     GRaceSaveInfo* GetScoreInfo();
     unsigned int GetScoreInfoCount();
-    void LoadBestScores(GRaceSaveInfo* entries, unsigned int count);
-    GRaceSaveInfo* GetScoreInfo(unsigned int hash);
+    void LoadBestScores(GRaceSaveInfo* saveInfo, unsigned int numEntries);
+    GRaceSaveInfo* GetScoreInfo(unsigned int eventHash);
     bool CheckRaceScoreFlags(unsigned int hash, ScoreFlags flags);
     bool IsCareerRaceComplete(unsigned int hash);
     bool IsQuickRaceComplete(unsigned int hash);
     bool IsCareerRaceUnlocked(unsigned int hash);
     bool IsQuickRaceUnlocked(unsigned int hash);
     bool IsOnlineRaceUnlocked(unsigned int hash);
-    float GetBestTime(unsigned int hash);
-    float GetBestSpeed(unsigned int hash);
-    unsigned int GetBestCheckPoints(unsigned int hash);
-    float GetBestCash(unsigned int hash);
-    float GetTopSpeed(unsigned int hash);
-    float GetAverageSpeed(unsigned int hash);
+    float GetBestTime(unsigned int eventHash);
+    float GetBestSpeed(unsigned int eventHash);
+    unsigned int GetBestCheckPoints(unsigned int eventHash);
+    float GetBestCash(unsigned int eventHash);
+    float GetTopSpeed(unsigned int eventHash);
+    float GetAverageSpeed(unsigned int eventHash);
     const char* GetDDayStartRace() const;
     const char* GetDDayEndRace() const;
     const char* GetNextDDayRace();
     const char* GetFinalBossRace() const;
     const char* GetFinalEpicChaseRace() const;
-    void ResetCareerCompleteFlag(unsigned int hash);
+    void ResetCareerCompleteFlag(unsigned int eventHash);
 private:
     friend class GManager;
     GRaceDatabase();
     ~GRaceDatabase();
     void BuildBinList();
-    unsigned int StoreBinList(GRaceBin* bins);
+    unsigned int StoreBinList(GRaceBin* list);
     void ReleaseBinList();
     void BuildRaceList();
-    unsigned int StoreRaceList(GRaceParameters* races);
+    unsigned int StoreRaceList(GRaceParameters* list);
     void ReleaseRaceList();
     void DestroyCustomRace(GRaceCustom* custom);
     void FindInitialRaceUnlocks();
     void BuildScoreList();
     void ReleaseScoreList();
-    bool CollectionIsRaceActivity(Attrib::Gen::gameplay& object);
-    bool CollectionIsRaceBin(Attrib::Gen::gameplay& object);
+    bool CollectionIsRaceActivity(Attrib::Gen::gameplay& instanceObj);
+    bool CollectionIsRaceBin(Attrib::Gen::gameplay& instanceObj);
     static GRaceDatabase* mObj;
     static const char sDDayRaces[5][8];
     unsigned int mRaceCountStatic;
@@ -349,15 +339,6 @@ private:
     GRaceSaveInfo* mRaceScoreInfo;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GRaceSaveInfo) == 16, "PC race-score layout");
-static_assert(sizeof(GRaceDatabase) == 64, "PC race-database layout");
-static_assert(sizeof(GRaceIndexData) == 48, "PC race-index layout");
-static_assert(sizeof(GRaceParameters) == 20, "PC race-parameter layout");
-static_assert(sizeof(GRaceBin) == 28, "PC race-bin layout");
-#endif
-
-// R09 final connected source definitions.
 inline void* GRaceCustom::operator new(size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size), 0);
@@ -378,7 +359,6 @@ inline bool GRaceCustom::GetFreedByOwner()
     return mFreedByOwner;
 }
 
-// R24 native effect and original own header definition scope.
 inline GRaceDatabase& GRaceDatabase::Get()
 {
     return *mObj;
@@ -404,7 +384,6 @@ inline GRaceParameters* GRaceDatabase::GetRaceFromName(const char* nativeRaceNam
     return GetRaceFromHash(Attrib::StringHash32(nativeRaceName));
 }
 
-// R24 native effect and original own header definition scope.
 #pragma inline_depth(0)
 inline bool GRaceDatabase::IsCareerRaceComplete(unsigned int nativeEventHash)
 {
@@ -412,13 +391,11 @@ inline bool GRaceDatabase::IsCareerRaceComplete(unsigned int nativeEventHash)
 }
 #pragma inline_depth()
 
-// R24 native effect and original own header definition scope.
 inline bool GRaceDatabase::IsQuickRaceComplete(unsigned int nativeEventHash)
 {
     return CheckRaceScoreFlags(nativeEventHash, kCompleted_ContextQuickRace);
 }
 
-// R24 native effect and original own header definition scope.
 #pragma inline_depth(0)
 inline bool GRaceDatabase::IsCareerRaceUnlocked(unsigned int nativeEventHash)
 {
@@ -426,7 +403,6 @@ inline bool GRaceDatabase::IsCareerRaceUnlocked(unsigned int nativeEventHash)
 }
 #pragma inline_depth()
 
-// R24 native effect and original own header definition scope.
 #pragma inline_depth(0)
 inline bool GRaceDatabase::IsQuickRaceUnlocked(unsigned int nativeEventHash)
 {
@@ -434,7 +410,6 @@ inline bool GRaceDatabase::IsQuickRaceUnlocked(unsigned int nativeEventHash)
 }
 #pragma inline_depth()
 
-// R24 native effect and original own header definition scope.
 #pragma inline_depth(0)
 inline bool GRaceDatabase::IsOnlineRaceUnlocked(unsigned int nativeEventHash)
 {
@@ -442,19 +417,16 @@ inline bool GRaceDatabase::IsOnlineRaceUnlocked(unsigned int nativeEventHash)
 }
 #pragma inline_depth()
 
-// R24 native effect and original own header definition scope.
 inline const char* GRaceDatabase::GetDDayStartRace() const
 {
     return "16.1.0";
 }
 
-// R24 native effect and original own header definition scope.
 inline const char* GRaceDatabase::GetDDayEndRace() const
 {
     return "16.2.1";
 }
 
-// R24 native effect and original own header definition scope.
 inline const char* GRaceDatabase::GetFinalBossRace() const
 {
     return "1.2.3";

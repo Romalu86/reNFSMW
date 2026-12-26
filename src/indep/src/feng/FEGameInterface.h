@@ -16,70 +16,60 @@ typedef struct
 } FEResourceRequest;
 typedef struct { FEObject* pObj; unsigned int uSortKey; } FEObjectListEntry;
 enum FEng_WarningLevel { FEng_NonWarning, FEng_SoftWarning, FEng_HardWarning };
-// Partial ABI recovery: named PC slots used by recovered methods are mapped;
-// complete derived overrides and aggregate MSVC virtual-dispatch validation remain pending.
+
 class FEGameInterface
 {
 public:
-    virtual unsigned char* GetPackageData(const char*, unsigned char**, bool&) = 0;
-    virtual bool LoadResources(FEPackage*, int, FEResourceRequest*) = 0;
-    virtual bool UnloadResources(FEPackage*, int, FEResourceRequest*) = 0;
-    virtual void PackageWasLoaded(FEPackage*) = 0;
-    virtual bool PackageWillUnload(FEPackage*) = 0;
-    virtual bool UnloadUnreferencedLibrary(FEPackage*);
-    virtual void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int) = 0;
-    virtual void NotifySoundMessage(unsigned int, FEObject*, unsigned int, unsigned int) = 0;
-    virtual void BeginPackageRendering(FEPackage*) = 0;
-    virtual void EndPackageRendering(FEPackage*) = 0;
-    virtual void GenerateRenderContext(unsigned short, FEObject*) = 0;
-    virtual bool GetContextTransform(unsigned short, FEMatrix4&) = 0;
-    virtual void RenderObjectList(FEObjectListEntry*, unsigned int);
-    virtual void RenderObject(FEObject*) = 0;
-    virtual void DrawMousePointer(FEMouse&);
-    virtual void GetViewTransformation(FEMatrix4*) = 0;
-    virtual unsigned int GetJoyPadMask(unsigned char) = 0;
-    virtual void GetMouseInfo(FEMouseInfo&) = 0;
-    virtual bool DoesPointTouchObject(float, float, FEObject*) = 0;
-    virtual bool SetCellData(FECodeListBox*, unsigned int, unsigned int);
-    virtual void OutputWarning(const char*, FEng_WarningLevel);
-    virtual void DebugMessageQueued(unsigned int, FEObject*, FEPackage*, FEObject*, unsigned int);
-    virtual void DebugMessageProcessed(unsigned int, FEObject*, FEObject*, FEPackage*, unsigned int);
+    virtual unsigned char* GetPackageData(const char* pPackageName, unsigned char** pBlockStart, bool& bDeleteBlock) = 0;
+    virtual bool LoadResources(FEPackage* pPackage, int Count, FEResourceRequest* pList) = 0;
+    virtual bool UnloadResources(FEPackage* pPackage, int Count, FEResourceRequest* pList) = 0;
+    virtual void PackageWasLoaded(FEPackage* fePackage) = 0;
+    virtual bool PackageWillUnload(FEPackage* pPackage) = 0;
+    virtual bool UnloadUnreferencedLibrary(FEPackage* fePackage);
+    virtual void NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2) = 0;
+    virtual void NotifySoundMessage(unsigned int message, FEObject* feObject, unsigned int param1, unsigned int param2) = 0;
+    virtual void BeginPackageRendering(FEPackage* pPackage) = 0;
+    virtual void EndPackageRendering(FEPackage* pPackage) = 0;
+    virtual void GenerateRenderContext(unsigned short contextId, FEObject* feObject) = 0;
+    virtual bool GetContextTransform(unsigned short uContext, FEMatrix4& Matrix) = 0;
+    virtual void RenderObjectList(FEObjectListEntry* pList, unsigned int Count);
+    virtual void RenderObject(FEObject* pObject) = 0;
+    virtual void DrawMousePointer(FEMouse& feMouse);
+    virtual void GetViewTransformation(FEMatrix4* pView) = 0;
+    virtual unsigned int GetJoyPadMask(unsigned char joyPadIndex) = 0;
+    virtual void GetMouseInfo(FEMouseInfo& Info) = 0;
+    virtual bool DoesPointTouchObject(float xPos, float yPos, FEObject* pButton) = 0;
+    virtual bool SetCellData(FECodeListBox* listBox, unsigned int column, unsigned int row);
+    virtual void OutputWarning(const char* pString, FEng_WarningLevel WarningLevel);
+    virtual void DebugMessageQueued(unsigned int message, FEObject* sender, FEPackage* package, FEObject* target, unsigned int messageData);
+    virtual void DebugMessageProcessed(unsigned int message, FEObject* sender, FEObject* target, FEPackage* package, unsigned int messageData);
     virtual void DebugMessageBeginUpdate();
     virtual void DebugMessageEndUpdate();
 };
 
-// PC 00516380 | PS2 UnloadUnreferencedLibrary__15FEGameInterfaceP9FEPackage
-inline bool FEGameInterface::UnloadUnreferencedLibrary(FEPackage*)
+inline bool FEGameInterface::UnloadUnreferencedLibrary(FEPackage* fePackage)
 { return false; }
 
-// PC 00516390 | PS2 RenderObjectList__15FEGameInterfaceP17FEObjectListEntryUi
-inline void FEGameInterface::RenderObjectList(FEObjectListEntry* objects, unsigned int count)
-{ while (count) RenderObject(objects[--count].pObj); }
+inline void FEGameInterface::RenderObjectList(FEObjectListEntry* pList, unsigned int count)
+{ while (count) RenderObject(pList[--count].pObj); }
 
-// PC 005163C0 | PS2 DrawMousePointer__15FEGameInterfaceR7FEMouse
-inline void FEGameInterface::DrawMousePointer(FEMouse&)
+inline void FEGameInterface::DrawMousePointer(FEMouse& feMouse)
 {}
 
-// PC 005163E0 | PS2 SetCellData__15FEGameInterfaceP13FECodeListBoxUiUi
-inline bool FEGameInterface::SetCellData(FECodeListBox*, unsigned int, unsigned int)
+inline bool FEGameInterface::SetCellData(FECodeListBox* listBox, unsigned int column, unsigned int row)
 { return false; }
 
-// Native base vtable slot20 targets the complete RET8 body005163F0..005163F3.
-inline void FEGameInterface::OutputWarning(const char*, FEng_WarningLevel)
+inline void FEGameInterface::OutputWarning(const char* pString, FEng_WarningLevel WarningLevel)
 {}
 
-// PC 00516400 | PS2 DebugMessageQueued__15FEGameInterfaceUiP8FEObjectP9FEPackageT2Ui
-inline void FEGameInterface::DebugMessageQueued(unsigned int, FEObject*, FEPackage*, FEObject*, unsigned int)
+inline void FEGameInterface::DebugMessageQueued(unsigned int message, FEObject* sender, FEPackage* package, FEObject* target, unsigned int messageData)
 {}
 
-// PC 00516410 | PS2 DebugMessageProcessed__15FEGameInterfaceUiP8FEObjectT2P9FEPackageUi
-inline void FEGameInterface::DebugMessageProcessed(unsigned int, FEObject*, FEObject*, FEPackage*, unsigned int)
+inline void FEGameInterface::DebugMessageProcessed(unsigned int message, FEObject* sender, FEObject* target, FEPackage* package, unsigned int messageData)
 {}
 
-// PC 00516420 | PS2 DebugMessageBeginUpdate__15FEGameInterface
 inline void FEGameInterface::DebugMessageBeginUpdate()
 {}
 
-// PC 00516430 | PS2 DebugMessageEndUpdate__15FEGameInterface
 inline void FEGameInterface::DebugMessageEndUpdate()
 {}

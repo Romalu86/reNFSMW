@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/FrontEndFlags.hpp"
 #include "FEObject.h"
 #include "FEWideString.h"
 
@@ -22,7 +23,7 @@ public:
     unsigned int MaxWidth;
 
     FEString();
-    FEString(const FEString& other, bool copyData);
+    FEString(const FEString& String, bool bReference);
     virtual ~FEString() { delete[] pLabelName; }
     short* GetString() { return string; }
     void SetString(short* value);
@@ -33,21 +34,19 @@ public:
     unsigned int GetLabelHash();
     void SetLabelHash(unsigned int hash)
     {
-        Flags |= 0x400000;
+        Flags |= FF_DIRTY_CODE_INT;
         LabelHash = hash;
         if (pLabelCallback)
             pLabelCallback->Callback(*this);
     }
     FEWideString& GetWideString();
-    virtual FEObject* Clone(bool copyData) { return new FEString(*this, copyData); }
+    virtual FEObject* Clone(bool bReference) { return new FEString(*this, bReference); }
     static void SetLabelCallback(FELabelCallback* callback);
 };
 
-// Original declarations at PS2 raw007096F4; complete independent native
-// boundaries50D860/50D880/50D8A0. Exact original definition scope unproved.
 inline void FEString::SetString(short* value)
-{ string = value; Flags |= 0x400000; }
+{ string = value; Flags |= FF_DIRTY_CODE_INT; }
 inline void FEString::SetString(const char* value)
-{ string = value; Flags |= 0x400000; }
+{ string = value; Flags |= FF_DIRTY_CODE_INT; }
 inline unsigned int FEString::GetLabelHash()
 { return LabelHash; }

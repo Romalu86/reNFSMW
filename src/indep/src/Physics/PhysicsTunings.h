@@ -4,8 +4,8 @@ namespace Physics {
 struct Tunings
 {
     enum Path { STEERING, HANDLING, BRAKES, RIDEHEIGHT, AERODYNAMICS, NOS, INDUCTION, MAX_TUNINGS };
-    static float LowerLimit(Path);
-    static float UpperLimit(Path);
+    static float LowerLimit(Path path);
+    static float UpperLimit(Path path);
     Tunings();
     void Default();
     float Value[7];

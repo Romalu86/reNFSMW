@@ -14,8 +14,8 @@ int SaveHotPosition;
 int JumpToHotPosition;
 void bRefreshTweaker();
 
-// Original type017EBBA8: Position0, Angle10, Speed14. The native stack
-// alignment and array stride32 retain natural trailing alignment, no fields.
+
+
 struct __declspec(align(16)) SavedHotPosition
 {
     bVector3 Position;
@@ -23,13 +23,13 @@ struct __declspec(align(16)) SavedHotPosition
     float Speed;
 };
 
-// PC 00741ED0 | PS2 Init__10DebugWorld
+
 void DebugWorld::Init()
 {
     if(!mThis)mThis=new(__FILE__,__LINE__) DebugWorld;
 }
 
-// PC 0074D670 | PS2 DeInit__10DebugWorld
+
 void DebugWorld::DeInit()
 {
     if(mThis)
@@ -39,26 +39,26 @@ void DebugWorld::DeInit()
     }
 }
 
-// PC 00736390 | PS2 __10DebugWorld
+
 DebugWorld::DebugWorld()
 {
     mOnOff=true;
 }
 
-// PC 007363A0 | PS2 _$_10DebugWorld
+
 DebugWorld::~DebugWorld()
 {
     mOnOff=false;
 }
 
-// PC 00759070 | PS2 Service__10DebugWorld
+
 void DebugWorld::Service()
 {
     HandleSaveHotPosition();
     HandleJumpToHotPosition();
 }
 
-// PC 007363C0 | PS2 ReadHotPositionScript__FPCcP16SavedHotPositioni
+
 #pragma optimize("y", off)
 int ReadHotPositionScript(const char* filename,SavedHotPosition* hot_positions,int max_hot_positions)
 {
@@ -88,7 +88,7 @@ int ReadHotPositionScript(const char* filename,SavedHotPosition* hot_positions,i
 }
 #pragma optimize("", on)
 
-// PC 00736500 | PS2 SaveHotPositionScript__FPCcP16SavedHotPositioni
+
 void SaveHotPositionScript(const char* filename,SavedHotPosition* hot_positions,int num_hot_positions)
 {
     bFile* file=bOpen(filename,6,1);

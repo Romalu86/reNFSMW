@@ -29,7 +29,7 @@ char* PcSaveInputBindings(char* cursor, void* end)
 char* PcLoadInputBindings(char* cursor, void* end)
 {
     InputDevice* device = IOModule::GetIOModule().GetDevice(0);
-    unsigned int nameHash=0; // A truncated header has no saved device hash.
+    unsigned int nameHash=0;
     if (reinterpret_cast<std::uintptr_t>(cursor) + 4 <= reinterpret_cast<std::uintptr_t>(end))
         std::memcpy(&nameHash, cursor, 4);
     cursor += 4;

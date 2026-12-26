@@ -4,41 +4,38 @@
 class FEString;
 class FEImage;
 
-// Typed native prefix through0x334. CreateFEKeyboard supplies the original0x354
-// allocation; Initialize also reads a packed string view at+334. The remaining
-// native backing bytes have no fabricated C++ fields or inferred array length.
 class FEKeyboard : public MenuScreen
 {
 public:
     enum MODE { MODE_ALL_KEYS, MODE_ALPHANUMERIC, MODE_ALPHANUMERIC_PASSWORD,
         MODE_FILENAME, MODE_EMAIL, MODE_PROFILE_ENTRY };
-    FEKeyboard(ScreenConstructorData*);
+    FEKeyboard(ScreenConstructorData* sd);
     ~FEKeyboard() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    static void ShowModal(const char*,MODE,unsigned int,int,int,unsigned int);
-    void AppendChar(char);
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
+    static void ShowModal(const char* pstrParent,MODE nMode,unsigned int nAcceptHash,int nDeclineHash,int nMaxLength,unsigned int nDefaultTextHash);
+    void AppendChar(char ch);
     void AppendSpace();
     void AppendBackspace();
-    void MoveCursor(int);
-    void Dispose(bool);
+    void MoveCursor(int nDelta);
+    void Dispose(bool bBack);
 private:
     void SetDefaultText();
-    void SetString(char*);
-    void SetMaxLength(int);
+    void SetString(char* pStr);
+    void SetMaxLength(int nLength);
     void Initialize();
     void UpdateVisuals();
     void UpdateStringVisual();
     void UpdateCursorPosition();
-    int IsKeyButton(FEObject*);
-    int IsControlButton(FEObject*);
-    bool IsSymbol(char);
-    bool IsNumericSymbol(char);
-    bool IsEmailSymbol(char);
-    bool IsNotOkForEmail(char);
-    void AppendLetter(int);
-    char GetLetterMap(int);
-    void HighlightButton(int,bool);
-    void HighlightControl(int,bool);
+    int IsKeyButton(FEObject* pObject);
+    int IsControlButton(FEObject* feObject);
+    bool IsSymbol(char character);
+    bool IsNumericSymbol(char character);
+    bool IsEmailSymbol(char character);
+    bool IsNotOkForEmail(char character);
+    void AppendLetter(int nButton);
+    char GetLetterMap(int nButton);
+    void HighlightButton(int nButton,bool bHighlight);
+    void HighlightControl(int controlIndex,bool highlighted);
     void ToggleSpecialCharacters();
     void ToggleCapsLock();
     void ToggleShift();
@@ -64,7 +61,6 @@ private:
 };
 extern int KeyboardActive;
 extern FEKeyboard* gFEKeyboard;
-MenuScreen* CreateFEKeyboard(ScreenConstructorData*);
-
+MenuScreen* CreateFEKeyboard(ScreenConstructorData* data);
 
 inline FEKeyboard::~FEKeyboard() {}

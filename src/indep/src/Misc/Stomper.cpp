@@ -1,10 +1,10 @@
+#include "../Identifiers/EngineLimits.hpp"
 #include "bMath.hpp"
 #include "Timer.hpp"
 #include <cstdlib>
 #include <cstring>
 #include <new>
 
-// Original CPP-owned declarations: FDR20 0132CDF4, 0132CE0C, 0132D478.
 enum eStomper
 {
     eSTOMPER_NONE = 0,
@@ -154,7 +154,7 @@ void* StompEntry::ClearAll(void* pStack)
 Stomper::Stomper()
 {
     bEnabled = true;
-    pStack = static_cast<char*>(std::malloc(0x400));
+    pStack = static_cast<char*>(std::malloc(STOMPER_STACK_BYTES));
     nCurrent = eSTOMPER_NONE;
 }
 
@@ -303,7 +303,7 @@ bool Stomper::IsEnabled()
 extern int DrawSky,DrawWireframe,EnableTexturing,WeatherUseCoolFogValues;
 extern int egAlphaA,egAlphaB,egAlphaC,egAlphaD,egAlphaF;
 extern bMatrix4 CarScaleMatrix;
-int eClampTopLeft(bool,int);
+int eClampTopLeft(bool bOnOff,int value);
 int bCartoonMode=0;
 
 StompEntry sWireFrame[3]={

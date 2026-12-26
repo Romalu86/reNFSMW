@@ -1,3 +1,6 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include "../PVehicle.h"
 #include "../../Main/Event.h"
 #include "../../Main/EventDynamicData.h"
@@ -5,7 +8,7 @@ struct HSIMABLE__;
 class EPerfectLaunch : public Event
 {
 public:
-    // Original nested type record 0x01216F40.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -18,7 +21,7 @@ private:
     HSIMABLE__* fhSimable;
     float fBonus;
 };
-// Original generated declaration01217FFC; the existing event body owns allocation.
+
 class EPlayerAirborne : public Event
 {
 public:
@@ -41,9 +44,9 @@ private:
 #include "../../interfaces/simactivities/INIS.h"
 #include "../../frontend/database/VehicleDB.hpp"
 #include "../../../bware/inc/bMath.hpp"
-// Existing original F01997 boundary; declaration only.
+
 float VU0_Atan2(float opposite, float adjacent);
-// Original globals: PS2 FDR23 01396460/0139646C; native926164/926168.
+
 float Tweak_TuningAero;
 bool Tweak_UseTweakerTunings;
 extern int IsSoundEnabled;
@@ -87,25 +90,25 @@ class ICollisionBody;
 namespace CollisionGeometry { struct Bounds; }
 struct _type_ID_PVehicleChangeReq;
 namespace VehicleClass {
-// Original globals01373384/0137339C; native008873F0/00887430 initialization.
+
 #pragma bss_seg(push, ".bss$PV0")
 extern const UCrc32 CAR("CAR");
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$PV1")
 extern const UCrc32 CHOPPER("CHOPPER");
 #pragma bss_seg(pop)
-// Original global013733F0, native initializer00887510 and storage0092C504.
+
 #pragma bss_seg(push, ".bss$PV2")
 extern const UCrc32 TRAILER("TRAILER");
 #pragma bss_seg(pop)
-// Original global01373420, native initializer00887590 and storage0092C4F0.
+
 #pragma bss_seg(push, ".bss$PV3")
 extern const UCrc32 TRACTOR("TRACTOR");
 #pragma bss_seg(pop)
 }
-// Original seven bases and members, with the extra PC cache-name pointer.
+
 #if defined(__GNUC__) && defined(__i386__) && !defined(_MSC_VER)
-// Keep the intrusive node after the polymorphic interfaces, as in the PC layout.
+
 class PVehicle : public PhysicsObject, public IVehicle,
     public Debugable, public EventSequencer::IContext, public IExplodeable, public IAttributeable,
     public bTNode<PVehicle> {
@@ -120,21 +123,20 @@ public:
         LaunchState();
         void Clear();
         bool IsSet() const;
-        void Set(float);
-        void Tick(float);
+        void Set(float launchTime);
+        void Tick(float dT);
     };
     struct Resource {
         CarType Type;
         unsigned int Cost,Flags;
         Resource();
-        Resource(const Attrib::Gen::pvehicle&,bool,bool);
+        Resource(const Attrib::Gen::pvehicle& vehicleSpecs,bool spool,bool is_player);
         bool NeedsCompositing() const;
         bool IsValid() const;
         bool IsSpooled() const;
         void Invalidate();
     };
-    // Original nested types01373558/01373594. PC raises the fixed capacity
-    // from10 to20; native ManageNode keeps its original24-byte payload.
+
     struct ManageNode {
         PVehicle* vehicle;
         Resource resource;
@@ -147,9 +149,9 @@ public:
     };
     class ManagementList : public UTL::FixedVector<ManageNode, 20, 16> {
     public:
-        // Complete native inline00687840..00687866; base lifetime follows UTLVector.
+
         ManagementList() { reserve(20); }
-        
+
     };
     static ISimable* Construct(Sim::Param params);
     static bool MakeRoom(IVehicleCache* whosasking, const UTL::Std::list<Resource>& resources);
@@ -165,9 +167,9 @@ public:
              const FECustomizationRecord* customization, const Resource& resource,
              const Physics::Info::Performance* performance, const char* spawnCacheName);
     ~PVehicle() ;
-    bool SetDynamicData(const EventSequencer::System*, EventDynamicData*) ;
-    void OnAttributeChange(const Attrib::Collection*, unsigned int) ;
-    bool OnExplosion(const UMath::Vector3&, const UMath::Vector3&, float, IExplosion*) ;
+    bool SetDynamicData(const EventSequencer::System* system, EventDynamicData* data) ;
+    void OnAttributeChange(const Attrib::Collection* collection, unsigned int attribkey) ;
+    bool OnExplosion(const UMath::Vector3& normal, const UMath::Vector3& position, float dT, IExplosion* explosion) ;
     void SetBehaviorOverride(UCrc32 mechanic, UCrc32 behavior) ;
     void RemoveBehaviorOverride(UCrc32 mechanic) ;
     void CommitBehaviorOverrides() ;
@@ -200,8 +202,8 @@ public:
     virtual void Activate();
     virtual void Deactivate();
     virtual void OnDebugDraw();
-    virtual void ForceStopOn(char bits);
-    virtual void ForceStopOff(char bits);
+    virtual void ForceStopOn(char forceStopBits);
+    virtual void ForceStopOff(char forceStopBits);
     virtual const UCrc32& GetVehicleClass() const;
     virtual const char* GetVehicleName() const;
     virtual unsigned int GetVehicleKey() const;
@@ -226,7 +228,7 @@ public:
     virtual IModel* GetModel();
     virtual bool IsGlareOn(VehicleFX::ID glare);
     virtual bool GetPerformance(Physics::Info::Performance& performance) const;
-    virtual void SetDriverClass(DriverClass driver);
+    virtual void SetDriverClass(DriverClass cclass);
     virtual DriverStyle GetDriverStyle() const;
     virtual CarType GetModelType() const;
     virtual bool IsSpooled() const;
@@ -241,7 +243,7 @@ private:
     void UpdateListing();
     void UpdateLocalVelocities();
     void OnTaskFX(float dT);
-    void LoadBehaviors(const UMath::Vector3& pos,const UMath::Matrix4& mat);
+    void LoadBehaviors(const UMath::Vector3& initialPos,const UMath::Matrix4& initMat);
     UCrc32 LookupBehaviorSignature(const Attrib::StringKey& mechanic) const;
     void ReloadBehaviors();
     Attrib::Gen::pvehicle mAttributes;
@@ -287,14 +289,10 @@ private:
 bTList<PVehicle> PVehicle::mInstances;
 #pragma bss_seg(pop)
 
-// Original global declaration0137372C; native dynamic initialization008875B0.
-// Native registration initializer 008875B0 owns this complete 12-byte node.
 #pragma bss_seg(push, ".bss$PV4")
 ISimable::Prototype _PVehicle(UCrc32("PVehicle"), &PVehicle::Construct);
 #pragma bss_seg(pop)
 
-// Original type01386D58 and static variable01412E28. The PC table has one
-// additional remote-driver entry; enum value5 has no spelling in the PS2 type.
 struct AIBehaviors
 {
     DriverClass dclass;
@@ -313,7 +311,6 @@ static AIBehaviors ai_behaviors[] = {
     {DRIVER_NONE, UCrc32::kNull, UCrc32::kNull}
 };
 
-// Native00669080..00669113. Cost is not assigned on the invalid-type path.
 PVehicle::Resource::Resource(const Attrib::Gen::pvehicle& pvehicle, bool spool, bool is_player)
     : Flags(0)
 {
@@ -329,26 +326,21 @@ PVehicle::Resource::Resource(const Attrib::Gen::pvehicle& pvehicle, bool spool, 
         Flags |= 1;
 }
 
-// Native full inline00689A5F..00689A67.
 bool PVehicle::Resource::IsValid() const
 {
     return (Flags & 1) != 0;
 }
 
-// Full native inline0068522C..0068523C.
 void PVehicle::Resource::Invalidate()
 {
     Flags &= ~1u;
 }
 
-// Full native inline00687770..0068777F.
 bool PVehicle::Resource::NeedsCompositing() const
 {
     return (Flags & 4u) != 0;
 }
 
-// Native00668EB0..00668EE3. Preserve the original OR between instance
-// priority and resource cost, including the final signed CarType comparison.
 bool PVehicle::ManageNode::sort_remove_resources(const ManageNode& lhs, const ManageNode& rhs)
 {
     if (rhs.resource.Type != lhs.resource.Type &&
@@ -357,7 +349,6 @@ bool PVehicle::ManageNode::sort_remove_resources(const ManageNode& lhs, const Ma
     return lhs.resource.Type < rhs.resource.Type;
 }
 
-// Native00668EF0..00668F23.
 bool PVehicle::ManageNode::sort_remove_instances(const ManageNode& lhs, const ManageNode& rhs)
 {
     if (rhs.resource.Type != lhs.resource.Type &&
@@ -366,7 +357,6 @@ bool PVehicle::ManageNode::sort_remove_instances(const ManageNode& lhs, const Ma
     return lhs.resource.Type < rhs.resource.Type;
 }
 
-// Native00668F30..00668F65.
 bool PVehicle::ManageNode::sort_by_keep(const ManageNode& lhs, const ManageNode& rhs)
 {
     if (rhs.resource.Type == lhs.resource.Type) {
@@ -376,13 +366,11 @@ bool PVehicle::ManageNode::sort_by_keep(const ManageNode& lhs, const ManageNode&
     return lhs.resource.Type < rhs.resource.Type;
 }
 
-// Native00668F70..00668F7F.
 bool PVehicle::ManageNode::is_kept(const ManageNode& h)
 {
     return h.result == VCR_WANT;
 }
 
-// Native006701A0..006701EC: retain the next intrusive node across deletion.
 void PVehicle::CleanResources()
 {
     PVehicle* dirty = mInstances.GetHead();
@@ -395,8 +383,6 @@ void PVehicle::CleanResources()
     }
 }
 
-// Native00683C80..00683DEB. Only cop/traffic resources share their cost;
-// racing resources are charged for every existing vehicle of the same type.
 unsigned int PVehicle::CountResources()
 {
     unsigned int total_resources = 0;
@@ -425,8 +411,6 @@ unsigned int PVehicle::CountResources()
     return total_resources;
 }
 
-// Complete native00687710..00687E38, including all allocation-failure cleanup
-// and both selection exits. NativeSort retains the observed MSVC ordering.
 bool PVehicle::MakeRoom(IVehicleCache* whosasking, const UTL::Std::list<Resource>& resources)
 {
     CleanResources();
@@ -576,20 +560,19 @@ bool PVehicle::MakeRoom(IVehicleCache* whosasking, const UTL::Std::list<Resource
     return true;
 }
 
-// Native00689820..00689CCB, including all failed-allocation and RAII exits.
 #pragma inline_depth(1)
 ISimable* PVehicle::Construct(Sim::Param params)
 {
     UCrc32 type = VehicleParams::TypeName();
-    const Sim::Param* p = 0;
-    if (params.GetName() == UCrc32(0xA6B47FACu))
+    const Sim::Param* simulationParams = 0;
+    if (params.GetName() == UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
     {
         if (params.GetType() == type)
-            p = &params;
+            simulationParams = &params;
         else
             bBreak();
     }
-    VehicleParams vp = *static_cast<const VehicleParams*>(p->GetData());
+    VehicleParams vp = *static_cast<const VehicleParams*>(simulationParams->GetData());
     Attrib::Gen::pvehicle attributes(vp.carType, 0, 0);
     if (!attributes.IsValid())
         return 0;
@@ -652,7 +635,6 @@ ISimable* PVehicle::Construct(Sim::Param params)
 }
 #pragma inline_depth()
 
-// Native00689020..00689561. The last argument and member are PC additions.
 PVehicle::PVehicle(DriverClass carClass, const Attrib::Gen::pvehicle& attributes,
                    const UMath::Vector3& initialVec, const UMath::Vector3& initialPos,
                    const CollisionGeometry::Bounds* bounds,
@@ -709,23 +691,19 @@ PVehicle::PVehicle(DriverClass carClass, const Attrib::Gen::pvehicle& attributes
     OnBeginMode(static_cast<PhysicsMode>(1));
 }
 
-// Native constructor stores00689246..00689252.
 PVehicle::LaunchState::LaunchState() : Time(0.0f), Amount(0.0f) {}
 
-// Full native inline006862E7..006862EC; original LaunchState declaration.
 void PVehicle::LaunchState::Clear()
 {
     Time = 0.0f;
     Amount = 0.0f;
 }
 
-// Native006862A4..006862BD, complete original predicate consumed by the branch.
 bool PVehicle::LaunchState::IsSet() const
 {
     return Time > 0.0f;
 }
 
-// Native00668FE0..00669005 keeps the unrounded subtraction for the comparison.
 void PVehicle::LaunchState::Tick(float dT)
 {
     const long double remainingTime = static_cast<long double>(Time) - dT;
@@ -737,7 +715,6 @@ void PVehicle::LaunchState::Tick(float dT)
     }
 }
 
-// Native00687E40..00688004. The owning base releases its remaining members afterwards.
 PVehicle::~PVehicle()
 {
     DetachEntity();
@@ -763,7 +740,6 @@ PVehicle::~PVehicle()
     CameraAI::RemoveAvoidable(this);
 }
 
-// Native0067ECA0..0067EDF9; the all-vehicles list is not removed here.
 void PVehicle::UpdateListing()
 {
     for (unsigned int i = 1; i < VEHICLE_MAX; ++i)
@@ -799,7 +775,6 @@ void PVehicle::UpdateListing()
         IVehicle::AddToList(VEHICLE_TRAILERS);
 }
 
-// Native006864A0..006865C5, including the exact mechanic resume order.
 void PVehicle::OnBeginMode(PhysicsMode mode)
 {
     if (mode == PHYSICS_MODE_INACTIVE)
@@ -829,7 +804,6 @@ void PVehicle::OnBeginMode(PhysicsMode mode)
     }
 }
 
-// Native006865D0..00686715, including the exact mechanic pause order.
 void PVehicle::OnEndMode(PhysicsMode mode)
 {
     if (mode == PHYSICS_MODE_INACTIVE)
@@ -859,7 +833,6 @@ void PVehicle::OnEndMode(PhysicsMode mode)
     }
 }
 
-// Native00685240..0068577D. Construction and reset order affect behavior callbacks.
 void PVehicle::LoadBehaviors(const UMath::Vector3& initialPos, const UMath::Matrix4& initMat)
 {
     if (IsDirty())
@@ -917,18 +890,15 @@ void PVehicle::LoadBehaviors(const UMath::Vector3& initialPos, const UMath::Matr
     ResetBehavior(UCrc32(BEHAVIOR_MECHANIC_EFFECTS.GetHash32()));
 }
 
-// Native00688220 reads the cache-name pointer at the final PC object member.
 const char* PVehicle::GetSpawnCacheName() const
 {
     return mSpawnCacheName;
 }
 
-// Native006691B0..006691B3 is an empty override; the base slot is pure.
-void PVehicle::OnAttributeChange(const Attrib::Collection*, unsigned int)
+void PVehicle::OnAttributeChange(const Attrib::Collection* collection, unsigned int attribkey)
 {
 }
 
-// Native00688370..0068838D.
 void PVehicle::CommitBehaviorOverrides()
 {
     if (mOverrideDirty)
@@ -938,7 +908,6 @@ void PVehicle::CommitBehaviorOverrides()
     }
 }
 
-// Native00688390..006883DD. The trailer receives the mode even if ours is unchanged.
 void PVehicle::SetPhysicsMode(PhysicsMode mode)
 {
     if (mode != mPhysicsMode)
@@ -955,188 +924,157 @@ void PVehicle::SetPhysicsMode(PhysicsMode mode)
     }
 }
 
-
 void PVehicle::GlareOn(VehicleFX::ID glare)
 {
     mGlareState|=static_cast<unsigned int>(glare);
 }
-
 
 void PVehicle::GlareOff(VehicleFX::ID glare)
 {
     mGlareState&=~static_cast<unsigned int>(glare);
 }
 
-
 void PVehicle::Activate()
 {
     if(mPhysicsMode==static_cast<PhysicsMode>(0)) SetPhysicsMode(static_cast<PhysicsMode>(1));
 }
-
 
 void PVehicle::Deactivate()
 {
     SetPhysicsMode(static_cast<PhysicsMode>(0));
 }
 
-
 void PVehicle::OnDebugDraw()
 {
-    
+
 }
 
-
-void PVehicle::ForceStopOn(char bits)
+void PVehicle::ForceStopOn(char forceStopBits)
 {
-    mForceStop|=bits;
+    mForceStop|=forceStopBits;
     if(mInput) mInput->ClearInput();
 }
 
-
-void PVehicle::ForceStopOff(char bits)
+void PVehicle::ForceStopOff(char forceStopBits)
 {
-    mForceStop&=static_cast<char>(~bits);
+    mForceStop&=static_cast<char>(~forceStopBits);
     if(mInput) mInput->ClearInput();
 }
-
 
 const UCrc32& PVehicle::GetVehicleClass() const
 {
     return mClass;
 }
 
-
 const char* PVehicle::GetVehicleName() const
 {
     return mAttributes.CollectionName();
 }
-
 
 unsigned int PVehicle::GetVehicleKey() const
 {
     return mAttributes.GetCollection();
 }
 
-
 DriverClass PVehicle::GetDriverClass() const
 {
     return mDriverClass;
 }
-
 
 char PVehicle::GetForceStop()
 {
     return mForceStop;
 }
 
-
 bool PVehicle::IsOffWorld() const
 {
     return mOffWorld;
 }
-
 
 float PVehicle::GetOffscreenTime() const
 {
     return mOffScreenTime;
 }
 
-
 float PVehicle::GetOnScreenTime() const
 {
     return mOnScreenTime;
 }
-
 
 bool PVehicle::InShock() const
 {
     return mDamage && mDamage->InShock()>0.0f;
 }
 
-
 bool PVehicle::IsDestroyed() const
 {
     return mDamage ? mDamage->IsDestroyed() : false;
 }
-
 
 float PVehicle::GetAbsoluteSpeed() const
 {
     return mAbsSpeed;
 }
 
-
 float PVehicle::GetSpeedometer() const
 {
     return mSpeedometer;
 }
-
 
 float PVehicle::GetSpeed() const
 {
     return mSpeed;
 }
 
-
 bool PVehicle::IsCollidingWithSoftBarrier()
 {
     return false;
 }
-
 
 bool PVehicle::IsAnimating() const
 {
     return mAnimating;
 }
 
-
 bool PVehicle::IsActive() const
 {
     return mPhysicsMode!=static_cast<PhysicsMode>(0);
 }
-
 
 IVehicleAI* PVehicle::GetAIVehiclePtr() const
 {
     return mAI;
 }
 
-
 float PVehicle::GetSlipAngle() const
 {
     return mSlipAngle;
 }
-
 
 const FECustomizationRecord* PVehicle::GetCustomizations() const
 {
     return mCustomization;
 }
 
-
 EventSequencer::IEngine* PVehicle::GetEventSequencer()
 {
     return mSequencer;
 }
-
 
 const IModel* PVehicle::GetModel() const
 {
     return mRenderable ? static_cast<const IRenderable*>(mRenderable)->GetModel() : 0;
 }
 
-
 IModel* PVehicle::GetModel()
 {
     return mRenderable ? const_cast<IModel*>(static_cast<const IRenderable*>(mRenderable)->GetModel()) : 0;
 }
 
-
 bool PVehicle::IsGlareOn(VehicleFX::ID glare)
 {
     return (mGlareState&static_cast<unsigned int>(glare))!=0;
 }
-
 
 bool PVehicle::GetPerformance(Physics::Info::Performance& performance) const
 {
@@ -1144,42 +1082,35 @@ bool PVehicle::GetPerformance(Physics::Info::Performance& performance) const
     return mPerformanceValid;
 }
 
-
 void PVehicle::SetDriverClass(DriverClass cclass)
 {
     if(mDriverClass!=cclass) { mDriverClass=cclass;UpdateListing();ReloadBehaviors(); }
 }
-
 
 DriverStyle PVehicle::GetDriverStyle() const
 {
     return mDriverStyle;
 }
 
-
 CarType PVehicle::GetModelType() const
 {
     return mResources.Type;
 }
-
 
 bool PVehicle::IsSpooled() const
 {
     return (mResources.Flags&2u)!=0;
 }
 
-
 bool PVehicle::IsStaging() const
 {
     return mStaging!=false;
 }
 
-
 PhysicsMode PVehicle::GetPhysicsMode() const
 {
     return mPhysicsMode;
 }
-
 
 bool PVehicle::IsLoading() const
 {
@@ -1193,9 +1124,7 @@ bool PVehicle::IsLoading() const
     return false;
 }
 
-
 void PVehicle::DebugObject() { GetRigidBody()->Debug(); }
-
 
 void PVehicle::ReloadBehaviors()
 {
@@ -1205,7 +1134,6 @@ void PVehicle::ReloadBehaviors()
     LoadBehaviors(pos,mat);
 }
 
-// Native0067F0D0..0067F4B3, with PC-specific remote-driver branches intact.
 UCrc32 PVehicle::LookupBehaviorSignature(const Attrib::StringKey& mechanic) const
 {
     if (mechanic == BEHAVIOR_MECHANIC_AUDIO && !IsSoundEnabled)
@@ -1290,7 +1218,6 @@ UCrc32 PVehicle::LookupBehaviorSignature(const Attrib::StringKey& mechanic) cons
     return UCrc32(behaviourKey.GetHash32());
 }
 
-// Native0067EED0..0067F0C1. Refresh only interfaces owned by the changed mechanic.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void PVehicle::OnBehaviorChange(const UCrc32& mechanic)
@@ -1350,7 +1277,6 @@ void PVehicle::OnBehaviorChange(const UCrc32& mechanic)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// Native006857A0..00685808.
 #pragma optimize("y", off)
 #pragma inline_depth(0)
 void PVehicle::SetBehaviorOverride(UCrc32 mechanic, UCrc32 behavior)
@@ -1365,7 +1291,6 @@ void PVehicle::SetBehaviorOverride(UCrc32 mechanic, UCrc32 behavior)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// Native00683500..00683542.
 void PVehicle::RemoveBehaviorOverride(UCrc32 mechanic)
 {
     UTL::Std::map<UCrc32, UCrc32, _type_ID_PVehicleChangeReq>::iterator iter = mBehaviorOverrides.find(mechanic);
@@ -1376,7 +1301,6 @@ void PVehicle::RemoveBehaviorOverride(UCrc32 mechanic)
     }
 }
 
-// Native00686410..0068649A; the existing dirty flag is not cleared here.
 void PVehicle::SetAnimating(bool animate)
 {
     if (animate != mAnimating)
@@ -1390,7 +1314,6 @@ void PVehicle::SetAnimating(bool animate)
     }
 }
 
-// Native006851D0..0068523F.
 void PVehicle::Kill()
 {
     PhysicsObject::Kill();
@@ -1399,7 +1322,6 @@ void PVehicle::Kill()
     mResources.Invalidate();
 }
 
-// Native006704B0..0067061B; absent body/model fields retain their caller values.
 bool PVehicle::SetDynamicData(const EventSequencer::System* system , EventDynamicData* data)
 {
     if (IsDirty())
@@ -1424,7 +1346,6 @@ bool PVehicle::SetDynamicData(const EventSequencer::System* system , EventDynami
     return true;
 }
 
-// Native00676E20..00676FC1; original causality is notified before the impulse.
 bool PVehicle::OnExplosion(const UMath::Vector3& normal, const UMath::Vector3& position,
                           float dT, IExplosion* explosion)
 {
@@ -1463,14 +1384,13 @@ bool PVehicle::OnExplosion(const UMath::Vector3& normal, const UMath::Vector3& p
     }
     if (mSequencer)
     {
-        mSequencer->ProcessStimulus(0xAB556D39u, Sim::GetTime(), 0, EventSequencer::QUEUE_ALLOW);
+        mSequencer->ProcessStimulus(VEHICLE_STIMULUS_EXPLOSION, Sim::GetTime(), 0, EventSequencer::QUEUE_ALLOW);
         if (explosion->HasDamage())
-            mSequencer->ProcessStimulus(0xFFCD8A63u, Sim::GetTime(), 0, EventSequencer::QUEUE_ALLOW);
+            mSequencer->ProcessStimulus(VEHICLE_STIMULUS_DAMAGING_EXPLOSION, Sim::GetTime(), 0, EventSequencer::QUEUE_ALLOW);
     }
     return true;
 }
 
-// Native00670700..006707FF; normalized velocity is blended over the first1m/s.
 void PVehicle::ComputeHeading(UMath::Vector3* v)
 {
     const IRigidBody* rigid_body = GetRigidBody();
@@ -1495,7 +1415,6 @@ void PVehicle::ComputeHeading(UMath::Vector3* v)
     PcNormalizeUMathVector3Threshold(forward, *v);
 }
 
-// Full native inline00686148..00686160, original own OnDisableModeling procedure.
 void PVehicle::OnDisableModeling()
 {
     IEffects* effects = static_cast<ISimable*>(this)->PcQueryInterface<IEffects>();
@@ -1503,7 +1422,6 @@ void PVehicle::OnDisableModeling()
         effects->Purge();
 }
 
-// Native006703B0..006704AF. The existing INIS singleton is native009885C8.
 void PVehicle::OnTaskFX(float dT)
 {
     static_cast<const ISimable*>(this)->GetRigidBody();
@@ -1517,21 +1435,20 @@ void PVehicle::OnTaskFX(float dT)
         else
             mBrakeTime = 0.0f;
         if (mBrakeTime > 0.5f)
-            GlareOn(static_cast<VehicleFX::ID>(0x38));
+            GlareOn(static_cast<VehicleFX::ID>(MW_LIGHT_BRAKELIGHTS));
         else
-            GlareOff(static_cast<VehicleFX::ID>(0x38));
+            GlareOff(static_cast<VehicleFX::ID>(MW_LIGHT_BRAKELIGHTS));
     }
     else if (do_brake)
-        GlareOn(static_cast<VehicleFX::ID>(0x38));
+        GlareOn(static_cast<VehicleFX::ID>(MW_LIGHT_BRAKELIGHTS));
     else
-        GlareOff(static_cast<VehicleFX::ID>(0x38));
+        GlareOff(static_cast<VehicleFX::ID>(MW_LIGHT_BRAKELIGHTS));
     if (mTranny && mTranny->IsReversing())
-        GlareOn(static_cast<VehicleFX::ID>(0xC0));
+        GlareOn(static_cast<VehicleFX::ID>(MW_LIGHT_REVERSE));
     else
-        GlareOff(static_cast<VehicleFX::ID>(0xC0));
+        GlareOff(static_cast<VehicleFX::ID>(MW_LIGHT_REVERSE));
 }
 
-// Native006702D0..006703A4.
 void PVehicle::DoStaging(float dT )
 {
     if (mPerfectLaunch.Time > 0.0f)
@@ -1555,7 +1472,6 @@ void PVehicle::DoStaging(float dT )
     return;
 }
 
-// Native00680840..0068094B.
 void PVehicle::CheckOffWorld()
 {
     if (IsBehaviorActive(UCrc32(BEHAVIOR_MECHANIC_SUSPENSION.GetHash32())))
@@ -1584,7 +1500,6 @@ void PVehicle::CheckOffWorld()
     }
 }
 
-// Native00686060..006863A4, including both real collision-model state queries.
 void PVehicle::OnTaskSimulate(float dT)
 {
     if (IsBehaviorActive(UCrc32(BEHAVIOR_MECHANIC_DRAW.GetHash32())) && mRenderable && mRenderable->IsRenderable())
@@ -1669,8 +1584,6 @@ void PVehicle::OnTaskSimulate(float dT)
     }
 }
 
-// Native00685810..00686054. The dispatch at ISimable+54 supplies the body;
-// this placement path then uses its mutating rigid-body interface methods.
 bool PVehicle::SetVehicleOnGround(const UMath::Vector3& resetPos, const UMath::Vector3& initialVec)
 {
     IRigidBody* rigid_body = GetRigidBody();
@@ -1778,8 +1691,6 @@ bool PVehicle::SetVehicleOnGround(const UMath::Vector3& resetPos, const UMath::V
                               reinterpret_cast<const bMatrix4*>(&orientMat),
                               reinterpret_cast<bVector4*>(&world_axle));
 
-            // The native x87 path retains three midpoint components in
-            // registers; the remaining components are explicitly spilled.
             UMath::Vector4 p0, p1;
             const float p0_x = ((rear.x) + front.x) * 0.5f;
             const float p0_y = ((rear.y) + front.y) * 0.5f;
@@ -1797,7 +1708,7 @@ bool PVehicle::SetVehicleOnGround(const UMath::Vector3& resetPos, const UMath::V
     UMath::Matrix4 matrix = orientMat;
     { const UMath::Vector4 value = {position.x, position.y, position.z, 1.0f}; matrix.v3 = value; }
     WorldConn::Pkt_Body_Send packet(GetWorldID(), matrix);
-    Sim::SendService(UCrc32(0x998C21C0u), &packet);
+    Sim::SendService(UCrc32(WORLD_SERVICE_KEY_WORLD), &packet);
     IPlayer* player = GetPlayer();
     if (player)
         if (IOnlinePlayer* online = player->PcQueryInterface<IOnlinePlayer>())
@@ -1813,7 +1724,6 @@ bool PVehicle::SetVehicleOnGround(const UMath::Vector3& resetPos, const UMath::V
     AITarget::Track(this);
     return success;
 }
-
 
 void PVehicle::UpdateLocalVelocities()
 {
@@ -1846,7 +1756,6 @@ void PVehicle::UpdateLocalVelocities()
     }
 }
 
-
 void PVehicle::Reset()
 {
     PhysicsObject::Reset();
@@ -1854,7 +1763,6 @@ void PVehicle::Reset()
     mWheelsOnGround = 0;
     mBrakeTime = 0.0f;
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
@@ -1870,7 +1778,6 @@ bool PVehicle::OnTask(HSIMTASK htask,float dT)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 const Physics::Tunings* PVehicle::GetTunings() const
 {
     if (GetDriverClass() != static_cast<DriverClass>(0)) return 0;
@@ -1884,7 +1791,6 @@ const Physics::Tunings* PVehicle::GetTunings() const
     return mCustomization ? mCustomization->GetTunings() : 0;
 }
 
-
 void PVehicle::SetTunings(const Physics::Tunings& tunings)
 {
     if (mCustomization)
@@ -1892,7 +1798,6 @@ void PVehicle::SetTunings(const Physics::Tunings& tunings)
             const_cast<FECustomizationRecord*>(mCustomization)->SetTuning(
                 static_cast<Physics::Tunings::Path>(i),tunings.Value[i]);
 }
-
 
 void PVehicle::SetSpeed(float speed)
 {
@@ -1915,21 +1820,15 @@ void PVehicle::SetSpeed(float speed)
     }
 }
 
-
 const Attrib::Gen::pvehicle& PVehicle::GetVehicleAttributes() const { return mAttributes; }
-
 
 const UMath::Vector3& PVehicle::GetLocalVelocity() const { return mLocalVel; }
 
-
 const UMath::Vector3& PVehicle::GetPosition() const { return PhysicsObject::GetPosition(); }
-
 
 ISimable* PVehicle::GetSimable() { return this; }
 
-
 const ISimable* PVehicle::GetSimable() const { return this; }
-
 
 void PVehicle::SetStaging(bool staging)
 {
@@ -1940,13 +1839,11 @@ void PVehicle::SetStaging(bool staging)
     }
 }
 
-
 float PVehicle::GetPerfectLaunch() const
 {
     if (!IsStaging() && mPerfectLaunch.Time > 0.0f) return mPerfectLaunch.Amount;
     return 0.0f;
 }
-
 
 void PVehicle::Launch()
 {
@@ -1968,7 +1865,6 @@ void PVehicle::Launch()
     }
 }
 
-
 void PVehicle::SetDriverStyle(DriverStyle style)
 {
     if (mDriverStyle != style)
@@ -1980,9 +1876,8 @@ void PVehicle::SetDriverStyle(DriverStyle style)
     }
 }
 
-
 VehicleParams::VehicleParams(IVehicleCache* cache, DriverClass driver, unsigned int type, const UMath::Vector3& vector, const UMath::Vector3& position, unsigned int flags, const FECustomizationRecord* customizationRecord, const Physics::Info::Performance* performance)
-    : Sim::Param(TypeName(),UCrc32(0xA6B47FACu),this),
+    : Sim::Param(TypeName(),UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER),this),
       carClass(driver),carType(type),initialVec(vector),initialPos(position),
       customization(customizationRecord),VehicleCache(cache),matched(performance),Flags(flags)
 {

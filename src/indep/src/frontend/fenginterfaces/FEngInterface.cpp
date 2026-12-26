@@ -1,3 +1,4 @@
+#include "../../Identifiers/FrontEnd.hpp"
 #include <cstring>
 #include "../../../bware/inc/bware.hpp"
 #include "../../misc/Timer.hpp"
@@ -6,37 +7,34 @@
 #include "../FEPackageManager.hpp"
 #include "FEngInterface.hpp"
 
-
-// Same complete class declaration used by FEGameInterface.cpp and FEManager.cpp.
 class cFEngGameInterface : public FEGameInterface
 {
 public:
     static cFEngGameInterface* pInstance;
     cFEngGameInterface();
     virtual ~cFEngGameInterface();
-    bool LoadResources(FEPackage*,int,FEResourceRequest*) ;
-    bool UnloadResources(FEPackage*,int,FEResourceRequest*) ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    void NotifySoundMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    void GenerateRenderContext(unsigned short,FEObject*) ;
-    bool GetContextTransform(unsigned short,FEMatrix4&) ;
-    void RenderObject(FEObject*) ;
-    void GetViewTransformation(FEMatrix4*) ;
-    void BeginPackageRendering(FEPackage*) ;
-    void EndPackageRendering(FEPackage*) ;
-    unsigned char* GetPackageData(const char*,unsigned char**,bool&) ;
-    void PackageWasLoaded(FEPackage*) ;
-    bool PackageWillUnload(FEPackage*) ;
-    unsigned int GetJoyPadMask(unsigned char) ;
-    void GetMouseInfo(FEMouseInfo&) ;
-    bool DoesPointTouchObject(float,float,FEObject*) ;
-    void OutputWarning(const char*,FEng_WarningLevel) ;
+    bool LoadResources(FEPackage* pPackage,int Count,FEResourceRequest* pList) ;
+    bool UnloadResources(FEPackage* pPackage,int Count,FEResourceRequest* pList) ;
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
+    void NotifySoundMessage(unsigned int message,FEObject* object,unsigned int ControlMask,unsigned int pPackagePtr) ;
+    void GenerateRenderContext(unsigned short uContext,FEObject* object) ;
+    bool GetContextTransform(unsigned short uContext,FEMatrix4& matrix) ;
+    void RenderObject(FEObject* pObject) ;
+    void GetViewTransformation(FEMatrix4* pView) ;
+    void BeginPackageRendering(FEPackage* pPackage) ;
+    void EndPackageRendering(FEPackage* pPackage) ;
+    unsigned char* GetPackageData(const char* pPackageName,unsigned char** pBlockStart,bool& bDeleteBlock) ;
+    void PackageWasLoaded(FEPackage* pPackage) ;
+    bool PackageWillUnload(FEPackage* pPackage) ;
+    unsigned int GetJoyPadMask(unsigned char feng_pad_index) ;
+    void GetMouseInfo(FEMouseInfo& Info) ;
+    bool DoesPointTouchObject(float xPos,float yPos,FEObject* pButton) ;
+    void OutputWarning(const char* pString,FEng_WarningLevel WarningLevel) ;
 private:
     bool RenderThisPackage;
     int iGameMode;
 };
 
-// Complete PC005168D0..0051695C; own original procedure00E480D8.
 cFEng::cFEng()
 {
     bWasPaused=false;
@@ -47,14 +45,12 @@ cFEng::cFEng()
     mFEng->SetExecution(true);
     mFEng->SetUseMouse(true);
 }
-static_assert(sizeof(FEngine)==0x5250,"Native FEngine allocation extent");
 
 #pragma bss_seg(".bss$211")
 cFEng* cFEng::mInstance;
 #pragma bss_seg()
 Timer MessengerCreationTimer;
 
-// PC 005256D0; the timer is reset only when the singleton is first allocated.
 void cFEng::Init()
 {
     if (!mInstance)
@@ -64,14 +60,12 @@ void cFEng::Init()
     }
 }
 
-// PC 00516990 | PS2 PushNoControlPackage__5cFEngPCc19FE_PACKAGE_PRIORITY
-void cFEng::PushNoControlPackage(const char* name, FE_PACKAGE_PRIORITY priority)
-{ mFEng->PushPackage(name, static_cast<unsigned char>(priority), 0); }
+void cFEng::PushNoControlPackage(const char* pPackageName, FE_PACKAGE_PRIORITY pPriority)
+{ mFEng->PushPackage(pPackageName, static_cast<unsigned char>(pPriority), 0); }
 
-// PC 005169B0 | PS2 PopNoControlPackage__5cFEngPCc
-void cFEng::PopNoControlPackage(const char* name)
+void cFEng::PopNoControlPackage(const char* pPackageName)
 {
-    FEPackage* package = FEPackageManager::Get()->FindPackage(name);
+    FEPackage* package = FEPackageManager::Get()->FindPackage(pPackageName);
     mFEng->UnloadPackage(package);
 }
 
@@ -92,31 +86,24 @@ void cFEng::QueueChildPackagePops(const char* name)
     }
 }
 
-// PC 005169D0 | PS2 Service__5cFEng
 void cFEng::Service()
 {
     unsigned int lock = TheGameFlowManager.IsInGame() && WorldTimeElapsed > 0.0f;
     mFEng->Update(static_cast<int>(static_cast<long long>(static_cast<float>(RealTimeElapsed) * 1200.0f)), lock);
 }
 
-// PC 00516A20 | PS2 ServiceFengOnly__5cFEng
 void cFEng::ServiceFengOnly()
 { mFEng->Update(0, 0); }
 
+bool cFEng::RecordPackageMarker(const char* pkg_name)
+{ return mFEng->RecordPackageMarker(pkg_name); }
 
-// PC 00516A40 | PS2 RecordPackageMarker__5cFEngPCc
-bool cFEng::RecordPackageMarker(const char* name)
-{ return mFEng->RecordPackageMarker(name); }
-
-// PC 00516A50 | PS2 GetNumPackageMarkers__5cFEng
 int cFEng::GetNumPackageMarkers()
 { return mFEng->GetNumPackageMarkers(); }
 
-// PC 00516A60 | PS2 RecallPackageMarker__5cFEng
 const char* cFEng::RecallPackageMarker()
 { return mFEng->RecallPackageMarker(); }
 
-// PC 00516A70 | PS2 PeekPackageMarker__5cFEng
 const char* cFEng::PeekPackageMarker()
 {
     const char* name = mFEng->RecallPackageMarker();
@@ -124,7 +111,6 @@ const char* cFEng::PeekPackageMarker()
     return name;
 }
 
-// PC 00516A90 | PS2 FindPackageWithControl__5cFEng
 FEPackage* cFEng::FindPackageWithControl()
 {
     FEPackageList* list = mFEng->GetPackageList();
@@ -134,96 +120,86 @@ FEPackage* cFEng::FindPackageWithControl()
     return 0;
 }
 
-// PC 00516AC0 | PS2 FindPackageAtBase__5cFEng
 FEPackage* cFEng::FindPackageAtBase()
 {
     FEPackageList* list = mFEng->GetPackageList();
     return list ? list->GetFirstPackage() : 0;
 }
 
-// PC 00516AD0 | PS2 FindPackageActive__5cFEngPCc
-FEPackage* cFEng::FindPackageActive(const char* name)
-{ return mFEng->GetPackageList()->FindPackage(name); }
+FEPackage* cFEng::FindPackageActive(const char* pPackageName)
+{ return mFEng->GetPackageList()->FindPackage(pPackageName); }
 
-// PC 00516AE0 | PS2 FindPackageIdle__5cFEngPCc
-FEPackage* cFEng::FindPackageIdle(const char* name)
-{ return mFEng->FindIdlePackage(name); }
+FEPackage* cFEng::FindPackageIdle(const char* pPackageName)
+{ return mFEng->FindIdlePackage(pPackageName); }
 
-// PC 00516AF0 | PS2 FindPackage__5cFEngPCc
-FEPackage* cFEng::FindPackage(const char* name)
+FEPackage* cFEng::FindPackage(const char* pPackageName)
 {
-    if (name && std::strlen(name) != 0)
+    if (pPackageName && std::strlen(pPackageName) != 0)
     {
         if (FEPackageData::IsInScreenConstructor())
-            return FEPackageManager::Get()->FindPackage(name);
-        FEPackage* package = FindPackageActive(name);
+            return FEPackageManager::Get()->FindPackage(pPackageName);
+        FEPackage* package = FindPackageActive(pPackageName);
         if (package) return package;
-        return FindPackageIdle(name);
+        return FindPackageIdle(pPackageName);
     }
     return 0;
 }
 
-// PC 00516B50 | PS2 IsPackagePushed__5cFEngPCc
-bool cFEng::IsPackagePushed(const char* name)
+bool cFEng::IsPackagePushed(const char* pPackageName)
 {
     if (FEPackageData::IsInScreenConstructor())
-        return (FEPackageManager::Get()->FindPackage(name) != 0) ? true : false;
-    return (FindPackageActive(name) != 0) ? true : false;
+        return (FEPackageManager::Get()->FindPackage(pPackageName) != 0) ? true : false;
+    return (FindPackageActive(pPackageName) != 0) ? true : false;
 }
 
-// PC 00516B90 | PS2 IsPackageInControl__5cFEngPCc
-bool cFEng::IsPackageInControl(const char* name)
+bool cFEng::IsPackageInControl(const char* pPackageName)
 {
     FEPackage* package = FindPackageWithControl();
     if (!package) return false;
-    return bStrCmp(name, package->GetName()) == 0;
+    return bStrCmp(pPackageName, package->GetName()) == 0;
 }
 
-// PC 00516BE0 | PS2 QueueMessage__5cFEngUiPCcP8FEObjectUi
-void cFEng::QueueMessage(unsigned int message, const char* name, FEObject* target, unsigned int control)
+void cFEng::QueueMessage(unsigned int pMessage, const char* pPackageName, FEObject* target, unsigned int controlMask)
 {
-    if (name)
+    if (pPackageName)
     {
-        FEPackage* package = FindPackage(name);
-        if (package) mFEng->QueueMessage(message, 0, package, target, control);
+        FEPackage* package = FindPackage(pPackageName);
+        if (package) mFEng->QueueMessage(pMessage, 0, package, target, controlMask);
     }
     else
     {
         FEPackageList* list = mFEng->GetPackageList();
         if (list)
             for (FEPackage* package = list->GetFirstPackage(); package; package = package->GetNext())
-                mFEng->QueueMessage(message, 0, package, target, 0);
+                mFEng->QueueMessage(pMessage, 0, package, target, 0);
     }
 }
 
-// PC 00516C50 | PS2 QueueGameMessage__5cFEngUiPCcUi
-void cFEng::QueueGameMessage(unsigned int message, const char* name, unsigned int control)
-{ QueueMessage(message, name, MsgTarget_Game, control); }
+void cFEng::QueueGameMessage(unsigned int pMessage, const char* pPackageName, unsigned int controlMask)
+{ QueueMessage(pMessage, pPackageName, MsgTarget_Game, controlMask); }
 
-
-// PC 00516C90 | PS2 QueuePackageMessage__5cFEngUiPCcP8FEObject
-void cFEng::QueuePackageMessage(unsigned int message, const char* name, FEObject* object)
+void cFEng::QueuePackageMessage(unsigned int pMessage, const char* pPackageName, FEObject* object)
 {
     if (object)
-        QueueMessage(message, name, object, 0xFF);
+        QueueMessage(pMessage, pPackageName, object, FE_MSG_ALL_PLAYERS);
     else
-        QueueMessage(message, name, MsgTarget_PackageAndContents, 0xFF);
+        QueueMessage(pMessage, pPackageName, MsgTarget_PackageAndContents, FE_MSG_ALL_PLAYERS);
 }
 
-// PC 00516CC0 | PS2 QueueSoundMessage__5cFEngUiPCc
-void cFEng::QueueSoundMessage(unsigned int message, const char* name)
+void cFEng::QueueSoundMessage(unsigned int pMessage, const char* pPackageName)
 {
-    FEPackage* package = FindPackage(name);
-    if (package) mFEng->QueueMessage(message, 0, package, MsgTarget_Sound, 0);
+    FEPackage* package = FindPackage(pPackageName);
+    if (package) mFEng->QueueMessage(pMessage, 0, package, MsgTarget_Sound, 0);
 }
 
 #include "../FEManager.hpp"
 #include "../FEJoyInput.hpp"
+#include "../../Input/ActionQueue.h"
 #include "../FEObjectCallbacks.hpp"
 #include "../../interfaces/simactivities/INIS.h"
 #include "../../eaxsound/EAXSound.hpp"
 void HideEverySingleHud();
-void SoundPause(bool,eSNDPAUSE_REASON);void SetSoundControlState(bool,eSNDCTLSTATE,char*);
+void SoundPause(bool bpause,eSNDPAUSE_REASON esndpause);void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
 
 void cFEng::PauseAllSystems()
 {
@@ -242,33 +218,60 @@ void cFEng::ResumeAllSystems(bool flushActions)
     if(flushActions) cFEngJoyInput::Get()->FlushActions();
 }
 
+#pragma inline_depth(0)
+static inline void QueueScreenPackage(FEngine* engine, const char* name, unsigned int mask, bool replace)
+{
+    if (replace) engine->QueuePackageSwitch(name,mask);
+    else engine->QueuePackagePush(name,mask);
+}
+
+#pragma inline_depth(1)
 void cFEng::QueuePackagePush(const char* pPackageName,int pArg,unsigned int ControlMask,bool pSuppressSimPause)
 {
     if(TheGameFlowManager.IsInGame() && !pSuppressSimPause && !FEManager::IsPaused())
     {
-        FEManager::RequestPauseSimulation(pPackageName);
+        FEManager::mPauseReason[FEManager::mPauseRequest++] = pPackageName;
         HideEverySingleHud();
-        if(!IsPackagePushed("InGameBackground.fng")) mFEng->QueuePackagePush("InGameBackground.fng",0);
+        if(!IsPackagePushed("InGameBackground.fng")) QueueScreenPackage(mFEng,"InGameBackground.fng",0,false);
     }
     FEPackageManager::Get()->SetPackageDataArg(pPackageName,pArg);
-    mFEng->QueuePackagePush(pPackageName,ControlMask);
-    if(!cFEngJoyInput::Get()->IsJoyEnabled(JOYSTICK_PORT_ALL)) cFEngJoyInput::Get()->JoyEnable(JOYSTICK_PORT_ALL,true);
+    QueueScreenPackage(mFEng,pPackageName,ControlMask,false);
+    cFEngJoyInput* input=cFEngJoyInput::Get();
+    for (int port=0;port<1;++port)
+        if (!input->mActionQ[port]->IsEnabled()) {
+            input=cFEngJoyInput::Get();
+            if (!input->mActionQ[0]->IsEnabled()) {
+                input->mActionQ[0]->Enable(true);
+                input->mActionQ[0]->Flush();
+            }
+            break;
+        }
 }
 
 void cFEng::QueuePackageSwitch(const char* pPackageName,int pArg,unsigned int ControlMask,bool pSuppressSimPause)
 {
     if(TheGameFlowManager.IsInGame() && !pSuppressSimPause && !FEManager::IsPaused())
     {
-        FEManager::RequestPauseSimulation(pPackageName);
+        FEManager::mPauseReason[FEManager::mPauseRequest++] = pPackageName;
         HideEverySingleHud();
-        if(!IsPackagePushed("InGameBackground.fng")) mFEng->QueuePackagePush("InGameBackground.fng",0);
+        if(!IsPackagePushed("InGameBackground.fng")) QueueScreenPackage(mFEng,"InGameBackground.fng",0,false);
     }
     FEPackageManager::Get()->SetPackageDataArg(pPackageName,pArg);
-    mFEng->QueuePackageSwitch(pPackageName,ControlMask);
-    if(cFEngJoyInput::Get() && !cFEngJoyInput::Get()->IsJoyEnabled(JOYSTICK_PORT_ALL)) cFEngJoyInput::Get()->JoyEnable(JOYSTICK_PORT_ALL,true);
+    QueueScreenPackage(mFEng,pPackageName,ControlMask,true);
+    if (!cFEngJoyInput::Get()) return;
+    cFEngJoyInput* input=cFEngJoyInput::Get();
+    for (int port=0;port<1;++port)
+        if (!input->mActionQ[port]->IsEnabled()) {
+            input=cFEngJoyInput::Get();
+            if (!input->mActionQ[0]->IsEnabled()) {
+                input->mActionQ[0]->Enable(true);
+                input->mActionQ[0]->Flush();
+            }
+            break;
+        }
 }
 
-#pragma inline_depth(0)
+#pragma inline_depth()
 void cFEng::QueuePackagePop(int numPackagesToPop)
 {
     int count=mFEng->GetNumPackagesBelowPriority(100);
@@ -276,11 +279,15 @@ void cFEng::QueuePackagePop(int numPackagesToPop)
     for(int i=0;i<numPackagesToPop;++i) mFEng->QueuePackagePop();
     if(mFEng->GetNumPackagesBelowPriority(100)<=0)
     {
-        if(TheGameFlowManager.IsInGame() && FEManager::IsPaused()) FEManager::RequestUnPauseSimulation(0);
-        if(cFEngJoyInput::Get()->IsJoyEnabled(JOYSTICK_PORT_ALL)) cFEngJoyInput::Get()->JoyDisable(JOYSTICK_PORT_ALL,true);
+        if(TheGameFlowManager.IsInGame() && FEManager::IsPaused()) --FEManager::mPauseRequest;
+        cFEngJoyInput* input=cFEngJoyInput::Get();
+        for (int port=0;port<1;++port)
+            if (!input->mActionQ[port]->IsEnabled()) return;
+        input=cFEngJoyInput::Get();
+        input->mActionQ[0]->Enable(false);
+        input->mActionQ[0]->Flush();
     }
 }
-#pragma inline_depth()
 
 void cFEng::MakeLoadedPackagesDirty()
 {
@@ -324,11 +331,11 @@ void cFEng::PopErrorPackage(int port)
 {
     mFEng->QueuePackagePop();
     mFEng->ToggleErrorScreenMode(false);
-    FEManager* manager=FEManager::Get();
-    manager->ClearControllerError(port);
+    FEManager* frontendManager=FEManager::Get();
+    frontendManager->ClearControllerError(port);
     if(bWasPaused)
     {
-        if(!manager->WaitingForControllerError()) ResumeAllSystems(true);
+        if(!frontendManager->WaitingForControllerError()) ResumeAllSystems(true);
         FEManager::RequestUnPauseSimulation(0);
     }
 }

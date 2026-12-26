@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include <new>
 #include "../../Main/Event.h"
 #include "../../interfaces/simmodels/IModel.h"
@@ -94,7 +95,7 @@ const char* ESpawnFragment::GetEventName() const
     return "ESpawnFragment";
 }
 
-void ESpawnFragment_ResolveEvent_Callback(void* data , const UGroup* context )
+void ESpawnFragment_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -115,8 +116,6 @@ int ESpawnFragment_MakeEvent_LuaBinding(lua_State* luaState)
     }
     return 0;
 }
-
-
 
 ESpawnFragment::~ESpawnFragment()
 {
@@ -142,7 +141,7 @@ ESpawnFragment::~ESpawnFragment()
     else
     {
         WorldConn::Pkt_Body_Send packet(fragment->GetWorldID(),transform);
-        Sim::SendService(UCrc32(0x998C21C0u),&packet);
+        Sim::SendService(UCrc32(WORLD_SERVICE_KEY_WORLD),&packet);
     }
     if (fHidePart) parent->HidePart(fPartName);
     if (fHideParent) parent->HideModel();

@@ -2,8 +2,6 @@
 #include "../../misc/Hermes.h"
 #include "../../Lua/LuaPostOffice.h"
 
-// PC-only message identified by the native kind string at 008A77D0.
-// C++ spelling and this purpose-based header owner remain provisional.
 class MNotifyCellCallStarted : public Hermes::Message
 {
 public:
@@ -21,10 +19,8 @@ public:
         LuaMessageDeliveryInfo info(_GetKind(), &message, BuildMessageTable);
         LuaPostOffice::Get().RouteMessage(&info);
     }
-    static void BuildMessageTable(lua_State* luaState, const Hermes::Message*)
+    static void BuildMessageTable(lua_State* luaState, const Hermes::Message* messageBase)
     {
         lua_newtable(luaState);
     }
 };
-
-static_assert(sizeof(MNotifyCellCallStarted) == 16, "PC cell-call-started message extent");

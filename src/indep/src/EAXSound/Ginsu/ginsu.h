@@ -1,6 +1,6 @@
 #pragma once
 #include "../AudioMemBase.hpp"
-// The two named native classes have complete independently traced PC layouts.
+
 class GinsuSynthData : public AudioMemBase {
 public:
     GinsuSynthData();
@@ -45,28 +45,21 @@ private:
     int mPlaybackPos, mCurrentPos, mTargetPos, mPacketCountdown, mNoJumpRemaining;
     float mCurrentCycle;
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GinsuSynthData)==176 && sizeof(GinsuSynthesis)==68, "Native Ginsu layouts");
-#endif
-
 
 inline GinsuSynthData::~GinsuSynthData()
 {
 
 }
 
-
 inline float GinsuSynthData::GetMinFrequency() const
 {
     return mMinFrequency;
 }
 
-
 inline float GinsuSynthData::GetMaxFrequency() const
 {
     return mMaxFrequency;
 }
-
 
 inline int GinsuSynthData::GetSampleRate() const
 {

@@ -7,18 +7,18 @@ namespace UMath { struct Vector4; }
 namespace EAGL4Anim {
 class FnDeltaSingleQ : public FnAnimMemoryMap {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void* operator new(std::size_t);
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void* operator new(std::size_t size);
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
     FnDeltaSingleQ();
     virtual ~FnDeltaSingleQ();
-    virtual void SetAnimMemoryMap(AnimMemoryMap*);
-    virtual bool GetLength(float&) const;
-    virtual void Eval(float,float,float*);
-    virtual bool EvalSQT(float,float*,const BoneMask*);
+    virtual void SetAnimMemoryMap(AnimMemoryMap* anim);
+    virtual bool GetLength(float& timeLength) const;
+    virtual void Eval(float prevTime,float currTime,float* evalBuffer);
+    virtual bool EvalSQT(float currTime,float* sqt,const BoneMask* boneMask);
 protected:
-    virtual bool EvalSQTMasked(float,const BoneMask*,float*);
+    virtual bool EvalSQTMasked(float currTime,const BoneMask* boneMask,float* sqt);
     void InitBuffersAsRequired();
     DeltaSingleQMinRange* mMinRanges;
     unsigned char* mBins;

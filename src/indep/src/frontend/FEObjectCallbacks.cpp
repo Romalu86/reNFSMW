@@ -1,8 +1,10 @@
+#include "../Identifiers/FrontEndFlags.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include <C99Format.h>
 #include "fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "FEObjectCallbacks.hpp"
 
-// PC 005254B0 | PS2 Callback__22ObjectVisibilitySetterP8FEObject
 bool ObjectVisibilitySetter::Callback(FEObject* object)
 {
     if (Visible) FEngSetVisible(object);
@@ -23,7 +25,7 @@ bool ObjectVisibilitySetter::Callback(FEObject* object)
 #include <cstring>
 #include <cstdint>
 enum eLanguages;
-eLanguages GetCurrentLanguage(); char* GetLanguageName(eLanguages);
+eLanguages GetCurrentLanguage(); char* GetLanguageName(eLanguages language);
 extern int SkipMovies;
 extern char gPcFileFallbackDriveLetter;
 extern unsigned int gMovieStartTick;
@@ -75,10 +77,10 @@ static MovieNameMap sMovieNameMap[42]={
 
 bool FEngHidePCObjects::Callback(FEObject* object)
 {
-    if (object->Flags&0x40u) {
+    if (object->Flags&FE_EXCLUDE_ON_PC) {
         FEngSetInvisible(object);
-        if (object->Flags&0x10000000u) object->Flags&=~0x10000000u;
-        object->Flags|=0x00400000u;
+        if (object->Flags&FF_IS_BUTTON) object->Flags&=~FF_IS_BUTTON;
+        object->Flags|=FF_DIRTY_CODE;
     }
     return true;
 }
@@ -86,8 +88,8 @@ bool FEngHidePCObjects::Callback(FEObject* object)
 bool FEngTransferFlagsToChildren::Callback(FEObject* object)
 {
     if ((object->Flags&static_cast<unsigned int>(FlagToTransfer)) && object->Type==FE_Group) {
-        FEGroup* group=static_cast<FEGroup*>(object);FEObject* child=group->GetFirstChild();
-        int count=static_cast<int>(group->GetNumChildren());
+        FEGroup* feGroup=static_cast<FEGroup*>(object);FEObject* child=feGroup->GetFirstChild();
+        int count=static_cast<int>(feGroup->GetNumChildren());
         for (int i=0;i<count;++i) {
             child->Flags|=static_cast<unsigned int>(FlagToTransfer);
             Callback(child);child=static_cast<FEObject*>(child->GetNext());
@@ -103,7 +105,7 @@ bool RenderObjectDisconnect::Callback(FEObject* object)
 
 bool ObjectDirtySetter::Callback(FEObject* object)
 {
-    object->Flags|=0x00400000u;
+    object->Flags|=FF_DIRTY_CODE;
     cFEngRender::mInstance->RemoveCachedRender(object,pRenderInfo);return true;
 }
 
@@ -134,7 +136,7 @@ static void CalculateMovieFilename(char* buffer, int bufsize, const char* basena
 bool FEngMovieStarter::Callback(FEObject* object)
 {
     if (object->Type!=FE_Movie) return true;
-    if (SkipMovies) cFEng::Get()->QueueGameMessagePkg(0xC3960EB9u,pPackage);
+    if (SkipMovies) cFEng::Get()->QueueGameMessagePkg(FE_KEY_MOVIE_PLAYBACK_FINISHED,pPackage);
     const char* movieName=reinterpret_cast<const char*>(static_cast<std::uintptr_t>(object->Handle));
     int movieID=GetMovieNameEnum(movieName);char buffer[64];
     CalculateMovieFilename(buffer,64,movieName,GetCurrentLanguage());
@@ -143,7 +145,7 @@ bool FEngMovieStarter::Callback(FEObject* object)
         MoviePlayer_StartUp();
         { MoviePlayer::Settings settings;bStrNCpy(settings.filename,buffer,256);settings.loop=true;settings.movieId=movieID;settings.type=0;gMoviePlayer->Init(settings); }
         if (gMoviePlayer) { gMovieStartTick=bGetTicker();gMoviePlayer->Play(); }
-    } else cFEng::Get()->QueueGameMessagePkg(0xC3960EB9u,pPackage);
+    } else cFEng::Get()->QueueGameMessagePkg(FE_KEY_MOVIE_PLAYBACK_FINISHED,pPackage);
     return false;
 }
 
@@ -156,7 +158,4 @@ bool FEngMovieStopper::Callback(FEObject* object)
     return true;
 }
 
-// Complete native stack construction525A22/525679 writes the derived virtual
-// pointer only. Each caller assigns the named pointer fields before traversal.
-// These compiler-generated constructors provide0 new authored bodies.
 ObjectDirtySetter::ObjectDirtySetter() {}

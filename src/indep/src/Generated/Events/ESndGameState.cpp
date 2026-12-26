@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 extern "C" {
 #include <lua.h>
 }
@@ -9,11 +10,10 @@ extern char* gCreationPoint;
 class IPlayer;
 namespace CARP { struct EventList; }
 
-// Original declaration record 0x011FF0E4.
 class ESndGameState : public Event
 {
 public:
-    // Original nested type record 0x011FF0D8.
+
     struct StaticData : public Event::StaticData
     {
         int fState;
@@ -28,7 +28,7 @@ private:
 };
 
 extern int GameFlowSndState[15];
-// PC 0x006253D0; PS2 procedure 0x0122EA00.
+
 #pragma optimize("w", on)
 ESndGameState::ESndGameState(int pState, bool pTurningOn)
     : Event(16),
@@ -38,26 +38,20 @@ ESndGameState::ESndGameState(int pState, bool pTurningOn)
 }
 #pragma optimize("", on)
 
-// PC006253F0..0062540D. Native performs no state-index validation.
 ESndGameState::~ESndGameState()
 {
-    GameFlowSndState[fState]=fTurningOn?0x7FFF:0;
+    GameFlowSndState[fState]=fTurningOn?GAME_SOUND_STATE_FULL_LEVEL:0;
 }
 
-
-
-// PC 0x00625410; PS2 procedure 0x0122EC04.
 const char* ESndGameState::GetEventName() const
 {
     return "ESndGameState";
 }
 
-// PC 0x00625420; PS2 procedure 0x0122ED90.
-void ESndGameState_ResolveEvent_Callback(void* data , const UGroup* context )
+void ESndGameState_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00631810; PS2 procedure 0x0122EC7C.
 void ESndGameState_MakeEvent_Callback(const void* staticData)
 {
     const ESndGameState::StaticData* data = static_cast<const ESndGameState::StaticData*>(staticData);
@@ -67,12 +61,11 @@ void ESndGameState_MakeEvent_Callback(const void* staticData)
         ::new (memory) ESndGameState(data->fState, data->fTurningOn);
 }
 
-// PC 0x00631850; PS2 procedure 0x0122ECF4.
-int ESndGameState_MakeEvent_LuaBinding(lua_State* L)
+int ESndGameState_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 2)
+    if (lua_gettop(luaState) == 2)
     {
-        new (gCreationPoint) ESndGameState(static_cast<int>(lua_tonumber(L, 1)), (lua_toboolean(L, 2) != 0));
+        new (gCreationPoint) ESndGameState(static_cast<int>(lua_tonumber(luaState, 1)), (lua_toboolean(luaState, 2) != 0));
     }
     return 0;
 }

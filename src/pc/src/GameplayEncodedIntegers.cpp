@@ -1,3 +1,5 @@
+#include "../../indep/src/Identifiers/EncodedIntegerValues.hpp"
+#include "../../indep/src/Identifiers/Gameplay.hpp"
 #include "GameplayEncodedIntegers.h"
 #include <cstdint>
 #if defined(_MSC_VER)
@@ -7,7 +9,7 @@
 #endif
 
 EncodedIntegerMutation gameplayIntegerMutation = {
-    {0x69241641u, 0u}, 2u, 22u, 23u, 24u, 0u, 5u, 1u, 0, 1u, 0u, 1u
+    {ENCODED_INTEGER_MUTATION_TAG, 0u}, 2u, 22u, 23u, 24u, 0u, 5u, 1u, 0, 1u, 0u, 1u
 };
 #pragma data_seg(push, ".data$D12")
 namespace { unsigned int initialGameplayInteger = 5u; }
@@ -22,8 +24,8 @@ namespace
 {
 #pragma data_seg(push, ".data$D11")
 EncodedIntegerParameters gameplayEncoding = {
-    {0x67231341u, 0x184u, 1u, 0u, 0u},
-    0x5CAC5AC5u, 0xB40E16D0u, 0xAAF52235u, 0x685EA5A4u, 0x7EB34A6Bu,
+    {ENCODED_INTEGER_PARAMETERS_TAG, 0x184u, 1u, 0u, 0u},
+    ENCODED_INTEGER_COMMON_MASK, 0xB40E16D0u, 0xAAF52235u, 0x685EA5A4u, 0x7EB34A6Bu,
     0x0345F677u, 0x54CB3EFEu, 0x727C171Au, 0x80A5CB2Bu
 };
 #pragma data_seg(pop)
@@ -60,9 +62,9 @@ GameplayMultiplyPacket::GameplayMultiplyPacket(const unsigned int& first,
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = gameplayMultiplyKeys[selector];
     keyIdentifier = gameplayMultiplyIdentifiers[selector];
-    operationClass = 0x18005801u;
-    valueType = 0x58084A02u;
-    operation = 0x18005804u;
+    operationClass = GAMEPLAY_PACKET_ID_OPERATION_CLASS;
+    valueType = GAMEPLAY_PACKET_ID_VALUE_TYPE;
+    operation = GAMEPLAY_PACKET_ID_MULTIPLY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -108,9 +110,9 @@ GameplayComparePacket::GameplayComparePacket(const unsigned int& first,
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = gameplayCompareKeys[selector];
     keyIdentifier = gameplayCompareIdentifiers[selector];
-    operationClass = 0x18005801u;
-    valueType = 0x58084A02u;
-    operation = 0x08244A50u;
+    operationClass = GAMEPLAY_PACKET_ID_OPERATION_CLASS;
+    valueType = GAMEPLAY_PACKET_ID_VALUE_TYPE;
+    operation = GAMEPLAY_PACKET_ID_COMPARE;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -155,9 +157,9 @@ GameplayCommandPacket::GameplayCommandPacket(const unsigned int& first,
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = gameplayCommandKeys[selector];
     keyIdentifier = gameplayCommandIdentifiers[selector];
-    operationClass = 0x18005801u;
-    valueType = 0x58084A02u;
-    operation = 0x482C5892u;
+    operationClass = GAMEPLAY_PACKET_ID_OPERATION_CLASS;
+    valueType = GAMEPLAY_PACKET_ID_VALUE_TYPE;
+    operation = GAMEPLAY_PACKET_ID_COMMAND;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -210,9 +212,9 @@ GameplayCopyPacket::GameplayCopyPacket(const unsigned int& first,
 #endif
     const unsigned int key = gameplayCopyKeys[selector];
     keyIdentifier = gameplayCopyIdentifiers[selector];
-    operationClass = 0x18005801u;
-    valueType = 0x58084A02u;
-    operation = 0x18005801u;
+    operationClass = GAMEPLAY_PACKET_ID_OPERATION_CLASS;
+    valueType = GAMEPLAY_PACKET_ID_VALUE_TYPE;
+    operation = GAMEPLAY_PACKET_ID_COPY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -229,7 +231,7 @@ struct GameplayCopyOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int GameplayCopyOperation::operator()(unsigned int, unsigned int right)
+unsigned int GameplayCopyOperation::operator()(unsigned int leftValue, unsigned int right)
 {
     return right;
 }
@@ -258,9 +260,9 @@ GameplayAddPacket::GameplayAddPacket(const unsigned int& first,
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = gameplayAddKeys[selector];
     keyIdentifier = gameplayAddIdentifiers[selector];
-    operationClass = 0x18005801u;
-    valueType = 0x58084A02u;
-    operation = 0x58084A06u;
+    operationClass = GAMEPLAY_PACKET_ID_OPERATION_CLASS;
+    valueType = GAMEPLAY_PACKET_ID_VALUE_TYPE;
+    operation = GAMEPLAY_PACKET_ID_ADD;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -373,4 +375,3 @@ unsigned int AddGameplayEncodedIntegers(unsigned int left, unsigned int right)
     }
     return EvaluateGameplayAdd(left, right);
 }
-

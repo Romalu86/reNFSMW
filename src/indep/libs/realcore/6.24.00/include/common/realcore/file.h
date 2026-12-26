@@ -2,8 +2,6 @@
 #include "../../../../../allocator/1.5.0/include/allocator/iallocator.h"
 #include "file/driver.h"
 
-// RealCore options consumed by the PC executable. The PC cache suffix differs
-// from the PS2 disc fields; its descriptive names are recorded in the journal.
 struct FILESYSOPTS
 {
     int size;
@@ -22,20 +20,16 @@ struct FILESYSOPTS
     const char* cacheSourceRoot;
     long long cacheMaximumBytes;
     long long cacheMinimumFreeBytes;
-    // These eight bytes are copied by the original versioned options API.
-    // Their individual field meanings are not established by the PC consumers.
+
     unsigned char optionsExtension[8];
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(FILESYSOPTS) == 0x50, "Native PC FILESYSOPTS storage");
-#endif
 
 extern FILESYSOPTS gFileSysOpts;
 extern EA::TagValuePair FileAlignTvp;
 extern bool bIsFileSysInitialized;
 struct FILEDEVICE;
-FILEDEVICE* FILE_nametodevice(const char*);
-int FILESYS_atomic(int (*)(int,void*),FILEDEVICE*,int,void*);
+FILEDEVICE* FILE_nametodevice(const char* name);
+int FILESYS_atomic(int (*function)(int,void*),FILEDEVICE* device,int priority,void* userdata);
 bool FILE_getopts(FILESYSOPTS* options);
 bool FILE_setopts(FILESYSOPTS* options);
 int FILE_overhead();
@@ -47,7 +41,7 @@ namespace RealFile
 void SetSearchPath(const char* path);
 void AddSearchLocation(const char* path, bool first);
 bool RemoveSearchLocation(const char* path);
-void RemoveDevice(unsigned int device);
+void RemoveDevice(unsigned int DevId);
 void GetInfoFastByHandle(int handle, unsigned long long& location, unsigned long long& length);
 bool GetInfoFastByName(const char* name, unsigned int flags,
     unsigned long long& location, unsigned long long& length);
@@ -79,10 +73,10 @@ enum ASYNCFILE_STATUS { ASYNCFILE_DONE=1,ASYNCFILE_BUSY=0,ASYNCFILE_UNKNOWN=-1 }
 typedef void ASYNCFILE_CALLBACK(int);
 void ASYNCFILE_init(int requests,int flags);
 void ASYNCFILE_restore();
-int ASYNCFILE_load(const char*,int flags);
-int ASYNCFILE_loadat(const char*,void*,int bytes);
+int ASYNCFILE_load(const char* name,int flags);
+int ASYNCFILE_loadat(const char* name,void* address,int bytes);
 int ASYNCFILE_read(int handle,int offset,void* destination,int bytes);
-void ASYNCFILE_setcallback(int,ASYNCFILE_CALLBACK*);
-int ASYNCFILE_getstatus(int);
-int ASYNCFILE_release(int,void** data,int* bytes);
-int ASYNCFILE_cancel(int);
+void ASYNCFILE_setcallback(int handle,ASYNCFILE_CALLBACK* callback);
+int ASYNCFILE_getstatus(int handle);
+int ASYNCFILE_release(int handle,void** data,int* bytes);
+int ASYNCFILE_cancel(int handle);

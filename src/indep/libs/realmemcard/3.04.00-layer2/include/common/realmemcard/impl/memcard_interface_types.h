@@ -8,7 +8,7 @@ struct FileHeader
     unsigned int mUserHeaderSignature,mUserBodySignature,mFileHeaderSignature;
     FileHeader();
     void Clear();
-    void Init(unsigned int,unsigned int,unsigned int,unsigned int,unsigned int);
+    void Init(unsigned int headerSize,unsigned int bodySize,unsigned int fileSize,unsigned int headerSignature,unsigned int bodySignature);
 };
 enum EntryType { TYPE_FILE=0,TYPE_DIRECTORY=1,TYPE_UNKNOWN=2 };
 struct FindResult
@@ -29,14 +29,14 @@ struct LoadInfo
     TitleInfo mTitleInfo;
     bool mTryLoad;
     void Clear();
-    void Init(const char*,const wchar_t*,char*,char*,const TitleInfo*);
+    void Init(const char* entry,const wchar_t* content,char* header,char* body,const TitleInfo* title);
 };
 struct FindEntriesInfo
 {
     char mEntryNamePattern[64];
     TitleInfo mTitleInfo;
     void Clear();
-    void Init(const char*,const TitleInfo*);
+    void Init(const char* pattern,const TitleInfo* title);
 };
 struct McTask
 {
@@ -60,15 +60,15 @@ struct McTask
             SaveReq** mSaveReqs;const char* mEntryName;CardId mCardId; } mSetAutosave;
     } mDetails;
     void Clear();
-    void InitBootupCheck(const BootupCheckParams*);
-    void InitLoad(unsigned int,const char**,const wchar_t*,const TitleInfo*);
-    void InitLoad(unsigned int,const AutoloadEntry*,const TitleInfo*);
-    void InitFindEntries(const char*,const TitleInfo*);
-    void InitSaveCheck(const char*,const SaveInfo*,const TitleInfo*);
-    void InitSave(const char*,const char*,const char*,const SaveInfo*,const TitleInfo*);
-    void InitDelete(unsigned int,const char**,const wchar_t*);
-    void InitCheckCard(CardId);
-    void InitSetAutosave(AutosaveState,unsigned int,SaveReq**,const char*,CardId);
+    void InitBootupCheck(const BootupCheckParams* params);
+    void InitLoad(unsigned int count,const char** entries,const wchar_t* content,const TitleInfo* title);
+    void InitLoad(unsigned int count,const AutoloadEntry* entries,const TitleInfo* title);
+    void InitFindEntries(const char* pattern,const TitleInfo* title);
+    void InitSaveCheck(const char* entry,const SaveInfo* saveInfo,const TitleInfo* title);
+    void InitSave(const char* entry,const char* header,const char* body,const SaveInfo* saveInfo,const TitleInfo* title);
+    void InitDelete(unsigned int count,const char** entries,const wchar_t* content);
+    void InitCheckCard(CardId card);
+    void InitSetAutosave(AutosaveState state,unsigned int count,SaveReq** requests,const char* entry,CardId card);
     void InitMonitor();
 };
 }

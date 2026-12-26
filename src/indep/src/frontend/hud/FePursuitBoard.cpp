@@ -1,45 +1,36 @@
+#include "../../Identifiers/Menus.hpp"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FePursuitBoard.hpp"
 
-// PC 00568C80 | PS2 SetInPursuit__12PursuitBoardb
-void PursuitBoard::SetInPursuit(bool value)
-{ if (mInPursuit!=value) mInPursuit=value; }
+void PursuitBoard::SetInPursuit(bool inPursuit)
+{ if (mInPursuit!=inPursuit) mInPursuit=inPursuit; }
 
-// PC 00568C90 | PS2 SetIsHiding__12PursuitBoardb
-void PursuitBoard::SetIsHiding(bool value)
-{ if (mIsHiding!=value) mIsHiding=value; }
+void PursuitBoard::SetIsHiding(bool isHiding)
+{ if (mIsHiding!=isHiding) mIsHiding=isHiding; }
 
-// PC 00568CA0 | PS2 SetTimeUntilHidden__12PursuitBoardf
-void PursuitBoard::SetTimeUntilHidden(float value)
-{ if (mTimeUntilHidden!=value) mTimeUntilHidden=value; }
+void PursuitBoard::SetTimeUntilHidden(float time)
+{ if (mTimeUntilHidden!=time) mTimeUntilHidden=time; }
 
-// PC 00568CC0 | PS2 SetTimeUntilBackup__12PursuitBoardf
-void PursuitBoard::SetTimeUntilBackup(float value)
-{ if (mTimeUntilBackup!=value) mTimeUntilBackup=value; }
+void PursuitBoard::SetTimeUntilBackup(float time)
+{ if (mTimeUntilBackup!=time) mTimeUntilBackup=time; }
 
-// PC 00568CE0 | PS2 SetIsInView__12PursuitBoardb
-void PursuitBoard::SetIsInView(bool value)
-{ if (mIsInView!=value) mIsInView=value; }
+void PursuitBoard::SetIsInView(bool isInView)
+{ if (mIsInView!=isInView) mIsInView=isInView; }
 
-// PC 00568D30 | PS2 SetCooldownTimeRemaining__12PursuitBoardf
-void PursuitBoard::SetCooldownTimeRemaining(float value)
-{ if (mCooldownTimeRemaining!=value) mCooldownTimeRemaining=value; }
+void PursuitBoard::SetCooldownTimeRemaining(float time)
+{ if (mCooldownTimeRemaining!=time) mCooldownTimeRemaining=time; }
 
-// PC 00568E80 | PS2 SetTotalNumCopsInvolved__12PursuitBoardi
-void PursuitBoard::SetTotalNumCopsInvolved(int value)
-{ if (mTotalNumCopsInvolved!=value) mTotalNumCopsInvolved=value; }
+void PursuitBoard::SetTotalNumCopsInvolved(int numCops)
+{ if (mTotalNumCopsInvolved!=numCops) mTotalNumCopsInvolved=numCops; }
 
-// PC 00568E90 | PS2 SetHeliInvolvedInPursuit__12PursuitBoardb
-void PursuitBoard::SetHeliInvolvedInPursuit(bool value)
-{ if (mHeliInvolved!=value) mHeliInvolved=value; }
+void PursuitBoard::SetHeliInvolvedInPursuit(bool heliInvolved)
+{ if (mHeliInvolved!=heliInvolved) mHeliInvolved=heliInvolved; }
 
-// PC 00568EA0 | PS2 SetPursuitRep__12PursuitBoardi
-void PursuitBoard::SetPursuitRep(int value)
-{ if (mPursuitRep!=value) mPursuitRep=value; }
+void PursuitBoard::SetPursuitRep(int rep)
+{ if (mPursuitRep!=rep) mPursuitRep=rep; }
 
-// PC 00568CF0 | PS2 SetPursuitDuration__12PursuitBoardf
 void PursuitBoard::SetPursuitDuration(float duration)
 {
     if (mPursuitDuration != duration) {
@@ -48,33 +39,30 @@ void PursuitBoard::SetPursuitDuration(float duration)
     }
 }
 
-// PC 00568D50 | PS2 SetCooldownTimeRequired__12PursuitBoardf
 void PursuitBoard::SetCooldownTimeRequired(float time)
 { mCooldownTimeRequired=time; }
 
-// PC 00568D60 | PS2 SetNumCopsInPursuit__12PursuitBoardi
-void PursuitBoard::SetNumCopsInPursuit(int count)
+void PursuitBoard::SetNumCopsInPursuit(int numCops)
 {
-    if (count==mNumCopsFullyEngaged) return;
-    if (count>mNumCopsFullyEngaged) {
-        if (!FEngIsScriptRunning(GetPackageName(),0x3787231Cu,0x4F90CF9Bu)) FEngSetScript(GetPackageName(),0x3787231Cu,0x4F90CF9Bu,true);
+    if (numCops==mNumCopsFullyEngaged) return;
+    if (numCops>mNumCopsFullyEngaged) {
+        if (!FEngIsScriptRunning(GetPackageName(),FE_KEY_PURSUIT_ENGAGED,FE_KEY_ACTIVE)) FEngSetScript(GetPackageName(),FE_KEY_PURSUIT_ENGAGED,FE_KEY_ACTIVE,true);
     } else {
-        if (!FEngIsScriptSet(GetPackageName(),0x3787231Cu,0xFB12D252u)) FEngSetScript(GetPackageName(),0x3787231Cu,0xFB12D252u,true);
-        if (count<mNumCopsFullyEngaged && !FEngIsScriptSet(GetPackageName(),0x3B9919A8u,0x579DBC92u)) FEngSetScript(GetPackageName(),0x3B9919A8u,0x579DBC92u,true);
+        if (!FEngIsScriptSet(GetPackageName(),FE_KEY_PURSUIT_ENGAGED,FE_KEY_INACTIVE)) FEngSetScript(GetPackageName(),FE_KEY_PURSUIT_ENGAGED,FE_KEY_INACTIVE,true);
+        if (numCops<mNumCopsFullyEngaged && !FEngIsScriptSet(GetPackageName(),FE_KEY_PURSUIT_DISENGAGED,FE_KEY_PURSUIT_DISENGAGED_SCRIPT)) FEngSetScript(GetPackageName(),FE_KEY_PURSUIT_DISENGAGED,FE_KEY_PURSUIT_DISENGAGED_SCRIPT,true);
     }
-    mNumCopsFullyEngaged=count;
+    mNumCopsFullyEngaged=numCops;
 }
 
-// PC 00568E30 | PS2 SetNumCopsDamaged__12PursuitBoardi
-void PursuitBoard::SetNumCopsDamaged(int count)
+void PursuitBoard::SetNumCopsDamaged(int numCops)
 {
-    if (count==mNumCopsDamaged) return;
-    if (count>mNumCopsDamaged && !FEngIsScriptSet(mpDataCopsDamaged,0x4F90CF9Bu)) FEngSetScript(mpDataCopsDamaged,0x4F90CF9Bu,true);
-    mNumCopsDamaged=count;
+    if (numCops==mNumCopsDamaged) return;
+    if (numCops>mNumCopsDamaged && !FEngIsScriptSet(mpDataCopsDamaged,FE_KEY_ACTIVE)) FEngSetScript(mpDataCopsDamaged,FE_KEY_ACTIVE,true);
+    mNumCopsDamaged=numCops;
 }
 
 #include "../../interfaces/simentities/IPlayer.h"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 void PursuitBoard::SetTimeUntilBusted(float time, bool busted)
 {
     if (busted) time = 1.0f;
@@ -86,45 +74,45 @@ void PursuitBoard::SetTimeUntilBusted(float time, bool busted)
         {
             IGenericMessage* message;
             IPlayer::First(PLAYER_LOCAL)->GetHud()->PcQueryInterface(&message);
-            if (message) message->RequestGenericMessage(GetTranslatedString(0x532B5186), false,
-                0x9D73BC15u, 0, 0, GenericMessage_Priority_1);
+            if (message) message->RequestGenericMessage(GetTranslatedString(FE_KEY_BUSTED), false,
+                FE_KEY_PURSUIT_SUMMARY_MESSAGE, 0, 0, GenericMessage_Priority_1);
         }
     }
 }
 
 #include "../../../bware/inc/bware.hpp"
-char* GetLocalizedString(unsigned int);
-unsigned int stringhash32(const char*);
+char* GetLocalizedString(unsigned int string_label);
+unsigned int stringhash32(const char* k);
 
-PursuitBoard::PursuitBoard(UTL::COM::Object* owner, const char* package, int player_number )
-    : HudElement(package, 0x100000ULL), IPursuitBoard(owner), mInPursuit(false), mIsHiding(false),
+PursuitBoard::PursuitBoard(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+    : HudElement(pkg_name, HUD_FEATURE_PURSUIT_BOARD), IPursuitBoard(owner), mInPursuit(false), mIsHiding(false),
       mTimeUntilHidden(0.0f), mTimeUntilBusted(0.0f), mTimeUntilBackup(0.0f),
       mPursuitDuration(0.0f), mCooldownTimeRemaining(0.0f), mCooldownTimeRequired(60.0f),
       mNumCopsFullyEngaged(0), mNumCopsDestroyed(0), mNumCopsDamaged(0), mTotalNumCopsInvolved(0),
       mHeliInvolved(false), mPursuitRep(0)
 {
-    mpDataPursuitBoardGroup = RegisterGroup(0xDE89E070u);
-    mpDataPursuitMeterGroup = RegisterGroup(0x7B422BA3u);
-    mpDataPursuitIconsGroup = RegisterGroup(0xE0B1430Bu);
-    mpDataPursuitSummaryGroup = RegisterGroup(0x8674E6D4u);
-    mpDataPursuitCooldownMeterGroup = RegisterGroup(0x84A226ECu);
-    mpDataBackupTimerTextGroup = RegisterGroup(0x6A144066u);
-    RegisterString(0x3C165F39u);
-    RegisterString(0xBEE44775u);
-    mpDataPursuitTimer = static_cast<FEString*>(FEngFindObject(GetPackageName(), 0xFC39CB0Au));
-    mpDataBackupTimer = static_cast<FEString*>(FEngFindObject(GetPackageName(), 0xBEE44775u));
-    mpDataPursuitCopsNumbers = static_cast<FEString*>(FEngFindObject(GetPackageName(), 0x814918CAu));
-    mpDataCopsTakenOut = static_cast<FEString*>(FEngFindObject(GetPackageName(), 0xA16F9F1Eu));
-    mpDataCopsDamaged = static_cast<FEString*>(FEngFindObject(GetPackageName(), 0x5FA70D4Cu));
-    mpDataPursuitSummaryTotal = static_cast<FEString*>(FEngFindObject(GetPackageName(), 0x875E92EBu));
-    mpDataBustedBar0 = FEngFindObject(GetPackageName(), 0xE0E0169Bu);
-    mpDataBustedBar1 = FEngFindObject(GetPackageName(), 0x8EEEBD33u);
-    mpDataBustedBar2 = FEngFindObject(GetPackageName(), 0x47A4E2A9u);
-    mpDataBustedBar3 = FEngFindObject(GetPackageName(), 0x8E3653A6u);
-    mpDataBustedBar4 = FEngFindObject(GetPackageName(), 0x30F39A6Fu);
-    mpDataCooldownBar = FEngFindObject(GetPackageName(), 0xCF817638u);
-    mpDataBackupBacking = FEngFindObject(GetPackageName(), 0x8C20A763u);
-    mpDataHidingBacking = FEngFindObject(GetPackageName(), 0x5C2A4F20u);
+    mpDataPursuitBoardGroup = RegisterGroup(FE_KEY_PURSUIT_BOARD_GROUP);
+    mpDataPursuitMeterGroup = RegisterGroup(FE_KEY_PURSUIT_METER_GROUP);
+    mpDataPursuitIconsGroup = RegisterGroup(FE_KEY_PURSUIT_ICONS_GROUP);
+    mpDataPursuitSummaryGroup = RegisterGroup(FE_KEY_PURSUIT_SUMMARY_GROUP);
+    mpDataPursuitCooldownMeterGroup = RegisterGroup(FE_KEY_COOLDOWN_METER_GROUP);
+    mpDataBackupTimerTextGroup = RegisterGroup(FE_KEY_BACKUP_TIMER_GROUP);
+    RegisterString(FE_KEY_PURSUIT_TEXT);
+    RegisterString(FE_KEY_BACKUP_TIMER);
+    mpDataPursuitTimer = static_cast<FEString*>(FEngFindObject(GetPackageName(), FE_KEY_PURSUIT_TIMER));
+    mpDataBackupTimer = static_cast<FEString*>(FEngFindObject(GetPackageName(), FE_KEY_BACKUP_TIMER));
+    mpDataPursuitCopsNumbers = static_cast<FEString*>(FEngFindObject(GetPackageName(), FE_KEY_PURSUIT_COP_COUNT));
+    mpDataCopsTakenOut = static_cast<FEString*>(FEngFindObject(GetPackageName(), FE_KEY_COPS_TAKEN_OUT));
+    mpDataCopsDamaged = static_cast<FEString*>(FEngFindObject(GetPackageName(), FE_KEY_COPS_DAMAGED));
+    mpDataPursuitSummaryTotal = static_cast<FEString*>(FEngFindObject(GetPackageName(), FE_KEY_PURSUIT_SUMMARY_TOTAL));
+    mpDataBustedBar0 = FEngFindObject(GetPackageName(), FE_KEY_BUSTED_BAR0);
+    mpDataBustedBar1 = FEngFindObject(GetPackageName(), FE_KEY_BUSTED_BAR1);
+    mpDataBustedBar2 = FEngFindObject(GetPackageName(), FE_KEY_BUSTED_BAR2);
+    mpDataBustedBar3 = FEngFindObject(GetPackageName(), FE_KEY_BUSTED_BAR3);
+    mpDataBustedBar4 = FEngFindObject(GetPackageName(), FE_KEY_BUSTED_BAR4);
+    mpDataCooldownBar = FEngFindObject(GetPackageName(), FE_KEY_COOLDOWN_BAR);
+    mpDataBackupBacking = FEngFindObject(GetPackageName(), FE_KEY_BACKUP_BACKING);
+    mpDataHidingBacking = FEngFindObject(GetPackageName(), FE_KEY_HIDING_BACKING);
     mBustedBarOriginalWidth0 = mpDataBustedBar0->GetObjData()->Size.x;
     mBustedBarOriginalWidth1 = mpDataBustedBar1->GetObjData()->Size.x;
     mBustedBarOriginalWidth2 = mpDataBustedBar2->GetObjData()->Size.x;
@@ -133,40 +121,40 @@ PursuitBoard::PursuitBoard(UTL::COM::Object* owner, const char* package, int pla
     mCooldownBarOriginalWidth = mpDataCooldownBar->GetObjData()->Size.x;
 }
 
-void PursuitBoard::SetNumCopsDestroyed(int count, UCrc32 vehicle, int bounty, int multiplier)
+void PursuitBoard::SetNumCopsDestroyed(int numCops, UCrc32 vehicle, int bounty, int multiplier)
 {
-    if (count == mNumCopsDestroyed) return;
-    if (count > mNumCopsDestroyed)
+    if (numCops == mNumCopsDestroyed) return;
+    if (numCops > mNumCopsDestroyed)
     {
         const char* format = 0;
         if (vehicle.GetValue() == stringhash32("copcross") || vehicle.GetValue() == stringhash32("copsport"))
-            format = GetTranslatedString(static_cast<int>(0x8FE02B9Fu));
-        else if (vehicle.GetValue() == stringhash32("copmidsize")) format = GetLocalizedString(0xF49A550Au);
-        else if (vehicle.GetValue() == stringhash32("copghost")) format = GetLocalizedString(0x902311DAu);
-        else if (vehicle.GetValue() == stringhash32("copgto")) format = GetLocalizedString(0x9BFD379Fu);
-        else if (vehicle.GetValue() == stringhash32("copgtoghost")) format = GetLocalizedString(0x65E97524u);
-        else if (vehicle.GetValue() == stringhash32("copsporthench")) format = GetLocalizedString(0x4EE07213u);
-        else if (vehicle.GetValue() == stringhash32("copsportghost")) format = GetLocalizedString(0x4ED00512u);
-        else if (vehicle.GetValue() == stringhash32("copsuv")) format = GetLocalizedString(0x9BFD6AD3u);
-        else if (vehicle.GetValue() == stringhash32("copsuvpatrol")) format = GetLocalizedString(0x9BFD6AD3u);
-        else if (vehicle.GetValue() == stringhash32("copsuvl")) format = GetLocalizedString(0x1BAAC57Fu);
+            format = GetTranslatedString(static_cast<int>(FE_TEXT_CROSS_COMBO_BOUNTY));
+        else if (vehicle.GetValue() == stringhash32("copmidsize")) format = GetLocalizedString(FE_TEXT_CIVIC_CRUISER_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copghost")) format = GetLocalizedString(FE_TEXT_CIVIC_UNDERCOVER_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copgto")) format = GetLocalizedString(FE_TEXT_STATE_PURSUIT_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copgtoghost")) format = GetLocalizedString(FE_TEXT_STATE_UNDERCOVER_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copsporthench")) format = GetLocalizedString(FE_TEXT_FEDERAL_PURSUIT_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copsportghost")) format = GetLocalizedString(FE_TEXT_FEDERAL_UNDERCOVER_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copsuv")) format = GetLocalizedString(FE_TEXT_SUV_HEAVY_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copsuvpatrol")) format = GetLocalizedString(FE_TEXT_SUV_HEAVY_COMBO_BOUNTY);
+        else if (vehicle.GetValue() == stringhash32("copsuvl")) format = GetLocalizedString(FE_TEXT_SUV_LIGHT_COMBO_BOUNTY);
         if (format)
         {
             char text[64];
             bSNPrintf(text, 64, format, static_cast<int>(static_cast<unsigned int>(bounty) * static_cast<unsigned int>(multiplier)));
             IGenericMessage* message;
             IPlayer::First(PLAYER_LOCAL)->GetHud()->PcQueryInterface(&message);
-            if (message) message->RequestGenericMessage(text, false, 0x8AB83EDBu,
-                bStringHash("COPS_TAKENOUT_ICON"), 0x0013FF94u, GenericMessage_Priority_4);
+            if (message) message->RequestGenericMessage(text, false, FE_KEY_ZOOM_IN,
+                bStringHash("COPS_TAKENOUT_ICON"), FE_KEY_COPS, GenericMessage_Priority_4);
         }
     }
-    mNumCopsDestroyed = count;
+    mNumCopsDestroyed = numCops;
 }
 
 #include "../../EAXSound/EAXSound.hpp"
 #include "../../Misc/Timer.hpp"
 
-void PursuitBoard::Update(IPlayer*)
+void PursuitBoard::Update(IPlayer* player)
 {
     struct ScriptUpdate { static void Apply(FEObject* object, unsigned int script) {
         if (!FEngIsScriptSet(object, script)) FEngSetScript(object, script, true);
@@ -190,71 +178,71 @@ void PursuitBoard::Update(IPlayer*)
     } };
     if (!mInPursuit)
     {
-        if (FEngIsScriptSet(mpDataPursuitBoardGroup, 0x5079C8F8u))
-            FEngSetScript(mpDataPursuitBoardGroup, 0x033113ACu, true);
-        if (!FEngIsScriptSet(mpDataPursuitMeterGroup, 0x033113ACu) &&
-            !FEngIsScriptSet(mpDataPursuitMeterGroup, 0x0016A259u))
-            FEngSetScript(mpDataPursuitMeterGroup, 0x033113ACu, true);
-        if (FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, 0x5079C8F8u) ||
-            FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, 0x13F51124u))
-            FEngSetScript(mpDataPursuitCooldownMeterGroup, 0x033113ACu, true);
-        if (FEngIsScriptSet(mpDataPursuitIconsGroup, 0x5079C8F8u))
-            FEngSetScript(mpDataPursuitIconsGroup, 0x033113ACu, true);
+        if (FEngIsScriptSet(mpDataPursuitBoardGroup, FE_KEY_APPEAR))
+            FEngSetScript(mpDataPursuitBoardGroup, FE_KEY_LEAVE, true);
+        if (!FEngIsScriptSet(mpDataPursuitMeterGroup, FE_KEY_LEAVE) &&
+            !FEngIsScriptSet(mpDataPursuitMeterGroup, FE_KEY_HIDE))
+            FEngSetScript(mpDataPursuitMeterGroup, FE_KEY_LEAVE, true);
+        if (FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, FE_KEY_APPEAR) ||
+            FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, FE_KEY_COOLDOWN_ACTIVE))
+            FEngSetScript(mpDataPursuitCooldownMeterGroup, FE_KEY_LEAVE, true);
+        if (FEngIsScriptSet(mpDataPursuitIconsGroup, FE_KEY_APPEAR))
+            FEngSetScript(mpDataPursuitIconsGroup, FE_KEY_LEAVE, true);
         return;
     }
-    ScriptUpdate::Apply(mpDataPursuitBoardGroup, 0x5079C8F8u);
+    ScriptUpdate::Apply(mpDataPursuitBoardGroup, FE_KEY_APPEAR);
     char timerText[16];
     Timer(mPursuitDuration).PrintToString(timerText, 4);
     FEPrintf(mpDataPursuitTimer, "%s", timerText);
     FEPrintf(mpDataPursuitSummaryTotal, "%$d", mPursuitRep);
-    ScriptUpdate::Apply(mpDataPursuitSummaryGroup, 0x5079C8F8u);
+    ScriptUpdate::Apply(mpDataPursuitSummaryGroup, FE_KEY_APPEAR);
     if (mTimeUntilBusted <= -1.0f)
     {
-        if (!FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, 0x13F51124u))
+        if (!FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, FE_KEY_COOLDOWN_ACTIVE))
         {
-            FEngSetScript(mpDataPursuitMeterGroup, 0x92975065u, true);
+            FEngSetScript(mpDataPursuitMeterGroup, FE_KEY_ENTER_COOLDOWN, true);
             g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(12));
         }
         ResizeBar::Apply(mpDataCooldownBar, (1.0f - mCooldownTimeRemaining / mCooldownTimeRequired) *
             mCooldownBarOriginalWidth, true);
-        if (mTimeUntilHidden > 0.0f) ScriptUpdate::Apply(mpDataHidingBacking, 0x5079C8F8u);
-        else if (FEngIsScriptSet(mpDataHidingBacking, 0x5079C8F8u))
-            FEngSetScript(mpDataHidingBacking, 0x033113ACu, true);
+        if (mTimeUntilHidden > 0.0f) ScriptUpdate::Apply(mpDataHidingBacking, FE_KEY_APPEAR);
+        else if (FEngIsScriptSet(mpDataHidingBacking, FE_KEY_APPEAR))
+            FEngSetScript(mpDataHidingBacking, FE_KEY_LEAVE, true);
         return;
     }
-    if (FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, 0x13F51124u))
+    if (FEngIsScriptSet(mpDataPursuitCooldownMeterGroup, FE_KEY_COOLDOWN_ACTIVE))
     {
-        FEngSetScript(mpDataPursuitCooldownMeterGroup, 0x92975065u, true);
+        FEngSetScript(mpDataPursuitCooldownMeterGroup, FE_KEY_ENTER_COOLDOWN, true);
         g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(12));
     }
-    else if (FEngIsScriptSet(mpDataPursuitMeterGroup, 0x0016A259u) ||
-             FEngIsScriptSet(mpDataPursuitMeterGroup, 0x033113ACu))
-        FEngSetScript(mpDataPursuitMeterGroup, 0x5079C8F8u, true);
-    if (FEngIsScriptSet(mpDataHidingBacking, 0x5079C8F8u))
-        FEngSetScript(mpDataHidingBacking, 0x033113ACu, true);
+    else if (FEngIsScriptSet(mpDataPursuitMeterGroup, FE_KEY_HIDE) ||
+             FEngIsScriptSet(mpDataPursuitMeterGroup, FE_KEY_LEAVE))
+        FEngSetScript(mpDataPursuitMeterGroup, FE_KEY_APPEAR, true);
+    if (FEngIsScriptSet(mpDataHidingBacking, FE_KEY_APPEAR))
+        FEngSetScript(mpDataHidingBacking, FE_KEY_LEAVE, true);
     FEPrintf(mpDataPursuitCopsNumbers, "%$d", mHeliInvolved ? mNumCopsFullyEngaged - 1 : mNumCopsFullyEngaged);
     FEPrintf(mpDataCopsTakenOut, "%$d", mNumCopsDestroyed);
     FEPrintf(mpDataCopsDamaged, "%$d", mNumCopsDamaged);
     if (mTimeUntilBackup > 0.0f)
     {
-        ScriptUpdate::Apply(mpDataBackupBacking, mTimeUntilBackup > 10.0f ? 0x5079C8F8u : 0x026DED57u);
+        ScriptUpdate::Apply(mpDataBackupBacking, mTimeUntilBackup > 10.0f ? FE_KEY_APPEAR : FE_KEY_ALERT);
         Timer(mTimeUntilBackup).PrintToString(timerText, 4);
         FEPrintf(mpDataBackupTimer, "%s", timerText);
     }
-    else ScriptUpdate::Apply(mpDataBackupBacking, 0x033113ACu);
+    else ScriptUpdate::Apply(mpDataBackupBacking, FE_KEY_LEAVE);
     float value = mTimeUntilBusted > 0.5f ? (mTimeUntilBusted - 0.5f) * 2.0f : 0.0f;
     ResizeBar::Apply(mpDataBustedBar0, value * mBustedBarOriginalWidth0, false);
-    ScriptUpdate::Apply(mpDataBustedBar0, mTimeUntilBusted > 0.5f ? 0x026DED57u : 0x001744B3u);
+    ScriptUpdate::Apply(mpDataBustedBar0, mTimeUntilBusted > 0.5f ? FE_KEY_ALERT : FE_KEY_INIT);
     if (mTimeUntilBusted > 0.5f) value = 0.9f;
     else if (mTimeUntilBusted > 0.1f) value = mTimeUntilBusted * 2.0f - 0.1f;
     else value = 0.0f;
     ResizeBar::Apply(mpDataBustedBar1, value * mBustedBarOriginalWidth1, false);
-    ScriptUpdate::Apply(mpDataBustedBar2, mTimeUntilBusted < 0.1f && mTimeUntilBusted > -0.1f ? 0x03826A28u : 0x001CA7C0u);
+    ScriptUpdate::Apply(mpDataBustedBar2, mTimeUntilBusted < 0.1f && mTimeUntilBusted > -0.1f ? FE_KEY_PULSE : FE_KEY_SHOW);
     if (mTimeUntilBusted < -0.5f) value = 1.0f;
     else if (mTimeUntilBusted < -0.1f) value = mTimeUntilBusted * -2.0f - 0.1f;
     else value = 0.0f;
     ResizeBar::Apply(mpDataBustedBar3, value * mBustedBarOriginalWidth3, true);
     value = mTimeUntilBusted < -0.5f ? (mTimeUntilBusted + 0.5f) * -2.0f : 0.0f;
     ResizeBar::Apply(mpDataBustedBar4, value * mBustedBarOriginalWidth4, true);
-    ScriptUpdate::Apply(mpDataBustedBar4, mTimeUntilBusted < -0.5f ? 0x026DED57u : 0x001744B3u);
+    ScriptUpdate::Apply(mpDataBustedBar4, mTimeUntilBusted < -0.5f ? FE_KEY_ALERT : FE_KEY_INIT);
 }

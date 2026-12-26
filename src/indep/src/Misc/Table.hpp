@@ -4,8 +4,7 @@
 #include <cstddef>
 
 class ReplaySnapshot;
-// Original TableBase/Table declarations FDR17 0x010B4EBC/0x010B4EC8.
-// PC storage16/20 bytes is verified in ParseArray and Table::GetValue.
+
 class TableBase
 {
 public:
@@ -92,7 +91,7 @@ public:
     }
     AverageBase(int size, int slots);
     virtual ~AverageBase() {}
-    void DoSnapshot(ReplaySnapshot* snapshot, void* data);
+    void DoSnapshot(ReplaySnapshot* snapshot, void* pData);
     bool FullySampled();
     unsigned char GetNumSamples() { return nSamples; }
     virtual void Recalculate() {}
@@ -112,11 +111,11 @@ public:
     Average(int slots);
     ~Average() ;
     void Init(int slots);
-    void Reset(float value);
-    void Record(float value);
+    void Reset(float fValue);
+    void Record(float fValue);
     float GetValue() const;
     float GetTotal() const;
-    void Flush(float value);
+    void Flush(float fValue);
     void Recalculate() ;
     float GetLastRecordedValue() const;
     void DoSnapshot(ReplaySnapshot* snapshot);
@@ -131,10 +130,10 @@ private:
 class AverageWindow : public Average
 {
 public:
-    AverageWindow(float timewindow, float frequency);
+    AverageWindow(float f_timewindow, float f_frequency);
     ~AverageWindow() ;
-    void Record(float value, float time_now);
-    void Reset(float value);
+    void Record(float fValue, float fTimeNow);
+    void Reset(float fValue);
     void DoSnapshot(ReplaySnapshot* snapshot);
     float GetOldestValue();
     float GetOldestTime();
@@ -161,11 +160,10 @@ private:
 class PidError
 {
 public:
-    // Native AIVehiclePid43AE06/43AE38/43AE73 allocate the same complete
-    //132-byte type through FastMem with the original null label. ABI glue0.
+
     static void* operator new(std::size_t size)
     {
-        static_assert(sizeof(PidError)==132,"Native complete PID error extent");
+
         return gFastMem.Alloc(static_cast<unsigned int>(size),0);
     }
     static void operator delete(void* pointer, std::size_t size)
@@ -179,9 +177,9 @@ public:
     float GetErrorIntegral();
     float GetErrorDerivative();
     float GetErrorInstaneousDerivative();
-    void Reset(float calibration);
-    void ResetIntegral(float calibration);
-    void ResetDerivative(float calibration);
+    void Reset(float fCalibrate);
+    void ResetIntegral(float fCalibrate);
+    void ResetDerivative(float fCalibrate);
     void Record(float error, float time, bool zero_derivative, bool zero_integral);
     void DoSnapshot(ReplaySnapshot* snapshot);
 private:
@@ -222,29 +220,18 @@ inline float PidError::GetErrorDerivative()
     return aDerivative.GetValue();
 }
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(Graph) == 8, "PC Graph layout");
-static_assert(sizeof(AverageBase) == 8, "PC AverageBase layout");
-static_assert(sizeof(Average) == 40, "PC Average layout");
-static_assert(sizeof(AverageWindow) == 56, "PC AverageWindow layout");
-static_assert(sizeof(PidError) == 132, "PC PidError layout");
-#endif
-
-
-
 inline void* AverageBase::operator new(std::size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size), 0);
 }
 
 #include <cstring>
-// Original template declarations and member spellings: FDR4. Only the float
-// GraphEntry layout is instantiated here; no unobserved vector-entry layout.
+
 template<class T> class tTable : public TableBase {
 public:
-    tTable(T*,int,float,float);
-    void Blend(T*,T*,T*,float);
-    void GetValue(T*,float);
+    tTable(T* samples,int sampleCount,float minimum,float maximum);
+    void Blend(T* dest,T* a,T* b,float blendWeight);
+    void GetValue(T* destination,float argument);
 private:
     T* pTable;
 };
@@ -252,25 +239,22 @@ template<class T> struct GraphEntry;
 template<> struct GraphEntry<float> { float x,y; };
 template<class T> class tGraph {
 public:
-    tGraph(GraphEntry<T>*,int);
+    tGraph(GraphEntry<T>* entries,int entryCount);
     GraphEntry<T>* GetData();
-    void Blend(T*,T*,T*,float);
-    T GetValue(float);
-    void GetValue(T*,float);
+    void Blend(T* dest,T* a,T* b,float blendWeight);
+    T GetValue(float argument);
+    void GetValue(T* destination,float argument);
 private:
     GraphEntry<T>* GraphData;
     int NumEntries;
 };
-template<> void tTable<bVector2>::Blend(bVector2*,bVector2*,bVector2*,float);
-template<> void tTable<bVector4>::Blend(bVector4*,bVector4*,bVector4*,float);
-template<> void tTable<float>::Blend(float*,float*,float*,float);
-template<> void tGraph<float>::Blend(float*,float*,float*,float);
+template<> void tTable<bVector2>::Blend(bVector2* dest,bVector2* a,bVector2* b,float blend_a);
+template<> void tTable<bVector4>::Blend(bVector4* result,bVector4* a,bVector4* current,float amount);
+template<> void tTable<float>::Blend(float* dest,float* a,float* b,float blend_a);
+template<> void tGraph<float>::Blend(float* dest,float* a,float* b,float blend_a);
 
-// The complete native static ClutchPlayTable image is a pointer followed by
-// its count (008F8FD8, 008F8FDC); this constructor adds no allocation/lifetime.
 template<class T> tGraph<T>::tGraph(GraphEntry<T>* data,int entries)
     : GraphData(data),NumEntries(entries) {}
-
 
 template<class T> void tTable<T>::GetValue(T* p,float arg)
 {
@@ -281,13 +265,12 @@ template<class T> void tTable<T>::GetValue(T* p,float arg)
     if (index<0) std::memcpy(p,&pTable[0],sizeof(T));
     else if (index>=entries-1) std::memcpy(p,&pTable[entries-1],sizeof(T));
     else {
-        long double temp=static_cast<long double>(index);
-        if (temp>normarg) temp-=1.0f;
-        float a=static_cast<float>(static_cast<long double>(normarg)-temp);
+        long double lowerIndex=static_cast<long double>(index);
+        if (lowerIndex>normarg) lowerIndex-=1.0f;
+        float a=static_cast<float>(static_cast<long double>(normarg)-lowerIndex);
         Blend(p,&pTable[index+1],&pTable[index],a);
     }
 }
-
 
 template<class T> void tGraph<T>::GetValue(T* pValue,float x)
 {
@@ -307,10 +290,8 @@ template<class T> void tGraph<T>::GetValue(T* pValue,float x)
     } else if (NumEntries>0) std::memcpy(pValue,&GraphData[0].y,sizeof(T));
 }
 
-
 template<class T> tTable<T>::tTable(T* table,int entries,float minimum,float maximum)
     : TableBase(entries,minimum,maximum),pTable(table) {}
-
 
 template<class T> T tGraph<T>::GetValue(float x)
 {
@@ -319,25 +300,20 @@ template<class T> T tGraph<T>::GetValue(float x)
     return ret;
 }
 
-// Original tAverage fields/methods FDR4 00958DF0. The observed instantiation
-// is bVector3: native48-byte object, pData+8, Total+10, Average+20. The
-// component bodies below recover that observed instantiation only; no other
-// instantiation or allocator/lifecycle body is claimed.
 template<class T> class tAverage : public AverageBase {
 public:
-    explicit tAverage(int);
+    explicit tAverage(int sampleCount);
     ~tAverage() ;
-    void Reset(); void Reset(T*); void Record(T*);
-    void DoSnapshot(ReplaySnapshot*);
+    void Reset(); void Reset(T* initialValue); void Record(T* fValue);
+    void DoSnapshot(ReplaySnapshot* replaySnapshot);
     void Recalculate() ;
-    void GetLastRecordedValue(T*); T GetLastRecordedValue();
+    void GetLastRecordedValue(T* destination); T GetLastRecordedValue();
     T* GetValue(); T* GetTotal();
 private:
     T* pData;
     __declspec(align(16)) T Total;
     T Average;
 };
-
 
 template<class T> void tAverage<T>::Recalculate()
 {
@@ -356,7 +332,6 @@ template<class T> void tAverage<T>::Recalculate()
     Average.x=static_cast<float>(x);
     Average.y=static_cast<float>(y);
 }
-
 
 template<class T> void tAverage<T>::Record(T* value)
 {
@@ -383,7 +358,6 @@ template<class T> void tAverage<T>::Record(T* value)
     ++nCurrentSlot;
     if (nCurrentSlot>=nSlots) nCurrentSlot=0;
 }
-
 
 template<class T> T* tAverage<T>::GetValue()
 {

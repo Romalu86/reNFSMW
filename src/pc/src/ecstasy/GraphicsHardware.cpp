@@ -1,9 +1,9 @@
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "GraphicsDevice.hpp"
 #include <CpuInstructions.h>
 #include <cstdint>
 
-// The exact ordered native table at008FAF20. Duplicate PCI identifiers and
-// the first-match scan are retained. These names describe PC-only data.
 struct GraphicsCardRating
 {
     unsigned int Vendor;
@@ -11,146 +11,145 @@ struct GraphicsCardRating
     float Rating;
 };
 static const GraphicsCardRating graphicsCardRatings[135] = {
-    { 0x10DEu, 0x0091u, 4.0f },
-    { 0x10DEu, 0x0045u, 4.0f },
-    { 0x10DEu, 0x0040u, 4.0f },
-    { 0x10DEu, 0x0041u, 4.0f },
-    { 0x10DEu, 0x0211u, 4.0f },
-    { 0x10DEu, 0x0212u, 4.0f },
-    { 0x10DEu, 0x0215u, 4.0f },
-    { 0x10DEu, 0x00F0u, 4.0f },
-    { 0x10DEu, 0x00F0u, 4.0f },
-    { 0x10DEu, 0x00F1u, 3.0f },
-    { 0x10DEu, 0x00F1u, 3.0f },
-    { 0x10DEu, 0x00F2u, 3.0f },
-    { 0x10DEu, 0x00F2u, 3.0f },
-    { 0x10DEu, 0x00F3u, 3.0f },
-    { 0x10DEu, 0x00F3u, 3.0f },
-    { 0x10DEu, 0x0342u, 3.0f },
-    { 0x10DEu, 0x0341u, 3.0f },
-    { 0x10DEu, 0x0333u, 3.0f },
-    { 0x10DEu, 0x0338u, 3.0f },
-    { 0x10DEu, 0x0331u, 3.0f },
-    { 0x10DEu, 0x0330u, 3.0f },
-    { 0x10DEu, 0x0312u, 3.0f },
-    { 0x10DEu, 0x0311u, 3.0f },
-    { 0x10DEu, 0x0323u, 2.0f },
-    { 0x10DEu, 0x0322u, 2.0f },
-    { 0x10DEu, 0x0321u, 2.0f },
-    { 0x10DEu, 0x0320u, 2.0f },
-    { 0x10DEu, 0x0332u, 3.0f },
-    { 0x10DEu, 0x0282u, 3.0f },
-    { 0x10DEu, 0x0280u, 3.0f },
-    { 0x10DEu, 0x0302u, 3.0f },
-    { 0x10DEu, 0x0309u, 3.0f },
-    { 0x10DEu, 0x0301u, 3.0f },
-    { 0x10DEu, 0x0308u, 3.0f },
-    { 0x10DEu, 0x018Au, 2.0f },
-    { 0x10DEu, 0x0180u, 2.0f },
-    { 0x10DEu, 0x0181u, 2.0f },
-    { 0x10DEu, 0x0182u, 2.0f },
-    { 0x10DEu, 0x0281u, 3.0f },
-    { 0x10DEu, 0x0289u, 2.0f },
-    { 0x10DEu, 0x0288u, 2.0f },
-    { 0x10DEu, 0x0286u, 2.0f },
-    { 0x10DEu, 0x01F0u, 2.0f },
-    { 0x10DEu, 0x0170u, 2.0f },
-    { 0x10DEu, 0x0171u, 2.0f },
-    { 0x10DEu, 0x0172u, 2.0f },
-    { 0x10DEu, 0x0173u, 2.0f },
-    { 0x10DEu, 0x0174u, 2.0f },
-    { 0x10DEu, 0x0175u, 2.0f },
-    { 0x10DEu, 0x0176u, 2.0f },
-    { 0x10DEu, 0x0179u, 2.0f },
-    { 0x10DEu, 0x017Au, 2.0f },
-    { 0x10DEu, 0x0178u, 2.0f },
-    { 0x10DEu, 0x017Bu, 2.0f },
-    { 0x10DEu, 0x0253u, 2.0f },
-    { 0x10DEu, 0x0251u, 2.0f },
-    { 0x10DEu, 0x0250u, 2.0f },
-    { 0x10DEu, 0x025Bu, 2.0f },
-    { 0x10DEu, 0x0259u, 2.0f },
-    { 0x10DEu, 0x0258u, 2.0f },
-    { 0x10DEu, 0x02A0u, 1.0f },
-    { 0x10DEu, 0x0151u, 1.0f },
-    { 0x10DEu, 0x01A0u, 1.0f },
-    { 0x10DEu, 0x01A0u, 1.0f },
-    { 0x10DEu, 0x0201u, 1.0f },
-    { 0x10DEu, 0x0202u, 1.0f },
-    { 0x10DEu, 0x0203u, 1.0f },
-    { 0x10DEu, 0x0113u, 1.0f },
-    { 0x10DEu, 0x0200u, 1.0f },
-    { 0x10DEu, 0x0112u, 1.0f },
-    { 0x10DEu, 0x0112u, 1.0f },
-    { 0x10DEu, 0x0112u, 1.0f },
-    { 0x10DEu, 0x0152u, 1.0f },
-    { 0x10DEu, 0x0153u, 1.0f },
-    { 0x10DEu, 0x0111u, 1.0f },
-    { 0x10DEu, 0x0111u, 1.0f },
-    { 0x10DEu, 0x0110u, 1.0f },
-    { 0x10DEu, 0x0150u, 1.0f },
-    { 0x10DEu, 0x0150u, 1.0f },
-    { 0x10DEu, 0x0150u, 1.0f },
-    { 0x10DEu, 0x0101u, 1.0f },
-    { 0x10DEu, 0x0102u, 1.0f },
-    { 0x10DEu, 0x0103u, 1.0f },
-    { 0x10DEu, 0x0100u, 1.0f },
-    { 0x1002u, 0x4E6Au, 4.0f },
-    { 0x1002u, 0x4E4Au, 4.0f },
-    { 0x1002u, 0x4E48u, 3.0f },
-    { 0x1002u, 0x4E68u, 3.0f },
-    { 0x1002u, 0x4E44u, 3.0f },
-    { 0x1002u, 0x4E64u, 3.0f },
-    { 0x1002u, 0x4E45u, 3.0f },
-    { 0x1002u, 0x4E65u, 3.0f },
-    { 0x1002u, 0x4172u, 3.0f },
-    { 0x1002u, 0x4152u, 3.0f },
-    { 0x1002u, 0x4150u, 3.0f },
-    { 0x1002u, 0x4170u, 3.0f },
-    { 0x1002u, 0x4152u, 3.0f },
-    { 0x1002u, 0x4151u, 3.0f },
-    { 0x1002u, 0x4172u, 2.0f },
-    { 0x1002u, 0x4E45u, 2.0f },
-    { 0x1002u, 0x4E65u, 2.0f },
-    { 0x1002u, 0x4164u, 2.0f },
-    { 0x1002u, 0x4144u, 2.0f },
-    { 0x1002u, 0x5960u, 2.0f },
-    { 0x1002u, 0x5940u, 2.0f },
-    { 0x1002u, 0x5961u, 2.0f },
-    { 0x1002u, 0x5941u, 2.0f },
-    { 0x1002u, 0x5834u, 0.0f },
-    { 0x1002u, 0x4966u, 2.0f },
-    { 0x1002u, 0x496Eu, 2.0f },
-    { 0x1002u, 0x4C66u, 2.0f },
-    { 0x1002u, 0x4C64u, 2.0f },
-    { 0x1002u, 0x514Cu, 2.0f },
-    { 0x1002u, 0x514Du, 2.0f },
-    { 0x1002u, 0x514Eu, 2.0f },
-    { 0x1002u, 0x514Fu, 2.0f },
-    { 0x1002u, 0x4242u, 2.0f },
-    { 0x1002u, 0x5157u, 1.0f },
-    { 0x1002u, 0x5157u, 1.0f },
-    { 0x1002u, 0x4C57u, 1.0f },
-    { 0x1002u, 0x4C58u, 1.0f },
-    { 0x1002u, 0x5144u, 1.0f },
-    { 0x1002u, 0x5145u, 1.0f },
-    { 0x1002u, 0x5146u, 1.0f },
-    { 0x1002u, 0x5147u, 1.0f },
-    { 0x1039u, 0x0315u, 1.0f },
-    { 0x1039u, 0x0000u, 1.0f },
-    { 0x1039u, 0x0000u, 1.0f },
-    { 0x1039u, 0x0000u, 1.0f },
-    { 0x1039u, 0x0000u, 1.0f },
-    { 0x102Bu, 0x0527u, 1.0f },
-    { 0x3D3Du, 0x0000u, 1.0f },
-    { 0x8086u, 0x0000u, 0.0f },
-    { 0x5333u, 0x0000u, 0.0f },
-    { 0x0000u, 0x0000u, 0.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_7800_GTX, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6800_GTNV40, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6800_ULTRA, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6800_NV40, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6800_NV48, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6800_LE, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6800_GTNV48, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_NVIDIA_HIGH_END_BRIDGE, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_NVIDIA_HIGH_END_BRIDGE, 4.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6600_GT, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6600_GT, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6600, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6600, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6200, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_6200, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5700, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5700_ULTRA, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5950_ULTRA_UINT, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO_FX_3000, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5900_UINT, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5900_ULTRA_UINT, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5600, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5600_ULTRA, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5200_LE, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5200_ALTERNATE, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5200_ULTRA, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5200, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5900_XT_UINT, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_TI_4800_SE, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_TI_4800, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5800, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO_FX_1000, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_FX_5800_ULTRA, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO_FX_2000, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO_NVS_280_SD, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_NVIDIA_MX_FAMILY, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_MX_440_AGP_8X, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_MX_440_SEAGP_8X, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_TI_4200_AGP_8X, 3.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO4_780_XGL, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO4_980_XGL, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_TI_4200_GO_AGP_8X, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_MXIGP, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_MX_460, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_MX_440, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_MX_420, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_MX_440_SE, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_440_GO, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_420_GO, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_420_GO32_M, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_440_GO64_M, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO_NVS, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO4_550_XGL, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO4_550_XGL_ALTERNATE, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_TI_4200, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_TI_4400, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE4_TI_4600, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO4_700_XGL, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO4_750_XGL, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO4_900_XGL, 2.0f },
+    { GPU_VENDOR_NVIDIA, GPU_XGPU, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_TI, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_MX_INTEGRATED, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_MX_INTEGRATED, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE3_TI_200, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE3_TI_500, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO_DCC, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO2_MXR, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE3, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_GO, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_GO, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_GO, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_ULTRA, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO2_PRO, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_MX_200, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_MX_200, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_MX, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_GTS, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_GTS, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE2_GTS, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_256_DDR, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_NVIDIA_LEGACY_ADAPTER, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_QUADRO, 1.0f },
+    { GPU_VENDOR_NVIDIA, GPU_GEFORCE_256_SDR, 1.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9800_XT_SECONDARY, 4.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9800_XXL, 4.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9800, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9800_PRO_SECONDARY, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9700, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9700_PRO_SECONDARY, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9500_PRO, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9500_PRO_SECONDARY_NE, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9600_RV_350_SECONDARY, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9600_RV_360, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9550, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9550_SECONDARY, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9600_RV_360, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9600_RV_350, 3.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9600_RV_350_SECONDARY, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9500_PRO, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9500_PRO_SECONDARY_NE, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9500_PRO_SECONDARY_AD, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9500, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9200_PRO, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9200_PRO_SECONDARY, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9200, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9200_SECONDARY, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9100_IGP, 0.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9000, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9000_SECONDARY, 2.0f },
+    { GPU_VENDOR_ATI, GPU_MOBILITY_FIRE_GL_9000, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_MOBILE_LD, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_8500, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_9100, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_LEGACY_QN, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_LEGACY_QO, 2.0f },
+    { GPU_VENDOR_ATI, GPU_ALL_IN_WONDER_RADEON_8500_DV, 2.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_7500, 1.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_7500, 1.0f },
+    { GPU_VENDOR_ATI, GPU_MOBILITY_RADEON_7500, 1.0f },
+    { GPU_VENDOR_ATI, GPU_MOBILITY_FIRE_GL_7800, 1.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_7200, 1.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_LEGACY_QE, 1.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_LEGACY_QF, 1.0f },
+    { GPU_VENDOR_ATI, GPU_RADEON_LEGACY_QG, 1.0f },
+    { GPU_VENDOR_SI_S, GPU_SIS_315, 1.0f },
+    { GPU_VENDOR_SI_S, GPU_UNSPECIFIED_DEVICE, 1.0f },
+    { GPU_VENDOR_SI_S, GPU_UNSPECIFIED_DEVICE, 1.0f },
+    { GPU_VENDOR_SI_S, GPU_UNSPECIFIED_DEVICE, 1.0f },
+    { GPU_VENDOR_SI_S, GPU_UNSPECIFIED_DEVICE, 1.0f },
+    { GPU_VENDOR_MATROX, GPU_MATROX_PARHELIA, 1.0f },
+    { GPU_VENDOR_THREE_D_LABS, GPU_UNSPECIFIED_DEVICE, 1.0f },
+    { GPU_VENDOR_INTEL, GPU_UNSPECIFIED_DEVICE, 0.0f },
+    { GPU_VENDOR_S3, GPU_UNSPECIFIED_DEVICE, 0.0f },
+    { GRAPHICS_END_OF_VENDOR_RATINGS, GPU_UNSPECIFIED_DEVICE, 0.0f },
 };
-int graphicsCpuClass;       //00982910
-long long measuredCpuMHz;  //00982918
+int graphicsCpuClass;
+long long measuredCpuMHz;
 
-// PC006CB190..006CB1DA.
 float RateGraphicsCard(unsigned int vendor, unsigned int device)
 {
     for (const GraphicsCardRating* entry = graphicsCardRatings; entry->Vendor; ++entry)
@@ -159,7 +158,6 @@ float RateGraphicsCard(unsigned int vendor, unsigned int device)
     return 1.0f;
 }
 
-// PC006CB1E0..006CB212.
 bool IsKnownGraphicsCard(unsigned int vendor, unsigned int device)
 {
     for (const GraphicsCardRating* entry = graphicsCardRatings; entry->Vendor; ++entry)
@@ -168,8 +166,6 @@ bool IsKnownGraphicsCard(unsigned int vendor, unsigned int device)
     return false;
 }
 
-// Leave the toggled ID bit in place and use the return value from
-// SetProcessAffinityMask as the serializing CPUID leaf.
 #pragma inline_depth(0)
 long long MeasureCpuMHz(unsigned int milliseconds)
 {
@@ -179,7 +175,7 @@ long long MeasureCpuMHz(unsigned int milliseconds)
         return 0;
     int registers[4];
     CpuInstructions::Identify(registers, 1);
-    if (!(registers[3] & 0x10))
+    if (!(registers[3] & CPU_FEATURE_TIMESTAMP_COUNTER))
         return 0;
     LARGE_INTEGER frequency;
     if (!QueryPerformanceFrequency(&frequency))
@@ -210,14 +206,12 @@ long long MeasureCpuMHz(unsigned int milliseconds)
         / (static_cast<float>(elapsed)
             / static_cast<float>(static_cast<unsigned long long>(frequency.QuadPart)));
     const long long integerHz = static_cast<long long>(hz);
-    // Native rounds to signed integer Hz before multiplying by this float.
+
     measuredCpuMHz = static_cast<long long>(static_cast<float>(integerHz) * 1.0e-6f);
     return measuredCpuMHz;
 }
 #pragma inline_depth()
 
-// PC006D9850..006D98DF. The actual dispatch uses the low nibble of EBX,
-// not the CPU family bits of EAX. It is deliberately retained as observed.
 #pragma optimize("s", on)
 #pragma auto_inline(off)
 void ClassifyIntelCpu()
@@ -239,7 +233,6 @@ void ClassifyIntelCpu()
 #pragma auto_inline(on)
 #pragma optimize("", on)
 
-// PC006D9900..006D997F.
 void ClassifyAmdCpu()
 {
     if (!CpuInstructions::ToggleIdFlag())
@@ -255,7 +248,6 @@ void ClassifyAmdCpu()
         graphicsCpuClass = 5;
 }
 
-// PC006DD230..006DD365.
 #pragma inline_depth(0)
 float RateCpuAndInitialize()
 {
@@ -265,15 +257,15 @@ float RateCpuAndInitialize()
     CpuInstructions::Identify(registers, 0);
     switch (static_cast<unsigned int>(registers[1]))
     {
-    case 0x756E6547u:
+    case CPU_VENDOR_PREFIX_GENUINE_INTEL:
         MeasureCpuMHz(50);
         ClassifyIntelCpu();
         break;
-    case 0x68747541u:
+    case CPU_VENDOR_PREFIX_AUTHENTIC_AMD:
         MeasureCpuMHz(50);
         ClassifyAmdCpu();
         break;
-    case 0x69727943u:
+    case CPU_VENDOR_PREFIX_CYRIX_INSTEAD:
         graphicsCpuClass = 1;
         measuredCpuMHz = 0;
         break;
@@ -298,9 +290,6 @@ float RateCpuAndInitialize()
 }
 #pragma inline_depth()
 
-
-// PC006DD380..006DD43B. The x87 status test keeps the CPU rating only
-// when it is less than the GPU rating; equal/unordered selects the latter.
 float RateGraphicsSystem(const D3DADAPTER_IDENTIFIER9* adapter)
 {
     const float gpu = RateGraphicsCard(adapter->VendorId, adapter->DeviceId);
@@ -312,13 +301,12 @@ float RateGraphicsSystem(const D3DADAPTER_IDENTIFIER9* adapter)
     else rating = 4.0f;
     if (!(rating < gpu))
         rating = gpu;
-    if (adapter->VendorId == 0x18CAu || adapter->VendorId == 0x8086u
-        || (adapter->VendorId == 0x1002u && adapter->DeviceId == 0x5834u))
+    if (adapter->VendorId == GPU_VENDOR_XGI || adapter->VendorId == GPU_VENDOR_INTEL
+        || (adapter->VendorId == GPU_VENDOR_ATI && adapter->DeviceId == GPU_RADEON_9100_IGP))
         rating = 0.0f;
     return rating;
 }
 
-// PC006CB240..006CB246, low DWORD of the actual cached signed64-bit value.
 int GetCpuMHzLow()
 {
     return static_cast<int>(static_cast<unsigned int>(measuredCpuMHz));
@@ -332,7 +320,7 @@ int egAlphaC=0;
 int egAlphaD=0;
 int egAlphaF=0;
 
-int eClampTopLeft(bool,int value)
+int eClampTopLeft(bool bOnOff,int value)
 {
     return value;
 }

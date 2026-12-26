@@ -1,3 +1,6 @@
+#include "../../../Identifiers/Events.hpp"
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../../FEManager.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
@@ -8,7 +11,6 @@
 #include "../../../../bware/inc/bware.hpp"
 class FEString;
 
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
 #include "../../SubTitle.hpp"
 #include "InGameTutorialScreen.hpp"
 #include "../../../world/CarLoader.hpp"
@@ -16,7 +18,7 @@ class FEString;
 #include "../../../eaxsound/EAXSound.hpp"
 #include "../../../Main/Event.h"
 #include "../../../Generated/Messages/MNotifyMovieFinished.h"
-void MiniMainLoop(); // Original misc/Main.cpp boundary00663C90; declaration only.
+void MiniMainLoop();
 extern const char* gLoadinScreenPackageName;
 
 #pragma data_seg(push, ".data$522")
@@ -25,7 +27,7 @@ char InGameAnyTutorialScreen::MovieFilename[64]="unknown";
 class EFadeScreenOff : public Event
 {
 public:
-    // Original nested type record 0x011FF108.
+
     struct StaticData : public Event::StaticData
     {
         int fDurationScript;
@@ -37,7 +39,6 @@ private:
     int fDurationScript;
 };
 
-
 #pragma data_seg(push, ".data$524")
 static const char* InGameTutorialScreenName="InGameAnyTutorial.fng";
 #pragma data_seg(pop)
@@ -46,7 +47,6 @@ static char inGameTutorialReturnPackage_[64]="unknown";
 #pragma data_seg(pop)
 static bool inGameTutorialHasReturnPackage_=false;
 
-// PC 0058F610; complete native80-byte screen, original debugscalar overload.
 MenuScreen* InGameAnyTutorialScreen::Create(ScreenConstructorData* sd)
 {
     return ::new ("InGameAnyTutorialScreen", 0) InGameAnyTutorialScreen(sd);
@@ -58,8 +58,8 @@ InGameAnyTutorialScreen::InGameAnyTutorialScreen(ScreenConstructorData* sd) : Me
     FEManager::Get()->AllowControllerError(false);
     while(TheCarLoader.IsLoadingInProgress() || TheTrackStreamer.IsLoadingInProgress() || g_pEAXSound->AreResourceLoadsPending()) MiniMainLoop();
     if(cFEng::Get()->IsPackagePushed("EA_Trax.fng")) cFEng::Get()->PopNoControlPackage("EA_Trax.fng");
-    FEngSetMovieName(static_cast<FEMovie*>(FEngFindObject(GetPackageName(),0x0348FF9F)),MovieFilename);
-    if(eIsWidescreen()) cFEng::Get()->QueuePackageMessage(0x70D2183B,GetPackageName(),0);
+    FEngSetMovieName(static_cast<FEMovie*>(FEngFindObject(GetPackageName(),FE_KEY_MOVIE_INT)),MovieFilename);
+    if(eIsWidescreen()) cFEng::Get()->QueuePackageMessage(FE_MSG_TUTORIAL_PREVIOUS_INT,GetPackageName(),0);
     CareerSettings* career=FEDatabase->GetUserProfile(0)->GetCareer();
     bool canSkip=true;unsigned int titleHash=0;
     if(bStrCmp(MovieFilename,"drag_tutorial")==0)
@@ -87,19 +87,19 @@ InGameAnyTutorialScreen::InGameAnyTutorialScreen(ScreenConstructorData* sd) : Me
         if(career && !career->HasDonePursuitTutorial()) { canSkip=false;career->SetHasDonePursuitTutorial(); }
         titleHash=FEngHashString("TUTORIAL_PURSUIT");
     }
-    if(canSkip) cFEng::Get()->QueuePackageMessage(0x59291F95,GetPackageName(),0);
+    if(canSkip) cFEng::Get()->QueuePackageMessage(FE_MSG_TUTORIAL_NEXT_INT,GetPackageName(),0);
     unsigned int labelHash=bStringHash("_LABEL",static_cast<int>(titleHash));
-    FEngSetLanguageHash(GetPackageName(),0x5A0EE0D9,labelHash);
-    FEngSetLanguageHash(GetPackageName(),0xF414BF3E,labelHash);
-    FEngSetLanguageHash(GetPackageName(),0x5A0EE0D8,labelHash);
-    FEngSetLanguageHash(GetPackageName(),0x07D2EA5D,labelHash);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_FIRST_CAPTION_INT,labelHash);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_SECOND_CAPTION_NATIVE,labelHash);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_THIRD_CAPTION_INT,labelHash);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_FOURTH_CAPTION_INT,labelHash);
     tutorialSubtitler_.BeginningMovie(MovieFilename,GetPackageName());
-    new EFadeScreenOff(0x014035FB);
+    new EFadeScreenOff(FE_KEY_HUD_FADE_SCREEN_OFF);
 }
 
-void InGameAnyTutorialScreen::SetMovieName(const char* name)
+void InGameAnyTutorialScreen::SetMovieName(const char* filename)
 {
-    bStrNCpy(MovieFilename,name,64);
+    bStrNCpy(MovieFilename,filename,64);
 }
 
 void InGameAnyTutorialScreen::LaunchMovie(const char* movieName,const char* returnPackage)
@@ -114,15 +114,15 @@ void InGameAnyTutorialScreen::LaunchMovie(const char* movieName,const char* retu
 void InGameAnyTutorialScreen::DismissMovie()
 {
     inGameMoviePlaying_=false;
-    MNotifyMovieFinished().Post(UCrc32(0x20D60DBF));
+    MNotifyMovieFinished().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL_INT));
     cFEng::Get()->QueuePackagePop(0);
-    cFEng::Get()->QueueGameMessage(0xC3960EB9,inGameTutorialReturnPackage_,0xFF);
+    cFEng::Get()->QueueGameMessage(FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE,inGameTutorialReturnPackage_,FE_MSG_ALL_PLAYERS);
     new EFadeScreenOn(false);
 }
 
-void InGameAnyTutorialScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void InGameAnyTutorialScreen::NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     tutorialSubtitler_.Update(message);
-    if(message==0x406415E3 || message==0xB5AF2461) { DismissMovie();tutorialSubtitler_.Update(0xC3960EB9); }
-    else if(message==0xC3960EB9) DismissMovie();
+    if(message==FE_MSG_PAD_ACCEPT_INT || message==FE_MSG_PAD_START_NATIVE) { DismissMovie();tutorialSubtitler_.Update(FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE); }
+    else if(message==FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE) DismissMovie();
 }

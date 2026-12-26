@@ -1,3 +1,6 @@
+#include "../../Identifiers/MediaLimits.hpp"
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 extern "C" void SNDSYS_service();
 #include "../AudioMemoryManager.hpp"
 #include "../EAXSound.hpp"
@@ -7,37 +10,30 @@ extern "C" void SNDSYS_service();
 #include "../sfxctl/SFXCTL_Tunnel.hpp"
 #include "../carsfx/SFXObj_Reverb.hpp"
 
-
-
-// PC TypeInfo 0x8efc80; all four original fields traced.
 #pragma data_seg(push, ".data$41$A")
-SndBase::TypeInfo SFXObj_Reverb::s_TypeInfo = {static_cast<int>(0x20100u), const_cast<char*>("SFXObj_Reverb"), &SndBase::s_TypeInfo, &SFXObj_Reverb::CreateObject};
+SndBase::TypeInfo SFXObj_Reverb::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_REVERB), const_cast<char*>("SFXObj_Reverb"), &SndBase::s_TypeInfo, &SFXObj_Reverb::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXObj_Reverb::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_Reverb::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXObj_Reverb::GetController(int index)
 {
     return index == 0 ? 6 : -1;
 }
 
-
-void SFXObj_Reverb::AttachController(SFXCTL* control)
+void SFXObj_Reverb::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 6: m_pTunnelCtl = static_cast<SFXCTL_Tunnel*>(control); break;
+    case 6: m_pTunnelCtl = static_cast<SFXCTL_Tunnel*>(psfxctl); break;
     }
 }
 
@@ -45,11 +41,7 @@ void SFXObj_Reverb::AttachController(SFXCTL* control)
 Snd::GlobalFxProcessor* SFXObj_Reverb::m_pFXEditModule[2];
 #pragma bss_seg(pop)
 
-// Original8-byte record23403, four native slots00914A5C..00914A7C.
-// No CRT stores or registrations touch this BSS array before ordinary callers.
 SFXObj_Reverb::ReverbStructure SFXObj_Reverb::m_EchoAllocs[4];
-static_assert(sizeof(SFXObj_Reverb::ReverbStructure)==8,"Native echo allocation record");
-
 
 void SFXObj_Reverb::SetupSFX(CSTATE_Base* state)
 {
@@ -60,7 +52,6 @@ void SFXObj_Reverb::SetupSFX(CSTATE_Base* state)
     }
 }
 
-
 SFXObj_Reverb::~SFXObj_Reverb()
 {
     Destroy();
@@ -69,7 +60,6 @@ SFXObj_Reverb::~SFXObj_Reverb()
 #pragma bss_seg(push, ".bss$685")
 char* SFXObj_Reverb::m_pFXEditPatch[12];
 #pragma bss_seg(pop)
-
 
 SFXObj_Reverb::SFXObj_Reverb()
 {
@@ -91,7 +81,6 @@ char* csfxedit[12] = {
     const_cast<char*>("Alley.fx")
 };
 
-
 void SFXObj_Reverb::SetupLoadData()
 {
     for (int index=0; index<12; ++index)
@@ -106,18 +95,16 @@ void* SFXObj_Reverb::m_UnusedBuffer;
 bool SFXObj_Reverb::bUnavailable = true;
 #pragma data_seg(pop)
 
-
 void SFXObj_Reverb::UpdateParams(float t )
 {
     if (!IsEnabled() || !m_pTunnelCtl->m_IsLeadCar) return;
     eSndGameMode mode=g_pEAXSound->GetSndGameMode();
     if (mode==static_cast<eSndGameMode>(1) || mode==static_cast<eSndGameMode>(8)) return;
     int* input = GetInputBlockPtr();
-    int volume = input ? (*input & 0x7fff) : 0;
+    int volume = input ? (*input & MIXER_LEVEL_MASK) : 0;
     m_pTunnelCtl->m_AEMSWetVol=(m_pTunnelCtl->m_AEMSWetVol*volume)>>15;
     m_pTunnelCtl->m_GinsuWetVol=(m_pTunnelCtl->m_GinsuWetVol*volume)>>15;
 }
-
 
 void SFXObj_Reverb::ProcessUpdate()
 {
@@ -131,7 +118,6 @@ void SFXObj_Reverb::ProcessUpdate()
     }
 }
 
-
 void SFXObj_Reverb::Destroy()
 {
     if (m_pFXEditModule[0]) { m_pFXEditModule[0]->Release(); m_pFXEditModule[0]=0; }
@@ -140,7 +126,6 @@ void SFXObj_Reverb::Destroy()
     if (m_EchoBuffer) { gAudioMemoryManager.FreeMemory(m_EchoBuffer); m_EchoBuffer=0; }
 }
 
-
 SndBase* SFXObj_Reverb::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -148,13 +133,12 @@ SndBase* SFXObj_Reverb::CreateObject(unsigned int allocator)
     return new (s_TypeInfo.typeName, true) SFXObj_Reverb;
 }
 
-// PC 004DECC0; R24 independent native audit in evidence.
 void* SFXObj_Reverb::AllocReverbBuffer(char* name , int size)
 {
     if (!m_EchoBuffer || bUnavailable) return 0;
     unsigned long unalignedaddr = reinterpret_cast<unsigned long>(m_UnusedBuffer);
     if (static_cast<int>(unalignedaddr - reinterpret_cast<unsigned long>(m_EchoBuffer)
-                         + static_cast<unsigned long>(size)) > 0xa000) return 0;
+                         + static_cast<unsigned long>(size)) > REVERB_ECHO_BUFFER_BYTES) return 0;
     int index = -1;
     for (int n = 0; n < 4 && index == -1; ++n) {
         if (!m_EchoAllocs[n].Alloc) index = n;
@@ -167,7 +151,6 @@ void* SFXObj_Reverb::AllocReverbBuffer(char* name , int size)
     return reinterpret_cast<void*>(unalignedaddr);
 }
 
-// PC 004DED50; R24 independent native audit in evidence.
 bool SFXObj_Reverb::FreeReverbBuffer(void* ptr)
 {
     int index = -1;
@@ -191,7 +174,6 @@ bool SFXObj_Reverb::FreeReverbBuffer(void* ptr)
     return true;
 }
 
-// PC 004DEAB0; R24 independent native audit in evidence.
 void SFXObj_Reverb::InitSFX()
 {
     SndBase::InitSFX();

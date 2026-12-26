@@ -1,31 +1,31 @@
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../database/FEDatabase.hpp"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 #include <cmath>
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeSpeedometer.hpp"
 
-// PC 0059E7F0 | PS2 __11SpeedometerPQ33UTL3COM6ObjectPCci
-Speedometer::Speedometer(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,0x08000000ULL), ISpeedometer(owner), mSpeed(0.0f) {
+Speedometer::Speedometer(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+: HudElement(pkg_name,HUD_FEATURE_SPEEDOMETER), ISpeedometer(owner), mSpeed(0.0f) {
     RegisterGroup(FEHashUpper("SpeedometerGroup"));
-    mpSpeedDigit1=static_cast<FEString*>(FEngFindObject(package,FEHashUpper("SPEED_DIGIT_1")));
-    mpSpeedDigit2=static_cast<FEString*>(FEngFindObject(package,FEHashUpper("SPEED_DIGIT_2")));
-    mpSpeedDigit3=static_cast<FEString*>(FEngFindObject(package,FEHashUpper("SPEED_DIGIT_3")));
-    SpeedUnits=static_cast<FEString*>(FEngFindObject(package,FEHashUpper("3rdPersonSpeedUnits")));
+    mpSpeedDigit1=static_cast<FEString*>(FEngFindObject(pkg_name,FEHashUpper("SPEED_DIGIT_1")));
+    mpSpeedDigit2=static_cast<FEString*>(FEngFindObject(pkg_name,FEHashUpper("SPEED_DIGIT_2")));
+    mpSpeedDigit3=static_cast<FEString*>(FEngFindObject(pkg_name,FEHashUpper("SPEED_DIGIT_3")));
+    SpeedUnits=static_cast<FEString*>(FEngFindObject(pkg_name,FEHashUpper("3rdPersonSpeedUnits")));
 }
-
 
 void Speedometer::Update(IPlayer* player )
 {
     float speed;
     if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) {
         speed=static_cast<float>(std::fabs(static_cast<long double>(mSpeed))*3.599999904632568359375f);
-        FEPrintf(SpeedUnits,GetTranslatedString(static_cast<int>(0x8569A25Fu)));
+        FEPrintf(SpeedUnits,GetTranslatedString(static_cast<int>(FE_KEY_HUD_KMH)));
     } else {
         speed=static_cast<float>(std::fabs(static_cast<long double>(mSpeed))*2.2369899749755859375f);
-        FEPrintf(SpeedUnits,GetTranslatedString(static_cast<int>(0x8569AB44u)));
+        FEPrintf(SpeedUnits,GetTranslatedString(static_cast<int>(FE_KEY_HUD_MPH)));
     }
     int digit3=static_cast<int>(static_cast<long long>(static_cast<long double>(speed)*0.00999999977648258209228515625f));
     long double a=static_cast<long double>(speed)-static_cast<long double>(digit3)*100.0f;

@@ -1,3 +1,5 @@
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/FrontEnd.hpp"
 #include "FEWideString.h"
 #include "FETypes.h"
 #include <cstring>
@@ -37,14 +39,14 @@ struct ColorSpecialSequence
 
     bool operator==(const short* string)
     {
-        const char* p = pCharString;
-        if (!p) return false;
+        const char* textCursor = pCharString;
+        if (!textCursor) return false;
         const short* wideText = string;
-        while (*p && *wideText)
+        while (*textCursor && *wideText)
         {
             const short wideChar = *wideText;
-            if (static_cast<short>(*p) != wideChar) return false;
-            ++p;
+            if (static_cast<short>(*textCursor) != wideChar) return false;
+            ++textCursor;
             ++wideText;
         }
         return true;
@@ -53,12 +55,12 @@ struct ColorSpecialSequence
     bool operator==(const char* string)
     {
         if (!pCharString) return false;
-        const char* p = pCharString;
+        const char* textCursor = pCharString;
         const char* text=string;
-        while (*p && *text)
+        while (*textCursor && *text)
         {
-            if (*p != *text) return false;
-            ++p;
+            if (*textCursor != *text) return false;
+            ++textCursor;
             ++text;
         }
         return true;
@@ -67,12 +69,12 @@ struct ColorSpecialSequence
     bool operator==(const unsigned char* string)
     {
         if (!pCharString) return false;
-        const unsigned char* p = reinterpret_cast<const unsigned char*>(pCharString);
+        const unsigned char* textCursor = reinterpret_cast<const unsigned char*>(pCharString);
         const unsigned char* text=string;
-        while (*p && *text)
+        while (*textCursor && *text)
         {
-            if (*p != *text) return false;
-            ++p;
+            if (*textCursor != *text) return false;
+            ++textCursor;
             ++text;
         }
         return true;
@@ -81,27 +83,27 @@ struct ColorSpecialSequence
 
 ColorSpecialSequence SpecialColorCharacters[14] =
 {
-    { const_cast<char*>("cmod"), static_cast<short>(0xc100) },
-    { const_cast<char*>("cset"), static_cast<short>(0xc200) },
-    { const_cast<char*>("cseta"), static_cast<short>(0xc300) },
-    { const_cast<char*>("cadd"), static_cast<short>(0xc400) },
-    { const_cast<char*>("wa"), static_cast<short>(0x8600) },
-    { const_cast<char*>("sr"), static_cast<short>(0x8700) },
-    { const_cast<char*>("sg"), static_cast<short>(0x8800) },
-    { const_cast<char*>("sb"), static_cast<short>(0x8900) },
-    { const_cast<char*>("r"), static_cast<short>(0x8100) },
-    { const_cast<char*>("g"), static_cast<short>(0x8200) },
-    { const_cast<char*>("b"), static_cast<short>(0x8300) },
-    { const_cast<char*>("a"), static_cast<short>(0x8400) },
-    { const_cast<char*>("w"), static_cast<short>(0x8500) },
+    { const_cast<char*>("cmod"), static_cast<short>(FE_FONT_MODE_ORIGINAL) },
+    { const_cast<char*>("cset"), static_cast<short>(FE_FONT_MODE_ORIGINAL_ALPHA) },
+    { const_cast<char*>("cseta"), static_cast<short>(FE_FONT_MODE_CURRENT) },
+    { const_cast<char*>("cadd"), static_cast<short>(FE_FONT_MODE_ADDITIVE) },
+    { const_cast<char*>("wa"), static_cast<short>(FE_FONT_MODE_SET_WHITE_ALPHA) },
+    { const_cast<char*>("sr"), static_cast<short>(FE_FONT_MODE_SET_SHADOW_RED) },
+    { const_cast<char*>("sg"), static_cast<short>(FE_FONT_MODE_SET_SHADOW_GREEN) },
+    { const_cast<char*>("sb"), static_cast<short>(FE_FONT_MODE_SET_SHADOW_BLUE) },
+    { const_cast<char*>("r"), static_cast<short>(FE_FONT_MODE_SET_RED) },
+    { const_cast<char*>("g"), static_cast<short>(FE_FONT_MODE_SET_GREEN) },
+    { const_cast<char*>("b"), static_cast<short>(FE_FONT_MODE_SET_BLUE) },
+    { const_cast<char*>("a"), static_cast<short>(FE_FONT_MODE_SET_ALPHA) },
+    { const_cast<char*>("w"), static_cast<short>(FE_FONT_MODE_SET_WHITE) },
     { 0, 0 }
 };
 
-unsigned int GetStringLength(const short* string)
+unsigned int GetStringLength(const short* pString)
 {
     unsigned int length = 0;
-    if (string)
-        while (string[length])
+    if (pString)
+        while (pString[length])
             ++length;
     return length;
 }
@@ -211,40 +213,40 @@ unsigned int FEWideString::Length() const
     return GetStringLength(mpsString);
 }
 
-void FEWideString::SetLength(unsigned int length)
+void FEWideString::SetLength(unsigned int newLength)
 {
-    if (length > Length())
+    if (newLength > Length())
     {
-        mulBufferLength = length;
-        short* string = new short[length + 1];
+        mulBufferLength = newLength;
+        short* string = new short[newLength + 1];
         CopyString(string, mpsString);
         delete[] mpsString;
         mpsString = string;
     }
 }
 
-char* FEWideString::Convert(char* destination) const
+char* FEWideString::Convert(char* pString) const
 {
-    if (!destination)
+    if (!pString)
         return 0;
-    destination[0] = 0;
+    pString[0] = 0;
     if (mpsString)
     {
         unsigned int i = 0;
         while (mpsString[i])
         {
-            destination[i] = static_cast<char>(mpsString[i]);
+            pString[i] = static_cast<char>(mpsString[i]);
             ++i;
         }
-        destination[i] = 0;
+        pString[i] = 0;
     }
-    return destination;
+    return pString;
 }
 
-short* FEWideString::AllocateString(unsigned int length)
+short* FEWideString::AllocateString(unsigned int newLength)
 {
-    if (length > mulBufferLength)
-        SetLength(length);
+    if (newLength > mulBufferLength)
+        SetLength(newLength);
     return mpsString;
 }
 
@@ -259,10 +261,10 @@ void FEWideString::ConvertFromSpecial(char* destination)
     for (unsigned int i = 0; mpsString[i]; ++i)
     {
         unsigned short character = static_cast<unsigned short>(mpsString[i]);
-        if (character & 0x8000)
+        if (character & FE_STRING_SPECIAL_MARKER)
         {
             for (ColorSpecialSequence* special = SpecialColorCharacters; special->pCharString; ++special)
-                if (static_cast<unsigned short>(special->ConvertedCode) == (character & 0xff01))
+                if (static_cast<unsigned short>(special->ConvertedCode) == (character & FE_STRING_SPECIAL_CODE_MASK))
                 {
                     GenerateEscapeSequence(destination + output, special->pCharString, character & 255);
                     output += static_cast<unsigned int>(std::strlen(destination + output));
@@ -286,10 +288,10 @@ void FEWideString::ConvertFromSpecial(short* destination)
     for (unsigned int i = 0; mpsString[i]; ++i)
     {
         unsigned short character = static_cast<unsigned short>(mpsString[i]);
-        if (character & 0x8000)
+        if (character & FE_STRING_SPECIAL_MARKER)
         {
             for (ColorSpecialSequence* special = SpecialColorCharacters; special->pCharString; ++special)
-                if (static_cast<unsigned short>(special->ConvertedCode) == (character & 0xff01))
+                if (static_cast<unsigned short>(special->ConvertedCode) == (character & FE_STRING_SPECIAL_CODE_MASK))
                 {
                     char string[256];
                     GenerateEscapeSequence(string, special->pCharString, character & 255);
@@ -314,10 +316,10 @@ void FEWideString::ConvertFromSpecial(FEWideString& destination)
     for (unsigned int i = 0; mpsString[i]; ++i)
     {
         unsigned short character = static_cast<unsigned short>(mpsString[i]);
-        if (character & 0x8000)
+        if (character & FE_STRING_SPECIAL_MARKER)
         {
             for (ColorSpecialSequence* special = SpecialColorCharacters; special->pCharString; ++special)
-                if (static_cast<unsigned short>(special->ConvertedCode) == (character & 0xff01))
+                if (static_cast<unsigned short>(special->ConvertedCode) == (character & FE_STRING_SPECIAL_CODE_MASK))
                 {
                     char string[256];
                     GenerateEscapeSequence(string, special->pCharString, character & 255);
@@ -335,35 +337,35 @@ void FEWideString::ConvertFromSpecial(FEWideString& destination)
     ConvertFromSpecial(destination.AllocateString(length + 1));
 }
 
-void HandleWideStringCommand(short command, FEColor& color, FEColor& currentColor,
-    const FEColor& originalColor, unsigned int& mode)
+void HandleWideStringCommand(short usCommand, FEColor& stRet, FEColor& currentColor,
+    const FEColor& stColour, unsigned int& ulMode)
 {
-    if (!mode)
-        mode = 0xffffc100;
-    unsigned int value = static_cast<unsigned char>(command);
-    int operation = static_cast<short>(command & 0xff01);
+    if (!ulMode)
+        ulMode = FE_FONT_MODE_WIDE_STRING_ORIGINAL;
+    unsigned int value = static_cast<unsigned char>(usCommand);
+    int operation = static_cast<short>(usCommand & FE_STRING_SPECIAL_CODE_MASK);
     switch (operation)
     {
-    case static_cast<short>(0x8100): currentColor.r = value; break;
-    case static_cast<short>(0x8200): currentColor.g = value; break;
-    case static_cast<short>(0x8300): currentColor.b = value; break;
-    case static_cast<short>(0x8400): currentColor.a = value; break;
-    case static_cast<short>(0x8500): currentColor.b = currentColor.g = currentColor.r = value; break;
-    case static_cast<short>(0x8600): currentColor.a = currentColor.b = currentColor.g = currentColor.r = value; break;
-    case static_cast<short>(0x8700): currentColor.b = currentColor.g = 0; currentColor.r = value; break;
-    case static_cast<short>(0x8800): currentColor.b = currentColor.r = 0; currentColor.g = value; break;
-    case static_cast<short>(0x8900): currentColor.g = currentColor.r = 0; currentColor.b = value; break;
-    case static_cast<short>(0xc100):
-    case static_cast<short>(0xc200):
-    case static_cast<short>(0xc300):
-    case static_cast<short>(0xc400): mode = static_cast<unsigned int>(operation); break;
+    case static_cast<short>(FE_FONT_MODE_SET_RED): currentColor.r = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_GREEN): currentColor.g = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_BLUE): currentColor.b = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_ALPHA): currentColor.a = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_WHITE): currentColor.b = currentColor.g = currentColor.r = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_WHITE_ALPHA): currentColor.a = currentColor.b = currentColor.g = currentColor.r = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_SHADOW_RED): currentColor.b = currentColor.g = 0; currentColor.r = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_SHADOW_GREEN): currentColor.b = currentColor.r = 0; currentColor.g = value; break;
+    case static_cast<short>(FE_FONT_MODE_SET_SHADOW_BLUE): currentColor.g = currentColor.r = 0; currentColor.b = value; break;
+    case static_cast<short>(FE_FONT_MODE_ORIGINAL):
+    case static_cast<short>(FE_FONT_MODE_ORIGINAL_ALPHA):
+    case static_cast<short>(FE_FONT_MODE_CURRENT):
+    case static_cast<short>(FE_FONT_MODE_ADDITIVE): ulMode = static_cast<unsigned int>(operation); break;
     }
-    switch (mode)
+    switch (ulMode)
     {
-    case 0xffffc100: color = originalColor.Modulate(currentColor); break;
-    case 0xffffc200: color = currentColor; color.a = originalColor.a; break;
-    case 0xffffc300: color = currentColor; break;
-    case 0xffffc400: color = originalColor; color += currentColor; break;
+    case FE_FONT_MODE_WIDE_STRING_ORIGINAL: stRet = stColour.Modulate(currentColor); break;
+    case FE_FONT_MODE_WIDE_STRING_ORIGINAL_ALPHA: stRet = currentColor; stRet.a = stColour.a; break;
+    case FE_FONT_MODE_WIDE_STRING_CURRENT: stRet = currentColor; break;
+    case FE_FONT_MODE_WIDE_STRING_ADDITIVE: stRet = stColour; stRet += currentColor; break;
     }
 }
 

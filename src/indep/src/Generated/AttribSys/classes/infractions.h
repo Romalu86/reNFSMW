@@ -1,12 +1,13 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 
 namespace Attrib { namespace Gen {
 
 class infractions : public Instance {
 public:
-    // PC 0056EBA0.
-    static unsigned int ClassKey() { return 0x2870DE90u; }
+
+    static unsigned int ClassKey() { return ATTR_CLASS_INFRACTIONS; }
     infractions(unsigned int key, unsigned int msgPort, UTL::COM::IUnknown* owner);
     ~infractions();
     struct _LayoutStruct { unsigned int amount; };

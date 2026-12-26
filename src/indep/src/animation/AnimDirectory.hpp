@@ -48,10 +48,10 @@ public:
             }
         }
     }
-    void SetFileCount(unsigned int);
-    void SetFileName(unsigned int, char*);
-    void SetSceneCount(unsigned int);
-    void SetSceneLoadInfo(unsigned int, const AnimSceneLoadInfo&);
+    void SetFileCount(unsigned int fileCount);
+    void SetFileName(unsigned int entryIndex, char* fileName);
+    void SetSceneCount(unsigned int sceneCount);
+    void SetSceneLoadInfo(unsigned int sceneIndex, const AnimSceneLoadInfo& animSceneLoadInfo);
     void EndianSwap();
 private:
     unsigned int mAnimSceneCount;

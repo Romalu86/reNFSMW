@@ -1,3 +1,6 @@
+#include "../../indep/src/Identifiers/EncodedIntegerValues.hpp"
+#include "../../indep/src/Identifiers/NetworkValues.hpp"
+#include "../../indep/src/Identifiers/Gameplay.hpp"
 #include "LoadingEncodedIntegers.h"
 #include "EncodedIntegerRuntime.h"
 #include <cstdint>
@@ -15,8 +18,8 @@ std::uint64_t trackStageDispatchContext;
 namespace
 {
 EncodedIntegerParameters regionStageEncoding = {
-    {0x67231341u, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
-    0x5CAC5AC5u, 0xC47CC6B0u, 0x10FD0F50u, 0x6528AC54u, 0x300983F4u, 0x80496C2Au, 0x673185C4u, 0xFC59DCC2u, 0x533F4D4Bu
+    {ENCODED_INTEGER_PARAMETERS_TAG, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
+    ENCODED_INTEGER_COMMON_MASK, 0xC47CC6B0u, 0x10FD0F50u, 0x6528AC54u, 0x300983F4u, 0x80496C2Au, 0x673185C4u, 0xFC59DCC2u, 0x533F4D4Bu
 };
 EncodedIntegerParameters* GetRegionStageEncoding()
 {
@@ -24,8 +27,8 @@ EncodedIntegerParameters* GetRegionStageEncoding()
 }
 
 EncodedIntegerParameters trackStageEncoding = {
-    {0x67231341u, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
-    0x5CAC5AC5u, 0xC512E899u, 0x9741DB6Du, 0xE133A16Bu, 0x44102598u, 0xE70F7E48u, 0xBE65D7F1u, 0xC8C5728Cu, 0x00C8B5A6u
+    {ENCODED_INTEGER_PARAMETERS_TAG, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
+    ENCODED_INTEGER_COMMON_MASK, 0xC512E899u, 0x9741DB6Du, 0xE133A16Bu, 0x44102598u, 0xE70F7E48u, 0xBE65D7F1u, 0xC8C5728Cu, 0x00C8B5A6u
 };
 EncodedIntegerParameters* GetTrackStageEncoding()
 {
@@ -59,9 +62,9 @@ RegionComparePacket::RegionComparePacket(const unsigned int& first,
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = regionCompareKeys[selector];
     keyIdentifier = regionCompareIdentifiers[selector];
-    operationClass = 0x10804201u;
-    valueType = 0x10804205u;
-    operation = 0x482C4810u;
+    operationClass = REGION_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = REGION_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = REGION_STAGE_PACKET_ID_COMPARE;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -106,9 +109,9 @@ TrackComparePacket::TrackComparePacket(const unsigned int& first,
     const unsigned int selector = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = trackCompareKeys[selector];
     keyIdentifier = trackCompareIdentifiers[selector];
-    operationClass = 0x40A04804u;
-    valueType = 0x40A04800u;
-    operation = 0x082C0895u;
+    operationClass = TRACK_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = TRACK_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = TRACK_STAGE_PACKET_ID_COMPARE;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -159,9 +162,9 @@ TrackCopyPacket::TrackCopyPacket(const unsigned int& first,
 #endif
     const unsigned int key = trackCopyKeys[selector];
     keyIdentifier = trackCopyIdentifiers[selector];
-    operationClass = 0x40A04804u;
-    valueType = 0x40A04800u;
-    operation = 0x40A04804u;
+    operationClass = TRACK_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = TRACK_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = TRACK_STAGE_PACKET_ID_COPY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -178,7 +181,7 @@ struct TrackCopyOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int TrackCopyOperation::operator()(unsigned int, unsigned int right)
+unsigned int TrackCopyOperation::operator()(unsigned int leftValue, unsigned int right)
 {
     return right;
 }
@@ -207,9 +210,9 @@ RegionCopyPacket::RegionCopyPacket(const unsigned int& first,
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = regionCopyKeys[selector];
     keyIdentifier = regionCopyIdentifiers[selector];
-    operationClass = 0x10804201u;
-    valueType = 0x10804205u;
-    operation = 0x10804201u;
+    operationClass = REGION_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = REGION_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = REGION_STAGE_PACKET_ID_COPY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -226,7 +229,7 @@ struct RegionCopyOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int RegionCopyOperation::operator()(unsigned int, unsigned int right)
+unsigned int RegionCopyOperation::operator()(unsigned int leftValue, unsigned int right)
 {
     return right;
 }
@@ -255,9 +258,9 @@ RegionAddPacket::RegionAddPacket(const unsigned int& first,
     const unsigned int selector = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = regionAddKeys[selector];
     keyIdentifier = regionAddIdentifiers[selector];
-    operationClass = 0x10804201u;
-    valueType = 0x10804205u;
-    operation = 0x1C841206u;
+    operationClass = REGION_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = REGION_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = REGION_STAGE_PACKET_ID_ADD;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -302,9 +305,9 @@ RegionDecodePacket::RegionDecodePacket(const unsigned int& first,
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = regionDecodeKeys[selector];
     keyIdentifier = regionDecodeIdentifiers[selector];
-    operationClass = 0x10804201u;
-    valueType = 0x10804205u;
-    operation = 0x1C20124Du;
+    operationClass = REGION_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = REGION_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = REGION_STAGE_PACKET_ID_DECODE;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -321,7 +324,7 @@ struct RegionDecodeOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int RegionDecodeOperation::operator()(unsigned int left, unsigned int)
+unsigned int RegionDecodeOperation::operator()(unsigned int left, unsigned int rightValue)
 {
     return left;
 }
@@ -349,9 +352,9 @@ TrackAddPacket::TrackAddPacket(const unsigned int& first,
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = trackAddKeys[selector];
     keyIdentifier = trackAddIdentifiers[selector];
-    operationClass = 0x40A04804u;
-    valueType = 0x40A04800u;
-    operation = 0x1C885007u;
+    operationClass = TRACK_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = TRACK_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = TRACK_STAGE_PACKET_ID_ADD;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -402,9 +405,9 @@ TrackDecodePacket::TrackDecodePacket(const unsigned int& first,
 #endif
     const unsigned int key = trackDecodeKeys[selector];
     keyIdentifier = trackDecodeIdentifiers[selector];
-    operationClass = 0x40A04804u;
-    valueType = 0x40A04800u;
-    operation = 0x44840888u;
+    operationClass = TRACK_STAGE_PACKET_ID_OPERATION_CLASS;
+    valueType = TRACK_STAGE_PACKET_ID_VALUE_TYPE;
+    operation = TRACK_STAGE_PACKET_ID_DECODE;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -421,7 +424,7 @@ struct TrackDecodeOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int TrackDecodeOperation::operator()(unsigned int left, unsigned int)
+unsigned int TrackDecodeOperation::operator()(unsigned int left, unsigned int rightValue)
 {
     return left;
 }
@@ -453,7 +456,6 @@ unsigned int EqualEncodedRegionStages(unsigned int first, unsigned int second)
     return EvaluateRegionCompare(first, second);
 }
 
-// Original655BB0 returns this same descriptor. No copied descriptor/dispatcher.
 EncodedIntegerParameters* GetRegionStageParameters() { return GetRegionStageEncoding(); }
 
 unsigned int EqualEncodedTrackStages(unsigned int first, unsigned int second)
@@ -546,7 +548,6 @@ unsigned int DecodeTrackStage(unsigned int first, unsigned int second)
     return EvaluateTrackDecode(first, second);
 }
 
-
 unsigned int EncodeRegionStage(unsigned int first, unsigned int second)
 {
     const std::uint64_t callbackWord = regionStageDispatcher;
@@ -564,14 +565,13 @@ unsigned int EncodeRegionStage(unsigned int first, unsigned int second)
 
 namespace
 {
-// Only the two operand words are part of these binary operations. The two
-// spare packet words remain unspecified and are never evaluated as operands.
+
 void EncodeRegionBinaryPacket(LoadingIntegerPacket& packet, unsigned int key,
     unsigned int identifier, unsigned int type, unsigned int operation,
     unsigned int first, unsigned int second)
 {
     packet.keyIdentifier = identifier;
-    packet.operationClass = 0x10804201u ^ (key * key);
+    packet.operationClass = REGION_STAGE_PACKET_ID_OPERATION_CLASS ^ (key * key);
     packet.valueType = type ^ (packet.operationClass * key);
     packet.operation = operation ^ (packet.valueType * key);
     packet.left = first ^ (packet.operation * key);
@@ -593,8 +593,8 @@ unsigned int LessEncodedRegionStages(unsigned int first, unsigned int second)
     if (callbackWord != 0)
     {
         LoadingIntegerPacket packet;
-        EncodeRegionBinaryPacket(packet, 0xBF9BAE4Fu, 0xEB9FBC0Bu,
-            0x10804205u, 0x4804424Au, first, second);
+        EncodeRegionBinaryPacket(packet, REGION_STAGE_LESS_PACKET_KEY, REGION_STAGE_PACKET_ID_LESS_IDENTIFIER,
+            REGION_STAGE_PACKET_ID_VALUE_TYPE, REGION_STAGE_PACKET_ID_LESS, first, second);
         return DispatchRegionBinaryPacket(packet, callbackWord);
     }
     EncodedIntegerParameters* parameters = GetRegionStageEncoding();
@@ -615,7 +615,7 @@ unsigned int MultiplyEncodedRegionStages(unsigned int first, unsigned int second
         const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
         LoadingIntegerPacket packet;
         EncodeRegionBinaryPacket(packet, keys[selector], identifiers[selector],
-            0x10804205u, 0x10804204u, first, second);
+            REGION_STAGE_PACKET_ID_VALUE_TYPE, REGION_STAGE_PACKET_ID_MULTIPLY, first, second);
         return DispatchRegionBinaryPacket(packet, callbackWord);
     }
     EncodedIntegerParameters* parameters = GetRegionStageEncoding();
@@ -631,8 +631,8 @@ unsigned int ApplyRegionStageCommand(unsigned int command, unsigned int value)
     if (callbackWord != 0)
     {
         LoadingIntegerPacket packet;
-        EncodeRegionBinaryPacket(packet, 0xC9DD598Fu, 0x9DF10BCBu,
-            0x10804205u, 0x14205052u, command, value);
+        EncodeRegionBinaryPacket(packet, REGION_STAGE_COMMAND_PACKET_KEY, REGION_STAGE_PACKET_ID_COMMAND_IDENTIFIER,
+            REGION_STAGE_PACKET_ID_VALUE_TYPE, REGION_STAGE_PACKET_ID_COMMAND, command, value);
         return DispatchRegionBinaryPacket(packet, callbackWord);
     }
     EncodedIntegerParameters* parameters = GetRegionStageEncoding();
@@ -651,7 +651,7 @@ unsigned int EncodeRegionStagePointer(unsigned int first, unsigned int second)
         const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
         LoadingIntegerPacket packet;
         EncodeRegionBinaryPacket(packet, regionCopyKeys[selector], regionCopyIdentifiers[selector],
-            0x1C841202u, 0x10804201u, first, second);
+            REGION_STAGE_PACKET_ID_POINTER_VALUE_TYPE, REGION_STAGE_PACKET_ID_COPY, first, second);
         return DispatchRegionBinaryPacket(packet, callbackWord);
     }
     EncodedIntegerParameters* parameters = GetRegionStageEncoding();

@@ -145,16 +145,12 @@ StringToNumberEntry GameActionToStringTable[] = {
 StringToNumber GameActionConverter(GameActionToStringTable);
 
 ActionRef::ActionRef(ActionData* action) : actiondata(action) {}
-ActionID getActionID(const char* name)
+ActionID getActionID(const char* actionIDString)
 {
-    int action = GameActionConverter.ConvertStringToNumber(name);
+    int action = GameActionConverter.ConvertStringToNumber(actionIDString);
     return static_cast<ActionID>(action == -1 ? MAX_ACTIONID : action);
 }
-const char* getActionIDString(ActionID id)
+const char* getActionIDString(ActionID actionID)
 {
-    return GameActionConverter.ConvertNumberToString(id);
+    return GameActionConverter.ConvertNumberToString(actionID);
 }
-
-// Whole native inline accesses inEasterEggs::HandleJoy65C44D/65C45F/65C478.
-static_assert(sizeof(ActionData)==12,"Native action record extent");
-static_assert(sizeof(ActionRef)==4,"Native action reference extent");

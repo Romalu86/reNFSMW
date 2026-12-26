@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../SimStates/EAX_HeliState.hpp"
 #include "../EAXSound.hpp"
@@ -5,48 +6,40 @@
 #include "../SFXCTL/sfxctl_helicopter.hpp"
 #include "../carsfx/SFXObj_Helicopter.hpp"
 
-// PC TypeInfo 0x8efd68; all four original fields traced.
-SndBase::TypeInfo SFXObj_Helicopter::s_TypeInfo = {static_cast<int>(0xb0000u), const_cast<char*>("SFXObj_Helicopter"), &SndBase::s_TypeInfo, &SFXObj_Helicopter::CreateObject};
-
+SndBase::TypeInfo SFXObj_Helicopter::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_HELICOPTER), const_cast<char*>("SFXObj_Helicopter"), &SndBase::s_TypeInfo, &SFXObj_Helicopter::CreateObject};
 
 SndBase::TypeInfo* SFXObj_Helicopter::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_Helicopter::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXObj_Helicopter::GetController(int index)
 {
     return index == 0 ? 0 : -1;
 }
 
-
 void SFXObj_Helicopter::UpdateParams(float t )
 {
 
 }
-
 
 void SFXObj_Helicopter::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
 
-
-void SFXObj_Helicopter::AttachController(SFXCTL* control)
+void SFXObj_Helicopter::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 0: m_pHeliCtl = static_cast<SFXCTL_Helicopter*>(control); break;
+    case 0: m_pHeliCtl = static_cast<SFXCTL_Helicopter*>(psfxctl); break;
     }
 }
-
 
 void SFXObj_Helicopter::Destroy()
 {
@@ -54,12 +47,10 @@ void SFXObj_Helicopter::Destroy()
     m_pCsisHeli = 0;
 }
 
-
 SFXObj_Helicopter::~SFXObj_Helicopter()
 {
     Destroy();
 }
-
 
 SFXObj_Helicopter::SFXObj_Helicopter()
 {
@@ -79,7 +70,6 @@ SFXObj_Helicopter::SFXObj_Helicopter()
     m_pHeliCtl=0;
 }
 
-
 void SFXObj_Helicopter::InitSFX()
 {
     g_pEAXSound->SetCsisName(this);
@@ -90,7 +80,6 @@ void SFXObj_Helicopter::InitSFX()
         m_HeliAemsData.hELI_FX_Dry,m_HeliAemsData.hELI_FX_Wet,m_HeliAemsData.hELI_Rotation);
     SndBase::InitSFX();
 }
-
 
 #pragma inline_depth(0)
 void SFXObj_Helicopter::ProcessUpdate()
@@ -119,7 +108,6 @@ void SFXObj_Helicopter::ProcessUpdate()
 }
 #pragma inline_depth()
 
-
 SndBase* SFXObj_Helicopter::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -127,7 +115,6 @@ SndBase* SFXObj_Helicopter::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXObj_Helicopter;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SFXObj_Helicopter::Detach()
 {
     Destroy();

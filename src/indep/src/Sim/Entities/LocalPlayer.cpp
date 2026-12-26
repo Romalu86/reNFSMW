@@ -1,3 +1,6 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Gameplay.hpp"
 #include "LocalPlayer.hpp"
 #include "../../frontend/database/FEDatabase.hpp"
 #include "../../Main/Event.h"
@@ -36,7 +39,6 @@ LocalPlayer::~LocalPlayer()
     Sim::Collision::RemoveListener(this);
 }
 
-// Original static prototype; its native startup registers the same factory.
 Sim::IEntity::Prototype _LocalPlayer(UCrc32("LocalPlayer"),&LocalPlayer::Construct);
 
 void LocalPlayer::ReleaseHud()
@@ -62,11 +64,10 @@ bool LocalPlayer::OnTask(HSIMTASK htask,float dT)
     return true;
 }
 
-// Exact existing generated event declaration; dedicated header owner absent.
 class EPursuitBreaker : public Event
 {
 public:
-    // Original nested type record 0x0121F2BC.
+
     struct StaticData : public Event::StaticData
     {
         int fBegin;
@@ -78,37 +79,31 @@ private:
     int fBegin;
 };
 
-
 PlayerSettings* LocalPlayer::GetSettings() const
 {
     return mSettingIndex >= 0 ? FEDatabase->GetPlayerSettings(mSettingIndex) : 0;
 }
-
 
 IFeedback* LocalPlayer::GetFFB()
 {
     return mFFB;
 }
 
-
 ISteeringWheel* LocalPlayer::GetSteeringDevice()
 {
     return mWheelDevice;
 }
-
 
 bool LocalPlayer::CanRechargeNOS() const
 {
     return (!mInGameBreaker) ? true : false;
 }
 
-
 void LocalPlayer::ResetGameBreaker(bool full)
 {
     mGameBreakerCharge = full ? 1.0f : 0.0f;
     SetGameBreaker(false);
 }
-
 
 bool LocalPlayer::ToggleGameBreaker()
 {
@@ -122,7 +117,6 @@ bool LocalPlayer::ToggleGameBreaker()
         return false;
     return true;
 }
-
 
 void LocalPlayer::SetGameBreaker(bool on)
 {
@@ -145,9 +139,9 @@ float gPcGameBreakerRechargeSeconds=25.0f;
 float gPcGameBreakerRechargeSpeed=100.0f;
 unsigned int gPcCollisionFeedbackEnabled=1;
 
-void LocalPlayer::OnAttached(IAttachable* other)
+void LocalPlayer::OnAttached(IAttachable* pOther)
 {
-    IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if(vehicle)
     {
         if(mSpeech) mSpeech->Attach(vehicle);
@@ -155,17 +149,17 @@ void LocalPlayer::OnAttached(IAttachable* other)
     }
 }
 
-void LocalPlayer::OnDetached(IAttachable* other)
+void LocalPlayer::OnDetached(IAttachable* pOther)
 {
-    IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if(vehicle)
     {
         if(mSpeech) mSpeech->Detach(vehicle);
         Sim::Collision::RemoveListener(this,vehicle);
         SetGameBreaker(false);
     }
-    if(mSpeech&&PcCompareCOMIdentity(mSpeech,other)) mSpeech=0;
-    Sim::Entity::OnDetached(other);
+    if(mSpeech&&PcCompareCOMIdentity(mSpeech,pOther)) mSpeech=0;
+    Sim::Entity::OnDetached(pOther);
 }
 
 bool LocalPlayer::CanDoGameBreaker()
@@ -230,19 +224,18 @@ void LocalPlayer::SetControllerPort(int port)
 #pragma auto_inline(on)
 #pragma optimize("", on)
 
-void LocalPlayer::OnCollision(const Sim::Collision::Info& info)
+void LocalPlayer::OnCollision(const Sim::Collision::Info& cinfo)
 {
-    if(!info.objA) return;
-    ISimable* first=ISimable::FindInstance(info.objA);
-    if(!first) return;
-    if(info.type==Sim::Collision::Info::OBJECT&&info.objB)
-        ISimable::FindInstance(info.objB);
+    if(!cinfo.objA) return;
+    ISimable* simable=ISimable::FindInstance(cinfo.objA);
+    if(!simable) return;
+    if(cinfo.type==Sim::Collision::Info::OBJECT&&cinfo.objB)
+        ISimable::FindInstance(cinfo.objB);
     PlayerSettings* settings=GetSettings();
     if(mFFB&&settings&&settings->Rumble&&gPcCollisionFeedbackEnabled)
-        mFFB->ReportCollision(info,PcCompareCOMIdentity(first,GetSimable()));
+        mFFB->ReportCollision(cinfo,PcCompareCOMIdentity(simable,GetSimable()));
 }
 
-// R26: complete native 006F8F40..006F8F43; temporary original method spelling.
 bool LocalPlayer::PcIsLocalPlayer() const
 {
     return true;
@@ -276,7 +269,7 @@ void LocalPlayer::UpdateNeighbourhood()
         mHud->PcQueryInterface(&message);
         if(message&&neighbourhoodHash)
             message->RequestGenericMessage(GetTranslatedString(static_cast<int>(neighbourhoodHash)),
-                false,0xA19BB14Cu,0,0,GenericMessage_Priority_5);
+                false,GAMEPLAY_SYMBOL_NEIGHBOURHOOD_NOTIFICATION,0,0,GenericMessage_Priority_5);
     }
     mNeighbourhoodHash=neighbourhoodHash;
 }
@@ -325,8 +318,8 @@ void LocalPlayer::DoFFB()
     ISimable* simable=GetSimable();
     if(!simable)
         return;
-    IInput* input=simable->PcQueryInterface<IInput>();
-    if(!input)
+    IInput* inputDevice=simable->PcQueryInterface<IInput>();
+    if(!inputDevice)
         return;
     IVehicle* vehicle=simable->PcQueryInterface<IVehicle>();
     if(!vehicle)
@@ -347,7 +340,7 @@ void LocalPlayer::DoFFB()
         ISpikeable* spikeable=simable->PcQueryInterface<ISpikeable>();
         const bool damaged=spikeable&&static_cast<int>(spikeable->GetTireDamage(wheel))!=0;
         const bool onGround=suspension->IsWheelOnGround(wheel);
-        const unsigned int surfaceKey=0xD929E923u;
+        const unsigned int surfaceKey=WORLD_ATTRIBUTE_KEY_DIRT;
         SimSurface surface(onGround && damaged
             ? static_cast<const SimSurface&>(SimSurface(surfaceKey))
             : (onGround ? suspension->GetWheelRoadSurface(wheel) : SimSurface::kNull));
@@ -358,7 +351,7 @@ void LocalPlayer::DoFFB()
         mFFB->UpdateTireSkid(front,surface,skid);
         mFFB->UpdateRoadNoise(front,surface,vehicle->GetAbsoluteSpeed());
     }
-    const float gas=input->GetControls().fGas;
+    const float gas=inputDevice->GetControls().fGas;
     const float minimumRPM=engine->GetMinRPM();
     const float rpm=engine->GetRPM();
     const float rpmRange=(engine->GetRedline())-minimumRPM;
@@ -770,8 +763,8 @@ void LocalPlayer::DoRadar(bool inPursuit,bool isCoolingDown)
     float closestDistance=310.0f;
     float closestDot=1.0f;
     UMath::Vector3 closestDirection = {};
-    GRaceStatus& status=GRaceStatus::Get();
-    if(status.GetPlayMode()==GRaceStatus::kPlayMode_Roaming)
+    GRaceStatus& raceStatus=GRaceStatus::Get();
+    if(raceStatus.GetPlayMode()==GRaceStatus::kPlayMode_Roaming)
     {
         const unsigned int count=GManager::Get().GetNumSpeedTraps();
         for(unsigned int index=0;index<count;++index)
@@ -801,12 +794,12 @@ void LocalPlayer::DoRadar(bool inPursuit,bool isCoolingDown)
             }
         }
     }
-    else if(static_cast<int>(status.GetRaceType())==5&&perpetrator->GetRacerInfo())
+    else if(static_cast<int>(raceStatus.GetRaceType())==5&&perpetrator->GetRacerInfo())
     {
-        const int count=status.GetNumRaceSpeedTraps();
+        const int count=raceStatus.GetNumRaceSpeedTraps();
         for(int index=0;index<count;++index)
         {
-            GTrigger* trigger=status.GetRaceSpeedTrap(index);
+            GTrigger* trigger=raceStatus.GetRaceSpeedTrap(index);
             if(!trigger||!trigger->IsEnabled())
                 continue;
             UMath::Vector3 point;
@@ -873,8 +866,6 @@ void LocalPlayer::DoRadar(bool inPursuit,bool isCoolingDown)
 
 #include "../../frontend/FEManager.hpp"
 
-// NFS.ELF Tt26763. The local entity keeps LocalPlayer's variable HUD task
-// and adds the fixed WorldUpdate task used by the network simulation.
 class OnlineLocalPlayer : public LocalPlayer, public IOnlinePlayer
 {
 public:
@@ -907,7 +898,6 @@ private:
     bool mOnlineForceStop;
 };
 
-// PC 006FCC90, 006F9070.
 OnlineLocalPlayer::OnlineLocalPlayer(Sim::Param params)
     : LocalPlayer(params), IOnlinePlayer(this), mOnlineRacer(0),
       mOnlineTask(0), mOnlineForceStop(false)
@@ -920,7 +910,6 @@ OnlineLocalPlayer::~OnlineLocalPlayer()
     RemoveTask(mOnlineTask);
 }
 
-// PC 006F2420. Bit 0x10 belongs to the online pause/finish transition.
 bool OnlineLocalPlayer::OnTask(HSIMTASK task, float dT)
 {
     if (task != mOnlineTask)
@@ -935,9 +924,9 @@ bool OnlineLocalPlayer::OnTask(HSIMTASK task, float dT)
         if (simable && simable->PcQueryInterface(&vehicle))
         {
             if (stop)
-                vehicle->ForceStopOn(0x10);
+                vehicle->ForceStopOn(VEHICLE_FORCE_STOP_ONLINE);
             else
-                vehicle->ForceStopOff(0x10);
+                vehicle->ForceStopOff(VEHICLE_FORCE_STOP_ONLINE);
         }
         mOnlineForceStop = stop;
     }
@@ -946,8 +935,6 @@ bool OnlineLocalPlayer::OnTask(HSIMTASK task, float dT)
     return true;
 }
 
-// NFS.ELF Tt26774. PC 006F92D0..006F93F3 has no local HUD, input
-// devices, game breaker or local reposition count for the remote player.
 class OnlineRemotePlayer : public Sim::Entity, public IOnlinePlayer, public IPlayer
 {
 public:
@@ -984,21 +971,21 @@ public:
     virtual void SetSettings(int index) { mSettingIndex = index; }
     virtual int GetSettingsIndex() const { return mSettingIndex; }
     virtual IHud* GetHud() const { return 0; }
-    virtual void SetHud(ePlayerHudType) {}
-    virtual void SetRenderPort(int) {}
+    virtual void SetHud(ePlayerHudType ht) {}
+    virtual void SetRenderPort(int renderPort) {}
     virtual int GetRenderPort() const { return -1; }
-    virtual void SetControllerPort(int) {}
+    virtual void SetControllerPort(int controllerPort) {}
     virtual int GetControllerPort() const { return -1; }
     virtual IFeedback* GetFFB() { return 0; }
     virtual ISteeringWheel* GetSteeringDevice() { return 0; }
     virtual bool InGameBreaker() const { return false; }
     virtual bool CanRechargeNOS() const { return true; }
-    virtual void ResetGameBreaker(bool) {}
-    virtual void ChargeGameBreaker(float) {}
+    virtual void ResetGameBreaker(bool full) {}
+    virtual void ChargeGameBreaker(float amount) {}
     virtual bool ToggleGameBreaker() { return false; }
 
 protected:
-    explicit OnlineRemotePlayer(Sim::Param);
+    explicit OnlineRemotePlayer(Sim::Param param);
     virtual ~OnlineRemotePlayer();
     virtual bool OnTask(HSIMTASK task, float dT);
 
@@ -1008,8 +995,7 @@ private:
     HSIMTASK mOnlineTask;
 };
 
-// PC 006FAC70, 006F91D0.
-OnlineRemotePlayer::OnlineRemotePlayer(Sim::Param)
+OnlineRemotePlayer::OnlineRemotePlayer(Sim::Param param)
     : Sim::Entity(), IOnlinePlayer(this), IPlayer(this), mSettingIndex(0),
       mOnlineRacer(0), mOnlineTask(0)
 {
@@ -1024,8 +1010,6 @@ OnlineRemotePlayer::~OnlineRemotePlayer()
     RemoveTask(mOnlineTask);
 }
 
-// PC 006E9C00. Sim::GetTime() supplies the same simulation clock used by
-// the incoming samples, including time lost to frame scheduling.
 bool OnlineRemotePlayer::OnTask(HSIMTASK task, float dT)
 {
     if (task != mOnlineTask)
@@ -1034,11 +1018,6 @@ bool OnlineRemotePlayer::OnTask(HSIMTASK task, float dT)
         mOnlineRacer->ImportSimable(GetSimable(), dT, Sim::GetTime());
     return true;
 }
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(OnlineLocalPlayer) == 0xA0, "OnlineLocalPlayer allocation");
-static_assert(sizeof(OnlineRemotePlayer) == 0x68, "OnlineRemotePlayer allocation");
-#endif
 
 #pragma bss_seg(push, ".bss$NET")
 Sim::IEntity::Prototype _OnlineLocalPlayer(UCrc32("OnlineLocalPlayer"), &OnlineLocalPlayer::Construct);

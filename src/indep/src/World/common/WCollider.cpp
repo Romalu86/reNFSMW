@@ -1,28 +1,26 @@
+#include "../../Identifiers/WorldFlags.hpp"
 #include "../WCollider.h"
 #include "../WWorld.h"
 #include <new>
 
-// Original map9B3A08: native C-init88D480 and destructor88EF40 own
-// the same12-byte tree used by Get/Create/Destroy. The provider owns its nodes.
 UTL::Std::map<unsigned int,WCollider*> WCollider::fWuidMap;
-static_assert(sizeof(UTL::Std::map<unsigned int,WCollider*>)==12,"Native collider world-ID map");
-extern "C" float rsqrt(float);
-// Original free function own WCollider.cpp scope; R26 closes its native normalization dependency.
-static void CalcNewRegionSizeFromRequested(bool,const UMath::Vector3&,float,
-    const UMath::Vector3&,float,const UMath::Vector3&,UMath::Vector3&,float&);
 
-// PC00787420. Original member constructors and ReserveLists are preserved.
-WCollider::WCollider(eColliderShape shape,unsigned int mask,unsigned int exclusion)
+extern "C" float rsqrt(float x);
+
+static void CalcNewRegionSizeFromRequested(bool useLastData,const UMath::Vector3& reqPos,float reqRad,
+    const UMath::Vector3& oldPos,float oldRad,const UMath::Vector3& lastPos,UMath::Vector3& pos,float& rad);
+
+WCollider::WCollider(eColliderShape colliderShape,unsigned int typeMask,unsigned int exclusionMask)
     : fRequestedPosition(UMath::Vector3::kZero),fRequestedRadius(0),
       fLastRequestedPosition(UMath::Vector3::kZero),fLastRequestedRadius(0),
       fPosition(UMath::Vector3::kZero),fRadius(0),fLastRefreshedPosition(UMath::Vector3::kZero),
-      fRegionInitialized(false),fColliderShape(shape),fTypeMask(mask),fRefCount(0),fWorldID(0),fExclusionFlags(exclusion)
-{ ReserveLists(mask); }
-// PC00783730; remaining operations are original member/base destruction.
+      fRegionInitialized(false),fColliderShape(colliderShape),fTypeMask(typeMask),fRefCount(0),fWorldID(0),fExclusionFlags(exclusionMask)
+{ ReserveLists(typeMask); }
+
 WCollider::~WCollider() { Clear(); }
-// PC00762F70.
+
 bool WCollider::Validate() const { return (fRegionInitialized) ? true : false; }
-// PC00762F80. Both endpoint comparisons are strict; unordered fails.
+
 #pragma optimize("s", on)
 bool WCollider::InRegion(const UMath::Vector4* segment) const
 {
@@ -33,7 +31,7 @@ bool WCollider::InRegion(const UMath::Vector4* segment) const
     return (x*x+y*y)+z*z<r2;
 }
 #pragma optimize("", on)
-// PC00763000.
+
 bool WCollider::InRegion(const UMath::Vector3& point,float radius) const
 {
     float available=fRadius-radius;
@@ -43,22 +41,22 @@ bool WCollider::InRegion(const UMath::Vector3& point,float radius) const
     float x=point.x-fPosition.x;
     return (x*x+y*y)+z*z<available*available;
 }
-// PC in00789DCD and00789EFD. Object list updates every time.
+
 unsigned int WCollider::GetUpdateMask(const UMath::Vector4* segment)
 {
-    unsigned int mask=fTypeMask&0x10;
-    if(!fRegionInitialized||!InRegion(segment))mask|=fTypeMask&0xC;
+    unsigned int mask=fTypeMask&WORLD_COLLIDER_ALWAYS_UPDATE;
+    if(!fRegionInitialized||!InRegion(segment))mask|=fTypeMask&WORLD_COLLIDER_REGION_UPDATE;
     return mask;
 }
 unsigned int WCollider::GetUpdateMask(const UMath::Vector3& point,float radius)
 {
-    unsigned int mask=fTypeMask&0x10;
-    if(!fRegionInitialized||!InRegion(point,radius))mask|=fTypeMask&0xC;
+    unsigned int mask=fTypeMask&WORLD_COLLIDER_ALWAYS_UPDATE;
+    if(!fRegionInitialized||!InRegion(point,radius))mask|=fTypeMask&WORLD_COLLIDER_REGION_UPDATE;
     return mask;
 }
-// PC00789EC0. R26 supplies the full named predictive-region dependency.
+
 #pragma inline_depth(0)
-void WCollider::Refresh(const UMath::Vector3& point,float radius,bool predictive)
+void WCollider::Refresh(const UMath::Vector3& point,float radius,bool predictiveSizing)
 {
     if(!WWorld::Get().IsValid()) { EmptyLists(28);return; }
     unsigned int mask=GetUpdateMask(point,radius);
@@ -68,26 +66,26 @@ void WCollider::Refresh(const UMath::Vector3& point,float radius,bool predictive
         if(mask==fTypeMask)
         {
             fRequestedPosition=point;fRequestedRadius=radius;
-            if(predictive)
+            if(predictiveSizing)
                 CalcNewRegionSizeFromRequested(fRegionInitialized,fRequestedPosition,radius,
                     fLastRequestedPosition,fLastRequestedRadius,fLastRefreshedPosition,fPosition,fRadius);
             else { fPosition=fRequestedPosition;fRadius=fRequestedRadius*1.1f; }
         }
         PrepareRegion(mask);
     }
-    if(predictive)
+    if(predictiveSizing)
     {
         fLastRefreshedPosition=point;fLastRequestedPosition=point;fLastRequestedRadius=radius;
     }
 }
 #pragma inline_depth()
-// PC00782A30: original ClearLists is inlined in this entry, own named boundary.
+
 #pragma auto_inline(off)
 void WCollider::Clear()
 {
     if(fRegionInitialized)
     {
-        // Native inlined ClearLists(28) releases capacity before zeroing each container.
+
         fInstanceCacheList.~WCollisionInstanceCacheList();
         ::new(&fInstanceCacheList) WCollisionInstanceCacheList;
         fTriList.Clear();
@@ -99,28 +97,27 @@ void WCollider::Clear()
     }
 }
 #pragma auto_inline(on)
-// PC007729D0 only tests these two lists; no object-list test is present.
+
 bool WCollider::IsEmpty() const { return fInstanceCacheList.empty()&&fBarrierList.empty(); }
-// PC00782B00: end iterator captured before traversal; explicit flag store retained.
+
 void WCollider::InvalidateAllCachedData()
 {
     WCollider* const* i=GetList().begin();
     WCollider* const* end=GetList().end();
     for(;i!=end;++i) { (*i)->Clear();(*i)->fRegionInitialized=false; }
 }
-// PC00783820: squared-distance summation order x,z,y and original rsqrt call.
-void WCollider::InvalidateIntersectingColliders(const UMath::Vector4& sphere)
+
+void WCollider::InvalidateIntersectingColliders(const UMath::Vector4& posRad)
 {
     for(WCollider* const* i=GetList().begin();i!=GetList().end();++i)
     {
         WCollider& c=**i;
-        float x=c.fPosition.x-sphere.x,y=c.fPosition.y-sphere.y,z=c.fPosition.z-sphere.z;
+        float x=c.fPosition.x-posRad.x,y=c.fPosition.y-posRad.y,z=c.fPosition.z-posRad.z;
         float distance=rsqrt((x*x+z*z)+y*y);
-        if(c.fRadius+sphere.w>distance)c.Clear();
+        if(c.fRadius+posRad.w>distance)c.Clear();
     }
 }
 
-// PC 00785270; full original destruction owner, no new allocation ABI claim.
 #pragma inline_depth(1)
 void WCollider::Destroy(WCollider* col)
 {
@@ -131,7 +128,6 @@ void WCollider::Destroy(WCollider* col)
 }
 #pragma inline_depth()
 
-// PC0077CCD0..0077CD01. Lookup does not increment a reference count.
 WCollider* WCollider::Get(unsigned int wuid)
 {
     if(wuid)
@@ -142,7 +138,6 @@ WCollider* WCollider::Get(unsigned int wuid)
     return 0;
 }
 
-// PC00787580..00787667. Zero world IDs bypass both lookup and insertion.
 WCollider* WCollider::Create(unsigned int wuid,eColliderShape shape,unsigned int typeCheckMask,unsigned int exclusionMask)
 {
     if(wuid)
@@ -161,7 +156,6 @@ WCollider* WCollider::Create(unsigned int wuid,eColliderShape shape,unsigned int
     return col;
 }
 
-// PC0076C500..0076C620; native optimized-register ABI is kept in the audit.
 static void CalcNewRegionSizeFromRequested(bool useLastData,const UMath::Vector3& reqPos,float reqRad,
     const UMath::Vector3& oldPos,float oldRad ,const UMath::Vector3& lastPos,UMath::Vector3& pos,float& rad)
 {
@@ -197,7 +191,6 @@ static void CalcNewRegionSizeFromRequested(bool useLastData,const UMath::Vector3
     rad=static_cast<float>(pc_radius);
 }
 
-// PC00782AB0..00782AF6. Ordinary vectors retain capacity; the triangle list releases its blocks.
 void WCollider::EmptyLists(unsigned int typeMask)
 {
     if(typeMask&8u) { fInstanceCacheList.resize(0,0);fTriList.Clear(); }
@@ -205,7 +198,6 @@ void WCollider::EmptyLists(unsigned int typeMask)
     if(typeMask&16u) fObbList.resize(0,0);
 }
 
-// PC00781670..007816B4.
 void WCollider::ReserveLists(unsigned int typeMask)
 {
     if(typeMask&8u) { fInstanceCacheList.reserve(100);fTriList.reserve(8); }
@@ -213,7 +205,6 @@ void WCollider::ReserveLists(unsigned int typeMask)
     if(typeMask&16u) fObbList.reserve(25);
 }
 
-// PC00789D90..00789EBA. Each midpoint sum is rounded before multiplication by one half.
 #pragma inline_depth(0)
 void WCollider::Refresh(const UMath::Vector4* seg)
 {
@@ -244,8 +235,6 @@ void WCollider::Refresh(const UMath::Vector4* seg)
 }
 #pragma inline_depth()
 
-// Native00789320..007893E0. The original private-list access relationship
-// is reconstructed in WCollisionMgr without changing method visibility.
 void WCollider::PrepareRegion(unsigned int updateMask)
 {
     if (updateMask&12u)

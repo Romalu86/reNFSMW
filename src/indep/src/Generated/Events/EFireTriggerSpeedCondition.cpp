@@ -69,9 +69,9 @@ void EFireTriggerSpeedCondition_MakeEvent_Callback(const void* staticData)
         ::new (memory) EFireTriggerSpeedCondition(data->fTrigger, data->fSpeed, data->fTriggerIfSpeedBelow, gEventDynamicData.fhSimable);
 }
 
-int EFireTriggerSpeedCondition_MakeEvent_LuaBinding(lua_State* L)
+int EFireTriggerSpeedCondition_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 3)
+    if (lua_gettop(luaState) == 3)
     {
         struct Number
         {
@@ -91,7 +91,7 @@ int EFireTriggerSpeedCondition_MakeEvent_LuaBinding(lua_State* L)
             explicit EventHandle(unsigned int handle) : value(handle) {}
             operator unsigned int() const { return value; }
         };
-        new (gCreationPoint) EFireTriggerSpeedCondition(reinterpret_cast<CARP::Trigger*>(const_cast<char*>(lua_tostring(L, 1))), Number(lua_tonumber(L, 2)), IntArg(static_cast<int>(lua_tonumber(L, 3))), EventHandle(gEventDynamicData.fhSimable));
+        new (gCreationPoint) EFireTriggerSpeedCondition(reinterpret_cast<CARP::Trigger*>(const_cast<char*>(lua_tostring(luaState, 1))), Number(lua_tonumber(luaState, 2)), IntArg(static_cast<int>(lua_tonumber(luaState, 3))), EventHandle(gEventDynamicData.fhSimable));
     }
     return 0;
 }
@@ -101,8 +101,6 @@ void EFireTriggerSpeedCondition_ResolveEvent_Callback(void* staticData, const UG
     EFireTriggerSpeedCondition::StaticData* data = static_cast<EFireTriggerSpeedCondition::StaticData*>(staticData);
     new (&data->fTrigger) CARP::TagReference(context);
 }
-
-
 
 EFireTriggerSpeedCondition::~EFireTriggerSpeedCondition()
 {

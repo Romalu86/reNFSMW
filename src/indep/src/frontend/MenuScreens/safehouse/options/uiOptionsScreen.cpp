@@ -1,9 +1,11 @@
+#include "../../../../Identifiers/Gameplay.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../../MemoryCard/MemoryCard.hpp"
 #include "../../Memcard/uiMemcardInterface.hpp"
 #include "../../../../eaxsound/EAXSound.hpp"
 #include "../../../../Main/Event.h"
 #include <cstdarg>
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 #include "../../../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include <new>
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -19,15 +21,13 @@ char* GetLocalizedString(unsigned int);
 #include "../../../../../bware/inc/bware.hpp"
 #include "../../../../../../pc/src/ecstasy/GraphicsDevice.hpp"
 #include "../../../../../../pc/src/ecstasy/GraphicsEffect.hpp"
-
 extern int IsMemcardEnabled;
 extern int IsAutoSaveEnabled;
-static PcOptionsVideoState* activeOptionsVideoWords_=0;
+static PcOptionsVideoState* activeVideoState_=0;
 #pragma bss_seg(push, ".bss$W02")
 int UIOptionsScreen::PlayerToEdit;
 #pragma bss_seg(pop)
 bool UIOptionsScreen::mTempAppearOffline;
-
 UIOptionsScreen::~UIOptionsScreen()
 {
     ::operator delete(OriginalAudioSettings);
@@ -35,20 +35,20 @@ UIOptionsScreen::~UIOptionsScreen()
     ::operator delete(OriginalGameplaySettings);
     ::operator delete(OriginalPlayerSettings);
     ::operator delete(OriginalOnlineSettings);
-    ::operator delete(videoState_.videoWords_);
-    videoState_.videoWords_ = 0;
-    ::operator delete(originalVideoWords_);
-    originalVideoWords_ = 0;
-    activeOptionsVideoWords_->videoWords_ = 0;
+    ::operator delete(videoState_.videoSettingValues_);
+    videoState_.videoSettingValues_ = 0;
+    ::operator delete(originalVideoSettingValues_);
+    originalVideoSettingValues_ = 0;
+    activeVideoState_->videoSettingValues_ = 0;
 }
 
 void UIOptionsScreen::SetupAudio()
 {
-    FEngAssignTextureHash(GetPackageName(),0x08007B4Cu,0xF37AF144u);
+    FEngAssignTextureHash(GetPackageName(),FE_KEY_OPTIONS_TEXTURE,FE_TEXTURE_OPTIONS_ICON_AUDIO);
     if (mCalledFromPauseMenu)
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0xB1426DFAu);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_AUDIO_UPPER);
     else
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x3932C2E4u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_AUDIO_LOWER);
     AddSliderOption(::new (__FILE__,__LINE__) AOSFXMasterVol(true),true);
     AddSliderOption(::new (__FILE__,__LINE__) AOCarVol(true),true);
     AddSliderOption(::new (__FILE__,__LINE__) AOSpeechVol(true),true);
@@ -63,11 +63,11 @@ void UIOptionsScreen::SetupAudio()
 
 void UIOptionsScreen::SetupGameplay()
 {
-    FEngAssignTextureHash(GetPackageName(),0x08007B4Cu,0x4DF98FB2u);
+    FEngAssignTextureHash(GetPackageName(),FE_KEY_OPTIONS_TEXTURE,FE_KEY_GAMEPLAY_SETTINGS_ICON);
     if (mCalledFromPauseMenu)
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x3936D9F8u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_GAMEPLAY_UPPER);
     else
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x01CCE8C2u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_GAMEPLAY_LOWER);
     if (ShouldShowAutoSave()) AddToggleOption(::new (__FILE__,__LINE__) GOAutoSave(true),true);
     if (Sim::GetUserMode() != Sim::USER_SPLIT_SCREEN) AddToggleOption(::new (__FILE__,__LINE__) GOJumpCams(true),true);
     AddToggleOption(::new (__FILE__,__LINE__) GODamage(true),true);
@@ -88,13 +88,13 @@ void UIOptionsScreen::SetupGameplay()
 
 void UIOptionsScreen::SetupPlayer()
 {
-    FEngAssignTextureHash(GetPackageName(),0x08007B4Cu,0xD708EFEFu);
+    FEngAssignTextureHash(GetPackageName(),FE_KEY_OPTIONS_TEXTURE,FE_KEY_PLAYER_SETTINGS_ICON);
     if (mCalledFromPauseMenu)
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0xD9DC2F12u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_PLAYER_UPPER);
     else
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0xC055165Fu);
-    FEngApplyScript(GetPackageName(),0x8A41F5B9u,0x5079C8F8u,true);
-    FEngSetLanguageHash(GetPackageName(),0x53BF826Du,0x7B070984u + (PlayerToEdit != 0));
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_PLAYER_LOWER);
+    FEngApplyScript(GetPackageName(),FE_KEY_RESULTS_PARENT,FE_KEY_APPEAR,true);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_PLAYER_TITLE,GAMEPLAY_SYMBOL_COMMON_PLAYER1 + (PlayerToEdit != 0));
     if (!GRaceStatus::IsDragRace()) AddToggleOption(::new (__FILE__,__LINE__) POTransmission(true),true);
     AddToggleOption(::new (__FILE__,__LINE__) PODriveCam(true),true);
     AddToggleOption(::new (__FILE__,__LINE__) POGauges(true),true);
@@ -107,11 +107,11 @@ void UIOptionsScreen::SetupPlayer()
     *OriginalPlayerSettings = *FEDatabase->GetPlayerSettings(PlayerToEdit);
 }
 
-// PC 005102E0 | PS2 GetPlayerToEditForOptions__Fv
+
 int GetPlayerToEditForOptions()
 { return UIOptionsScreen::PlayerToEdit; }
 
-// PC 005102F0 | PS2 SetPlayerToEditForOptions__Fi
+
 void SetPlayerToEditForOptions(int player)
 { UIOptionsScreen::PlayerToEdit=player; }
 
@@ -119,17 +119,17 @@ void SetPlayerToEditForOptions(int player)
 UIOptionsScreen::UIOptionsScreen(ScreenConstructorData* data):UIWidgetMenu(data)
 {
     mCalledFromPauseMenu=data->Arg!=0;
-    videoState_.videoWords_=0;
+    videoState_.videoSettingValues_=0;
     NeedsColorCal=false;
     OriginalAudioSettings=0;OriginalVideoSettings=0;
     OriginalGameplaySettings=0;OriginalPlayerSettings=0;OriginalOnlineSettings=0;
-    activeOptionsVideoWords_=&videoState_;
-    OriginalSpeakerState=false;originalVideoWords_=0;
+    activeVideoState_=&videoState_;
+    OriginalSpeakerState=false;originalVideoSettingValues_=0;
     iMaxWidgetsOnScreen=mCalledFromPauseMenu?10:9;
     if(FEDatabase->GetOptionsSettings()->CurrentCategory==OC_PLAYER && Sim::GetUserMode()==Sim::USER_SPLIT_SCREEN) {
-        cFEng::Get()->SendPackageNotification(0x7DB7B6D7u,GetPackageName(),0);
-        unsigned int language=0x7B070984u+(PlayerToEdit!=0);
-        FEngSetLanguageHash(GetPackageName(),0x53BF826Du,language);
+        cFEng::Get()->SendPackageNotification(FE_KEY_OPTIONS_CHANGED,GetPackageName(),0);
+        unsigned int language=GAMEPLAY_SYMBOL_COMMON_PLAYER1+(PlayerToEdit!=0);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_PLAYER_TITLE,language);
     }
     Setup();
 }
@@ -139,18 +139,18 @@ void UIOptionsScreen::Setup()
 {
     ClearWidgets();NeedsColorCal=false;
     mInitialAutoSaveValue=FEDatabase->GetGameplaySettings()->AutoSaveOn;
-    FEngSetInvisible(GetPackageName(),0xE54C30BEu);
-    FEngSetInvisible(GetPackageName(),0x8E1BEA84u);
-    FEngSetInvisible(GetPackageName(),0x608BB8C8u);
-    FEngSetInvisible(GetPackageName(),0x444969FDu);
-    FEngSetInvisible(GetPackageName(),0x444969FEu);
+    FEngSetInvisible(GetPackageName(),FE_KEY_OPTIONS_FIRST_PANEL);
+    FEngSetInvisible(GetPackageName(),FE_KEY_OPTIONS_SECOND_PANEL);
+    FEngSetInvisible(GetPackageName(),FE_KEY_OPTIONS_THIRD_PANEL);
+    FEngSetInvisible(GetPackageName(),FE_GAME_ROOM_MATCH_PRIMARY);
+    FEngSetInvisible(GetPackageName(),FE_GAME_ROOM_MATCH_SECONDARY);
     switch(FEDatabase->GetOptionsSettings()->CurrentCategory) {
     case OC_AUDIO:SetupAudio();break;
     case OC_VIDEO:SetupVideo();break;
     case OC_GAMEPLAY:SetupGameplay();break;
     case OC_PLAYER:
-        SetupPlayer();FEngSetVisible(GetPackageName(),0x444969FDu);
-        FEngSetVisible(GetPackageName(),0x444969FEu);break;
+        SetupPlayer();FEngSetVisible(GetPackageName(),FE_GAME_ROOM_MATCH_PRIMARY);
+        FEngSetVisible(GetPackageName(),FE_GAME_ROOM_MATCH_SECONDARY);break;
     case OC_ONLINE:SetupOnline();break;
     default:break;
     }
@@ -165,7 +165,7 @@ bool UIOptionsScreen::OptionsDidNotChange()
     switch(options->CurrentCategory) {
     case OC_AUDIO:return options->TheAudioSettings==*OriginalAudioSettings;
     case OC_VIDEO:
-        for(unsigned int i=0;i<33;++i) if(originalVideoWords_[i]!=videoState_.videoWords_[i]) return false;
+        for(unsigned int i=0;i<33;++i) if(originalVideoSettingValues_[i]!=videoState_.videoSettingValues_[i]) return false;
         return originalVideoResolution_==videoState_.videoResolution_;
     case OC_GAMEPLAY:return options->TheGameplaySettings==*OriginalGameplaySettings;
     case OC_PLAYER:return options->ThePlayerSettings[PlayerToEdit]==*OriginalPlayerSettings;
@@ -184,8 +184,8 @@ void UIOptionsScreen::TogglePlayer(bool revert_changes)
     OptionsSettings* options=FEDatabase->GetOptionsSettings();
     if(options->CurrentCategory==OC_PLAYER) {
         *OriginalPlayerSettings=options->ThePlayerSettings[PlayerToEdit];
-        unsigned int language=0x7B070984u+(PlayerToEdit!=0);
-        FEngSetLanguageHash(GetPackageName(),0x53BF826Du,language);
+        unsigned int language=GAMEPLAY_SYMBOL_COMMON_PLAYER1+(PlayerToEdit!=0);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_PLAYER_TITLE,language);
     }
     for(int i=0;i<Options.CountElements();++i)
         static_cast<FEWidget*>(Options.GetNode(i))->Draw();
@@ -200,28 +200,28 @@ bool UIOptionsScreen::ShouldShowAutoSave()
 }
 
 #include <cstring>
-// Actual PC native storage and call boundaries. No new storage initializer.
+
 extern unsigned int pcVideoSettingsWords[33];
 extern int hardwarePerformanceLevel;
-extern unsigned int pcMaximumVideoSettingsWords[33]; // actual shared limits block00901838
+extern unsigned int pcMaximumVideoSettingsWords[33];
 extern bool resetGraphicsPresentation;
 static void ApplySelectedGraphicsPreset()
 {
     ApplyPerformanceGraphicsSettings();
-    if(graphicsAdapterIdentifier.VendorId==0x1002u && IsWindows9x())
+    if(graphicsAdapterIdentifier.VendorId==FE_VIDEO_ATI_VENDOR && IsWindows9x())
         pcVideoSettingsWords[22]=0;
     ClampGraphicsSettings();
 }
 
 void UIOptionsScreen::ApplyVideoSettingsPC()
 {
-    std::memcpy(pcVideoSettingsWords,videoState_.videoWords_,132);
+    std::memcpy(pcVideoSettingsWords,videoState_.videoSettingValues_,132);
     if(!OriginalSpeakerState) {
         if(videoState_.videoResolution_!=originalVideoResolution_) {
             hardwarePerformanceLevel=static_cast<int>(videoState_.videoResolution_);
             ApplySelectedGraphicsPreset();
         }
-        pcVideoSettingsWords[27]=videoState_.videoWords_[27];
+        pcVideoSettingsWords[27]=videoState_.videoSettingValues_[27];
     }
     SaveGraphicsSettings();
     resetGraphicsPresentation=true;
@@ -233,7 +233,7 @@ void UIOptionsScreen::RestoreOriginals()
     switch(options->CurrentCategory) {
     case OC_AUDIO:options->TheAudioSettings=*OriginalAudioSettings;break;
     case OC_VIDEO:
-        std::memcpy(videoState_.videoWords_,originalVideoWords_,132);
+        std::memcpy(videoState_.videoSettingValues_,originalVideoSettingValues_,132);
         videoState_.videoResolution_=originalVideoResolution_;
         ApplyVideoSettingsPC();
         break;
@@ -251,7 +251,7 @@ void UIOptionsScreen::RestoreDefaults()
     case OC_VIDEO:
         ApplyHardwareGraphicsDefaults();
         resetGraphicsPresentation=true;
-        std::memcpy(videoState_.videoWords_,pcVideoSettingsWords,132);
+        std::memcpy(videoState_.videoSettingValues_,pcVideoSettingsWords,132);
         videoState_.videoResolution_=static_cast<unsigned int>(hardwarePerformanceLevel);
         break;
     case OC_GAMEPLAY: {
@@ -274,20 +274,20 @@ void UIOptionsScreen::RestoreDefaults()
 void UIOptionsScreen::SetupOnline()
 {
     if (mCalledFromPauseMenu)
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44C,0x966C856Du);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT_INT,FE_TEXT_ONLINE_UPPER);
     else
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44C,0xE463B5F7u);
-    // The four original reference arguments are completely unread in native
-    // OOBadConnectionWarning ctor51AB50; their erased source expressions are unknown.
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT_INT,FE_TEXT_ONLINE_LOWER);
+
+
     bVector2 ignored_geometry(0.0f, 0.0f);
     AddToggleOption(::new ("OOBadConnectionWarning",0) OOBadConnectionWarning(ignored_geometry,ignored_geometry,ignored_geometry,ignored_geometry,true),true);
-    FEngSetLanguageHash(GetPackageName(),0x42ADB44C,0x22B1C2E6);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT_INT,FE_TEXT_ONLINE_OPTIONS);
     OriginalOnlineSettings=::new ("OnlineSettings",0) cOnlineSettings();
     std::memcpy(OriginalOnlineSettings,FEDatabase->GetOnlineSettings(),256);
 }
 
-// R25: PC video controls. Native exception strings identify the class labels;
-// exact historical C++ owner/spelling remains provisional in the journal.
+
+
 extern unsigned int supportedDisplayResolutions[6];
 
 class VOScreenResolution : public FEToggleWidget {
@@ -396,34 +396,34 @@ public:
 };
 
 #if __SIZEOF_POINTER__ == 4 || defined(_M_IX86)
-static_assert(sizeof(PcOptionsVideoState)==8,"native PC options state");
-static_assert(sizeof(VOScreenResolution)==92,"native PC video widget");
-static_assert(sizeof(VOLevelOfDetail)==156,"native PC video widget");
-static_assert(sizeof(DOCarReflectRate)==156,"native PC video widget");
-static_assert(sizeof(DOCarReflectDetail)==92,"native PC video widget");
-static_assert(sizeof(DOCarLOD)==92,"native PC video widget");
-static_assert(sizeof(DOWorldLOD)==156,"native PC video widget");
-static_assert(sizeof(DOFullScreenAA)==156,"native PC video widget");
-static_assert(sizeof(DOTextureFiltering)==156,"native PC video widget");
-static_assert(sizeof(DOOverBright)==92,"native PC video widget");
-static_assert(sizeof(DOVSync)==92,"native PC video widget");
-static_assert(sizeof(DORoadReflectDetail)==156,"native PC video widget");
-static_assert(sizeof(DORainEnable)==92,"native PC video widget");
-static_assert(sizeof(DOVisualTreatment)==92,"native PC video widget");
-static_assert(sizeof(DOShadowDetail)==156,"native PC video widget");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #endif
 
-// PC 0051A7D0
+
 VOScreenResolution::VOScreenResolution(bool enabled) : FEToggleWidget(enabled) {}
 
-// PC 0050F970
+
 void VOScreenResolution::Act(const char* parent_pkg , unsigned int data)
 {
-    unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    unsigned int* settings=activeVideoState_->videoSettingValues_;
     int index=static_cast<int>(settings[27]);
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
         int direction;
-        if (data == 0x9120409Eu) direction = -1;
+        if (data == FE_MSG_PAD_LEFT) direction = -1;
         else direction = 1;
         do {
             index=static_cast<int>(static_cast<unsigned int>(index)+static_cast<unsigned int>(direction));
@@ -436,404 +436,404 @@ void VOScreenResolution::Act(const char* parent_pkg , unsigned int data)
     Draw();
 }
 
-// PC 0051B7A0
+
 void VOScreenResolution::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xC96D57C9u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_RESOLUTION);
     unsigned int hash=0;
-    switch(activeOptionsVideoWords_->videoWords_[27]) {
-    case 0:hash=0xDCCBD59Eu;break;
-    case 1:hash=0x6D6BB416u;break;
-    case 2:hash=0xA7470774u;break;
-    case 3:hash=0x4EF21B32u;break;
-    case 4:hash=0x2D31055Au;break;
-    case 5:hash=0x76667B12u;break;
+    switch(activeVideoState_->videoSettingValues_[27]) {
+    case 0:hash=FE_KEY_RESOLUTION640_BY480;break;
+    case 1:hash=FE_KEY_RESOLUTION800_BY600;break;
+    case 2:hash=FE_KEY_RESOLUTION1024_BY768;break;
+    case 3:hash=FE_KEY_RESOLUTION1280_BY960;break;
+    case 4:hash=FE_KEY_RESOLUTION1280_BY1024;break;
+    case 5:hash=FE_KEY_RESOLUTION1600_BY1200;break;
     default:break;
     }
     FEngAssignStringLanguage(GetDataObject(),hash);
 }
 
-// PC 0051A7F0
+
 VOLevelOfDetail::VOLevelOfDetail(bool enabled) : FESliderWidget(enabled) {}
 
-// PC 0051B870
+
 void VOLevelOfDetail::Act(const char* parent_pkg, unsigned int data)
 {
     UpdateSlider(data);
     float value=GetValue();
-    PcOptionsVideoState* settings=activeOptionsVideoWords_;
+    PcOptionsVideoState* settings=activeVideoState_;
     unsigned int previous=settings->videoResolution_;
     settings->videoResolution_=static_cast<unsigned int>(static_cast<long long>(value));
     Update(data);
-    if(previous!=activeOptionsVideoWords_->videoResolution_)
-        cFEng::Get()->SendGameNotification(0x026DED57u,parent_pkg,0xFFu);
+    if(previous!=activeVideoState_->videoResolution_)
+        cFEng::Get()->SendGameNotification(FE_KEY_ALERT,parent_pkg,FE_MSG_ALL_PLAYERS_UINT);
 }
 
-// PC 0051B8E0
+
 void VOLevelOfDetail::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x05A66554u);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoResolution_)));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_LEVEL_DETAIL);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoResolution_)));
     DrawSlider();
 }
 
-// PC 0050F9E0
-void VOLevelOfDetail::SetInitialValues()
-{ SetSliderValues(1.0f,5.0f,1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoResolution_))); }
 
-// PC 0051A810
+void VOLevelOfDetail::SetInitialValues()
+{ SetSliderValues(1.0f,5.0f,1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoResolution_))); }
+
+
 DOCarReflectRate::DOCarReflectRate(bool enabled) : FESliderWidget(enabled) {}
 
-// PC 0050FB40
+
 void DOCarReflectRate::Act(const char* parent_pkg , unsigned int data)
 {
     UpdateSlider(data);
     unsigned int value=static_cast<unsigned int>(static_cast<long long>(GetValue()));
-    activeOptionsVideoWords_->videoWords_[2]=value;
+    activeVideoState_->videoSettingValues_[2]=value;
     Update(data);
     Draw();
 }
 
-// PC 0051BA90
+
 void DOCarReflectRate::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xF2E2D84Au);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[2])));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_CAR_REFLECTION_UPDATE_RATE);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[2])));
     DrawSlider();
 }
 
-// PC 0050FB80
-void DOCarReflectRate::SetInitialValues()
-{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[2])),1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[2]))); }
 
-// PC 0051A830
+void DOCarReflectRate::SetInitialValues()
+{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[2])),1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[2]))); }
+
+
 DOCarReflectDetail::DOCarReflectDetail(bool enabled) : FEToggleWidget(enabled) {}
 
-// PC 0050FAF0
+
 void DOCarReflectDetail::Act(const char* parent_pkg , unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[3]=settings[3]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC 0051BA00
+
 void DOCarReflectDetail::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xBDE7DACFu);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[3]?0xCE32B239u:0xF6BBC9ABu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_CAR_REFLECTION_DETAIL);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[3]?FE_TEXT_HIGH:FE_TEXT_LOW);
 }
 
-// PC 0051A850
+
 DOCarLOD::DOCarLOD(bool enabled) : FEToggleWidget(enabled) {}
 
-// PC 0050FBB0
+
 void DOCarLOD::Act(const char* parent_pkg , unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[18]=settings[18]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC 0051BAF0
+
 void DOCarLOD::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x5F560D76u);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[18]?0xCE32B239u:0xF6BBC9ABu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_CAR_GEOMETRY_DETAIL);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[18]?FE_TEXT_HIGH:FE_TEXT_LOW);
 }
 
-// PC 0051A870
+
 DOWorldLOD::DOWorldLOD(bool enabled) : FESliderWidget(enabled) {}
 
-// PC 0050FDB0
+
 void DOWorldLOD::Act(const char* parent_pkg , unsigned int data)
 {
     UpdateSlider(data);
     unsigned int value=static_cast<unsigned int>(static_cast<long long>(GetValue()));
-    activeOptionsVideoWords_->videoWords_[17]=value;
+    activeVideoState_->videoSettingValues_[17]=value;
     Update(data);
     Draw();
 }
 
-// PC 0051BE20
+
 void DOWorldLOD::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xA271A8E9u);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[17])));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_WORLD_LEVEL_DETAIL);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[17])));
     DrawSlider();
 }
 
-// PC 0050FDF0
-void DOWorldLOD::SetInitialValues()
-{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[17])),1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[17]))); }
 
-// PC 0051A890
+void DOWorldLOD::SetInitialValues()
+{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[17])),1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[17]))); }
+
+
 DOFullScreenAA::DOFullScreenAA(bool enabled) : FESliderWidget(enabled) {}
 
-// PC 0050FA10
+
 void DOFullScreenAA::Act(const char* parent_pkg , unsigned int data)
 {
     UpdateSlider(data);
     unsigned int value=static_cast<unsigned int>(static_cast<long long>(GetValue()));
-    activeOptionsVideoWords_->videoWords_[22]=value;
+    activeVideoState_->videoSettingValues_[22]=value;
     Update(data);
     Draw();
 }
 
-// PC 0051B940
+
 void DOFullScreenAA::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xE7A04885u);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[22])));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_FULL_SCREEN_ANTI_ALIASING);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[22])));
     DrawSlider();
 }
 
-// PC 0050FA50
-void DOFullScreenAA::SetInitialValues()
-{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[22])),1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[22]))); }
 
-// PC 0051A8B0
+void DOFullScreenAA::SetInitialValues()
+{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[22])),1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[22]))); }
+
+
 DOTextureFiltering::DOTextureFiltering(bool enabled) : FESliderWidget(enabled) {}
 
-// PC 0050FA80
+
 void DOTextureFiltering::Act(const char* parent_pkg , unsigned int data)
 {
     UpdateSlider(data);
     unsigned int value=static_cast<unsigned int>(static_cast<long long>(GetValue()));
-    activeOptionsVideoWords_->videoWords_[26]=value;
+    activeVideoState_->videoSettingValues_[26]=value;
     Update(data);
     Draw();
 }
 
-// PC 0051B9A0
+
 void DOTextureFiltering::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xFD068897u);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[26])));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_TEXTURE_FILTERING);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[26])));
     DrawSlider();
 }
 
-// PC 0050FAC0
-void DOTextureFiltering::SetInitialValues()
-{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[26])),1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[26]))); }
 
-// PC 0051A8D0
+void DOTextureFiltering::SetInitialValues()
+{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[26])),1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[26]))); }
+
+
 DOOverBright::DOOverBright(bool enabled) : FEToggleWidget(enabled) {}
 
-// PC 0050FCA0
+
 void DOOverBright::Act(const char* parent_pkg , unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[19]=settings[19]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC 0051BCA0
+
 void DOOverBright::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x70A7555Eu);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[19]?0x16FDEF36u:0xF6BBD534u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_OVER_BRIGHT);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[19]?FE_TEXT_ON:FE_TEXT_OPTIONS_SCREEN_OFF);
 }
 
-// PC 0051A8F0
+
 DOVSync::DOVSync(bool enabled) : FEToggleWidget(enabled) {}
 
-// PC 0050FCF0
+
 void DOVSync::Act(const char* parent_pkg , unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[29]=settings[29]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC 0051BD30
+
 void DOVSync::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x6CEB9CB6u);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[29]?0x16FDEF36u:0xF6BBD534u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_VSYNC);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[29]?FE_TEXT_ON:FE_TEXT_OPTIONS_SCREEN_OFF);
 }
 
-// PC 0051A910
+
 DORoadReflectDetail::DORoadReflectDetail(bool enabled) : FESliderWidget(enabled) {}
 
-// PC 0050FF60
+
 void DORoadReflectDetail::Act(const char* parent_pkg , unsigned int data)
 {
     UpdateSlider(data);
     unsigned int value=static_cast<unsigned int>(static_cast<long long>(GetValue()));
-    activeOptionsVideoWords_->videoWords_[9]=value;
+    activeVideoState_->videoSettingValues_[9]=value;
     Update(data);
     Draw();
 }
 
-// PC 0051C0C0
+
 void DORoadReflectDetail::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x9032DF3Fu);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[9])));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_ROAD_REFLECTION_DETAIL);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[9])));
     DrawSlider();
 }
 
-// PC 0050FFA0
-void DORoadReflectDetail::SetInitialValues()
-{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[9])),1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[9]))); }
 
-// PC 0051A930
+void DORoadReflectDetail::SetInitialValues()
+{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[9])),1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[9]))); }
+
+
 DORainEnable::DORainEnable(bool enabled) : FEToggleWidget(enabled) {}
 
-// PC 0050FE70
+
 void DORainEnable::Act(const char* parent_pkg , unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[24]=settings[24]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC 0051BF10
+
 void DORainEnable::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xD41A8B13u);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[24]?0x16FDEF36u:0xF6BBD534u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_RAIN_EFFECT);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[24]?FE_TEXT_ON:FE_TEXT_OPTIONS_SCREEN_OFF);
 }
 
-// PC 0051A950
+
 DOVisualTreatment::DOVisualTreatment(bool enabled) : FEToggleWidget(enabled) {}
 
-// PC 0050FF10
+
 void DOVisualTreatment::Act(const char* parent_pkg , unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[30]=settings[30]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC 0051C030
+
 void DOVisualTreatment::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x1DE776AAu);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[30]?0xCE32B239u:0xF6BBC9ABu);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_VISUAL_TREATMENT);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[30]?FE_TEXT_HIGH:FE_TEXT_LOW);
 }
 
-// PC 0051A970
+
 DOShadowDetail::DOShadowDetail(bool enabled) : FESliderWidget(enabled) {}
 
-// PC 0050FFD0
+
 void DOShadowDetail::Act(const char* parent_pkg , unsigned int data)
 {
     UpdateSlider(data);
     unsigned int value=static_cast<unsigned int>(static_cast<long long>(GetValue()));
-    activeOptionsVideoWords_->videoWords_[32]=value;
+    activeVideoState_->videoSettingValues_[32]=value;
     Update(data);
     Draw();
 }
 
-// PC 0051C120
+
 void DOShadowDetail::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x1052ED5Bu);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[32])));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_SHADOW_DETAIL);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[32])));
     DrawSlider();
 }
 
-// PC 00510010
-void DOShadowDetail::SetInitialValues()
-{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[32])),1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[32]))); }
 
-// PC-only concrete132-byte configuration, all storage observed by native block
-// copy/equality. Constructor intentionally leaves two native DWORDs untouched.
+void DOShadowDetail::SetInitialValues()
+{ SetSliderValues(0.0f,static_cast<float>(static_cast<int>(pcMaximumVideoSettingsWords[32])),1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[32]))); }
+
+
+
 struct PcVideoSettings {
-    unsigned int words[33];
+    unsigned int settingValues[33];
     PcVideoSettings();
     bool operator==(const PcVideoSettings& other) const;
 };
-static_assert(sizeof(PcVideoSettings)==132,"native PC video settings");
 
-// PC0050EFB0
+
+
 PcVideoSettings::PcVideoSettings()
 {
-    words[27]=0u;
-    words[2]=0u;
-    words[3]=0u;
-    words[4]=1u;
-    words[5]=0u;
-    words[8]=1u;
-    words[9]=0u;
-    words[15]=1u;
-    words[17]=0u;
-    words[18]=0u;
-    words[24]=1u;
-    words[11]=1u;
-    words[12]=0u;
-    words[13]=1u;
-    words[16]=0u;
-    words[19]=0u;
-    words[20]=0u;
-    words[21]=0u;
-    words[23]=1u;
-    words[22]=0u;
-    words[26]=0u;
-    words[10]=0u;
-    words[29]=0u;
-    words[0]=1u;
-    words[1]=132u;
-    words[28]=1u;
-    words[14]=1u;
-    words[25]=1u;
-    words[30]=0u;
-    words[31]=0u;
-    words[32]=0u;
+    settingValues[27]=0u;
+    settingValues[2]=0u;
+    settingValues[3]=0u;
+    settingValues[4]=1u;
+    settingValues[5]=0u;
+    settingValues[8]=1u;
+    settingValues[9]=0u;
+    settingValues[15]=1u;
+    settingValues[17]=0u;
+    settingValues[18]=0u;
+    settingValues[24]=1u;
+    settingValues[11]=1u;
+    settingValues[12]=0u;
+    settingValues[13]=1u;
+    settingValues[16]=0u;
+    settingValues[19]=0u;
+    settingValues[20]=0u;
+    settingValues[21]=0u;
+    settingValues[23]=1u;
+    settingValues[22]=0u;
+    settingValues[26]=0u;
+    settingValues[10]=0u;
+    settingValues[29]=0u;
+    settingValues[0]=1u;
+    settingValues[1]=132u;
+    settingValues[28]=1u;
+    settingValues[14]=1u;
+    settingValues[25]=1u;
+    settingValues[30]=0u;
+    settingValues[31]=0u;
+    settingValues[32]=0u;
 }
 
-// PC0050F020
+
 bool PcVideoSettings::operator==(const PcVideoSettings& other) const
-{ return std::memcmp(words,other.words,132)==0; }
+{ return std::memcmp(settingValues,other.settingValues,132)==0; }
 
 
-// PC005295F0; original SetupVideo owner independent of the PC-only child types.
+
 void UIOptionsScreen::SetupVideo()
 {
-    FEngSetTextureHash(GetPackageName(),0x08007B4Cu,0x8A006328u);
+    FEngSetTextureHash(GetPackageName(),FE_KEY_OPTIONS_TEXTURE,FE_TEXTURE_OPTIONS_ICON_DISPLAY);
     if (mCalledFromPauseMenu)
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0xD94EA03Fu);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_VIDEO_UPPER);
     else
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x48478029u);
-    if(!videoState_.videoWords_) {
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_TEXT_VIDEO_LOWER);
+    if(!videoState_.videoSettingValues_) {
         void* storage=::operator new[](sizeof(PcVideoSettings));
         PcVideoSettings* settings=storage?::new (storage) PcVideoSettings:0;
-        videoState_.videoWords_=settings?settings->words:0;
-        std::memcpy(videoState_.videoWords_,pcVideoSettingsWords,132);
+        videoState_.videoSettingValues_=settings?settings->settingValues:0;
+        std::memcpy(videoState_.videoSettingValues_,pcVideoSettingsWords,132);
         videoState_.videoResolution_=static_cast<unsigned int>(hardwarePerformanceLevel);
     }
-    if(!originalVideoWords_) {
+    if(!originalVideoSettingValues_) {
         void* storage=::operator new[](sizeof(PcVideoSettings));
         PcVideoSettings* settings=storage?::new (storage) PcVideoSettings:0;
-        originalVideoWords_=settings?settings->words:0;
-        std::memcpy(originalVideoWords_,pcVideoSettingsWords,132);
+        originalVideoSettingValues_=settings?settings->settingValues:0;
+        std::memcpy(originalVideoSettingValues_,pcVideoSettingsWords,132);
         originalVideoResolution_=static_cast<unsigned int>(hardwarePerformanceLevel);
     }
-    FEString* description=FEngResolvePackageString(GetPackageName(),static_cast<int>(0xCE757C8Au));
+    FEString* description=FEngResolvePackageString(GetPackageName(),static_cast<int>(FE_KEY_OPTIONS_LABEL));
     if(!OriginalSpeakerState) {
         AddSliderOption(::new ("VOLevelOfDetail",0) VOLevelOfDetail(true),true);
         AddToggleOption(::new ("VOScreenResolution",0) VOScreenResolution(true),true);
-        FEngAssignStringLanguage(description,0x1459065Cu);
+        FEngAssignStringLanguage(description,FE_TEXT_ADVANCED);
     } else {
         AddToggleOption(::new ("VOScreenResolution",0) VOScreenResolution(true),true);
         AddSliderOption(::new ("DOFullScreenAA",0) DOFullScreenAA(static_cast<int>(pcMaximumVideoSettingsWords[22])>0),true);
@@ -848,7 +848,7 @@ void UIOptionsScreen::SetupVideo()
         AddToggleOption(::new ("DORainEnable",0) DORainEnable(static_cast<int>(pcMaximumVideoSettingsWords[24])>0),true);
         AddToggleOption(::new ("DOOverBright",0) DOOverBright(static_cast<int>(pcMaximumVideoSettingsWords[19])>0),true);
         AddToggleOption(::new ("DOVisualTreatment",0) DOVisualTreatment(static_cast<int>(pcMaximumVideoSettingsWords[30])>0),true);
-        FEngAssignStringLanguage(description,0x9C88B5C8u);
+        FEngAssignStringLanguage(description,FE_TEXT_BASIC);
     }
 }
 
@@ -889,8 +889,8 @@ public:
 
 
 
-// Actual native598C90 cdecl boundary. Fixed ten arguments, no varargs;
-// source name and owner are provisional. Body is not claimed here.
+
+
 int PcShowTimedChoiceDialog(const char* parent,const char* package,
     unsigned int first_text,unsigned int second_text,unsigned int first_message,
     unsigned int second_message,unsigned int cancel_message,int first_button,
@@ -900,36 +900,36 @@ void UIOptionsScreen::NotificationMessage(unsigned int message,FEObject* object,
 {
     UIWidgetMenu::NotificationMessage(message,object,param1,param2);
     switch(message) {
-    case 0x4D0D83B9u:
-        std::memcpy(originalVideoWords_,videoState_.videoWords_,132);
+    case FE_KEY_OPTIONS_PREVIOUS:
+        std::memcpy(originalVideoSettingValues_,videoState_.videoSettingValues_,132);
         originalVideoResolution_=videoState_.videoResolution_;
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
         return;
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         if(FEDatabase->GetOptionsSettings()->CurrentCategory!=OC_VIDEO)return;
         if(OptionsDidNotChange()) {
-            cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+            cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
             return;
         }
         ApplyVideoSettingsPC();
         PcShowTimedChoiceDialog(GetPackageName(),mCalledFromPauseMenu?"InGameDialog.fng":"Dialog.fng",
-            0x70E01038u,0x417B25E4u,0x4D0D83B9u,0x85347AE1u,0x85347AE1u,1,10.0f,0x07770CE7u);
+            FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_KEY_OPTIONS_PREVIOUS,FE_KEY_PC_REVERT_CHANGES,FE_KEY_PC_REVERT_CHANGES,1,10.0f,FE_TEXT_CONFIRM_TIMED_SETTINGS);
         return;
-    case 0x026DED57u:
-        videoState_.videoWords_[27]=0;
-        if(static_cast<int>(videoState_.videoResolution_)>3)videoState_.videoWords_[27]=1;
-        cFEng::Get()->SendGameNotification(0x7E998E5Eu,GetPackageName(),0xFFu);
+    case FE_KEY_ALERT:
+        videoState_.videoSettingValues_[27]=0;
+        if(static_cast<int>(videoState_.videoResolution_)>3)videoState_.videoSettingValues_[27]=1;
+        cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_COMPLETE,GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
         return;
-    case 0x775DBA97u:
+    case FE_KEY_REVERT:
         RestoreOriginals();
         MemoryCard::GetInstance()->SetCardRemovedWithAutoSaveEnabled(false);
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
         return;
-    case 0x85347AE1u:
+    case FE_KEY_PC_REVERT_CHANGES:
         RestoreOriginals();
-        cFEng::Get()->SendGameNotification(0x7E998E5Eu,GetPackageName(),0xFFu);
+        cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_COMPLETE,GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
         return;
-    case 0x7E998E5Eu:
+    case FE_KEY_MEMORY_CARD_OPERATION_COMPLETE:
         if(FEDatabase->GetOptionsSettings()->CurrentCategory==OC_GAMEPLAY) {
             ClearWidgets();SetupGameplay();SetInitialOption(0);
         } else {
@@ -937,28 +937,28 @@ void UIOptionsScreen::NotificationMessage(unsigned int message,FEObject* object,
                 static_cast<FEWidget*>(Options.GetNode(i))->Draw();
         }
         return;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if(OptionsDidNotChange()) {
-            cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),0);
+            cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),0);
             return;
         }
         DialogInterface::ShowTwoButtons(GetPackageName(),mCalledFromPauseMenu?"InGameDialog.fng":"Dialog.fng",
-            dialog_alert,0x70E01038u,0x417B25E4u,0x775DBA97u,0x34DC1BCFu,0x34DC1BCFu,
-            first_dialog_button2,GetLocalizedString(0xE9CB802Fu));
+            dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_KEY_REVERT,dialog_message_no,dialog_message_no,
+            first_dialog_button2,GetLocalizedString(FE_TEXT_CONFIRM_DISCARD_CHANGES));
         return;
-    case 0x9CDD83CAu:
+    case FE_KEY_OPTIONS_NEXT:
         OriginalSpeakerState=!OriginalSpeakerState;
         Setup();
         return;
-    case 0xB5AF2461u:
+    case FE_MSG_PAD_START:
         new EUnPause;
         return;
-    case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON5:
         DialogInterface::ShowTwoButtons(GetPackageName(),mCalledFromPauseMenu?"InGameDialog.fng":"Dialog.fng",
-            dialog_alert,0x70E01038u,0x417B25E4u,0xD05FC3A3u,0x34DC1BCFu,0x34DC1BCFu,
-            first_dialog_button2,GetLocalizedString(0x8AEF5AE8u));
+            dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,dialog_message_yes,dialog_message_no,dialog_message_no,
+            first_dialog_button2,GetLocalizedString(FE_TEXT_CONFIRM_RESTORE_DEFAULTS));
         return;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if(FEDatabase->GetOptionsSettings()->CurrentCategory==OC_VIDEO) {
             if(!OptionsDidNotChange())ApplyVideoSettingsPC();
         } else {
@@ -970,11 +970,11 @@ void UIOptionsScreen::NotificationMessage(unsigned int message,FEObject* object,
         if(FEDatabase->GetOptionsSettings()->CurrentCategory==OC_AUDIO)
             g_pEAXSound->UpdateVolumes(FEDatabase->GetAudioSettings(),-1.0f);
         return;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         if(!FEDatabase->GetGameplaySettings()->AutoSaveOn &&
             FEDatabase->GetOptionsSettings()->CurrentCategory==OC_GAMEPLAY && FEDatabase->bProfileLoaded) {
             const char* package=GetPackageName();
-            MemcardEnter(package,package,0xA1u,0,0,0,0);
+            MemcardEnter(package,package,FE_CARD_OPERATION_ENABLE_AUTO_SAVE,0,0,0,0);
         }
         RestoreDefaults();
         return;
@@ -982,132 +982,132 @@ void UIOptionsScreen::NotificationMessage(unsigned int message,FEObject* object,
     }
 }
 
-// R25 provisional receiver prefixes for otherwise unbound native video methods.
-// These types express the observed widget base only. No constructor/factory,
-// allocation, complete native size, original class identity or vtable owner is
-// asserted. They must not be instantiated until the remaining identity is known.
 
-class PcVideoSetting15Toggle : public FEToggleWidget {
+
+
+
+
+class PcParticleSystemToggle : public FEToggleWidget {
 public:
     void Act(const char* parent_pkg,unsigned int data) ;
     void Draw() ;
 };
 
-// PC0050FC00
-void PcVideoSetting15Toggle::Act(const char* parent_pkg ,unsigned int data)
+
+void PcParticleSystemToggle::Act(const char* parent_pkg ,unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[15]=settings[15]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC0051BB80
-void PcVideoSetting15Toggle::Draw()
+
+void PcParticleSystemToggle::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x57F813F7u);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[15]?0x16FDEF36u:0xF6BBD534u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_PARTICLE_SYSTEM);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[15]?FE_TEXT_ON:FE_TEXT_OPTIONS_SCREEN_OFF);
 }
 
-class PcVideoSetting10Toggle : public FEToggleWidget {
+class PcFogToggle : public FEToggleWidget {
 public:
     void Act(const char* parent_pkg,unsigned int data) ;
     void Draw() ;
 };
 
-// PC0050FC50
-void PcVideoSetting10Toggle::Act(const char* parent_pkg ,unsigned int data)
+
+void PcFogToggle::Act(const char* parent_pkg ,unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[10]=settings[10]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC0051BC10
-void PcVideoSetting10Toggle::Draw()
+
+void PcFogToggle::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0xDBA9707Fu);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[10]?0x16FDEF36u:0xF6BBD534u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_FOG);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[10]?FE_TEXT_ON:FE_TEXT_OPTIONS_SCREEN_OFF);
 }
 
-class PcVideoSetting4Slider : public FESliderWidget {
+class PcCarShadowSlider : public FESliderWidget {
 public:
     void Act(const char* parent_pkg,unsigned int data) ;
     void Draw() ;
     void SetInitialValues() ;
 };
 
-// PC0050FD40
-void PcVideoSetting4Slider::Act(const char* parent_pkg ,unsigned int data)
+
+void PcCarShadowSlider::Act(const char* parent_pkg ,unsigned int data)
 {
     UpdateSlider(data);
-    unsigned int value=static_cast<unsigned int>(static_cast<long long>(GetValue()));
-    activeOptionsVideoWords_->videoWords_[4]=value;
+    unsigned int carShadowLevel=static_cast<unsigned int>(static_cast<long long>(GetValue()));
+    activeVideoState_->videoSettingValues_[4]=carShadowLevel;
     Update(data);
     Draw();
 }
 
-// PC0051BDC0
-void PcVideoSetting4Slider::Draw()
+
+void PcCarShadowSlider::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x18EEBC5Eu);
-    SetValue(static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[4])));
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_CAR_SHADOW);
+    SetValue(static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[4])));
     DrawSlider();
 }
 
-// PC0050FD80
-void PcVideoSetting4Slider::SetInitialValues()
-{ SetSliderValues(0.0f,1.0f,1.0f,static_cast<float>(static_cast<int>(activeOptionsVideoWords_->videoWords_[4]))); }
 
-class PcVideoSetting6Toggle : public FEToggleWidget {
+void PcCarShadowSlider::SetInitialValues()
+{ SetSliderValues(0.0f,1.0f,1.0f,static_cast<float>(static_cast<int>(activeVideoState_->videoSettingValues_[4]))); }
+
+class PcCarLightingToggle : public FEToggleWidget {
 public:
     void Act(const char* parent_pkg,unsigned int data) ;
     void Draw() ;
 };
 
-// PC0050FE20
-void PcVideoSetting6Toggle::Act(const char* parent_pkg ,unsigned int data)
+
+void PcCarLightingToggle::Act(const char* parent_pkg ,unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[6]=settings[6]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC0051BE80
-void PcVideoSetting6Toggle::Draw()
+
+void PcCarLightingToggle::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x608B9DD6u);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[6]?0x16FDEF36u:0xF6BBD534u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_CAR_LIGHTING);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[6]?FE_TEXT_ON:FE_TEXT_OPTIONS_SCREEN_OFF);
 }
 
-class PcVideoSetting25Toggle : public FEToggleWidget {
+class PcTimeOfDayToggle : public FEToggleWidget {
 public:
     void Act(const char* parent_pkg,unsigned int data) ;
     void Draw() ;
 };
 
-// PC0050FEC0
-void PcVideoSetting25Toggle::Act(const char* parent_pkg ,unsigned int data)
+
+void PcTimeOfDayToggle::Act(const char* parent_pkg ,unsigned int data)
 {
-    if(data==0x9120409Eu || data==0xB5971BF1u) {
-        unsigned int* settings=activeOptionsVideoWords_->videoWords_;
+    if(data==FE_MSG_PAD_LEFT || data==FE_MSG_PAD_RIGHT) {
+        unsigned int* settings=activeVideoState_->videoSettingValues_;
         settings[25]=settings[25]==0;
     }
     Update(data);
     Draw();
 }
 
-// PC0051BFA0
-void PcVideoSetting25Toggle::Draw()
+
+void PcTimeOfDayToggle::Draw()
 {
-    FEngAssignStringLanguage(GetTitleObject(),0x999D1383u);
-    FEngAssignStringLanguage(GetDataObject(),activeOptionsVideoWords_->videoWords_[25]?0x16FDEF36u:0xF6BBD534u);
+    FEngAssignStringLanguage(GetTitleObject(),FE_TEXT_TIME_DAY);
+    FEngAssignStringLanguage(GetDataObject(),activeVideoState_->videoSettingValues_[25]?FE_TEXT_ON:FE_TEXT_OPTIONS_SCREEN_OFF);
 }

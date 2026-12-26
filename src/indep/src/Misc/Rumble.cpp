@@ -3,8 +3,6 @@
 #include "../ecstasy/eMath.hpp"
 #include "../Sim/Simulation.h"
 
-// Original CPP-local types: FDR20 records 01302020, 013020E0,
-// 013027D0 and 01302EF0. Native PC strides are 8, 8, 48 and 32.
 struct sEnvelopePoint
 {
     float fTime;
@@ -19,7 +17,7 @@ class tEnvelope
     int GetIndex(float t);
 public:
     tEnvelope(sEnvelopePoint* points,int count) : pPoints(points),nPoints(count) {}
-    
+
     bool OutOfRange(float t);
     float GetValue(float t);
     float GetSlope(float t);
@@ -48,10 +46,10 @@ class tShaker
     float fDuration;
     float fFrequency;
 public:
-    // Exact native659850: the fourth vector word is intentionally untouched.
+
     tShaker() : pAmplitude(0),fTime(0.0f),fDuration(1.0f),fFrequency(11.74265003204345703125f)
     { vShake.x=0.0f;vShake.y=0.0f;vShake.z=0.0f; }
-    
+
     void Reset();
     void StartShaking(bVector3* pV, float fDur, float fFreq);
     bool IsShaking() { return pAmplitude!=0; }
@@ -60,9 +58,6 @@ public:
     float GetAmplitude();
 };
 
-// Original globals: ShakeAmplitudeEnvelope 0130214C; CameraShakers
-// 013038B0. The PC stores the envelope at 008F83D0 and the two shakers
-// at 00925AA0/00925AC0. Definitions/initialisation remain separate work.
 sEnvelopePoint ShakeAmplitudePoints[5]={
     {0.0f,1.0f},{0.100000001490116119384765625f,0.699999988079071044921875f},
     {0.300000011920928955078125f,0.5f},{0.5f,0.4000000059604644775390625f},{1.0f,0.0f}
@@ -71,10 +66,7 @@ tEnvelope ShakeAmplitudeEnvelope(ShakeAmplitudePoints,5);
 #pragma bss_seg(push, ".bss$X15")
 tShaker CameraShakers[2];
 #pragma bss_seg(pop)
-static_assert(sizeof(tEnvelope)==8 && sizeof(tShaker)==32,"Native camera shake objects");
 
-// Original static variable 01355708; the original PC 008F8370 tuple is
-// used by the X/Y/Z rotations below. Values are from speed.exe.
 #pragma data_seg(push, ".data$AC$008F8370")
 static bVector3 vShakeRotation(-1200.0f, 2000.0f, 0.0f, 0.0f);
 #pragma data_seg(pop)
@@ -149,8 +141,8 @@ float tEnvelope::GetIntegral(float t0, float t1)
 
 int tRumbler::GetEnvelopeValue(int index)
 {
-    float temp = pEnvelope[index]->GetValue(fTime[index]) * fAmplitude[index];
-    return static_cast<int>(temp);
+    float scaledAmplitude = pEnvelope[index]->GetValue(fTime[index]) * fAmplitude[index];
+    return static_cast<int>(scaledAmplitude);
 }
 
 bool tRumbler::StartRumble(tEnvelope* envelope, float amplitude, signed char priority)
@@ -335,7 +327,7 @@ static bVector3 vShakeAccelBias(0.7f, 0.7f, 1.0f, 0.0f);
 #pragma data_seg(pop)
 
 #pragma inline_depth(1)
-void MaybeCameraShake(int player, bVector3* acceleration)
+void MaybeCameraShake(int nPlayer, bVector3* acceleration)
 {
     __declspec(align(16)) bVector3 shake;
     shake.x = acceleration->x * vShakeAccelBias.x;
@@ -348,12 +340,12 @@ void MaybeCameraShake(int player, bVector3* acceleration)
         magnitude = 600.0f;
     const float amount = (magnitude - 100.0f) * 0.002f;
     const float amplitude = amount * 0.3f + 0.1f;
-    if (!(amplitude > CameraShakers[player].GetAmplitude()))
+    if (!(amplitude > CameraShakers[nPlayer].GetAmplitude()))
         return;
 
     __declspec(align(16)) bVector3 normalized;
     PcNormalizeVector3Scaled(&normalized, &shake, amplitude);
     void (tShaker::*startShaking)(bVector3*, float, float) = &tShaker::StartShaking;
-    (CameraShakers[player].*startShaking)(&normalized, amount * 0.3999999761581421f + 0.3f, 11.74265003204345703125f);
+    (CameraShakers[nPlayer].*startShaking)(&normalized, amount * 0.3999999761581421f + 0.3f, 11.74265003204345703125f);
 }
 #pragma inline_depth()

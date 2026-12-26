@@ -1,9 +1,11 @@
+#include "../Identifiers/AnimationFlags.hpp"
+#include "../Identifiers/Resources.hpp"
 #include <C99Format.h>
 #include "../eagl4anim/eagl4supportdlopen.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
-// Original tool format declarations retained in their proven consumer.
+
 namespace EAGL4Tool {
 typedef unsigned int Elf32_Addr;
 typedef unsigned short Elf32_Half;
@@ -206,7 +208,7 @@ DynamicLoader::Symbol DynamicLoader::GetSymbol(int i) const
     if (i<0 || i>=h->symbols_num) return r;
     r.name=h->strtab+s[i].st_name;
     r.type=r.name+std::strlen(r.name)+1;
-    if (static_cast<unsigned char>(*r.type)==0x7f) ++r.type;
+    if (static_cast<unsigned char>(*r.type)==RESOURCE_SYMBOL_TYPE_SEPARATOR) ++r.type;
     else --r.type;
     const unsigned char kind=s[i].st_other;
     r.isInternalRef=kind!=2 && kind!=3 && kind!=4 && kind!=5;
@@ -221,7 +223,7 @@ int DynamicLoader::GetIndex(const char* name) const
     HashPointer* h=static_cast<HashPointer*>(handle);
     if (!h) return -1;
     unsigned long j=h->hash[elfhash(name)];
-    while (j!=0xfffffffful) {
+    while (j!=RESOURCE_SYMBOL_END_OF_CHAIN) {
         EAGL4Tool::ELF32_Sym* s=h->symtab;
         if (std::strcmp(name,h->strtab+s[j].st_name)==0) {
             const int iIndex=s[j].st_shndx;
@@ -239,11 +241,11 @@ bool DynamicLoader::GetAddr(const char* type,const char* name,void*& result) con
     if (!h) return false;
     EAGL4Tool::ELF32_Sym* s=h->symtab;
     unsigned long j=h->hash[elfhash(name)];
-    while (j!=0xfffffffful) {
+    while (j!=RESOURCE_SYMBOL_END_OF_CHAIN) {
         if (j<=static_cast<unsigned int>(h->symbols_num)) {
             const char* symbolName=h->strtab+s[j].st_name;
             const char* symbolType=symbolName+std::strlen(name)+1;
-            if (static_cast<unsigned char>(*symbolType)==0x7f) ++symbolType;
+            if (static_cast<unsigned char>(*symbolType)==RESOURCE_SYMBOL_TYPE_SEPARATOR) ++symbolType;
             else --symbolType;
             if (std::strcmp(name,symbolName)==0 && std::strcmp(type,symbolType)==0) {
                 const int iIndex=s[j].st_shndx;
@@ -370,7 +372,7 @@ static void* dlsym(void* handle,const char* name)
     EAGL4::HashPointer* h=static_cast<EAGL4::HashPointer*>(handle);
     EAGL4Tool::ELF32_Sym* s=h->symtab;
     unsigned long j=h->hash[EAGL4::elfhash(name)];
-    while (j!=0xfffffffful) {
+    while (j!=RESOURCE_SYMBOL_END_OF_CHAIN) {
         if (h->isOriginal[j] && std::strcmp(name,h->strtab+s[j].st_name)==0) {
             const int iIndex=s[j].st_shndx;
             if (iIndex>0 && iIndex<h->e->e_shnum) return reinterpret_cast<void*>(h->sections[iIndex].sh_offset+s[j].st_value);
@@ -419,7 +421,7 @@ void DynamicLoader::Initialize(DynamicUserCallback pSearchFunction)
                             char* tail=type_separator+std::strlen(TYPE_SEPARATOR);
                             const unsigned int nameLength=static_cast<unsigned int>(std::strlen(tail))+1u;
                             std::memmove(s,tail,nameLength);
-                            s[nameLength]=0x7f;
+                            s[nameLength]=RESOURCE_SYMBOL_TYPE_SEPARATOR;
                             std::memcpy(s+nameLength+1,typebuf,std::strlen(typebuf)+1);
                         }
                     }
@@ -435,7 +437,7 @@ void DynamicLoader::Initialize(DynamicUserCallback pSearchFunction)
         }
     }
     h->pSearchFunction=pSearchFunction;
-    for (unsigned int i=0;i<256;++i) h->hash[i]=0xfffffffful;
+    for (unsigned int i=0;i<256;++i) h->hash[i]=RESOURCE_SYMBOL_END_OF_CHAIN;
     h->chain=static_cast<unsigned long*>(EAGL4Internal::EAGL4Malloc(static_cast<unsigned int>(h->symbols_num)*4u,"EAGL4::dynamic symbols"));
     h->isOriginal=static_cast<bool*>(EAGL4Internal::EAGL4Malloc(static_cast<unsigned int>(h->symbols_num),"EAGL4::dynamic symbols 2"));
     for (int i=0;i<h->symbols_num;++i) {
@@ -517,7 +519,7 @@ void DynamicLoader::Resolve()
                 Symbol s;
                 s.name=h->strtab+sym->st_name;
                 s.type=s.name+std::strlen(s.name)+1;
-                if (static_cast<unsigned char>(*s.type)==0x7f) ++s.type;
+                if (static_cast<unsigned char>(*s.type)==RESOURCE_SYMBOL_TYPE_SEPARATOR) ++s.type;
                 else --s.type;
                 if (std::strncmp("RUNTIME_ALLOC::",s.name,15)==0) {
                     const char* stripped_name=s.name+15;
@@ -552,7 +554,7 @@ void DynamicLoader::Resolve()
             const unsigned int word=*patchaddr;
             switch (r->r_info&255u) {
             case 2: *patchaddr=word+baseaddr; break;
-            case 4: *patchaddr=(word&0xfc000000u)|(((baseaddr+(word&0x03ffffffu)*4u)>>2)&0x03ffffffu); break;
+            case 4: *patchaddr=(word&EAGL_RELOCATION_OPCODE_MASK)|(((baseaddr+(word&EAGL_RELOCATION_TARGET_MASK)*4u)>>2)&EAGL_RELOCATION_TARGET_MASK); break;
             case 5: *reinterpret_cast<unsigned short*>(patchaddr)+=static_cast<unsigned short>(baseaddr>>16); break;
             case 6: *reinterpret_cast<unsigned short*>(patchaddr)+=static_cast<unsigned short>(baseaddr); break;
             }
@@ -599,8 +601,8 @@ void DynamicLoader::ReResolve(void* pNewAddr)
                     case 2: *patchaddr+=baseaddr; break;
                     case 4: {
                         const unsigned int word=*patchaddr;
-                        const int shifted=static_cast<int>(baseaddr+(word&0x03ffffffu)*4u)>>2;
-                        *patchaddr=(word&0xfc000000u)|(static_cast<unsigned int>(shifted)&0x03ffffffu);
+                        const int shifted=static_cast<int>(baseaddr+(word&EAGL_RELOCATION_TARGET_MASK)*4u)>>2;
+                        *patchaddr=(word&EAGL_RELOCATION_OPCODE_MASK)|(static_cast<unsigned int>(shifted)&EAGL_RELOCATION_TARGET_MASK);
                         break;
                     }
                     case 5: *reinterpret_cast<unsigned short*>(patchaddr)+=static_cast<unsigned short>(static_cast<int>(baseaddr)>>16); break;
@@ -630,8 +632,7 @@ void DynamicLoader::ReResolve(void* pNewAddr)
 
 namespace EAGL4 { char DynamicLoader::AnimBankType[]="AnimationBank"; }
 
-// Whole allocation/free contracts in AnimInternal00446DE0/0044A3A0.
 namespace EAGL4 {
-// Native895490 C-string and own original DynamicLoader static member.
+
 char DynamicLoader::SkeletonType[]="Skeleton";
 }

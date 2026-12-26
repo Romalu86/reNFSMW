@@ -1,6 +1,7 @@
+#include "../../Identifiers/Events.hpp"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/IFengHud.h"
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 #include <new>
 #include "../../Main/Event.h"
 
@@ -17,7 +18,6 @@ class GMilestone;
 namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
-
 
 #pragma optimize("w", on)
 EGPSLost::EGPSLost()
@@ -39,12 +39,10 @@ void EGPSLost_MakeEvent_Callback(const void* staticData )
         ::new (memory) EGPSLost();
 }
 
-
-
 EGPSLost::~EGPSLost()
 {
     IGenericMessage* message;
     if (IPlayer::First(PLAYER_LOCAL)->GetHud())
         if (IPlayer::First(PLAYER_LOCAL)->GetHud()->PcQueryInterface<IGenericMessage>(&message))
-            message->RequestGenericMessage(GetTranslatedString(0xEE236ED9u),false,0x5230FAF6u,0,0,GenericMessage_Priority_1);
+            message->RequestGenericMessage(GetTranslatedString(GAME_EVENT_TEXT_KEY_GPS_LOST),false,GAME_EVENT_SCRIPT_KEY_GPS_LOST_MESSAGE,0,0,GenericMessage_Priority_1);
 }

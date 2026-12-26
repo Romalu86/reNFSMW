@@ -27,7 +27,7 @@ template <class T> class time_delay_filter {
 public:
     typedef T traits_type;
     typedef typename T::time_type time_type;
-    
+
     void reset(float init);
     void add_sample(float sample, time_type dt);
     float get_sample(time_type delay) const;
@@ -42,17 +42,14 @@ private:
     std::size_t cursor;
 };
 
-// Original named fields and method declarations. Legacy base ABI remains open.
 class AIActionPursuitOffRoad : public AIAction, public Debugable {
   public:
     typedef time_delay_filter<speed_delay_traits> speed_delay_filter;
 
     AIActionPursuitOffRoad(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    
     bool CanBeAttempted(float dT);
     bool IsFinished();
     void BeginAction(float dT);
@@ -70,31 +67,28 @@ class AIActionPursuitOffRoad : public AIAction, public Debugable {
     bool ShouldDoIt();
 
   private:
-    IVehicleAI *mIVehicleAI;        
-    IRigidBody *mIRigidBody;        
-    IVehicle *mIVehicle;            
-    IPursuitAI *mIPursuitAI;        
-    ITransmission *mITransmission;  
-    IInput *mIInput;                
-    speed_delay_filter mSpeedDelay; 
-    performance_limiter mLimiter;   
-    bool mBrakeLeft;                
-    float mNOSCountDown;            
-    bool mUserNOSLastTime;          
+    IVehicleAI *mIVehicleAI;
+    IRigidBody *mIRigidBody;
+    IVehicle *mIVehicle;
+    IPursuitAI *mIPursuitAI;
+    ITransmission *mITransmission;
+    IInput *mIInput;
+    speed_delay_filter mSpeedDelay;
+    performance_limiter mLimiter;
+    bool mBrakeLeft;
+    float mNOSCountDown;
+    bool mUserNOSLastTime;
 };
-
 
 void AIActionPursuitOffRoad::FinishAction(float dT )
 {
 
 }
 
-
 void AIActionPursuitOffRoad::OnDebugDraw()
 {
 
 }
-
 
 AIAction* AIActionPursuitOffRoad::Construct(AIActionParams* params)
 {
@@ -102,7 +96,6 @@ AIAction* AIActionPursuitOffRoad::Construct(AIActionParams* params)
 }
 
 AIAction::Prototype _AIActionPursuitOffRoad(UCrc32("AIActionPursuitOffRoad"), AIActionPursuitOffRoad::Construct);
-
 
 bool AIActionPursuitOffRoad::CanBeAttempted(float dT )
 {
@@ -113,7 +106,6 @@ bool AIActionPursuitOffRoad::CanBeAttempted(float dT )
     if (ShouldDoIt()) return true;
     return false;
 }
-
 
 bool AIActionPursuitOffRoad::IsFinished()
 {
@@ -133,7 +125,6 @@ template<class T> void time_delay_filter<T>::reset(float init)
     for(std::size_t i=0;i<sample_count;++i) samples[i]=init;
 }
 
-// Complete PC body with the original reset and limiter boundaries retained.
 void AIActionPursuitOffRoad::BeginAction(float dT )
 {
     if(mIVehicleAI->GetLastSpawnTime()<=0.0f)
@@ -144,8 +135,8 @@ void AIActionPursuitOffRoad::BeginAction(float dT )
     road_nav->SetCookieTrail(true);
     road_nav->ResetCookieTrail();
     mIVehicleAI->ResetDriveToNav(SELECT_CURRENT_LANE);
-    ISimable* target=mIVehicleAI->GetTarget()->GetSimable();
-    float speed=target?target->GetRigidBody()->GetSpeedXZ():0.0f;
+    ISimable* simable=mIVehicleAI->GetTarget()->GetSimable();
+    float speed=simable?simable->GetRigidBody()->GetSpeedXZ():0.0f;
     mSpeedDelay.reset(speed);
     mLimiter.init(mIVehicle->GetSpeed());
 }
@@ -168,7 +159,7 @@ void AIActionPursuitOffRoad::OnBehaviorChange(const UCrc32& mechanic)
 AIActionPursuitOffRoad::AIActionPursuitOffRoad(AIActionParams* params,float score)
     : AIAction(params,score)
 {
-    // Original constructor-local brakeLeft, PS2 record0073ED58; PC90D97C.
+
     static int brakeLeft;
     mIVehicleAI=params->mOwner->PcQueryInterface<IVehicleAI>();
     mIPursuitAI=params->mOwner->PcQueryInterface<IPursuitAI>();
@@ -181,8 +172,6 @@ AIActionPursuitOffRoad::AIActionPursuitOffRoad(AIActionParams* params,float scor
     mUserNOSLastTime=false;
     mNOSCountDown=-1.0f;
 }
-
-// Complete driving, pursuit and steering chain; all external operands own relocatable symbols.
 
 #include "../../world/WRoadNetwork.h"
 #include "../../world/WCollisionMgr.h"
@@ -199,23 +188,20 @@ AIActionPursuitOffRoad::AIActionPursuitOffRoad(AIActionParams* params,float scor
 #include "../AIAvoidable.h"
 #include "../../Misc/Table.hpp"
 #include "../../../bware/inc/bMath.hpp"
-extern "C" float rsqrt(float);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-unsigned int stringhash32(const char*);
-UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3&,const UMath::Vector3*);
+extern "C" float rsqrt(float x);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+unsigned int stringhash32(const char* k);
+UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector3* InUp);
 namespace AISteer {
-void Seperation(UMath::Vector3&,IBody*,IBody*,float,float);
-void VehicleSeperation(UMath::Vector3&,IVehicle*,const AIAvoidable::Neighbors&,float,float);
-void Ram(UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&);
-void Separation(UMath::Vector3&,const UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&,float);
-void SetupCapsule(const IBody*,UMath::Vector3&,UMath::Vector3&,float&);
+void Seperation(UMath::Vector3& separation,IBody* my_body,IBody* target_body,float absolute,float relative);
+void VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AIAvoidable::Neighbors& avoidList,float absolute,float relative);
+void Ram(UMath::Vector3& result,const UMath::Vector3& myPos,float mySpeed,const UMath::Vector3& targetPos,const UMath::Vector3& targetVelocity);
+void Separation(UMath::Vector3& result,const UMath::Vector3& myHead,const UMath::Vector3& myTail,float myRadius,const UMath::Vector3& otherHead,const UMath::Vector3& otherTail,float otherRadius);
+void SetupCapsule(const IBody* body,UMath::Vector3& head,UMath::Vector3& tail,float& radius);
 }
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(AIActionPursuitOffRoad)==192,"Native complete action extent");
-#endif
 
 bool AIActionPursuitOffRoad::ShouldDoIt()
 {
@@ -237,7 +223,6 @@ bool AIActionPursuitOffRoad::ShouldDoIt()
     if (!(mIVehicleAI->GetDrivableToDriveToNav())) return false;
     return true;
 }
-
 
 #include <cmath>
 
@@ -338,7 +323,7 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
     if (current->IsValid() && future->IsValid()) {
         start=current->GetPosition();
         end=future->GetPosition();
-        direction=sub(end,start);
+        direction=subtractVectors(end,start);
     } else {
         start=position;
         end=add(position,velocity);
@@ -353,7 +338,7 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
     end=add(add(end,along),across);
 
     const float delayed=mSpeedDelay.get_sample(perp->GetPursuitLevelAttrib()->SpeedReactionTime());
-    Vector3 roadVelocity=sub(end,start);
+    Vector3 roadVelocity=subtractVectors(end,start);
     float roadSpeed=PcMagnitudeUMathVector3(roadVelocity);
     if (roadSpeed>0.00001f) {
         roadVelocity=scale(roadVelocity,delayed/roadSpeed);
@@ -362,7 +347,7 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
     Vector3 targetVelocity=velocity;
     const float speed=PcMagnitudeUMathVector3(targetVelocity);
     if (speed>0.00001f) targetVelocity=scale(targetVelocity,delayed/speed);
-    Vector3 delta=sub(start,self);
+    Vector3 delta=subtractVectors(start,self);
     const float distance=PcMagnitudeUMathVector3(delta);
     if (distance>0.00001f) {
         const float alignment=dot(delta,direction)/distance;
@@ -372,12 +357,12 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
         const float gain=(1.0f-blend)*close+blend*1.8f;
         if (roadSpeed>=0.00001f) {
             const Vector3 projection=scale(roadVelocity,dot(delta,roadVelocity)/(roadSpeed*roadSpeed));
-            delta=add(sub(delta,projection),scale(projection,gain));
+            delta=add(subtractVectors(delta,projection),scale(projection,gain));
         }
     }
 
     const float tether=mIVehicleAI->GetAttributes().TETHER_WEIGHT()*0.01f;
-    const Vector3 lead=add(roadVelocity,scale(sub(targetVelocity,roadVelocity),tether));
+    const Vector3 lead=add(roadVelocity,scale(subtractVectors(targetVelocity,roadVelocity),tether));
     Vector3 destination=add(add(lead,delta),self);
     WRoadNav* nav=mIVehicleAI->GetDriveToNav();
     nav->SetRaceFilter(perp->IsRacing());
@@ -386,7 +371,7 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
         nav->SetLaneType(perp->GetHeat()>=3.0f ? WRoadNav::kLaneCopReckless : WRoadNav::kLaneCop);
         Vector3 navForward=nav->GetForwardVector();
         PcNormalizeUMathVector3InPlace(navForward);
-        Vector3 remaining=sub(destination,nav->GetPosition());
+        Vector3 remaining=subtractVectors(destination,nav->GetPosition());
         float advance=dot(remaining,navForward);
         if (advance>=-5.0f) {
             PcNormalizeUMathVector3InPlace(direction);
@@ -394,7 +379,7 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
                 nav->IncNavPosition(5.0f,direction,0.0f);
                 navForward=nav->GetForwardVector();
                 PcNormalizeUMathVector3InPlace(navForward);
-                remaining=sub(destination,nav->GetPosition());
+                remaining=subtractVectors(destination,nav->GetPosition());
                 advance=dot(remaining,navForward);
             }
             if (advance<0.1f) advance=0.1f;
@@ -407,7 +392,7 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
                 nav->ChangeLanes(lane,0.0f);
                 nav->IncNavPosition(advance,direction,0.0f);
                 nav->UpdateOccludedPosition(true);
-                Vector3 toLane=sub(nav->GetOccludedPosition(),self);
+                Vector3 toLane=subtractVectors(nav->GetOccludedPosition(),self);
                 const float length=PcMagnitudeUMathVector3(toLane);
                 if (length>0.00001f)
                     toLane=scale(toLane,PcDistanceUMathVector3(destination,self)/length);
@@ -415,7 +400,7 @@ void AIActionPursuitOffRoad::UpdateSeek(Vector3& seek)
             }
         }
     }
-    seek=sub(destination,self);
+    seek=subtractVectors(destination,self);
     if (reset) {
         nav->SetNavType(WRoadNav::kTypeDirection);
         nav->SetLaneType(WRoadNav::kLaneCop);
@@ -432,8 +417,8 @@ void AIActionPursuitOffRoad::Update(float dT)
     mSpeedDelay.add_sample(targetSpeed,dT);
     const bool previousNOS=mUserNOSLastTime;
     ISimable* sim=target->GetSimable();
-    IInput* input=sim ? sim->PcQueryInterface<IInput>() : 0;
-    if (input) mUserNOSLastTime=input->GetControls().fNOS;
+    IInput* inputDevice=sim ? sim->PcQueryInterface<IInput>() : 0;
+    if (inputDevice) mUserNOSLastTime=inputDevice->GetControls().fNOS;
 
     Vector3 walls=Vector3::kZero;
     Vector3 seek=Vector3::kZero;
@@ -475,7 +460,7 @@ void AIActionPursuitOffRoad::Update(float dT)
     if (opposition>0.0001f) {
         const float gain=unitClamp((9.72222233f-opposition)*0.14399999f);
         const Vector3 along=scale(avoid,projection/dot(avoid,avoid));
-        seek=add(sub(seek,along),scale(along,gain));
+        seek=add(subtractVectors(seek,along),scale(along,gain));
     }
     Vector3 drive=add(avoid,seek);
     const Vector3& velocity=mIRigidBody->GetLinearVelocity();

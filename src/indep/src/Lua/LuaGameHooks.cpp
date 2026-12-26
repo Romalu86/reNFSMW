@@ -1,3 +1,10 @@
+#include "../Identifiers/CommonValues.hpp"
+#include "../Identifiers/FrontEndFlags.hpp"
+#include "../Identifiers/GameplayFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include "../Main/Event.h"
 #include "../interfaces/simactivities/ITrafficMgr.h"
 #include "../world/VisualTreatment.h"
@@ -71,10 +78,9 @@ class WorldMap { public: static void ClearGPSing(); static void SetGPSing(GIcon*
 void GPS_Disengage();
 void SetOverRideRainIntensity(float intensity);
 
-// Original dependencies that are still outside this source package.
 int Game_GetRacerIndex(ISimable* simable);
 void Game_AwardPoints(ISimable* simable, float points);
-void FE_ShowPostRaceScreen(bool won);
+void FE_ShowPostRaceScreen(bool playerWon);
 
 void Game_SetCopsEnabled(bool enabled)
 {
@@ -83,15 +89,14 @@ void Game_SetCopsEnabled(bool enabled)
 
 void Game_ChallengeCompleted()
 {
-    MNotifyChallengePassed("").Post(UCrc32(0x20D60DBFu));
+    MNotifyChallengePassed("").Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 }
 
 void Game_NotifyFinished(GRuntimeInstance* activityInstance)
 {
-    MNotifyFinished(activityInstance).Post(UCrc32(0x20D60DBFu));
+    MNotifyFinished(activityInstance).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 }
 
-// PC 006048A0.
 void Activity_Run(GRuntimeInstance* activityInstance)
 {
     GActivity* activity = static_cast<GActivity*>(activityInstance);
@@ -102,71 +107,60 @@ void Activity_Run(GRuntimeInstance* activityInstance)
     activity->Run();
 }
 
-// PC 006048D0.
 void Activity_Suspend(GRuntimeInstance* activityInstance)
 {
     static_cast<GActivity*>(activityInstance)->Suspend();
 }
 
-// PC 00604A00.
 bool Audio_IsCopSpeechPlaying()
 {
     return Speech::Manager::IsPlaying(static_cast<SpeechModuleIndex>(1));
 }
 
-// PC 00604A10.
 int Bin_GetNumChallengesPassed(int binIndex)
 {
     GRaceBin* bin = GRaceDatabase::Get().GetBinNumber(binIndex);
     return bin ? bin->GetCompletedChallenges() : 0;
 }
 
-// PC 00604A30.
 int Bin_GetNumRacesWon(int binIndex)
 {
     GRaceBin* bin = GRaceDatabase::Get().GetBinNumber(binIndex);
     return bin ? bin->GetAwardedRaceWins() : 0;
 }
 
-// PC 00604B50. The original release body performs the attribute lookup only.
 void MiniMap_AddEngagedRace(GRuntimeInstance* engageTriggerInstance)
 {
-    if (!engageTriggerInstance->GetAttributePointer(0x9F743A0Eu, 0))
+    if (!engageTriggerInstance->GetAttributePointer(GAMEPLAY_ATTRIBUTE_KEY_POSITION, 0))
         Attrib::DefaultDataArea(12);
 }
 
-// PCs 00604C60, 00604C90 and 00604CA0 contain only RET in the input EXE.
 void Movie_PlayHackE3FMV() {}
-void Demo_SetRaceCompleteForFE(GRuntimeInstance*) {}
-void Demo_StorePursuitRepForFE(GRuntimeInstance*) {}
+void Demo_SetRaceCompleteForFE(GRuntimeInstance* activityInstance) {}
+void Demo_StorePursuitRepForFE(GRuntimeInstance* activityInstance) {}
 
-// PC 00604CB0.
 int Math_RandomInt(int range)
 {
     return static_cast<int>(bRandom(range) + 1u);
 }
 
-// PC 00604CC0. The value comes from the PC body, independently of PS2.
 bool Platform_IsNextGen()
 {
     return true;
 }
 
-// PC 00604CD0.
 float Game_GetSimTime()
 {
     const float time = Sim::GetTime();
     return time;
 }
 
-// PC 00604D10.
 void Game_ResetTrigger(GRuntimeInstance* trigger)
 {
     if (trigger)
         static_cast<GTrigger*>(trigger)->Reset();
 }
 
-// PC 00604D40.
 void Game_SpawnCharacter(GRuntimeInstance* characterInst, GRuntimeInstance* spawnMarker,
                          GRuntimeInstance* targetMarker, float initialSpeed)
 {
@@ -179,44 +173,37 @@ void Game_SpawnCharacter(GRuntimeInstance* characterInst, GRuntimeInstance* spaw
     }
 }
 
-// PC 00604DA0.
 void Game_UnspawnCharacter(GRuntimeInstance* characterInst)
 {
     static_cast<GCharacter*>(characterInst)->UnspawnWhenOffscreen();
 }
 
-// PC 00604DB0. The release executable discards the returned racer reference.
-void Game_SetRacerLapsLeft(int racer, int)
+void Game_SetRacerLapsLeft(int racerLuaIndex, int lapsLeft)
 {
-    GRaceStatus::Get().GetRacerInfo(racer - 1);
+    GRaceStatus::Get().GetRacerInfo(racerLuaIndex - 1);
 }
 
-// PC 00604DE0.
 GRuntimeInstance* Game_GetRacerCharacter(int racerLuaIndex)
 {
     return GRaceStatus::Get().GetRacerInfo(racerLuaIndex - 1).GetGameCharacter();
 }
 
-// PC 00604E00.
 int Game_GetNumRacers()
 {
     return GRaceStatus::Get().GetRacerCount();
 }
 
-// PC 00604E90.
 void Game_SaveStartPositions()
 {
     for (int index = 0; index < GRaceStatus::Get().GetRacerCount(); ++index)
         GRaceStatus::Get().GetRacerInfo(index).SaveStartPosition();
 }
 
-// PC 00604ED0.
 void Game_SetRaceActivity(GRuntimeInstance* raceActivity)
 {
     GRaceStatus::Get().SetRaceActivity(static_cast<GActivity*>(raceActivity));
 }
 
-// PC 00604EF0.
 void Game_StartRaceTimers()
 {
     GRaceStatus::Get().StartMasterTimer();
@@ -224,10 +211,8 @@ void Game_StartRaceTimers()
         GRaceStatus::Get().GetRacerInfo(index).StartRace();
 }
 
-// PC 00605020: the original release body is empty.
 void Game_HideRaceOverSummary() {}
 
-// PC 00605170.
 bool Game_IsRaceUnlocked(GRuntimeInstance* activityInstance)
 {
     if (!activityInstance)
@@ -241,7 +226,6 @@ bool Game_IsRaceUnlocked(GRuntimeInstance* activityInstance)
         static_cast<GRaceDatabase::ScoreFlags>(8));
 }
 
-// PC 006051B0.
 bool Game_IsRaceCompleted(GRuntimeInstance* activityInstance)
 {
     if (!activityInstance)
@@ -255,7 +239,6 @@ bool Game_IsRaceCompleted(GRuntimeInstance* activityInstance)
         static_cast<GRaceDatabase::ScoreFlags>(2));
 }
 
-// PC 006051F0.
 bool Game_AllRacersDone()
 {
     for (int index = 0; index < GRaceStatus::Get().GetRacerCount(); ++index) {
@@ -267,19 +250,16 @@ bool Game_AllRacersDone()
     return true;
 }
 
-// PC 00605300.
 void Game_SetTimer(const char* name, float interval)
 {
     GManager::Get().SetTimer(name, interval);
 }
 
-// PC 00605320.
 void Game_KillTimer(const char* name)
 {
     GManager::Get().KillTimer(name);
 }
 
-// PC 00605340.
 void Game_ShowGPS(bool show)
 {
     if (!show) {
@@ -288,10 +268,8 @@ void Game_ShowGPS(bool show)
     }
 }
 
-// PC 00605410: the original release body contains only RET.
-void Debug_Assert(bool, const char*) {}
+void Debug_Assert(bool condition, const char* message) {}
 
-// PC 006054A0. The input EXE reduces the clamped probability to -1 or 0.
 void Game_SetChanceOfRain(float chance)
 {
     float limited;
@@ -302,10 +280,8 @@ void Game_SetChanceOfRain(float chance)
     SetOverRideRainIntensity(chance);
 }
 
-// PC 00605550: the original release body contains only RET.
 void Game_IntroduceRival() {}
 
-// PC 00605610.
 bool Game_IsCareerMode()
 {
     if (GRaceStatus::Exists()) {
@@ -315,25 +291,21 @@ bool Game_IsCareerMode()
     return false;
 }
 
-// PC 00605640.
 bool Game_AllowEngageEvents()
 {
     return GManager::Get().GetAllowEngageEvents();
 }
 
-// PC 00605650.
 bool Game_AllowMenuGates()
 {
     return GManager::Get().GetAllowMenuGates();
 }
 
-// PC 00605660.
 bool Game_AllowEngageSafehouse()
 {
     return GManager::Get().GetAllowEngageSafehouse();
 }
 
-// PC 00611540.
 void Game_DetachCameraFromRacer(ISimable* simable)
 {
     if (simable) {
@@ -342,7 +314,6 @@ void Game_DetachCameraFromRacer(ISimable* simable)
     }
 }
 
-// PC 0060E200.
 void Game_ChallengeComplete(ISimable* simable)
 {
     if (simable) {
@@ -351,13 +322,11 @@ void Game_ChallengeComplete(ISimable* simable)
     }
 }
 
-// PC 00612130: original named tail call.
 void Game_AwardCash(ISimable* simable, float cashAmount)
 {
     Game_AwardPoints(simable, cashAmount);
 }
 
-// PCs 0060E230 and 0060E240: original named forwarding functions.
 void FE_ShowLosingPostRaceScreen()
 {
     FE_ShowPostRaceScreen(false);
@@ -367,11 +336,10 @@ void FE_ShowWinningPostRaceScreen()
     FE_ShowPostRaceScreen(true);
 }
 
-// Declaration shared verbatim with the original generated event translation unit.
 class EEnterEngagableTrigger : public Event
 {
 public:
-    // Original nested type record 0x011FDA58.
+
     struct StaticData : public Event::StaticData
     {
         GRuntimeInstance* fRaceActivity;
@@ -383,12 +351,10 @@ private:
     GRuntimeInstance* fRaceActivity;
 };
 
-
-// Declaration shared verbatim with the original generated event translation unit.
 class EExitEngagableTrigger : public Event
 {
 public:
-    // Original nested type record 0x011FE01C.
+
     struct StaticData : public Event::StaticData
     {
         GRuntimeInstance* fRaceActivity;
@@ -400,20 +366,16 @@ private:
     GRuntimeInstance* fRaceActivity;
 };
 
-
-// PC 00604F80.
 void Game_EnterEngagableTrigger(GRuntimeInstance* raceActivity)
 {
     new EEnterEngagableTrigger(raceActivity);
 }
 
-// PC 00604FD0.
 void Game_ExitEngagableTrigger(GRuntimeInstance* raceActivity)
 {
     new EExitEngagableTrigger(raceActivity);
 }
 
-// PC 0060DAE0. Null simables participate in the comparison, as in the input EXE.
 int Game_GetRacerIndex(ISimable* simable)
 {
     for (int index = 0; index < GRaceStatus::Get().GetRacerCount(); ++index)
@@ -422,24 +384,21 @@ int Game_GetRacerIndex(ISimable* simable)
     return -1;
 }
 
-// PC 0060DB60.
 ISimable* Game_GetRacerElement(int racerLuaIndex)
 {
     return GRaceStatus::Get().GetRacerInfo(racerLuaIndex - 1).GetSimable();
 }
 
-// PC 00604E40.
 bool Game_IsActiveMenuGate(GRuntimeInstance* triggerInstance)
 {
-    if (!triggerInstance || (!triggerInstance->GetFlag(0x8000) && !triggerInstance->GetFlag(0x2000) &&
-                      !triggerInstance->GetFlag(0x4000)))
+    if (!triggerInstance || (!triggerInstance->GetFlag(GAME_TRIGGER_SAFEHOUSE) && !triggerInstance->GetFlag(GAME_TRIGGER_CAR_LOT) &&
+                      !triggerInstance->GetFlag(GAME_TRIGGER_CUSTOM_SHOP)))
         return false;
     GIcon* icon = static_cast<GTrigger*>(triggerInstance)->GetIcon();
     if (icon && GManager::Get().GetIsIconVisible(icon)) return true;
     return false;
 }
 
-// PC 006117F0. The input body has no null-simable guard.
 void Game_NotifyCheckpointReached(ISimable* simable, int checkIndex)
 {
     const int racerIndex = Game_GetRacerIndex(simable) - 1;
@@ -451,7 +410,6 @@ void Game_NotifyCheckpointReached(ISimable* simable, int checkIndex)
 
 float rsqrt(float value);
 
-
 float Game_GetSimableSpeedKmh(ISimable* simable)
 {
     if (simable)
@@ -461,7 +419,6 @@ float Game_GetSimableSpeedKmh(ISimable* simable)
     }
     return 0.0f;
 }
-
 
 float Game_SimableAngle(ISimable* simable, GRuntimeInstance* target)
 {
@@ -479,7 +436,6 @@ float Game_SimableAngle(ISimable* simable, GRuntimeInstance* target)
     return 0.0f;
 }
 
-
 float Game_SimableDistance(ISimable* simable, GRuntimeInstance* instance)
 {
     if (simable && instance)
@@ -496,17 +452,16 @@ float Game_SimableDistance(ISimable* simable, GRuntimeInstance* instance)
     return 0.0f;
 }
 
-
 void Game_NotifyRacePlacement(GRuntimeInstance* raceActivity, ISimable* simable, int placing)
 {
     MNotifyRacePlacement(raceActivity, simable->GetInstanceHandle(), placing)
-        .Post(UCrc32(0x20D60DBFu));
+        .Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 }
 
 class EKnockoutRacer : public Event
 {
 public:
-    // Original nested type record 0x01206074.
+
     struct StaticData : public Event::StaticData
     {
         GRacerInfo* fRacer;
@@ -520,28 +475,27 @@ private:
 
 void Game_KnockoutRacer(ISimable* simable);
 
-
 void Game_NotifyLapFinished(ISimable* simable, int lapIndexOneBased)
 {
     int index = Game_GetRacerIndex(simable) - 1;
-    GRaceStatus& status = GRaceStatus::Get();
-    GRacerInfo& racer = status.GetRacerInfo(index);
+    GRaceStatus& raceStatus = GRaceStatus::Get();
+    GRacerInfo& racer = raceStatus.GetRacerInfo(index);
     const float time = racer.GetLapTime();
     const int laps = racer.GetLapsCompleted();
-    status.SetLapTime(laps, index, time);
+    raceStatus.SetLapTime(laps, index, time);
     racer.StartLap(lapIndexOneBased + 1);
     GRaceStatus::Get().CalculateRankings();
     if (GRaceStatus::IsKnockoutRace())
     {
-        int knockouts = status.GetRaceParameters()->GetKnockoutsPerLap();
-        int remaining = status.GetRaceParameters()->GetNumOpponents() + 1 - knockouts * lapIndexOneBased;
+        int knockouts = raceStatus.GetRaceParameters()->GetKnockoutsPerLap();
+        int remaining = raceStatus.GetRaceParameters()->GetNumOpponents() + 1 - knockouts * lapIndexOneBased;
         int finished = 0;
-        for (int racerIndex = 0; racerIndex < status.GetRacerCount(); ++racerIndex)
-            if (status.GetRacerInfo(racerIndex).GetLapsCompleted() >= lapIndexOneBased) ++finished;
+        for (int racerIndex = 0; racerIndex < raceStatus.GetRacerCount(); ++racerIndex)
+            if (raceStatus.GetRacerInfo(racerIndex).GetLapsCompleted() >= lapIndexOneBased) ++finished;
         if (finished == remaining)
-            for (int racerIndex = 0; racerIndex < status.GetRacerCount(); ++racerIndex)
+            for (int racerIndex = 0; racerIndex < raceStatus.GetRacerCount(); ++racerIndex)
             {
-                GRacerInfo& other = status.GetRacerInfo(racerIndex);
+                GRacerInfo& other = raceStatus.GetRacerInfo(racerIndex);
                 if (!other.GetIsKnockedOut() && other.GetLapsCompleted() < lapIndexOneBased)
                 {
                     Game_KnockoutRacer(other.GetSimable());
@@ -550,7 +504,6 @@ void Game_NotifyLapFinished(ISimable* simable, int lapIndexOneBased)
             }
     }
 }
-
 
 void Game_SpawnCop(GRuntimeInstance* spawnMarker, const char* vehicleName, bool inPursuit, bool roadblock)
 {
@@ -561,13 +514,11 @@ void Game_SpawnCop(GRuntimeInstance* spawnMarker, const char* vehicleName, bool 
     }
 }
 
-
 void Game_NoNewPursuitsOrCops()
 {
     if (ICopMgr::Exists())
         ICopMgr::Get()->NoNewPursuitsOrCops();
 }
-
 
 void Game_ForcePursuitStart(int minHeatLevel)
 {
@@ -575,13 +526,11 @@ void Game_ForcePursuitStart(int minHeatLevel)
     MForcePursuitStart(minHeatLevel).Post(UCrc32("AICopManager"));
 }
 
-
 void Game_ResetCopsForRestart()
 {
     if (ICopMgr::Exists())
         ICopMgr::Get()->ResetCopsForRestart(true);
 }
-
 
 void Game_JackKnife(GRuntimeInstance* characterInst)
 {
@@ -594,7 +543,6 @@ void Game_JackKnife(GRuntimeInstance* characterInst)
     }
 }
 
-
 void Game_SetTrafficSpeed(GRuntimeInstance* characterInst, float speedDefault, float speedHighway)
 {
     IVehicle* vehicle = static_cast<GCharacter*>(characterInst)->GetSpawnedVehicle();
@@ -605,44 +553,27 @@ void Game_SetTrafficSpeed(GRuntimeInstance* characterInst, float speedDefault, f
     }
 }
 
-
-
-
-
-
-
-
-
-void SetTimeOfDay(float);
+void SetTimeOfDay(float timeOfDay);
 
 #pragma bss_seg(push, ".bss$754")
-static bool kPrintScriptMessages; // Native zero-filled BSS91E0DC; original raw01190EDC.
+static bool kPrintScriptMessages;
 #pragma bss_seg(pop)
-
 
 void Debug_Print(const char* message ) { (void)*static_cast<volatile const bool*>(&kPrintScriptMessages); }
 
-
 void Debug_PrintInstance(GRuntimeInstance* inst ) { (void)*static_cast<volatile const bool*>(&kPrintScriptMessages); }
-
 
 bool Game_IsOnlineGame() { return FEDatabase->IsOnlineMode(); }
 
-
 bool Game_IsLANGame() { return FEDatabase->IsLANMode(); }
-
 
 void Game_SetHasRapSheet() { FEDatabase->GetCareerSettings()->SetHasRapSheet(); }
 
-
 void Game_ShowPauseMenu() { new EPause(0,0,0); }
-
 
 void Game_DoFade() { new EFadeScreenOn(false); }
 
-
 void Game_JumpToCarLot() { SetTimeOfDay(0.0f); new EQuitToFE(GARAGETYPE_CAR_LOT,"Car_Select.fng"); }
-
 
 void Game_JumpToSafeHouse() { new EQuitToFE(GARAGETYPE_CAREER_SAFEHOUSE,"MainMenu_Sub.fng"); }
 
@@ -686,8 +617,8 @@ void Game_DoZoneMenuAction(GRuntimeInstance* zoneTrigger)
 void Game_WarpToMarkerWhenRoaming(GRuntimeInstance* marker)
 {
     if (marker) {
-        GRaceStatus& status = GRaceStatus::Get();
-        status.mPendingRoamingWarpMarkerKey = marker->GetCollection();
+        GRaceStatus& raceStatus = GRaceStatus::Get();
+        raceStatus.mPendingRoamingWarpMarkerKey = marker->GetCollection();
     }
 }
 
@@ -833,7 +764,7 @@ void Game_PlayTutorial()
             }
         }
     }
-    MNotifyMovieFinished().Post(0x20D60DBFu);
+    MNotifyMovieFinished().Post(GAME_MSG_GAME_MESSAGE_CHANNEL);
 }
 
 extern float photoFinishBounty_;
@@ -841,7 +772,6 @@ extern bool photoFinishActive_;
 int FEngMapJoyportToJoyParam(int joyport);
 char* GetLocalizedString(unsigned int hash);
 
-// The PC version has a second float argument absent from the PS2 declaration.
 void FE_ShowSpeedTrapScreen(float speedKmh, float bounty)
 {
     float speed = speedKmh * 0.2777799963951111f;
@@ -858,7 +788,7 @@ void Game_NotifySpeedTrapTriggered(GRuntimeInstance* trapActivity,
 {
     IGenericMessage* message;
     MNotifySpeedTrap(trapActivity, simable->GetInstanceHandle(), speedKmh)
-        .Post(0x20D60DBFu);
+        .Post(GAME_MSG_GAME_MESSAGE_CHANNEL);
     GManager::Get().TrackValue("speedtrap_speed", speedKmh);
     float speed = speedKmh * 0.2777799963951111f;
 
@@ -898,18 +828,18 @@ void Game_NotifySpeedTrapTriggered(GRuntimeInstance* trapActivity,
             if (FEDatabase->CurrentUserProfiles[0]->GetOptions()->TheGameplaySettings.SpeedoUnits == 0)
             {
                 speed *= 2.236989974975586f;
-                units = 0x8569AB44u;
+                units = FE_KEY_HUD_MPH;
             }
             else
             {
                 speed *= 3.5999999046325684f;
-                units = 0x8569A25Fu;
+                units = FE_KEY_HUD_KMH;
             }
             const char* unitLabel = GetLocalizedString(units);
             char text[64];
             bSPrintf(text, "+%0.0f %s", static_cast<double>(speed), unitLabel);
-            message->RequestGenericMessage(text, false, 0x8AB83EDBu,
-                bStringHash("SPEEDTRAP_FLASHER_ICON"), 0x609F6B15u,
+            message->RequestGenericMessage(text, false, FE_KEY_ZOOM_IN,
+                bStringHash("SPEEDTRAP_FLASHER_ICON"), FE_KEY_TIME_BONUS,
                 static_cast<GenericMessage_Priority>(3));
         }
 }
@@ -937,8 +867,8 @@ private:
 class FadeScreen : public MenuScreen
 {
 public:
-    FadeScreen(ScreenConstructorData*);~FadeScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    FadeScreen(ScreenConstructorData* sd);~FadeScreen() ;
+    void NotificationMessage(unsigned int Message,FEObject* obj,unsigned int param1,unsigned int param2) ;
     static bool IsFadeScreenOn();
 };
 
@@ -959,7 +889,7 @@ struct PerfMaximizer
 struct _type_ShuffleVector;
 
 bool Game_FindPerformanceCandidates(UTL::Std::list<unsigned int, _type_list>& result,
-                                    unsigned int count,
+                                    unsigned int limit,
                                     const Physics::Info::Performance& performance)
 {
     Physics::Info::Performance maximum = performance;
@@ -991,7 +921,7 @@ bool Game_FindPerformanceCandidates(UTL::Std::list<unsigned int, _type_list>& re
         shuffled[index] = shuffled[other];
         shuffled[other] = key;
     }
-    for (unsigned int index = 0; index < size && index < count; ++index)
+    for (unsigned int index = 0; index < size && index < limit; ++index)
         result.push_back(shuffled[index]);
     return !result.empty();
 }
@@ -1011,8 +941,6 @@ void Game_AddPlayer(IVehicle* player_vehicle)
         racer.SetName(online->GetOnlineRacer()->GetPersona());
 }
 
-
-
 class ECommitRenderAssets : public Event
 {
 public:
@@ -1022,7 +950,7 @@ public:
     virtual const char* GetEventName() const;
 };
 
-extern "C" void MATRIX4_multyrot(const UMath::Matrix4*, float, UMath::Matrix4*);
+extern "C" void MATRIX4_multyrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* resultm);
 
 void Game_InitRacers(GRuntimeInstance* startMarker)
 {
@@ -1221,9 +1149,8 @@ void Game_StartRace(GRuntimeInstance* raceActivity)
         }
     }
     if (FadeScreen::IsFadeScreenOn())
-        new EFadeScreenOff(0x0161A918);
+        new EFadeScreenOff(GAMEPLAY_EVENT_FADE_SCREEN_OFF);
 }
-
 
 ISimable* Game_GetPlayerElement(int index)
 {
@@ -1234,7 +1161,7 @@ ISimable* Game_GetPlayerElement(int index)
 class ESndGameState : public Event
 {
 public:
-    // Original nested type record 0x011FF0D8.
+
     struct StaticData : public Event::StaticData
     {
         int fState;
@@ -1248,14 +1175,12 @@ private:
     bool fTurningOn;
 };
 
-
-
 #include "../Generated/Events/EPlayRaceNIS.h"
 
 class EShowTimeExtension : public Event
 {
 public:
-    // Original nested type record 0x0122E214.
+
     struct StaticData : public Event::StaticData
     {
         IPlayer* fPlayer;
@@ -1269,7 +1194,6 @@ private:
     float fTimeToShow;
 };
 
-// Shared declaration from the original generated event translation unit.
 class EAwardUpgrade : public Event
 {
 public:
@@ -1311,8 +1235,12 @@ void Game_NotifyRaceFinished(ISimable* simable)
                 new EShowRaceOverMessage(player);
         }
         if (GRaceStatus::Get().GetRaceContext() == static_cast<GRace::Context>(1))
-            TheOnlineManager.FinishDriver(racerIndex, racer.GetRanking(), false,
-                TheOnlineManager.IsRaceTimeup() ? 11 : 1);
+        {
+            if (TheOnlineManager.IsRaceTimeup())
+                TheOnlineManager.FinishDriver(racerIndex, racer.GetRanking(), false, 11);
+            else
+                TheOnlineManager.FinishDriver(racerIndex, racer.GetRanking(), false, 1);
+        }
 
         if (racer.GetRanking() == 1)
         {
@@ -1376,7 +1304,7 @@ void Game_NotifyRaceFinished(ISimable* simable)
     {
         GRaceParameters* race = GRaceStatus::Get().GetRaceParameters();
         if (race && race->GetIsPursuitRace() && bStrICmp(race->GetEventID(), "19.8.69") == 0)
-            FEDatabase->GetUserProfile(0)->GetCareer()->SpecialFlags |= 0x8000u;
+            FEDatabase->GetUserProfile(0)->GetCareer()->SpecialFlags |= CAREER_FLAG_FINAL_PURSUIT_COMPLETE;
     }
     GRaceBin* bin = GRaceDatabase::Get().GetBinNumber(19);
     for (unsigned int raceIndex = 0; raceIndex < bin->GetWorldRaceCount(); ++raceIndex)
@@ -1392,15 +1320,14 @@ void Game_NotifyRaceFinished(ISimable* simable)
                 return;
         }
     }
-    FEDatabase->GetUserProfile(0)->GetCareer()->SpecialFlags |= 0x10000u;
+    FEDatabase->GetUserProfile(0)->GetCareer()->SpecialFlags |= CAREER_FLAG_CHALLENGE_SERIES_COMPLETE;
 }
 
 enum eSNDCTLSTATE;
-void SetSoundControlState(bool,eSNDCTLSTATE,char*);
+void SetSoundControlState(bool bON,eSNDCTLSTATE esndstate,char* Reason);
 void Game_AbandonRace();
 extern bool SkipCareerIntro;
 #include "../Generated/Events/EShowResults.hpp"
-
 
 void Audio_SetFlag(const char* flagName,bool value)
 {
@@ -1435,7 +1362,6 @@ void Audio_SetFlag(const char* flagName,bool value)
     }
 }
 
-
 void Camera_SetGenericCamera(const char* groupName,const char* trackName)
 {
     new ECinematicMoment(groupName,trackName,0.0f);
@@ -1443,10 +1369,9 @@ void Camera_SetGenericCamera(const char* groupName,const char* trackName)
     {
         UCrc32 kind("MomentStrm");
         MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,
-                        UMath::Vector4::kZero,0,0x76221F3Du).Send(kind);
+                        UMath::Vector4::kZero,0,GAMEPLAY_EVENT_ENGINE_REV_EVENT).Send(kind);
     }
 }
-
 
 void NIS_Play(GRuntimeInstance* startMarker,const char* animName,const char* animType,int cameraTrack,const char* preMovie,const char* postMovie)
 {
@@ -1455,14 +1380,12 @@ void NIS_Play(GRuntimeInstance* startMarker,const char* animName,const char* ani
     if (!kDisableNIS && animName && animName[0])
         new EPlayRaceNIS(marker,animName,animType,0,cameraTrack,preMovie,postMovie);
     else {
-        MNISComplete(animName).Post(UCrc32(0x20D60DBFu));
+        MNISComplete(animName).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     }
 }
 
-
 void HUD_ShowTimeExtension(float seconds)
 { new EShowTimeExtension(IPlayer::First(PLAYER_LOCAL),seconds); }
-
 
 void Game_SetPlayerStartPosition(GRuntimeInstance* startMarker)
 {
@@ -1478,7 +1401,6 @@ void Game_SetPlayerStartPosition(GRuntimeInstance* startMarker)
     }
 }
 
-
 void Game_EnterPostRaceFlow()
 {
     GRaceStatus::Get().FinalizeRaceStats();
@@ -1489,7 +1411,7 @@ void Game_EnterPostRaceFlow()
         GRaceStatus::Get().GetWinningPlayerInfo();
         if (parms && parms->GetNoPostRaceScreen())
         {
-            MFlowReadyForOutro().Post(UCrc32(0x20D60DBFu));
+            MFlowReadyForOutro().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
             GRaceSaveInfo* info=GRaceDatabase::Get().GetScoreInfo(parms->GetEventHash());
             info->mFlags |= 2u;
             return;
@@ -1497,7 +1419,6 @@ void Game_EnterPostRaceFlow()
     }
     FE_ShowPostRaceScreen(true);
 }
-
 
 void Game_ShowRaceOverSummary()
 {
@@ -1507,7 +1428,6 @@ void Game_ShowRaceOverSummary()
         if (player) new EShowRaceOverMessage(player);
     }
 }
-
 
 void Game_UnlockRace(GRuntimeInstance* activityInstance)
 {
@@ -1527,7 +1447,6 @@ void Game_UnlockRace(GRuntimeInstance* activityInstance)
     GManager::Get().RefreshEngageTriggerIcons();
 }
 
-
 int Game_GetPlayerBounty()
 {
     if (IPlayer::First(PLAYER_LOCAL))
@@ -1543,7 +1462,6 @@ int Game_GetPlayerBounty()
     return 0;
 }
 
-
 bool Game_SkipCareerIntro()
 {
     if (SkipFE || SkipCareerIntro==true) return true;
@@ -1555,7 +1473,6 @@ bool Game_SkipCareerIntro()
     }
     return true;
 }
-
 
 bool FE_ShowOnlinePostRaceScreen()
 {
@@ -1569,18 +1486,18 @@ bool FE_ShowOnlinePostRaceScreen()
 
 extern bool photoFinishActive_;
 
-void FE_ShowPostRaceScreen(bool won)
+void FE_ShowPostRaceScreen(bool playerWon)
 {
     if (GRaceStatus::Exists())
         GRaceStatus::Get().FinalizeRaceStats();
     if (FE_ShowOnlinePostRaceScreen() || !GRaceStatus::Exists())
         return;
 
-    GRaceStatus& status = GRaceStatus::Get();
-    if (status.GetRaceParameters()->GetIsPursuitRace())
+    GRaceStatus& raceStatus = GRaceStatus::Get();
+    if (raceStatus.GetRaceParameters()->GetIsPursuitRace())
     {
         const bool musicActive = SoundAI::Exists() && SoundAI::Get()->IsMusicActive();
-        if (won)
+        if (playerWon)
         {
             if (musicActive)
                 MControlPathfinder(false, 14, 0, 0).Send(UCrc32("Event"));
@@ -1595,7 +1512,7 @@ void FE_ShowPostRaceScreen(bool won)
     }
     else if (GRaceStatus::Get().GetPlayMode() == GRaceStatus::kPlayMode_Racing)
     {
-        if (won && Sim::GetUserMode() != Sim::USER_SPLIT_SCREEN)
+        if (playerWon && Sim::GetUserMode() != Sim::USER_SPLIT_SCREEN)
         {
             photoFinishActive_ = true;
             const int control = FEngMapJoyportToJoyParam(FEDatabase->GetPlayersJoystickPort(0));
@@ -1606,25 +1523,20 @@ void FE_ShowPostRaceScreen(bool won)
     }
 }
 
-
 void PcLuaShowTriggerIcon(GRuntimeInstance* instance)
 { if (instance) static_cast<GTrigger*>(instance)->ShowIcon(); }
-
 
 void PcLuaHideTriggerIcon(GRuntimeInstance* instance)
 { if (instance) static_cast<GTrigger*>(instance)->HideIcon(); }
 
-
 bool PcLuaIsSplitScreen()
 { return Sim::GetUserMode() == Sim::USER_SPLIT_SCREEN; }
-
 
 void PcLuaDoSpecialFinalization(GRuntimeInstance* instance)
 {
     if (instance)
         GRaceDatabase::Get().GetRaceFromActivity(static_cast<GActivity*>(instance));
 }
-
 
 bool PcLuaPlayerIsLocal(ISimable* simable)
 {
@@ -1634,7 +1546,6 @@ bool PcLuaPlayerIsLocal(ISimable* simable)
     return false;
 }
 
-
 void Game_BlowEngine(ISimable* who)
 {
     if (who)
@@ -1642,14 +1553,12 @@ void Game_BlowEngine(ISimable* who)
             damage->Blow();
 }
 
-
 void Game_SabotageEngine(ISimable* who, float time)
 {
     if (who)
         if (IEngineDamage* damage=who->PcQueryInterface<IEngineDamage>())
             damage->Sabotage(time);
 }
-
 
 void Game_ForceAIControl(int index)
 {
@@ -1664,7 +1573,6 @@ void Game_ForceAIControl(int index)
     }
 }
 
-
 void Game_ClearAIControl(int index)
 {
     IHumanAI* humanAI;
@@ -1677,7 +1585,6 @@ void Game_ClearAIControl(int index)
                 if (humanAI->GetAiControl()) humanAI->SetAiControl(false);
     }
 }
-
 
 void Game_SetWorldHeat(float heat)
 {
@@ -1692,7 +1599,6 @@ void Game_SetWorldHeat(float heat)
     }
 }
 
-
 bool Game_RacerIsHuman(int racerLuaIndex)
 {
     ISimable* simable=GRaceStatus::Get().GetRacerInfo(racerLuaIndex-1).GetSimable();
@@ -1700,7 +1606,6 @@ bool Game_RacerIsHuman(int racerLuaIndex)
     if (vehicle && vehicle->GetDriverClass()==DRIVER_HUMAN) return true;
     return false;
 }
-
 
 bool Game_IsActiveSpeedTrap(GRuntimeInstance* trapTrigger)
 {
@@ -1724,7 +1629,6 @@ bool Game_IsActiveSpeedTrap(GRuntimeInstance* trapTrigger)
     return false;
 }
 
-
 void Game_SendCharacterStimulus(GRuntimeInstance* characterInst, const char* stimulus)
 {
     IVehicle* vehicle=static_cast<GCharacter*>(characterInst)->GetSpawnedVehicle();
@@ -1743,7 +1647,6 @@ void Game_SendCharacterStimulus(GRuntimeInstance* characterInst, const char* sti
     }
 }
 
-
 bool PcLuaSetCurrentTimeOfDay(GRuntimeInstance* activity)
 {
     GRaceParameters* race=GRaceDatabase::Get().GetRaceFromActivity(static_cast<GActivity*>(activity));
@@ -1754,11 +1657,10 @@ bool PcLuaSetCurrentTimeOfDay(GRuntimeInstance* activity)
 
 char* GetTranslatedString(int hash);
 bool GPS_Engage(const UMath::Vector3& target,float maxDeviation);
-// R25 provisional name for native writable vector storage0091E0BC; declaration only.
+
 #pragma bss_seg(push, ".bss$753")
 UMath::Vector3 PcLuaNavigationPosition;
 #pragma bss_seg(pop)
-
 
 void HUD_ShowMessage(const char* languageString)
 {
@@ -1773,10 +1675,9 @@ void HUD_ShowMessage(const char* languageString)
         IPlayer::First(PLAYER_LOCAL)->GetHud()->PcQueryInterface<IGenericMessage>(&generic);
         if (generic)
             generic->RequestGenericMessage(GetTranslatedString(static_cast<int>(languageHash)),false,
-                                           0x8AB83EDBu,0,0,static_cast<GenericMessage_Priority>(5));
+                                           FE_KEY_ZOOM_IN,0,0,static_cast<GenericMessage_Priority>(5));
     }
 }
-
 
 void Debug_ShowScreenMessage(const char* message , float seconds )
 {
@@ -1785,9 +1686,8 @@ void Debug_ShowScreenMessage(const char* message , float seconds )
     if (player && player->GetHud())
         if (player->GetHud()->PcQueryInterface(&generic))
             generic->RequestGenericMessage("ERROR - Debug.ShowScreenMessage",false,
-                                           0x8AB83EDBu,0,0,static_cast<GenericMessage_Priority>(5));
+                                           FE_KEY_ZOOM_IN,0,0,static_cast<GenericMessage_Priority>(5));
 }
-
 
 void Game_SetAllStaging(bool staging)
 {
@@ -1802,10 +1702,9 @@ void Game_SetAllStaging(bool staging)
     if (staging)
     {
         UCrc32 kind("AIRev");
-        MAIEngineRev(0,0xFFFFFFFFu,0,0).Post(kind);
+        MAIEngineRev(0,AI_REV_UNSPECIFIED_CAR_ID,0,0).Post(kind);
     }
 }
-
 
 bool PcLuaAllHumanPlayersDone()
 {
@@ -1824,7 +1723,6 @@ bool PcLuaAllHumanPlayersDone()
     return true;
 }
 
-
 void Game_NavigatePlayerTo(GRuntimeInstance* goalTrigger, GRuntimeInstance* realTarget, float maxDeviation, bool engage)
 {
     if (goalTrigger)
@@ -1834,7 +1732,6 @@ void Game_NavigatePlayerTo(GRuntimeInstance* goalTrigger, GRuntimeInstance* real
         if (engage) GPS_Engage(PcLuaNavigationPosition,maxDeviation);
     }
 }
-
 
 void Game_EnterGateZone(GRuntimeInstance* zoneTrigger , const char* zoneType)
 {
@@ -1846,7 +1743,6 @@ void Game_EnterGateZone(GRuntimeInstance* zoneTrigger , const char* zoneType)
                 zone->EnterTrigger(zoneType);
 }
 
-
 void Game_ExitGateZone(GRuntimeInstance* zoneTrigger , const char* zoneType )
 {
     IMenuZoneTrigger* zone;
@@ -1856,7 +1752,6 @@ void Game_ExitGateZone(GRuntimeInstance* zoneTrigger , const char* zoneType )
             if (hud->PcQueryInterface(&zone))
                 zone->ExitTrigger();
 }
-
 
 void Game_RestoreStartPositions()
 {
@@ -1868,7 +1763,6 @@ void Game_RestoreStartPositions()
         racerInfo.ClearRaceStats();
     }
 }
-
 
 void Game_AwardPoints(ISimable* simable, float points)
 {
@@ -1888,7 +1782,6 @@ void Game_AwardPoints(ISimable* simable, float points)
         }
     }
 }
-
 
 void Game_AbandonRace()
 {
@@ -1913,7 +1806,6 @@ void Game_AbandonRace()
 #include "../AI/AITarget.h"
 #include "../world/WRoadNetwork.h"
 
-// Same complete event declaration as Generated/Events/EReloadGame.cpp.
 class EReloadGame : public Event
 {
 public:
@@ -1943,7 +1835,7 @@ bool PcLuaDoSpecialSetup(GRuntimeInstance* instance)
     const unsigned char flags = static_cast<unsigned char>(profile->GetCareer()->SpecialFlags >> 20);
     if (flags & 1u) return false;
     FEPlayerCarDB* garage = FEDatabase->GetPlayerCarStable(0);
-    FECarRecord* car = garage->AwardRivalCar(0x03A94520u);
+    FECarRecord* car = garage->AwardRivalCar(FE_KEY_E3_DEMO_BMW);
     FEDatabase->GetCareerSettings()->CurrentCar = car->Handle;
     return true;
 }
@@ -1993,7 +1885,7 @@ void Game_KnockoutRacer(ISimable* simable)
     simable = racerInfo.GetSimable();
     if (simable)
     {
-        MNotifyKnockedOut(simable->GetInstanceHandle()).Post(0x20D60DBFu);
+        MNotifyKnockedOut(simable->GetInstanceHandle()).Post(GAME_MSG_GAME_MESSAGE_CHANNEL);
         if (!simable->IsPlayer())
         {
             IVehicle* currentVehicle = simable->PcQueryInterface<IVehicle>();
@@ -2037,5 +1929,5 @@ void Game_AwardPlayerBounty(int amount)
     if (!record) return;
     record->TweakBounty(record->GetBounty() + static_cast<unsigned int>(amount));
     const HSIMABLE handle = simable->GetInstanceHandle();
-    MNotifyPlayerRep(handle, static_cast<int>(stable->GetTotalBounty())).Post(UCrc32(0x20D60DBFu));
+    MNotifyPlayerRep(handle, static_cast<int>(stable->GetTotalBounty())).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 }

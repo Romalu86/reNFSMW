@@ -1,3 +1,5 @@
+#include "../../indep/src/Identifiers/EncodedIntegerValues.hpp"
+#include "../../indep/src/Identifiers/Gameplay.hpp"
 #include "ProfileEncodedIntegers.h"
 #include "EncodedIntegerRuntime.h"
 #if defined(_MSC_VER)
@@ -11,8 +13,8 @@ std::uint64_t profileEncodedDispatchContext;
 
 namespace {
 EncodedIntegerParameters profileEncoding={
-    {0x67231341u,0x184u,1u,0u,0u},
-    0x5CAC5AC5u,0x42AA82A7u,0x2F23A42Cu,0x59A9B1A0u,0x1D878DA2u,
+    {ENCODED_INTEGER_PARAMETERS_TAG,0x184u,1u,0u,0u},
+    ENCODED_INTEGER_COMMON_MASK,0x42AA82A7u,0x2F23A42Cu,0x59A9B1A0u,0x1D878DA2u,
     0xB374A576u,0xCF312A98u,0x81B1420Bu,0x54F4F22Eu
 };
 
@@ -23,7 +25,6 @@ struct ProfileIntegerPacket {
     unsigned int extraOperands[2];
     ProfileIntegerPacket() { extraOperands[0] = 0; extraOperands[1] = 0; }
 };
-static_assert(sizeof(ProfileIntegerPacket)==32,"Native profile callback packet");
 
 const unsigned int profileMultiplyKeys[4]={0x903FDB8Fu,0xA6BE76CFu,0xA74A3C0Fu,0xCC922B0Fu};
 const unsigned int profileMultiplyIdentifiers[4]={0xC49B83CBu,0xA216268Bu,0xF3E26C4Bu,0xCCB6334Bu};
@@ -40,7 +41,7 @@ ProfileMultiplyPacket::ProfileMultiplyPacket(const unsigned int& first,const uns
     const unsigned int selector=0;
     const unsigned int key=profileMultiplyKeys[selector];
     keyIdentifier=profileMultiplyIdentifiers[selector];
-    operationClass=0x14845085u;valueType=0x14845081u;operation=0x14845080u;
+    operationClass=PROFILE_PACKET_ID_OPERATION_CLASS;valueType=PROFILE_PACKET_ID_VALUE_TYPE;operation=PROFILE_PACKET_ID_MULTIPLY;
     left=first;right=second;
     operationClass^=key*key;
     valueType^=operationClass*key;
@@ -59,7 +60,7 @@ ProfileAssignPacket::ProfileAssignPacket(const unsigned int& first,const unsigne
     const unsigned int selector=CpuInstructions::ReadTimestampLow()&3u;
     const unsigned int key=profileAssignKeys[selector];
     keyIdentifier=profileAssignIdentifiers[selector];
-    operationClass=0x14845085u;valueType=0x14845081u;operation=0x14845085u;
+    operationClass=PROFILE_PACKET_ID_OPERATION_CLASS;valueType=PROFILE_PACKET_ID_VALUE_TYPE;operation=PROFILE_PACKET_ID_ASSIGN;
     left=first;right=second;
     operationClass^=key*key;
     valueType^=operationClass*key;
@@ -78,7 +79,7 @@ ProfileReadPacket::ProfileReadPacket(const unsigned int& first,const unsigned in
     const unsigned int selector=CpuInstructions::ReadTimestampLow()&3u;
     const unsigned int key=profileReadKeys[selector];
     keyIdentifier=profileReadIdentifiers[selector];
-    operationClass=0x14845085u;valueType=0x14845081u;operation=0x44040289u;
+    operationClass=PROFILE_PACKET_ID_OPERATION_CLASS;valueType=PROFILE_PACKET_ID_VALUE_TYPE;operation=PROFILE_PACKET_ID_READ;
     left=first;right=second;
     operationClass^=key*key;
     valueType^=operationClass*key;

@@ -6,8 +6,7 @@
 
 namespace Attrib { class Collection; struct StringKey; }
 namespace Sim {
-// Original bases and members. The historical COM-vector ABI is still partial;
-// PC mPosition+20, mService+3C, mPaused+4C, mTracking+4D, mOwner+50.
+
 class Effect : public UTL::COM::Object, public bTNode<Effect>, public IServiceable
 {
 public:

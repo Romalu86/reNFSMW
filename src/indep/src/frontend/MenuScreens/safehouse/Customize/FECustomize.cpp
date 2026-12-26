@@ -22,13 +22,13 @@ void CustomizeSetInPerformance(bool value) { g_bCustomizeInPerformance = value; 
 bool CustomizeIsInParts() { return g_bCustomizeInParts; }
 void CustomizeSetInParts(bool value) { g_bCustomizeInParts = value; }
 
-void BeginCarCustomize(eCustomizeEntryPoint entry, FECarRecord* car)
+void BeginCarCustomize(eCustomizeEntryPoint entry_point, FECarRecord* theCustomCar)
 {
     CustomizeSetInBackRoom(false);
     CustomizeSetInPerformance(false);
     CustomizeSetInParts(false);
-    if (entry != CEP_GAMEPLAY)
+    if (entry_point != CEP_GAMEPLAY)
         cFEng::Get()->QueuePackageSwitch("CustomizeMain.fng", 0, 0, false);
-    g_TheCustomizeEntryPoint = entry;
-    g_pCustomizeCarRecordToUse = car;
+    g_TheCustomizeEntryPoint = entry_point;
+    g_pCustomizeCarRecordToUse = theCustomCar;
 }

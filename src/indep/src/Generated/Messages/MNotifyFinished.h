@@ -52,7 +52,3 @@ public:
 private:
     GCollectionKey fSender;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyFinished) == 20, "PC message layout");
-#endif

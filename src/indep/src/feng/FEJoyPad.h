@@ -7,7 +7,7 @@ public:
     FEJoyPad();
     void Reset();
     void Update(unsigned int mask, unsigned int delta);
-    // PC005C20EB..005C20F3, typed ProcessPadsForPackage input loop.
+
     bool WasActive() const { return (LastMask|CurMask)!=0; }
     bool WasPressed(unsigned int mask);
     bool WasHeld(unsigned int mask);

@@ -8,16 +8,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionSpline : public AIAction {
   public:
     AIActionSpline(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
 
     bool IsFinished();
@@ -36,47 +33,39 @@ AIActionSpline::AIActionSpline(AIActionParams* params,float score)
 {
 }
 
-
 bool AIActionSpline::CanBeAttempted(float dT )
 {
     return false;
 }
-
 
 bool AIActionSpline::IsFinished()
 {
     return true;
 }
 
-
 void AIActionSpline::OnBehaviorChange(const UCrc32& mechanic )
 {
 
 }
-
 
 void AIActionSpline::BeginAction(float dT )
 {
 
 }
 
-
 void AIActionSpline::FinishAction(float dT )
 {
 
 }
-
 
 void AIActionSpline::Update(float dT )
 {
 
 }
 
-
 AIAction* AIActionSpline::Construct(AIActionParams* params)
 {
     return new AIActionSpline(params, 0.0f);
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionSpline(UCrc32("AIActionSpline"), AIActionSpline::Construct);

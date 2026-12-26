@@ -9,7 +9,6 @@ bool BuildRegion::IsPal()
     return false;
 }
 
-// PC 0064A020 | PS2 IsEurope__11BuildRegionv
 bool BuildRegion::IsEurope()
 {
     eBuildRegion region = GetBuildRegion();
@@ -27,7 +26,6 @@ enum eLanguages { eLANGUAGE_NONE=-1,eLANGUAGE_FIRST=0,eLANGUAGE_ENGLISH=0,
 eLanguages GetCurrentLanguage();
 bool GetIsCollectorsEdition();
 bool PcUsesAlternateSlusCode();
-
 
 const char* BuildRegion::GetAbbreviation()
 {
@@ -50,54 +48,47 @@ const char* BuildRegion::GetAbbreviation()
     }
 }
 
-
 bool BuildRegion::IsAmerica()
 {
     if (GetBuildRegion() == BUILD_REGION_AMERICA) return true;
     return false;
 }
 
-
 bool BuildRegion::IsKorea()
 {
     return GetBuildRegion()==BUILD_REGION_KOREA;
 }
-
 
 bool BuildRegion::ShowLanguageSelect()
 {
     return false;
 }
 
-
 const char* BuildRegion::GetSlusCode()
 {
     return GetIsCollectorsEdition() ? "SLUS_21351" : "SLUS_21267";
 }
-
 
 const char* BuildRegion::GetSkuCode()
 {
     return GetBuildRegion()==BUILD_REGION_AMERICA ? "14705" : "SKU_UNKNOWN";
 }
 
-
 bool BuildRegion::ShowESRBNotice()
 {
     return GetBuildRegion()==BUILD_REGION_AMERICA;
 }
-
 
 const char* BuildRegion::GetAdvertString()
 {
     return GetBuildRegion()==BUILD_REGION_AMERICA ? "NFSMWNA" : "NFSMW";
 }
 
-
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 const char* BuildRegion::GetLanguageISOCode()
 {
+    static const char defaultLanguage[]="en";
     eBuildRegion region=GetBuildRegion();
     if(region==BUILD_REGION_AMERICA)return "EN";
     if(region==BUILD_REGION_EU || region==BUILD_REGION_UK || region==BUILD_REGION_FRANCE ||
@@ -120,11 +111,13 @@ const char* BuildRegion::GetLanguageISOCode()
     }
     if(region==BUILD_REGION_KOREA)return "ko";
     if(region==BUILD_REGION_JAPAN)return "ja";
-    return "en";
+    if(region==BUILD_REGION_THAILAND)return "en";
+    if(region==BUILD_REGION_CHINA)return defaultLanguage;
+    if(region==BUILD_REGION_TAIWAN)return defaultLanguage;
+    return defaultLanguage;
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
@@ -160,12 +153,10 @@ const char* BuildRegion::GetCountryISOCode()
 #include "../../bware/inc/bware.hpp"
 #include <cstring>
 
-// Native initialized gate008FB574=-1; selection00982D24 is in PE zero-fill.
-// Provisional variable spellings; one shared binding for these PC operands.
 int pcRegionConfigurationStatus=-1;
 eBuildRegion pcConfiguredBuildRegion=BUILD_REGION_AMERICA;
 #pragma bss_seg(".bss$465")
-bool pcAlternateSlusCodeFlag; // Native00982C30, PE zero-fill.
+bool pcAlternateSlusCodeFlag;
 #pragma bss_seg(MW_ZERO_SECTION)
 
 eBuildRegion GetBuildRegion()

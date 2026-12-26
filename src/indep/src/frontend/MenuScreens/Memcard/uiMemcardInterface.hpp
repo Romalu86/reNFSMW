@@ -1,6 +1,8 @@
 #pragma once
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/FrontEnd.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
-// Original MemcardEnter declaration; the implementation remains a named boundary.
+
 void MemcardEnter(const char* from,const char* to,unsigned int op,
                   void (*pTermFunc)(void*),void* pTermFuncParam,
                   unsigned int msgSuccess,unsigned int msgFailed);
@@ -16,17 +18,16 @@ public:
     bool mInBootFlow;
     void Clear();
     unsigned int GetCommand(); unsigned int GetMethod(); unsigned int GetExtraOptions(); unsigned int GetPrompt();
-    void SetExtraOption(int); void SetPrompt(int); void SetMethod(int); void SetCommand(int);
+    void SetExtraOption(int extraOption); void SetPrompt(int prompt); void SetMethod(int method); void SetCommand(int command);
     void ClearPrompt(); void ClearMethod(); void ClearCommand();
-    bool IsSaving(); void SendTermMessage(unsigned int); void Complete(unsigned int);
+    bool IsSaving(); void SendTermMessage(unsigned int msg); void Complete(unsigned int message);
 };
 extern MemoryCardSetup gMemcardSetup;
 
 enum MemCardFileFlag { MCFF_OK=0, MCFF_DeleteOnly=1, MCFF_Corrupted=2 };
 
-void MemcardExit(unsigned int);
+void MemcardExit(unsigned int msg);
 
-// R18 PC 0051AB90.
 inline void MemoryCardSetup::Clear()
 {
     mOp=0;
@@ -43,14 +44,12 @@ inline void MemoryCardSetup::Clear()
     mPreviousPrompt=0;
 }
 
-// R18 PC 0051ABC0.
 inline void MemoryCardSetup::SendTermMessage(unsigned int message)
 {
-    if(mOp&0x100) cFEng::Get()->SendPackageNotification(message,mToScreen,0);
-    if(mOp&0x400) cFEng::Get()->SendGameNotification(message==0x461A18EE ? mSuccessMsg : mFailedMsg,mToScreen,0xFF);
+    if(mOp&MCE_SendTermMessage) cFEng::Get()->SendPackageNotification(message,mToScreen,0);
+    if(mOp&MCE_SendCustomizedMessage) cFEng::Get()->SendGameNotification(message==FE_MSG_MEMORY_CARD_UPDATE ? mSuccessMsg : mFailedMsg,mToScreen,FE_MSG_ALL_PLAYERS);
 }
 
-// R18 complete native inline operations.
 inline void MemoryCardSetup::Complete(unsigned int message)
 {
     if(mTermFunc) mTermFunc(mTermFuncParam);
@@ -58,29 +57,25 @@ inline void MemoryCardSetup::Complete(unsigned int message)
     mLastMessage=message;
 }
 
-// R18 complete native inline operations.
 inline unsigned int MemoryCardSetup::GetCommand()
 {
-    return mOp&0xF0;
+    return mOp&FE_CARD_COMMAND_MASK;
 }
 
-// R18 complete native inline operations.
 inline unsigned int MemoryCardSetup::GetPrompt()
 {
-    return mOp&0x0F000000;
+    return mOp&FE_CARD_PROMPT_MASK;
 }
 
-// R18 complete native inline operations.
 inline void MemoryCardSetup::SetPrompt(int prompt)
 {
-    mOp|=static_cast<unsigned int>(prompt)&0x0F000000;
+    mOp|=static_cast<unsigned int>(prompt)&FE_CARD_PROMPT_MASK;
 }
 
-// R18 complete native inline operations.
 inline void MemoryCardSetup::ClearPrompt()
 {
     mPreviousPrompt=GetPrompt();
-    mOp&=0xF0FFFFFF;
+    mOp&=FE_CARD_CLEAR_PROMPT_MASK;
 }
 
 unsigned int MemcardGetCurrentUIOperation();

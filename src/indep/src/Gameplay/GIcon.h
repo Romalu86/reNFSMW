@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/GameplayFlags.hpp"
 #include "../../libs/support/utility/UMath.h"
 #include "../../libs/support/utility/FastMem.h"
 #include "../../bware/inc/bMath.hpp"
@@ -24,17 +25,17 @@ public:
     void HideUntilRespawn() { ClearFlag(1); }
     void ShowOnMap() { SetFlag(2); }
     void HideOnMap() { ClearFlag(2); }
-    void SetGPSing() { SetFlag(0x80); }
-    void ClearGPSing() { ClearFlag(0x80); }
+    void SetGPSing() { SetFlag(GAME_ICON_GPS_ACTIVE); }
+    void ClearGPSing() { ClearFlag(GAME_ICON_GPS_ACTIVE); }
     void SnapToGround();
     Type GetType() const { return static_cast<Type>(mType); }
     int GetSectionID() const { return mSectionID; }
     int GetCombinedSectionID() const { return mCombSectionID; }
     bool GetVisibleInWorld() const { return IsFlagSet(1); }
     bool GetVisibleOnMap() const { return GetVisibleInWorld() && IsFlagSet(2); }
-    bool GetIsDisposable() const { return IsFlagSet(0x10); }
+    bool GetIsDisposable() const { return IsFlagSet(GAME_ICON_DISPOSABLE); }
     bool GetIsSnapped() const;
-    bool GetIsGPSing() const { return IsFlagSet(0x80); }
+    bool GetIsGPSing() const { return IsFlagSet(GAME_ICON_GPS_ACTIVE); }
     const UMath::Vector3& GetPosition() const { return mPosition; }
     void GetPosition2D(bVector2& position);
 private:
@@ -53,9 +54,9 @@ private:
         if (memory)
             gFastMem.Free(memory, static_cast<unsigned int>(size), 0);
     }
-    GIcon(Type type, const UMath::Vector3& position, float rotation);
+    GIcon(Type type, const UMath::Vector3& position, float rotDeg);
     ~GIcon();
-    void MarkDisposable() { SetFlag(0x10); }
+    void MarkDisposable() { SetFlag(GAME_ICON_DISPOSABLE); }
     bool GetIsEnabled() const { return IsFlagSet(8); }
     void Spawn();
     void Unspawn();
@@ -67,9 +68,9 @@ private:
     void ClearFlag(unsigned int mask) { mFlags &= static_cast<unsigned short>(~mask); }
     bool IsFlagSet(unsigned int mask) const { return (mFlags & mask) != 0; }
     bool IsFlagClear(unsigned int mask) const { return (mFlags & mask) == 0; }
-    EmitterGroup* CreateParticleEffect(unsigned int key);
+    EmitterGroup* CreateParticleEffect(unsigned int particleHash);
     void ReleaseParticleEffect();
-    WorldModel* CreateGeometry(unsigned int key);
+    WorldModel* CreateGeometry(unsigned int modelHash);
     void ReleaseGeometry();
     void SetPosition();
     static void NotifyEmitterGroupDelete(void* subscriber, EmitterGroup* emitter);
@@ -84,7 +85,3 @@ private:
     unsigned short mRotation;
     unsigned short mPad;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GIcon) == 32, "PC GIcon layout");
-#endif

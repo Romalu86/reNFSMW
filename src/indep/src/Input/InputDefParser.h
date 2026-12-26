@@ -16,8 +16,7 @@ struct InputMapEntry
     int DeviceScalarIndex;
     float PreviousValue;
     float CurrentValue;
-    // The observed record is scalar-only; implicit default construction has no credit.
-    
+
     bool HasChanged() const;
 };
 

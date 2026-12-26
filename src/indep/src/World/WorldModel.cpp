@@ -1,3 +1,5 @@
+#include "../Identifiers/AnimationFlags.hpp"
+#include "../Identifiers/WorldFlags.hpp"
 #include "WorldModel.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 #include "../ecstasy/eMath.hpp"
@@ -38,7 +40,6 @@ bTList<WorldModel> WorldModelList;
 #pragma bss_seg(pop)
 SlotPool* WorldModelSlotPool=0;
 
-// PC0075A130; SetMatrix retains its independently named original call boundary.
 WorldModel::WorldModel(unsigned int name_hash,bMatrix4* matrix,bool add_lighting)
 {
     pModel=new eModel(name_hash);
@@ -61,8 +62,6 @@ WorldModel::WorldModel(unsigned int name_hash,bMatrix4* matrix,bool add_lighting
     mAddLighting=add_lighting;
 }
 
-// PC0075A200. The behavior and receiver geometry are recovered; the original
-// constructor/address association is provisional and recorded in the name journal.
 WorldModel::WorldModel(unsigned int* lod_name_hash,bMatrix4* matrix,bool add_lighting)
 {
     pModel=new eModel(lod_name_hash[0]);
@@ -85,8 +84,6 @@ WorldModel::WorldModel(unsigned int* lod_name_hash,bMatrix4* matrix,bool add_lig
     mAddLighting=add_lighting;
 }
 
-// PC00757670. This complete initializer uses the candidate original name
-// Construct; its independent original name/address binding remains unconfirmed.
 void WorldModel::Construct(SpaceNode* spacenode,bMatrix4* matrix,const ModelHeirarchy* heirarchy,unsigned int heirarchy_index,bool add_lighting)
 {
     mDistanceToGameView=0.0f;
@@ -96,7 +93,7 @@ void WorldModel::Construct(SpaceNode* spacenode,bMatrix4* matrix,const ModelHeir
     mLightMaterialSkinHash=0;
     if (heirarchy && heirarchy_index<heirarchy->mNumNodes)
     {
-        mChildVisibility=0x00ffffffu;
+        mChildVisibility=WORLD_MODEL_ALL_CHILDREN_VISIBLE;
         mHeirarchyIndex=heirarchy_index;
         mHeirarchy=heirarchy;
     }
@@ -117,7 +114,6 @@ void WorldModel::Construct(SpaceNode* spacenode,bMatrix4* matrix,const ModelHeir
     mAddLighting=add_lighting;
 }
 
-// PC0075A400; complete original constructor operations, damage/matrix untouched.
 WorldModel::WorldModel(SpaceNode* spacenode,unsigned int* lod_name_hash,bool add_lighting)
 {
     pModel=new eModel(lod_name_hash[0]);
@@ -140,7 +136,6 @@ WorldModel::WorldModel(SpaceNode* spacenode,unsigned int* lod_name_hash,bool add
     mAddLighting=add_lighting;
 }
 
-// PC0075A520; invalid or absent hierarchy clears all three hierarchy fields.
 WorldModel::WorldModel(const ModelHeirarchy* heirarchy,unsigned int heirarchy_index,bool add_lighting)
 {
     pModel=0;
@@ -152,7 +147,7 @@ WorldModel::WorldModel(const ModelHeirarchy* heirarchy,unsigned int heirarchy_in
     mLightMaterialSkinHash=0;
     if (heirarchy && heirarchy_index<heirarchy->mNumNodes)
     {
-        mChildVisibility=0x00ffffffu;
+        mChildVisibility=WORLD_MODEL_ALL_CHILDREN_VISIBLE;
         mHeirarchyIndex=heirarchy_index;
         mHeirarchy=heirarchy;
     }
@@ -184,10 +179,10 @@ eModel* WorldModel::GetModel()
     if (mHeirarchy) return mHeirarchy->GetNodes()[mHeirarchyIndex].mModel;
     return 0;
 }
-void WorldModel::AttachReplacementTextureTable(eReplacementTextureTable* table,int count)
+void WorldModel::AttachReplacementTextureTable(eReplacementTextureTable* replacement_texture_table,int num_textures)
 {
-    if (pModel) pModel->AttachReplacementTextureTable(table,count,0);
-    if (pReflectionModel) pReflectionModel->AttachReplacementTextureTable(table,count,0);
+    if (pModel) pModel->AttachReplacementTextureTable(replacement_texture_table,num_textures,0);
+    if (pReflectionModel) pReflectionModel->AttachReplacementTextureTable(replacement_texture_table,num_textures,0);
 }
 unsigned int WorldModel::GetNameHash()
 {
@@ -201,14 +196,14 @@ const char* WorldModel::GetName()
     return 0;
 }
 #pragma optimize("y", off)
-void WorldModel::GetLocalBoundingBox(bVector3* minimum,bVector3* maximum)
+void WorldModel::GetLocalBoundingBox(bVector3* min_ext,bVector3* max_ext)
 {
     eModel* model=GetModel();
-    if (model) model->GetBoundingBox(minimum,maximum);
+    if (model) model->GetBoundingBox(min_ext,max_ext);
     else
     {
-        minimum->x=0.0f;minimum->y=0.0f;minimum->z=0.0f;
-        maximum->x=0.0f;maximum->y=0.0f;maximum->z=0.0f;
+        min_ext->x=0.0f;min_ext->y=0.0f;min_ext->z=0.0f;
+        max_ext->x=0.0f;max_ext->y=0.0f;max_ext->z=0.0f;
     }
 }
 #pragma optimize("", on)
@@ -243,12 +238,10 @@ extern unsigned int pcVideoSettingsWords[33];
 extern unsigned char *CurrentBufferPos,*CurrentBufferEnd;
 extern unsigned int FrameMallocFailed,FrameMallocFailAmount;
 extern eShaperLightRig ShaperLightsCarsInGame,ShaperLightsCharacters;
-int elSetupLightContext(eDynamicLightContext*,eShaperLightRig*,bMatrix4*,bMatrix4*,bVector4*,eView*);
-void AdjustQuickDynamicLight(eShaperLightRig*,bVector3*);
-void RenderAnimSceneEffects(eView*,int);
+int elSetupLightContext(eDynamicLightContext* light_context,eShaperLightRig* shaper_lights,bMatrix4* local_world,bMatrix4* world_view,bVector4* camera_world_position,eView* view);
+void AdjustQuickDynamicLight(eShaperLightRig* ShaperRigP,bVector3* MyPosition);
+void RenderAnimSceneEffects(eView* view,int exc_flag);
 
-// PC0073B9C0..0073BBF1. The original adjustment guard is unwound on every
-// allocation failure and exception. The matrix allocation rejects exact-end.
 #pragma inline_depth(0)
 void WorldModel::RenderModel(eModel* render_model,eView* view,int exc_flag,
     bMatrix4* blended_matrices,const bMatrix4* matrix)
@@ -267,7 +260,7 @@ void WorldModel::RenderModel(eModel* render_model,eView* view,int exc_flag,
     if (!frame_matrix)
         return;
     PcCopyMatrix4(frame_matrix,matrix);
-    if (exc_flag&0x800)
+    if (exc_flag&RENDER_EXCLUDE_REFLECTION)
         frame_matrix->v2.z=-frame_matrix->v2.z;
     eDynamicLightContext* light_context=0;
     if (mAddLighting)
@@ -304,8 +297,6 @@ void WorldModel::RenderModel(eModel* render_model,eView* view,int exc_flag,
 }
 #pragma inline_depth()
 
-// PC007536B0..007538C9. LastRenderFrame is written before visibility tests;
-// LastVisibleFrame changes only after the actual model/hierarchy submission.
 void WorldModel::Render(eView* view,int exc_flag)
 {
     if (mLastRenderFrame!=eFrameCounter)
@@ -328,7 +319,7 @@ void WorldModel::Render(eView* view,int exc_flag)
     eModel* render_model=pModel;
     if (!render_model && mHeirarchy)
         render_model=mHeirarchy->GetNodes()[mHeirarchyIndex].mModel;
-    if (exc_flag&0x800)
+    if (exc_flag&RENDER_EXCLUDE_REFLECTION)
     {
         if (!pReflectionModel)
             return;
@@ -336,11 +327,11 @@ void WorldModel::Render(eView* view,int exc_flag)
     }
     if (!render_model || !render_model->Solid)
         return;
-    if (exc_flag&0x200000)
+    if (exc_flag&WORLD_MODEL_FILTER_2D)
     {
         if (!pcFlag2D)
             return;
-        if (exc_flag&0x2000)
+        if (exc_flag&WORLD_MODEL_EXCLUDE_BONES)
         {
             if (render_model->Solid->NumBones)
                 return;
@@ -383,8 +374,6 @@ void WorldModel::Render(eView* view,int exc_flag)
     mLastVisibleFrame=eFrameCounter;
 }
 
-// PC007538D0..007539CB. Original split-screen and inside-box filters run
-// before each model's Render, followed by the original animation-effects call.
 #pragma auto_inline(off)
 void RenderWorldModels(eView* view,int exc_flag)
 {

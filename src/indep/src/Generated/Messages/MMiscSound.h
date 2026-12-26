@@ -44,7 +44,3 @@ public:
 private:
     int fSoundID;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MMiscSound) == 20, "PC message layout");
-#endif

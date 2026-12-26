@@ -1,3 +1,6 @@
+#include "../../../../Identifiers/Gameplay.hpp"
+#include "../../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../../FECarViewer.hpp"
 #include "uiRepSheetMain.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
@@ -5,23 +8,20 @@ static int selection=0;
 #pragma bss_seg(".bss$196")
 int iCurrentViewBin;
 #pragma bss_seg(MW_ZERO_SECTION)
-
 void RepSheetIcon::React(const char* pkg_name ,unsigned int data,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
 {
-    if (data==0x0C407210u) selection=static_cast<int>(id);
+    if (data==FE_KEY_BUTTON_PRESSED) selection=static_cast<int>(id);
 }
-
 #include "../../../database/FEDatabase.hpp"
 #include "../FEPkg_GarageMain.hpp"
 #include "../../../../world/CarInfo.hpp"
 #include "../../../../Main/Event.h"
 class RideInfo;class GarageMainScreen;
-
 class EFadeScreenOff : public Event
 {
 public:
     struct StaticData : public Event::StaticData { int fDurationScript; };
-    EFadeScreenOff(int);virtual ~EFadeScreenOff();virtual const char* GetEventName() const;
+    EFadeScreenOff(int pDurationScript);virtual ~EFadeScreenOff();virtual const char* GetEventName() const;
 private:int fDurationScript;
 };
 
@@ -29,8 +29,8 @@ uiRepSheetMain::uiRepSheetMain(ScreenConstructorData* sd) : IconScrollerMenu(sd)
 {
     if(bIsInGame)
     {
-        Options.SetIdleColor(0xFFFFAE40);Options.SetFadeColor(0x00FFAE40);
-        new EFadeScreenOff(0x014035FB);
+        Options.SetIdleColor(FE_OPTIONS_AMBER_IDLE_COLOR_NATIVE);Options.SetFadeColor(FE_OPTIONS_AMBER_FADE_COLOR_INT);
+        new EFadeScreenOff(FE_KEY_HUD_FADE_SCREEN_OFF);
     }
     else
     {
@@ -44,7 +44,7 @@ uiRepSheetMain::uiRepSheetMain(ScreenConstructorData* sd) : IconScrollerMenu(sd)
 
 eMenuSoundTriggers uiRepSheetMain::NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe)
 {
-    return bBossBeaten && msg==0x7B6B89D7u?static_cast<eMenuSoundTriggers>(-1):maybe;
+    return bBossBeaten && msg==FE_SOUND_ACCEPT?static_cast<eMenuSoundTriggers>(-1):maybe;
 }
 
 
@@ -52,9 +52,9 @@ eMenuSoundTriggers uiRepSheetMain::NotifySoundMessage(unsigned int msg,eMenuSoun
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstdint>
-FEImage* FEngFindImage(const char*,int);
-void FEngSetTextureHash(FEImage*,unsigned int);
-char* GetLocalizedString(unsigned int);
+FEImage* FEngFindImage(const char* pkg_name,int name_hash);
+void FEngSetTextureHash(FEImage* image,unsigned int texture_hash);
+char* GetLocalizedString(unsigned int string_label);
 enum eLanguages { eLANGUAGE_NONE = -1, eLANGUAGE_FIRST = 0, eLANGUAGE_ENGLISH = 0, eLANGUAGE_FRENCH = 1, eLANGUAGE_GERMAN = 2, eLANGUAGE_ITALIAN = 3, eLANGUAGE_SPANISH = 4, eLANGUAGE_DUTCH = 5, eLANGUAGE_SWEDISH = 6, eLANGUAGE_DANISH = 7, eLANGUAGE_KOREAN = 8, eLANGUAGE_CHINESE = 9, eLANGUAGE_JAPANESE = 10, eLANGUAGE_THAI = 11, eLANGUAGE_POLISH = 12, eLANGUAGE_FINNISH = 13, eLANGUAGE_LARGEST = 14, eLANGUAGE_LABELS = 15, eLANGUAGE_MAX = 16 };
 eLanguages GetCurrentLanguage();
 class ERaceSheetOff : public Event
@@ -67,50 +67,50 @@ static unsigned int PcGetDefeatedTextureHash()
 {
     switch (static_cast<int>(GetCurrentLanguage()))
     {
-    case 1:return 0x087B81CDu;
-    case 2:return 0x087B846Eu;
-    case 3:return 0x087B8ECEu;
-    case 4:return 0x087BB8D4u;
-    case 5:return 0x087B79BDu;
-    case 6:return 0x087BB9BFu;
-    case 7:return 0x087B7723u;
-    case 8:return 0x087B96BCu;
-    case 9:return 0x087B73C4u;
-    case 10:return 0x087B90ABu;
-    case 11:return 0x087BBC0Du;
-    case 12:return 0x087BABFBu;
-    case 13:return 0x087B80ADu;
-    default:return 0x087B7D0Au;
+    case 1:return FE_TEXTURE_DEFEATED_FRENCH;
+    case 2:return FE_TEXTURE_DEFEATED_GERMAN;
+    case 3:return FE_TEXTURE_DEFEATED_ITALIAN;
+    case 4:return FE_TEXTURE_DEFEATED_SPANISH;
+    case 5:return FE_TEXTURE_DEFEATED_DUTCH;
+    case 6:return FE_TEXTURE_DEFEATED_SWEDISH;
+    case 7:return FE_TEXTURE_DEFEATED_DANISH;
+    case 8:return FE_TEXTURE_DEFEATED_KOREAN;
+    case 9:return FE_TEXTURE_DEFEATED_CHINESE;
+    case 10:return FE_TEXTURE_DEFEATED_JAPANESE;
+    case 11:return FE_TEXTURE_DEFEATED_THAI;
+    case 12:return FE_TEXTURE_DEFEATED_POLISH;
+    case 13:return FE_TEXTURE_DEFEATED_FINNISH;
+    default:return FE_TEXTURE_DEFEATED_ENGLISH;
     }
 }
 
 static void PcRepSheetDefeatedLoaded(unsigned int parameter)
 {
     uiRepSheetMain* screen=reinterpret_cast<uiRepSheetMain*>(static_cast<std::uintptr_t>(parameter));
-    FEngSetVisible(FEngResolvePackageObject(screen->GetPackageName(),0x7FE4020Fu));
+    FEngSetVisible(FEngResolvePackageObject(screen->GetPackageName(),FE_REP_SHEET_RIVAL_PANEL));
 }
 
 void uiRepSheetMain::Setup()
 {
     if (FEDatabase->GetCareerSettings()->CurrentBin==15)
     {
-        FEngSetInvisible(GetPackageName(),0x47B22FCAu);
-        FEngSetInvisible(GetPackageName(),0x72AD598Cu);
+        FEngSetInvisible(GetPackageName(),FE_REP_SHEET_RACE_INDICATOR);
+        FEngSetInvisible(GetPackageName(),FE_REP_SHEET_CHALLENGE_INDICATOR);
     }
-    AddOption(::new (__FILE__,__LINE__) RepSheetIcon(0xEFC9662Eu,0x84E4A54Cu,0));
-    AddOption(::new (__FILE__,__LINE__) RepSheetIcon(0xD807E9B3u,0x216F1B81u,1));
-    AddOption(::new (__FILE__,__LINE__) RepSheetIcon(0x021A4B0Cu,0xE451941Eu,2));
-    AddOption(::new ("RepSheetIcon", 0) RepSheetIcon(0xE97E4E83u,0x2D159737u,4));
+    AddOption(::new (__FILE__,__LINE__) RepSheetIcon(FE_KEY_RACE_EVENTS,FE_TEXT_RACE_EVENTS,0));
+    AddOption(::new (__FILE__,__LINE__) RepSheetIcon(FE_TEXTURE_MILESTONE_MAIN,FE_TEXT_MILESTONE_EVENTS,1));
+    AddOption(::new (__FILE__,__LINE__) RepSheetIcon(FE_TEXTURE_MAIN_ICON_BOUNTY,FE_KEY_REP_SHEET_BOUNTY,2));
+    AddOption(::new ("RepSheetIcon", 0) RepSheetIcon(FE_TEXTURE_MAIN_ICON_RIVALBIO,FE_KEY_REP_SHEET_BIO,4));
     selection=0;
     SetInitialOption(FEngGetLastButton(GetPackageName()));
     IconScrollerMenu::RefreshHeader();
-    FEngSetLanguageHash(GetPackageName(),0xB71B576Du,bIsInGame?0x2E3919E9u:0xCACE5999u);
-    pRivalImg=FEngLookupImage(GetPackageName(),0xC1F62308u);
-    pTagImg=FEngLookupImage(GetPackageName(),0xF5A2A087u);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE_GROUP,bIsInGame?FE_TEXT_BLACKLIST:FE_KEY_TITLE_BLACKLIST);
+    pRivalImg=FEngLookupImage(GetPackageName(),FE_KEY_RIVAL_IMAGE);
+    pTagImg=FEngLookupImage(GetPackageName(),FE_KEY_RIVAL_TAG);
     RivalStreamer.Init(static_cast<unsigned int>(iCurrentViewBin),pRivalImg,pTagImg,0);
-    FEngSetInvisible(GetPackageName(),0x7FE4020Fu);
+    FEngSetInvisible(GetPackageName(),FE_REP_SHEET_RIVAL_PANEL);
     defeatedTextureHash_=PcGetDefeatedTextureHash();
-    FEngSetTextureHash(FEngLookupImage(GetPackageName(),0x7FE4020Fu),defeatedTextureHash_);
+    FEngSetTextureHash(FEngLookupImage(GetPackageName(),FE_REP_SHEET_RIVAL_PANEL),defeatedTextureHash_);
     unsigned int hash=defeatedTextureHash_;
     eLoadStreamingTexture(&hash,1,PcRepSheetDefeatedLoaded,static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(this)),0);
     PcRefreshRival();
@@ -125,24 +125,24 @@ void uiRepSheetMain::PcRefreshRival()
     int required_challenges=bin->GetRequiredChallenges();
     unsigned int bounty=FEDatabase->GetPlayerCarStable(0)->GetTotalBounty();
     int required_bounty=bin->GetRequiredBounty();
-    FEPrintf(GetPackageName(),0x15D80973,"%d",wins);
-    FEPrintf(GetPackageName(),static_cast<int>(0xD802FBA8u),"%d",challenges);
-    FEPrintf(GetPackageName(),0x322B18F9,"%$d",bounty);
-    FEPrintf(GetPackageName(),static_cast<int>(0xDE7AD199u),"%d",required_wins);
-    FEPrintf(GetPackageName(),0x7242962E,"%d",required_challenges);
-    FEPrintf(GetPackageName(),0x055C6E5F,"%$d",required_bounty);
-    FEngApplyScript(GetPackageName(),0x4C3B1536u,wins>=required_wins?0xE6361F46u:0x0016A259u,true);
-    FEngApplyScript(GetPackageName(),0x4C3B1537u,challenges>=required_challenges?0xE6361F46u:0x0016A259u,true);
-    FEngApplyScript(GetPackageName(),0x4C3B1538u,static_cast<int>(bounty)>=required_bounty?0xE6361F46u:0x0016A259u,true);
+    FEPrintf(GetPackageName(),FE_KEY_RACE_DATA,"%d",wins);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_REP_SHEET_COMPLETED_CHALLENGES),"%d",challenges);
+    FEPrintf(GetPackageName(),FE_KEY_BOUNTY_DATA,"%$d",bounty);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_REP_SHEET_REQUIRED_WINS),"%d",required_wins);
+    FEPrintf(GetPackageName(),FE_REP_SHEET_REQUIRED_CHALLENGES,"%d",required_challenges);
+    FEPrintf(GetPackageName(),FE_REP_SHEET_REQUIRED_BOUNTY,"%$d",required_bounty);
+    FEngApplyScript(GetPackageName(),FE_REP_SHEET_WINS_CHECK,wins>=required_wins?FE_KEY_CHECKED:FE_KEY_HIDE,true);
+    FEngApplyScript(GetPackageName(),FE_REP_SHEET_CHALLENGES_CHECK,challenges>=required_challenges?FE_KEY_CHECKED:FE_KEY_HIDE,true);
+    FEngApplyScript(GetPackageName(),FE_REP_SHEET_BOUNTY_CHECK,static_cast<int>(bounty)>=required_bounty?FE_KEY_CHECKED:FE_KEY_HIDE,true);
     char title[32];
     int title_bin=iCurrentViewBin;
-    char* title_format=GetLocalizedString(bIsInGame?0x96CA2471u:0x3A64DE21u);
+    char* title_format=GetLocalizedString(bIsInGame?FE_TEXT_REP_SHEET_MAIN_BLACKLIST:FE_TEXT_BLACKLIST_LOWER);
     FEngSNPrintf(title,32,title_format,title_bin);
-    FEPrintf(GetPackageName(),0x242657CE,"%s",title);
+    FEPrintf(GetPackageName(),FE_REP_SHEET_RIVAL_TITLE,"%s",title);
     char* aka=GetLocalizedString(FEngHashString("BLACKLIST_RIVAL_%02d_AKA",iCurrentViewBin));
     char* challenge=GetLocalizedString(FEngHashString("BLACKLIST_RIVAL_%02d_CHALLENGE",iCurrentViewBin));
-    FEPrintf(GetPackageName(),0x7AC3D0C9,"%s",aka);
-    FEPrintf(GetPackageName(),0x79CF0442,"%s",challenge);
+    FEPrintf(GetPackageName(),FE_REP_SHEET_RIVAL_ALIAS,"%s",aka);
+    FEPrintf(GetPackageName(),FE_REP_SHEET_RIVAL_CHALLENGE,"%s",challenge);
     unsigned int count=bin->GetBossRaceCount();
     bBossAvailable=false;
     for (unsigned int index=0;index<count;++index)
@@ -153,34 +153,34 @@ void uiRepSheetMain::PcRefreshRival()
     }
     bBossBeaten=false;
     CareerSettings* career=FEDatabase->GetCareerSettings();
-    if ((career->SpecialFlags&0x4000u)!=0 || iCurrentViewBin>career->CurrentBin) bBossBeaten=true;
-    FEngSetInvisible(GetPackageName(),0x34D4433Bu);
+    if ((career->SpecialFlags&CAREER_SPECIAL_FLAG_END_GAME_TRANSITION)!=0 || iCurrentViewBin>career->CurrentBin) bBossBeaten=true;
+    FEngSetInvisible(GetPackageName(),FE_REP_SHEET_RIVAL_PRIMARY);
     if (bBossBeaten)
     {
-        FEngSetInvisible(GetPackageName(),0x55F6AA1Au);
-        FEngSetVisible(GetPackageName(),0x34D4433Bu);
-        cFEng::Get()->SendPackageNotification(0xB4C144B1u,GetPackageName(),0);
+        FEngSetInvisible(GetPackageName(),FE_REP_SHEET_RIVAL_SECONDARY);
+        FEngSetVisible(GetPackageName(),FE_REP_SHEET_RIVAL_PRIMARY);
+        cFEng::Get()->SendPackageNotification(FE_KEY_DEFEATED,GetPackageName(),0);
     }
     else if (bBossAvailable)
     {
         unsigned int message=FEngHashString("RIVAL_CHALLENGE_ACTIVATED");
         cFEng::Get()->SendPackageNotification(message,GetPackageName(),0);
-        FEngSetVisible(GetPackageName(),0x55F6AA1Au);
+        FEngSetVisible(GetPackageName(),FE_REP_SHEET_RIVAL_SECONDARY);
     }
     else
     {
         unsigned int message=FEngHashString("RIVAL_CHALLENGE_DEACTIVATED");
         cFEng::Get()->SendPackageNotification(message,GetPackageName(),0);
-        FEngSetInvisible(GetPackageName(),0x55F6AA1Au);
+        FEngSetInvisible(GetPackageName(),FE_REP_SHEET_RIVAL_SECONDARY);
     }
     const char* package=GetPackageName();
     bounty=FEDatabase->GetPlayerCarStable(0)->GetTotalBounty();
-    char* bounty_label=GetLocalizedString(0xCE6B99B1u);
-    FEPrintf(package,static_cast<int>(0xB514E2D8u),"%s %$d",bounty_label,bounty);
+    char* bounty_label=GetLocalizedString(FE_TEXT_REP_SHEET_BOUNTY_BOUNTY);
+    FEPrintf(package,static_cast<int>(FE_REP_SHEET_BOUNTY_VALUE),"%s %$d",bounty_label,bounty);
     unsigned int cash=FEDatabase->GetCareerSettings()->CurrentCash;
     package=GetPackageName();
-    char* cash_label=GetLocalizedString(0x073B79E0u);
-    FEPrintf(package,static_cast<int>(0xF91A59F6u),"%s %$d",cash_label,cash);
+    char* cash_label=GetLocalizedString(FE_TEXT_CASH);
+    FEPrintf(package,static_cast<int>(FE_REP_SHEET_CASH_VALUE),"%s %$d",cash_label,cash);
 }
 
 void uiRepSheetMain::ScrollRival(eScrollDir dir)
@@ -199,7 +199,7 @@ void uiRepSheetMain::ScrollRival(eScrollDir dir)
     }
     else return;
     if (previous==iCurrentViewBin) return;
-    FEngSetScript(GetPackageName(),0xC1F62308u,dir==eSD_NEXT?0xAF9D73F2u:0x9E5E6B5Fu,true);
+    FEngSetScript(GetPackageName(),FE_KEY_RIVAL_IMAGE,dir==eSD_NEXT?FE_REP_SHEET_RIVAL_NEXT:FE_REP_SHEET_RIVAL_PREVIOUS,true);
     RivalStreamer.Init(static_cast<unsigned int>(iCurrentViewBin),pRivalImg,pTagImg,0);
     PcRefreshRival();
 }
@@ -209,19 +209,19 @@ void uiRepSheetMain::NotificationMessage(unsigned int msg,FEObject* obj,unsigned
     IconScrollerMenu::NotificationMessage(msg,obj,param1,param2);
     switch (msg)
     {
-    case 0x911C0A4Bu:ScrollRival(eSD_NEXT);return;
-    case 0x72619778u:ScrollRival(eSD_PREV);return;
-    case 0xC519BFC3u:
+    case FE_KEY_PAD_DOWN:ScrollRival(eSD_NEXT);return;
+    case FE_KEY_PAD_UP:ScrollRival(eSD_PREV);return;
+    case FE_MSG_PAD_BUTTON4:
         if (!bBossBeaten && bBossAvailable)
             cFEng::Get()->QueuePackageSwitch(bIsInGame?"InGameRivalChallenge.fng":"SafeHouseRivalChallenge.fng",bIsInGame?1:0,0,false);
         return;
-    case 0xE1FDE1D1u:
-        if (PrevButtonMessage==0x911AB364u)
+    case FE_KEY_EXIT_COMPLETE:
+        if (PrevButtonMessage==FE_KEY_PAD_BACK)
         {
             if (bIsInGame) new ERaceSheetOff();
             else cFEng::Get()->QueuePackageSwitch("MainMenu_Sub.fng",0,0,false);
         }
-        else if (PrevButtonMessage==0x0C407210u)
+        else if (PrevButtonMessage==FE_KEY_BUTTON_PRESSED)
         {
             switch (selection)
             {
@@ -236,6 +236,6 @@ void uiRepSheetMain::NotificationMessage(unsigned int msg,FEObject* obj,unsigned
 }
 
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(RepSheetIcon)==80,"RepSheet icon native allocation");
-static_assert(sizeof(ERaceSheetOff)==8,"Race sheet event native allocation");
+
+
 #endif

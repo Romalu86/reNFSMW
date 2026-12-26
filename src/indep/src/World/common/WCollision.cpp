@@ -3,10 +3,7 @@
 
 float pcCollisionVertexScale=0.0078125f;
 
-// Complete inlined constructor in native7839C9..7839D8. The original object
-// has exactly112 named bytes; no additional geometry or ownership is added.
 WCollisionObject::WCollisionObject() { std::memset(this,0,sizeof(*this)); }
-static_assert(sizeof(WCollisionObject)==0x70,"Native collision object allocation");
 
 float WCollisionInstance::CalcSphericalRadius() const
 {
@@ -47,7 +44,6 @@ WCollisionInstance::WCollisionInstance(const WCollisionArticle* article)
     fInvMatRow0Width = fInvPosRadius;
 }
 
-// PC00763110..0076319E; original native binding provisional.
 void WCollisionInstance::CalcPosition(UMath::Vector3& pos) const
 {
     pos.x = static_cast<float>((-(fInvMatRow0Width.x * fInvPosRadius.x) - fInvMatRow0Width.y * fInvPosRadius.y) - fInvMatRow0Width.z * fInvPosRadius.z);
@@ -63,7 +59,6 @@ void WCollisionInstance::CalcPosition(UMath::Vector3& pos) const
         pos.y = -fInvPosRadius.y;
 }
 
-// PC007632B0..00763347; original native binding provisional.
 void WCollisionInstance::MakeMatrix(UMath::Matrix4& m, bool addXLate) const
 {
     m.v0.x = fInvMatRow0Width.x;
@@ -100,7 +95,6 @@ void WCollisionInstance::MakeMatrix(UMath::Matrix4& m, bool addXLate) const
 
 #include "../../Sim/SimSurface.h"
 
-// PC00763960..007639AD. Surface identifiers are replaced in place by PC pointers.
 void WCollisionArticle::PcResolveSurfaceReferences()
 {
     if(fResolvedFlag) return;

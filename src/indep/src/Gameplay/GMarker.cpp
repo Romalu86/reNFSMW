@@ -1,6 +1,6 @@
 #include "GMarker.h"
 
-extern "C" void MATRIX4_multyrot(const UMath::Matrix4*, float, UMath::Matrix4*);
+extern "C" void MATRIX4_multyrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* resultm);
 
 GMarker::GMarker(const unsigned int& markerKey)
     : GRuntimeInstance(markerKey, kGameplayObjType_Marker)

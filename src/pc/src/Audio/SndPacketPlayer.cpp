@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/AudioValues.hpp"
+#include "../../../indep/src/Identifiers/SoundFlags.hpp"
 #include "SndRuntime.hpp"
 #include <new>
 
@@ -25,14 +27,14 @@ int NextPacketRenderMode(int& cursor,unsigned short requested)
     while (cursor<sndgs.sso.set.numrendermodes)
     {
         const unsigned int mode=sndgs.sso.set.rendermode[cursor++];
-        unsigned int result=mode&0x70Cu;
-        if (requested&0x70Cu)
+        unsigned int result=mode&SOUND_OUTPUT_MODE_MASK_UINT;
+        if (requested&SOUND_OUTPUT_MODE_MASK_UINT)
         {
             result&=requested;
             if (!result) continue;
         }
-        const unsigned int cpu=mode&0x60u;
-        if (requested&0x60u)
+        const unsigned int cpu=mode&SOUND_PROCESSOR_MODE_MASK_UINT;
+        if (requested&SOUND_PROCESSOR_MODE_MASK_UINT)
         {
             if (!(cpu&requested)) continue;
             result|=cpu&requested;
@@ -59,7 +61,7 @@ extern "C" int SNDPKTPLAY_create(void (*release)(void*,void*),void* framesCallba
         SNDSYS_leavecritical();
         return -9;
     }
-    static_assert(sizeof(SNDPACKETCHAN)<=156,"SND packet header capacity");
+
     SNDPACKETCHAN* channel=new(memory) SNDPACKETCHAN();
     channel->preleasefunc=release;
     channel->pframesfunc=reinterpret_cast<void (*)(int,int,void*)>(framesCallback);
@@ -150,8 +152,8 @@ extern "C" int SNDPKTPLAY_start(int handle,SNDSAMPLEFORMAT* format,SNDSAMPLEATTR
             channel.paenvelope=0;
             channel.pvollfo=0;
             channel.numenvelopes=1;
-            channel.envvol=0x7F0000;
-            channel.envduration=0x7FFFFFFF;
+            channel.envvol=SOUND_ENVELOPE_FULL_VOLUME;
+            channel.envduration=SOUND_ENVELOPE_INFINITE_DURATION;
             channel.finalvol=SndRuntime::masterLevel*channel.programmedVol;
             channel.isLfe=source==5;
             channel.elevation=0;

@@ -18,11 +18,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01227DDC.
 class EScheduleEventUpdate : public Event
 {
 public:
-    // Original nested type record 0x01227DD0.
+
     struct StaticData : public Event::StaticData
     {
         void* fStaticData;
@@ -42,7 +41,6 @@ private:
     int fResetCount;
 };
 
-// PC 0x00624C20; PS2 procedure 0x012283DC.
 #pragma optimize("w", on)
 EScheduleEventUpdate::EScheduleEventUpdate(void* pStaticData, CARP::EventList* pEventList, int pTaskHandle, float pExecuteOnSimTime, int pResetCount)
     : Event(32),
@@ -55,14 +53,11 @@ EScheduleEventUpdate::EScheduleEventUpdate(void* pStaticData, CARP::EventList* p
 }
 #pragma optimize("", on)
 
-// PC 0x00624C60; PS2 procedure 0x01228898.
 const char* EScheduleEventUpdate::GetEventName() const
 {
     return "EScheduleEventUpdate";
 }
 
-
-// PC 0x00630A90; PS2 procedure 0x01228910.
 void EScheduleEventUpdate_MakeEvent_Callback(const void* staticData)
 {
     const EScheduleEventUpdate::StaticData* data = static_cast<const EScheduleEventUpdate::StaticData*>(staticData);
@@ -72,11 +67,10 @@ void EScheduleEventUpdate_MakeEvent_Callback(const void* staticData)
         ::new (memory) EScheduleEventUpdate(data->fStaticData, data->fEventList, data->fTaskHandle, data->fExecuteOnSimTime, data->fResetCount);
 }
 
-// Existing native call boundaries; declarations add no definition credit.
 class EFireEventList : public Event
 {
 public:
-    // Original nested type record 0x01200110.
+
     struct StaticData : public Event::StaticData
     {
         CARP::EventList* fEventList;
@@ -92,7 +86,6 @@ private:
     int fVerbose;
 };
 
-// R26 complete event executor; native 00643E60..00643F41.
 #pragma inline_depth(0)
 EScheduleEventUpdate::~EScheduleEventUpdate()
 {

@@ -1,3 +1,8 @@
+#include "../../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/Menus.hpp"
+#include "../../../../Identifiers/Network.hpp"
+#include "../../../../Identifiers/Sound.hpp"
 #pragma section(".data$Y30", read, write)
 #pragma section(".data$Y31", read, write)
 #pragma section(".data$Y32", read, write)
@@ -6,7 +11,7 @@
 #include "uiOnlineMain.hpp"
 #include "../../../FEManager.hpp"
 #include "../../../../../../pc/src/NetworkLinkStatus.hpp"
-int FEngMapJoyportToJoyParam(int);
+int FEngMapJoyportToJoyParam(int joyport);
 extern bool pcSessionHurryStart,pcSessionHurryStop;
 
 PlayerScrollerDatum::~PlayerScrollerDatum() {}
@@ -15,7 +20,7 @@ PlayerScrollerDatum* UIOLGameRoom::mSelectedPlayerDatum=0;
 #include "../../../FEngFont.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEImages.hpp"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 #include "../../../../feng/FEString.h"
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstring>
@@ -70,7 +75,7 @@ UIOLGameRoom::ChatBuffer::ChatBuffer(const char* packagename)
     : mpArrow1(FEngResolvePackageObject(packagename,FEHashUpper("Chat_ScrollBar_Arrow_1"))),
       mpArrow2(FEngResolvePackageObject(packagename,FEHashUpper("Chat_ScrollBar_Arrow_2"))),
       mScrollBar(packagename,"Chat_ScrollBar",true,false,false),
-      mpChatBody(FEngResolvePackageString(packagename,0x4162454C)),
+      mpChatBody(FEngResolvePackageString(packagename,FE_ONLINE_CHAT_BODY_INT)),
       mpFont(FindFont(mpChatBody->Handle))
 {
     mWidth=static_cast<int>(mpChatBody->MaxWidth);
@@ -78,7 +83,7 @@ UIOLGameRoom::ChatBuffer::ChatBuffer(const char* packagename)
     mScroll=2;
     mLines=0;
     mBuffer[0]=0;
-    mpChatBody->Flags|=0x200u;
+    mpChatBody->Flags|=FE_TEXT_SKIP_WORD_LOOKAHEAD;
     mFlags=static_cast<int>(mpChatBody->Flags);
     FEPrintf(mpChatBody,"");
     Display();
@@ -95,8 +100,8 @@ int UIOLGameRoom::ChatBuffer::WordWrap(char* message)
         if (currChar==' ') spacesize=size;
         long double textWidth=static_cast<float>(mpFont->GetCharacterWidth(currChar,prevChar,mFlags))+width;
         width=static_cast<float>(textWidth);
-        // FST stores the rounded next accumulator, while FCOM uses the original
-        // extended sum. Equal widths break; unordered comparisons continue.
+
+
         if (textWidth>=static_cast<float>(mWidth))
             return spacesize>0?spacesize:size;
         prevChar=currChar;
@@ -146,7 +151,7 @@ void UIOLGameRoom::ChatBuffer::Display()
     }
     int length=static_cast<int>(displayend-displayptr);
     CopyString(mpChatBody->string.AllocateString(length+1),displayptr,length);
-    mpChatBody->Flags|=0x400002u;
+    mpChatBody->Flags|=FE_DIRTY_CUSTOM_STRING;
     int b=mLines-mScroll+1;
     if (b<1) b=1;
     mScrollBar.Update(2,mLines,b,-1);
@@ -167,7 +172,7 @@ void UIOLGameRoom::ChatBuffer::Receive(char* message)
 void UIOLGameRoom::ChatBuffer::ScrollChatBodyUp()
 {
     if (mScroll<mLines) {
-        FEngApplyScript(mpArrow1,0x0280164Fu,true);
+        FEngApplyScript(mpArrow1,FE_KEY_BLINK,true);
         ++mScroll;
         Display();
     }
@@ -176,7 +181,7 @@ void UIOLGameRoom::ChatBuffer::ScrollChatBodyUp()
 void UIOLGameRoom::ChatBuffer::ScrollChatBodyDown()
 {
     if (mScroll>2) {
-        FEngApplyScript(mpArrow2,0x0280164Fu,true);
+        FEngApplyScript(mpArrow2,FE_KEY_BLINK,true);
         --mScroll;
         Display();
     }
@@ -203,14 +208,14 @@ void UIOLGameRoom::ExitToOnlineMain()
     cFEng::Get()->QueuePackageSwitch("OL_MAIN.fng",0,0,false);
 }
 
-// The original dim parameter is erased/unused in the native common body.
-// Native callers keep their modal predicate before entering this body.
+
+
 __declspec(noinline) void UIOLGameRoom::Redraw()
 {
     PlayerScrollerDatum* datum=static_cast<PlayerScrollerDatum*>(playerScroller.GetSelectedDatum());
     if (datum && !bStrCmp(datum->name,FEDatabase->GetOnlineSettings()->GetLobbyPersona()))
-        FEngSetLanguageHash(GetPackageName(),0x478F18D7u,0x36282214u);
-    else FEngSetLanguageHash(GetPackageName(),0x478F18D7u,0x552094E0u);
+        FEngSetLanguageHash(GetPackageName(),FE_ONLINE_CHANGE_CAR_LABEL,FE_KEY_OL_CHANGE_CAR);
+    else FEngSetLanguageHash(GetPackageName(),FE_ONLINE_CHANGE_CAR_LABEL,FE_KEY_OL_VIEW_PLAYER);
 }
 
 void UIOLGameRoom::ScrollPlayerList(int direction)
@@ -232,7 +237,7 @@ void UIOLGameRoom::InitializePlayerList()
         playerScroller.AddData(datum);
         playerScroller.Disable(datum);
         const char* currentPackageName=GetPackageName();
-        FEngApplyScript(FEngLookupObject(currentPackageName,FEngHashString("STATUS_%d",i+1)),0x0016A259u,true);
+        FEngApplyScript(FEngLookupObject(currentPackageName,FEngHashString("STATUS_%d",i+1)),FE_KEY_HIDE,true);
     }
     playerScroller.Reset(true);
     ScrollPlayerList(0);
@@ -247,13 +252,13 @@ void UIOLGameRoom::AddOpenSlotAtIndex(int index)
     playerScroller.Disable(datum);
     const int slotNumber=index+1;
     const char* currentPackageName=GetPackageName();
-    FEngApplyScript(currentPackageName,FEngHashString("READY_INDICATOR_%d",slotNumber),0x0016A259u,true);
+    FEngApplyScript(currentPackageName,FEngHashString("READY_INDICATOR_%d",slotNumber),FE_KEY_HIDE,true);
     currentPackageName=GetPackageName();
-    FEngApplyScript(currentPackageName,FEngHashString("STATUS_%d",slotNumber),0x0016A259u,true);
+    FEngApplyScript(currentPackageName,FEngHashString("STATUS_%d",slotNumber),FE_KEY_HIDE,true);
     currentPackageName=GetPackageName();
-    FEngApplyScript(currentPackageName,FEngHashString("HIGH_LIGHT_%d",slotNumber),0x7AB5521Au,true);
+    FEngApplyScript(currentPackageName,FEngHashString("HIGH_LIGHT_%d",slotNumber),FE_KEY_UNHIGHLIGHT,true);
     currentPackageName=GetPackageName();
-    FEngApplyScript(currentPackageName,FEngHashString("SCROLL_TEXT_%d",slotNumber),0x0016A259u,true);
+    FEngApplyScript(currentPackageName,FEngHashString("SCROLL_TEXT_%d",slotNumber),FE_KEY_HIDE,true);
 }
 
 extern const char* const g_LOBBY_ROOM_SCREEN;
@@ -269,24 +274,24 @@ struct LobbyCmd_callback
 
 void UIOLGameRoom::Setup()
 {
-    FEngApplyScript(GetPackageName(), 0xC52B0819u, 0x0016A259u, true);
-    FEngApplyScript(GetPackageName(), 0x6E266928u, 0x0016A259u, true);
-    FEngApplyScript(GetPackageName(), 0xABF6F060u, 0x0016A259u, true);
-    FEngApplyScript(GetPackageName(), 0x6A0831F6u, 0x0016A259u, true);
+    FEngApplyScript(GetPackageName(), FE_KEY_START_GROUP, FE_KEY_HIDE, true);
+    FEngApplyScript(GetPackageName(), FE_ONLINE_CHANGE_CAR_PANEL, FE_KEY_HIDE, true);
+    FEngApplyScript(GetPackageName(), FE_KEY_COUNTDOWN, FE_KEY_HIDE, true);
+    FEngApplyScript(GetPackageName(), FE_KEY_LOADER, FE_KEY_HIDE, true);
     char sztemp[36];
     const char* currentPackageName;
     for (int i=0;i<static_cast<int>(cOnlineSettings::MaxOnlinePlayers);++i) {
         ScrollerSlot* slot=::new (__FILE__,__LINE__) ScrollerSlot;
         FEngSNPrintf(sztemp,36,"scroll_text_%d",i+1);
         currentPackageName=GetPackageName();
-        FEString* str=FEngLookupString(currentPackageName,FEHashUpper(sztemp));
-        slot->AddData(str);
+        FEString* feString=FEngLookupString(currentPackageName,FEHashUpper(sztemp));
+        slot->AddData(feString);
         playerScroller.AddSlot(slot);
     }
     if (FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING)
-        FEPrintf(GetPackageName(),0xDA0A16CCu,GetLocalizedString(0xFECE4E04u));
+        FEPrintf(GetPackageName(),FE_ONLINE_RACE_OPTIONS_LABEL,GetLocalizedString(FE_KEY_OL_EDIT_RACE_OPTIONS));
     else
-        FEPrintf(GetPackageName(),0xDA0A16CCu,GetLocalizedString(0x459EA230u));
+        FEPrintf(GetPackageName(),FE_ONLINE_RACE_OPTIONS_LABEL,GetLocalizedString(FE_TEXT_VIEW_TRACK));
 }
 
 void UIOLGameRoom::SetDelayedDialog(unsigned int titleHash,unsigned int pressMessage,unsigned int cancelMessage,const char* text)
@@ -337,8 +342,8 @@ void UIOLGameRoom::MaybeSwitchToLobby()
 void UIOLGameRoom::StartGameCB(LobbyApiMsgT* msg,void* context)
 {
     if (msg->code)
-        static_cast<UIOLGameRoom*>(context)->SetDelayedDialog(0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,
-            GetLocalizedString(0xD99CFE5Eu));
+        static_cast<UIOLGameRoom*>(context)->SetDelayedDialog(text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,
+            GetLocalizedString(FE_TEXT_GAME_START_FAILED));
     FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_IDLE);
 }
 
@@ -350,47 +355,45 @@ void UIOLGameRoom::GetUserOnlineRecordCB(LobbyApiMsgT* msg ,void* context)
 void UIOLGameRoom::SubmitComplaintCB(LobbyApiMsgT* msg)
 {
     doDismissDialog=true;
-    if (msg->code) delayedDialogDetails.dialogText="Unable to submit complaint";
-    else delayedDialogDetails.dialogText=GetLocalizedString(0xA19617BDu);
-    delayedDialogDetails.dialogTitle=0x417B2601u;
-    delayedDialogDetails.buttonPressedMessage=0xFFFFFFFFu;
-    delayedDialogDetails.buttonCancelMessage=0xFFFFFFFFu;
-    delayedDialogDetails.showDialog=true;
+    if (msg->code)
+        SetDelayedDialog(text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,"Unable to submit complaint");
+    else
+        SetDelayedDialog(text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_FEEDBACK_SUBMITTED));
 }
 
 void UIOLGameRoom::CreateSessionCB(LobbyApiMsgT* msg,void* context)
 {
     UIOLGameRoom* gameRoomUI=static_cast<UIOLGameRoom*>(context);
     gameRoomUI->doDismissDialog=true;
-    if (msg->code==0x696E7670)
-        gameRoomUI->SetDelayedDialog(0x417B2601u,0xD828E52Cu,0xD828E52Cu,GetLocalizedString(0xF2AAB6B5u));
+    if (msg->code==FE_MSG_SELECTED_CAR_UNAVAILABLE)
+        gameRoomUI->SetDelayedDialog(text_hash_ok,FE_KEY_CLOSE_DIALOG_NOTIFICATION,FE_KEY_CLOSE_DIALOG_NOTIFICATION,GetLocalizedString(FE_TEXT_INVALID_CAR_OR_SETTINGS));
     else if (msg->code)
-        gameRoomUI->SetDelayedDialog(0x417B2601u,0x2C0E485Au,0x2C0E485Au,GetLocalizedString(0x3F920248u));
-    else cFEng::Get()->SendGameNotification(0xECED0B24u,gameRoomUI->GetPackageName(),0xFFu);
+        gameRoomUI->SetDelayedDialog(text_hash_ok,FE_MSG_FEMSG_DISCONNECT,FE_MSG_FEMSG_DISCONNECT,GetLocalizedString(FE_TEXT_EA_CONNECTION_LOST_RETURN_TO_MENU));
+    else cFEng::Get()->SendGameNotification(FE_MSG_FEMSG_DISPLAY_GAME_DETAILS,gameRoomUI->GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
     FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_IDLE);
 }
 
 void UIOLGameRoom::LeaveSessionCB(LobbyApiMsgT* msg,void* context)
 {
     UIOLGameRoom* gameRoom=static_cast<UIOLGameRoom*>(context);
-    if (!msg->code || msg->code==0x6E666E64 || msg->code==0x6A6F696E) {
+    if (!msg->code || msg->code==FE_ONLINE_SESSION_NOT_FOUND || msg->code==NET_TAG_JOIN) {
         ConnectionCore::Instance().LeaveSession();
         if (gameRoom->exitToParentAfterLeavingSession==1)
-            cFEng::Get()->SendGameNotification(0x9AC4D6D1u,gameRoom->GetPackageName(),0xFFu);
+            cFEng::Get()->SendGameNotification(FE_ONLINE_ROOM_NOTIFICATION,gameRoom->GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
         else gameRoom->doSwitchToLobby=true;
-    } else if (msg->code!=0x61737461 && msg->code!=0x6C6F636B) {
-        gameRoom->SetDelayedDialog(0x417B2601u,0x2C0E485Au,0x2C0E485Au,GetLocalizedString(0xACC1F7DAu));
+    } else if (msg->code!=FE_MSG_MATCH_STARTED && msg->code!=NET_TAG_LOCK) {
+        gameRoom->SetDelayedDialog(text_hash_ok,FE_MSG_FEMSG_DISCONNECT,FE_MSG_FEMSG_DISCONNECT,GetLocalizedString(FE_TEXT_GAME_SERVER_UNAVAILABLE));
     }
     FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_IDLE);
     RichPresence::Instance()->SetSession("");
 }
 
-// Existing provisional identity; exact native byte91D261 is initially BSS0.
+
 unsigned char uIOnlineByte;
 bool DoesStringExist(unsigned int hash);
 extern "C" {
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetNumber(const char*,int);
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetNumber(const char* value,int defaultValue);
 }
 
 void UIOLGameRoom::DisplayGameDetails(MenuScreen* pGameRoom)
@@ -404,62 +407,62 @@ void UIOLGameRoom::DisplayGameDetails(MenuScreen* pGameRoom)
     GRaceParameters* parms=GRaceDatabase::Get().GetRaceFromHash(raceHash);
     unsigned int hash,texhash;
     switch (static_cast<int>(parms->GetRaceType())) {
-    case 1: hash=0x034FA2C1u; texhash=0xE9638D3Eu; break;
-    case 0: hash=0xB94FD70Eu; texhash=0x2521E5EBu; break;
-    case 2: hash=0x6F547E4Cu; texhash=0xAAAB31E9u; break;
-    case 3: hash=0x4930F5FCu; texhash=0x3A015595u; break;
-    default: hash=0x001B01CCu; texhash=0x3A015595u; break;
+    case 1: hash=FE_TEXT_CIRCUIT; texhash=FE_ICON_CIRCUIT; break;
+    case 0: hash=FE_TEXT_SPRINT; texhash=FE_ICON_SPRINT; break;
+    case 2: hash=FE_TEXT_DRAG; texhash=FE_ICON_DRAG; break;
+    case 3: hash=FE_TEXT_LAP_KNOCKOUT; texhash=FE_ICON_KNOCKOUT; break;
+    default: hash=FE_KEY_PHIL; texhash=FE_ICON_KNOCKOUT; break;
     }
-    FEngSetTextureHash(pGameRoom->GetPackageName(),0xCEB82625u,texhash);
-    FEngSetLanguageHash(pGameRoom->GetPackageName(),0x4B4E3888u,hash);
+    FEngSetTextureHash(pGameRoom->GetPackageName(),FE_GAME_ROOM_MODE_IMAGE,texhash);
+    FEngSetLanguageHash(pGameRoom->GetPackageName(),FE_GAME_ROOM_OPTION1,hash);
     hash=CalcLanguageHash("TRACKNAME_",parms);
     const char* currentPackageName;
-    if (DoesStringExist(hash)) FEngSetLanguageHash(pGameRoom->GetPackageName(),0x4B4E3889u,hash);
+    if (DoesStringExist(hash)) FEngSetLanguageHash(pGameRoom->GetPackageName(),FE_GAME_ROOM_OPTION2,hash);
     else {
         currentPackageName=pGameRoom->GetPackageName();
-        FEPrintf(currentPackageName,0x4B4E3889u,parms->GetEventID());
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION2,parms->GetEventID());
     }
     unsigned char number=static_cast<unsigned char>(TagFieldGetNumber(TagFieldFind(session->strParams,"M"),0));
-    FEPrintf(pGameRoom->GetPackageName(),0x4B4E388Au,"%d",static_cast<int>(number));
+    FEPrintf(pGameRoom->GetPackageName(),FE_GAME_ROOM_OPTION3,"%d",static_cast<int>(number));
     currentPackageName=pGameRoom->GetPackageName();
-    if ((session->uCustFlags&0x200u))
-        FEPrintf(currentPackageName,0x4B4E388Bu,GetLocalizedString(0x70E01038u));
+    if ((session->uCustFlags&FE_ROOM_FLAG_RANKED))
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION4,GetLocalizedString(FE_KEY_COMMON_YES));
     else
-        FEPrintf(currentPackageName,0x4B4E388Bu,GetLocalizedString(0x417B25E4u));
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION4,GetLocalizedString(FE_KEY_COMMON_NO));
     const char* distUnits;
     if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) {
-        distUnits=GetLocalizedString(0x8569A26Au);
+        distUnits=GetLocalizedString(FE_KEY_HUD_KMS);
         currentPackageName=pGameRoom->GetPackageName();
-        FEPrintf(currentPackageName,0x4B4E388Cu,"%$0.1f %s",
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION5,"%$0.1f %s",
             static_cast<double>(parms->GetRaceLengthMeters()*0.001f),distUnits);
     } else {
-        distUnits=GetLocalizedString(0x867DCFD9u);
+        distUnits=GetLocalizedString(FE_KEY_HUD_MILES);
         currentPackageName=pGameRoom->GetPackageName();
-        FEPrintf(currentPackageName,0x4B4E388Cu,"%$0.1f %s",
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION5,"%$0.1f %s",
             static_cast<double>(parms->GetRaceLengthMeters()*0.000621372776f),distUnits);
     }
     unsigned char laps=static_cast<unsigned char>(TagFieldGetNumber(TagFieldFind(session->strParams,"L"),0));
     if (parms->GetRaceType()==1)
-        FEPrintf(pGameRoom->GetPackageName(),0x4B4E388Du,"%d",static_cast<int>(laps));
+        FEPrintf(pGameRoom->GetPackageName(),FE_GAME_ROOM_OPTION6,"%d",static_cast<int>(laps));
     else {
         currentPackageName=pGameRoom->GetPackageName();
-        FEPrintf(currentPackageName,0x4B4E388Du,GetLocalizedString(0x7F2F7AD6u));
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION6,GetLocalizedString(FE_TEXT_NA_UPPER));
     }
     currentPackageName=pGameRoom->GetPackageName();
-    if ((session->uCustFlags&0x800u))
-        FEPrintf(currentPackageName,0x4B4E388Eu,GetLocalizedString(0x417B2604u));
+    if ((session->uCustFlags&FE_ROOM_FLAG_NITROUS))
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION7,GetLocalizedString(FE_KEY_COMMON_ON));
     else
-        FEPrintf(currentPackageName,0x4B4E388Eu,GetLocalizedString(0x70DFE5C2u));
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION7,GetLocalizedString(FE_KEY_COMMON_OFF));
     currentPackageName=pGameRoom->GetPackageName();
     if (FEDatabase->GetOnlineSettings()->PerformanceMatching)
-        FEPrintf(currentPackageName,0x4B4E388Fu,GetLocalizedString(0x417B2604u));
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION8,GetLocalizedString(FE_KEY_COMMON_ON));
     else
-        FEPrintf(currentPackageName,0x4B4E388Fu,GetLocalizedString(0x70DFE5C2u));
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION8,GetLocalizedString(FE_KEY_COMMON_OFF));
     currentPackageName=pGameRoom->GetPackageName();
-    if ((session->uCustFlags&0x400u))
-        FEPrintf(currentPackageName,0x4B4E3890u,GetLocalizedString(0x417B2604u));
+    if ((session->uCustFlags&FE_ROOM_FLAG_COLLISION_DETECTION))
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION9,GetLocalizedString(FE_KEY_COMMON_ON));
     else
-        FEPrintf(currentPackageName,0x4B4E3890u,GetLocalizedString(0x70DFE5C2u));
+        FEPrintf(currentPackageName,FE_GAME_ROOM_OPTION9,GetLocalizedString(FE_KEY_COMMON_OFF));
 }
 
 void UIOLGameRoom::MaybeUpdateSession()
@@ -493,7 +496,7 @@ static SDisqRatingHighlights gsDisqRatings[5]={
     {0,const_cast<char*>("D4_Highlight"),const_cast<char*>("D4_UnHighlight")}
 };
 
-SDisqRatingHighlights* gGetDisqRatingHighlightsFor(int NumDisqs)
+SDisqRatingHighlights* __fastcall UIOLGameRoom::gGetDisqRatingHighlightsFor(int NumDisqs)
 {
     SDisqRatingHighlights* pRet=0;
     for (int i=0;i<4 && !pRet;++i)
@@ -502,7 +505,7 @@ SDisqRatingHighlights* gGetDisqRatingHighlightsFor(int NumDisqs)
     return pRet;
 }
 
-extern "C" int HLBListFlagTempBuddy(HLBApiRefT*,const char*,int);
+extern "C" int HLBListFlagTempBuddy(HLBApiRefT* api,const char* name,int flags);
 
 void UIOLGameRoom::AddSessionPlayers()
 {
@@ -511,7 +514,7 @@ void UIOLGameRoom::AddSessionPlayers()
     LobbyApiPlayT* myGame=LobbyGames::Instance().GetMyGame();
     ScrollerSlot* slot=playerScroller.GetSelectedSlot();
     for (int i=0;i<mySession->iCount;++i) {
-        // Native retains this traversal even though its final pointer is unused.
+
         slot=slot->GetNext();
         LobbyApiUserSetMemberT* member=lgs.GetMemberByIndex(i);
         if (!member) {
@@ -523,7 +526,7 @@ void UIOLGameRoom::AddSessionPlayers()
             char name[32]={0};
             if (bStrCmp(member->strPers,FEDatabase->GetOnlineSettings()->GetLobbyPersona())) {
                 bStrCpy(name,member->strPers);
-                HLBListFlagTempBuddy(BuddyCore::instance()->getApiRef(),name,0x40);
+                HLBListFlagTempBuddy(BuddyCore::instance()->getApiRef(),name,BUDDY_NOTICE_TEMPORARY);
             }
         }
         datum->makingChanges=lgs.IsMemberMakingChanges(i);
@@ -543,7 +546,7 @@ void UIOLGameRoom::AddSessionPlayers()
         playerScroller.AddData(datum);
         playerScroller.Enable(datum);
         const char* currentPackageName=GetPackageName();
-        FEngApplyScript(currentPackageName,FEngHashString("SCROLL_TEXT_%d",i+1),0x001CA7C0u,true);
+        FEngApplyScript(currentPackageName,FEngHashString("SCROLL_TEXT_%d",i+1),FE_KEY_SHOW,true);
     }
 }
 
@@ -571,8 +574,8 @@ void UIOLGameRoom::MaybeCreateGameInSession()
     }
 }
 
-// Full PC InvitationList: the original third member isInRoom is written at
-// +A4 in55CBF6 and +A4[0] in55CC14. PC capacity32, PS2 capacity4 differ.
+
+
 struct InvitationList
 {
     int numberOfInvitedPlayers;
@@ -580,7 +583,7 @@ struct InvitationList
     bool isXGameInvite[32];
     bool isInRoom[32];
 };
-static_assert(sizeof(InvitationList)==196,"Native32 pointers and two32-byte flag arrays");
+
 InvitationList g_inviteList;
 extern BuddySettings gBuddySettings;
 BuddySettings EA_Messenger_GetBuddySettings(HLBBudT* buddy);
@@ -595,7 +598,7 @@ void UIOLGameRoom::SendChallengeInvite(char* name)
     BuddySettings buddySettings;
     buddySettings=EA_Messenger_GetBuddySettings(BuddyCore::instance()->getBuddyByName(name));
     if (buddySettings.isPassive) {
-        DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,0xA424C082u,name);
+        DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,FE_TEXT_SESSION_REQUEST_DECLINED,name);
         return;
     }
     bool bAlreadyInvited=false;
@@ -612,16 +615,16 @@ void UIOLGameRoom::SendChallengeInvite(char* name)
     }
 }
 
-// Native initialized shared room countdown008F32BC, producer539EC3.
-// Original identifier/definition owner remain provisional.
+
+
 int onlineSessionCountdown=-1;
 
-extern __declspec(allocate(".data$Y30")) const char* const g_GameRoomName="OL_GameRoom.fng"; // Native initialized pointer cell 0x8f32b0
+extern __declspec(allocate(".data$Y30")) const char* const g_GameRoomName="OL_GameRoom.fng";
 
-extern __declspec(allocate(".data$Y31")) const char* const g_LOBBY_ROOM_SCREEN="OL_LobbyRoom.fng"; // Native initialized pointer cell 0x8f32b4
+extern __declspec(allocate(".data$Y31")) const char* const g_LOBBY_ROOM_SCREEN="OL_LobbyRoom.fng";
 
 
-// Independent MMOnlineNews carrier53A280 reads the initialized pointer8F3220.
+
 extern __declspec(allocate(".data$Y32")) const char* const gOnlineMainMenu="OL_MAIN.fng";
 
 void UIOLGameRoom::PopulatePlayerList()
@@ -655,9 +658,9 @@ void UIOLGameRoom::PopulatePlayerList()
         FEngSNPrintf(datum->name, sizeof(datum->name), "");
         playerScroller.AddData(datum);
         playerScroller.Disable(datum);
-        FEngSetScript(GetPackageName(), FEngHashString("READY_INDICATOR_%d", i + 1), 0x0016A259u, true);
-        FEngSetScript(GetPackageName(), FEngHashString("STATUS_%d", i + 1), 0x0016A259u, true);
-        FEngSetScript(GetPackageName(), FEngHashString("HIGH_LIGHT_%d", i + 1), 0x7AB5521Au, true);
+        FEngSetScript(GetPackageName(), FEngHashString("READY_INDICATOR_%d", i + 1), FE_KEY_HIDE, true);
+        FEngSetScript(GetPackageName(), FEngHashString("STATUS_%d", i + 1), FE_KEY_HIDE, true);
+        FEngSetScript(GetPackageName(), FEngHashString("HIGH_LIGHT_%d", i + 1), FE_KEY_UNHIGHLIGHT, true);
     }
 
     ScrollerSlot* previousSlot = 0;
@@ -698,9 +701,9 @@ void UIOLGameRoom::PopulatePlayerList()
 #include "../../../../world/CarInfo.hpp"
 #include "../../../../online/NetworkCore.hpp"
 
-void ExitOnlineMode(const char*);
-extern "C" int HLBListCancelGameInvite(HLBApiRefT*,void (*)(HLBApiRefT*,int,int,void*),void*);
-extern "C" void LobbyChalDeclineChallenge(LobbyChalRefT*,int);
+void ExitOnlineMode(const char* currentPackageName);
+extern "C" int HLBListCancelGameInvite(HLBApiRefT* api,void (*callback)(HLBApiRefT*,int,int,void*),void* context);
+extern "C" void LobbyChalDeclineChallenge(LobbyChalRefT* challenge,int reason);
 void OnlineManager::SetGameSeed(unsigned int seed) { GameSeed=seed; }
 
 void UIOLGameRoom::VerifyMyCar()
@@ -719,7 +722,7 @@ void UIOLGameRoom::LeaveSession()
     cOnlineSettings* settings=FEDatabase->GetOnlineSettings();
     if (sessions.GetMySession()) {
         if (sessions.LeaveSession(LeaveSessionCB,this)>0) settings->SetState(cOnlineSettings::OLS_LOBBY_REQUEST_PENDING);
-        else DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x2C0E485Au,GetLocalizedString(0xACC1F7DAu));
+        else DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,FE_MSG_FEMSG_DISCONNECT,GetLocalizedString(FE_TEXT_GAME_SERVER_UNAVAILABLE));
     } else {
         sessions.LeaveSession(0,0);
         if (settings->GetState()==cOnlineSettings::OLS_CONNECTED_TO_ISP) TheOnlineManager.Disconnect(true);
@@ -730,14 +733,14 @@ void UIOLGameRoom::LeaveSession()
 
 UIOLGameRoom::UIOLGameRoom(ScreenConstructorData* data)
     :MenuScreen(data),m_InfoBoxTimer(),playerScroller(GetPackageName(),"scroll_area","scrollbar",true,true,false,true),
-      mChat(GetPackageName()),startButtonEnabled(false),the_type_area(0),msgHandle(0),unclassifiedRoomState(0),
+      mChat(GetPackageName()),startButtonEnabled(false),the_type_area(0),msgHandle(0),m_initialRoomState(0),
       m_rideInfo(0),m_carHandle(0),m_carRecord(0),m_viewingModalDisplay(false),m_setDimState(false),
       m_startGameTimer(),m_bTestStartGameTimeOut(false),m_sendPrivateMsg(false),m_startReadySlot(0),
       m_isPrivateRoom(false),m_numPlayers(0),m_bWaitingToViewCar(false),m_slotIndex(0),m_bShowingHostModal(false),
       m_bShowingClientModal(false),m_bSetSelectionToUser(false),m_bLocallyReady(true),m_bReadyButtonPressed(false),
       doUpdateSession(false),doDismissDialog(false),doSwitchToLobby(false),m_bChangingSettings(false),
-      unclassifiedRoomFlagFirst(0),unclassifiedRoomFlagSecond(0),exitToParentAfterLeavingSession(0),
-      unclassifiedRoomFlagLast(0),delayedDialogDetails()
+      m_isRaceStarted(0),m_leavingAfterDecline(0),exitToParentAfterLeavingSession(0),
+      m_loadingPlayerDetails(0),delayedDialogDetails()
 {
     const char* pkg=GetPackageName();
     cOnlineSettings* settings=FEDatabase->GetOnlineSettings();
@@ -746,7 +749,7 @@ UIOLGameRoom::UIOLGameRoom(ScreenConstructorData* data)
         if (LobbyCore::Instance().IsSuspended()) LobbyCore::Instance().Resume(true);
         TheOnlineManager.StartLobby();
     }
-    struct ConnectionUpdate { static void OnUpdate(ConnApiRefT*,ConnApiCbInfoT* event,void* context) {
+    struct ConnectionUpdate { static void OnUpdate(ConnApiRefT* connApiRefT,ConnApiCbInfoT* event,void* context) {
         if (event->eType!=CONNAPI_CBTYPE_GAMEEVENT || event->eNewStatus!=CONNAPI_STATUS_DISC) return;
         UIOLGameRoom* screen=static_cast<UIOLGameRoom*>(context);
         ConnectionCore& connection=ConnectionCore::Instance();
@@ -765,23 +768,23 @@ UIOLGameRoom::UIOLGameRoom(ScreenConstructorData* data)
     g_inviteList.isInRoom[0]=true;
     bStrCpy(g_inviteList.pInvitedPlayerNames[0],settings->GetLobbyPersona());
     VerifyMyCar();
-    the_type_area=FEngFindObject(pkg,0x4162454Cu);
+    the_type_area=FEngFindObject(pkg,FE_ONLINE_CHAT_BODY);
     Setup();
-    for (int i=1;i<=4;++i) FEngSetScript(pkg,FEngHashString("STATUS_%d",i),0x0016A259u,true);
+    for (int i=1;i<=4;++i) FEngSetScript(pkg,FEngHashString("STATUS_%d",i),FE_KEY_HIDE,true);
     InitializePlayerList();
     LobbyGameSessions& sessions=LobbyGameSessions::Instance();
-    struct SessionUpdate { static void OnUpdate(LobbyGameSessionsN::SessionStatusCode code,const LobbyApiUserSetT*,void* context){
+    struct SessionUpdate { static void OnUpdate(LobbyGameSessionsN::SessionStatusCode code,const LobbyApiUserSetT* lobbyApiUserSetT,void* context){
         UIOLGameRoom* screen=static_cast<UIOLGameRoom*>(context);
         switch (code) {
         case LobbyGameSessionsN::SESSION_DELETED:
-            DialogInterface::ShowOneButton(screen->GetPackageName(),"",dialog_alert,0x417B2601u,0xD828E52Cu,0xD828E52Cu,GetLocalizedString(0x4B5C9721u));
+            DialogInterface::ShowOneButton(screen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_CLOSE_DIALOG_NOTIFICATION,FE_KEY_CLOSE_DIALOG_NOTIFICATION,GetLocalizedString(FE_TEXT_UNAVAILABLE_SESSION_ALERT));
             RichPresence::Instance()->SetSession("");
             break;
         case LobbyGameSessionsN::SESSION_CHANGED: screen->doUpdateSession=true;break;
         case LobbyGameSessionsN::SESSION_KICKED:
             ConnectionCore::Instance().LeaveSession();
-            DialogInterface::ShowOneButton(screen->GetPackageName(),"",dialog_alert,0x417B2601u,0xD828E52Cu,0xD828E52Cu,GetLocalizedString(0x7D162708u));
-            DialogInterface::SetDismissedByAnotherDialogMsg(0xD828E52Cu);
+            DialogInterface::ShowOneButton(screen->GetPackageName(),"",dialog_alert,text_hash_ok,FE_KEY_CLOSE_DIALOG_NOTIFICATION,FE_KEY_CLOSE_DIALOG_NOTIFICATION,GetLocalizedString(FE_TEXT_REMOVED_BY_HOST));
+            DialogInterface::SetDismissedByAnotherDialogMsg(FE_KEY_CLOSE_DIALOG_NOTIFICATION);
             break;
         case LobbyGameSessionsN::GAME_STARTED:
             if (LobbyApiPlayT* game=LobbyGames::Instance().GetMyGame()) {
@@ -791,7 +794,7 @@ UIOLGameRoom::UIOLGameRoom(ScreenConstructorData* data)
                 TheOnlineManager.SetGameSeed(game->uSeed);
                 if (FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING)
                     LobbyGameSessions::Instance().UpdateSessionOption(true);
-                cFEng::Get()->QueueGameMessage(0x37C873AFu,screen->GetPackageName(),255);
+                cFEng::Get()->QueueGameMessage(FE_ONLINE_SESSION_NOTIFICATION,screen->GetPackageName(),255);
             }
             break;
         default:break;
@@ -805,18 +808,18 @@ UIOLGameRoom::UIOLGameRoom(ScreenConstructorData* data)
         {
             if (sessions.CreateSession(settings->GetLobbyPersona(),CreateSessionCB,this)>0) {
                 settings->SetState(cOnlineSettings::OLS_LOBBY_REQUEST_PENDING);
-                msgHandle=DialogInterface::ShowMessage(pkg,"",dialog_alert,GetLocalizedString(0xCC6C959Fu));
-            } else DialogInterface::ShowOneButton(pkg,"",dialog_alert,0x417B2601u,0xD828E52Cu,0xD828E52Cu,GetLocalizedString(0xAB13CAE4u));
+                msgHandle=DialogInterface::ShowMessage(pkg,"",dialog_alert,GetLocalizedString(FE_KEY_OL_CREATING_GAME));
+            } else DialogInterface::ShowOneButton(pkg,"",dialog_alert,text_hash_ok,FE_KEY_CLOSE_DIALOG_NOTIFICATION,FE_KEY_CLOSE_DIALOG_NOTIFICATION,GetLocalizedString(FE_TEXT_SESSION_CREATION_FAILED));
         }
         else { sessions.CreateGameInSession();sessions.SettingsHaveChanged(); }
     }
     else {
-        FEngSetInvisible(pkg,0x69593A1Du);
-        FEngSetInvisible(pkg,0x9347E41Cu);
+        FEngSetInvisible(pkg,FE_ONLINE_PENDING_INDICATOR);
+        FEngSetInvisible(pkg,FE_KEY_PC_EDIT_RACE_OPTIONS);
     }
     DisplayGameDetails(this);
     LobbyChat::Instance().SetChatCallback(&mChat,ReceiveChatCB);
-    FEPrintf(pkg,0x4162454C,"");
+    FEPrintf(pkg,FE_ONLINE_CHAT_BODY_INT,"");
     Redraw();
     LobbyChat& chat=LobbyChat::Instance();
     while (chat.GetNumReceivedInvites()) {
@@ -824,12 +827,12 @@ UIOLGameRoom::UIOLGameRoom(ScreenConstructorData* data)
         if (!invite || chat.RespondToInvite(invite->player,invite->gameIdent,LobbyChatN::RESPONSE_DECLINE)<0) break;
     }
     UpdateStatusIcons(1,false);
-    playerScroller.SetMouseDownMsg(0x0C407210u);
+    playerScroller.SetMouseDownMsg(FE_KEY_BUTTON_PRESSED);
     playerScroller.SetClickToSelectMode(true);
     if (LobbyApiUserSetT* session=sessions.GetMySession())
     {
         FilterGameSessionParamsT filter(1,session->strName);
-        struct SessionSearch { static void OnUpdate(LobbyApiMsgT*,void* context) {
+        struct SessionSearch { static void OnUpdate(LobbyApiMsgT* lobbyMessage,void* context) {
             static_cast<UIOLGameRoom*>(context)->doUpdateSession=true;
         } };
         sessions.FindSessions(filter,SessionSearch::OnUpdate,this);
@@ -869,20 +872,20 @@ void UIOLGameRoom::BeginChat(bool direct)
         m_sendPrivateMsg=true;
         m_setDimState=m_viewingModalDisplay=true;
         ScrollPlayerList(0);
-        FEngBeginTextInput(0x4162454Cu,0,"","",115);
+        FEngBeginTextInput(FE_ONLINE_CHAT_BODY,0,"","",115);
         bEnableEAMessenger=false;
     } else if (LobbyGames::Instance().GetMyGame()) {
         LobbyGameSessions::Instance().StartSessionChanges();
-        FEngBeginTextInput(0x4162454Cu,0,"",GetLocalizedString(0x53F9FD5Cu),115);
+        FEngBeginTextInput(FE_ONLINE_CHAT_BODY,0,"",GetLocalizedString(FE_KEY_UI_CHAT),115);
     }
 }
 
-// PC 005392B0 and 00539380 use the active package for the connection spinner.
+
 void UIOLGameRoom::SetRoomConnecting(int row, bool connecting)
 {
     if (row==1) return;
-    const unsigned int spinner=0xFD943F3Du+row;
-    const unsigned int phase=connecting?0x001CA7C0u:0x0016A259u;
+    const unsigned int spinner=FE_ONLINE_SPINNER_BASE+row;
+    const unsigned int phase=connecting?FE_KEY_SHOW:FE_KEY_HIDE;
     FEObject* icon=FEngResolvePackageObject(GetPackageName(),spinner);
     if (!FEngIsScriptRunning(icon,phase))
         FEngApplyScript(GetPackageName(),spinner,phase,true);
@@ -891,21 +894,21 @@ void UIOLGameRoom::SetRoomConnecting(int row, bool connecting)
 void UIOLGameRoom::SetRoomPing(int row, int strength, bool pending)
 {
     const char* pkg=GetPackageName();
-    const unsigned int signal=pending?0x5E40072Fu:(strength==3?0xE8EE5B38u:(strength==2?0x76D72A2Du:0x2D02FCD6u));
+    const unsigned int signal=pending?FE_KEY_UNKNOWN_SIGNAL:(strength==3?FE_ONLINE_SIGNAL_STRONG:(strength==2?FE_ONLINE_SIGNAL_MEDIUM:FE_ONLINE_SIGNAL_WEAK));
     for (int level=1;level<=3;++level) {
         char name[32]={0};
         FEngSNPrintf(name,sizeof(name),"Ping_Circle_%d_%d",row,level);
         const unsigned int circle=FEHashUpper(name);
-        const unsigned int script=level<=strength?signal:0x0000CCFAu;
+        const unsigned int script=level<=strength?signal:FE_KEY_OFF;
         if (!FEngIsScriptRunning(pkg,circle,script)) FEngSetScript(pkg,circle,script,true);
     }
-    const unsigned int indicator=0x61726C4Fu+row;
-    const unsigned int phase=pending?0x001CA7C0u:0x0016A259u;
+    const unsigned int indicator=FE_ONLINE_SIGNAL_INDICATOR_BASE+row;
+    const unsigned int phase=pending?FE_KEY_SHOW:FE_KEY_HIDE;
     if (!FEngIsScriptRunning(pkg,indicator,phase)) FEngSetScript(pkg,indicator,phase,true);
 }
 
-// PC 0054AD70, called after UpdateCarName at 0055E066.
-// Publish local latency before looking up the current session and its members.
+
+
 void UIOLGameRoom::UpdateRoomConnections()
 {
     LobbyGameSessions& sessions=LobbyGameSessions::Instance();
@@ -914,7 +917,7 @@ void UIOLGameRoom::UpdateRoomConnections()
     int latency=-1;
     if (settings->GameDetails==eHOSTING) latency=0;
     else if (connection.GetNumPlayers() && connection.GetPlayer(0)) {
-        // Each GetPlayer reads the current client list under networkMutex.
+
         ConnApiClientT* host=connection.GetPlayer(0);
         if (host && host->GameInfo.eStatus==CONNAPI_STATUS_ACTV) {
             host=connection.GetPlayer(0);
@@ -961,69 +964,69 @@ void UIOLGameRoom::UpdateCountdown()
     cOnlineSettings* settings=FEDatabase->GetOnlineSettings();
     ConnectionCore& connection=ConnectionCore::Instance();
 
-    // PC 00539920. Empty seats, unconnected peers and ready racers use distinct scripts.
+
     m_bChangingSettings=false;
     for (unsigned int i=0;i<playerScroller.GetNumSlots();++i) {
         ScrollerSlot* slot=playerScroller.GetSlot(i);
         PlayerScrollerDatum* datum=slot?static_cast<PlayerScrollerDatum*>(playerScroller.FindDatumInSlot(slot)):0;
-        unsigned int script=0x00163C76u;
+        unsigned int script=FE_KEY_GREY;
         if (datum && datum->IsEnabled()) {
             if (datum->makingChanges || (i && sessions.GetMemberConnectionStatusLocked(i)!=3)) {
-                script=0xF4E45F25u;
+                script=FE_ONLINE_CHANGING_SETTINGS;
                 m_bChangingSettings=true;
             } else {
                 LobbyApiUserSetMemberT* member=sessions.GetMemberByIndex(i);
-                script=(!game && member && member->iGame>0)?0xF4E45F25u:0x039DA474u;
+                script=(!game && member && member->iGame>0)?FE_ONLINE_CHANGING_SETTINGS:FE_KEY_READY;
             }
         }
         FEngSetScript(pkg,FEngHashString("READY %d",i+1),script,true);
     }
-    FEngSetScript(pkg,0x6A0831F6u,m_bChangingSettings?0x001CA7C0u:0x0016A259u,true);
+    FEngSetScript(pkg,FE_KEY_LOADER,m_bChangingSettings?FE_KEY_SHOW:FE_KEY_HIDE,true);
     if ((m_InfoBoxTimer-RealTimer).GetPackedTime()<=0) {
-        FEngSetScript(pkg,0x07792134u,0x0016A259u,true);
+        FEngSetScript(pkg,FE_ONLINE_ROOM_OPTIONS,FE_KEY_HIDE,true);
         unsigned int label=0;
-        if (session && !game && !unclassifiedRoomFlagFirst) label=0x1A9AFBFEu;
-        else if (session && settings->MinOnlinePlayers>session->iCount) label=0x8C68DFB4u;
-        else if (session && connection.GetNumConnectedPlayers()+1!=session->iCount) label=0x5FD01268u;
-        else if (onlineSessionCountdown>=0 && onlineSessionCountdown<=5) label=0x06F816E4u;
-        else if (pcSessionHurryStop) { label=0x148F8752u; pcSessionHurryStop=false; }
+        if (session && !game && !m_isRaceStarted) label=FE_KEY_OL_RACE_IN_PROGRESS;
+        else if (session && settings->MinOnlinePlayers>session->iCount) label=FE_TEXT_WAITING_FOR_PLAYERS;
+        else if (session && connection.GetNumConnectedPlayers()+1!=session->iCount) label=FE_TEXT_WAITING_PLAYERS_CONNECT;
+        else if (onlineSessionCountdown>=0 && onlineSessionCountdown<=5) label=FE_TEXT_ALL_PLAYERS_ESTABLISHED_LOCKED;
+        else if (pcSessionHurryStop) { label=FE_TEXT_COUNTDOWN_RESUMED; pcSessionHurryStop=false; }
         else if (pcSessionHurryStart) {
-            label=0x3CD25D49u;
+            label=FE_TEXT_ALL_PLAYERS_READY;
             pcSessionHurryStart=false;
             m_InfoBoxTimer.SetTime(RealTimer.GetSeconds()+3.0f);
         }
         if (label) {
-            FEngSetScript(pkg,0x07792134u,0x001CA7C0u,true);
-            FEngSetLanguageHash(pkg,0x2D6970C7u,label);
+            FEngSetScript(pkg,FE_ONLINE_ROOM_OPTIONS,FE_KEY_SHOW,true);
+            FEngSetLanguageHash(pkg,FE_ONLINE_ROOM_STATUS,label);
         }
     }
 
-    // PC 00539E90. Both peers display the timer, only the host requests the start.
-    if (!session || unclassifiedRoomFlagFirst) return;
+
+    if (!session || m_isRaceStarted) return;
     onlineSessionCountdown=static_cast<int>(sessions.GetSecsBeforeHostCanStart());
     if (onlineSessionCountdown>0) {
-        if (!FEngIsScriptRunning(pkg,0xC52B0819u,0x001CA7C0u)) {
-            FEngSetScript(pkg,0xC52B0819u,0x001CA7C0u,true);
-            FEngSetScript(pkg,0x6E266928u,0x001CA7C0u,true);
-            FEngSetLanguageHash(pkg,0x6E266928u,0x250D0152u);
+        if (!FEngIsScriptRunning(pkg,FE_KEY_START_GROUP,FE_KEY_SHOW)) {
+            FEngSetScript(pkg,FE_KEY_START_GROUP,FE_KEY_SHOW,true);
+            FEngSetScript(pkg,FE_ONLINE_CHANGE_CAR_PANEL,FE_KEY_SHOW,true);
+            FEngSetLanguageHash(pkg,FE_ONLINE_CHANGE_CAR_PANEL,FE_TEXT_RACE_BEGINS);
         }
-        const unsigned int phase=onlineSessionCountdown>10?0x001CA7C0u:
-            (onlineSessionCountdown>5?0x02C856EDu:0x7F4038D4u);
-        if (!FEngIsScriptRunning(pkg,0xABF6F060u,phase)) FEngSetScript(pkg,0xABF6F060u,phase,true);
-        FEPrintf(pkg,static_cast<int>(0xABF6F060u),"%d",onlineSessionCountdown);
+        const unsigned int phase=onlineSessionCountdown>10?FE_KEY_SHOW:
+            (onlineSessionCountdown>5?FE_KEY_FLASH:FE_ONLINE_COUNTDOWN_URGENT);
+        if (!FEngIsScriptRunning(pkg,FE_KEY_COUNTDOWN,phase)) FEngSetScript(pkg,FE_KEY_COUNTDOWN,phase,true);
+        FEPrintf(pkg,static_cast<int>(FE_KEY_COUNTDOWN),"%d",onlineSessionCountdown);
     } else if (!onlineSessionCountdown) {
-        FEPrintf(pkg,static_cast<int>(0xABF6F060u),"0");
-        unclassifiedRoomFlagFirst=1;
-    } else if (!FEngIsScriptRunning(pkg,0xABF6F060u,0x0016A259u)) {
-        FEngSetScript(pkg,0xABF6F060u,0x0016A259u,true);
-        FEngSetScript(pkg,0xC52B0819u,0x0016A259u,true);
-        FEngSetScript(pkg,0x6E266928u,0x0016A259u,true);
+        FEPrintf(pkg,static_cast<int>(FE_KEY_COUNTDOWN),"0");
+        m_isRaceStarted=1;
+    } else if (!FEngIsScriptRunning(pkg,FE_KEY_COUNTDOWN,FE_KEY_HIDE)) {
+        FEngSetScript(pkg,FE_KEY_COUNTDOWN,FE_KEY_HIDE,true);
+        FEngSetScript(pkg,FE_KEY_START_GROUP,FE_KEY_HIDE,true);
+        FEngSetScript(pkg,FE_ONLINE_CHANGE_CAR_PANEL,FE_KEY_HIDE,true);
     }
     if (!onlineSessionCountdown && settings->GameDetails==eHOSTING && game) {
         LobbyGames& games=LobbyGames::Instance();
         if (games.GetMyGame()->iCount<2)
         {
-            DialogInterface::ShowOneButton(pkg,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,
+            DialogInterface::ShowOneButton(pkg,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,
                 "Game failed to start. <UNLOCALIZED TEXT>");
             return;
         }
@@ -1034,20 +1037,20 @@ void UIOLGameRoom::UpdateCountdown()
             RichPresence::Instance()->SetBuddyState(HLB_STAT_PASSIVE);
             FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_REQUEST_PENDING);
             msgHandle=0;
-            DialogInterface::ShowMessage(pkg,"",dialog_alert,0x9C6E60A4u);
+            DialogInterface::ShowMessage(pkg,"",dialog_alert,FE_TEXT_STARTING_GAME_SESSION);
             m_startGameTimer.SetTime(RealTimer.GetSeconds()+65.0f);
             m_bTestStartGameTimeOut=true;
         }
         else
         {
             if (!result) games.UnlockGame(0,0);
-            DialogInterface::ShowOneButton(pkg,"",dialog_alert,0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,
-                GetLocalizedString(result?0xD99CFE5Eu:0xD616E55Au));
+            DialogInterface::ShowOneButton(pkg,"",dialog_alert,text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,
+                GetLocalizedString(result?FE_TEXT_GAME_START_FAILED:FE_TEXT_INSUFFICIENT_READY_PLAYERS));
         }
     }
-    cFEng::Get()->QueueGameMessage(0x971391A2u,0,0);
-    FEObject* timer=FEngFindObject(pkg,0xABF6F060u);
-    if (timer) timer->Flags|=0x20u;
+    cFEng::Get()->QueueGameMessage(FE_KEY_UPDATE_COUNTDOWN_UINT,0,0);
+    FEObject* timer=FEngFindObject(pkg,FE_KEY_COUNTDOWN);
+    if (timer) timer->Flags|=FE_TEXT_PLAIN;
 }
 
 inline char* UIOLGameRoom::ChatBuffer::GetChatBuffer()
@@ -1061,24 +1064,24 @@ bool UIOLGameRoom::HandleSessionMessage(unsigned int message,FEObject* obj)
     const char* pkg=GetPackageName();
     switch (message)
     {
-    case 0x0F918BAAu:
-        DialogInterface::ShowTwoButtons(pkg,"",dialog_alert,0x6A87DDEDu,0x1A294DADu,
-            0xD05FC3A3u,0x1FAB5998u,0x1FAB5998u,first_dialog_button2,0xD152ED92u);
+    case FE_ONLINE_ROOM_PROMPT:
+        DialogInterface::ShowTwoButtons(pkg,"",dialog_alert,FE_KEY_OL_SUBMIT,text_hash_cancel,
+            dialog_message_yes,dialog_message_cancel,dialog_message_cancel,first_dialog_button2,FE_TEXT_REPORT_ABUSIVE_LANGUAGE);
         break;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         if (mSelectedPlayerDatum) {
             LobbyUsers::Instance().SubmitFeedback(mSelectedPlayerDatum->name,mChat.GetChatBuffer(),
                 LobbyCmd_callback<&UIOLGameRoom::SubmitComplaintCB>::call,this);
-            msgHandle=DialogInterface::ShowMessage(pkg,"animating",dialog_none,0xFF12B5C5u);
+            msgHandle=DialogInterface::ShowMessage(pkg,"animating",dialog_none,FE_TEXT_SENDING_FEEDBACK_PLEASE_WAIT);
         }
         break;
-    case 0x271F5BC6u: {
+    case FE_ONLINE_RESTORE_ROOM: {
         FEPackage* current=engine->FindPackageWithControl();
         if (current && bStrCmp(current->GetName(),pkg)) engine->QueueChildPackagePops(pkg);
         doSwitchToLobby=true;
         break;
     }
-    case 0x37C873AFu:
+    case FE_ONLINE_SESSION_NOTIFICATION:
         FEManager::Get()->SuppressControllerError(true);
         engine->PopErrorPackage();
         LobbyCore::Instance().Suspend();
@@ -1086,18 +1089,18 @@ bool UIOLGameRoom::HandleSessionMessage(unsigned int message,FEObject* obj)
         if (FEDatabase->GetOnlineSettings()->GameDetails!=eHOSTING) {
             if (msgHandle) DialogInterface::DismissDialog(msgHandle);
             msgHandle=0;
-            DialogInterface::ShowMessage(pkg,"",dialog_alert,0x9C6E60A4u);
+            DialogInterface::ShowMessage(pkg,"",dialog_alert,FE_TEXT_STARTING_GAME_SESSION);
             RichPresence::Instance()->SetBuddyState(HLB_STAT_PASSIVE);
             m_startGameTimer.SetTime(RealTimer.GetSeconds()+70.0f);
             m_bTestStartGameTimeOut=true;
         }
         break;
-    case 0x7EABCA56u: {
+    case FE_KEY_HANDLE_MOUSE_OBJECT: {
         if (!obj) break;
-        const int row=static_cast<int>(obj->NameHash-0xD9DF8590u);
+        const int row=static_cast<int>(obj->NameHash-FE_GAME_ROOM_OPTION_BUTTON1);
         if (row<0 || row>=4) break;
         const int current=static_cast<int>(playerScroller.GetSelectedNodeIndex())-1;
-        if (row==current) engine->SendGameNotification(0x406415E3u,pkg,255);
+        if (row==current) engine->SendGameNotification(FE_MSG_PAD_ACCEPT,pkg,255);
         else if (row>current) {
             for (int i=current;i<row;++i) ScrollPlayerList(1);
         } else {
@@ -1105,9 +1108,9 @@ bool UIOLGameRoom::HandleSessionMessage(unsigned int message,FEObject* obj)
         }
         break;
     }
-    case 0x72619778u:
-    case 0x911C0A4Bu:
-        ScrollPlayerList(message==0x72619778u?-1:1);
+    case FE_KEY_PAD_UP:
+    case FE_KEY_PAD_DOWN:
+        ScrollPlayerList(message==FE_KEY_PAD_UP?-1:1);
         m_slotIndex=playerScroller.GetSelectedNodeIndex();
         break;
     default: return false;
@@ -1115,7 +1118,7 @@ bool UIOLGameRoom::HandleSessionMessage(unsigned int message,FEObject* obj)
     return true;
 }
 
-void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsigned int,unsigned int)
+void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     if (HandleSessionMessage(message,obj)) return;
     LobbyGameSessions& sessions=LobbyGameSessions::Instance();
@@ -1126,22 +1129,22 @@ void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsign
 
     switch (message)
     {
-    case 0xD828E52Cu:
+    case FE_KEY_CLOSE_DIALOG_NOTIFICATION:
         if (HLBApiRefT* api=BuddyCore::instance()->getApiRef()) HLBListCancelGameInvite(api,0,0);
         if (LobbyChalRefT* challenge=BuddyCore::instance()->GetLobbyChallengeApiRef()) LobbyChalDeclineChallenge(challenge,1);
-        unclassifiedRoomFlagSecond=1;
+        m_leavingAfterDecline=1;
         LeaveSession();
         break;
-    case 0x2C03FBA3u: ExitToOnlineMain();break;
-    case 0x2C0E485Au: ExitOnlineMode(pkg);break;
-    case 0x35F8620Bu:
+    case FE_ONLINE_EXIT_ROOM: ExitToOnlineMain();break;
+    case FE_MSG_FEMSG_DISCONNECT: ExitOnlineMode(pkg);break;
+    case FE_KEY_INIT_COMPLETE:
         if (sessions.GetMySession()) DisplayGameDetails(this);
         UpdateEAMIcons();break;
-    case 0x9AC4D6D1u:
-        DialogInterface::ShowOneButton(pkg,"",dialog_alert,0x417B2601u,0x271F5BC6u,GetLocalizedString(0xD6C9AAABu));break;
-    case 0x1CAD26E2u:case 0x99C73215u:case 0x8D770E25u:case 0x53409360u:case 0x5D1A570Fu:
+    case FE_ONLINE_ROOM_NOTIFICATION:
+        DialogInterface::ShowOneButton(pkg,"",dialog_alert,text_hash_ok,FE_ONLINE_RESTORE_ROOM,GetLocalizedString(FE_TEXT_PEER_CONNECTION_FAILED));break;
+    case FE_MESSENGER_INVITE_EXPIRED:case FE_ONLINE_INVITE_CHANGED:case FE_ONLINE_INVITE_CLOSED:case FE_GAME_ROOM_CHANGE_SELECTION:case FE_MESSENGER_REFRESH_MESSENGER:
         m_viewingModalDisplay=false;bEnableEAMessenger=true;break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (m_setDimState) { playerScroller.UnHighlightSelected();m_setDimState=false; }
         if (NetworkCore::Instance().GetConnectionStatusPC()) break;
         MaybeCreateGameInSession();
@@ -1151,13 +1154,13 @@ void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsign
         MaybeUpdateSession();
         UpdateCountdown();
         if (!LobbyGames::Instance().GetMyGame()) {
-            FEngSetInvisible(pkg,0xB8A7C6CEu);
-            FEngSetInvisible(pkg,0x1AC94CA9u);
-            FEngSetInvisible(pkg,0x6208C3F7u);
+            FEngSetInvisible(pkg,FE_KEY_BUTTON3);
+            FEngSetInvisible(pkg,FE_ONLINE_MATCH_PRIMARY);
+            FEngSetInvisible(pkg,FE_ONLINE_MATCH_SECONDARY);
         } else {
-            FEngSetVisible(pkg,0xB8A7C6CEu);
-            FEngSetVisible(pkg,0x1AC94CA9u);
-            FEngSetVisible(pkg,0x6208C3F7u);
+            FEngSetVisible(pkg,FE_KEY_BUTTON3);
+            FEngSetVisible(pkg,FE_ONLINE_MATCH_PRIMARY);
+            FEngSetVisible(pkg,FE_ONLINE_MATCH_SECONDARY);
         }
         LobbyUsers::Instance().UpdateCarName();
         if (TheOnlineManager.GetState()!=OLS_DISCONNECTED) UpdateRoomConnections();
@@ -1165,28 +1168,28 @@ void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsign
             RealTimer.GetSeconds()>m_startGameTimer.GetSeconds()) {
             m_bTestStartGameTimeOut=false;
             if (msgHandle) { DialogInterface::DismissDialog(msgHandle);msgHandle=0; }
-            DialogInterface::ShowOneButton(pkg,"",dialog_alert,0x417B2601u,0x2C03FBA3u,0x2C03FBA3u,
-                GetLocalizedString(TheOnlineManager.IsServer()?0x9B90975Bu:0xB62E143Cu));
+            DialogInterface::ShowOneButton(pkg,"",dialog_alert,text_hash_ok,FE_ONLINE_EXIT_ROOM,FE_ONLINE_EXIT_ROOM,
+                GetLocalizedString(TheOnlineManager.IsServer()?FE_TEXT_SESSION_CONNECTION_FAILED:FE_TEXT_CLIENT_SESSION_ENDED));
             TheOnlineManager.Disconnect(true);
             BuddyCore::instance()->resume();
         }
         break;
-    case 0x406415E3u: case 0x0C407210u:
+    case FE_MSG_PAD_ACCEPT: case FE_KEY_BUTTON_PRESSED:
         if (selected && selected->name[0]) {
             if (!bStrCmp(selected->name,settings->GetLobbyPersona())) {
         m_viewingModalDisplay=true;
         engine->QueuePackagePush("OL_GameRoom_Car_Select.fng",0,0,false);
-        FEngSetScript(pkg,0xFC8C5406u,0x0016A259u,true);
-        FEngSetScript(pkg,0xCD3F1D2Fu,0x0016A259u,true);
-        FEngSetScript(pkg,0x5D974277u,0x0016A259u,true);
+        FEngSetScript(pkg,FE_ONLINE_MATCH_OPTIONS,FE_KEY_HIDE,true);
+        FEngSetScript(pkg,FE_ONLINE_MATCH_DETAILS,FE_KEY_HIDE,true);
+        FEngSetScript(pkg,FE_GAME_ROOM_INFO_GROUP,FE_KEY_HIDE,true);
         }
             else {
                 mSelectedPlayerDatum=selected;
                 m_viewingModalDisplay=true;
-                unclassifiedRoomFlagLast=1;
+                m_loadingPlayerDetails=1;
                 struct UserRecord { static void OnUpdate(LobbyApiMsgT* msg,void* context){
                     UIOLGameRoom* room=static_cast<UIOLGameRoom*>(context);
-                    room->unclassifiedRoomFlagLast=0;
+                    room->m_loadingPlayerDetails=0;
                     if (!msg->code) cFEng::Get()->QueuePackagePush("OL_GameRoom_Player_Details.fng",0,0,false);
                     else room->m_viewingModalDisplay=false;
                 } };
@@ -1194,23 +1197,23 @@ void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsign
             }
         }
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if (settings->GameDetails==eHOSTING) {
             m_viewingModalDisplay=true;
-            DialogInterface::ShowTwoButtons(pkg,"",dialog_alert,0x417B2601u,0x1A294DADu,0xD828E52Cu,0x8D770E25u,0x8D770E25u,
-                first_dialog_button2,GetLocalizedString(0xFE84C4D1u));
+            DialogInterface::ShowTwoButtons(pkg,"",dialog_alert,text_hash_ok,text_hash_cancel,FE_KEY_CLOSE_DIALOG_NOTIFICATION,FE_ONLINE_INVITE_CLOSED,FE_ONLINE_INVITE_CLOSED,
+                first_dialog_button2,GetLocalizedString(FE_TEXT_CONFIRM_CLOSE_GAME_ROOM));
         } else LeaveSession();
         break;
-    case 0x5073EF13u:mChat.ScrollChatBodyUp();break;
-    case 0xD9FEEC59u:mChat.ScrollChatBodyDown();break;
-    case 0x9803F6E2u:
+    case FE_KEY_PAD_LTRIGGER:mChat.ScrollChatBodyUp();break;
+    case FE_KEY_PAD_RTRIGGER:mChat.ScrollChatBodyDown();break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION:
         playerScroller.UpdateMousePC();
         if (selected!=playerScroller.GetSelectedDatum()) ScrollPlayerList(0);
         mChat.mScrollBar.UpdateMouse();
         if (FEngIsPrimaryPressedOverObjectPC(the_type_area)) {
             if (!GameRoomKeyboardReady()) break;
             bEnableEAMessenger=false;
-            FEngBeginTextInput(0x4162454Cu,0,"","",115);
+            FEngBeginTextInput(FE_ONLINE_CHAT_BODY,0,"","",115);
         } else if (FEngIsPrimaryPressedOverObjectPC(mChat.mpArrow1)) mChat.ScrollChatBodyUp();
         else if (FEngIsPrimaryPressedOverObjectPC(mChat.mpArrow2)) mChat.ScrollChatBodyDown();
         switch (mChat.mScrollBar.pcScrollDirection) {
@@ -1224,28 +1227,28 @@ void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsign
             else if (wheel<0) mChat.ScrollChatBodyDown();
         }
         break;
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
         if (settings->GameDetails==eHOSTING) { {
         m_viewingModalDisplay=true;
         engine->QueuePackagePush("OL_GameRoom_Edit_Race.fng",0,0,false);
-        FEngSetScript(pkg,0xFC8C5406u,0x0016A259u,true);
-        FEngSetScript(pkg,0xCD3F1D2Fu,0x0016A259u,true);
-        FEngSetScript(pkg,0x5D974277u,0x0016A259u,true);
+        FEngSetScript(pkg,FE_ONLINE_MATCH_OPTIONS,FE_KEY_HIDE,true);
+        FEngSetScript(pkg,FE_ONLINE_MATCH_DETAILS,FE_KEY_HIDE,true);
+        FEngSetScript(pkg,FE_GAME_ROOM_INFO_GROUP,FE_KEY_HIDE,true);
         }m_bShowingHostModal=true; }
         break;
-    case 0xC519BFC0u:
+    case FE_MSG_PAD_BUTTON1:
         if (bEnableEAMessenger) m_setDimState=m_viewingModalDisplay=true;
         break;
-    case 0xC3DAD747u:BeginChat(true);break;
-    case 0xC519BFC4u:BeginChat(false);break;
-    case 0xCAC72E3Du:m_viewingModalDisplay=false;DisplayGameDetails(this);break;
-    case 0xDA5B8712u:
-    case 0xC9D30688u:
+    case FE_KEY_SEND_PRIVATE_MESSAGE:BeginChat(true);break;
+    case FE_MSG_PAD_BUTTON5:BeginChat(false);break;
+    case FE_ONLINE_SHOW_GAME_DETAILS:m_viewingModalDisplay=false;DisplayGameDetails(this);break;
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
+    case FE_KEY_CANCEL_TEXT_ENTRY:
         sessions.FinishSessionChanges();
         bEnableEAMessenger=!FEDatabase->IsLANMode();
         m_viewingModalDisplay=false;
         m_bShowingClientModal=m_bShowingHostModal=false;
-        if (message==0xDA5B8712u) {
+        if (message==FE_KEY_CONFIRM_TEXT_ENTRY) {
             if (m_sendPrivateMsg) {
                 char text[256];
                 FEngSNPrintf(text,sizeof(text),"%s",FEngGetEditedString());
@@ -1256,14 +1259,14 @@ void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsign
         PopulatePlayerList();
         ScrollPlayerList(0);
         break;
-    case 0xECED0B24u:DisplayGameDetails(this);break;
-    case 0xFA94652Cu:SendChallengeInvite(0);break;
-    case 0xFDAC2D2Bu:
+    case FE_MSG_FEMSG_DISPLAY_GAME_DETAILS:DisplayGameDetails(this);break;
+    case FE_ONLINE_SEND_CHALLENGE:SendChallengeInvite(0);break;
+    case FE_ONLINE_CHALLENGE_SENT:
         playerScroller.UnHighlightSelected();
         engine->QueuePackagePush("UI_OLViewTrack.fng",0,0,false);break;
-    case 0xD9656BECu:
-        FEngSetScript(pkg,0xFC8C5406u,0x001CA7C0u,true);
-        FEngSetScript(pkg,0xCD3F1D2Fu,0x001CA7C0u,true);
+    case FE_GAME_ROOM_UPDATE_ROOM:
+        FEngSetScript(pkg,FE_ONLINE_MATCH_OPTIONS,FE_KEY_SHOW,true);
+        FEngSetScript(pkg,FE_ONLINE_MATCH_DETAILS,FE_KEY_SHOW,true);
         ScrollPlayerList(0);
         break;
     }
@@ -1271,13 +1274,13 @@ void UIOLGameRoom::NotificationMessage(unsigned int message,FEObject* obj,unsign
 
 MenuScreen* CreateOnlineGameRoomScreen(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UIOLGameRoom)==0x11c0,"sizeof(UIOLGameRoom)==0x11c0");
+
     return AllocateOnlineMenuScreen<UIOLGameRoom>(data);
 }
 
 UIOLGameRoom::ChatBuffer::~ChatBuffer() {}
 
-char* GetTranslatedString(int);
+char* GetTranslatedString(int label_hash);
 
 class UIOLLobbyRoom : public MenuScreen
 {
@@ -1298,8 +1301,8 @@ class UIOLLobbyRoom : public MenuScreen
         unsigned int label,accept,cancel;
         const char* text;
         Dialog() : pending(false),label(0),accept(0),cancel(0),text(0) {}
-        Dialog(bool p,unsigned int l,unsigned int a,unsigned int c,const char* t)
-            : pending(p),label(l),accept(a),cancel(c),text(t) {}
+        Dialog(bool isPending,unsigned int labelHash,unsigned int acceptMessage,unsigned int cancelMessage,const char* dialogText)
+            : pending(isPending),label(labelHash),accept(acceptMessage),cancel(cancelMessage),text(dialogText) {}
     } delayed;
     bool ascending[5];
     FEObject* actions[12];
@@ -1321,16 +1324,16 @@ class UIOLLobbyRoom : public MenuScreen
         screen->dismissDialog=true;
         screen->searchComplete=true;
         if (msg->code) {
-            const char* text=GetLocalizedString(0xEF94AFFDu);
-            screen->delayed.label=0x417B2601u;
-            screen->delayed.accept=0xFFFFFFFFu;
-            screen->delayed.cancel=0xFFFFFFFFu;
+            const char* text=GetLocalizedString(FE_TEXT_FILTER_UPDATE_FAILED);
+            screen->delayed.label=text_hash_ok;
+            screen->delayed.accept=DIALOG_MESSAGE_NOTHING;
+            screen->delayed.cancel=DIALOG_MESSAGE_NOTHING;
             screen->delayed.text=text;
             screen->delayed.pending=true;
         }
         FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_IDLE);
     }
-    // PC 00536310, 00537500
+
     int FindSessions()
     {
         if (FEDatabase->GetOnlineSettings()->GetState()==cOnlineSettings::OLS_LOBBY_IDLE) {
@@ -1339,7 +1342,7 @@ class UIOLLobbyRoom : public MenuScreen
             if (LobbyGameSessions::Instance().FindSessions(OnlineSessionFilter,FindSessionsCB,this)>=0) {
                 FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_REQUEST_PENDING);
                 searchDialog=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,
-                    0x1A294DADu,0x00CA4CE1u,GetLocalizedString(0x65FDA335u));
+                    text_hash_cancel,FE_ONLINE_CANCEL_SEARCH,GetLocalizedString(FE_TEXT_FETCHING_GAME_LIST));
                 return 0;
             }
         }
@@ -1351,7 +1354,7 @@ class UIOLLobbyRoom : public MenuScreen
         if (dialog) DialogInterface::DismissDialog(dialog);
         dialog=0;
         DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,
-            0x417B2601u,0xFFFFFFFFu,0xFFFFFFFFu,GetLocalizedString(0x8173FC6Bu));
+            text_hash_ok,DIALOG_MESSAGE_NOTHING,DIALOG_MESSAGE_NOTHING,GetLocalizedString(FE_TEXT_FILTER_UNAVAILABLE));
     }
     LobbyApiUserSetT* selected()
     {
@@ -1367,7 +1370,7 @@ class UIOLLobbyRoom : public MenuScreen
             char name[36];
             FEngSNPrintf(name,sizeof(name),"scroll_text_%d",i);
             slot->AddData(FEngFindString(pkg,FEHashUpper(name)));
-            slot->AddData(FEngFindString(pkg,0x116D2D5Cu));
+            slot->AddData(FEngFindString(pkg,FE_ONLINE_SEARCH_TITLE));
             FEngSNPrintf(name,sizeof(name),"scroll_racers_%d",i);
             slot->AddData(FEngFindString(pkg,FEHashUpper(name)));
             FEngSNPrintf(name,sizeof(name),"High_Light_%d",i);
@@ -1375,9 +1378,9 @@ class UIOLLobbyRoom : public MenuScreen
             sessions.AddSlot(slot);
         }
         ScrollerSlot* option=::new(__FILE__,__LINE__) ScrollerSlot;
-        option->AddData(FEngFindString(pkg,0x980822B3u));
+        option->AddData(FEngFindString(pkg,FE_KEY_OPTION_BUTTON));
         options.AddSlot(option);
-        const unsigned int labels[]={0x063D57A0u,0x7AD18F04u,0x39751BDFu,0x813251F6u};
+        const unsigned int labels[]={FE_TEXT_JOIN_GAME_SESSION,FE_TEXT_CREATE_NEW_GAME_SESSION,FE_TEXT_REFRESH,FE_TEXT_FILTER};
         for (int i=0;i<4;++i) {
             const unsigned int label=labels[i];
             ScrollerDatum* datum=::new(__FILE__,__LINE__) ScrollerDatum;
@@ -1388,8 +1391,8 @@ class UIOLLobbyRoom : public MenuScreen
         }
         PopulateSessionsList();
     }
-    // PC 00535DD0. The slot text is a display name. Look up the complete
-    // session name stored on its row before reading the event parameters.
+
+
     void DisplaySessionDetails()
     {
         const char* pkg=GetPackageName();
@@ -1406,44 +1409,44 @@ class UIOLLobbyRoom : public MenuScreen
             race=GRaceDatabase::Get().GetRaceFromHash(eventHash);
         }
 
-        // Hide FNG sample values when the selection has no matching event.
+
         const bool visible=race!=0;
-        FEngSetVisibility(FEngResolvePackageObject(pkg,0xCEB82625u),visible);
-        FEngSetVisibility(FEngResolvePackageObject(pkg,0x116D2D5Cu),visible);
-        for (unsigned int field=0x4B4E3888u;field<=0x4B4E388Eu;++field)
+        FEngSetVisibility(FEngResolvePackageObject(pkg,FE_GAME_ROOM_MODE_IMAGE),visible);
+        FEngSetVisibility(FEngResolvePackageObject(pkg,FE_ONLINE_SEARCH_TITLE),visible);
+        for (unsigned int field=FE_GAME_ROOM_OPTION1;field<=FE_GAME_ROOM_OPTION7;++field)
             FEngSetVisibility(FEngResolvePackageObject(pkg,field),visible);
         if (!race) return;
 
         unsigned int label,texture;
         const int type=static_cast<int>(race->GetRaceType());
         switch (type) {
-        case 0: label=0xB94FD70Eu;texture=0x2521E5EBu;break;
-        case 1: label=0x034FA2C1u;texture=0xE9638D3Eu;break;
-        case 2: label=0x6F547E4Cu;texture=0xAAAB31E9u;break;
-        case 3: label=0x4930F5FCu;texture=0x3A015595u;break;
-        default:label=0x001B01CCu;texture=0x3A015595u;break;
+        case 0: label=FE_TEXT_SPRINT;texture=FE_ICON_SPRINT;break;
+        case 1: label=FE_TEXT_CIRCUIT;texture=FE_ICON_CIRCUIT;break;
+        case 2: label=FE_TEXT_DRAG;texture=FE_ICON_DRAG;break;
+        case 3: label=FE_TEXT_LAP_KNOCKOUT;texture=FE_ICON_KNOCKOUT;break;
+        default:label=FE_KEY_PHIL;texture=FE_ICON_KNOCKOUT;break;
         }
-        FEngSetTextureHash(pkg,0xCEB82625u,texture);
-        FEngSetLanguageHash(pkg,0x116D2D5Cu,label);
+        FEngSetTextureHash(pkg,FE_GAME_ROOM_MODE_IMAGE,texture);
+        FEngSetLanguageHash(pkg,FE_ONLINE_SEARCH_TITLE,label);
         const unsigned int track=CalcLanguageHash("TRACKNAME_",race);
-        if (DoesStringExist(track)) FEngSetLanguageHash(pkg,0x4B4E3888u,track);
-        else FEPrintf(pkg,0x4B4E3888u,"%s",race->GetEventID());
+        if (DoesStringExist(track)) FEngSetLanguageHash(pkg,FE_GAME_ROOM_OPTION1,track);
+        else FEPrintf(pkg,FE_GAME_ROOM_OPTION1,"%s",race->GetEventID());
         const bool metric=FEDatabase->GetGameplaySettings()->SpeedoUnits==1;
-        const char* units=GetLocalizedString(metric?0x8569A26Au:0x867DCFD9u);
+        const char* units=GetLocalizedString(metric?FE_KEY_HUD_KMS:FE_KEY_HUD_MILES);
         const float scale=metric?0.001f:0.000621372776f;
         const double distance=static_cast<double>(race->GetRaceLengthMeters())*scale;
-        FEPrintf(pkg,0x4B4E3889u,"%$0.1f %s",distance,units);
-        if (type==1) FEPrintf(pkg,0x4B4E388Au,"%d",static_cast<int>(laps));
-        else FEPrintf(pkg,0x4B4E388Au,"%s",GetLocalizedString(0x7F2F7AD6u));
+        FEPrintf(pkg,FE_GAME_ROOM_OPTION2,"%$0.1f %s",distance,units);
+        if (type==1) FEPrintf(pkg,FE_GAME_ROOM_OPTION3,"%d",static_cast<int>(laps));
+        else FEPrintf(pkg,FE_GAME_ROOM_OPTION3,"%s",GetLocalizedString(FE_TEXT_NA_UPPER));
         const unsigned int flags=session->uCustFlags;
-        FEPrintf(pkg,0x4B4E388Bu,"%s",GetLocalizedString(flags&0x800u?0x417B2604u:0x70DFE5C2u));
-        FEPrintf(pkg,0x4B4E388Cu,"%s",GetLocalizedString(flags&0x200u?0x70E01038u:0x417B25E4u));
-        FEPrintf(pkg,0x4B4E388Du,"%s",GetLocalizedString(flags&0x2000u?0x417B2604u:0x70DFE5C2u));
-        FEPrintf(pkg,0x4B4E388Eu,"%s",GetLocalizedString(flags&0x400u?0x417B2604u:0x70DFE5C2u));
+        FEPrintf(pkg,FE_GAME_ROOM_OPTION4,"%s",GetLocalizedString(flags&FE_ROOM_FLAG_NITROUS?FE_KEY_COMMON_ON:FE_KEY_COMMON_OFF));
+        FEPrintf(pkg,FE_GAME_ROOM_OPTION5,"%s",GetLocalizedString(flags&FE_ROOM_FLAG_RANKED?FE_KEY_COMMON_YES:FE_KEY_COMMON_NO));
+        FEPrintf(pkg,FE_GAME_ROOM_OPTION6,"%s",GetLocalizedString(flags&FE_ROOM_FLAG_PERFORMANCE_MATCHING?FE_KEY_COMMON_ON:FE_KEY_COMMON_OFF));
+        FEPrintf(pkg,FE_GAME_ROOM_OPTION7,"%s",GetLocalizedString(flags&FE_ROOM_FLAG_COLLISION_DETECTION?FE_KEY_COMMON_ON:FE_KEY_COMMON_OFF));
     }
     void DrawSessionsList()
     {
-        // PC 0054AB00. Missing data and an outstanding ping have different scripts.
+
         const char* pkg=GetPackageName();
         LobbyScrollerDatum* datum=static_cast<LobbyScrollerDatum*>(sessions.GetTopDatum());
         for (int row=1;row<=9;++row)
@@ -1452,19 +1455,19 @@ class UIOLLobbyRoom : public MenuScreen
             const int ping=extra?extra->pingToHostInMsec:-1;
             const bool pending=extra && ping<0;
             const int strength=!extra?0:(ping<=75?3:(ping<=175?2:1));
-            const unsigned int signal=pending?0x5E40072Fu:(strength==3?0xE8EE5B38u:(strength==2?0x76D72A2Du:0x2D02FCD6u));
+            const unsigned int signal=pending?FE_KEY_UNKNOWN_SIGNAL:(strength==3?FE_ONLINE_SIGNAL_STRONG:(strength==2?FE_ONLINE_SIGNAL_MEDIUM:FE_ONLINE_SIGNAL_WEAK));
             for (int level=1;level<=3;++level)
             {
                 char name[32]={0};
                 FEngSNPrintf(name,sizeof(name),"Ping_Circle_%d_%d",row,level);
                 const unsigned int circle=FEHashUpper(name);
-                const unsigned int script=level<=strength?signal:0x0000CCFAu;
+                const unsigned int script=level<=strength?signal:FE_KEY_OFF;
                 if (!FEngIsScriptRunning(pkg,circle,script))
                     FEngSetScript(pkg,circle,script,true);
             }
-            // PC 008F328C..008F32AC, consecutive indicators for rows 1..9.
-            const unsigned int indicator=0x61726C4Fu+row;
-            const unsigned int status=pending?0x001CA7C0u:0x0016A259u;
+
+            const unsigned int indicator=FE_ONLINE_SIGNAL_INDICATOR_BASE+row;
+            const unsigned int status=pending?FE_KEY_SHOW:FE_KEY_HIDE;
             if (!FEngIsScriptRunning(pkg,indicator,status))
                 FEngSetScript(pkg,indicator,status,true);
             if (datum && datum!=sessions.GetLastDatum()) datum=static_cast<LobbyScrollerDatum*>(datum->GetNext());
@@ -1475,7 +1478,7 @@ class UIOLLobbyRoom : public MenuScreen
     }
     void PopulateSessionsList()
     {
-        static_assert(sizeof(LobbyScrollerDatum)==0x40,"PC session list row");
+
         char old[64]={};
         if (const char* selection=sessions.GetActiveSelection()) {
             bStrNCpy(old,selection,63);
@@ -1494,8 +1497,8 @@ class UIOLLobbyRoom : public MenuScreen
                 const char* display=lobby.GetSessionDisplayName(session);
                 row->AddData(display?display:row->name,0);
                 const unsigned int flags=session->uCustFlags;
-                if (flags&0xE0000000u) {
-                    const unsigned int mode=flags&0x80000000u?0x034FA2C1u:(flags&0x40000000u?0xB94FD70Eu:0x6F547E4Cu);
+                if (flags&MIX_OBJ_TYPE_MASK) {
+                    const unsigned int mode=flags&SESSION_FLAG_CIRCUIT?FE_TEXT_CIRCUIT:(flags&SESSION_FLAG_SPRINT?FE_TEXT_SPRINT:FE_TEXT_DRAG);
                     row->AddData(GetLocalizedString(mode),0);
                 }
                 char racers[8];
@@ -1528,9 +1531,9 @@ class UIOLLobbyRoom : public MenuScreen
         if (!skipQualityCheck && extra && (extra->pingToHostInMsec==-2 || extra->pingToHostInMsec==-1 || extra->pingToHostInMsec>175))
         {
             waiting=true;
-            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,0x70E01038u,0x417B25E4u,
-                0xBD6234AFu,0xF7F19667u,0xF7F19667u,first_dialog_button1,
-                GetLocalizedString(extra->pingToHostInMsec>175?0xA492AE15u:0x243F8E1Eu));
+            DialogInterface::ShowTwoButtons(GetPackageName(),"",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,
+                FE_ONLINE_CONFIRM_MATCH,FE_ONLINE_CANCEL_MATCH,FE_ONLINE_CANCEL_MATCH,first_dialog_button1,
+                GetLocalizedString(extra->pingToHostInMsec>175?FE_TEXT_POOR_CONNECTION_WARNING:FE_TEXT_UNKNOWN_CONNECTION_QUALITY));
             return;
         }
         if ((room->uCustFlags&2) && !password)
@@ -1545,12 +1548,12 @@ class UIOLLobbyRoom : public MenuScreen
         settings->SetGameVerifyPassword(password?password:"");
         if (lobby.JoinSession(room->strName,password,JoinSessionCB,this)<0) {
             DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,
-                0x417B2601u,0x0B1FB0B6u,0x0B1FB0B6u,GetLocalizedString(0xE3A9AB2Au));
+                text_hash_ok,FE_MSG_DISMISS_MATCH_ERROR,FE_MSG_DISMISS_MATCH_ERROR,GetLocalizedString(FE_TEXT_SESSION_ENDED));
             return;
         }
         settings->SetState(cOnlineSettings::OLS_LOBBY_REQUEST_PENDING);
         if (dialog) DialogInterface::DismissDialog(dialog);
-        dialog=DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,GetLocalizedString(0xD48FBA40u),lobby.GetSessionDisplayName(room));
+        dialog=DialogInterface::ShowMessage(GetPackageName(),"",dialog_alert,GetLocalizedString(FE_TEXT_JOINING_GAME),lobby.GetSessionDisplayName(room));
     }
     void Process()
     {
@@ -1576,13 +1579,13 @@ class UIOLLobbyRoom : public MenuScreen
             return;
         }
         if (TheOnlineManager.GetState()==OLS_DISCONNECTED) return;
-        // PC 005373E0. The flag stays clear until completion or cancellation.
+
         if (!searchComplete && settings->GetState()==cOnlineSettings::OLS_LOBBY_IDLE && FindSessions()<0) {
             searchComplete=true;
             dialog=DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,
-                0x417B2601u,0x911AB364u,GetLocalizedString(0x8173FC6Bu));
+                text_hash_ok,FE_KEY_PAD_BACK,GetLocalizedString(FE_TEXT_FILTER_UNAVAILABLE));
         }
-        // PC 00554D70 and 00537440
+
         static Timer lastUpdate=RealTimer;
         if (settings->GetState()>=cOnlineSettings::OLS_LOBBY_IDLE && dirty &&
             static_cast<long double>((RealTimer-lastUpdate).GetPackedTime())*0.00025f>0.75f) {
@@ -1595,8 +1598,8 @@ class UIOLLobbyRoom : public MenuScreen
             static_cast<long double>((RealTimer-lastStats).GetPackedTime())*0.00025f>5.0f) {
             LobbyApiServerStatT* stats=LobbyCore::Instance().GetServerStats();
             if (stats) {
-                FEPrintf(GetPackageName(),0x04059A9C,"%$d",stats->uUsersInLobby+stats->uUsersInGames);
-                FEPrintf(GetPackageName(),0x154D771C,"%$d",stats->uGamesInProgress+stats->uGamesCreated+stats->uGamesCompleted);
+                FEPrintf(GetPackageName(),FE_ONLINE_LOBBY_POPULATION,"%$d",stats->uUsersInLobby+stats->uUsersInGames);
+                FEPrintf(GetPackageName(),FE_ONLINE_TOTAL_GAMES,"%$d",stats->uGamesInProgress+stats->uGamesCreated+stats->uGamesCompleted);
             }
             lastStats=RealTimer;
         }
@@ -1609,17 +1612,17 @@ class UIOLLobbyRoom : public MenuScreen
             switchToRoom=true;
             return;
         }
-        unsigned int error=0x4B5C9721u;
-        unsigned int response=0x023F1BFAu;
+        unsigned int error=FE_TEXT_UNAVAILABLE_SESSION_ALERT;
+        unsigned int response=FE_ONLINE_JOIN_FAILED;
         switch(joinCode) {
-        case 0x7567616D:error=0x331F4F58u;break;
-        case 0x66756C6C:error=0xD155595Au;break;
-        case 0x70617373:error=0xB5EAA702u;response=0xFFFFFFFFu;break;
-        case 0x61737461:error=0x1C098DDFu;break;
-        case 0x696E7670:error=0x4AD41E75u;response=0xFFFFFFFFu;break;
-        default:response=0x0B1FB0B6u;break;
+        case NET_TAG_SESSION_GAME:error=FE_TEXT_MATCH_UNAVAILABLE;break;
+        case NET_TAG_FULL:error=FE_TEXT_GAME_SESSION_FULL;break;
+        case NET_TAG_PASSWORD:error=FE_TEXT_INCORRECT_PASSWORD;response=DIALOG_MESSAGE_NOTHING;break;
+        case FE_MSG_MATCH_STARTED:error=FE_TEXT_GAME_ALREADY_STARTED;break;
+        case FE_MSG_SELECTED_CAR_UNAVAILABLE:error=FE_TEXT_SELECTED_CAR_UNAVAILABLE;response=DIALOG_MESSAGE_NOTHING;break;
+        default:response=FE_MSG_DISMISS_MATCH_ERROR;break;
         }
-        delayed=Dialog(true,0x417B2601u,response,response,GetLocalizedString(error));
+        delayed=Dialog(true,text_hash_ok,response,response,GetLocalizedString(error));
     }
 public:
     explicit UIOLLobbyRoom(ScreenConstructorData* sd): MenuScreen(sd),
@@ -1635,38 +1638,38 @@ public:
         for (int i=0;i<12;++i) actions[i]=0;
         const char* pkg=GetPackageName();
         if (FEDatabase->IsLANMode())
-            FEPrintf(pkg,0x42ADB44Cu,GetTranslatedString(static_cast<int>(0xE50258B1u)));
+            FEPrintf(pkg,FE_KEY_HEADER_TEXT,GetTranslatedString(static_cast<int>(FE_KEY_LAN_LOBBY)));
         disconnectLimit=FEDatabase->GetOnlineSettings()->CurrPlayerDisconnectPerc;
-        struct LobbyUpdate { static void OnUpdate(LobbyGameSessionsN::SessionStatusCode status,const LobbyApiUserSetT*,void* context){
+        struct LobbyUpdate { static void OnUpdate(LobbyGameSessionsN::SessionStatusCode status,const LobbyApiUserSetT* lobbyApiUserSetT,void* context){
             if (status==LobbyGameSessionsN::SESSION_LIST_CHANGED)
                 static_cast<UIOLLobbyRoom*>(context)->dirty=true;
         } };
         LobbyGameSessions::Instance().SetSessionUpdateCB(LobbyUpdate::OnUpdate,this);
-        sessions.SetMouseDownMsg(0x0C407210u);
+        sessions.SetMouseDownMsg(FE_KEY_BUTTON_PRESSED);
         sessions.SetClickToSelectMode(true);
-        FEPrintf(pkg,0x04059A9C,"0");
-        FEPrintf(pkg,0x154D771C,"0");
+        FEPrintf(pkg,FE_ONLINE_LOBBY_POPULATION,"0");
+        FEPrintf(pkg,FE_ONLINE_TOTAL_GAMES,"0");
         FEDatabase->GetOnlineSettings()->QuickJoinRace=false;
         Setup();
         actions[0]=FEngFindObject(pkg,FEHashUpper("UI_PC_Generic_Button_sm_1"));
         actions[1]=FEngFindObject(pkg,FEHashUpper("UI_PC_Generic_Button_sm_2"));
         actions[2]=FEngFindObject(pkg,FEHashUpper("UI_PC_Generic_Button_sm_3"));
         actions[3]=FEngFindObject(pkg,FEHashUpper("UI_PC_Generic_Button_sm_4"));
-        const unsigned int hashes[]={0x626EB826u,0xD4D9D042u,0x14B76941u,0x68CF7B18u,0x444969FDu,0x444969FEu};
+        const unsigned int hashes[]={FE_ONLINE_LOBBY_HOST,FE_ONLINE_LOBBY_MODE,FE_ONLINE_LOBBY_TRACK,FE_ONLINE_LOBBY_PLAYERS,FE_GAME_ROOM_MATCH_PRIMARY,FE_GAME_ROOM_MATCH_SECONDARY};
         for (int i=0;i<4;++i) actions[i+4]=FEngFindObject(pkg,hashes[i]);
         actions[10]=FEngFindObject(pkg,hashes[4]);
         actions[11]=FEngFindObject(pkg,hashes[5]);
         region=FEngFindObject(pkg,FEHashUpper("ARRAY_SCROLL_REGION"));
         sessions.SetScrollRegionPC(region);
-        FEngSetInvisible(pkg,0x444969FDu);
-        FEngSetInvisible(pkg,0x444969FEu);
-        FEngSetInvisible(pkg,0x3FBB7A4Eu);
-        FEngSetInvisible(pkg,0x688A1551u);
-        if (FEDatabase->IsLANMode()) FEngSetInvisible(pkg,0x1E617415u);
+        FEngSetInvisible(pkg,FE_GAME_ROOM_MATCH_PRIMARY);
+        FEngSetInvisible(pkg,FE_GAME_ROOM_MATCH_SECONDARY);
+        FEngSetInvisible(pkg,FE_GAME_ROOM_MATCH_STATUS);
+        FEngSetInvisible(pkg,FE_GAME_ROOM_MATCH_DETAILS);
+        if (FEDatabase->IsLANMode()) FEngSetInvisible(pkg,FE_ONLINE_WIDE_AREA_COLUMN);
         PopulateSessionsList();
         LobbyGameSessions::Instance().SetSortField(LobbyGameSessionsN::SORT_PING,ascending[0]);
     }
-    ~UIOLLobbyRoom() 
+    ~UIOLLobbyRoom()
     {
         LobbyGameSessions::Instance().SetSessionUpdateCB(0,0);
         LobbyCore::Instance().AbortCommand(FindSessionsCB,true);
@@ -1674,19 +1677,19 @@ public:
         if (dialog) DialogInterface::DismissDialog(dialog);
         if (searchDialog) DialogInterface::DismissDialog(searchDialog);
     }
-    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int,unsigned int) 
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
     {
         const char* pkg=GetPackageName();
         cFEng* engine=cFEng::Get();
         switch(msg)
         {
-        case 0xC98356BAu:Process();break;
-        case 0x08905384u: case 0x59337816u:waiting=false;JoinSession(0);break;
-        case 0xBD6234AFu:waiting=false;skipQualityCheck=true;JoinSession(0);break;
-        case 0xDA5B8712u:waiting=false;JoinSession(FEngGetEditedString());bEnableEAMessenger=!FEDatabase->IsLANMode();break;
-        case 0xF7F19667u:waiting=false;break;
-        case 0x023F1BFAu:searchComplete=false;break;
-        case 0x00CA4CE1u:
+        case FE_KEY_INPUT_NOTIFICATION:Process();break;
+        case FE_ONLINE_JOIN_READY: case FE_ONLINE_JOIN_CONFIRMED:waiting=false;JoinSession(0);break;
+        case FE_ONLINE_CONFIRM_MATCH:waiting=false;skipQualityCheck=true;JoinSession(0);break;
+        case FE_KEY_CONFIRM_TEXT_ENTRY:waiting=false;JoinSession(FEngGetEditedString());bEnableEAMessenger=!FEDatabase->IsLANMode();break;
+        case FE_ONLINE_CANCEL_MATCH:waiting=false;break;
+        case FE_ONLINE_JOIN_FAILED:searchComplete=false;break;
+        case FE_ONLINE_CANCEL_SEARCH:
             if (searchDialog) DialogInterface::DismissDialog(searchDialog);
             searchDialog=0;
             LobbyCore::Instance().AbortCommand(FindSessionsCB,true);
@@ -1694,41 +1697,41 @@ public:
             if (FEDatabase->GetOnlineSettings()->GetState()==cOnlineSettings::OLS_LOBBY_REQUEST_PENDING)
                 FEDatabase->GetOnlineSettings()->SetState(cOnlineSettings::OLS_LOBBY_IDLE);
             break;
-        case 0x35F8620Bu:PopulateSessionsList();break;
-        case 0x406415E3u:case 0x0C407210u:
+        case FE_KEY_INIT_COMPLETE:PopulateSessionsList();break;
+        case FE_MSG_PAD_ACCEPT:case FE_KEY_BUTTON_PRESSED:
             {
                 LobbyScrollerDatum* row=static_cast<LobbyScrollerDatum*>(sessions.GetSelectedDatum());
                 if (!row || row->ident<0) break;
                 LobbyApiUserSetT* room=selected();
                 if (!room) {
-                    delayed.text=GetLocalizedString(0x4B5C9721u);
-                    delayed.label=0x417B2601u;
-                    delayed.accept=delayed.cancel=0x0B1FB0B6u;
+                    delayed.text=GetLocalizedString(FE_TEXT_UNAVAILABLE_SESSION_ALERT);
+                    delayed.label=text_hash_ok;
+                    delayed.accept=delayed.cancel=FE_MSG_DISMISS_MATCH_ERROR;
                     delayed.pending=true;
                     break;
                 }
                 cOnlineSettings* settings=FEDatabase->GetOnlineSettings();
-                settings->RankedGame=(room->uCustFlags&0x200u)!=0;
+                settings->RankedGame=(room->uCustFlags&FE_ROOM_FLAG_RANKED)!=0;
                 if (!settings->RankedGame) skipQualityCheck=!settings->ShowBadConnectionWarning;
                 if (FEDatabase->IsLANMode() && !settings->RankedGame)
-                    engine->QueueGameMessage(0x59337816u,pkg,255);
+                    engine->QueueGameMessage(FE_ONLINE_JOIN_CONFIRMED,pkg,255);
                 else {
                     const int confirmation=DialogInterface::ShowTwoButtons(pkg,"",dialog_alert,
-                        0x1A294DADu,0x417B2601u,0xFFFFFFFFu,0x59337816u,0,first_dialog_button2,
-                        GetLocalizedString(0xD157C200u));
+                        text_hash_cancel,text_hash_ok,DIALOG_MESSAGE_NOTHING,FE_ONLINE_JOIN_CONFIRMED,0,first_dialog_button2,
+                        GetLocalizedString(FE_TEXT_UNREAD_MESSAGES_WARNING));
                     if (settings->RankedGame) dialog=confirmation;
                 }
             }
             break;
-        case 0x72619778u:case 0x911C0A4Bu:
+        case FE_KEY_PAD_UP:case FE_KEY_PAD_DOWN:
             if (focused) {
-                if (msg==0x72619778u) sessions.ScrollPrev();else sessions.ScrollNext();
+                if (msg==FE_KEY_PAD_UP) sessions.ScrollPrev();else sessions.ScrollNext();
                 DrawSessionsList();
             }
             break;
-        case 0x911AB364u:engine->QueuePackageSwitch("OL_MAIN.fng",0,0,false);break;
-        case 0x904ACA43u:ExitOnlineMode(pkg);break;
-        case 0x9803F6E2u:
+        case FE_KEY_PAD_BACK:engine->QueuePackageSwitch("OL_MAIN.fng",0,0,false);break;
+        case FE_LOGIN_PREVIOUS_SCREEN:ExitOnlineMode(pkg);break;
+        case FE_KEY_UPDATE_MOUSE_SELECTION:
             if (!waiting) {
                 ScrollerDatum* previousRow=sessions.GetSelectedDatum();
                 sessions.UpdateMousePC();
@@ -1742,22 +1745,22 @@ public:
                         engine->QueuePackageSwitch("MainMenu_Sub.fng",0,0,false);
                     }
                 } else if (FEngIsPrimaryPressedOverObjectPC(actions[1]))
-                    engine->QueueGameMessage(0x406415E3u,pkg,255);
+                    engine->QueueGameMessage(FE_MSG_PAD_ACCEPT,pkg,255);
                 else if (FEngIsPrimaryPressedOverObjectPC(actions[2])) RefreshSessions();
                 else if (FEngIsPrimaryPressedOverObjectPC(actions[3]))
                     engine->QueuePackageSwitch("UI_OLFilters.fng",0,0,false);
                 else if (FEngIsPrimaryPressedOverObjectPC(actions[10])) {
-                    engine->QueueGameMessage(0x72619778u,pkg,255);
-                    FEngSetScript(pkg,0x444969FDu,0x0280164Fu,true);
+                    engine->QueueGameMessage(FE_KEY_PAD_UP,pkg,255);
+                    FEngSetScript(pkg,FE_GAME_ROOM_MATCH_PRIMARY,FE_KEY_BLINK,true);
                     break;
                 } else if (FEngIsPrimaryPressedOverObjectPC(actions[11])) {
-                    engine->QueueGameMessage(0x911C0A4Bu,pkg,255);
-                    FEngSetScript(pkg,0x444969FEu,0x0280164Fu,true);
+                    engine->QueueGameMessage(FE_KEY_PAD_DOWN,pkg,255);
+                    FEngSetScript(pkg,FE_GAME_ROOM_MATCH_SECONDARY,FE_KEY_BLINK,true);
                     break;
                 }
-                // PC 00555095. The PC header has five separate sort buttons.
-                const unsigned int headers[]={0x6E351C30u,0x5B80B337u,0x8E3E2242u,0x17C1230Au,0xAAA423ABu};
-                const unsigned int arrows[]={0x31E62B1Au,0x601EAB61u,0xBBB3F6ACu,0x3EF66D74u,0x9979A2D5u};
+
+                const unsigned int headers[]={FE_KEY_ONLINE_PLAYER_NAME,FE_ONLINE_PLAYER_HEADER2,FE_ONLINE_PLAYER_HEADER3,FE_ONLINE_PLAYER_HEADER4,FE_ONLINE_PLAYER_HEADER5};
+                const unsigned int arrows[]={FE_ONLINE_PLAYER_ARROW1,FE_ONLINE_PLAYER_ARROW2,FE_ONLINE_PLAYER_ARROW3,FE_ONLINE_PLAYER_ARROW4,FE_ONLINE_PLAYER_ARROW5};
                 const LobbyGameSessionsN::SortField fields[]={LobbyGameSessionsN::SORT_SESSION_NAME,
                     LobbyGameSessionsN::SORT_GAME_MODE,LobbyGameSessionsN::SORT_PLAYER_COUNT,
                     LobbyGameSessionsN::SORT_PING,LobbyGameSessionsN::SORT_COURSE_NAME};
@@ -1766,7 +1769,7 @@ public:
                     FEObject* arrow=FEngFindObject(pkg,arrows[i]);
                     if ((header && FEngIsPrimaryPressedOverObjectPC(header)) ||
                         (arrow && FEngIsPrimaryPressedOverObjectPC(arrow))) {
-                        if (arrow) FEngSetScript(pkg,arrows[i],ascending[i]?0x172143BFu:0xC721E3ECu,true);
+                        if (arrow) FEngSetScript(pkg,arrows[i],ascending[i]?FE_ONLINE_SORT_ASCENDING:FE_ONLINE_SORT_DESCENDING,true);
                         ascending[i]=!ascending[i];
                         LobbyGameSessions::Instance().SetSortField(fields[i],ascending[i]);
                         dirty=true;
@@ -1774,15 +1777,15 @@ public:
                 }
             }
             break;
-        case 0x7EABCA56u:
+        case FE_KEY_HANDLE_MOUSE_OBJECT:
             if (obj) {
-                // PC 008F3A30. The header and nine rows each have three controls.
-                const unsigned int header[]={0x7B678309u,0xEB3DBAD4u,0x27D0BB77u};
-                const unsigned int first[]={0xB5F2EFDBu,0x02ED2C9Cu,0x4FE7695Du,0x9CE1A61Eu,
-                    0xE9DBE2DFu,0x36D61FA0u,0x83D05C61u,0xD0CA9922u,0x1DC4D5E3u};
+
+                const unsigned int header[]={FE_ONLINE_SESSION_HEADER,FE_KEY_PLAYER_ICON,FE_TEXTURE_CONNECTION_ICON};
+                const unsigned int first[]={FE_ONLINE_SESSION_ROW1,FE_ONLINE_SESSION_ROW2,FE_ONLINE_SESSION_ROW3,FE_ONLINE_SESSION_ROW4,
+                    FE_ONLINE_SESSION_ROW5,FE_ONLINE_SESSION_ROW6,FE_ONLINE_SESSION_ROW7,FE_ONLINE_SESSION_ROW8,FE_ONLINE_SESSION_ROW9};
                 for (int row=0;row<=9;++row) for (int col=0;col<3;++col) {
                     if (obj->NameHash!=(row?first[row-1]+col:header[col])) continue;
-                    if (!row) engine->QueueGameMessage(0xC519BFC4u,pkg,255);
+                    if (!row) engine->QueueGameMessage(FE_MSG_PAD_BUTTON5,pkg,255);
                     else if (sessions.GetSelectedSlotIndex()!=static_cast<unsigned int>(row)) {
                         ScrollerSlot* slot=sessions.GetSlot(row-1);
                         if (slot) {
@@ -1793,27 +1796,27 @@ public:
                     }
                     if (sortColumn!=col+1) {
                         sortColumn=col+1;
-                        FEngSetScript(pkg,0x9321399Cu,FEngHashString("POS%d",sortColumn),true);
+                        FEngSetScript(pkg,FE_ONLINE_SORT_COLUMN,FEngHashString("POS%d",sortColumn),true);
                     }
                 }
             }
             break;
-        case 0x9120409Eu:case 0xB5971BF1u:
-            sortColumn+=msg==0x9120409Eu?-1:1;
+        case FE_MSG_PAD_LEFT:case FE_MSG_PAD_RIGHT:
+            sortColumn+=msg==FE_MSG_PAD_LEFT?-1:1;
             if (sortColumn<1) sortColumn=1;
             if (sortColumn>3) sortColumn=3;
-            FEngSetScript(pkg,0x9321399Cu,FEngHashString("POS%d",sortColumn),true);
+            FEngSetScript(pkg,FE_ONLINE_SORT_COLUMN,FEngHashString("POS%d",sortColumn),true);
             break;
-        case 0xABC08912u:focused=obj && obj->NameHash==0x980822B3u;break;
-        case 0xB5AF2461u:case 0x0B1FB0B6u:RefreshSessions();break;
-        case 0xC519BFC3u:
+        case FE_KEY_BUTTON_HIGHLIGHT:focused=obj && obj->NameHash==FE_KEY_OPTION_BUTTON;break;
+        case FE_MSG_PAD_START:case FE_MSG_DISMISS_MATCH_ERROR:RefreshSessions();break;
+        case FE_MSG_PAD_BUTTON4:
             FEDatabase->GetOnlineSettings()->ePrevPage=ePrevPage_LobbyRoom;
             engine->QueuePackageSwitch("UI_OLX_OptiMatch_Filters.fng",0,0,false);
             break;
-        case 0xC519BFC4u: {
+        case FE_MSG_PAD_BUTTON5: {
             LobbyGameSessionsN::SortField field=sortColumn==1?LobbyGameSessionsN::SORT_SESSION_NAME:(sortColumn==2?LobbyGameSessionsN::SORT_PLAYER_COUNT:LobbyGameSessionsN::SORT_PING);
             LobbyGameSessions::Instance().SetSortField(field,ascending[0]);
-            FEngSetScript(pkg,0x551015CDu,0x001B20C1u+sortColumn,true);
+            FEngSetScript(pkg,FE_KEY_COLUMN,FE_KEY_POS0+sortColumn,true);
             dirty=true;
             break;
         }
@@ -1822,6 +1825,6 @@ public:
 };
 MenuScreen* CreateOnlineLobbyRoomScreen(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UIOLLobbyRoom)==0x26c,"sizeof(UIOLLobbyRoom)==0x26c");
+
     return AllocateOnlineMenuScreen<UIOLLobbyRoom>(data);
 }

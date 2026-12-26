@@ -7,8 +7,7 @@
 #include "../camera/Camera.hpp"
 #include <cmath>
 
-// Whole native0072B780..0072B9B8; original SkidSet::AddSegment.
-int SkidSet::AddSegment(bVector3* position,bVector3* widthVector,bool,float intensity)
+int SkidSet::AddSegment(bVector3* position,bVector3* delta_position,bool skid_is_flaming,float intensity)
 {
     float distance=0.0f;
     bVector3 direction(0.0f, 0.0f, 0.0f, 0.0f);
@@ -42,7 +41,7 @@ int SkidSet::AddSegment(bVector3* position,bVector3* widthVector,bool,float inte
         }
         LastSegmentLength=distance;
     }
-    segment->SetPoints(position,widthVector);
+    segment->SetPoints(position,delta_position);
     segment->SetIntensity(static_cast<unsigned char>(static_cast<int>(static_cast<long double>(intensity)*255.0f)));
     bExpandBoundingBox(&BBoxMin,&BBoxMax,position,distance);
     bExpandBoundingBox(pClan->GetBBoxMin(),pClan->GetBBoxMax(),&BBoxMin,&BBoxMax);
@@ -51,23 +50,21 @@ int SkidSet::AddSegment(bVector3* position,bVector3* widthVector,bool,float inte
     return 0;
 }
 
-// Whole native0072F120..0072F229; original SkidMaker::MakeSkid.
-void SkidMaker::MakeSkid(Car* car,bVector3* position,bVector3* widthVector,int terrain,float intensity)
+void SkidMaker::MakeSkid(Car* pCar,bVector3* position,bVector3* delta_position,int terrain_type,float intensity)
 {
-    // The obsolete non-null Car path literally supplies NULL as the first
-    // distance operand in this PC build. The current vehicle callers pass0.
-    if(car&&PcDistanceVector3(0,position)>4.0f)return;
+
+    if(pCar&&PcDistanceVector3(0,position)>4.0f)return;
     if(!pSkidSet) {
-        pSkidSet=CreateNewSkidSet(this,position,widthVector,terrain,intensity);return;
+        pSkidSet=CreateNewSkidSet(this,position,delta_position,terrain_type,intensity);return;
     }
-    if(pSkidSet->TheTerrainType==terrain&&!pSkidSet->AddSegment(position,widthVector,false,intensity))return;
+    if(pSkidSet->TheTerrainType==terrain_type&&!pSkidSet->AddSegment(position,delta_position,false,intensity))return;
     SkidSet* previous=pSkidSet;
     bVector3 lastPosition,lastWidth;
     previous->GetLastPoints(&lastPosition,&lastWidth);
     const float lastIntensity=previous->GetLastIntensity();
     previous->FinishedAddingSkids();
-    SkidSet* next=CreateNewSkidSet(this,&lastPosition,&lastWidth,terrain,lastIntensity);
-    next->AddSegment(position,widthVector,false,intensity);
+    SkidSet* next=CreateNewSkidSet(this,&lastPosition,&lastWidth,terrain_type,lastIntensity);
+    next->AddSegment(position,delta_position,false,intensity);
     pSkidSet=next;
 }
 
@@ -81,16 +78,10 @@ int PlotSkidPointsInCaffeine=0;
 TextureInfo* SkidTextureInfo[29];
 #pragma bss_seg()
 
-// Original Skids.hpp type01738880 names these APIs and the two fields.
-// Complete native RenderSkids7267E5..7267EC and AddSegment72B921..72B929
-// use BBoxMax+50/BBoxMin+60 directly. This binding supplies no new author credit.
 bVector3* SkidSet::GetBBoxMin() { return &BBoxMin; }
 bVector3* SkidSet::GetBBoxMax() { return &BBoxMax; }
 
-// Whole native00722140..00722285. The previous/current segment endpoints
-// occupy polygon vertices0/3 and1/2 respectively. Byte intensity subtraction
-// is independent for the two pairs; texture selection is repeated at each draw.
-void SkidSet::Render(eView* view,unsigned char fade)
+void SkidSet::Render(eView* view,unsigned char intensityReduction)
 {
     if(!SkidTextureInfo[TheTerrainType])return;
     ePoly polygon;
@@ -103,8 +94,8 @@ void SkidSet::Render(eView* view,unsigned char fade)
             polygon.Vertices[vertex].z+=0.05000000074505806f;
         const unsigned char previousIntensity=previous.GetIntensity();
         const unsigned char currentIntensity=current.GetIntensity();
-        const unsigned char previousAlpha=fade>previousIntensity?0:static_cast<unsigned char>(previousIntensity-fade);
-        const unsigned char currentAlpha=fade>currentIntensity?0:static_cast<unsigned char>(currentIntensity-fade);
+        const unsigned char previousAlpha=intensityReduction>previousIntensity?0:static_cast<unsigned char>(previousIntensity-intensityReduction);
+        const unsigned char currentAlpha=intensityReduction>currentIntensity?0:static_cast<unsigned char>(currentIntensity-intensityReduction);
         for(int vertex=0;vertex<4;++vertex) {
             polygon.Colours[vertex][0]=128;polygon.Colours[vertex][1]=128;polygon.Colours[vertex][2]=128;
             polygon.Colours[vertex][3]=(vertex==0||vertex==3)?previousAlpha:currentAlpha;
@@ -113,13 +104,11 @@ void SkidSet::Render(eView* view,unsigned char fade)
     }
 }
 
-// Whole native007267C0..007268B7. Visible rendered sets move to the front
-// of the global age list. Clan pointer nodes retain their own iteration order.
 void RenderSkids(eView* view,Clan* clan)
 {
     bNode* const sentinel=&clan->SkidSetList.HeadNode;
-    for(bNode* node=sentinel->Next;node!=sentinel;node=node->Next) {
-        SkidSet* set=static_cast<SkidSet*>(static_cast<bPNode*>(node)->Object);
+    for(bNode* listNode=sentinel->Next;listNode!=sentinel;listNode=listNode->Next) {
+        SkidSet* set=static_cast<SkidSet*>(static_cast<bPNode*>(listNode)->Object);
         if(view->GetVisibleState(set->GetBBoxMin(),set->GetBBoxMax(),0)==EVISIBLESTATE_NOT)continue;
         const float distance=PcDistanceVector3(set->GetBBoxCentre(),view->GetCamera()->GetPosition());
         const float pixels=static_cast<float>(view->GetPixelSize(distance,1.0f));
@@ -135,7 +124,6 @@ void RenderSkids(eView* view,Clan* clan)
     }
 }
 
-// PC 00721FC0; PS2 SetPoints__11SkidSegmentP8bVector3T1.
 void SkidSegment::SetPoints(bVector3* position,bVector3* delta_position)
 {
     float x=position->x;
@@ -152,7 +140,6 @@ void SkidSegment::SetPoints(bVector3* position,bVector3* delta_position)
     DeltaPosition[2]=static_cast<signed char>(dz);
 }
 
-// PC 00722030; PS2 GetPoints__11SkidSegmentP8bVector3T1.
 void SkidSegment::GetPoints(bVector3* position,bVector3* delta_position)
 {
     float x=Position[0];
@@ -172,7 +159,6 @@ void SkidSegment::GetPoints(bVector3* position,bVector3* delta_position)
     }
 }
 
-// PC 007220B0; PS2 GetEndPoints__11SkidSegmentP8bVector3T1.
 void SkidSegment::GetEndPoints(bVector3* left_point,bVector3* right_point)
 {
     float x=Position[0];
@@ -189,7 +175,6 @@ void SkidSegment::GetEndPoints(bVector3* left_point,bVector3* right_point)
     right_point->z=z-dz;
 }
 
-// PC 0072EFA0; PS2 __7SkidSetP9SkidMakerP8bVector3T2if.
 #pragma inline_depth(0)
 SkidSet::SkidSet(SkidMaker* skid_maker,bVector3* position,bVector3* delta_position,int terrain_type,float intensity)
 {
@@ -209,7 +194,6 @@ SkidSet::SkidSet(SkidMaker* skid_maker,bVector3* position,bVector3* delta_positi
 }
 #pragma inline_depth()
 
-// PC 0072D470; PS2 _$_7SkidSet.
 __declspec(noinline) SkidSet::~SkidSet()
 {
     if (pSkidMaker) pSkidMaker->MakeNoSkid();
@@ -218,7 +202,6 @@ __declspec(noinline) SkidSet::~SkidSet()
     bPNode::Free(node);
 }
 
-// PC 00726780; PS2 FinishedAddingSkids__7SkidSet.
 void SkidSet::FinishedAddingSkids()
 {
     if (pSkidMaker)
@@ -228,13 +211,11 @@ void SkidSet::FinishedAddingSkids()
     }
 }
 
-// PC 007267A0; PS2 MakeNoSkid__9SkidMaker.
 void SkidMaker::MakeNoSkid()
 {
     if (pSkidSet) pSkidSet->FinishedAddingSkids();
 }
 
-// PC 00722290; PS2 InitSkids__Fi.
 void InitSkids(int max_skids)
 {
     if (!SkidSetSlotPool)
@@ -251,7 +232,6 @@ void InitSkids(int max_skids)
     PlotSkidPointsInCaffeine=0;
 }
 
-// PC 00722310; PS2 CloseSkids__Fv.
 void CloseSkids()
 {
     if (SkidSetSlotPool)
@@ -262,14 +242,12 @@ void CloseSkids()
     for (int n=0;n<29;++n) SkidTextureInfo[n]=0;
 }
 
-// PC 0072D4E0; PS2 DeleteThisSkid__FP7SkidSet.
 void DeleteThisSkid(SkidSet* skid_set)
 {
     skid_set->Remove();
     delete skid_set;
 }
 
-// PC 0072D510; PS2 DeleteAllSkids__Fv.
 void DeleteAllSkids()
 {
     while (SkidSetList.HeadNode.Next!=&SkidSetList.HeadNode)
@@ -279,7 +257,6 @@ void DeleteAllSkids()
     }
 }
 
-// PC 0072F030; PS2 CreateNewSkidSet__FP9SkidMakerP8bVector3T1if.
 SkidSet* CreateNewSkidSet(SkidMaker* skid_maker,bVector3* position,bVector3* delta_position,int terrain_type,float intensity)
 {
     if (bIsSlotPoolFull(SkidSetSlotPool))

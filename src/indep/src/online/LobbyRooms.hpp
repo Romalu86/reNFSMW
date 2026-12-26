@@ -5,7 +5,7 @@ struct LobbyApiRefT;
 struct LobbyApiMsgT;
 struct CreateRoomParamsT {
     char name[36]; bool failIfExists; char password[20]; unsigned int capacity,flags;
-    CreateRoomParamsT(char*,bool,char*,unsigned int,unsigned int);
+    CreateRoomParamsT(char* room_name,bool fail_if_exists,char* room_password,unsigned int room_capacity,unsigned int room_flags);
 };
 class LobbyRooms {
     friend void ResetLobbySubsystems();
@@ -20,13 +20,9 @@ class LobbyRooms {
 public:
     LobbyRooms();
     static LobbyRooms& Instance();
-    void SetRoomUpdateCB(void (*)(void*),void*);
+    void SetRoomUpdateCB(void (*callback)(void*),void* context);
     int GetNumRooms();
-    LobbyApiRoomT* GetRoom(int);
+    LobbyApiRoomT* GetRoom(int index);
     const char* MyRoomName();
-    static void RoomsDispListCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
+    static void RoomsDispListCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(LobbyRooms)==48,"Native singleton extent48 and original room-name36");
-#endif

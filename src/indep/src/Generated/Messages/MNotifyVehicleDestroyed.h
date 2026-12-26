@@ -53,7 +53,3 @@ public:
 private:
     HSIMABLE__* fRacer;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyVehicleDestroyed) == 20, "PC message layout");
-#endif

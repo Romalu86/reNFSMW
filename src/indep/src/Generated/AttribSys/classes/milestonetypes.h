@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 
 namespace Attrib { namespace Gen {
@@ -25,32 +26,29 @@ public:
     }
     const int& LocalizationTag() const
     {
-        const int* value = static_cast<const int*>(GetAttributePointer(0xDB89AB5Cu, 0));
+        const int* value = static_cast<const int*>(GetAttributePointer(ATTR_KEY_LOCALIZATION_TAG, 0));
         if (!value)
             value = static_cast<const int*>(DefaultDataArea(4));
         return *value;
     }
-    // PC 005DA810.
-    static unsigned int ClassKey() { return 0xE4C3D904u; }
+
+    static unsigned int ClassKey() { return GAMEPLAY_ATTRIBUTE_KEY_MILESTONE_TYPES; }
 };
 
 } }
-
 
 inline const int& Attrib::Gen::milestonetypes::MilestoneType() const
 {
     return static_cast<const _LayoutStruct*>(mLayoutPtr)->MilestoneType;
 }
 
-
 inline const bool& Attrib::Gen::milestonetypes::ResetWhenPursuitStarts() const
 {
-    const bool* value = static_cast<const bool*>(GetAttributePointer(0xAB4A196Fu, 0));
+    const bool* value = static_cast<const bool*>(GetAttributePointer(ATTR_KEY_RESET_WHEN_PURSUIT_STARTS, 0));
     if (!value) value = static_cast<const bool*>(DefaultDataArea(1));
     return *value;
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::milestonetypes::~milestonetypes()
 {
 

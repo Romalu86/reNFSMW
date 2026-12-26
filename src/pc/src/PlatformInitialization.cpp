@@ -14,12 +14,10 @@
 #include <cstdlib>
 #include <cstring>
 
-// PC platform placement and descriptive identifiers are recorded separately.
-// PS2 establishes InitPlatform's name, but not a Windows source-file owner.
 #if !defined(__MINGW32__)
-extern "C" int _stricmp(const char*, const char*);
+extern "C" int _stricmp(const char* firstString, const char* secondString);
 #endif
-extern "C" void _exit(int);
+extern "C" void _exit(int exitCode);
 void InitializePrintChannels();
 void THREAD_init();
 int TIMER_init(int frequency);
@@ -30,7 +28,6 @@ extern int pcRegionConfigurationStatus;
 extern eBuildRegion pcConfiguredBuildRegion;
 extern bool pcAlternateSlusCodeFlag;
 
-// Native zero-filled buffers at0093DC08/0093DD0C, each bounded by260 bytes.
 #pragma bss_seg(push, ".bss$X52")
 char gPcDiscFileRoot[260];
 #pragma bss_seg(pop)
@@ -47,7 +44,6 @@ extern bool limitLegacyNvidiaShaders;
 int gPcBootDiscRescan = 1;
 int gPcBootDiscOverride = 1;
 
-// Actual12-byte records at008FB578, followed by the null-name terminator.
 struct RegistryLanguageEntry {
     const char* name;
     int language;
@@ -73,8 +69,6 @@ static const RegistryLanguageEntry RegistryLanguages[] = {
     { 0, 0, BUILD_REGION_AMERICA }
 };
 
-// PC006CB680..006CB9C8. Keep the original failed-open/close behavior and
-// registry call arguments, including the reserved value1 in RegSetValueExA.
 bool PcLoadPlatformRegistry() {
     HKEY key;
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE,
@@ -157,10 +151,8 @@ bool PcLoadPlatformRegistry() {
     return true;
 }
 
-// Actual shared allocator pointer00910EF4 is defined by bMemory.cpp.
 extern EA::Allocator::IAllocator* gMemoryAllocator;
 
-// PC006CB9D0..006CBA26. Other options remain exactly as returned by getopts.
 void PcApplyDiscFileRoot() {
     FILESYSOPTS options;
     options.size = sizeof(options);
@@ -172,7 +164,6 @@ void PcApplyDiscFileRoot() {
     FILE_setopts(&options);
 }
 
-// PC006CBA70..006CBAEE. The final streaming flag reset follows the disc scan.
 void PcInitializeFilePaths() {
     SetErrorMode(1);
     gPcInstallDirectory[0] = 0;
@@ -194,7 +185,6 @@ void PcInitializeFilePaths() {
     }
 }
 
-// PC006CBB70..006CBBFC. Preserve the literal override and marker-file gates.
 bool PcConfirmBootMedia() {
     for (;;) {
         const bool found = gPcBootDiscRescan
@@ -208,7 +198,6 @@ bool PcConfirmBootMedia() {
     }
 }
 
-// PC006CB400..006CB47C. The failure path uses quick CRT _exit, not exit.
 void InitPlatform(int argc, char** argv) {
     bWareInit();
     bMemoryInit();
@@ -227,8 +216,6 @@ void InitPlatform(int argc, char** argv) {
     }
 }
 
-// PC006CBC00..006CBD12. Keep the four-scan limit, one-second retries, and
-// the signed process-count threshold. The Win32 snapshot failure returns false.
 bool PcIsProcessCountOverLimit(const char* executableName, int maximumCount) {
     PROCESSENTRY32 process = {};
     char filename[260];

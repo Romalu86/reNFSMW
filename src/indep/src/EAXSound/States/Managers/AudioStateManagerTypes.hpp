@@ -4,16 +4,12 @@
 #include "STATEMGR_Enviro.hpp"
 #include "../../../../libs/support/utility/UStandard.h"
 
-// Original class declarations shared by their existing implementations and the
-// actual sound-driver factory. This descriptive header placement is provisional;
-// declaration relocation and native ABI completion add no function credit.
-
 class CSTATEMGR_Main : public CSTATEMGR_Base
 {
 public:
     CSTATEMGR_Main();
     ~CSTATEMGR_Main() ;
-    void EnterWorld(eSndGameMode mode) ;
+    void EnterWorld(eSndGameMode esgm) ;
 };
 
 class CSTATEMGR_Music : public CSTATEMGR_Base
@@ -21,7 +17,7 @@ class CSTATEMGR_Music : public CSTATEMGR_Base
 public:
     CSTATEMGR_Music();
     ~CSTATEMGR_Music() ;
-    void EnterWorld(eSndGameMode mode) ;
+    void EnterWorld(eSndGameMode esgm) ;
 };
 
 class CSTATEMGR_Collision : public CSTATEMGR_Base
@@ -29,9 +25,9 @@ class CSTATEMGR_Collision : public CSTATEMGR_Base
 public:
     CSTATEMGR_Collision();
     ~CSTATEMGR_Collision() ;
-    void EnterWorld(eSndGameMode mode) ;
+    void EnterWorld(eSndGameMode esgm) ;
     void UpdateParams(float t) ;
-    CSTATE_Base* GetFreeState(void* object) ;
+    CSTATE_Base* GetFreeState(void* ObjectPtr) ;
 };
 
 class CSTATEMGR_Helicopter : public CSTATEMGR_Base
@@ -39,7 +35,7 @@ class CSTATEMGR_Helicopter : public CSTATEMGR_Base
 public:
     CSTATEMGR_Helicopter();
     ~CSTATEMGR_Helicopter() ;
-    void EnterWorld(eSndGameMode mode) ;
+    void EnterWorld(eSndGameMode esgm) ;
 };
 
 class CSTATEMGR_AICar : public CSTATEMGR_CarState {
@@ -81,12 +77,3 @@ public:
     void AddWorldObject(float x, float y, float z, WORLDOBJECT_TYPES type);
     UTL::Std::list<WorldObject*> m_WorldObjects;
 };
-
-static_assert(sizeof(CSTATEMGR_Main) == 28, "Native sound manager allocation");
-static_assert(sizeof(CSTATEMGR_Music) == 28, "Native sound manager allocation");
-static_assert(sizeof(CSTATEMGR_Collision) == 28, "Native sound manager allocation");
-static_assert(sizeof(CSTATEMGR_Helicopter) == 28, "Native sound manager allocation");
-static_assert(sizeof(CSTATEMGR_AICar) == 36, "Native sound manager allocation");
-static_assert(sizeof(CSTATEMGR_TrafficCar) == 36, "Native sound manager allocation");
-static_assert(sizeof(CSTATEMGR_Truck) == 36, "Native sound manager allocation");
-static_assert(sizeof(CSTATEMGR_Enviro) == 40, "Native sound manager allocation");

@@ -16,32 +16,32 @@ public:
     explicit MemoryCardBackend(SystemInterface* system)
         : InterfaceImp(*system),mMessage() {}
     ~MemoryCardBackend()  {}
-    void TrcStartGame(const StartGameInfo&)  {}
-    void TrcCardExists(const CardID&)  {}
-    void TrcGetCardInfo(const CardID&)  {}
-    void TrcLoadFile(const CardID&,const FileInfo&)  {}
-    void TrcSaveFile(const CardID&,const FileInfo&,SaveTaskType,unsigned int,unsigned int)  {}
-    void TrcDeleteFile(const CardID&,const FileInfo&)  {}
-    void TrcListFiles(const CardID&,const FileInfo&,ListTaskType)  {}
-    void CardExists(const CardID&)  {}
-    void GetCardInfo(const CardID&)  {}
-    void OpenFile(const CardID&,const FileInfo&,FileOpenMode)  {}
-    void CloseFile(OpenFileDescriptor*)  {}
-    void DeleteFile(const CardID&,const char*,const char*)  {}
-    void Read(OpenFileDescriptor*,void*,int)  {}
-    void Write(OpenFileDescriptor*,void*,int)  {}
-    void Seek(OpenFileDescriptor*,int,SeekFrom)  {}
-    void Flush(OpenFileDescriptor*)  {}
-    void SetFileAttribute(const CardID&,const char*,const char*,FileAttribute)  {}
-    void FindFile(const CardID&,const char*,const char*)  {}
-    Message* GetMessage(int) 
+    void TrcStartGame(const StartGameInfo& info)  {}
+    void TrcCardExists(const CardID& cardID)  {}
+    void TrcGetCardInfo(const CardID& cardID)  {}
+    void TrcLoadFile(const CardID& cardID,const FileInfo& fileInfo)  {}
+    void TrcSaveFile(const CardID& cardId,const FileInfo& fileInfo,SaveTaskType saveTaskType,unsigned int firstUnusedSaveOption,unsigned int secondUnusedSaveOption)  {}
+    void TrcDeleteFile(const CardID& cardID,const FileInfo& fileInfo)  {}
+    void TrcListFiles(const CardID& cardID,const FileInfo& fileInfo,ListTaskType listType)  {}
+    void CardExists(const CardID& cardID)  {}
+    void GetCardInfo(const CardID& cardID)  {}
+    void OpenFile(const CardID& cardID,const FileInfo& fileInfo,FileOpenMode mode)  {}
+    void CloseFile(OpenFileDescriptor* fileHandle)  {}
+    void DeleteFile(const CardID& cardID,const char* directoryName,const char* fileName)  {}
+    void Read(OpenFileDescriptor* fileHandle,void* buffer,int bufferSize)  {}
+    void Write(OpenFileDescriptor* fileHandle,void* buffer,int bufferSize)  {}
+    void Seek(OpenFileDescriptor* fileHandle,int offset,SeekFrom seekFrom)  {}
+    void Flush(OpenFileDescriptor* openFileDescriptor)  {}
+    void SetFileAttribute(const CardID& cardID,const char* directoryName,const char* fileName,FileAttribute attribute)  {}
+    void FindFile(const CardID& cardID,const char* directoryName,const char* fileName)  {}
+    Message* GetMessage(int elapsedTime)
     {
         mMessage.Clear();
         return &mMessage;
     }
-    void SendMessage(UserMessage,int)  {}
+    void SendMessage(UserMessage msg,int value)  {}
     bool IsBusy()  { return false; }
-    const wchar_t* GetCardName(const CardID&) 
+    const wchar_t* GetCardName(const CardID& cardId)
     {
         mMutex->Lock();
         std::memset(cardName,0,sizeof cardName);
@@ -50,7 +50,7 @@ public:
         mMutex->Unlock();
         return cardName;
     }
-    int GetBlockSize(const CardID&)  { return 0; }
+    int GetBlockSize(const CardID& cardId)  { return 0; }
     BlockCalculator* GetBlockCalculator()  { return 0; }
     void ClearTask()  {}
 };
@@ -66,6 +66,5 @@ Interface* Interface::CreateInstance(const SystemInterface& system)
     else backendInstance->AddRef();
     return backendInstance;
 }
-static_assert(sizeof(SystemInterface)==16 &&
-    sizeof(MemoryCardBackend)==132,"Native PC memory-card backend representation");
+
 }

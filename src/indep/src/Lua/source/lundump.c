@@ -1,9 +1,3 @@
-/*
-** $Id: lundump.c,v 1.49 2003/04/07 20:34:20 lhf Exp $
-** load pre-compiled Lua chunks
-** See Copyright Notice in lua.h
-*/
-
 #define lundump_c
 
 #include "lua.h"
@@ -104,7 +98,7 @@ static TString* LoadString (LoadState* S)
  {
   char* s=luaZ_openspace(S->L,S->b,size);
   ezread(S,s,size);
-  return luaS_newlstr(S->L,s,size-1);		/* remove trailing '\0' */
+  return luaS_newlstr(S->L,s,size-1);
  }
 }
 
@@ -142,7 +136,7 @@ static void LoadUpvalues (LoadState* S, Proto* f)
 {
  int i,n;
  n=LoadInt(S);
- if (n!=0 && n!=f->nups) 
+ if (n!=0 && n!=f->nups)
   luaG_runerror(S->L,"bad nupvalues in %s: read %d; expected %d",
 		S->name,n,f->nups);
  f->upvalues=luaM_newvector(S->L,n,TString*, LUAALLOC_TSTRINGPTR);
@@ -233,11 +227,11 @@ static void LoadHeader (LoadState* S)
   luaG_runerror(S->L,"%s too new: "
 	"read version %d.%d; expected at most %d.%d",
 	S->name,V(version),V(VERSION));
- if (version<VERSION0)				/* check last major change */
+ if (version<VERSION0)
   luaG_runerror(S->L,"%s too old: "
 	"read version %d.%d; expected at least %d.%d",
 	S->name,V(version),V(VERSION0));
- S->swap=(luaU_endianness()!=LoadByte(S));	/* need to swap bytes? */
+ S->swap=(luaU_endianness()!=LoadByte(S));
  TESTSIZE(sizeof(int),"int");
  TESTSIZE(sizeof(size_t), "size_t");
  TESTSIZE(sizeof(Instruction), "Instruction");
@@ -247,7 +241,7 @@ static void LoadHeader (LoadState* S)
  TESTSIZE(SIZE_C, "C");
  TESTSIZE(sizeof(lua_Number), "number");
  x=LoadNumber(S);
- if ((long)x!=(long)tx)		/* disregard errors in last bits of fraction */
+ if ((long)x!=(long)tx)
   luaG_runerror(S->L,"unknown number format in %s",S->name);
 }
 
@@ -257,9 +251,6 @@ static Proto* LoadChunk (LoadState* S)
  return LoadFunction(S,NULL);
 }
 
-/*
-** load precompiled chunk
-*/
 Proto* luaU_undump (lua_State* L, ZIO* Z, Mbuffer* buff)
 {
  LoadState S;
@@ -276,9 +267,6 @@ Proto* luaU_undump (lua_State* L, ZIO* Z, Mbuffer* buff)
  return LoadChunk(&S);
 }
 
-/*
-** find byte order
-*/
 int luaU_endianness (void)
 {
  int x=1;

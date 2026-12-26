@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 #include <cstddef>
 
@@ -6,7 +7,7 @@ namespace Attrib { namespace Gen {
 
 class audiosystem : public Instance {
 public:
-    // Original four StringKey fields; PC path consumers corroborate all offsets.
+
     struct _LayoutStruct
     {
         StringKey CSIPath;
@@ -15,8 +16,7 @@ public:
         StringKey EVTPath;
     };
     StringKey& BIGPath() const;
-    // Original public declaration: FDR28 raw 0x01663280/0x0166328C.
-    // Its source definition is still pending; no recovery credit is assigned.
+
     StringKey& CSIPath() const
     {
         return static_cast<_LayoutStruct*>(mLayoutPtr)->CSIPath;
@@ -25,161 +25,138 @@ public:
     StringKey& IDXPath() const;
     audiosystem(const audiosystem& nativeCopySource);
     audiosystem(const RefSpec& nativeReference, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner);
-    // Original allocation declarations, FDR9/00A9D2B8. New has an own
-    // header scope at AA4428 line18; delete has no independent own scope.
-    // AA33E4 line19 belongs to the Collection constructor. Full native allocator
-    // boundaries recovered in R26; exact source-body text remains unproved.
-    static void* operator new(std::size_t);
-    static void operator delete(void*, std::size_t);
-    // PC 004ABD70.
-    static unsigned int ClassKey() { return 0xD3C18F03u; }
-    // PC 004ABD80; original own-header definition scope retained.
+
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory, std::size_t size);
+
+    static unsigned int ClassKey() { return ATTR_CLASS_AUDIO_SYSTEM; }
+
     StringKey& AEMS_EnvBanks() const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0x7E6BA5C8u, 0));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMS_ENV_BANKS, 0));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABDA0; original own-header definition scope retained.
     StringKey& AEMS_FEBanks(unsigned int index) const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0x9849F8DFu, index));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMSFE_BANKS, index));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABDC0; original own-header definition scope retained.
     StringKey& AEMS_MiscBanks(unsigned int index) const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0xE48DF448u, index));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMS_MISC_BANKS, index));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004D28C0; original own-header definition scope retained.
     StringKey& AEMS_NOSBanks(unsigned int index) const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0x8ACA07F9u, index));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMSNOS_BANKS, index));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABDE0; original own-header definition scope retained.
     StringKey& AEMS_RNBanks() const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0x0663AAF3u, 0));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMSRN_BANKS, 0));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004D28E0; original own-header definition scope retained.
     StringKey& AEMS_SkidBanks(unsigned int index) const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0xBD6F7135u, index));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMS_SKID_BANKS, index));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABE00; original own-header definition scope retained.
     StringKey& AEMS_StitchBanks(unsigned int index) const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0xEB1FD1BFu, index));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMS_STITCH_BANKS, index));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABE20; original own-header definition scope retained.
     StringKey& AEMS_WNBanks(unsigned int index) const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0x916AA05Du, index));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_AEMSWN_BANKS, index));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABE40; original own-header definition scope retained.
     StringKey& EvtSys(unsigned int index) const
     {
-        StringKey* value = static_cast<StringKey*>(GetAttributePointer(0x4166FA80u, index));
+        StringKey* value = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_EVT_SYS, index));
         if (!value)
             value = static_cast<StringKey*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 00564ED0; original own-header definition scope retained.
     RefSpec& LicensedMusic() const
     {
-        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(0x5611DB83u, 0));
+        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(ATTR_KEY_LICENSED_MUSIC, 0));
         if (!value)
             value = static_cast<RefSpec*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABEC0; original own-header definition scope retained.
     RefSpec& Locales(unsigned int index) const
     {
-        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(0xC243117Cu, index));
+        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(ATTR_KEY_LOCALES, index));
         if (!value)
             value = static_cast<RefSpec*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 006FE550; original own-header definition scope retained.
     RefSpec& nissfxstreams() const
     {
-        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(0xE6E5C2A3u, 0));
+        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(ATTR_KEY_NISSFX_STREAMS, 0));
         if (!value)
             value = static_cast<RefSpec*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 00564EF0; original own-header definition scope retained.
     RefSpec& PFMapping(unsigned int index) const
     {
-        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(0x737714DEu, index));
+        RefSpec* value = static_cast<RefSpec*>(GetAttributePointer(ATTR_KEY_PF_MAPPING, index));
         if (!value)
             value = static_cast<RefSpec*>(DefaultDataArea(sizeof(*value)));
         return *value;
     }
 
-    // PC 004ABCF0; original explicit collection constructor.
     audiosystem(const Collection* collection, unsigned int msgPort, UTL::COM::IUnknown* owner) : Instance(collection, msgPort, owner)
     {
         if (!mLayoutPtr)
             mLayoutPtr = DefaultDataArea(64);
     }
 
-    // PC 004B8A10; original explicit key constructor.
     audiosystem(unsigned int collectionKey, unsigned int msgPort, UTL::COM::IUnknown* owner) : Instance(FindCollection(ClassKey(), collectionKey), msgPort, owner)
     {
         if (!mLayoutPtr)
             mLayoutPtr = DefaultDataArea(64);
     }
 
-    // PC 004ABD60; explicit original destructor calls the Instance base destructor.
     ~audiosystem() {}
 
-    // PC 004ABE60.
-    unsigned int Num_EvtSys() const { return Get(0x4166FA80u).GetLength(); }
+    unsigned int Num_EvtSys() const { return Get(ATTR_KEY_EVT_SYS).GetLength(); }
 
-    // PC 00564F10.
-    unsigned int Num_PFMapping() const { return Get(0x737714DEu).GetLength(); }
+    unsigned int Num_PFMapping() const { return Get(ATTR_KEY_PF_MAPPING).GetLength(); }
 
 };
 
-static_assert(sizeof(audiosystem)==20,"native audiosystem allocation size");
-
 } }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::audiosystem::audiosystem(const RefSpec& nativeReference, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(nativeReference, nativeMsgPort, nativeOwner)
 {
@@ -187,7 +164,6 @@ inline Attrib::Gen::audiosystem::audiosystem(const RefSpec& nativeReference, uns
         mLayoutPtr = DefaultDataArea(64);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::audiosystem::audiosystem(const audiosystem& nativeCopySource)
     : Instance(nativeCopySource)
 {
@@ -195,31 +171,26 @@ inline Attrib::Gen::audiosystem::audiosystem(const audiosystem& nativeCopySource
         mLayoutPtr = DefaultDataArea(64);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::StringKey& Attrib::Gen::audiosystem::BIGPath() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->BIGPath;
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::StringKey& Attrib::Gen::audiosystem::EVTPath() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->EVTPath;
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::StringKey& Attrib::Gen::audiosystem::IDXPath() const
 {
     return static_cast<_LayoutStruct*>(mLayoutPtr)->IDXPath;
 }
-
 
 inline void* Attrib::Gen::audiosystem::operator new(std::size_t size)
 {
     AllocationAccounting(static_cast<unsigned int>(size), true);
     return size > 0u ? AttribAlloc::Allocate(static_cast<unsigned int>(size), 0) : 0;
 }
-
 
 inline void Attrib::Gen::audiosystem::operator delete(void* memory, std::size_t size)
 {

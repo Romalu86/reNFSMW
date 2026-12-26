@@ -1,4 +1,3 @@
-"""Find VC7.1 or stage a pinned, private x86 toolchain. No system installation."""
 from pathlib import Path
 import hashlib
 import json
@@ -14,17 +13,14 @@ KIT = 'NFS_MW_VC71_X86_3077.zip'
 PINS = '53b08a160e8020d6ff5648f02c2ed68ec3b1018fe1461de2e3588c73c07b32ef'
 CRT = ('msvcr71.dll', 'msvcp71.dll')
 
-
 def digest(data):
     return hashlib.sha256(data).hexdigest()
-
 
 def manifest():
     raw = (ROOT/'vc71/toolchain.json').read_bytes().replace(b'\r\n', b'\n')
     if digest(raw) != PINS:
         raise ValueError('Invalid vc71/toolchain.json. Restore it together with vc71_toolchain.py.')
     return json.loads(raw)
-
 
 def fetch(url, path, limit):
     print('Downloading', url, flush=True)
@@ -40,11 +36,9 @@ def fetch(url, path, limit):
                 raise ValueError('Unexpected download size for ' + url)
             dst.write(chunk)
 
-
 def verify_file(path, sha):
     if not path.is_file() or digest(path.read_bytes()) != sha:
         raise ValueError('Missing file or SHA-256 mismatch: ' + str(path))
-
 
 def verify_tree(root, meta):
     for rel, sha in meta['files'].items():
@@ -54,9 +48,7 @@ def verify_tree(root, meta):
         if f.is_symlink() or (f.is_file() and f.relative_to(root).as_posix().lower() not in expected):
             raise ValueError('Unexpected file in private VC7.1 directory: ' + str(f))
 
-
 def install(destination, meta, kit=None):
-    """Read only manifest entries. Never run downloaded installers or extract paths from ZIP."""
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix='stage-') as folder:
         work = Path(folder)
@@ -94,7 +86,6 @@ def install(destination, meta, kit=None):
                 verify_file(path, sha)
         verify_tree(staged, meta)
         staged.rename(destination)
-
 
 def find_local(root, env, cache, vc=None, dx=None):
     if vc:
@@ -139,12 +130,11 @@ def find_local(root, env, cache, vc=None, dx=None):
                    and ((p/'Lib/d3d9.lib').is_file() or (p/'Lib/x86/d3d9.lib').is_file())), None)
     return vc, dx
 
-
 def configure(args, env, root=ROOT):
     meta = manifest()
     cache = root/'build'/'tools'/('VC71-' + PINS[:12])
     vc, dx = find_local(root, env, cache, args.vc7, args.dx9)
-    # A regular VS2003 installation may have the compiler DLLs in Common7/IDE.
+
     def side_dirs(loc):
         return [loc/'bin', loc.parent/'Common7/IDE', loc/'PlatformSDK/Bin']
     missing_runtime = vc and any(not any((p/name).is_file() for p in side_dirs(vc)) for name in CRT)

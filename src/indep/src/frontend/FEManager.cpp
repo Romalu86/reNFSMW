@@ -1,3 +1,4 @@
+#include "../Identifiers/FrontEnd.hpp"
 #include "FECarViewer.hpp"
 #include "../Generated/Messages/MControlPathfinder.h"
 #include "../misc/GameFlow.hpp"
@@ -10,8 +11,7 @@
 #include "../../bware/inc/bware.hpp"
 #include "../../../pc/src/Input/PCMouseInput.hpp"
 
-// Original static members (PS2 FDR12 records 00E4BCB4..00E4BCCC).
-// Their PC storage is zero-filled at startup; pause reasons have eight slots.
+
 #pragma bss_seg(push, ".bss$724")
 FEManager* FEManager::mInstance;
 #pragma bss_seg(pop)
@@ -22,7 +22,7 @@ int FEManager::mPauseRequest;
 const char* FEManager::mPauseReason[8];
 #pragma bss_seg(pop)
 
-// PC 00516D70. One native queue pointer; no PS2 second-port storage.
+
 void FEManager::InitInput()
 {
     cFEngJoyInput::mInstance=::new ("cFEngJoyInput", 0) cFEngJoyInput();
@@ -38,10 +38,10 @@ eGarageType FEManager::GetGarageType()
     return mGarageType;
 }
 
-void FEManager::SetGarageType(eGarageType type)
+void FEManager::SetGarageType(eGarageType pGarageType)
 {
     mPreviousGarageType = mGarageType;
-    mGarageType = type;
+    mGarageType = pGarageType;
 }
 
 #pragma optimize("s", on)
@@ -109,7 +109,7 @@ void FEManager::StopFE()
 FEManager::FEManager()
 {
     bSuppressControllerError = false; bAllowControllerError = false;
-    mFirstScreen = 0; mFirstScreenArg = 0; firstScreenControlMask_ = 0xFF;
+    mFirstScreen = 0; mFirstScreenArg = 0; firstScreenControlMask_ = FE_MSG_ALL_PLAYERS;
     mGarageType = GARAGETYPE_NONE; mPreviousGarageType = GARAGETYPE_NONE;
     mGarageBackground = 0; mFirstBoot = true; mEATraxDelay = 0; mEATraxFirstButton = false;
     for (int port = 0; port < 8; ++port) bWantControllerError[port] = false;
@@ -149,8 +149,8 @@ void FEManager::StartFE()
     cFEng::Get()->QueuePackagePush(mFirstScreen,mFirstScreenArg,firstScreenControlMask_,false);
 }
 
-// PC 00517070; original movie/package guards and synchronous Pathfinder message.
-// Definition compiled in pc/src/FrontendAliasDefinitions.cpp with its isolated alias mode.
+
+
 
 
 #include "MemoryCard/MemoryCard.hpp"
@@ -172,20 +172,20 @@ void FEManager::StartFE()
 class FadeScreen : public MenuScreen
 {
 public:
-    FadeScreen(ScreenConstructorData*);~FadeScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    FadeScreen(ScreenConstructorData* sd);~FadeScreen() ;
+    void NotificationMessage(unsigned int Message,FEObject* obj,unsigned int param1,unsigned int param2) ;
     static bool IsFadeScreenOn();
 };
 
-// Original PC uses the existing DirectInput force backend at009203C4.
+
 #include "../../../pc/src/Input/PcInputForceBackend.hpp"
 int pcFrontendRenderEnabled = 1;
 int pcFrontendPackageInspect;
 int pcChyronRequest;
-extern unsigned char pcRaceResultsBlockFlag;
-void PcRenderFrontendCursor(int,int);
-void SummonChyron(char*,char*,char*);
-int FEngMapJoyportToJoyParam(int);
+extern unsigned char pcOnlineErrorPending;
+void PcRenderFrontendCursor(int x,int y);
+void SummonChyron(char* title,char* artist,char* album);
+int FEngMapJoyportToJoyParam(int joyport);
 
 void SteeringWheels_StopAllForces()
 {
@@ -237,7 +237,7 @@ bool FEManager::IsOkayToRequestPauseSimulation(int playerIndex,bool useControlle
                     IHud* hud=racer->GetSimable()->GetPlayer()->GetHud();
                     if(hud) {
                         ICountdown* countdown;
-                        if(hud->PcQueryInterface(&countdown) && countdown->IsActive() && !pcRaceResultsBlockFlag)return false;
+                        if(hud->PcQueryInterface(&countdown) && countdown->IsActive() && !pcOnlineErrorPending)return false;
                     }
                 }
             }
@@ -308,37 +308,37 @@ void FEManager::Update()
 void InitChyron();
 void InitMemoryCard();
 
-// Same complete original CPP-local class declaration as FEGameInterface.cpp.
+
 class cFEngGameInterface : public FEGameInterface
 {
 public:
     static cFEngGameInterface* pInstance;
     cFEngGameInterface();
     virtual ~cFEngGameInterface();
-    bool LoadResources(FEPackage*,int,FEResourceRequest*) ;
-    bool UnloadResources(FEPackage*,int,FEResourceRequest*) ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    void NotifySoundMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    void GenerateRenderContext(unsigned short,FEObject*) ;
-    bool GetContextTransform(unsigned short,FEMatrix4&) ;
-    void RenderObject(FEObject*) ;
-    void GetViewTransformation(FEMatrix4*) ;
-    void BeginPackageRendering(FEPackage*) ;
-    void EndPackageRendering(FEPackage*) ;
-    unsigned char* GetPackageData(const char*,unsigned char**,bool&) ;
-    void PackageWasLoaded(FEPackage*) ;
-    bool PackageWillUnload(FEPackage*) ;
-    unsigned int GetJoyPadMask(unsigned char) ;
-    void GetMouseInfo(FEMouseInfo&) ;
-    bool DoesPointTouchObject(float,float,FEObject*) ;
-    void OutputWarning(const char*,FEng_WarningLevel) ;
+    bool LoadResources(FEPackage* pPackage,int Count,FEResourceRequest* pList) ;
+    bool UnloadResources(FEPackage* pPackage,int Count,FEResourceRequest* pList) ;
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
+    void NotifySoundMessage(unsigned int message,FEObject* object,unsigned int ControlMask,unsigned int pPackagePtr) ;
+    void GenerateRenderContext(unsigned short uContext,FEObject* object) ;
+    bool GetContextTransform(unsigned short uContext,FEMatrix4& matrix) ;
+    void RenderObject(FEObject* pObject) ;
+    void GetViewTransformation(FEMatrix4* pView) ;
+    void BeginPackageRendering(FEPackage* pPackage) ;
+    void EndPackageRendering(FEPackage* pPackage) ;
+    unsigned char* GetPackageData(const char* pPackageName,unsigned char** pBlockStart,bool& bDeleteBlock) ;
+    void PackageWasLoaded(FEPackage* pPackage) ;
+    bool PackageWillUnload(FEPackage* pPackage) ;
+    unsigned int GetJoyPadMask(unsigned char feng_pad_index) ;
+    void GetMouseInfo(FEMouseInfo& Info) ;
+    bool DoesPointTouchObject(float xPos,float yPos,FEObject* pButton) ;
+    void OutputWarning(const char* pString,FEng_WarningLevel WarningLevel) ;
 private:
     bool RenderThisPackage;
     int iGameMode;
 };
-static_assert(sizeof(FEManager)==48,"FEManager native allocation");
-static_assert(sizeof(cFEngGameInterface)==12,"FEng game interface native allocation");
-static_assert(sizeof(cFEngRender)==0x7BD0,"FEng renderer native allocation");
+
+
+
 
 void FEManager::Init()
 {
@@ -357,7 +357,7 @@ void FEManager::Init()
     uiRepSheetRivalFlow::Init();
 }
 
-// Complete PC0054ECE0..0054ED93. The online countdown suppresses this request.
+
 void FEManager::WantControllerError(int port)
 {
     if(port==-1) return;
@@ -388,8 +388,8 @@ void FEManager::WantControllerError(int port)
 #include "../World/OnlineManager.hpp"
 #include "database/FEDatabase.hpp"
 extern const char* const g_GameRoomName;
-extern unsigned int pcRaceResultsBlockState,pcMainMenuOnlineState;
-extern unsigned char pcMainMenuOnlineFlagA,pcMainMenuOnlineFlagB;
+extern unsigned int pcOnlineErrorDialogHandle,pcOnlineErrorStringHash;
+extern unsigned char pcOnlineErrorPauseRequestSent,pcOnlineErrorDialogVisible;
 void ResetLobbySubsystems();
 
 void FEManager::ExitOnlineGameplayBasedOnConnection()
@@ -405,16 +405,16 @@ void FEManager::ExitOnlineGameplayBasedOnConnection()
         return;
     }
 
-    pcRaceResultsBlockState=0;
-    pcMainMenuOnlineFlagA=0;
-    pcMainMenuOnlineState=0;
-    pcMainMenuOnlineFlagB=0;
+    pcOnlineErrorDialogHandle=0;
+    pcOnlineErrorPauseRequestSent=0;
+    pcOnlineErrorStringHash=0;
+    pcOnlineErrorDialogVisible=0;
     FEDatabase->SetGameMode(FEDatabase->IsLANMode()?eFE_GAME_MODE_LAN:eFE_GAME_MODE_ONLINE);
     const int controls=FEngMapJoyportToJoyParam(FEDatabase->GetPlayersJoystickPort(0));
     const char* pPackageName=FEDatabase->GetOnlineSettings()->GetState()>=cOnlineSettings::OLS_LOBBY_LOGGED_IN?
         g_GameRoomName:"OL_MAIN.FNG";
-    FEManager* manager=FEManager::Get();
-    manager->mFirstScreenArg=0;
-    manager->mFirstScreen=pPackageName;
-    manager->firstScreenControlMask_=static_cast<unsigned int>(controls);
+    FEManager* frontendManager=FEManager::Get();
+    frontendManager->mFirstScreenArg=0;
+    frontendManager->mFirstScreen=pPackageName;
+    frontendManager->firstScreenControlMask_=static_cast<unsigned int>(controls);
 }

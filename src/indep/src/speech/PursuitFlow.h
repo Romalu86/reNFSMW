@@ -5,8 +5,6 @@
 class MNotifySpeechStatus; class MReqBackup; class MReqRoadBlock; class MNotifyMusicFlow; class IRoadBlock;
 namespace Speech {
 
-
-
 struct PursuitFlow : public SpeechFlow {
     enum PursuitCause {
         k911Reported = 0,
@@ -33,10 +31,9 @@ struct PursuitFlow : public SpeechFlow {
         kTerminal = 999,
     };
 
-    PursuitFlow(); 
+    PursuitFlow();
     ~PursuitFlow() ;
 
-    
     void Update() ;
     void OnCopRemoved(EAXCop *cop) ;
     void Reset() ;
@@ -46,14 +43,13 @@ struct PursuitFlow : public SpeechFlow {
 
     bool RequiresRestart();
 
-    
     PursuitCause GetPursuitCause();
-    
+
     void SetPursuitCause(PursuitCause cause);
 
   private:
-    PursuitFlow(const PursuitFlow &);
-    PursuitFlow &operator=(const PursuitFlow &);
+    PursuitFlow(const PursuitFlow & pursuitFlow);
+    PursuitFlow &operator=(const PursuitFlow & other);
 
     void CullCheck();
 
@@ -79,24 +75,22 @@ struct PursuitFlow : public SpeechFlow {
 
     void MessageEventComplete(const MNotifySpeechStatus &message);
 
-    PursuitCause mCauseofPursuit; 
-    EAXCop *mFirstOnScene;        
-    bool mReqRestart;             
-    bool mAVSUnitRammedSaid;      
-    short mSpeaker;               
+    PursuitCause mCauseofPursuit;
+    EAXCop *mFirstOnScene;
+    bool mReqRestart;
+    bool mAVSUnitRammedSaid;
+    short mSpeaker;
 
-    Hermes::HHANDLER mMsgNotifyEventCompletion; 
+    Hermes::HHANDLER mMsgNotifyEventCompletion;
 };
 
 };
-
 
 inline Speech::PursuitFlow::PursuitCause Speech::PursuitFlow::GetPursuitCause()
 {
     return mCauseofPursuit;
 }
 
-// Original inline header line66, PS2 record016E6530; PC0071BFD0 store.
 inline void Speech::PursuitFlow::SetPursuitCause(PursuitCause cause)
 {
     mCauseofPursuit = cause;

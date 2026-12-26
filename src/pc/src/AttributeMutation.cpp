@@ -1,8 +1,6 @@
 #include "../../indep/tools/attribsys/runtime/attribsys.h"
 #include "../../indep/src/Gameplay/GRuntimeInstance.h"
 
-// This PC entry copies inherited collection-key values into the instance's
-// collection before returning the writable Attribute. Its name/path are provisional.
 Attrib::Attribute Attrib::Instance::GetWritableCollectionKeyAttribute(unsigned int key)
 {
     TAttrib<GCollectionKey> source(Get(key));

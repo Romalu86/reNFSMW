@@ -6,13 +6,13 @@ namespace EAGL4Anim {
 struct StatelessF3 : public AnimMemoryMap {
     struct DofInfo { float mMin[4]; float mRange[4]; };
     const AttributeBlock* GetAttributeBlock() const { return mAttributeBlock; }
-    static int ComputeSize(int,int,int,bool);
+    static int ComputeSize(int keyCount,int boneCount,int constantBoneCount,bool includeAttributes);
     unsigned short GetNumFrames() const
     {
         if(!mTimes) return mNumKeys;
         return static_cast<unsigned short>(mTimes[mNumKeys-2]+1);
     }
-    void GetArrays(DofInfo*&,short*&);
+    void GetArrays(DofInfo*& dofInfo,short*& channelData);
     DofInfo* GetDofInfo() { return reinterpret_cast<DofInfo*>(this+1); }
     short* GetData() { return reinterpret_cast<short*>(GetDofInfo()+mNumBones); }
     short* GetFrameData(short* dataBuf,int frameIdx) { return dataBuf+frameIdx*mNumBones*3; }
@@ -29,7 +29,7 @@ struct StatelessF3 : public AnimMemoryMap {
     }
     static int GetFnOffset() { return 24; }
     void* GetFnLocation() { return reinterpret_cast<char*>(this)-GetFnOffset(); }
-    static void InitAnimMemoryMap(AnimMemoryMap*);
+    static void InitAnimMemoryMap(AnimMemoryMap* anim);
     AttributeBlock* mAttributeBlock;
     unsigned short* mTimes;
     unsigned short* mDofIdxs;

@@ -1,33 +1,28 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../EAXSound.hpp"
 #include "../carsfx/SFXObj_Ambience.hpp"
 
-// PC TypeInfo 0x8efbbc; all four original fields traced.
-SndBase::TypeInfo SFXObj_Ambience::s_TypeInfo = {static_cast<int>(0x20u), const_cast<char*>("SFXObj_Ambience"), &SndBase::s_TypeInfo, &SFXObj_Ambience::CreateObject};
-
+SndBase::TypeInfo SFXObj_Ambience::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_AMBIENCE), const_cast<char*>("SFXObj_Ambience"), &SndBase::s_TypeInfo, &SFXObj_Ambience::CreateObject};
 
 SndBase::TypeInfo* SFXObj_Ambience::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_Ambience::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 void SFXObj_Ambience::Destroy()
 {
 
 }
 
-
 void SFXObj_Ambience::UpdateParams(float t )
 {
 
 }
-
 
 void SFXObj_Ambience::InitSFX()
 {
@@ -35,18 +30,15 @@ void SFXObj_Ambience::InitSFX()
     g_pEAXSound->SetSFXBaseObject(this, static_cast<eMAINMAPSTATES>(0), 2, 0);
 }
 
-
 SFXObj_Ambience::~SFXObj_Ambience()
 {
 
 }
 
-
 SFXObj_Ambience::SFXObj_Ambience()
 {
 
 }
-
 
 SndBase* SFXObj_Ambience::CreateObject(unsigned int allocator)
 {

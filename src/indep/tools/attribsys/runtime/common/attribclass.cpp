@@ -1,18 +1,16 @@
+#include "../../../../src/Identifiers/Attributes.hpp"
 #include "attribprivate.h"
 #include <algorithm>
 #include <string.h>
 
 namespace Attrib {
 
-// PC 0045C210..0045C247.
 void* ClassPrivate::operator new(size_t size) {
     const unsigned int bytes = static_cast<unsigned int>(size);
     AllocationAccounting(bytes, true);
     return bytes > 0u ? AttribAlloc::Allocate(bytes, 0) : 0;
 }
 
-// PC 00453F80..00453FC0, reached by the ClassExportPolicy constructor-unwind
-// action at 00869FD0. Ordinary Class::Delete inlines the same operation.
 void ClassPrivate::operator delete(void* memory, size_t size) {
     const unsigned int bytes = static_cast<unsigned int>(size);
     AllocationAccounting(bytes, false);
@@ -20,16 +18,14 @@ void ClassPrivate::operator delete(void* memory, size_t size) {
         AttribAlloc::Free(memory, bytes, 0);
 }
 
-// PC 0045C250..0045C345. Retaining the source precedes populating the layout
-// table; the name pointer is cleared after the last definition is processed.
-ClassPrivate::ClassPrivate(const ClassLoadData& load, Vault* source)
+ClassPrivate::ClassPrivate(const ClassLoadData& load, Vault* privates)
     : Class(load.mClass, *this),
       mLayoutTable(load.mLayoutCount, load.mLayoutKeyShift, true),
       mCollections(load.mCollectionReserve) {
     mLayoutSize = static_cast<unsigned short>(load.mLayoutSize);
     mNumDefinitions = static_cast<unsigned short>(load.mNumDefinitions);
     mDefinitions = load.mDefinitions;
-    mSource = source;
+    mSource = privates;
     ++mSource->mRefCount;
     for (unsigned int index = 0; index < mPrivates->mNumDefinitions; ++index) {
         const Definition& definition = mPrivates->mDefinitions[index];
@@ -44,8 +40,6 @@ ClassPrivate::ClassPrivate(const ClassLoadData& load, Vault* source)
     mNamePtr = 0;
 }
 
-// PC 0045C4D0..0045C5BC. Member destruction then releases the collection
-// map and layout table, followed by Class::~Class removing the class record.
 ClassPrivate::~ClassPrivate() {
     mLayoutTable.ClearForRelease();
     Vault* source = mSource;
@@ -55,18 +49,15 @@ ClassPrivate::~ClassPrivate() {
     }
 }
 
-// PC 00457F10.
 Class::Class(unsigned int k, ClassPrivate &privates)
     : mKey(k), mRefCount(1), mPrivates(&privates) {
     Database::sThis->AddClass(this);
 }
 
-// PC 00457F70.
 Class::~Class() {
     Database::sThis->RemoveClass(this);
 }
 
-// PC 00457380. The PC calls its lower_bound specialization at 00456780.
 const Definition *Class::GetDefinition(unsigned int key) const {
     Definition query;
     query.mKey = key;
@@ -77,17 +68,14 @@ const Definition *Class::GetDefinition(unsigned int key) const {
     return 0;
 }
 
-// PC 00451660.
 unsigned int Class::GetNumDefinitions() const {
     return mPrivates->mNumDefinitions;
 }
 
-// PC 00451670.
 unsigned int Class::GetFirstDefinition() const {
     return mPrivates->mNumDefinitions > 0 ? mPrivates->mDefinitions[0].mKey : 0u;
 }
 
-// PC 004573C0.
 unsigned int Class::GetNextDefinition(unsigned int prev) const {
     Definition query;
     query.mKey = prev;
@@ -97,47 +85,39 @@ unsigned int Class::GetNextDefinition(unsigned int prev) const {
     return index < mPrivates->mNumDefinitions ? mPrivates->mDefinitions[index].mKey : 0u;
 }
 
-// PC 00455960.
 const Collection *Class::GetCollection(unsigned int key) const {
     return mPrivates->mCollections.Find(key);
 }
 
-// PC 004559B0.
 const Collection *Class::GetCollectionWithDefault(unsigned int key) const {
     const Collection *result = mPrivates->mCollections.Find(key);
     if (!result)
-        result = mPrivates->mCollections.Find(0xeec2271au);
+        result = mPrivates->mCollections.Find(ATTR_COLLECTION_DEFAULT_COLLECTION);
     return result;
 }
 
-// PC 00453FC0.
 unsigned int Class::GetNumCollections() const {
     return mPrivates->mCollections.Size();
 }
 
-// PC 00453FD0.
 unsigned int Class::GetTableNodeSize() const {
     return mPrivates->mCollections.GetTableNodeSize();
 }
 
-// PC 00457420.
 void Class::Reserve(unsigned int spaceForAdditionalCollections) {
     mPrivates->mCollections.RebuildTable(mPrivates->mCollections.Size() + spaceForAdditionalCollections);
 }
 
-// PC 00457440.
 void Class::SetTableBuffer(void *fixedAlloc, unsigned int bytes) {
     mPrivates->mCollections.SetTableBuffer(fixedAlloc, bytes);
 }
 
-// PC 00457450.
 bool Class::AddCollection(Collection *c) {
     const unsigned int key = c->GetKey();
     ClassPrivate::CollectionHashMap &table = mPrivates->mCollections;
     return table.Add(key, c);
 }
 
-// PC 004574A0.
 bool Class::RemoveCollection(Collection *c) {
     const unsigned int key = c->GetKey();
     ClassPrivate::CollectionHashMap &table = mPrivates->mCollections;
@@ -145,13 +125,11 @@ bool Class::RemoveCollection(Collection *c) {
     return table.RemoveIndex(index)!=0;
 }
 
-// PC 00451690.
 void Class::CopyLayout(void *srcLayout, void *dstLayout) const {
     if (mPrivates->mLayoutSize > 0)
         memcpy(dstLayout, srcLayout, mPrivates->mLayoutSize);
 }
 
-// PC 00453FE0.
 void Class::FreeLayout(void *layout) const {
     if (layout) {
         unsigned int size = mPrivates->mLayoutSize;
@@ -161,13 +139,10 @@ void Class::FreeLayout(void *layout) const {
     }
 }
 
-
-// PC 00456B00.
 unsigned int Class::GetFirstCollection() const {
-    return ScanForValidKey(mPrivates->mCollections, 0xffffffffu);
+    return ScanForValidKey(mPrivates->mCollections, ATTRIBUTE_INDEX_BEFORE_FIRST);
 }
 
-// PC 00456B20.
 unsigned int Class::GetNextCollection(unsigned int prev) const {
     unsigned int index = mPrivates->mCollections.FindIndex(prev);
     if (mPrivates->mCollections.ValidIndex(index))
@@ -175,15 +150,11 @@ unsigned int Class::GetNextCollection(unsigned int prev) const {
     return 0;
 }
 
-
-// PC 0045C6A0.
 void Class::Delete() const {
-    static_assert(sizeof(ClassPrivate) == 60, "ClassPrivate layout");
+
     delete mPrivates;
 }
 
-
-// PC 00458AC0.
 void *Class::AllocLayout() const {
     if (!mPrivates->mLayoutSize)
         return 0;
@@ -201,7 +172,6 @@ void *Class::AllocLayout() const {
     return layout;
 }
 
-// PC 00458B80.
 void *Class::CloneLayout(void *srcLayout) const {
     if (!mPrivates->mLayoutSize)
         return 0;
@@ -217,7 +187,7 @@ void *Class::CloneLayout(void *srcLayout) const {
 }
 
 namespace Attrib {
-// R26 complete native inline effects inside independently typed Collection methods.
+
 void Class::AddRef() const { ++mRefCount; }
 unsigned int Class::GetKey() const { return mKey; }
 }

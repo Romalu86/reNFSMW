@@ -1,12 +1,10 @@
 #include "../AIAction.h"
 
-
 void performance_limiter::init(float speed)
 {
     speed_limit = speed;
 }
 
-// Native x87 stages retain the intermediate register value after the store.
 void performance_limiter::update(float speed, float maxspeed, float maxaccel, float dt)
 {
     float currentNext;

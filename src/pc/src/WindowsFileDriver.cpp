@@ -9,8 +9,6 @@
 #include <cstdint>
 #include <cstring>
 
-// This PC-only RealCore driver is described by its actual Windows operations.
-// Its original class spelling and source placement remain in the naming journal.
 class WindowsFileDriver : public RealFile::DeviceDriver
 {
 public:
@@ -18,15 +16,15 @@ public:
     ~WindowsFileDriver()  {}
     int Open(const char* name, int flags, int* subhandle) ;
     void Close(int handle) ;
-    int Read(int handle, void* buffer, unsigned int bytes, DeviceDriver*, int) ;
-    int Write(int handle, const void* buffer, unsigned int bytes, DeviceDriver*, int) ;
-    unsigned long long Seek(int handle, unsigned long long position, int mode, DeviceDriver*, int) ;
+    int Read(int handle, void* buffer, unsigned int bytes, DeviceDriver* parentDriver, int parentFileHandle) ;
+    int Write(int handle, const void* buffer, unsigned int bytes, DeviceDriver* parentDriver, int parentFileHandle) ;
+    unsigned long long Seek(int handle, unsigned long long position, int mode, DeviceDriver* parentDriver, int parentFileHandle) ;
     unsigned long long Getsize(int handle) ;
     bool Remove(const char* name) ;
     unsigned long long Getspace() ;
 };
 
-int WindowsFileDriver::Open(const char* name, int flags, int*)
+int WindowsFileDriver::Open(const char* name, int flags, int* parentHandle)
 {
     DWORD sharing = 0;
     DWORD access = GENERIC_READ;
@@ -60,14 +58,14 @@ void WindowsFileDriver::Close(int handle)
     CloseHandle(reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(handle)));
 }
 
-int WindowsFileDriver::Read(int handle, void* buffer, unsigned int bytes, RealFile::DeviceDriver*, int)
+int WindowsFileDriver::Read(int handle, void* buffer, unsigned int bytes, RealFile::DeviceDriver* parentDriver, int parentFileHandle)
 {
     DWORD transferred = bytes;
     ReadFile(reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(handle)), buffer, bytes, &transferred, 0);
     return static_cast<int>(transferred);
 }
 
-int WindowsFileDriver::Write(int handle, const void* buffer, unsigned int bytes, RealFile::DeviceDriver*, int)
+int WindowsFileDriver::Write(int handle, const void* buffer, unsigned int bytes, RealFile::DeviceDriver* parentDriver, int parentFileHandle)
 {
     DWORD transferred = bytes;
     WriteFile(reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(handle)), buffer, bytes, &transferred, 0);
@@ -75,7 +73,7 @@ int WindowsFileDriver::Write(int handle, const void* buffer, unsigned int bytes,
 }
 
 unsigned long long WindowsFileDriver::Seek(int handle, unsigned long long position, int mode,
-                                         RealFile::DeviceDriver*, int)
+                                         RealFile::DeviceDriver* parentDriver, int parentFileHandle)
 {
     const DWORD method = mode == 1 ? FILE_CURRENT : FILE_BEGIN;
     return SetFilePointer(reinterpret_cast<HANDLE>(static_cast<std::intptr_t>(handle)),

@@ -4,13 +4,13 @@
 namespace EAGL4Anim {
 class FnCycle : public FnAnim {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void* operator new(std::size_t);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void* operator new(std::size_t size);
     FnCycle() { mType=AnimTypeId::ANIM_CYCLE; }
     virtual ~FnCycle() {}
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
-    void Set(FnAnim*,float,float);
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
+    void Set(FnAnim* fnAnim,float startTime,float endTime);
     FnAnim* GetAnim();
     float GetStartTime() const;
     float GetEndTime() const;
@@ -25,14 +25,14 @@ private:
     float GetInRangeTime(float t) const
     {
         if(t<mStartTime) {
-            const float tmp=static_cast<float>(t)-mStartTime;
-            const int n=static_cast<int>(tmp/mLength);
-            return static_cast<float>(static_cast<float>(mEndTime)-(tmp-static_cast<float>(n)*mLength));
+            const float boundaryOffset=static_cast<float>(t)-mStartTime;
+            const int n=static_cast<int>(boundaryOffset/mLength);
+            return static_cast<float>(static_cast<float>(mEndTime)-(boundaryOffset-static_cast<float>(n)*mLength));
         }
         if(t>mEndTime) {
-            const float tmp=static_cast<float>(t)-mEndTime;
-            const int n=static_cast<int>(tmp/mLength);
-            return static_cast<float>((tmp-static_cast<float>(n)*mLength)+mStartTime);
+            const float boundaryOffset=static_cast<float>(t)-mEndTime;
+            const int n=static_cast<int>(boundaryOffset/mLength);
+            return static_cast<float>((boundaryOffset-static_cast<float>(n)*mLength)+mStartTime);
         }
         return t;
     }

@@ -1,3 +1,5 @@
+#include "../../../Identifiers/MenuFlags.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 #include "../../FEPackageManager.hpp"
@@ -13,18 +15,17 @@
 #include "../../../../bware/inc/bware.hpp"
 #include <cstddef>
 static void* ChyronScreenPtr=0;
-// Original CPP-local class; no header is introduced. PC has a proven extra
-// signed delay-tick word at+2C, registered as a temporary variable name.
+
 class Chyron : public MenuScreen
 {
 public:
     static char *mTitle,*mArtist,*mAlbum;
-    static void* operator new(std::size_t) noexcept;
-    static void* operator new(std::size_t,char*);
-    static void* operator new(std::size_t,char*,int);
-    static void operator delete(void*) noexcept;
-    Chyron(ScreenConstructorData*);~Chyron() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    static void* operator new(std::size_t size) noexcept;
+    static void* operator new(std::size_t size,char* allocationName);
+    static void* operator new(std::size_t size,char* allocationName,int sourceLine);
+    static void operator delete(void* memory) noexcept;
+    Chyron(ScreenConstructorData* sd);~Chyron() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobject,unsigned int param1,unsigned int param2) ;
     void Start();
     int delayTick_;
 };
@@ -32,33 +33,27 @@ char* Chyron::mTitle=const_cast<char*>("Uninitialized");
 char* Chyron::mArtist=const_cast<char*>("Uninitialized");
 char* Chyron::mAlbum=const_cast<char*>("Uninitialized");
 
-
 Chyron::Chyron(ScreenConstructorData* sd):MenuScreen(sd),delayTick_(0) {}
-
 
 void InitChyron() { ChyronScreenPtr=bMalloc(static_cast<int>(sizeof(Chyron)),0); }
 
-
 void CloseChyron() { bFree(ChyronScreenPtr);ChyronScreenPtr=0; }
-
 
 MenuScreen* CreateChyronScreen(ScreenConstructorData* sd) { return new Chyron(sd); }
 
-
 void Chyron::NotificationMessage(unsigned int msg ,FEObject* object ,unsigned int param1 ,unsigned int param2 )
 {
-    if(delayTick_!=0&&delayTick_!=0x7FFFFFFF) {
+    if(delayTick_!=0&&delayTick_!=FE_KEY_REPEAT_DELAY_DISABLED) {
         if(TheGameFlowManager.IsInFrontend() || static_cast<int>(static_cast<unsigned int>(RealTimer.GetPackedTime())-static_cast<unsigned int>(delayTick_))*0.00025f>=5.0f) Start();
     }
 }
 
-
 void Chyron::Start()
 {
-    if(delayTick_!=0&&delayTick_!=0x7FFFFFFF) delayTick_=0;
-    FEString* title=FEngFindString(GetPackageName(),0xF5387816u);
-    FEString* artist=FEngFindString(GetPackageName(),0x11DB9E17u);
-    FEString* album=FEngFindString(GetPackageName(),0x48097852u);
+    if(delayTick_!=0&&delayTick_!=FE_KEY_REPEAT_DELAY_DISABLED) delayTick_=0;
+    FEString* title=FEngFindString(GetPackageName(),FE_KEY_TRACK_TITLE);
+    FEString* artist=FEngFindString(GetPackageName(),FE_KEY_TRACK_ARTIST);
+    FEString* album=FEngFindString(GetPackageName(),FE_KEY_TRACK_ALBUM);
     unsigned short widestring[256];
     FEngFont* font=FindFont(title->Handle);bStrCpy(widestring,mTitle);
     float maxString=font->GetTextWidth(reinterpret_cast<const short*>(widestring),title->Flags);
@@ -68,7 +63,7 @@ void Chyron::Start()
     bStrCpy(widestring,mAlbum);font=FindFont(album->Handle);
     width=font->GetTextWidth(reinterpret_cast<const short*>(widestring),album->Flags);
     maxString=maxString>width?maxString:width;
-    unsigned int startScript=maxString<=185.0f?0x57521F29u:(maxString<=250.0f?0x57520493u:0x73D17048u);
+    unsigned int startScript=maxString<=185.0f?FE_KEY_SHORT_CHYRON:(maxString<=250.0f?FE_KEY_MEDIUM_CHYRON:FE_KEY_LONG_CHYRON);
     FEPrintf(title,mTitle);FEPrintf(artist,mArtist);FEPrintf(album,mAlbum);
     cFEng::Get()->QueuePackageMessage(startScript,GetPackageName(),0);
     const char* position;
@@ -86,9 +81,7 @@ void Chyron::Start()
     script=FEHashUpper(mode);cFEng::Get()->QueuePackageMessage(script,0,0);
 }
 
-
 void DismissChyron() { if(cFEng::Get()->IsPackagePushed("EA_Trax.fng")) cFEng::Get()->PopNoControlPackage("EA_Trax.fng"); }
-
 
 void SummonChyron(char* title,char* artist,char* album)
 {
@@ -100,9 +93,7 @@ void SummonChyron(char* title,char* artist,char* album)
     if(chyron) chyron->delayTick_=static_cast<int>(RealTimer.GetPackedTime());
 }
 
-
 Chyron::~Chyron() {}
 
-
 void* Chyron::operator new(std::size_t size ) noexcept { return ChyronScreenPtr; }
-void Chyron::operator delete(void*) noexcept {}
+void Chyron::operator delete(void* memory) noexcept {}

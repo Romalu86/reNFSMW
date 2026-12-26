@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/AudioValues.hpp"
+#include "../../../indep/src/Identifiers/SoundFlags.hpp"
 #include <VC71Round.h>
 #include "SndRuntime.hpp"
 #include <stdexcept>
@@ -62,8 +64,8 @@ void SetSpeakerPair(int first,int second,int bucket,float left,float right,float
         static_cast<double>(1.5707963705062866f));
     const float firstLevel=static_cast<float>(SpeakerSine(phase)*255.0);
     const float secondLevel=static_cast<float>(SpeakerCosine(phase)*255.0);
-    speakerGains[first][bucket]=static_cast<unsigned char>(::VC71LRint(firstLevel));
-    speakerGains[second][bucket]=static_cast<unsigned char>(::VC71LRint(secondLevel));
+    speakerGains[first][bucket]=static_cast<unsigned char>(::RoundSampleToLong(firstLevel));
+    speakerGains[second][bucket]=static_cast<unsigned char>(::RoundSampleToLong(secondLevel));
 }
 
 bool NextVoiceInGroup(int voice,int& cursor)
@@ -155,23 +157,23 @@ void ConfigureSpeakerAngles()
     }
     if (sndgs.sso.set.outputchannels==2)
     {
-        sndgs.srcchancfg3d[1][0]=0xC000;
-        sndgs.srcchancfg3d[1][1]=0x4000;
+        sndgs.srcchancfg3d[1][0]=SOUND_AZIMUTH_STEREO_LEFT;
+        sndgs.srcchancfg3d[1][1]=SOUND_AZIMUTH_STEREO_RIGHT;
     }
     else
     {
-        sndgs.srcchancfg3d[1][0]=0xE000;
-        sndgs.srcchancfg3d[1][1]=0x2000;
+        sndgs.srcchancfg3d[1][0]=SOUND_AZIMUTH_FRONT_LEFT;
+        sndgs.srcchancfg3d[1][1]=SOUND_AZIMUTH_FRONT_RIGHT;
     }
     sndgs.srcchancfg3d[2][0]=sndgs.sso.set.virtualspkrcfg3d[2][2];
     sndgs.srcchancfg3d[2][1]=sndgs.sso.set.virtualspkrcfg3d[2][0];
     sndgs.srcchancfg3d[2][2]=sndgs.sso.set.virtualspkrcfg3d[2][1];
-    sndgs.srcchancfg3d[3][0]=0xE000;sndgs.srcchancfg3d[3][1]=0x2000;
-    sndgs.srcchancfg3d[3][2]=0xA000;sndgs.srcchancfg3d[3][3]=0x6000;
-    sndgs.srcchancfg3d[4][0]=0xE000;sndgs.srcchancfg3d[4][1]=0;
-    sndgs.srcchancfg3d[4][2]=0x2000;sndgs.srcchancfg3d[4][3]=0xA000;sndgs.srcchancfg3d[4][4]=0x6000;
-    sndgs.srcchancfg3d[5][0]=0xE000;sndgs.srcchancfg3d[5][1]=0;
-    sndgs.srcchancfg3d[5][2]=0x2000;sndgs.srcchancfg3d[5][3]=0xA000;sndgs.srcchancfg3d[5][4]=0x6000;
+    sndgs.srcchancfg3d[3][0]=SOUND_AZIMUTH_FRONT_LEFT;sndgs.srcchancfg3d[3][1]=SOUND_AZIMUTH_FRONT_RIGHT;
+    sndgs.srcchancfg3d[3][2]=SOUND_AZIMUTH_REAR_LEFT;sndgs.srcchancfg3d[3][3]=SOUND_AZIMUTH_REAR_RIGHT;
+    sndgs.srcchancfg3d[4][0]=SOUND_AZIMUTH_FRONT_LEFT;sndgs.srcchancfg3d[4][1]=0;
+    sndgs.srcchancfg3d[4][2]=SOUND_AZIMUTH_FRONT_RIGHT;sndgs.srcchancfg3d[4][3]=SOUND_AZIMUTH_REAR_LEFT;sndgs.srcchancfg3d[4][4]=SOUND_AZIMUTH_REAR_RIGHT;
+    sndgs.srcchancfg3d[5][0]=SOUND_AZIMUTH_FRONT_LEFT;sndgs.srcchancfg3d[5][1]=0;
+    sndgs.srcchancfg3d[5][2]=SOUND_AZIMUTH_FRONT_RIGHT;sndgs.srcchancfg3d[5][3]=SOUND_AZIMUTH_REAR_LEFT;sndgs.srcchancfg3d[5][4]=SOUND_AZIMUTH_REAR_RIGHT;
     sndgs.srcchancfg3d[5][5]=0;
 }
 void PrepareSpeakerTable()
@@ -327,7 +329,7 @@ void ComputeVoiceVolume(int voice)
             volume*static_cast<double>(controlLevelScale));
     if (channel.pvoltable)
     {
-        const int index=static_cast<int>(::VC71LRint(channel.finalvol*127.0f));
+        const int index=static_cast<int>(::RoundSampleToLong(channel.finalvol*127.0f));
         channel.finalvol=static_cast<float>(channel.pvoltable->xlate[index]);
     }
     channel.finalvol*=masterLevel;
@@ -355,7 +357,7 @@ void UpdateVoicePitch(int voice)
     const CHANPUB& channel=sndgs.chan[voice];
     const float pitch=static_cast<float>(static_cast<double>(channel.samplerate)*16.0/
         sndgs.sso.set.outputrate*channel.finalpitch);
-    const int rounded=static_cast<int>(::VC71LRint(pitch));
+    const int rounded=static_cast<int>(::RoundSampleToLong(pitch));
     for (int source=0;source<channel.numchan;++source) ConfigureMixerPitch(channel.voices[source],rounded);
 }
 void StopPlatformVoice(int voice)
@@ -496,7 +498,7 @@ void Tick100Hz()
                 continue;
             }
             const ENVELOPE& envelope=channel.paenvelope[channel.curenvelope];
-            channel.envduration=envelope.duration<0 ? 0x7FFFFFFF : envelope.duration;
+            channel.envduration=envelope.duration<0 ? SOUND_ENVELOPE_INFINITE_DURATION : envelope.duration;
             if (!channel.envduration)
             {
                 StopVoiceHandle(channel.handle);
@@ -716,7 +718,7 @@ int RemainingVoiceTime(int handle)
         const CHANPUB& channel=sndgs.chan[cursor];
         if (channel.sustainend>0) continue;
         const int position=MixerVoicePosition(cursor);if (position<0) continue;
-        int time=0x7FFFFFFF;
+        int time=SOUND_ENVELOPE_INFINITE_DURATION;
         if (channel.finalpitch>16)
         {
             if (!channel.samplerate || !channel.timemult) throw std::domain_error("Sound playback time divisor is zero");

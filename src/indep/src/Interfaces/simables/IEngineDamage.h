@@ -5,17 +5,16 @@ public:
     static void* _IHandle();
     virtual bool IsBlown() const=0;
     virtual bool Blow()=0;
-    virtual void Sabotage(float)=0;
+    virtual void Sabotage(float timeValue)=0;
     virtual bool IsSabotaged() const=0;
     virtual void Repair()=0;
 protected:
-    IEngineDamage(UTL::COM::Object*);
+    IEngineDamage(UTL::COM::Object* object);
     virtual ~IEngineDamage();
 private:
-    IEngineDamage(const IEngineDamage&);
-    IEngineDamage& operator=(const IEngineDamage&);
+    IEngineDamage(const IEngineDamage& engineDamage);
+    IEngineDamage& operator=(const IEngineDamage& other);
 };
-
 
 inline void* IEngineDamage::_IHandle() { return reinterpret_cast<void*>(&IEngineDamage::_IHandle); }
 

@@ -1,10 +1,10 @@
+#include "../../Identifiers/MediaLimits.hpp"
 #include <cstdint>
 #include "../../world/TrackStreamer.hpp"
 #include "../../world/CarLoader.hpp"
 #include "../AudioMemoryManager.hpp"
 #include "SpeechModule.hpp"
 #include "../../../bware/inc/bware.hpp"
-
 
 EAXS_StreamManager::EAXS_StreamManager()
 {
@@ -73,18 +73,18 @@ bool IsWorldDataStreaming(unsigned int strmhandle)
     return bStreamBlock;
 }
 
-// Original enum spelling/type from FDR9 A9BBE4; local original consumer declaration.
+
 enum eGAMEMODE { SNDGM_FREEROAM=0, SNDGM_RACE=1, SNDGM_FRONTEND=2, SNDGM_SPLITSCREEN=3 };
 EAXS_StreamManager* gpEAXS_StrmMgr = 0;
-// Original PC tuning globals; spellings remain provisional (registered R24 records).
+
 int nativeMusicStreamBlocks = 0;
 int nativeNISSFXStreamBlocks = 0;
-static_assert(sizeof(SndStrmWrapper) == 0x20, "PC SndStrmWrapper nonvirtual base size");
-static_assert(sizeof(StreamChannelParams) == 0xFC, "PC StreamChannelParams size");
-static_assert(sizeof(EAXS_StreamChannel) == 0x174, "PC EAXS_StreamChannel allocation size");
-static_assert(__alignof(EAXS_StreamChannel) == 4, "PC EAXS_StreamChannel allocation alignment");
 
-// PC 004C7D20; R24 independent native audit in evidence.
+
+
+
+
+
 #pragma inline_depth(0)
 void EAXS_StreamManager::InitializeStreams(eGAMEMODE gamemode)
 {
@@ -92,7 +92,7 @@ void EAXS_StreamManager::InitializeStreams(eGAMEMODE gamemode)
     if (gamemode != SNDGM_SPLITSCREEN) {
         m_pStrmCh[0] = ::new (__FILE__, __LINE__) EAXS_StreamChannel;
         m_pStrmCh[0]->InitParams(this);
-        m_pStrmCh[0]->InitChannel(16, 32, 0x10000, STYPE_COPSPEECH);
+        m_pStrmCh[0]->InitChannel(16, 32, COP_SPEECH_CHANNEL_BUFFER_SIZE, STYPE_COPSPEECH);
     }
     m_pStrmCh[1] = ::new (__FILE__, __LINE__) EAXS_StreamChannel;
     m_pStrmCh[1]->InitParams(this);

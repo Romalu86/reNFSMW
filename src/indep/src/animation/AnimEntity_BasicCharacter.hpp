@@ -11,7 +11,7 @@ struct BasicCharacterAnimEntityInfo {
     float mPlaySpeed,mPlayDelay;
     unsigned int mWorldObjectTypeNameHash,mLoopRangeStart,mLoopRangeEnd,mPad1,mPad2;
 };
-// Original fields; PC packs the three bools at18/19/1A, versus PS2 bool32.
+
 class CBasicCharacterAnimEntity : public IAnimEntity {
     friend struct AnimationSceneRuntime::Bindings;
 public:
@@ -21,8 +21,8 @@ public:
     {
     }
     virtual ~CBasicCharacterAnimEntity();
-    static void EndianSwapEntityData(void*,int);
-    virtual bool Init(void*,SpaceNode*);
+    static void EndianSwapEntityData(void* data,int size);
+    virtual bool Init(void* init_data,SpaceNode* parent_space_node);
     virtual void Purge();
     virtual unsigned int GetTypeID() { return mTypeID; }
     virtual unsigned int GetInstanceNameHash() { return mThisInstanceNameHash; }
@@ -32,14 +32,14 @@ public:
     void Play();
     void Stop();
     bool IsPlaying();
-    virtual void SetTime(float);
-    virtual void UpdateTimeStep(float);
-    virtual void RenderEffects(eView*,int);
-    void SetCurrentEvalTime(float,bool);
-    float GetCurrentEvalTime(bool);
-    float GetNumSecondsUntilThisFrame(float);
-    float GetNumSecondsBetweenFrames(float,float);
-    void FindWorldBonePosition(int,bVector3*);
+    virtual void SetTime(float timeValue);
+    virtual void UpdateTimeStep(float time_step);
+    virtual void RenderEffects(eView* view,int is_reflection);
+    void SetCurrentEvalTime(float timeValue,bool in_seconds);
+    float GetCurrentEvalTime(bool in_seconds);
+    float GetNumSecondsUntilThisFrame(float frame_number);
+    float GetNumSecondsBetweenFrames(float start_frame,float end_frame);
+    void FindWorldBonePosition(int bone,bVector3* position);
 private:
     unsigned int mTypeID,mThisInstanceNameHash;
     SpaceNode* mSpaceNode;

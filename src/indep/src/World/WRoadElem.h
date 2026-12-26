@@ -1,8 +1,7 @@
 #pragma once
+#include "../Identifiers/WorldFlags.hpp"
 #include "../../libs/support/utility/UMath.h"
 
-// The WRoadNetwork translation unit has native zero-fill storage and a CRT
-// initializer. Other translation units keep their own existing scale identity.
 #if defined(WROADNETWORK_NATIVE_SCALE_STORAGE)
 #pragma bss_seg(push, ".bss$RN1")
 static float kFloatScaleDown;
@@ -10,18 +9,16 @@ static float kFloatScaleDown;
 #else
 static float kFloatScaleDown = 100.0f / 8191.0f;
 #endif
-// Shared native PC segment-length unit; original PC spelling is unconfirmed.
+
 extern float roadSegmentLengthUnit;
 
-// Original resource declarations. PC WRoadSegment is 0x16 bytes; the PS2-only
-// distance/intersection indices and lane-count fields are absent from this build.
 struct WRoad
 {
     float GetScale() const
     { return static_cast<float>(static_cast<unsigned int>(nScale)<<8)*(1.0f/65536.0f); }
     float GetLength() const;
     float GetMinimumWidth() const;
-    void SetScale(float); void SetLength(float); void SetMinimumWidth(float);
+    void SetScale(float scale); void SetLength(float length); void SetMinimumWidth(float minimumWidth);
     unsigned short nScale,nLength;
     unsigned char nShortcut,nMinWidth;
     unsigned short nSpeechId;
@@ -36,14 +33,14 @@ struct WRoadLane
     int GetType() const { return GetBits(0,4); }
     float GetWidth() const { return GetBitsSigned(4,14) * kFloatScaleDown; }
     float GetOffset() const { return GetBitsSigned(18,14) * kFloatScaleDown; }
-    void SetType(int); void SetWidth(float); void SetOffset(float);
+    void SetType(int type); void SetWidth(float width); void SetOffset(float offset);
     unsigned int& GetBits(); void SwapEndian();
 private:
-    unsigned int GetBits(int offset,int bits) const
-    { return (nBits>>offset)&~(~0u<<bits); }
-    int GetBitsSigned(int offset,int bits) const
-    { int extra=32-(offset+bits); return static_cast<int>(nBits<<extra)>>(offset+extra); }
-    void SetBits(int,int,int);
+    unsigned int GetBits(int n_offset,int n_bits) const
+    { return (nBits>>n_offset)&~(~0u<<n_bits); }
+    int GetBitsSigned(int n_offset,int n_bits) const
+    { int extra=32-(n_offset+n_bits); return static_cast<int>(nBits<<extra)>>(n_offset+extra); }
+    void SetBits(int bitOffset,int bitCount,int value);
     unsigned int nBits;
 };
 struct WRoadProfile
@@ -90,38 +87,38 @@ struct WRoadProfile
     { return GetNthLane(n,forward^inverted); }
     unsigned char fNumZones,fMiddleZone;
 private:
-    unsigned char nPadding[2]; // Named original field, not synthetic ABI padding.
+    unsigned char nPadding[2];
     WRoadLane mLanes[15];
 };
 struct WRoadSegment
 {
     bool IsDecision() const { return (fFlags&1)!=0; }
     bool IsEntrance() const;
-    bool CopsXorTraffic() const { return (fFlags&0x20)!=0; }
+    bool CopsXorTraffic() const { return (fFlags&ROAD_SEGMENT_COPS_XOR_TRAFFIC)!=0; }
     bool IsTrafficAllowed() const { return (fFlags&2)==0; }
     bool ShouldCopsConsider() const { return IsTrafficAllowed()^CopsXorTraffic(); }
-    // Original header line362, inline006A493E..006A4943 in ResetCar search.
+
     bool RaceRouteForward() const { return (fFlags&4)!=0; }
     void SetRaceRouteForward(bool forward);
     bool ShouldChopperStayLow() const;
-    bool CrossesBarrier() const { return (fFlags&0x1000)!=0; }
-    bool CrossesDriveThroughBarrier() const { return (fFlags&0x2000)!=0; }
+    bool CrossesBarrier() const { return (fFlags&ROAD_SEGMENT_CROSSES_BARRIER)!=0; }
+    bool CrossesDriveThroughBarrier() const { return (fFlags&ROAD_SEGMENT_CROSSES_DRIVE_THROUGH_BARRIER)!=0; }
     bool CrossesBarrier(bool player) const
     { bool result=CrossesBarrier(); if(player)result|=CrossesDriveThroughBarrier(); return result; }
     void SetCrossesBarrier(bool value)
-    { if(value)fFlags|=0x1000;else fFlags&=~0x1000; }
+    { if(value)fFlags|=ROAD_SEGMENT_CROSSES_BARRIER;else fFlags&=~ROAD_SEGMENT_CROSSES_BARRIER; }
     void SetCrossesDriveThroughBarrier(bool value)
-    { if(value)fFlags|=0x2000;else fFlags&=~0x2000; }
+    { if(value)fFlags|=ROAD_SEGMENT_CROSSES_DRIVE_THROUGH_BARRIER;else fFlags&=~ROAD_SEGMENT_CROSSES_DRIVE_THROUGH_BARRIER; }
     float GetLength() const { return static_cast<float>(nLength)*(1000.0f/65535.0f); }
-    void SetLength(float);
-    bool IsInRace() const { return (fFlags&0x8000)!=0; }
-    void SetInRace(bool);
-    bool IsShortcut() const { return (fFlags&0x80)!=0; }
-    void SetShortcut(bool value) { if(value)fFlags|=0x80;else fFlags&=~0x80; }
-    bool IsOneWay() const { return (fFlags&0x40)!=0; }
-    void SetOneWay(bool);
-    bool IsEndInverted() const { return (fFlags&0x200)!=0; }
-    bool IsStartInverted() const { return (fFlags&0x400)!=0; }
+    void SetLength(float length);
+    bool IsInRace() const { return (fFlags&ROAD_SEGMENT_IN_RACE)!=0; }
+    void SetInRace(bool inRace);
+    bool IsShortcut() const { return (fFlags&ROAD_SEGMENT_SHORTCUT)!=0; }
+    void SetShortcut(bool value) { if(value)fFlags|=ROAD_SEGMENT_SHORTCUT;else fFlags&=~ROAD_SEGMENT_SHORTCUT; }
+    bool IsOneWay() const { return (fFlags&ROAD_SEGMENT_ONE_WAY)!=0; }
+    void SetOneWay(bool oneWay);
+    bool IsEndInverted() const { return (fFlags&ROAD_SEGMENT_END_INVERTED)!=0; }
+    bool IsStartInverted() const { return (fFlags&ROAD_SEGMENT_START_INVERTED)!=0; }
     bool IsProfileInverted(int which) const
     { return which==0?IsStartInverted():IsEndInverted(); }
     void GetEndControl(UMath::Vector3& v) const

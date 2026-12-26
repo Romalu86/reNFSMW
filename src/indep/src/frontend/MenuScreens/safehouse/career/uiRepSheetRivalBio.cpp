@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../../FECarViewer.hpp"
 #include "uiRepSheetRivalBio.hpp"
 #include "../../../database/FEDatabase.hpp"
@@ -5,15 +6,15 @@
 #include "../FEPkg_GarageMain.hpp"
 #include "../../../../Main/Event.h"
 extern int iCurrentViewBin;
-char* GetLocalizedString(unsigned int);
-FEImage* FEngFindImage(const char*,int);
+char* GetLocalizedString(unsigned int string_label);
+FEImage* FEngFindImage(const char* pkg_name,int name_hash);
 class RideInfo;class GarageMainScreen;
 
 class EEnterBin : public Event
 {
 public:
     struct StaticData : public Event::StaticData { int fBinIndex; };
-    EEnterBin(int);virtual ~EEnterBin();virtual const char* GetEventName() const;
+    EEnterBin(int pBinIndex);virtual ~EEnterBin();virtual const char* GetEventName() const;
 private:int fBinIndex;
 };
 
@@ -24,11 +25,11 @@ uiRepSheetRivalBio::uiRepSheetRivalBio(ScreenConstructorData* sd) : MenuScreen(s
         CarViewer::HideAllCars();
         if(FEDatabase->GetCareerSettings()->CurrentBin==16) new EEnterBin(FEDatabase->GetCareerSettings()->CurrentBin-1);
         iCurrentViewBin=FEDatabase->GetCareerSettings()->CurrentBin;
-        cFEng::Get()->SendPackageNotification(0x0B21A45F,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_POST_RACE_INT,GetPackageName(),0);
     }
     else
     {
-        cFEng::Get()->SendPackageNotification(0xAF922178,GetPackageName(),0);
+        cFEng::Get()->SendPackageNotification(FE_REP_SHEET_RIVAL_DEFAULT_NATIVE,GetPackageName(),0);
         if(!bIsInGame) GarageMainScreen::GetInstance()->DisableCarRendering();
     }
     Setup();
@@ -36,9 +37,9 @@ uiRepSheetRivalBio::uiRepSheetRivalBio(ScreenConstructorData* sd) : MenuScreen(s
 
 void uiRepSheetRivalBio::Setup()
 {
-    pRivalImg=FEngResolvePackageImage(GetPackageName(),0xC1F62308);
-    pTagImg=FEngResolvePackageImage(GetPackageName(),0xF5A2A087);
-    pBGImg=FEngResolvePackageImage(GetPackageName(),0x2CBE1DD0);
+    pRivalImg=FEngResolvePackageImage(GetPackageName(),FE_KEY_RIVAL_IMAGE_NATIVE);
+    pTagImg=FEngResolvePackageImage(GetPackageName(),FE_KEY_RIVAL_TAG_NATIVE);
+    pBGImg=FEngResolvePackageImage(GetPackageName(),FE_KEY_RIVAL_BACKGROUND_INT);
     RivalStreamer.Init(static_cast<unsigned int>(iCurrentViewBin),pRivalImg,pTagImg,pBGImg);
     RefreshHeader();
 }
@@ -48,13 +49,13 @@ void uiRepSheetRivalBio::Setup()
 void uiRepSheetRivalBio::RefreshHeader()
 {
     char title[32];
-    FEngSNPrintf(title,32,GetLocalizedString(bIsInGame?0x96CA2471:0x3A64DE21),iCurrentViewBin);
-    FEPrintf(GetPackageName(),0x242657CE,"%s",title);
-    FEngSetLanguageHash(GetPackageName(),0x7AC3D0C9,FEngHashString("BLACKLIST_RIVAL_%02d_NAME",iCurrentViewBin));
-    FEngSetLanguageHash(GetPackageName(),0xB1F2748D,FEngHashString("BLACKLIST_RIVAL_%02d_AKA",iCurrentViewBin));
-    FEngSetLanguageHash(GetPackageName(),0x27E1D6D8,FEngHashString("BLACKLIST_RIVAL_%02d_BIO",iCurrentViewBin));
-    FEngSetLanguageHash(GetPackageName(),0xCB5BF41A,FEngHashString("BLACKLIST_RIVAL_%02d_CAR",iCurrentViewBin));
-    FEngSetLanguageHash(GetPackageName(),0xA6F07BF3,FEngHashString("BLACKLIST_RIVAL_%02d_STRENGTH",iCurrentViewBin));
+    FEngSNPrintf(title,32,GetLocalizedString(bIsInGame?FE_TEXT_REP_SHEET_MAIN_BLACKLIST_NATIVE:FE_TEXT_BLACKLIST_LOWER_INT),iCurrentViewBin);
+    FEPrintf(GetPackageName(),FE_REP_SHEET_RIVAL_TITLE,"%s",title);
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_RIVAL_ALIAS,FEngHashString("BLACKLIST_RIVAL_%02d_NAME",iCurrentViewBin));
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_RIVAL_NAME,FEngHashString("BLACKLIST_RIVAL_%02d_AKA",iCurrentViewBin));
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_RIVAL_BIO,FEngHashString("BLACKLIST_RIVAL_%02d_BIO",iCurrentViewBin));
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_RIVAL_CAR,FEngHashString("BLACKLIST_RIVAL_%02d_CAR",iCurrentViewBin));
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_RIVAL_STRENGTH,FEngHashString("BLACKLIST_RIVAL_%02d_STRENGTH",iCurrentViewBin));
 }
 #pragma inline_depth()
 #pragma optimize("", on)
@@ -63,14 +64,14 @@ void uiRepSheetRivalBio::RefreshHeader()
 #include "../../../../world/CarInfo.hpp"
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstdint>
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
+
 #include "../../../SubTitle.hpp"
 #include "../../common/FEAnyMovieScreen.hpp"
 class Showcase : public MenuScreen
 {
 public:
-    Showcase(ScreenConstructorData*);~Showcase() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    Showcase(ScreenConstructorData* sd);~Showcase() ;
+    void NotificationMessage(unsigned int message,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     static const char* FromPackage;
     static unsigned int FromArgs,FromIndex,FromCarHandle,BlackListNumber;
     static int FromFilter;
@@ -78,12 +79,11 @@ private:
     FECarRecord* car;FEImage* pTagImg;uiRepSheetRivalStreamer RivalStreamer;
 };
 
-
-void uiRepSheetRivalBio::NotificationMessage(unsigned int msg,FEObject*,unsigned int,unsigned int)
+void uiRepSheetRivalBio::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     switch (msg)
     {
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if (FEDatabase->IsPostRivalMode()) return;
         if (bIsInGame) cFEng::Get()->QueuePackageSwitch("InGameReputationOverview.fng",1,0,false);
         else
@@ -92,7 +92,7 @@ void uiRepSheetRivalBio::NotificationMessage(unsigned int msg,FEObject*,unsigned
             cFEng::Get()->QueuePackageSwitch("SafeHouseReputationOverview.fng",0,0,false);
         }
         return;
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         if (FEDatabase->IsPostRivalMode())
         {
             uiRepSheetRivalFlow* flow=uiRepSheetRivalFlow::mInstance;
@@ -100,7 +100,7 @@ void uiRepSheetRivalBio::NotificationMessage(unsigned int msg,FEObject*,unsigned
             else flow->Next();
         }
         return;
-    case 0xC519BFBFu:
+    case FE_MSG_PAD_BUTTON0:
         if (!FEDatabase->IsPostRivalMode())
         {
             char preset[64];
@@ -121,7 +121,7 @@ void uiRepSheetRivalBio::NotificationMessage(unsigned int msg,FEObject*,unsigned
             }
         }
         return;
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
         if (!FEDatabase->IsPostRivalMode())
         {
             char movie[64];bSNPrintf(movie,64,"blacklist_%02d",iCurrentViewBin);

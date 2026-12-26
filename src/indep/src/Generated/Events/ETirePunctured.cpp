@@ -18,11 +18,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01235CD8.
 class ETirePunctured : public Event
 {
 public:
-    // Original nested type record 0x01235CCC.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -36,7 +35,6 @@ private:
     unsigned int fIndex;
 };
 
-// PC 0x00625790; PS2 procedure 0x01235D08.
 #pragma optimize("w", on)
 ETirePunctured::ETirePunctured(HSIMABLE__* phSimable, unsigned int pIndex)
     : Event(16),
@@ -46,14 +44,11 @@ ETirePunctured::ETirePunctured(HSIMABLE__* phSimable, unsigned int pIndex)
 }
 #pragma optimize("", on)
 
-// PC 0x006257B0; PS2 procedure 0x012367B8.
 const char* ETirePunctured::GetEventName() const
 {
     return "ETirePunctured";
 }
 
-
-// PC 0x00632040; PS2 procedure 0x01236830.
 void ETirePunctured_MakeEvent_Callback(const void* staticData)
 {
     const ETirePunctured::StaticData* data = static_cast<const ETirePunctured::StaticData*>(staticData);
@@ -63,7 +58,6 @@ void ETirePunctured_MakeEvent_Callback(const void* staticData)
         ::new (memory) ETirePunctured(data->fhSimable, data->fIndex);
 }
 
-// Native0063BCC0..0063BE31; original own destructor01235E28.
 ETirePunctured::~ETirePunctured()
 {
     ISimable* isimable=ISimable::FindInstance(fhSimable);

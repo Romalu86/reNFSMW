@@ -1,3 +1,4 @@
+#include "../../Identifiers/MemoryFlags.hpp"
 #include "../States/STATE_Base.hpp"
 #include "../eaxcar.hpp"
 #include "../../interfaces/simentities/IPlayer.h"
@@ -19,7 +20,6 @@
 NIS_RevManager* g_pNISRevMgr;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-
 NIS_RevManager::NIS_RevManager()
 {
     g_pNISRevMgr = this;
@@ -29,7 +29,6 @@ NIS_RevManager::NIS_RevManager()
     IsInitialized = false;
 }
 
-
 NIS_RevManager::~NIS_RevManager()
 {
     g_pNISRevMgr = 0;
@@ -38,11 +37,10 @@ NIS_RevManager::~NIS_RevManager()
     RecordingCount = 0;
 }
 
-
-void NIS_RevManager::OpenNISRevData(unsigned int animation)
+void NIS_RevManager::OpenNISRevData(unsigned int anim_id)
 {
     IsInitialized = false;
-    int index = GetCsisEventIndex(animation);
+    int index = GetCsisEventIndex(anim_id);
     if (index == -1) return;
     const char* name = reinterpret_cast<const char*>(uNIS_STRINGHASHMAP[index][2]);
     char filename[50];
@@ -55,7 +53,7 @@ void NIS_RevManager::OpenNISRevData(unsigned int animation)
             ::operator delete(pRevData);
             pRevData = 0;
         }
-        pRevData = static_cast<int*>(bMalloc(bytes, 0x1040));
+        pRevData = static_cast<int*>(bMalloc(bytes, B_MEMORY_ALIGN_64_FROM_TOP));
         bRead(file, pRevData, bytes);
         bClose(file);
         int* entry = pRevData;
@@ -72,12 +70,10 @@ void NIS_RevManager::OpenNISRevData(unsigned int animation)
     }
 }
 
-
 void NIS_RevManager::StartNISReving()
 {
 
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
@@ -92,7 +88,6 @@ void NIS_RevManager::CloseNIS()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void NIS_RevManager::Start321Reving()
@@ -103,7 +98,6 @@ void NIS_RevManager::Start321Reving()
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 void NIS_RevManager::Update(float time )
 {
@@ -124,7 +118,6 @@ void NIS_RevManager::Update(float time )
     }
 }
 
-
 void SFXCTL_Physics::MsgRevEngine(const MAIEngineRev& message )
 {
     eCurNisRevingState = static_cast<NIS_ENGINE_REVING_STATE>(1);
@@ -134,15 +127,12 @@ void SFXCTL_Physics::MsgRevEngine(const MAIEngineRev& message )
     }
 }
 
-
 void SFXCTL_Physics::MsgRevOff(const MAIEngineRev& message )
 {
     eCurNisRevingState = static_cast<NIS_ENGINE_REVING_STATE>(1);
     pRevData = 0;
 }
 
-// Original RevPat arrays transcribed from initialized PC data; interval counts
-// and all three typed columns are retained in the native evidence receipt.
 EngRevDataPoint RevPat5[28] = {
     {0.0f, 1000, 0},
     {0.30000001192092896f, 1631, 83},

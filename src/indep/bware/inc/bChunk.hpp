@@ -1,13 +1,13 @@
 #pragma once
+#include "../../src/Identifiers/MemoryFlags.hpp"
 
-// PC chunk header reads: ID dword at +0, byte count dword at +4.
 class bChunk
 {
 public:
     unsigned int ID;
     int Size;
     unsigned int GetID();
-    // Original bChunk.hpp line168; native read in bValidateChunksRecursive.
+
     int GetSize() { return Size; }
     int IsNestedChunk();
     char* GetData();
@@ -31,25 +31,21 @@ public:
 
     bChunkLoader(unsigned int id, int (*loader)(bChunk*), int (*unloader)(bChunk*));
 
-    // Original bChunk.hpp lines198/199. PC inlined reads at0045D6C1/0045D731.
     int (*GetLoaderFunction())(bChunk*) { return LoaderFunction; }
     int (*GetUnloaderFunction())(bChunk*) { return UnloaderFunction; }
 
-    // Original bChunk.hpp line200. Complete PC0045CA40..0045CA56.
     static unsigned int GetHash(unsigned int id)
     {
         return (id + (id >> 12) + (id >> 6)) & 63u;
     }
 
     static bChunkLoader* FindLoader(unsigned int id);
-    static unsigned int CallLoaders(bChunk* chunks, int size, bool abortOnFailure);
-    static unsigned int CallUnloaders(bChunk* chunks, int size, bool abortOnFailure);
+    static unsigned int CallLoaders(bChunk* chunks, int sizeof_chunks, bool abort_on_error);
+    static unsigned int CallUnloaders(bChunk* chunks, int sizeof_chunks, bool abort_on_error);
 };
 
 int bChunkLoaderFunctionNull(bChunk* chunk);
 
-// R07 original bChunk and CARP header accessors.
-// Original type FDR19 0x011E43FC; PC aligned headers are16 bytes.
 class bChunkCarpHeader
 {
 public:
@@ -60,7 +56,7 @@ public:
     void SetResolved();
     void SetNotResolved();
     bChunkCarpHeader* GetLastAddress() const;
-    void SetLastAddress(bChunkCarpHeader*);
+    void SetLastAddress(bChunkCarpHeader* lastAddress);
     void PlatformEndianSwap();
 private:
     int mCrpSize;
@@ -69,13 +65,11 @@ private:
     bChunkCarpHeader* mLastAddress;
 };
 
-// PC 0x00648215..0x00648217
 inline unsigned int bChunk::GetID()
 {
     return ID;
 }
 
-// PC 0x0064821F..0x00648225
 inline char* bChunk::GetData()
 {
     return reinterpret_cast<char*>(this + 1);
@@ -96,7 +90,6 @@ inline bChunk* bChunk::GetNext()
     return GetLastChunk();
 }
 
-// PC 0x0064821F..0x00648225
 inline char* bChunk::GetAlignedData(int alignment)
 {
     return reinterpret_cast<char*>((reinterpret_cast<unsigned int>(GetData()) + alignment - 1) & ~(alignment - 1));
@@ -109,34 +102,28 @@ inline int bChunk::GetAlignedSize(int alignment)
          reinterpret_cast<unsigned int>(GetData())));
 }
 
-// PC 0x00648225..0x0064822B
 inline bool bChunkCarpHeader::IsResolved() const
 {
     return (mFlags & 1) != 0;
 }
 
-// PC 0x0064824F..0x0064825B
 inline void bChunkCarpHeader::SetResolved()
 {
     mFlags |= 1;
 }
 
-// Complete R26 PC validation boundaries.
 bool bValidateChunks(bChunk* first_chunk, int sizeof_chunks);
 
-// R26 full PC 0045CA00..0045CA08.
 inline int bChunk::IsNestedChunk()
 {
-    return static_cast<int>(ID & 0x80000000u);
+    return static_cast<int>(ID & CHUNK_CONTAINER_BIT);
 }
 
-// R26 full PC 0045CA20..0045CA24.
 inline int bChunkCarpHeader::GetFlags() const
 {
     return mFlags;
 }
 
-// R26 full PC 0045CA30..0045CA34.
 inline bChunkCarpHeader* bChunkCarpHeader::GetLastAddress() const
 {
     return mLastAddress;

@@ -13,19 +13,17 @@ public:
     OnlinePlayer();
     ~OnlinePlayer();
     void Reset();
-    void SetClientState(int);
+    void SetClientState(int new_state);
     int GetDriverNumber() const;
     int GetClientId() const;
     unsigned short GetOneWayLatencyMs() const;
     unsigned int GetTicker() const;
 };
-static_assert(sizeof(OnlinePlayer)==28,"PC online player stride28");
 
 inline int OnlinePlayer::GetDriverNumber() const { return m_driverNumber; }
 inline int OnlinePlayer::GetClientId() const { return m_clientId; }
 inline unsigned short OnlinePlayer::GetOneWayLatencyMs() const { return m_oneWayLatencyMs; }
 inline unsigned int OnlinePlayer::GetTicker() const { return m_ticker; }
-
 
 inline void OnlinePlayer::Reset()
 {

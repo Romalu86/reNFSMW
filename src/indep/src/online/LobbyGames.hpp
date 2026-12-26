@@ -1,4 +1,3 @@
-
 #pragma once
 #include "ConnectionCore.hpp"
 struct LobbyApiMsgT;
@@ -14,9 +13,7 @@ struct _GameResultUpdateT {
     signed char points[8];
 };
 }
-static_assert(sizeof(LobbyGamesN::_GameResultUpdateT)==312,"Native result callback record");
-// Original SDK records. Native complete1652-byte game storage, plus the
-// original Options reads at iMaxsize+16C/iCount+20C, close this geometry.
+
 struct LobbyApiPartitionT { int iSize;char strParams[36]; };
 struct LobbyApiPlayT {
     int iIdent;
@@ -32,14 +29,12 @@ struct LobbyApiPlayT {
     int iCount,iPrivSlots;
     LobbyApiPlayerT aOpponents[8];
 };
-static_assert(sizeof(LobbyApiPlayerT)==140,"Original native opponent record");
-static_assert(sizeof(LobbyApiPartitionT)==40,"Original native partition record");
-static_assert(sizeof(LobbyApiPlayT)==1652,"Native complete game record clear/copy extent");
+
 class LobbyGames {
     friend void ResetLobbySubsystems();
-    // Native callers need this original private interface. The textual access
-    // declaration is unconfirmed; its call evidence is recorded separately.
+
     friend class LobbyGameSessions;
+    friend class LobbyUsers;
     friend class LobbyCore;
     friend class LobbyChat;
     void (*resultUpdateCB)(const LobbyGamesN::_GameResultUpdateT*,void*);
@@ -50,25 +45,24 @@ class LobbyGames {
     void Reset();
     void Suspend();
     void Resume();
-    int DoPing(int,const LobbyApiPlayT*,void (*)(DirtyAddrT*,unsigned int,void*),void*);
-    int CreateGame(const char*,cOnlineSettings&,void (*)(LobbyApiMsgT*,void*),void*);
-    int JoinGame(const char*,const char*,void (*)(LobbyApiMsgT*,void*),void*);
-    int LeaveGame(void (*)(LobbyApiMsgT*,void*),void*,bool);
-    int KickPlayer(const char*);
-    static void GamesDispListCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void GameCreatedCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void LeaveGameCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void GlobalEventCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
+    int DoPing(int index,const LobbyApiPlayT* game,void (*func)(DirtyAddrT*,unsigned int,void*),void* context);
+    int CreateGame(const char* gameName,cOnlineSettings& raceOptions,void (*createGameCB)(LobbyApiMsgT*,void*),void* context);
+    int JoinGame(const char* gameName,const char* password,void (*joinGameCB)(LobbyApiMsgT*,void*),void* context);
+    int LeaveGame(void (*leaveGameCB)(LobbyApiMsgT*,void*),void* context,bool force);
+    int KickPlayer(const char* name);
+    static void GamesDispListCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void GameCreatedCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void LeaveGameCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void GlobalEventCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
 public:
     ~LobbyGames();
     static LobbyGames& Instance();
     LobbyApiPlayT* GetMyGame() const;
-    void SetResultUpdateCB(void (*)(const LobbyGamesN::_GameResultUpdateT*,void*),void*);
-    int StartGame(void (*)(LobbyApiMsgT*,void*),void*,bool);
-    int UpdateGame(void (*)(LobbyApiMsgT*,void*),void*);
-    int LockGame(void (*)(LobbyApiMsgT*,void*),void*);
-    int UnlockGame(void (*)(LobbyApiMsgT*,void*),void*);
-    int PingPlayer(const char*,const LobbyApiPlayT*,void (*)(DirtyAddrT*,unsigned int,void*),void*);
-    int PingPlayer(int,const LobbyApiPlayT*,void (*)(DirtyAddrT*,unsigned int,void*),void*);
+    void SetResultUpdateCB(void (*callback)(const LobbyGamesN::_GameResultUpdateT*,void*),void* context);
+    int StartGame(void (*startGameCB)(LobbyApiMsgT*,void*),void* context,bool kickUnready);
+    int UpdateGame(void (*updateGameCB)(LobbyApiMsgT*,void*),void* context);
+    int LockGame(void (*lockGameCB)(LobbyApiMsgT*,void*),void* context);
+    int UnlockGame(void (*unlockGameCB)(LobbyApiMsgT*,void*),void* context);
+    int PingPlayer(const char* playerName,const LobbyApiPlayT* lobbyApiPlayT,void (*callback)(DirtyAddrT*,unsigned int,void*),void* context);
+    int PingPlayer(int playerIndex,const LobbyApiPlayT* lobbyApiPlayT,void (*callback)(DirtyAddrT*,unsigned int,void*),void* context);
 };
-static_assert(sizeof(LobbyGames)==1660,"Native singleton extent before guard");

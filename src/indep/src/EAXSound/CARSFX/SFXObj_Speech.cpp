@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../Stream/SpeechManager.hpp"
 #include "../EAXCarState.hpp"
 #include "../../EAXSound/SndCamera.hpp"
@@ -6,56 +7,47 @@
 #include "../sfxctl/SFXCTL_3DObjPos.hpp"
 #include "../carsfx/SFXObj_Speech.hpp"
 
-// PC TypeInfo 0x8efbcc; all four original fields traced.
-SndBase::TypeInfo SFXObj_Speech::s_TypeInfo = {static_cast<int>(0x10u), const_cast<char*>("SFXObj_Speech"), &SndBase::s_TypeInfo, &SFXObj_Speech::CreateObject};
-
+SndBase::TypeInfo SFXObj_Speech::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_SPEECH), const_cast<char*>("SFXObj_Speech"), &SndBase::s_TypeInfo, &SFXObj_Speech::CreateObject};
 
 SndBase::TypeInfo* SFXObj_Speech::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_Speech::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efbdc; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DVoiceActorPos::s_TypeInfo = {static_cast<int>(0x30u), const_cast<char*>("SFXCTL_3DVoiceActorPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DVoiceActorPos::CreateObject};
 
+SndBase::TypeInfo SFXCTL_3DVoiceActorPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_VOICE_ACTOR_POS), const_cast<char*>("SFXCTL_3DVoiceActorPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DVoiceActorPos::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_3DVoiceActorPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DVoiceActorPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXObj_Speech::GetController(int index)
 {
     return index == 0 ? 3 : -1;
 }
 
-
 void SFXObj_Speech::Destroy()
 {
 
 }
 
-
-void SFXObj_Speech::AttachController(SFXCTL* control)
+void SFXObj_Speech::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 3: m_pActorPos = static_cast<SFXCTL_3DObjPos*>(control); break;
+    case 3: m_pActorPos = static_cast<SFXCTL_3DObjPos*>(psfxctl); break;
     }
 }
-
 
 SFXObj_Speech::SFXObj_Speech()
 {
@@ -67,13 +59,11 @@ SFXObj_Speech::SFXObj_Speech()
     m_pClosestCar = 0;
 }
 
-
 SFXObj_Speech::~SFXObj_Speech()
 {
     Destroy();
     g_pEAXSound->SetSFXBaseObject(0, static_cast<eMAINMAPSTATES>(0), 1, 0);
 }
-
 
 void SFXObj_Speech::InitSFX()
 {
@@ -81,7 +71,6 @@ void SFXObj_Speech::InitSFX()
     m_pActorPos->AssignPositionVector(&fPosition);
     g_pEAXSound->SetSFXBaseObject(this, eMM_MAIN, 1, 0);
 }
-
 
 void SFXObj_Speech::UpdateParams(float t )
 {
@@ -114,14 +103,12 @@ void SFXObj_Speech::UpdateParams(float t )
     }
 }
 
-
 SndBase* SFXCTL_3DVoiceActorPos::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) SFXCTL_3DVoiceActorPos;
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DVoiceActorPos;
 }
-
 
 SndBase* SFXObj_Speech::CreateObject(unsigned int allocator)
 {

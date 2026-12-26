@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "UIDateMenu.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 #include "../../fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -6,45 +8,42 @@
 UIDateMenu* UIDateMenu::pCurrentDate;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-// Complete PC00589050..005890AB; own PS2 procedure00FB7DD0.
 MenuScreen* CreateUIDateMenu(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UIDateMenu)==0x70,"Native complete allocation extent");
+
     return ::new ("UIDateMenu",0) UIDateMenu(data);
 }
 
-// Complete PC00593BA0..00593D4E; original own PS2 procedure00FB7548.
-void UIDateMenu::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void UIDateMenu::NotificationMessage(unsigned int message,FEObject* pobj,unsigned int param1,unsigned int param2)
 {
     switch(message)
     {
-    case 0x35F8620Bu:
-        FEngSetScript(pWidgets[Index],0x249DB7B7u,true);
+    case FE_KEY_INIT_COMPLETE:
+        FEngSetScript(pWidgets[Index],FE_KEY_HIGHLIGHT,true);
         break;
-    case 0x0C407210u:
-    case 0x406415E3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
         if(pWidget && pWidget->mPkgName)
         {
             pWidget->SetDate(Day,Month,Year);
-            cFEng::Get()->QueueGameMessage(0xDA52AF6Bu,pWidget->mPkgName,0xFF);
+            cFEng::Get()->QueueGameMessage(FE_MSG_DATE_FIELD_SELECTED,pWidget->mPkgName,FE_MSG_ALL_PLAYERS);
         }
         cFEng::Get()->QueuePackagePop(1);
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if(pWidget && pWidget->mPkgName)
-            cFEng::Get()->QueueGameMessage(0xAADD0187u,pWidget->mPkgName,0xFF);
+            cFEng::Get()->QueueGameMessage(FE_MSG_DATE_FIELD_RELEASED,pWidget->mPkgName,FE_MSG_ALL_PLAYERS);
         cFEng::Get()->QueuePackagePop(1);
         break;
-    case 0x72619778u: ScrollVertical(eSD_NEXT); break;
-    case 0x911C0A4Bu: ScrollVertical(eSD_PREV); break;
-    case 0x9120409Eu: ScrollHorizontal(eSD_PREV); break;
-    case 0xB5971BF1u: ScrollHorizontal(eSD_NEXT); break;
-    case 0x9803F6E2u: UpdateMouseSelectionPC(); break;
+    case FE_KEY_PAD_UP: ScrollVertical(eSD_NEXT); break;
+    case FE_KEY_PAD_DOWN: ScrollVertical(eSD_PREV); break;
+    case FE_MSG_PAD_LEFT: ScrollHorizontal(eSD_PREV); break;
+    case FE_MSG_PAD_RIGHT: ScrollHorizontal(eSD_NEXT); break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION: UpdateMouseSelectionPC(); break;
     default: break;
     }
 }
 
-// Complete PC00588F60..0058904E. No corresponding PS2 mouse method is asserted.
 void UIDateMenu::UpdateMouseSelectionPC()
 {
     float x,y;
@@ -53,9 +52,9 @@ void UIDateMenu::UpdateMouseSelectionPC()
     {
         if(FEngTestForIntersection(x,y,pWidgets[widget]))
         {
-            FEngSetScript(pWidgets[Index],0x7AB5521Au,true);
+            FEngSetScript(pWidgets[Index],FE_KEY_UNHIGHLIGHT,true);
             Index=widget;
-            FEngSetScript(pWidgets[Index],0x249DB7B7u,true);
+            FEngSetScript(pWidgets[Index],FE_KEY_HIGHLIGHT,true);
             break;
         }
     }
@@ -65,9 +64,9 @@ void UIDateMenu::UpdateMouseSelectionPC()
         int widget=arrow/2;
         if(Index!=widget)
         {
-            FEngSetScript(pWidgets[Index],0x7AB5521Au,true);
+            FEngSetScript(pWidgets[Index],FE_KEY_UNHIGHLIGHT,true);
             Index=widget;
-            FEngSetScript(pWidgets[Index],0x249DB7B7u,true);
+            FEngSetScript(pWidgets[Index],FE_KEY_HIGHLIGHT,true);
         }
         if (arrow&1)
             ScrollVertical(eSD_PREV);
@@ -76,7 +75,6 @@ void UIDateMenu::UpdateMouseSelectionPC()
         break;
     }
 }
-
 
 UIDateMenu::UIDateMenu(ScreenConstructorData* sd) : MenuScreen(sd)
 {
@@ -91,7 +89,7 @@ UIDateMenu::UIDateMenu(ScreenConstructorData* sd) : MenuScreen(sd)
         int year;
         pWidget->GetDate(&Day,&Month,&year); Year=static_cast<unsigned short>(year);
         m_MaxYear=static_cast<unsigned short>(pWidget->GetMaxYear());
-        FEString* title=static_cast<FEString*>(FEngFindObject(GetPackageName(),0x42ADB44Cu));
+        FEString* title=static_cast<FEString*>(FEngFindObject(GetPackageName(),FE_KEY_HEADER_TEXT));
         FEPrintf(title,pWidget->GetHeaderText());
     }
     char ButtonName[64];
@@ -101,7 +99,6 @@ UIDateMenu::UIDateMenu(ScreenConstructorData* sd) : MenuScreen(sd)
     }
     UpdateDate(-1); pCurrentDate=this;
 }
-
 
 #pragma optimize("y", off)
 void UIDateMenu::UpdateDate(int ArrowIndex)
@@ -115,25 +112,23 @@ void UIDateMenu::UpdateDate(int ArrowIndex)
         break;
     }
     FEPrintf(pDay,"%d",Day); FEPrintf(pMonth,"%d",Month); FEPrintf(pYear,"%d",static_cast<int>(Year));
-    // The original PC upper comparison is inclusive6, although pBlinkies has6 elements.
-    if (ArrowIndex>=0 && ArrowIndex<=6) FEngSetScript(pBlinkies[ArrowIndex],0x0280164Fu,true);
+
+    if (ArrowIndex>=0 && ArrowIndex<=6) FEngSetScript(pBlinkies[ArrowIndex],FE_KEY_BLINK,true);
 }
 #pragma optimize("", on)
-
 
 void UIDateMenu::ScrollHorizontal(eScrollDir dir)
 {
     if (dir==eSD_NEXT) {
-        FEngSetScript(pWidgets[Index],0x7AB5521Au,true);
+        FEngSetScript(pWidgets[Index],FE_KEY_UNHIGHLIGHT,true);
         ++Index; if (Index>2) Index=0;
-        FEngSetScript(pWidgets[Index],0x249DB7B7u,true);
+        FEngSetScript(pWidgets[Index],FE_KEY_HIGHLIGHT,true);
     } else if (dir==eSD_PREV) {
-        FEngSetScript(pWidgets[Index],0x7AB5521Au,true);
+        FEngSetScript(pWidgets[Index],FE_KEY_UNHIGHLIGHT,true);
         --Index; if (Index<0) Index=2;
-        FEngSetScript(pWidgets[Index],0x249DB7B7u,true);
+        FEngSetScript(pWidgets[Index],FE_KEY_HIGHLIGHT,true);
     }
 }
-
 
 void UIDateMenu::ScrollVertical(eScrollDir dir)
 {

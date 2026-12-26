@@ -1,13 +1,11 @@
 #include "../../camera/CameraMover.hpp"
 
-// PC 0046B730 | PS2 GetTarget__19TrackCopCameraMover
 bVector3* TrackCopCameraMover::GetTarget()
 { return CarToFollow?CarToFollow->GetGeometryPosition():pCamera->GetTarget(); }
 
 #pragma bss_seg(".bss$011")
-bool TrackCopCameraMover_IdleSim; // Original raw0096F854, native00911092.
+bool TrackCopCameraMover_IdleSim;
 #pragma bss_seg(MW_ZERO_SECTION)
-
 
 Bezier::Bezier()
 {
@@ -17,7 +15,6 @@ Bezier::Bezier()
     mBasis.v2.x=0.0f; mBasis.v2.y=0.0f; mBasis.v2.z=3.0f; mBasis.v2.w=-3.0f;
     mBasis.v3.x=0.0f; mBasis.v3.y=0.0f; mBasis.v3.z=0.0f; mBasis.v3.w=1.0f;
 }
-
 
 void Bezier::GetPoint(bVector3* pPoint,float parameter)
 {
@@ -32,13 +29,11 @@ void Bezier::GetPoint(bVector3* pPoint,float parameter)
     bMulMatrix(reinterpret_cast<bVector4*>(pPoint),pControlPoints,&tb);
 }
 
-
-TrackCopCameraMover::TrackCopCameraMover(int view_id,CameraAnchor* car,bool focus_effects)
-    : CameraMover(view_id,CM_TRACK_COP),ZoomSplineParam(0.0f),EyeSplineParam(0.0f),LookSplineParam(0.0f),CarToFollow(car),FocalDistCubic(1,1.0f),FocusEffects(focus_effects),bRenderCarPOV(true)
+TrackCopCameraMover::TrackCopCameraMover(int nView,CameraAnchor* pCar,bool focus_effects)
+    : CameraMover(nView,CM_TRACK_COP),ZoomSplineParam(0.0f),EyeSplineParam(0.0f),LookSplineParam(0.0f),CarToFollow(pCar),FocalDistCubic(1,1.0f),FocusEffects(focus_effects),bRenderCarPOV(true)
 {
     Init();
 }
-
 
 TrackCopCameraMover::~TrackCopCameraMover()
 {

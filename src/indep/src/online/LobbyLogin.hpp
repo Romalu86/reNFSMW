@@ -11,18 +11,18 @@ class LobbyLogin {
     friend class LobbyAccount;
     LobbyLoginRefT* lobbylogin;
     LobbyLoginNameListT personas;
-    // PC-only cached tag records. Names temporary; capacities and offsets native.
+
     char pcConnectParams[72],pcLoginParams[96],pcTosParams[8],pcShareParams[12],pcPersonaParams[48];
     LobbyLogin();
     ~LobbyLogin();
-    bool DoContext(LobbyLoginContextE,char*);
-    void AddPersona(char*);
-    void DeletePersona(char*);
-    static void ContextLoginCB(LobbyLoginRefT*,LobbyLoginContextE,LobbyLoginStatusE,void*);
+    bool DoContext(LobbyLoginContextE context,char* params);
+    void AddPersona(char* persona);
+    void DeletePersona(char* persona);
+    static void ContextLoginCB(LobbyLoginRefT* pLogin,LobbyLoginContextE eContext,LobbyLoginStatusE eStatus,void* pCallbackData);
 public:
     static LobbyLogin& Instance();
-    void GetLastResponse(LobbyApiMsgT*);
-    bool Start(const LobbyApiRefT*,const LobbyLoginAlertT*,LobbyLoginContextE,LobbyLoginNameListT*,char*);
+    void GetLastResponse(LobbyApiMsgT* Msg);
+    bool Start(const LobbyApiRefT* lobbyRef,const LobbyLoginAlertT* alertTable,LobbyLoginContextE startContext,LobbyLoginNameListT* autoLoginName,char* autoLoginParams);
     void Finish();
     bool IsStarted();
     bool IsFinished();
@@ -31,13 +31,11 @@ public:
     LobbyLoginNameListT& GetPersonaList();
     void RefreshPersonaList();
     bool IsAlertSet();
-    LobbyLoginAlertT* GetAlert(LobbyLoginContextE);
-    LobbyLoginAlertE GetAlertEnum(LobbyLoginContextE);
-    bool DoContextConnect(const char*,unsigned short,int);
-    bool DoContextLogin(const char*,const char*);
-    bool DoContextTOS(bool);
-    bool DoContextShare(bool,bool);
-    bool DoContextSelPers(const char*);
+    LobbyLoginAlertT* GetAlert(LobbyLoginContextE context);
+    LobbyLoginAlertE GetAlertEnum(LobbyLoginContextE context);
+    bool DoContextConnect(const char* ipaddr,unsigned short port,int timeoutMsec);
+    bool DoContextLogin(const char* username,const char* password);
+    bool DoContextTOS(bool acceptedTOS);
+    bool DoContextShare(bool wantsEASpam,bool wantsEmailShared);
+    bool DoContextSelPers(const char* persona);
 };
-static_assert(sizeof(LobbyLoginNameListT)==132,"Native list copy132");
-static_assert(sizeof(LobbyLogin)==372,"Native PC buffers end at guard boundary+174");

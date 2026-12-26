@@ -1,3 +1,5 @@
+#include "../../../Identifiers/InterfaceValues.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "uiMain.hpp"
 #include "../../FEPackageData.hpp"
 #include "../../database/FEDatabase.hpp"
@@ -6,25 +8,23 @@
 #include "../../fenginterfaces/FEngInterfaceFEButtons.hpp"
 #include "../Memcard/uiMemcardInterface.hpp"
 extern int IsMemcardEnabled;
-int FEngMapJoyParamToJoyport(int);
+int FEngMapJoyParamToJoyport(int feng_param);
 class MainCareer : public IconOption
-{ public: MainCareer(unsigned int,unsigned int,unsigned int); ~MainCareer() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: MainCareer(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~MainCareer() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class Challenge : public IconOption
-{ public: Challenge(unsigned int,unsigned int,unsigned int); ~Challenge() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: Challenge(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~Challenge() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class MainQuickRace : public IconOption
-{ public: MainQuickRace(unsigned int,unsigned int,unsigned int); ~MainQuickRace() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: MainQuickRace(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~MainQuickRace() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class MainOnline : public IconOption
-{ public: MainOnline(unsigned int,unsigned int,unsigned int); ~MainOnline() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: MainOnline(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~MainOnline() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class MainCustomize : public IconOption
-{ public: MainCustomize(unsigned int,unsigned int,unsigned int); ~MainCustomize() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: MainCustomize(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~MainCustomize() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class MainProfileManager : public IconOption
-{ public: MainProfileManager(unsigned int,unsigned int,unsigned int); ~MainProfileManager() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: MainProfileManager(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~MainProfileManager() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class MainOptions : public IconOption
-{ public: MainOptions(unsigned int,unsigned int,unsigned int); ~MainOptions() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
-
+{ public: MainOptions(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~MainOptions() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 MainCareer::MainCareer(unsigned int tex_hash, unsigned int name_hash, unsigned int desc_hash) : IconOption(tex_hash,name_hash,desc_hash)
 {  }
-
 Challenge::Challenge(unsigned int tex_hash, unsigned int name_hash, unsigned int desc_hash) : IconOption(tex_hash,name_hash,desc_hash)
 { SetReactImmediately(true); }
 
@@ -80,27 +80,27 @@ MainOptions::~MainOptions()
 
 void MainQuickRace::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) FEDatabase->SetGameMode(eFE_GAME_MODE_QUICK_RACE);
+    if (data==FE_KEY_BUTTON_PRESSED) FEDatabase->SetGameMode(eFE_GAME_MODE_QUICK_RACE);
 }
 
 void MainCustomize::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) FEDatabase->SetGameMode(eFE_GAME_MODE_CUSTOMIZE);
+    if (data==FE_KEY_BUTTON_PRESSED) FEDatabase->SetGameMode(eFE_GAME_MODE_CUSTOMIZE);
 }
 
 void MainProfileManager::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) FEDatabase->SetGameMode(eFE_GAME_MODE_PROFILE_MANAGER);
+    if (data==FE_KEY_BUTTON_PRESSED) FEDatabase->SetGameMode(eFE_GAME_MODE_PROFILE_MANAGER);
 }
 
 void MainOptions::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) FEDatabase->SetGameMode(eFE_GAME_MODE_OPTIONS);
+    if (data==FE_KEY_BUTTON_PRESSED) FEDatabase->SetGameMode(eFE_GAME_MODE_OPTIONS);
 }
 
 void MainCareer::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) {
+    if (data==FE_KEY_BUTTON_PRESSED) {
         if (IsMemcardEnabled) FEDatabase->SetGameMode(eFE_GAME_MODE_CAREER_MANAGER);
         else FEDatabase->SetGameMode(eFE_GAME_MODE_CAREER);
     }
@@ -108,18 +108,18 @@ void MainCareer::React(const char* pkg_name , unsigned int data, FEObject* obj ,
 
 void Challenge::React(const char* pkg_name, unsigned int data, FEObject* obj, unsigned int param1 , unsigned int param2 )
 {
-    if (data!=0x0C407210u) return;
+    if (data!=FE_KEY_BUTTON_PRESSED) return;
     if (FEDatabase->bProfileLoaded || !IsMemcardEnabled)
     {
         FEDatabase->SetGameMode(eFE_GAME_MODE_CHALLENGE); SetReactImmediately(false);
-        cFEng::Get()->SendPackageNotification(0x0C407210u,pkg_name,obj);
+        cFEng::Get()->SendPackageNotification(FE_KEY_BUTTON_PRESSED,pkg_name,obj);
     }
-    else MemcardEnter("MainMenu.fng","ChallengeSeries.fng",0x10063u,0,0,0,0);
+    else MemcardEnter("MainMenu.fng","ChallengeSeries.fng",FE_CARD_OPERATION_CREATE_CHALLENGE_PROFILE,0,0,0,0);
 }
 
 void MainOnline::React(const char* pkg_name , unsigned int data, FEObject* obj , unsigned int param1, unsigned int param2 )
 {
-    if (data!=0x0C407210u) return;
+    if (data!=FE_KEY_BUTTON_PRESSED) return;
     FEDatabase->SetPlayersJoystickPort(0,static_cast<signed char>(FEngMapJoyParamToJoyport(param1)));
     FEManager::Get()->AllowControllerError(true); FEDatabase->SetGameMode(eFE_GAME_MODE_ONLINE);
 }
@@ -136,24 +136,24 @@ void FreeOnlineMemoryPool();
 int GetMikeMannBuild();
 enum eLanguages;
 eLanguages GetCurrentLanguage();
-unsigned int pcRaceResultsBlockState;
-unsigned int pcMainMenuOnlineState;
-unsigned char pcMainMenuOnlineFlagA, pcMainMenuOnlineFlagB;
+unsigned int pcOnlineErrorDialogHandle;
+unsigned int pcOnlineErrorStringHash;
+unsigned char pcOnlineErrorPauseRequestSent, pcOnlineErrorDialogVisible;
 extern bool UnlockAllThings;
 
-// PC-only menu item: complete IconOption geometry; the implicit destructor adds0.
+
 class PcMainLanOption : public IconOption
 {
 public:
     PcMainLanOption(unsigned int texture,unsigned int name,unsigned int description);
-    
-    void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ;
+
+    void React(const char* package,unsigned int message,FEObject* object,unsigned int param1,unsigned int param2) ;
 };
 PcMainLanOption::PcMainLanOption(unsigned int texture,unsigned int name,unsigned int description)
     : IconOption(texture,name,description) {}
 void PcMainLanOption::React(const char* package ,unsigned int message,FEObject* object ,unsigned int param1,unsigned int param2 )
 {
-    if (message==0x0C407210u) {
+    if (message==FE_KEY_BUTTON_PRESSED) {
         FEDatabase->SetGameMode(eFE_GAME_MODE_LAN);
         AllocOnlineMemoryPool();
         const int port=FEngMapJoyParamToJoyport(param1);
@@ -166,12 +166,12 @@ UIMain::UIMain(ScreenConstructorData* sd) : IconScrollerMenu(sd),m_bStatsShowing
     NetworkCore::Instance().Destroy();
     FreeOnlineMemoryPool();
     OnlineLoginScreenManager::CommitSuicide();
-    FEManager* manager=FEManager::Get();
-    pcRaceResultsBlockState=0;
-    pcMainMenuOnlineFlagA=0;
-    pcMainMenuOnlineState=0;
-    pcMainMenuOnlineFlagB=0;
-    manager->AllowControllerError(false);
+    FEManager* frontendManager=FEManager::Get();
+    pcOnlineErrorDialogHandle=0;
+    pcOnlineErrorPauseRequestSent=0;
+    pcOnlineErrorStringHash=0;
+    pcOnlineErrorDialogVisible=0;
+    frontendManager->AllowControllerError(false);
     Setup();
 }
 
@@ -180,23 +180,23 @@ void UIMain::Setup()
     FEDatabase->ResetGameMode();
     FEDatabase->SetPlayersJoystickPort(0,-1);
     if (GetMikeMannBuild()) {
-        AddOption(::new (__FILE__,__LINE__) Challenge(0x9A962438u,0xCC8CB746u,0));
-        AddOption(::new (__FILE__,__LINE__) MainQuickRace(0x4E6FBB02u,0x54020A7Au,0));
-        AddOption(::new (__FILE__,__LINE__) MainCustomize(0xB0C46023u,0x1AFD5BE6u,0));
-        AddOption(::new (__FILE__,__LINE__) MainOptions(0x3058FE37u,0x19A8C0AFu,0));
+        AddOption(::new (__FILE__,__LINE__) Challenge(FE_KEY_CHALLENGE_SERIES_ICON,FE_TEXT_CHALLENGE_SERIES,0));
+        AddOption(::new (__FILE__,__LINE__) MainQuickRace(FE_TEXTURE_MAIN_ICON_QUICK_RACE,FE_KEY_MAIN_QUICK_RACE,0));
+        AddOption(::new (__FILE__,__LINE__) MainCustomize(FE_TEXTURE_MAIN_ICON_CUSTOMIZE_CAR,FE_KEY_MAIN_CUSTOMIZE,0));
+        AddOption(::new (__FILE__,__LINE__) MainOptions(FE_TEXTURE_MAIN_ICON_OPTIONS,FE_KEY_MAIN_OPTIONS,0));
         UnlockAllThings=true;
     } else {
-        AddOption(::new (__FILE__,__LINE__) MainCareer(0x03704F3Du,0x5815A2B5u,0));
-        AddOption(::new (__FILE__,__LINE__) Challenge(0x9A962438u,0xCC8CB746u,0));
-        AddOption(::new (__FILE__,__LINE__) MainQuickRace(0x4E6FBB02u,0x54020A7Au,0));
-        AddOption(::new (__FILE__,__LINE__) MainCustomize(0xB0C46023u,0x1AFD5BE6u,0));
-        AddOption(::new (__FILE__,__LINE__) PcMainLanOption(0xD13A2E66u,0xD6DB74DEu,0));
-        AddOption(::new (__FILE__,__LINE__) MainOnline(0x771849A5u,0x74FB90A8u,0));
+        AddOption(::new (__FILE__,__LINE__) MainCareer(FE_TEXTURE_MAIN_ICON_CAREER,FE_KEY_MAIN_CAREER,0));
+        AddOption(::new (__FILE__,__LINE__) Challenge(FE_KEY_CHALLENGE_SERIES_ICON,FE_TEXT_CHALLENGE_SERIES,0));
+        AddOption(::new (__FILE__,__LINE__) MainQuickRace(FE_TEXTURE_MAIN_ICON_QUICK_RACE,FE_KEY_MAIN_QUICK_RACE,0));
+        AddOption(::new (__FILE__,__LINE__) MainCustomize(FE_TEXTURE_MAIN_ICON_CUSTOMIZE_CAR,FE_KEY_MAIN_CUSTOMIZE,0));
+        AddOption(::new (__FILE__,__LINE__) PcMainLanOption(FE_TEXTURE_MAIN_ICON_LAN,FE_KEY_MAIN_LAN,0));
+        AddOption(::new (__FILE__,__LINE__) MainOnline(FE_TEXTURE_MAIN_ICON_GO_ONLINE,FE_KEY_MAIN_ONLINE,0));
         if (IsMemcardEnabled)
-            AddOption(::new (__FILE__,__LINE__) MainProfileManager(0x6B303856u,0xBCB18F38u,0));
-        AddOption(::new ("MainOptions", 0) MainOptions(0x3058FE37u,0x19A8C0AFu,0));
+            AddOption(::new (__FILE__,__LINE__) MainProfileManager(FE_KEY_PROFILE_MANAGER_ICON,FE_TEXT_ALIAS_MANAGER,0));
+        AddOption(::new ("MainOptions", 0) MainOptions(FE_TEXTURE_MAIN_ICON_OPTIONS,FE_KEY_MAIN_OPTIONS,0));
     }
-    FEngSetLanguageHash(GetPackageName(),0xB71B576Du,0xB24AAE58u);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE_GROUP,FE_KEY_MAIN_MENU);
     SetInitialOption(FEngGetLastButton(GetPackageName()));
     RefreshHeader();
     PcRefreshStats();
@@ -215,7 +215,7 @@ void UIMain::PcRefreshStats()
         FEPrintf(GetPackageName(),FEHashUpper("RAP_SHEET_ITEMS_DATA_2"),"%d%s",static_cast<int>(stats.m_nRapSheetRankings),percent);
         FEPrintf(GetPackageName(),FEHashUpper("CHALLENGE_SERIES_DATA_1"),"%d/%d",static_cast<int>(stats.m_nCompletedChallengeRaces),static_cast<int>(stats.m_nTotalChallengeRaces));
         FEPrintf(GetPackageName(),FEHashUpper("CHALLENGE_SERIES_DATA_2"),"%d%s",static_cast<int>(stats.m_nChallenge),percent);
-        FEPrintf(GetPackageName(),0xB514E2D8u,"%s",FEDatabase->CurrentUserProfiles[0]->GetProfileName());
+        FEPrintf(GetPackageName(),FE_REP_SHEET_BOUNTY_VALUE,"%s",FEDatabase->CurrentUserProfiles[0]->GetProfileName());
         FEngSetVisible(GetPackageName(),FEHashUpper("NAME_GROUP"));
         FEngSetVisible(GetPackageName(),FEHashUpper("GAME STATS GROUP"));
     } else {
@@ -228,24 +228,24 @@ void UIMain::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int pa
 {
     IconScrollerMenu::NotificationMessage(msg,pobj,param1,param2);
     switch (msg) {
-    case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON5:
         if (FEDatabase->bProfileLoaded) {
             cFEng::Get()->SendPackageNotification(FEHashUpper(m_bStatsShowing?"GAMESTATS_LEAVE":"GAMESTATS_APPEAR"),GetPackageName(),0);
             m_bStatsShowing=!m_bStatsShowing;
         }
         return;
-    case 0x34DC1BCFu: cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false); return;
-    case 0x1265ECE9u: GarageMainScreen::GetInstance()->UpdateCurrentCameraView(false); return;
-    case 0xC6C6B68Fu: AllocOnlineMemoryPool(); OnlineLoginScreenManager::EnterFront(GetPackageName()); return;
-    case 0xD05FC3A3u: MemoryCard::GetInstance()->SetAutoSaveEnabled(false); return;
-    case 0xE1FDE1D1u:
-        if (PrevButtonMessage==0x0C407210u) {
+    case dialog_message_no: cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false); return;
+    case FE_MSG_UPDATE_GARAGE_CAMERA: GarageMainScreen::GetInstance()->UpdateCurrentCameraView(false); return;
+    case FE_MSG_MEMORY_CARD_LIST_REFRESH: AllocOnlineMemoryPool(); OnlineLoginScreenManager::EnterFront(GetPackageName()); return;
+    case dialog_message_yes: MemoryCard::GetInstance()->SetAutoSaveEnabled(false); return;
+    case FE_KEY_EXIT_COMPLETE:
+        if (PrevButtonMessage==FE_KEY_BUTTON_PRESSED) {
             if (FEDatabase->IsCareerMode() || FEDatabase->IsCareerManagerMode() || FEDatabase->IsQuickRaceMode() || FEDatabase->IsOptionsMode())
                 cFEng::Get()->QueuePackageSwitch("MainMenu_Sub.fng",0,0,false);
             else if (FEDatabase->IsProfileManagerMode()) cFEng::Get()->QueuePackageSwitch("MC_ProfileManager.fng",0,0,false);
             else if (FEDatabase->IsChallengeMode()) cFEng::Get()->QueuePackageSwitch("ChallengeSeries.fng",0,0,false);
             else if (FEDatabase->IsLANMode()) cFEng::Get()->QueuePackageSwitch("UI_PC_LAN_ServerSelect.fng",0,0,false);
-            else if (FEDatabase->IsOnlineMode()) cFEng::Get()->SendGameNotification(0xD05FC3A3u,GetPackageName(),0xFFu);
+            else if (FEDatabase->IsOnlineMode()) cFEng::Get()->SendGameNotification(dialog_message_yes,GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
             else if (FEDatabase->IsCustomizeMode()) cFEng::Get()->QueuePackageSwitch("MyCarsManager.fng",0,0,false);
         }
         return;
@@ -296,91 +296,90 @@ public:
 };
 
 
-// Same complete class declaration as the existing FeFadeScreen.cpp owner.
+
 class FadeScreen : public MenuScreen
 {
 public:
-    FadeScreen(ScreenConstructorData*);~FadeScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    FadeScreen(ScreenConstructorData* sd);~FadeScreen() ;
+    void NotificationMessage(unsigned int Message,FEObject* obj,unsigned int param1,unsigned int param2) ;
     static bool IsFadeScreenOn();
 };
 extern MenuScreen* currentOnlineMenu_;
-extern unsigned char pcRaceResultsBlockFlag;
+extern unsigned char pcOnlineErrorPending;
 extern const char* gOL_EA_TERMS;
 
-// Complete PC00512520..00512608. Every return is a language hash, not a
-// pointer. Original spelling of this PC-only helper remains unconfirmed.
+
+
 static unsigned int GetOnlineConnectionErrorHash()
 {
     const int status=NetworkCore::Instance().GetConnectionStatusPC();
     if (status==3)
-        return 0x64953698u;
+        return FE_TEXT_XBOX_LIVE_CONCURRENT_LOGIN;
     if (status==1 || !NetworkCore::Instance().IsOnline())
-        return FEDatabase->IsLANMode()?0xA2717C2Au:0xEF6E7CDBu;
+        return FEDatabase->IsLANMode()?FE_TEXT_LAN_SERVER_DISCONNECTED:FE_TEXT_ISP_LOST_CHECK_ADAPTER;
     if (!TheOnlineManager.IsOnlineRace() && !TheGameFlowManager.IsInGame())
-        return FEDatabase->IsLANMode()?0xA2717C2Au:0x2177C024u;
+        return FEDatabase->IsLANMode()?FE_TEXT_LAN_SERVER_DISCONNECTED:FE_TEXT_EA_CONNECTION_LOST_CHECK_CABLE;
     if (TheOnlineManager.GetState()!=OLS_DISCONNECTED)
     {
         if (FEDatabase->IsLANMode())
-            return TheOnlineManager.IsServer()?0x17AAEF8Bu:0xEF7CEE30u;
-        return TheOnlineManager.IsServer()?0x17AAEF8Bu:0x1754F68Au;
+            return TheOnlineManager.IsServer()?FE_TEXT_PEER_CONNECTION_LOST:FE_TEXT_HOST_DISCONNECTED;
+        return TheOnlineManager.IsServer()?FE_TEXT_PEER_CONNECTION_LOST:FE_TEXT_RACE_HOST_UNAVAILABLE;
     }
-    return TheOnlineManager.IsServer()?0xDE126E0Bu:0xF68289C6u;
+    return TheOnlineManager.IsServer()?FE_TEXT_RACE_TOO_FEW_PLAYERS:FE_TEXT_RACE_SERVER_DISCONNECTED;
 }
 
-// Complete PC00549460..00549697, including deferred pause and the existing
-// single dialog/state cells. This is a separate native operation from the
-// original ExitOnlineMode and is not named by analogy with that function.
+
+
+
 bool ShowOnlineConnectionError(unsigned int messageHash)
 {
-    if (LobbyLogin::Instance().IsStarted()==true || pcRaceResultsBlockState!=0 ||
-        pcMainMenuOnlineFlagB==1)
+    if (LobbyLogin::Instance().IsStarted()==true || pcOnlineErrorDialogHandle!=0 ||
+        pcOnlineErrorDialogVisible==1)
         return true;
     FEDatabase->GetOnlineSettings()->SelectedConnectingScreen=0;
     cFEng* engine=cFEng::Get();
-    const GameFlowState state=TheGameFlowManager.GetState();
     if (engine->IsPackagePushed("ControllerUnplugged.fng") ||
-        state==GAMEFLOW_STATE_LOADING_REGION || state==GAMEFLOW_STATE_LOADING_TRACK ||
-        state==GAMEFLOW_STATE_LOADING_FRONTEND || FadeScreen::IsFadeScreenOn() ||
+        TheGameFlowManager.GetState()==GAMEFLOW_STATE_LOADING_REGION || TheGameFlowManager.GetState()==GAMEFLOW_STATE_LOADING_TRACK ||
+        TheGameFlowManager.GetState()==GAMEFLOW_STATE_LOADING_FRONTEND || FadeScreen::IsFadeScreenOn() ||
         engine->IsPackagePushed("Loading.fng") || engine->IsPackagePushed("WS_Loading.fng"))
     {
-        pcRaceResultsBlockFlag=1;
+        pcOnlineErrorPending=1;
         return false;
     }
     if (TheGameFlowManager.IsInGame() && !engine->IsPackagePushed("Pause_Main.fng") &&
         !engine->IsPackagePushed("PostRace_Results.fng"))
     {
-        pcRaceResultsBlockFlag=1;
-        if (!pcMainMenuOnlineFlagA && FEManager::IsOkayToRequestPauseSimulation(0,true,false))
+        pcOnlineErrorPending=1;
+        if (!pcOnlineErrorPauseRequestSent && FEManager::IsOkayToRequestPauseSimulation(0,true,false)==true)
         {
             new EPause(0,0,0);
-            pcMainMenuOnlineFlagA=1;
+            pcOnlineErrorPauseRequestSent=1;
         }
         return false;
     }
     if (!currentOnlineMenu_)
     {
-        pcRaceResultsBlockFlag=1;
+        pcOnlineErrorPending=1;
         return false;
     }
     MenuScreen* webOffer=FEPackageManager::Get()->FindScreen(gOL_EA_TERMS);
     if (webOffer)
-        reinterpret_cast<CWebOffer*>(reinterpret_cast<unsigned char*>(webOffer)+0x2C)->Shutdown();
-    unsigned int text=pcMainMenuOnlineState;
+        reinterpret_cast<CWebOffer*>(reinterpret_cast<unsigned char*>(webOffer)+WEB_OFFER_START_OFFER_OFFSET)->Shutdown();
+    unsigned int text=pcOnlineErrorStringHash;
     if (!text)
     {
         text=messageHash?messageHash:GetOnlineConnectionErrorHash();
-        pcMainMenuOnlineState=text;
+        pcOnlineErrorStringHash=text;
     }
-    pcRaceResultsBlockFlag=0;
-    pcMainMenuOnlineFlagB=1;
+    pcOnlineErrorPending=0;
+    pcOnlineErrorDialogVisible=1;
     if (TheGameFlowManager.IsInGame())
-        pcRaceResultsBlockState=static_cast<unsigned int>(DialogInterface::ShowOneButton(
+        pcOnlineErrorDialogHandle=static_cast<unsigned int>(DialogInterface::ShowOneButton(
             currentOnlineMenu_->GetPackageName(),"InGameDialog.fng",dialog_alert,
-            0x417B2601u,0x12B277AAu,0x12B277AAu,text));
+            text_hash_ok,FE_MSG_RACE_RESULTS_UNBLOCKED,FE_MSG_RACE_RESULTS_UNBLOCKED,text));
     else
-        pcRaceResultsBlockState=static_cast<unsigned int>(DialogInterface::ShowOneButton(
+        pcOnlineErrorDialogHandle=static_cast<unsigned int>(DialogInterface::ShowOneButton(
             currentOnlineMenu_->GetPackageName(),"",static_cast<eDialogTitle>(4),
-            0x417B2601u,0xA94D69F2u,0xA94D69F2u,text));
+            text_hash_ok,FE_MSG_FEMSG_EXIT_ONLINE_MODE,FE_MSG_FEMSG_EXIT_ONLINE_MODE,text));
     return true;
 }

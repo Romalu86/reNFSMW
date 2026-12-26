@@ -8,16 +8,16 @@
 #include "../../../Gameplay/GIcon.h"
 class FEMultiImage; class TrackInfo; class UITrackMapStreamer;
 enum eWorldMapZoomLevels { WMZ_ALL=0,WMZ_LEVEL_1=1,WMZ_LEVEL_2=2,WMZ_LEVEL_4=3,WMZ_MAX_ZOOM=3,NUM_ZOOM_LEVELS=4 };
-// Native named storage: MapItem0x38, CopItem0x3C, HeliItem0x40.
+
 class MapItem : public bTNode<MapItem>
 {
 public:
-    MapItem(eWorldMapItemType,FEObject*,bVector2&,bVector2&,float,GIcon*);
+    MapItem(eWorldMapItemType type,FEObject* iconObj,bVector2& map_pos,bVector2& world_pos,float rot,GIcon* icon);
     virtual ~MapItem();
-    void GetInitialPos(bVector2&); void GetWorldPos(bVector2&); void GetCurrentPos(bVector2&);
-    virtual void UpdatePos(bVector2&); virtual void UpdateScale(float); virtual void Draw();
+    void GetInitialPos(bVector2& pos); void GetWorldPos(bVector2& pos); void GetCurrentPos(bVector2& pos);
+    virtual void UpdatePos(bVector2& pos); virtual void UpdateScale(float scale); virtual void Draw();
     virtual void Show(); virtual void Hide(); virtual void ResetSize();
-    GIcon* GetIcon(); void SetHidden(bool); bool IsHidden(); eWorldMapItemType GetType();
+    GIcon* GetIcon(); void SetHidden(bool hidden); bool IsHidden(); eWorldMapItemType GetType();
 protected:
     FEObject* pIcon; bVector2 InitialPos,InitialSize,WorldPos;
     float Rot; eWorldMapItemType TheType; GIcon* TheIcon; bool bHidden;
@@ -25,27 +25,27 @@ protected:
 class CopItem : public MapItem
 {
 public:
-    CopItem(FEObject*,bVector2&,bVector2&,float,eWorldMapItemType); ~CopItem() ;
+    CopItem(FEObject* icon,bVector2& pos,bVector2& world_pos,float rot,eWorldMapItemType type); ~CopItem() ;
     void Draw() ;
 protected: int FlashTimer;
 };
 class HeliItem : public CopItem
 {
 public:
-    HeliItem(FEImage*,FEObject*,bVector2&,bVector2&,float); ~HeliItem() ;
-    void Draw() ; void UpdatePos(bVector2&) ; void UpdateScale(float) ;
+    HeliItem(FEImage* view,FEObject* icon,bVector2& pos,bVector2& world_pos,float rot); ~HeliItem() ;
+    void Draw() ; void UpdatePos(bVector2& pos) ; void UpdateScale(float scale) ;
     void Show() ; void Hide() ; void ResetSize() ;
 protected: FEImage* pViewCone;
 };
 class ItemTypeToggle : public FEButtonWidget
 {
 public:
-    ItemTypeToggle(unsigned int,eWorldMapItemType,bool); ~ItemTypeToggle() ;
-    void Act(const char*,unsigned int) ;
-    void CheckMouse(const char*, float, float) ;
+    ItemTypeToggle(unsigned int name_hash,eWorldMapItemType type,bool vis); ~ItemTypeToggle() ;
+    void Act(const char* parent_pkg,unsigned int data) ;
+    void CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y) ;
     void Draw() ;
     void Position() ; void UnsetFocus() ;
-    void SetIcon(FEImage*,unsigned int,unsigned int); void SetIconGroup(FEObject*);
+    void SetIcon(FEImage* icon,unsigned int texHash,unsigned int texColour); void SetIconGroup(FEObject* obj);
     eWorldMapItemType GetType(); bool GetVisibility();
     void Show() ; void Hide() ; void StartExit();
 protected:
@@ -211,28 +211,24 @@ inline ItemTypeToggle::ItemTypeToggle(unsigned int name_hash, eWorldMapItemType 
     ItemType = type; NameHash = name_hash; pIcon = 0; bVisibility = vis; bExiting = false;
 }
 
-// PC storage ends at0x178. The PS2-only mActionQ does not exist in native PC.
-// UIWidgetMenu inherited ABI remains partial; the PC-only byte at+0x173
-
 class WorldMap : public UIWidgetMenu
 {
-    // Native icon removal compares this exact pointer before clearing GPS.
-    // The access relationship is reconstructed; original friend syntax is unproved.
+
     friend class GManager;
 public:
-    WorldMap(ScreenConstructorData*); ~WorldMap() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    static void SetGPSing(GIcon*); static void ClearGPSing();
+    WorldMap(ScreenConstructorData* sd); ~WorldMap() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
+    static void SetGPSing(GIcon* icon); static void ClearGPSing();
 private:
-    void ScrollZoom(eScrollDir); float GetZoomFactor(eWorldMapZoomLevels);
+    void ScrollZoom(eScrollDir dir); float GetZoomFactor(eWorldMapZoomLevels level);
     void PcDragMap(); void PcUpdateMouse();
-    void UpdateIconVisibility(eWorldMapItemType,bool); void ClearItems();
-    bool ClampToMapBounds(float&,float&); void UpdateCursor(bool); void MoveCursor(float,float);
-    bool SnapCursor(); void PanToCursor(float); void PanToPlayer(); void Setup() ;
-    void AddMapItemOption(unsigned int,eWorldMapItemType); void AddPlayerCar(); void AddCops();
-    void AddRoadBlocks(); void AddIcon(eWorldMapItemType,unsigned int,GIcon*); void AddIcons(GIcon::Type);
+    void UpdateIconVisibility(eWorldMapItemType type,bool vis); void ClearItems();
+    bool ClampToMapBounds(float& x,float& y); void UpdateCursor(bool zoom_thing); void MoveCursor(float x,float y);
+    bool SnapCursor(); void PanToCursor(float to_zoom); void PanToPlayer(); void Setup() ;
+    void AddMapItemOption(unsigned int name_hash,eWorldMapItemType type); void AddPlayerCar(); void AddCops();
+    void AddRoadBlocks(); void AddIcon(eWorldMapItemType type,unsigned int icon_hash,GIcon* icon); void AddIcons(GIcon::Type desiredIconType);
     void SetupNavigation(); void SetupEvent(); void SetupPursuit();
-    void ConvertPos(bVector2&); float ConvertRot(bVector2&); void DrawItemType(); void DrawItemStats();
+    void ConvertPos(bVector2& pos); float ConvertRot(bVector2& dir); void DrawItemType(); void DrawItemStats();
     void RefreshHeader();
     FEObject* Cursor;
     bVector2 CurrentVelocity; Timer TimeSinceLastMove; bVector2 CursorMoveFrom;

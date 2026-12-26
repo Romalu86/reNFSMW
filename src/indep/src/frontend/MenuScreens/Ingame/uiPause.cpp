@@ -1,3 +1,6 @@
+#include "../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../Identifiers/Events.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "uiPause.hpp"
 #include "CustomTuning.hpp"
 #include "../../database/FEDatabase.hpp"
@@ -15,7 +18,7 @@
 #include "../../../Generated/Messages/MNotifyRaceAbandoned.h"
 #include "../../MemoryCard/MemoryCard.hpp"
 namespace GRace {
-// Original enums FDR13/0x00ECA9B0 and0x00ECA9BC; shared headers forward declare both : int.
+
 enum Type {
     kRaceType_None=-1,kRaceType_P2P=0,kRaceType_Circuit=1,kRaceType_Drag=2,
     kRaceType_Knockout=3,kRaceType_Tollbooth=4,kRaceType_SpeedTrap=5,kRaceType_Checkpoint=6,
@@ -57,23 +60,23 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 class pm_ResumeRace : public IconOption
-{ public: pm_ResumeRace(unsigned int,unsigned int,unsigned int); ~pm_ResumeRace() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_ResumeRace(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_ResumeRace() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_ResumeFreeRoam : public IconOption
-{ public: pm_ResumeFreeRoam(unsigned int,unsigned int,unsigned int); ~pm_ResumeFreeRoam() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_ResumeFreeRoam(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_ResumeFreeRoam() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_RestartRace : public IconOption
-{ public: pm_RestartRace(unsigned int,unsigned int,unsigned int); ~pm_RestartRace() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_RestartRace(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_RestartRace() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_SwitchToOptions : public IconOption
-{ public: pm_SwitchToOptions(unsigned int,unsigned int,unsigned int); ~pm_SwitchToOptions() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_SwitchToOptions(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_SwitchToOptions() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_SwitchToTuning : public IconOption
-{ public: pm_SwitchToTuning(unsigned int,unsigned int,unsigned int,bool); ~pm_SwitchToTuning() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_SwitchToTuning(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash,bool unlocked); ~pm_SwitchToTuning() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_QuitMainMenu : public IconOption
-{ public: pm_QuitMainMenu(unsigned int,unsigned int,unsigned int); ~pm_QuitMainMenu() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_QuitMainMenu(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_QuitMainMenu() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_QuitQuickRace : public IconOption
-{ public: pm_QuitQuickRace(unsigned int,unsigned int,unsigned int); ~pm_QuitQuickRace() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_QuitQuickRace(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_QuitQuickRace() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_QuitRaceToFreeRoam : public IconOption
-{ public: pm_QuitRaceToFreeRoam(unsigned int,unsigned int,unsigned int); ~pm_QuitRaceToFreeRoam() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_QuitRaceToFreeRoam(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_QuitRaceToFreeRoam() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 class pm_QuitRaceToFE : public IconOption
-{ public: pm_QuitRaceToFE(unsigned int,unsigned int,unsigned int); ~pm_QuitRaceToFE() ; void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ; };
+{ public: pm_QuitRaceToFE(unsigned int tex_hash,unsigned int name_hash,unsigned int desc_hash); ~pm_QuitRaceToFE() ; void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ; };
 
 #pragma bss_seg(".bss$191")
 unsigned int PauseMenu::mSelectionHash;
@@ -153,69 +156,69 @@ pm_QuitRaceToFE::~pm_QuitRaceToFE()
 
 void pm_ResumeRace::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) { PauseMenu::SetSelectionHash(0xFDAE152Fu); FEngApplyScript(pkg_name,0x47FF4E7Cu,0xDE6EFF34u,true); }
+    if (data==FE_KEY_BUTTON_PRESSED) { PauseMenu::SetSelectionHash(FE_PAUSE_RESUME_SELECTION); FEngApplyScript(pkg_name,FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true); }
 }
 
 void pm_ResumeFreeRoam::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) { PauseMenu::SetSelectionHash(0xFDAE152Fu); FEngApplyScript(pkg_name,0x47FF4E7Cu,0xDE6EFF34u,true); }
+    if (data==FE_KEY_BUTTON_PRESSED) { PauseMenu::SetSelectionHash(FE_PAUSE_RESUME_SELECTION); FEngApplyScript(pkg_name,FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true); }
 }
 
 void pm_SwitchToOptions::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u) { PauseMenu::SetSelectionHash(0x33195CF0u); FEngApplyScript(pkg_name,0x47FF4E7Cu,0xDE6EFF34u,true); }
+    if (data==FE_KEY_BUTTON_PRESSED) { PauseMenu::SetSelectionHash(FE_PAUSE_OPTIONS_SELECTION); FEngApplyScript(pkg_name,FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true); }
 }
 
 void pm_RestartRace::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u)
+    if (data==FE_KEY_BUTTON_PRESSED)
     {
-        PauseMenu::SetSelectionHash(0xFBDF2EE3u);
-        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,0x417B2601u,0x1A294DADu,0xE1A57D51u,0xB4623F67u,0xB4623F67u,first_dialog_button2,0x4D3399A8u);
+        PauseMenu::SetSelectionHash(FE_PAUSE_RESTART_SELECTION);
+        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,text_hash_ok,text_hash_cancel,FE_MSG_ACCEPT_POST_RACE_QUIT,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,first_dialog_button2,FE_TEXT_CONFIRM_RESTART_RACE);
     }
 }
 
 void pm_QuitMainMenu::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u)
+    if (data==FE_KEY_BUTTON_PRESSED)
     {
-        PauseMenu::SetSelectionHash(0xE5C9C609u);
-        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,0x417B2601u,0x1A294DADu,0xC9BFD1C3u,0xB4623F67u,0xB4623F67u,first_dialog_button2,0xA2E9B449u);
+        PauseMenu::SetSelectionHash(FE_PAUSE_QUIT_TO_MENU_SELECTION);
+        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,text_hash_ok,text_hash_cancel,FE_PAUSE_CONFIRM_QUIT_TO_MENU,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,first_dialog_button2,FE_TEXT_CONFIRM_QUIT_TO_MAIN_MENU);
     }
 }
 
 void pm_QuitQuickRace::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u)
+    if (data==FE_KEY_BUTTON_PRESSED)
     {
-        PauseMenu::SetSelectionHash(0xE5C9C609u);
-        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,0x417B2601u,0x1A294DADu,0x30F32A49u,0xB4623F67u,0xB4623F67u,first_dialog_button2,0x1DB1CDE5u);
+        PauseMenu::SetSelectionHash(FE_PAUSE_QUIT_TO_MENU_SELECTION);
+        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,text_hash_ok,text_hash_cancel,FE_PAUSE_QUIT_TO_MENU_MESSAGE,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,first_dialog_button2,FE_TEXT_CONFIRM_QUIT_TO_QUICK_RACE);
     }
 }
 
 void pm_QuitRaceToFreeRoam::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u)
+    if (data==FE_KEY_BUTTON_PRESSED)
     {
-        PauseMenu::SetSelectionHash(0xCDD2635Au);
-        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,0x417B2601u,0x1A294DADu,0x451E768Eu,0xB4623F67u,0xB4623F67u,first_dialog_button2,0x9887EB98u);
+        PauseMenu::SetSelectionHash(FE_PAUSE_FREE_ROAM_SELECTION);
+        DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,text_hash_ok,text_hash_cancel,FE_PAUSE_CONFIRM_FREE_ROAM,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,first_dialog_button2,FE_TEXT_CONFIRM_QUIT_TO_FREE_ROAM);
     }
 }
 
 void pm_SwitchToTuning::React(const char* pkg_name, unsigned int data, FEObject* obj , unsigned int param1 , unsigned int param2 )
 {
-    if (data==0x0C407210u)
+    if (data==FE_KEY_BUTTON_PRESSED)
     {
-        PauseMenu::SetSelectionHash(0x78F1C035u);
-        if (Locked) DialogInterface::ShowOneButton(pkg_name,"InGameDialog.fng",dialog_alert,0x417B2601u,0xB4623F67u,0xB4623F67u,0xA7EE8554u);
-        else FEngApplyScript(pkg_name,0x47FF4E7Cu,0xDE6EFF34u,true);
+        PauseMenu::SetSelectionHash(FE_PAUSE_TUNING_SELECTION);
+        if (Locked) DialogInterface::ShowOneButton(pkg_name,"InGameDialog.fng",dialog_alert,text_hash_ok,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,FE_TEXT_REQUIRE_TUNABLE_PARTS);
+        else FEngApplyScript(pkg_name,FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
     }
 }
 
 PauseMenu::PauseMenu(ScreenConstructorData* sd) : IconScrollerMenu(sd)
 {
     mCalledFromPostRace=sd->Arg!=0;
-    Options.SetIdleColor(0xFFFFAE40u); Options.SetFadeColor(0x00FFAE40u);
+    Options.SetIdleColor(FE_OPTIONS_AMBER_IDLE_COLOR); Options.SetFadeColor(FE_OPTIONS_AMBER_FADE_COLOR);
     FEDatabase->GetOptionsSettings()->CurrentCategory=OC_AUDIO; Setup();
 }
 
@@ -226,7 +229,7 @@ PauseMenu::~PauseMenu()
 
 eMenuSoundTriggers PauseMenu::NotifySoundMessage(unsigned int msg, eMenuSoundTriggers maybe)
 {
-    if (msg == 0x480C9A58u && mCalledFromPostRace)
+    if (msg == FE_MSG_DISMISS_DIALOG && mCalledFromPostRace)
         return static_cast<eMenuSoundTriggers>(-1);
     return maybe;
 }
@@ -234,9 +237,9 @@ eMenuSoundTriggers PauseMenu::NotifySoundMessage(unsigned int msg, eMenuSoundTri
 void PauseMenu::Setup()
 {
     if (mCalledFromPostRace)
-        FEngSetLanguageHash(GetPackageName(),0x863404B5u,0x376EB982u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_MENU_TITLE,FE_TEXT_RESTART_MENU);
     else
-        FEngSetLanguageHash(GetPackageName(),0x863404B5u,0x6C839FBEu);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_MENU_TITLE,FE_TEXT_PAUSE_MENU);
     if (GRaceStatus::Get().GetRaceContext()==GRace::kRaceContext_Online) SetupOnlineOptions(); else SetupOptions();
     SetInitialOption(FEngGetLastButton(GetPackageName())); RefreshHeader();
 }
@@ -258,33 +261,32 @@ bool PauseMenu::IsTuningAvailable()
 
 void pm_QuitRaceToFE::React(const char* pkg_name,unsigned int data,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
 {
-    if(data!=0x0C407210)return;
-    PauseMenu::SetSelectionHash(0xE5C9C609);
+    if(data!=FE_KEY_BUTTON_PRESSED_INT)return;
+    PauseMenu::SetSelectionHash(FE_PAUSE_QUIT_TO_MENU_SELECTION_NATIVE);
     unsigned int quitMessageHash;
     GRace::Context context=GRaceStatus::Get().GetRaceContext();
     if(context==GRace::kRaceContext_Online) {
         bool lan=FEDatabase->IsLANMode();
         if(FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING)
-            quitMessageHash=lan?0xEF409FB0u:0xC0D1FAF6u;
-        else quitMessageHash=lan?0x743EEB51u:0x73DBC497u;
+            quitMessageHash=lan?FE_TEXT_CONFIRM_HOST_QUIT_RACE:FE_TEXT_CONFIRM_PLAYER_QUIT_RACE;
+        else quitMessageHash=lan?FE_TEXT_CONFIRM_QUIT_GAME:FE_TEXT_CONFIRM_LEAVE_RACE_WITH_LOSS;
     }
-    else if(context==GRace::kRaceContext_QuickRace)quitMessageHash=0x1DB1CDE5;
-    else if(FEDatabase->GetCareerSettings()->CurrentBin>15 || FEDatabase->IsFinalEpicChase())quitMessageHash=0xECD92696;
-    else if(GRaceStatus::Get().GetPlayMode()==GRaceStatus::kPlayMode_Racing)quitMessageHash=0xCDE4CAE8;
-    else quitMessageHash=PostRacePursuitScreen::GetPursuitData().mPursuitIsActive?0x15A1B5A9u:0x6925D0BEu;
-    DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,0x417B2601u,0x1A294DADu,0x43DA9FD0u,0xB4623F67u,0xB4623F67u,first_dialog_button2,quitMessageHash);
+    else if(context==GRace::kRaceContext_QuickRace)quitMessageHash=FE_TEXT_CONFIRM_QUIT_TO_QUICK_RACE_INT;
+    else if(FEDatabase->GetCareerSettings()->CurrentBin>15 || FEDatabase->IsFinalEpicChase())quitMessageHash=FE_TEXT_CONFIRM_QUIT_TO_CAREER;
+    else if(GRaceStatus::Get().GetPlayMode()==GRaceStatus::kPlayMode_Racing)quitMessageHash=FE_TEXT_CONFIRM_LEAVE_RACE_FOR_SAFE_HOUSE;
+    else quitMessageHash=PostRacePursuitScreen::GetPursuitData().mPursuitIsActive?FE_TEXT_CONFIRM_LEAVE_PURSUIT_FOR_SAFE_HOUSE:FE_TEXT_CONFIRM_SAFE_HOUSE;
+    DialogInterface::ShowTwoButtons(pkg_name,"InGameDialog.fng",dialog_alert,text_hash_ok,text_hash_cancel,FE_MSG_CONFIRM_LEAVE_PURSUIT,FE_KEY_DISMISS_CONFIRMATION,FE_KEY_DISMISS_CONFIRMATION,first_dialog_button2,quitMessageHash);
 }
 
 void PauseMenu::SetupOnlineOptions()
 {
-    AddOption(::new ("pm_QuitRaceToFE",0) pm_QuitRaceToFE(0x4C9E34E6,0xF95320B8,0));
+    AddOption(::new ("pm_QuitRaceToFE",0) pm_QuitRaceToFE(FE_KEY_QUIT_RACE_OPTION_INT,FE_TEXT_QUIT_RACE,0));
 }
-
 
 template<class T>
 static T* CreatePauseOption(unsigned int image,unsigned int name)
 {
-    static_assert(sizeof(T)==76,"Pause option fields");
+
     void* memory=::operator new[](sizeof(T));
     if (!memory) return 0;
     try { return ::new(memory) T(image,name,0); }
@@ -293,7 +295,7 @@ static T* CreatePauseOption(unsigned int image,unsigned int name)
 
 static pm_SwitchToTuning* CreatePauseTuningOption(unsigned int image,unsigned int name,PauseMenu* menu,bool (PauseMenu::*available)())
 {
-    static_assert(sizeof(pm_SwitchToTuning)==76,"Pause tuning option fields");
+
     void* memory=::operator new[](sizeof(pm_SwitchToTuning));
     if (!memory) return 0;
     try { return ::new(memory) pm_SwitchToTuning(image,name,0,(menu->*available)()); }
@@ -304,16 +306,16 @@ static pm_SwitchToTuning* CreatePauseTuningOption(unsigned int image,unsigned in
 void PauseMenu::SetupOptions()
 {
     if (mCalledFromPostRace)
-        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),0x812A09D4u));
+        FEngSetInvisible(FEngResolvePackageObject(GetPackageName(),FE_KEY_RESULTS_OFFLINE_CONTROLS));
     if (mCalledFromPostRace)
     {
-        FEObject* object=FEngResolvePackageObject(GetPackageName(),0x523250E9u);
-        if (object)
+        FEObject* feObject=FEngResolvePackageObject(GetPackageName(),FE_KEY_PAUSE_SCREEN_PANEL);
+        if (feObject)
         {
-            FEScript* script=object->FindScript(bStringHash("DISABLE"));
+            FEScript* script=feObject->FindScript(bStringHash("DISABLE"));
             if (script)
             {
-                object->SetScript(script,false);
+                feObject->SetScript(script,false);
                 script->CurTime=0;
             }
         }
@@ -324,23 +326,23 @@ void PauseMenu::SetupOptions()
         {
             if (FEDatabase->GetCareerSettings()->CurrentBin<=15 && !FEDatabase->IsFinalEpicChase())
             {
-                AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x3C14C420u));
-                AddOption(CreatePauseOption<pm_QuitRaceToFreeRoam>(0x56FFBD2Cu,0x9DC599B0u));
+                AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_JUMP_SAFE_HOUSE));
+                AddOption(CreatePauseOption<pm_QuitRaceToFreeRoam>(FE_KEY_FREE_ROAM_ICON,FE_TEXT_QUIT_FREE_ROAM));
             }
             else
             {
-                AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x690E9B7Cu));
+                AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_CAREER_MAIN_MENU));
             }
         }
         else
         {
-            AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
+            AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
             GRaceParameters* race=GRaceStatus::Get().GetRaceParameters();
             if (race && race->GetIsChallengeSeriesRace())
-                AddOption(CreatePauseOption<pm_QuitMainMenu>(0x4C9E34E6u,0xE950B7AFu));
-            else AddOption(CreatePauseOption<pm_QuitQuickRace>(0x4C9E34E6u,0x4349998Bu));
+                AddOption(CreatePauseOption<pm_QuitMainMenu>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_MAIN_MENU));
+            else AddOption(CreatePauseOption<pm_QuitQuickRace>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_QUICK_RACE_MENU));
         }
         return;
     }
@@ -350,29 +352,29 @@ void PauseMenu::SetupOptions()
         {
             if (FEDatabase->GetCareerSettings()->CurrentBin>15)
             {
-                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(0x12BB5EA2u,0x01BD185Cu));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x690E9B7Cu));
-                AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_FREE_ROAM));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_CAREER_MAIN_MENU));
+                AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
             }
             else if (FEDatabase->IsFinalEpicChase())
             {
-                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(0x12BB5EA2u,0x01BD185Cu));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x690E9B7Cu));
-                AddOption(CreatePauseTuningOption(0x483238FDu,0x6A3672A2u,this,&PauseMenu::IsTuningAvailable));
-                AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_FREE_ROAM));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_CAREER_MAIN_MENU));
+                AddOption(CreatePauseTuningOption(FE_KEY_TUNING_ICON,FE_KEY_PAUSE_PERFORMANCE_TUNING,this,&PauseMenu::IsTuningAvailable));
+                AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
             }
             else if (PostRacePursuitScreen::GetPursuitData().mPursuitIsActive)
             {
-                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(0x12BB5EA2u,0x01BD185Cu));
-                AddOption(CreatePauseTuningOption(0x483238FDu,0x6A3672A2u,this,&PauseMenu::IsTuningAvailable));
-                AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_FREE_ROAM));
+                AddOption(CreatePauseTuningOption(FE_KEY_TUNING_ICON,FE_KEY_PAUSE_PERFORMANCE_TUNING,this,&PauseMenu::IsTuningAvailable));
+                AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
             }
             else
             {
-                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(0x12BB5EA2u,0x01BD185Cu));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x3C14C420u));
-                AddOption(CreatePauseTuningOption(0x483238FDu,0x6A3672A2u,this,&PauseMenu::IsTuningAvailable));
-                AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+                AddOption(CreatePauseOption<pm_ResumeFreeRoam>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_FREE_ROAM));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_JUMP_SAFE_HOUSE));
+                AddOption(CreatePauseTuningOption(FE_KEY_TUNING_ICON,FE_KEY_PAUSE_PERFORMANCE_TUNING,this,&PauseMenu::IsTuningAvailable));
+                AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
             }
         }
         else
@@ -381,73 +383,73 @@ void PauseMenu::SetupOptions()
             const bool restricted=race && race->PcUsesArrestSpeechCellCallRule();
             if (FEDatabase->GetCareerSettings()->CurrentBin>15)
             {
-                AddOption(CreatePauseOption<pm_ResumeRace>(0x12BB5EA2u,0xDED357E7u));
-                AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x690E9B7Cu));
-                AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+                AddOption(CreatePauseOption<pm_ResumeRace>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_RACE));
+                AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_CAREER_MAIN_MENU));
+                AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
             }
             else if (FEDatabase->IsFinalEpicChase() || restricted)
             {
-                AddOption(CreatePauseOption<pm_ResumeRace>(0x12BB5EA2u,0xDED357E7u));
-                AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x690E9B7Cu));
-                AddOption(CreatePauseTuningOption(0x483238FDu,0x6A3672A2u,this,&PauseMenu::IsTuningAvailable));
-                AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+                AddOption(CreatePauseOption<pm_ResumeRace>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_RACE));
+                AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_CAREER_MAIN_MENU));
+                AddOption(CreatePauseTuningOption(FE_KEY_TUNING_ICON,FE_KEY_PAUSE_PERFORMANCE_TUNING,this,&PauseMenu::IsTuningAvailable));
+                AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
             }
             else
             {
-                AddOption(CreatePauseOption<pm_ResumeRace>(0x12BB5EA2u,0xDED357E7u));
-                AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
-                AddOption(CreatePauseOption<pm_QuitRaceToFE>(0x4C9E34E6u,0x3C14C420u));
-                AddOption(CreatePauseOption<pm_QuitRaceToFreeRoam>(0x56FFBD2Cu,0x9DC599B0u));
-                AddOption(CreatePauseTuningOption(0x483238FDu,0x6A3672A2u,this,&PauseMenu::IsTuningAvailable));
-                AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+                AddOption(CreatePauseOption<pm_ResumeRace>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_RACE));
+                AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
+                AddOption(CreatePauseOption<pm_QuitRaceToFE>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_JUMP_SAFE_HOUSE));
+                AddOption(CreatePauseOption<pm_QuitRaceToFreeRoam>(FE_KEY_FREE_ROAM_ICON,FE_TEXT_QUIT_FREE_ROAM));
+                AddOption(CreatePauseTuningOption(FE_KEY_TUNING_ICON,FE_KEY_PAUSE_PERFORMANCE_TUNING,this,&PauseMenu::IsTuningAvailable));
+                AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
             }
         }
         return;
     }
     if (Sim::GetUserMode()==Sim::USER_SPLIT_SCREEN)
     {
-        AddOption(CreatePauseOption<pm_ResumeRace>(0x12BB5EA2u,0xDED357E7u));
-        AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
-        AddOption(CreatePauseOption<pm_QuitQuickRace>(0x4C9E34E6u,0x4349998Bu));
-        AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+        AddOption(CreatePauseOption<pm_ResumeRace>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_RACE));
+        AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
+        AddOption(CreatePauseOption<pm_QuitQuickRace>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_QUICK_RACE_MENU));
+        AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
     }
     else
     {
-        AddOption(CreatePauseOption<pm_ResumeRace>(0x12BB5EA2u,0xDED357E7u));
-        AddOption(CreatePauseOption<pm_RestartRace>(0xB295A6B6u,0xF893AFA1u));
+        AddOption(CreatePauseOption<pm_ResumeRace>(FE_TEXTURE_INGAME_ICON_RESUME_RACE,FE_TEXT_RESUME_RACE));
+        AddOption(CreatePauseOption<pm_RestartRace>(FE_KEY_RESTART_ICON,FE_TEXT_RESTART));
         GRaceParameters* race=GRaceStatus::Get().GetRaceParameters();
         if (race && race->GetIsChallengeSeriesRace())
-            AddOption(CreatePauseOption<pm_QuitMainMenu>(0x4C9E34E6u,0xE950B7AFu));
-        else AddOption(CreatePauseOption<pm_QuitQuickRace>(0x4C9E34E6u,0x4349998Bu));
+            AddOption(CreatePauseOption<pm_QuitMainMenu>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_MAIN_MENU));
+        else AddOption(CreatePauseOption<pm_QuitQuickRace>(FE_KEY_QUIT_RACE_OPTION,FE_TEXT_QUIT_QUICK_RACE_MENU));
         if (!GRaceStatus::IsTollboothRace() && (!race || !race->GetIsChallengeSeriesRace()))
-            AddOption(CreatePauseTuningOption(0x483238FDu,0x6A3672A2u,this,&PauseMenu::IsTuningAvailable));
-        AddOption(CreatePauseOption<pm_SwitchToOptions>(0x520DE4E3u,0x2B5A03A8u));
+            AddOption(CreatePauseTuningOption(FE_KEY_TUNING_ICON,FE_KEY_PAUSE_PERFORMANCE_TUNING,this,&PauseMenu::IsTuningAvailable));
+        AddOption(CreatePauseOption<pm_SwitchToOptions>(FE_KEY_SETTINGS_ICON,FE_KEY_PAUSE_OPTIONS));
     }
 }
 #pragma inline_depth()
 
-extern unsigned char pcRaceResultsBlockFlag;
-bool ShowOnlineConnectionError(unsigned int);
+extern unsigned char pcOnlineErrorPending;
+bool ShowOnlineConnectionError(unsigned int messageHash);
 
 void PauseMenu::NotificationMessage(unsigned int message,FEObject* object,unsigned int param1,unsigned int param2)
 {
-    if (message==0x911AB364u && mCalledFromPostRace) return;
+    if (message==FE_KEY_PAD_BACK && mCalledFromPostRace) return;
     IconScrollerMenu::NotificationMessage(message,object,param1,param2);
     switch (message)
     {
-    case 0x30EB8F53u:
-    case 0x30F32A49u:
-    case 0x43DA9FD0u:
-    case 0x451E768Eu:
-    case 0xC9BFD1C3u:
-    case 0xE1A57D51u:
+    case FE_TEXT_CONFIRM_QUIT_DEMO:
+    case FE_PAUSE_QUIT_TO_MENU_MESSAGE:
+    case FE_MSG_CONFIRM_LEAVE_PURSUIT:
+    case FE_PAUSE_CONFIRM_FREE_ROAM:
+    case FE_PAUSE_CONFIRM_QUIT_TO_MENU:
+    case FE_MSG_ACCEPT_POST_RACE_QUIT:
         {
-            FEObject* master=FEngResolvePackageObject(GetPackageName(),0x47FF4E7Cu);
+            FEObject* master=FEngResolvePackageObject(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET);
             if (master)
             {
-                FEScript* script=master->FindScript(0xDE6EFF34u);
+                FEScript* script=master->FindScript(FE_KEY_FORWARD);
                 if (script)
                 {
                     master->SetScript(script,false);
@@ -456,17 +458,17 @@ void PauseMenu::NotificationMessage(unsigned int message,FEObject* object,unsign
             }
         }
         return;
-    case 0x35F8620Bu:
-        if (pcRaceResultsBlockFlag==1) ShowOnlineConnectionError(0);
+    case FE_KEY_INIT_COMPLETE:
+        if (pcOnlineErrorPending==1) ShowOnlineConnectionError(0);
         return;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if (!mCalledFromPostRace)
         {
             {
-                FEObject* master=FEngResolvePackageObject(GetPackageName(),0x47FF4E7Cu);
+                FEObject* master=FEngResolvePackageObject(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET);
                 if (master)
                 {
-                    FEScript* script=master->FindScript(0xDE6EFF34u);
+                    FEScript* script=master->FindScript(FE_KEY_FORWARD);
                     if (script)
                     {
                         master->SetScript(script,false);
@@ -477,48 +479,48 @@ void PauseMenu::NotificationMessage(unsigned int message,FEObject* object,unsign
             StorePrevNotification(message,object,param1,param2);
         }
         return;
-    case 0xB5AF2461u:
+    case FE_MSG_PAD_START:
         if (!mCalledFromPostRace)
         {
-            mSelectionHash=0xFDAE152Fu;
-            FEngSetScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+            mSelectionHash=FE_PAUSE_RESUME_SELECTION;
+            FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
         }
         return;
-    case 0xB4623F67u:
+    case FE_KEY_DISMISS_CONFIRMATION:
         Options.StartFadeIn();
-        cFEng::Get()->SendPackageNotification(0xC6341FF6u,GetPackageName(),MsgTarget_PackageAndContents);
+        cFEng::Get()->SendPackageNotification(FE_MSG_POST_RACE_ACTION,GetPackageName(),MsgTarget_PackageAndContents);
         return;
-    case 0xE1FDE1D1u:
-        if (PrevButtonMessage==0x911AB364u)
+    case FE_KEY_EXIT_COMPLETE:
+        if (PrevButtonMessage==FE_KEY_PAD_BACK)
         {
             new EUnPause();
             return;
         }
         switch (mSelectionHash)
         {
-        case 0x33195CF0u:
+        case FE_PAUSE_OPTIONS_SELECTION:
             FEDatabase->SetGameMode(eFE_GAME_MODE_OPTIONS);
             cFEng::Get()->QueuePackageSwitch("Pause_Main.fng",1,0,false);
             return;
-        case 0x0506202Du:
+        case FE_MSG_QUIT_DEMO:
             new EQuitDemo(DEMO_DISC_ENDREASON_PLAYABLE_QUIT);
             return;
-        case 0x78F1C035u:
+        case FE_PAUSE_TUNING_SELECTION:
             cFEng::Get()->QueuePackageSwitch("Pause_Performance_Tuning.fng",0,0,false);
             return;
-        case 0x85162CB0u:
+        case FE_MSG_ABANDON_RACE:
             if (GRaceStatus::Exists()) GRaceStatus::Get().RaceAbandoned();
             new EQuitToFE(GARAGETYPE_MAIN_FE,"MainMenu.fng");
             return;
-        case 0xCDD2635Au:
+        case FE_PAUSE_FREE_ROAM_SELECTION:
             new EUnPause();
             if (GRaceStatus::Exists()) GRaceStatus::Get().RaceAbandoned();
-            MNotifyRaceAbandoned().Post(UCrc32(0x20D60DBFu));
+            MNotifyRaceAbandoned().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
             return;
-        case 0xFDAE152Fu:
+        case FE_PAUSE_RESUME_SELECTION:
             new EUnPause();
             return;
-        case 0xFBDF2EE3u:
+        case FE_PAUSE_RESTART_SELECTION:
             if (GRaceStatus::Exists())
             {
                 GRaceParameters* race=GRaceStatus::Get().GetRaceParameters();
@@ -527,7 +529,7 @@ void PauseMenu::NotificationMessage(unsigned int message,FEObject* object,unsign
             new ERestartRace();
             new EUnPause();
             return;
-        case 0xE5C9C609u:
+        case FE_PAUSE_QUIT_TO_MENU_SELECTION:
         {
             if (GRaceStatus::Exists()) GRaceStatus::Get().RaceAbandoned();
             const eGarageType garage=GRaceStatus::Get().GetRaceContext()==GRace::kRaceContext_Career

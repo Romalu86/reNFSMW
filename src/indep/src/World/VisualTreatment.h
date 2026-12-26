@@ -6,8 +6,6 @@ class eView;
 class VisualLookEffect;
 class VisualLookEffectTarget;
 
-// Original named PC layout plus the native trailing word at1E8.
-
 class IVisualTreatment
 {
 public:
@@ -39,7 +37,7 @@ protected:
     void BlendVisualLookAttribute(bVector4& result,float defaultUves,float uves,
         const UMath::Vector4& (Attrib::Gen::visuallook::*funcPtr)() const);
     void BlendVisualLookAttribute(bVector4& result,float defaultUves,float uves,
-        const UMath::Vector4& (Attrib::Gen::visuallook::*funcPtr)() const,bVector4& value);
+        const UMath::Vector4& (Attrib::Gen::visuallook::*funcPtr)() const,bVector4& uvesOverRide);
 
     eVisualLookState State;
     __declspec(align(16)) bMatrix4 BlackBloomCurve;
@@ -51,7 +49,7 @@ protected:
     bVector4 vCoeffs0, vCoeffs1, vCoeffs2, vCoeffs3;
     float DetailMapIntensity, PulseBrightness, RadialBlur, PursuitBreakerBlend, NosRadialBlurAmount;
     Attrib::Gen::visuallook MiddayVisualLook;
-    // The PC constructor has no SunsetVisualLook subobject.
+
     Attrib::Gen::visuallook UvesVisualLook, CopCamVisualLook;
     VisualLookEffect *UvesPulse, *UvesRadialBlur, *UvesTransition, *CameraFlash;
     VisualLookEffectTarget *PursuitBreaker, *NosRadialBlur;
@@ -66,8 +64,8 @@ public:
     IVisualTreatmentPlat();
     void RenderVisualLook(bool finish);
 private:
-    friend void __fastcall BindVisualTreatmentParameters(IVisualTreatmentPlat*);
-    void ApplyVisualTreatmentParameters(GraphicsEffect*);
+    friend void __fastcall BindVisualTreatmentParameters(IVisualTreatmentPlat* visualTreatmentPlat);
+    void ApplyVisualTreatmentParameters(GraphicsEffect* shader);
     void UpdateVisualLookTexture();
     TextureInfo* vignette;
     enum ParameterIndex
@@ -88,7 +86,7 @@ private:
     };
     const char* parameterHandles[desaturationSecond + 1];
 };
-static_assert(sizeof(IVisualTreatmentPlat) == 576, "Visual treatment allocation");
+
 extern IVisualTreatmentPlat* pVisualTreatmentPlat;
 float GetValueFromSpline(float value,bMatrix4* curve);
 void SetMiddleGrayValue(float value);

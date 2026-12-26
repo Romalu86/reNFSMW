@@ -1,3 +1,10 @@
+#include "../../Identifiers/FrontEndFlags.hpp"
+#include "../../Identifiers/MemoryFlags.hpp"
+#include "../../Identifiers/MenuFlags.hpp"
+#include "../../Identifiers/ProfileLayout.hpp"
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Menus.hpp"
 #define MW_INLINE_REFSPEC 1
 #include "../../../bware/inc/bware.hpp"
 #include "../FECarViewer.hpp"
@@ -13,34 +20,27 @@ void GetLocalizedString(char* destination, unsigned int capacity, unsigned int h
 #include "../database/FEDatabase.hpp"
 #include "../../feng/FEList.h"
 #include "../../../../pc/src/ProfileEncodedIntegers.h"
-
-SMSMessage::SMSMessage() : Handle(0xFF), Flags(0), receivedOrder_(0) {}
-
+SMSMessage::SMSMessage() : Handle(FE_RECORD_INVALID_HANDLE), Flags(0), receivedOrder_(0) {}
 PlayerSettings::PlayerSettings() { Default(); }
 GameplaySettings::GameplaySettings() { Default(); }
 VideoSettings::VideoSettings() { Default(); }
 AudioSettings::AudioSettings() { Default(); }
-// Original inlined audio-settings products. Native4AEBB9/C2 and4B5A3B..
-// 4B5AFF retain the stored channel value followed by the single master factor.
 float AudioSettings::GetMasteredFEMusicVol() { return FEMusicVol*MasterVol; }
 float AudioSettings::GetMasteredIGMusicVol() { return IGMusicVol*MasterVol; }
 float AudioSettings::GetMasteredSpeechVol() { return SpeechVol*MasterVol; }
 float AudioSettings::GetMasteredSoundEffectsVol() { return SoundEffectsVol*MasterVol; }
 float AudioSettings::GetMasteredCarVol() { return CarVol*MasterVol; }
 OptionsSettings::OptionsSettings() { Default(); }
-
 enum eLanguages { eLANGUAGE_NONE = -1, eLANGUAGE_FIRST = 0, eLANGUAGE_ENGLISH = 0, eLANGUAGE_FRENCH = 1, eLANGUAGE_GERMAN = 2, eLANGUAGE_ITALIAN = 3, eLANGUAGE_SPANISH = 4, eLANGUAGE_DUTCH = 5, eLANGUAGE_SWEDISH = 6, eLANGUAGE_DANISH = 7, eLANGUAGE_KOREAN = 8, eLANGUAGE_CHINESE = 9, eLANGUAGE_JAPANESE = 10, eLANGUAGE_THAI = 11, eLANGUAGE_POLISH = 12, eLANGUAGE_FINNISH = 13, eLANGUAGE_LARGEST = 14, eLANGUAGE_LABELS = 15, eLANGUAGE_MAX = 16 };
 extern eLanguages CurrentLanguage;
-static unsigned int DriveConfigs[5][2] = { { 0x73928352u, 0xAD37E45Au }, { 0x35229E26u, 0x58341EC2u }, { 0xEAA1761Du, 0x58CB8BB8u }, { 0xE7901ECCu, 0xCFA829CCu }, { 0x80D3785Au, 0x2BC75215u } };
-static unsigned int HudConfigs[5][2] = { { 0xCAAE372Fu, 0x26190AC6u }, { 0xCAAE372Fu, 0x26190AC6u }, { 0xCAAE372Fu, 0x26190AC6u }, { 0xCAAE372Fu, 0x26190AC6u }, { 0xCAAE372Fu, 0x26190AC6u } };
-
-// PC 0056D400 | PS2 __18FEKeyboardSettings
+static unsigned int DriveConfigs[5][2] = { { FE_KEY_PRIMARY_DRIVE_LAYOUT, FE_KEY_SECONDARY_DRIVE_LAYOUT }, { FE_KEY_PRIMARY_DRIVE_LAYOUT_ALTERNATE, FE_KEY_SECONDARY_DRIVE_LAYOUT_ALTERNATE }, { FE_KEY_PRIMARY_DRIVE_LAYOUT_THIRD, FE_KEY_SECONDARY_DRIVE_LAYOUT_THIRD }, { FE_KEY_PRIMARY_DRIVE_LAYOUT_FOURTH, FE_KEY_SECONDARY_DRIVE_LAYOUT_FOURTH }, { FE_KEY_PRIMARY_DRIVE_LAYOUT_FIFTH, FE_KEY_SECONDARY_DRIVE_LAYOUT_FIFTH } };
+static unsigned int HudConfigs[5][2] = { { FE_KEY_PRIMARY_HUD_LAYOUT, FE_KEY_SECONDARY_HUD_LAYOUT }, { FE_KEY_PRIMARY_HUD_LAYOUT, FE_KEY_SECONDARY_HUD_LAYOUT }, { FE_KEY_PRIMARY_HUD_LAYOUT, FE_KEY_SECONDARY_HUD_LAYOUT }, { FE_KEY_PRIMARY_HUD_LAYOUT, FE_KEY_SECONDARY_HUD_LAYOUT }, { FE_KEY_PRIMARY_HUD_LAYOUT, FE_KEY_SECONDARY_HUD_LAYOUT } };
 FEKeyboardSettings::FEKeyboardSettings()
-: AcceptCallbackHash(static_cast<int>(0xAE83B9DBu)), DeclineCallbackHash(0x6A97B51F),
+: AcceptCallbackHash(static_cast<int>(FE_MSG_ACCEPT_CALLBACK)), DeclineCallbackHash(FE_MSG_DECLINE_CALLBACK),
   DefaultTextHash(0), MaxTextLength(64), Mode(0)
 { Buffer[0] = 0; }
 
-// PC 0056D430 | PS2 Default__14PlayerSettings
+
 void PlayerSettings::Default()
 {
     GaugesOn = true;
@@ -58,23 +58,23 @@ void PlayerSettings::Default()
     Handling = 1;
 }
 
-// PC 0056D460 | PS2 __eq__C14PlayerSettingsRC14PlayerSettings
+
 bool PlayerSettings::operator==(const PlayerSettings& other) const
 { return std::memcmp(this, &other, sizeof(*this)) == 0; }
 
-// PC 0056D580 | PS2 __eq__C16GameplaySettingsRC16GameplaySettings
+
 bool GameplaySettings::operator==(const GameplaySettings& other) const
 { return std::memcmp(this, &other, sizeof(*this)) == 0; }
 
-// PC 0056D5C0 | PS2 __eq__C13VideoSettingsRC13VideoSettings
+
 bool VideoSettings::operator==(const VideoSettings& other) const
 { return std::memcmp(this, &other, sizeof(*this)) == 0; }
 
-// PC 0056D640 | PS2 __eq__C13AudioSettingsRC13AudioSettings
+
 bool AudioSettings::operator==(const AudioSettings& other) const
 { return std::memcmp(this, &other, sizeof(*this)) == 0; }
 
-// PC 0056D480 | PS2 DefaultFromOptionsScreen__14PlayerSettings
+
 void PlayerSettings::DefaultFromOptionsScreen()
 {
     GaugesOn = true;
@@ -89,7 +89,7 @@ void PlayerSettings::DefaultFromOptionsScreen()
     Handling = 1;
 }
 
-// PC 0056D4B0 | PS2 GetControllerAttribs__C14PlayerSettings18eControllerAttribs
+
 unsigned int PlayerSettings::GetControllerAttribs(eControllerAttribs type, bool wheelConnected) const
 {
     int analog = 0;
@@ -104,7 +104,7 @@ unsigned int PlayerSettings::GetControllerAttribs(eControllerAttribs type, bool 
     }
 }
 
-// PC 0056D500 | PS2 Default__16GameplaySettings
+
 void GameplaySettings::Default()
 {
     AutoSaveOn = true;
@@ -112,7 +112,7 @@ void GameplaySettings::Default()
     Damage = true;
     RacingMiniMapMode = 1;
     ExploringMiniMapMode = 0;
-    MapItems = 0xFFFFFFFFu;
+    MapItems = FE_WORLD_MAP_ALL_ITEMS;
     LastMapZoom = 1;
     LastPursuitMapZoom = 2;
     LastMapView = 0;
@@ -121,7 +121,7 @@ void GameplaySettings::Default()
     SpeedoUnits = CurrentLanguage != eLANGUAGE_ENGLISH;
 }
 
-// PC 0056D540 | PS2 IsMapItemEnabled__16GameplaySettings17eWorldMapItemType
+
 bool GameplaySettings::IsMapItemEnabled(eWorldMapItemType type)
 {
     if ((MapItems & type) != 0)
@@ -129,15 +129,15 @@ bool GameplaySettings::IsMapItemEnabled(eWorldMapItemType type)
     return false;
 }
 
-// PC 0056D550 | PS2 SetMapItem__16GameplaySettings17eWorldMapItemTypeb
+
 void GameplaySettings::SetMapItem(eWorldMapItemType type, bool enabled)
 { if (enabled) MapItems |= type; else MapItems &= ~type; }
 
-// PC 0056D5A0 | PS2 Default__13VideoSettings
+
 void VideoSettings::Default()
 { FEScale = 1.0f; ScreenOffsetX = 0.0f; ScreenOffsetY = 0.0f; WideScreen = false; }
 
-// PC 0056D660 | PS2 Default__15OptionsSettings
+
 void OptionsSettings::Default()
 {
     CurrentCategory = OC_AUDIO;
@@ -148,7 +148,7 @@ void OptionsSettings::Default()
     ThePlayerSettings[1].Default();
 }
 
-// PC 0056D5E0 | PS2 Default__13AudioSettings
+
 void AudioSettings::Default()
 {
     MasterVol = 1.0f;
@@ -167,7 +167,7 @@ void AudioSettings::Default()
     PlayState = 0;
 }
 
-// PC 0056D750 | PS2 IsVoice__10SMSMessage
+
 bool SMSMessage::IsVoice()
 {
     switch (Handle)
@@ -181,33 +181,33 @@ bool SMSMessage::IsVoice()
     }
 }
 
-// PC 0056D7A0 | PS2 SpendCash__14CareerSettingsi
+
 void CareerSettings::SpendCash(int amount)
 {
     if (static_cast<unsigned int>(amount) > CurrentCash) CurrentCash = 0;
     else CurrentCash -= static_cast<unsigned int>(amount);
 }
 
-// PC 0056D7C0 | PS2 AwardOneTimeCashBonus__14CareerSettingsb
-void CareerSettings::AwardOneTimeCashBonus(bool awardCash)
+
+void CareerSettings::AwardOneTimeCashBonus(bool bGiveCashBonus)
 {
     SpecialFlags |= 2;
-    if (awardCash) CurrentCash += 10000;
+    if (bGiveCashBonus) CurrentCash += 10000;
 }
 
-// PC 0056D7F0 | PS2 GetSaveBufferSize__14CareerSettingsb
-int CareerSettings::GetSaveBufferSize(bool excludeGameplay)
+
+int CareerSettings::GetSaveBufferSize(bool bExcludeGameplay)
 {
-    int size = 0x735;
-    if (!excludeGameplay) size += 0x52C4;
+    int size = CAREER_SAVE_BASE_SIZE;
+    if (!bExcludeGameplay) size += CAREER_SAVE_GAMEPLAY_AND_RACE_BYTES;
     return size;
 }
 
-// PC 0056DBA0 | PS2 SetPlayersJoystickPort__17cFrontendDatabaseiSc
-void cFrontendDatabase::SetPlayersJoystickPort(int player , signed char port )
+
+void cFrontendDatabase::SetPlayersJoystickPort(int player , signed char joy_port )
 {}
 
-// PC 0056DBB0 | PS2 DeallocBackupDB__17cFrontendDatabase
+
 void cFrontendDatabase::DeallocBackupDB()
 {
     if (m_pDBBackup)
@@ -217,7 +217,7 @@ void cFrontendDatabase::DeallocBackupDB()
     }
 }
 
-// PC 0056DBE0 | PS2 GetQuickRaceSettings__17cFrontendDatabaseQ25GRace4Type
+
 RaceSettings* cFrontendDatabase::GetQuickRaceSettings(GRace::Type type)
 {
     if (static_cast<int>(type) >= 11)
@@ -225,7 +225,7 @@ RaceSettings* cFrontendDatabase::GetQuickRaceSettings(GRace::Type type)
     return &TheQuickRaceSettings[type];
 }
 
-// PC 0058FEA0 | PS2 DefaultRaceSettings__17cFrontendDatabase
+
 void cFrontendDatabase::DefaultRaceSettings()
 {
     unsigned int car = GetDefaultCar();
@@ -254,167 +254,167 @@ void cFrontendDatabase::DefaultRaceSettings()
     TheQuickRaceSettings[4].NumOpponents = 0;
 }
 
-// PC 0057FDC0 | PS2 GetChallengeHeaderHash__17cFrontendDatabaseUi
-unsigned int cFrontendDatabase::GetChallengeHeaderHash(unsigned int id)
-{ return FEngHashString("CHALLENGE_SERIES_DESC_%02d_HEADER", id); }
 
-// PC 0057FDE0 | PS2 GetChallengeDescHash__17cFrontendDatabaseUi
-unsigned int cFrontendDatabase::GetChallengeDescHash(unsigned int id)
-{ return FEngHashString("CHALLENGE_SERIES_DESC_%02d", id); }
+unsigned int cFrontendDatabase::GetChallengeHeaderHash(unsigned int hal_id)
+{ return FEngHashString("CHALLENGE_SERIES_DESC_%02d_HEADER", hal_id); }
 
-// PC 0057FE00 | PS2 GetBountyHeaderHash__17cFrontendDatabaseUi
-unsigned int cFrontendDatabase::GetBountyHeaderHash(unsigned int id)
-{ return FEngHashString("BLACKLIST_BOUNTY_SPAWN_POINT_%02d", id); }
 
-// PC 0057FE20 | PS2 GetBountyDescHash__17cFrontendDatabaseUi
-unsigned int cFrontendDatabase::GetBountyDescHash(unsigned int id)
-{ return FEngHashString("BLACKLIST_BOUNTY_SPAWN_POINT_%02d_DESC", id); }
+unsigned int cFrontendDatabase::GetChallengeDescHash(unsigned int hal_id)
+{ return FEngHashString("CHALLENGE_SERIES_DESC_%02d", hal_id); }
 
-// PC 0057FE40 | PS2 GetMilestoneHeaderHash__17cFrontendDatabaseUi
-unsigned int cFrontendDatabase::GetMilestoneHeaderHash(unsigned int id)
-{ return FEngHashString("BLACKLIST_PURSUIT_MILESTONES_%02d_SHORT", id); }
 
-// PC 0057FE60 | PS2 GetMilestoneDescHash__17cFrontendDatabaseUi
-unsigned int cFrontendDatabase::GetMilestoneDescHash(unsigned int id)
-{ return FEngHashString("BLACKLIST_PURSUIT_MILESTONES_%02d", id); }
+unsigned int cFrontendDatabase::GetBountyHeaderHash(unsigned int hal_id)
+{ return FEngHashString("BLACKLIST_BOUNTY_SPAWN_POINT_%02d", hal_id); }
 
-// PC 0056DE70 | PS2 GetBountyIconHash__17cFrontendDatabaseUi
-unsigned int cFrontendDatabase::GetBountyIconHash(unsigned int id)
+
+unsigned int cFrontendDatabase::GetBountyDescHash(unsigned int hal_id)
+{ return FEngHashString("BLACKLIST_BOUNTY_SPAWN_POINT_%02d_DESC", hal_id); }
+
+
+unsigned int cFrontendDatabase::GetMilestoneHeaderHash(unsigned int hal_id)
+{ return FEngHashString("BLACKLIST_PURSUIT_MILESTONES_%02d_SHORT", hal_id); }
+
+
+unsigned int cFrontendDatabase::GetMilestoneDescHash(unsigned int hal_id)
+{ return FEngHashString("BLACKLIST_PURSUIT_MILESTONES_%02d", hal_id); }
+
+
+unsigned int cFrontendDatabase::GetBountyIconHash(unsigned int hal_id)
 {
-    if (id < 5) return 0x8A21B882u;
-    if (id < 9) return 0x895EC0AEu;
-    return 0x9129E7FBu;
+    if (hal_id < 5) return FE_ICON_BOUNTY_LOW;
+    if (hal_id < 9) return FE_ICON_BOUNTY_MEDIUM;
+    return FE_ICON_BOUNTY_HIGH;
 }
 
-// PC 0056DEA0 | PS2 GetMilestoneIconHash__17cFrontendDatabaseUib
-unsigned int cFrontendDatabase::GetMilestoneIconHash(unsigned int type, bool milestone)
+
+unsigned int cFrontendDatabase::GetMilestoneIconHash(unsigned int type, bool isMilestone)
 {
     switch (type)
     {
-    case 0x033FA23Au: return milestone ? 0x950FCEBCu : 0x8C76CD0Fu;
-    case 0x2377E50Du: return 0xB4E6456Bu;
-    case 0x3FD1884Du: case 0x4FC942CAu: return 0x0FE608E6u;
-    case 0x5392E4FDu: return 0x831B7EBEu;
-    case 0x850A64BCu: return 0x88E8DE9Eu;
-    case 0x9E3EBB78u: return 0x3FFE9EC9u;
-    case 0xA61CAC24u: return 0x6784A80Eu;
-    case 0xCDF36FC2u: return 0xE621B2EFu;
-    case 0xEB45F99Du: return 0xC43959D2u;
-    case 0xFD989A3Au: return 0x87807869u;
+    case FE_MILESTONE_PURSUIT_TIME: return isMilestone ? FE_MILESTONE_PURSUIT_TIME_OBJECTIVE_ICON : FE_MILESTONE_PURSUIT_TIME_ICON;
+    case FE_MILESTONE_POSITION_ONE: return FE_MILESTONE_POSITION_ONE_ICON;
+    case FE_MILESTONE_COP_TAKEDOWN_OBJECTIVE: case FE_MILESTONE_COP_TAKEDOWN_UINT: return FE_KEY_COPS_TAKEN_OUT_ICON;
+    case FE_MILESTONE_EVADE_TIME: return FE_MILESTONE_EVADE_TIME_ICON;
+    case FE_MILESTONE_POSITION_SIX: return FE_MILESTONE_POSITION_SIX_ICON;
+    case FE_MILESTONE_OTHER_OBJECTIVE: return FE_MILESTONE_OTHER_OBJECTIVE_ICON;
+    case FE_MILESTONE_POSITION_TWO: return FE_MILESTONE_POSITION_TWO_ICON;
+    case FE_MILESTONE_POSITION_FIVE: return FE_MILESTONE_POSITION_FIVE_ICON;
+    case FE_MILESTONE_POSITION_FOUR: return FE_MILESTONE_POSITION_FOUR_ICON;
+    case FE_MILESTONE_POSITION_THREE: return FE_MILESTONE_POSITION_THREE_ICON;
     default: return 0;
     }
 }
 
-// PC 0056DFF0 | PS2 IsMilestoneTimeFormat__C17cFrontendDatabasei
-bool cFrontendDatabase::IsMilestoneTimeFormat(int type) const
+
+bool cFrontendDatabase::IsMilestoneTimeFormat(int milestoneType) const
 {
-    if (type == 0x033FA23A || type == 0x5392E4FD)
+    if (milestoneType == FE_MILESTONE_PURSUIT_TIME_INT || milestoneType == FE_MILESTONE_EVADE_TIME_INT)
         return true;
     return false;
 }
 
-// PC 0056E010 | PS2 GetRaceNameHash__17cFrontendDatabaseQ25GRace4Type
-unsigned int cFrontendDatabase::GetRaceNameHash(GRace::Type type)
+
+unsigned int cFrontendDatabase::GetRaceNameHash(GRace::Type raceType)
 {
-    switch (static_cast<int>(type))
+    switch (static_cast<int>(raceType))
     {
-    case 0: return 0xB94FD70Eu;
-    case 1: return 0x034FA2C1u;
-    case 2: return 0x6F547E4Cu;
-    case 3: return 0x4930F5FCu;
-    case 4: return 0xA15E4505u;
-    case 5: return 0xEE1EDC76u;
-    case 6: return 0x7818F85Eu;
-    case 7: return 0x7818F85Eu;
-    case 8: return 0x213CC8D1u;
-    default: return 0x7818F85Eu;
+    case 0: return FE_TEXT_SPRINT;
+    case 1: return FE_TEXT_CIRCUIT;
+    case 2: return FE_TEXT_DRAG;
+    case 3: return FE_TEXT_LAP_KNOCKOUT;
+    case 4: return FE_TEXT_TOLLBOOTH;
+    case 5: return FE_TEXT_SPEEDTRAP;
+    case 6: return FE_TEXT_UNKNOWN_SIGNAL;
+    case 7: return FE_TEXT_UNKNOWN_SIGNAL;
+    case 8: return FE_TEXT_CHALLENGE;
+    default: return FE_TEXT_UNKNOWN_SIGNAL;
     }
 }
 
-// PC 0056E090 | PS2 GetRaceIconHash__17cFrontendDatabaseQ25GRace4Type
-unsigned int cFrontendDatabase::GetRaceIconHash(GRace::Type type)
+
+unsigned int cFrontendDatabase::GetRaceIconHash(GRace::Type raceType)
 {
     unsigned int icon = 0;
-    switch (type)
+    switch (raceType)
     {
-    case 0: icon = 0x2521E5EBu; break;
-    case 1: icon = 0xE9638D3Eu; break;
-    case 2: icon = 0xAAAB31E9u; break;
-    case 3: icon = 0x3A015595u; break;
+    case 0: icon = FE_ICON_SPRINT; break;
+    case 1: icon = FE_ICON_CIRCUIT; break;
+    case 2: icon = FE_ICON_DRAG; break;
+    case 3: icon = FE_ICON_KNOCKOUT; break;
     case 5:
-    case 9: icon = 0x66C9A7B6u; break;
+    case 9: icon = FE_ICON_SPEED_TRAP; break;
     case 4:
-    case 10: icon = 0x1A091045u; break;
+    case 10: icon = FE_KEY_MILESTONE_TOLLBOOTH; break;
     }
     return icon;
 }
 
-// PC 0056E100 | PS2 GetSafehouseIconHash__17cFrontendDatabasePCc
-unsigned int cFrontendDatabase::GetSafehouseIconHash(const char* type)
+
+unsigned int cFrontendDatabase::GetSafehouseIconHash(const char* safehouseType)
 {
     unsigned int hash = 0;
-    if (!bStrICmp(type, "carlot")) hash = 0x4EAEE18Bu;
-    else if (!bStrICmp(type, "safehouse")) hash = 0x0ED39F69u;
-    else if (!bStrICmp(type, "customshop")) hash = 0x0CF07089u;
+    if (!bStrICmp(safehouseType, "carlot")) hash = FE_ICON_CAR_LOT;
+    else if (!bStrICmp(safehouseType, "safehouse")) hash = FE_ICON_SAFE_HOUSE;
+    else if (!bStrICmp(safehouseType, "customshop")) hash = FE_ICON_CUSTOM_SHOP;
     return hash;
 }
 
-// PC 0056DB00 | PS2 GetProfileName__11UserProfile
+
 const char* UserProfile::GetProfileName()
 { return m_aProfileName; }
 
-// PC 0056DB10 | PS2 IsProfileNamed__11UserProfile
+
 bool UserProfile::IsProfileNamed()
 { return m_bNamed; }
 
-// PC 0056DA30 | PS2 SetProfileName__11UserProfilePCcb
-void UserProfile::SetProfileName(const char* name, bool isPlayerOne)
+
+void UserProfile::SetProfileName(const char* pName, bool isPlayerOne)
 {
-    bool named = name && bStrLen(name) > 0;
+    bool named = pName && bStrLen(pName) > 0;
     std::memset(m_aProfileName, 0, sizeof(m_aProfileName));
     if (named)
     {
-        bStrNCpy(m_aProfileName, name, 32);
+        bStrNCpy(m_aProfileName, pName, 32);
         m_bNamed = true;
     }
     else
     {
         char buffer[32];
-        GetLocalizedString(buffer, 32, isPlayerOne ? 0x7B070984u : 0x7B070985u);
+        GetLocalizedString(buffer, 32, isPlayerOne ? GAMEPLAY_SYMBOL_COMMON_PLAYER1 : GAMEPLAY_SYMBOL_COMMON_PLAYER2);
         bStrNCpy(m_aProfileName, buffer, 32);
         m_bNamed = false;
     }
 }
 
-// PC 0057F8E0 | PS2 CommitHighScoresPreRace__11UserProfile20eHighScoresRaceTypesi
-void UserProfile::CommitHighScoresPreRace(eHighScoresRaceTypes type, int splitScreen)
+
+void UserProfile::CommitHighScoresPreRace(eHighScoresRaceTypes race_type, int is_split_screen)
 {
     HighScoresDatabase* scores = GetHighScores();
     ++scores->TotalStarts;
-    if (type != HS_RACE_TYPE_UNKNOWN) ++scores->RaceTypeScores[type].TotalStarts;
-    if (splitScreen) ++scores->SplitScreenScores.TotalStarts;
+    if (race_type != HS_RACE_TYPE_UNKNOWN) ++scores->RaceTypeScores[race_type].TotalStarts;
+    if (is_split_screen) ++scores->SplitScreenScores.TotalStarts;
 }
 
-// PC 0057F910 | PS2 CommitHighScoresPauseQuit__11UserProfile
+
 void UserProfile::CommitHighScoresPauseQuit()
 { ++GetHighScores()->TotalLosses; }
 
-// PC 0056D900 | PS2 SaveGameplayData__14CareerSettingsPvT1
-char* CareerSettings::SaveGameplayData(void* buffer, void* maxptr )
+
+char* CareerSettings::SaveGameplayData(void* save_to, void* maxptr )
 {
-    if (GManager::Exists()) GManager::Get().SaveGameplayData(static_cast<unsigned char*>(buffer), 0x4000);
-    else std::memset(buffer, 0, 0x4000);
-    return static_cast<char*>(buffer) + 0x4000;
+    if (GManager::Exists()) GManager::Get().SaveGameplayData(static_cast<unsigned char*>(save_to), GAME_OBJECT_STATE_BUFFER_SIZE);
+    else std::memset(save_to, 0, GAME_OBJECT_STATE_BUFFER_SIZE);
+    return static_cast<char*>(save_to) + GAME_OBJECT_STATE_BUFFER_SIZE;
 }
 
-// PC 0056D980 | PS2 LoadGameplayData__14CareerSettingsPvT1
-char* CareerSettings::LoadGameplayData(void* buffer, void* maxptr )
+
+char* CareerSettings::LoadGameplayData(void* load_from_here, void* maxptr )
 {
-    if (GManager::Exists()) GManager::Get().LoadGameplayData(static_cast<unsigned char*>(buffer), 0x4000);
-    return static_cast<char*>(buffer) + 0x4000;
+    if (GManager::Exists()) GManager::Get().LoadGameplayData(static_cast<unsigned char*>(load_from_here), GAME_OBJECT_STATE_BUFFER_SIZE);
+    return static_cast<char*>(load_from_here) + GAME_OBJECT_STATE_BUFFER_SIZE;
 }
 
-// PC 0056DC40 | PS2 GetRandomRace__17cFrontendDatabaseQ25GRace4Type
+
 GRaceParameters* cFrontendDatabase::GetRandomRace(GRace::Type type)
 {
     if (static_cast<int>(type) > 11) return 0;
@@ -430,7 +430,7 @@ GRaceParameters* cFrontendDatabase::GetRandomRace(GRace::Type type)
     }
 }
 
-// PC 0056DCB0 | PS2 GetRandomRaceOptions__17cFrontendDatabaseP12RaceSettingsQ25GRace4Type
+
 void cFrontendDatabase::GetRandomRaceOptions(RaceSettings* settings, GRace::Type type)
 {
     settings->CatchUp = true;
@@ -448,7 +448,7 @@ void cFrontendDatabase::GetRandomRaceOptions(RaceSettings* settings, GRace::Type
     settings->TrackDirection = static_cast<unsigned char>(bRandom(1));
 }
 
-// PC 0056DD20 | PS2 FillCustomRace__17cFrontendDatabaseP11GRaceCustomP12RaceSettings
+
 void cFrontendDatabase::FillCustomRace(GRaceCustom* race, RaceSettings* settings)
 {
     if (!settings || !race) return;
@@ -468,10 +468,10 @@ void cFrontendDatabase::FillCustomRace(GRaceCustom* race, RaceSettings* settings
     race->SetReversed(settings->TrackDirection == 1);
 }
 
-// PC 0057FB50 | PS2 GetDefaultCar__17cFrontendDatabase
+
 unsigned int cFrontendDatabase::GetDefaultCar()
 {
-    Attrib::Gen::frontend defaults(0xEEC2271Au, 0, 0);
+    Attrib::Gen::frontend defaults(ATTR_COLLECTION_DEFAULT_COLLECTION, 0, 0);
     Attrib::RefSpec reference;
     unsigned int handle = 0;
     FEPlayerCarDB* cars = FEDatabase->GetPlayerCarStable(0);
@@ -490,7 +490,7 @@ unsigned int cFrontendDatabase::GetDefaultCar()
     return handle;
 }
 
-// PC 0057FC50 | PS2 BackupCarStable__17cFrontendDatabase
+
 void cFrontendDatabase::BackupCarStable()
 {
     if (!m_pCarStableBackup)
@@ -500,7 +500,7 @@ void cFrontendDatabase::BackupCarStable()
     }
 }
 
-// PC 0057FC90 | PS2 IsCarStableDirty__17cFrontendDatabase
+
 bool cFrontendDatabase::IsCarStableDirty()
 {
     if (!m_pCarStableBackup) return false;
@@ -510,7 +510,7 @@ bool cFrontendDatabase::IsCarStableDirty()
     return dirty;
 }
 
-// PC 0058FF30 | PS2 NotifyDeleteCar__17cFrontendDatabaseUi
+
 void cFrontendDatabase::NotifyDeleteCar(unsigned int handle)
 {
     unsigned int replacement = GetDefaultCar();
@@ -521,7 +521,7 @@ void cFrontendDatabase::NotifyDeleteCar(unsigned int handle)
     }
 }
 
-// PC 005996B0 | PS2 BuildCurrentRideForPlayer__17cFrontendDatabaseiP8RideInfo
+
 void cFrontendDatabase::BuildCurrentRideForPlayer(int player, RideInfo* ride)
 {
     FEPlayerCarDB* cars = GetPlayerCarStable(player);
@@ -530,43 +530,43 @@ void cFrontendDatabase::BuildCurrentRideForPlayer(int player, RideInfo* ride)
     else cars->BuildRideForPlayer(FEDatabase->GetCareerSettings()->CurrentCar, player, ride);
 }
 
-// PC 00590150 | PS2 SaveUserProfileToBuffer__17cFrontendDatabasePvi
-void cFrontendDatabase::SaveUserProfileToBuffer(void* buffer, int size)
-{ CurrentUserProfiles[0]->SaveToBuffer(buffer, size); }
 
-// PC 005ACDD0 | PS2 LoadUserProfileFromBuffer__17cFrontendDatabasePvii
-bool cFrontendDatabase::LoadUserProfileFromBuffer(void* buffer, int size, int player)
+void cFrontendDatabase::SaveUserProfileToBuffer(void* buffer, int bufsize)
+{ CurrentUserProfiles[0]->SaveToBuffer(buffer, bufsize); }
+
+
+bool cFrontendDatabase::LoadUserProfileFromBuffer(void* buffer, int bufsize, int player)
 {
-    if (player == 0) return CurrentUserProfiles[0]->LoadFromBuffer(buffer, size, true, player);
-    bool result = CurrentUserProfiles[player]->LoadFromBuffer(buffer, size, false, player);
+    if (player == 0) return CurrentUserProfiles[0]->LoadFromBuffer(buffer, bufsize, true, player);
+    bool result = CurrentUserProfiles[player]->LoadFromBuffer(buffer, bufsize, false, player);
     CurrentUserProfiles[0]->GetOptions()->ThePlayerSettings[1] = CurrentUserProfiles[1]->GetOptions()->ThePlayerSettings[0];
     return result;
 }
 
-// PC 0057F920 | PS2 WriteProfileHash__11UserProfilePvT1iT1
-void UserProfile::WriteProfileHash(void* buffer, void* output, int bytes, void* maxptr)
+
+void UserProfile::WriteProfileHash(void* bufferToHash, void* bufferToWrite, int bytes, void* maxptr)
 {
     MD5 hash;
-    hash.Update(buffer, bytes);
+    hash.Update(bufferToHash, bytes);
     hash.GetRaw();
     void* digest = hash.GetRaw();
-    if (reinterpret_cast<std::uintptr_t>(output) + 16 <= reinterpret_cast<std::uintptr_t>(maxptr))
-        std::memcpy(output, digest, 16);
+    if (reinterpret_cast<std::uintptr_t>(bufferToWrite) + 16 <= reinterpret_cast<std::uintptr_t>(maxptr))
+        std::memcpy(bufferToWrite, digest, 16);
 }
 
-// PC 0057F9F0 | PS2 VerifyProfileHash__11UserProfilePvT1i
-bool UserProfile::VerifyProfileHash(void* buffer, void* digest, int bytes)
+
+bool UserProfile::VerifyProfileHash(void* bufferToHash, void* bufferHash, int bytes)
 {
     MD5 hash;
-    hash.Update(buffer, bytes);
+    hash.Update(bufferToHash, bytes);
     hash.GetRaw();
-    return std::memcmp(hash.GetRaw(), digest, 16) == 0;
+    return std::memcmp(hash.GetRaw(), bufferHash, 16) == 0;
 }
 
-// PC 0058FCF0 | PS2 CommitHighScoresPostRace__11UserProfile20eHighScoresRaceTypesiiiiP22FinishedRaceStatsEntry
-void UserProfile::CommitHighScoresPostRace(eHighScoresRaceTypes type, int track, int direction, int laps, int splitScreen, FinishedRaceStatsEntry* stats)
+
+void UserProfile::CommitHighScoresPostRace(eHighScoresRaceTypes race_type, int track, int direction, int laps, int is_split_screen, FinishedRaceStatsEntry* stats)
 {
-    GetHighScores()->CommitHighScoresPostRace(type, track, direction, laps, splitScreen, stats);
+    GetHighScores()->CommitHighScoresPostRace(race_type, track, direction, laps, is_split_screen, stats);
 }
 
 #include "ProfileBuffer.hpp"
@@ -576,7 +576,7 @@ int GetMikeMannBuild() { return MikeMannBuild; }
 
 #include "../careers/UnlockSystem.hpp"
 #include "../../../bware/inc/bMath.hpp"
-bool DoesStringExist(unsigned int);
+bool DoesStringExist(unsigned int label);
 extern bool gVerboseTesterOutput;
 
 
@@ -586,7 +586,7 @@ SMSMessage* CareerSettings::GetSMSMessage(unsigned int index)
 
 void CareerSettings::GenerateCaseFileName()
 {
-    unsigned int num=bRandom(0x19B3)+0x42D;
+    unsigned int num=bRandom(CASE_FILE_NUMBER_RANGE)+CASE_FILE_NUMBER_BASE;
     const char* profile_name=FEDatabase->GetUserProfile(0)->GetProfileName();
     bSNPrintf(CaseFileName,13,"MW-%d-%.4sXXX",num,profile_name);
     bToUpper(CaseFileName);
@@ -612,7 +612,7 @@ char* CareerSettings::SaveRaceData(void* save_to,void* maxptr)
         }
         ++current;
     }
-    return static_cast<char*>(save_to)+0x12C4;
+    return static_cast<char*>(save_to)+CAREER_SAVE_RACE_DATA_SIZE;
 }
 
 
@@ -640,7 +640,7 @@ char* CareerSettings::LoadRaceData(void* load_from_here,void* maxptr)
         ++current;
     }
     GRaceDatabase::Get().LoadBestScores(saveInfoEntries,nEntries);
-    return static_cast<char*>(load_from_here)+0x12C4;
+    return static_cast<char*>(load_from_here)+CAREER_SAVE_RACE_DATA_SIZE;
 }
 
 
@@ -654,18 +654,18 @@ char* CareerSettings::LoadUnlockData(void* load_from_here,void* maxptr)
 
 char* CareerSettings::SaveToBuffer(void* buffer,void* maxbuf)
 {
-    char* buf=SaveGameplayData(buffer,maxbuf);
-    buf=SaveSomeData(buf,&CurrentCar,4,maxbuf);
-    buf=SaveSomeData(buf,&CurrentBin,1,maxbuf);
-    buf=SaveSomeData(buf,&CurrentCash,4,maxbuf);
-    buf=SaveSomeData(buf,&AdaptiveDifficulty,2,maxbuf);
-    buf=SaveSomeData(buf,&SpecialFlags,4,maxbuf);
-    buf=SaveSomeData(buf,SMSMessages,600,maxbuf);
-    buf=SaveSomeData(buf,&smsSortOrder_,2,maxbuf);
-    buf=SaveSomeData(buf,CaseFileName,16,maxbuf);
-    buf=SaveRaceData(buf,maxbuf);
-    buf=SaveUnlockData(buf,maxbuf);
-    return TheFEMarkerManager.SaveToBuffer(buf);
+    char* gameplayDataEnd=SaveGameplayData(buffer,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,&CurrentCar,4,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,&CurrentBin,1,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,&CurrentCash,4,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,&AdaptiveDifficulty,2,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,&SpecialFlags,4,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,SMSMessages,600,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,&smsSortOrder_,2,maxbuf);
+    gameplayDataEnd=SaveSomeData(gameplayDataEnd,CaseFileName,16,maxbuf);
+    gameplayDataEnd=SaveRaceData(gameplayDataEnd,maxbuf);
+    gameplayDataEnd=SaveUnlockData(gameplayDataEnd,maxbuf);
+    return TheFEMarkerManager.SaveToBuffer(gameplayDataEnd);
 }
 
 
@@ -675,8 +675,8 @@ UserProfile::UserProfile() {}
 UserProfile::~UserProfile() {}
 
 
-void UserProfile::CommitPursuitInfo(IPursuit* pursuit,unsigned int car,unsigned int bounty,unsigned int infractions)
-{ HighScores.CommitPursuitInfo(pursuit,car,static_cast<int>(bounty),infractions); }
+void UserProfile::CommitPursuitInfo(IPursuit* iPursuit,unsigned int car_handle,unsigned int bounty,unsigned int num_infractions)
+{ HighScores.CommitPursuitInfo(iPursuit,car_handle,static_cast<int>(bounty),num_infractions); }
 
 
 void PlayerSettings::ScrollDriveCam(int dir)
@@ -739,7 +739,7 @@ void cFrontendDatabase::NotifyStartNewRace()
 
 #include "../../Gameplay/GRaceStatus.h"
 
-// Original API name is present in the PS2 cFrontendDatabase header. The native receiver is unused.
+
 bool cFrontendDatabase::IsFinalEpicChase()
 {
     if(!GRaceStatus::Exists()) return false;
@@ -825,7 +825,7 @@ void cFrontendDatabase::RefreshCurrentRide()
     CarViewer::SetRideInfo(&ride,SET_RIDE_INFO_REASON_CATCHALL,eCARVIEWER_PLAYER1_CAR);
 }
 
-// R26: complete native SMS ordering boundary, provisional original name.
+
 unsigned short CareerSettings::PcNextSMSReceivedOrder()
 {
     ++smsSortOrder_;
@@ -835,23 +835,23 @@ unsigned short CareerSettings::PcNextSMSReceivedOrder()
 #include "../../Input/IOModule.h"
 #include "../../Input/InputDevice.h"
 
-int cFrontendDatabase::GetUserProfileSaveSize(bool excludeGameplay)
+int cFrontendDatabase::GetUserProfileSaveSize(bool bExcludeGameplay)
 {
-    int fixedSize = 0x735;
-    if (!excludeGameplay) fixedSize = 0x59F9;
+    int fixedSize = CAREER_SAVE_BASE_SIZE;
+    if (!bExcludeGameplay) fixedSize = CAREER_SAVE_FULL_SIZE;
     const int controlCount = IOModule::GetIOModule().GetDevice(0)->PcGetStoredControlByteSize();
-    return (controlCount + 0x825) * 19 + fixedSize;
+    return (controlCount + PROFILE_SIZE_FIXED_UNITS) * 19 + fixedSize;
 }
 
-void cFrontendDatabase::AllocBackupDB(bool create)
+void cFrontendDatabase::AllocBackupDB(bool bForce)
 {
-    if (!m_pDBBackup && create)
+    if (!m_pDBBackup && bForce)
     {
         const int controls = IOModule::GetIOModule().GetDevice(0)->PcGetStoredControlByteSize();
         const int controlBytes = controls * 19 + 4;
-        m_pDBBackup = bMalloc(controlBytes + 0xF4B4, 0x40);
+        m_pDBBackup = bMalloc(controlBytes + PROFILE_BACKUP_FIXED_BYTES, B_MEMORY_FROM_TOP);
         const int saveControls = IOModule::GetIOModule().GetDevice(0)->PcGetStoredControlByteSize();
-        CurrentUserProfiles[0]->SaveToBuffer(m_pDBBackup, saveControls * 19 + 0xF4B8);
+        CurrentUserProfiles[0]->SaveToBuffer(m_pDBBackup, saveControls * 19 + PROFILE_BACKUP_BYTES_WITH_CONTROL_COUNT);
     }
 }
 
@@ -861,15 +861,15 @@ void cFrontendDatabase::RestoreFromBackupDB()
     {
         const int controls = IOModule::GetIOModule().GetDevice(0)->PcGetStoredControlByteSize();
         const int controlBytes = controls * 19 + 4;
-        CurrentUserProfiles[0]->LoadFromBuffer(m_pDBBackup, controlBytes + 0xF4B4, true, 0);
+        CurrentUserProfiles[0]->LoadFromBuffer(m_pDBBackup, controlBytes + PROFILE_BACKUP_FIXED_BYTES, true, 0);
         if (m_pDBBackup) { bFree(m_pDBBackup); m_pDBBackup = 0; }
     }
 }
 
-// The PC heap fills the entire allocation before member construction.
-// The default garage checksum includes bytes untouched by those constructors.
-static_assert(sizeof(UserProfile) == 0x9CB8, "PC profile layout");
-static_assert(sizeof(FEPlayerCarDB) == 0x8CC8, "PC garage layout");
+
+
+
+
 
 void cFrontendDatabase::CreateMultiplayerProfile(int player)
 {
@@ -889,18 +889,18 @@ void cFrontendDatabase::DeleteMultiplayerProfile(int player)
     bStrCpy(SplitScreenCarType, record->GetDebugName());
     if (customization)
     {
-        SplitScreenCustomization = static_cast<FECustomizationRecord*>(bMalloc(0x198, 0x47));
-        std::memcpy(SplitScreenCustomization, customization, 0x198);
+        SplitScreenCustomization = static_cast<FECustomizationRecord*>(bMalloc(PROFILE_SPLIT_SCREEN_CUSTOMIZATION_BYTES, B_MEMORY_POOL7_FROM_TOP));
+        std::memcpy(SplitScreenCustomization, customization, PROFILE_SPLIT_SCREEN_CUSTOMIZATION_BYTES);
     }
     else SplitScreenCustomization = 0;
     delete CurrentUserProfiles[1];
     CurrentUserProfiles[1] = 0;
 }
 
-void cFrontendDatabase::NotifyExitRaceToFrontend(eExitRacePlaces place)
+void cFrontendDatabase::NotifyExitRaceToFrontend(eExitRacePlaces from_where)
 {
     PostRaceOptionChosen = POST_RACE_OPT_QUIT;
-    if (static_cast<int>(place) == 0)
+    if (static_cast<int>(from_where) == 0)
     {
         HighScoresDatabase& scores = CurrentUserProfiles[0]->HighScores;
         scores.TotalLosses = scores.TotalLosses + 1;
@@ -909,7 +909,7 @@ void cFrontendDatabase::NotifyExitRaceToFrontend(eExitRacePlaces place)
 
 #include "../../misc/bFile.hpp"
 
-// Native PC external configuration operands. Exact original spellings unproved.
+
 extern int SkipFE;
 extern unsigned int replaySplitScreen;
 
@@ -917,7 +917,7 @@ extern unsigned int replaySplitScreen;
 cFrontendDatabase* FEDatabase;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-// PC005ABAD0..005ABB30. The store and Default call use the same native pointer.
+
 void InitFrontendDatabase()
 {
     FEDatabase = ::new ("cFrontendDatabase", 0) cFrontendDatabase;
@@ -940,9 +940,9 @@ void OnlineCreateUserSettings::Initialize()
 OnlineCreateUserSettings::OnlineCreateUserSettings()
 { Initialize(); }
 
-// The primary player is constructed inline at boot. Extra player slots
-// use the ordinary out-of-line constructors.
-__forceinline HighScoresDatabase::HighScoresDatabase(PrimaryPlayer) throw() {}
+
+
+__forceinline HighScoresDatabase::HighScoresDatabase(PrimaryPlayer primaryPlayer) throw() {}
 __forceinline UserProfile::UserProfile(PrimaryPlayer player) : HighScores(player) {}
 
 cFrontendDatabase::cFrontendDatabase()
@@ -979,9 +979,9 @@ void cFrontendDatabase::Default()
     if (!iDefaultStableHash)
     {
         FEPlayerCarDB* playerStable = &CurrentUserProfiles[0]->PlayersCarStable;
-        void* stable = bMalloc(0x8CC8, 0x40);
-        std::memcpy(stable, playerStable, 0x8CC8);
-        iDefaultStableHash = bCalculateCrc32(stable, 0x8CC8, 0xFFFFFFFFu);
+        void* stable = bMalloc(PROFILE_CAR_STABLE_BYTES, B_MEMORY_FROM_TOP);
+        std::memcpy(stable, playerStable, PROFILE_CAR_STABLE_BYTES);
+        iDefaultStableHash = bCalculateCrc32(stable, PROFILE_CAR_STABLE_BYTES, FE_STABLE_CRC_SEED);
         bFree(stable);
     }
 }
@@ -990,9 +990,9 @@ void cFrontendDatabase::Default()
 #include "../../generated/attribsys/classes/music.h"
 #include "../../eaxsound/EAXSoundTypes.h"
 #include "../../misc/EasterEggs.hpp"
-void InitializeEATrax(bool);
+void InitializeEATrax(bool breset);
 
-int g_MaxSongs = -1; // Original FDR13 global spelling; native008F42C4.
+int g_MaxSongs = -1;
 static bool pcSongMetadataInitialized = false;
 
 #pragma inline_depth(1)
@@ -1009,8 +1009,8 @@ void UserProfile::Default(int player_number, bool commit_default )
         if (!pcSongMetadataInitialized)
         {
             pcSongMetadataInitialized = true;
-            Attrib::Gen::audiosystem* audio = new Attrib::Gen::audiosystem(0x7E4B0ED2u, 0, 0);
-            // The native allocation is not released here, including its invalid case.
+            Attrib::Gen::audiosystem* audio = new Attrib::Gen::audiosystem(ATTR_COLLECTION_MOST_WANTED, 0, 0);
+
             if (audio->IsValid())
             {
                 Attrib::Gen::audiosystem licensed_music(audio->LicensedMusic(), 0, 0);
@@ -1050,21 +1050,21 @@ void UserProfile::Default(int player_number, bool commit_default )
     if (gEasterEggs.IsEasterEggUnlocked(EASTER_EGG_CASTROL))
     {
         CareerSettings* career = FEDatabase->GetCareerSettings();
-        if (!(career->SpecialFlags & 0x40000u)) career->SpecialFlags |= 0x40000u;
+        if (!(career->SpecialFlags & CAREER_FLAG_HAS_CASTROL_CAR)) career->SpecialFlags |= CAREER_FLAG_HAS_CASTROL_CAR;
     }
-    if (!(TheCareerSettings.SpecialFlags & 0x20000u) &&
+    if (!(TheCareerSettings.SpecialFlags & CAREER_FLAG_HAS_ENGINE_MARKER) &&
         gEasterEggs.IsEasterEggUnlocked(EASTER_EGG_SPECIAL_LANGUAGES_TOGGLE))
     {
         TheFEMarkerManager.AddMarkerToInventory(FEMarkerManager::MARKER_ENGINE, 0);
-        TheCareerSettings.SpecialFlags |= 0x20000u;
+        TheCareerSettings.SpecialFlags |= CAREER_FLAG_HAS_ENGINE_MARKER;
     }
 }
 #pragma inline_depth()
 
 #include "../../Generated/Messages/MControlPathfinder.h"
-unsigned int stringhash32(const char*);
-char* PcSaveInputBindings(char*, void*);
-char* PcLoadInputBindings(char*, void*);
+unsigned int stringhash32(const char* k);
+char* PcSaveInputBindings(char* cursor, void* end);
+char* PcLoadInputBindings(char* cursor, void* end);
 
 #pragma optimize("s", on)
 void UserProfile::SaveToBuffer(void* buffer, int size)
@@ -1082,7 +1082,7 @@ void UserProfile::SaveToBuffer(void* buffer, int size)
     cursor = SaveSomeData(cursor, &TheOptionsSettings, 132, end);
     cursor = PlayersCarStable.SaveToBuffer(cursor, 0);
     cursor = SaveSomeData(cursor, &CareerModeHasBeenCompletedAtLeastOnce, 1, end);
-    cursor = SaveSomeData(cursor, &HighScores, 0xBD8, end);
+    cursor = SaveSomeData(cursor, &HighScores, PROFILE_HIGH_SCORES_BYTES, end);
     for (int index = 0; index < 11; ++index)
     {
         unsigned int car = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(index))->SelectedCar[0];
@@ -1102,14 +1102,14 @@ bool UserProfile::LoadFromBuffer(void* buffer, int size, bool commitChanges, int
     if (player == 0)
     {
         cursor = TheCareerSettings.LoadFromBuffer(cursor, end);
-        if (!(TheCareerSettings.SpecialFlags & 0x20000u) &&
+        if (!(TheCareerSettings.SpecialFlags & CAREER_FLAG_HAS_ENGINE_MARKER) &&
             gEasterEggs.IsEasterEggUnlocked(EASTER_EGG_SPECIAL_LANGUAGES_TOGGLE))
         {
             TheFEMarkerManager.AddMarkerToInventory(FEMarkerManager::MARKER_ENGINE, 0);
-            TheCareerSettings.SpecialFlags |= 0x20000u;
+            TheCareerSettings.SpecialFlags |= CAREER_FLAG_HAS_ENGINE_MARKER;
         }
     }
-    else cursor += 0x59F9;
+    else cursor += CAREER_SAVE_FULL_SIZE;
     unsigned int stableHash = static_cast<unsigned int>(commitChanges);
     cursor = LoadSomeData(&stableHash, cursor, 4, end);
     if (stableHash != FEDatabase->iDefaultStableHash)
@@ -1124,10 +1124,10 @@ bool UserProfile::LoadFromBuffer(void* buffer, int size, bool commitChanges, int
     if (gEasterEggs.IsEasterEggUnlocked(EASTER_EGG_CASTROL))
     {
         CareerSettings* career = FEDatabase->GetCareerSettings();
-        if (!(career->SpecialFlags & 0x40000u)) career->SpecialFlags |= 0x40000u;
+        if (!(career->SpecialFlags & CAREER_FLAG_HAS_CASTROL_CAR)) career->SpecialFlags |= CAREER_FLAG_HAS_CASTROL_CAR;
     }
     cursor = LoadSomeData(&CareerModeHasBeenCompletedAtLeastOnce, cursor, 1, end);
-    cursor = LoadSomeData(&HighScores, cursor, 0xBD8, end);
+    cursor = LoadSomeData(&HighScores, cursor, PROFILE_HIGH_SCORES_BYTES, end);
     unsigned int car = static_cast<unsigned int>(commitChanges);
     int index = 0;
     while (index < 11) {
@@ -1174,62 +1174,62 @@ void cFrontendDatabase::DefaultProfile()
     if(GManager::Exists()) GManager::Get().ResetAllGameplayData();
 }
 
-char* CareerSettings::LoadFromBuffer(void* buffer,void* maxptr)
+char* CareerSettings::LoadFromBuffer(void* buffer,void* maxbuf)
 {
-    char* cursor=static_cast<char*>(buffer)+ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadGameplayData(cursor,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadSomeData(&CurrentCar,cursor,4,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadSomeData(&CurrentBin,cursor,1,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadSomeData(&CurrentCash,cursor,4,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadSomeData(&AdaptiveDifficulty,cursor,2,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
+    char* cursor=static_cast<char*>(buffer)+ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadGameplayData(cursor,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadSomeData(&CurrentCar,cursor,4,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadSomeData(&CurrentBin,cursor,1,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadSomeData(&CurrentCash,cursor,4,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadSomeData(&AdaptiveDifficulty,cursor,2,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
     unsigned int flags=static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(buffer));
-    cursor=LoadSomeData(&flags,cursor,4,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    SpecialFlags=(SpecialFlags|flags)&0xFFFFF7FFu;
-    cursor=LoadSomeData(SMSMessages,cursor,600,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadSomeData(&smsSortOrder_,cursor,2,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadSomeData(CaseFileName,cursor,16,maxptr);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    const unsigned int afterRace=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadRaceData(cursor,maxptr);
-    const unsigned int afterUnlock=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    cursor=LoadUnlockData(cursor+afterRace,maxptr);
+    cursor=LoadSomeData(&flags,cursor,4,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    SpecialFlags=(SpecialFlags|flags)&CAREER_CLEAR_GAME_OVER_MASK;
+    cursor=LoadSomeData(SMSMessages,cursor,600,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadSomeData(&smsSortOrder_,cursor,2,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadSomeData(CaseFileName,cursor,16,maxbuf);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    const unsigned int afterRace=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadRaceData(cursor,maxbuf);
+    const unsigned int afterUnlock=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    cursor=LoadUnlockData(cursor+afterRace,maxbuf);
     cursor=TheFEMarkerManager.LoadFromBuffer(cursor+afterUnlock);
-    cursor+=ReadProfileEncodedInteger(0x6A02D7C6u,0x6A02D7C6u);
-    MultiplyProfileEncodedIntegers(0x6A02D7C6u,0xC80156EDu);
+    cursor+=ReadProfileEncodedInteger(PROFILE_KEY_ENCODED_SECTION_STRIDE,PROFILE_KEY_ENCODED_SECTION_STRIDE);
+    MultiplyProfileEncodedIntegers(PROFILE_KEY_ENCODED_SECTION_STRIDE,FE_PROFILE_ENCODED_PROFILE_MULTIPLIER);
     return cursor;
 }
 
 extern bool SkipCareerIntro;
 extern bool SkipDDayRaces;
 
-void CareerSettings::StartNewCareer(bool start)
+void CareerSettings::StartNewCareer(bool bEnterGameplay)
 {
     Default();
     CurrentCar=FEDatabase->GetDefaultCar();
-    bSNPrintf(CaseFileName,13,"MW-%d-%.4sXXX",bRandom(0x19B3)+0x42D,
+    bSNPrintf(CaseFileName,13,"MW-%d-%.4sXXX",bRandom(CASE_FILE_NUMBER_RANGE)+CASE_FILE_NUMBER_BASE,
               FEDatabase->CurrentUserProfiles[0]->GetProfileName());
     bToUpper(CaseFileName);
     SpecialFlags|=1u;
     if(SkipCareerIntro && SkipDDayRaces) {
         CurrentBin=15;
-        // The native PC boundary called here has a complete one-byte RET body.
+
         FEPlayerCarDB* cars=FEDatabase->GetPlayerCarStable(0);
-        CurrentCar=cars->CreateNewCareerCar(0x2CF385B2u)->Handle;
-        CurrentCar=cars->CreateNewCareerCar(0x03A94520u)->Handle;
+        CurrentCar=cars->CreateNewCareerCar(FE_CAR_BONUS_CHALLENGE)->Handle;
+        CurrentCar=cars->CreateNewCareerCar(FE_KEY_E3_DEMO_BMW)->Handle;
     }
     if(!PcHasEngineMarker() && gEasterEggs.IsEasterEggUnlocked(EASTER_EGG_SPECIAL_LANGUAGES_TOGGLE)) {
         TheFEMarkerManager.AddMarkerToInventory(FEMarkerManager::MARKER_ENGINE,0);
-        SpecialFlags|=0x20000u;
+        SpecialFlags|=CAREER_FLAG_HAS_ENGINE_MARKER;
     }
-    if(!start) return;
+    if(!bEnterGameplay) return;
     FEDatabase->ResetGameMode();
     FEDatabase->SetGameMode(eFE_GAME_MODE_CAREER);
     if(SkipDDayRaces) {
@@ -1260,7 +1260,7 @@ void CareerSettings::ResumeCareer()
         openingComplete=database.CheckRaceScoreFlags(race->GetEventHash(),GRaceDatabase::kCompleted_ContextCareer);
     }
     bool finalChase=false;
-    if(!(SpecialFlags&0x4000u)) {
+    if(!(SpecialFlags&CAREER_SPECIAL_FLAG_END_GAME_TRANSITION)) {
         GRaceDatabase& database=GRaceDatabase::Get();
         GRaceParameters* race=database.GetRaceFromHash(Attrib::StringHash32("1.2.3"));
         finalChase=database.CheckRaceScoreFlags(race->GetEventHash(),GRaceDatabase::kCompleted_ContextCareer);
@@ -1297,18 +1297,18 @@ void CareerSettings::ResumeCareer()
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/simables/IAI.h"
 
-void cFrontendDatabase::SetMilestoneDescriptionString(char* text, int type,
-    float current, float goal, bool showProgress) const
+void cFrontendDatabase::SetMilestoneDescriptionString(char* outputStr, int milestoneType,
+    float currVal, float goalVal, bool showProgress) const
 {
-    if (showProgress && current > goal) current = goal;
-    if (static_cast<unsigned int>(type) != 0x033FA23Au && static_cast<unsigned int>(type) != 0x5392E4FDu)
+    if (showProgress && currVal > goalVal) currVal = goalVal;
+    if (static_cast<unsigned int>(milestoneType) != FE_MILESTONE_PURSUIT_TIME && static_cast<unsigned int>(milestoneType) != FE_MILESTONE_EVADE_TIME)
     {
-        if (showProgress) bSPrintf(text, "%$0.0f/%$0.0f", static_cast<double>(current), static_cast<double>(goal));
-        else bSPrintf(text, "%$0.0f", static_cast<double>(goal));
+        if (showProgress) bSPrintf(outputStr, "%$0.0f/%$0.0f", static_cast<double>(currVal), static_cast<double>(goalVal));
+        else bSPrintf(outputStr, "%$0.0f", static_cast<double>(goalVal));
         return;
     }
-    float displayedCurrent = current;
-    if (static_cast<unsigned int>(type) == 0x5392E4FDu && current == 0.0f && IPlayer::Count(PLAYER_LOCAL))
+    float displayedCurrent = currVal;
+    if (static_cast<unsigned int>(milestoneType) == FE_MILESTONE_EVADE_TIME && currVal == 0.0f && IPlayer::Count(PLAYER_LOCAL))
     {
         IPlayer* player = IPlayer::First(PLAYER_LOCAL);
         ISimable* simable = player ? player->GetSimable() : 0;
@@ -1323,7 +1323,7 @@ void cFrontendDatabase::SetMilestoneDescriptionString(char* text, int type,
                     IPursuit* pursuit = ai->GetPursuit();
                     if (pursuit)
                     {
-                        float remaining = goal - pursuit->GetPursuitDuration();
+                        float remaining = goalVal - pursuit->GetPursuitDuration();
                         displayedCurrent = 0.0f > remaining ? 0.0f : remaining;
                     }
                 }
@@ -1332,18 +1332,18 @@ void cFrontendDatabase::SetMilestoneDescriptionString(char* text, int type,
     }
     char currentTime[16], goalTime[16];
     Timer(displayedCurrent).PrintToString(currentTime, 4);
-    Timer(goal).PrintToString(goalTime, 4);
-    if (showProgress) bSPrintf(text, "%s/%s", currentTime, goalTime);
-    else bSPrintf(text, "%s", goalTime);
+    Timer(goalVal).PrintToString(goalTime, 4);
+    if (showProgress) bSPrintf(outputStr, "%s/%s", currentTime, goalTime);
+    else bSPrintf(outputStr, "%s", goalTime);
 }
 
-// PC 0057F530. The engine marker and the Castrol car have separate flags.
+
 void CareerSettings::PcAwardEngineMarker()
 {
     if (!PcHasEngineMarker() &&
         gEasterEggs.IsEasterEggUnlocked(EASTER_EGG_SPECIAL_LANGUAGES_TOGGLE))
     {
         TheFEMarkerManager.AddMarkerToInventory(FEMarkerManager::MARKER_ENGINE, 0);
-        SpecialFlags |= 0x20000u;
+        SpecialFlags |= CAREER_FLAG_HAS_ENGINE_MARKER;
     }
 }

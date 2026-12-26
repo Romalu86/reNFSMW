@@ -9,5 +9,3 @@ public:
 };
 extern RCMP_SYSTEM rcmp_sys;
 }
-// Complete original system field names with leading PC virtual pointer.
-// Declaration-only SDK contract; no source body credit.

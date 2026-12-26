@@ -7,30 +7,30 @@ struct load_info { FEImage* LoadIntoImage;unsigned int LoadingTexture;bool IsLoa
 class SillyTextureStreamerManager
 {
 public:
-    SillyTextureStreamerManager(const char*);~SillyTextureStreamerManager();
-    void Load(unsigned int,FEImage*);void Unload(unsigned int);void UnloadAll();bool IsLoaded(unsigned int);bool IsBusyLoading();
+    SillyTextureStreamerManager(const char* stream_pack);~SillyTextureStreamerManager();
+    void Load(unsigned int hash,FEImage* image);void Unload(unsigned int hash);void UnloadAll();bool IsLoaded(unsigned int hash);bool IsBusyLoading();
 private:
-    static void MakeSpaceInPoolCallbackBridge(int);void MakeSpaceInPoolCallback();
-    static void LoadCallbackBridge(unsigned int);void LoadCallback();
+    static void MakeSpaceInPoolCallbackBridge(int param);void MakeSpaceInPoolCallback();
+    static void LoadCallbackBridge(unsigned int param);void LoadCallback();
     char BundleFileName[256];load_info LoadInfos[4];bool mCurrentlyLoading;
-    bool poolSpaceReady_; // R21 provisional spelling, native byte+0x131.
+    bool poolSpaceReady_;
     int mCurrentLoadingIndex;
 };
 class PhotoFinishScreen : public MenuScreen
 {
 public:
-    PhotoFinishScreen(ScreenConstructorData*);~PhotoFinishScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    static MenuScreen* Create(ScreenConstructorData*);static void SetTrapSpeed(float);
+    PhotoFinishScreen(ScreenConstructorData* sd);~PhotoFinishScreen() ;
+    void NotificationMessage(unsigned int message,FEObject* pObj,unsigned int param1,unsigned int param2) ;
+    static MenuScreen* Create(ScreenConstructorData* sd);static void SetTrapSpeed(float mps);
 private:
     void Setup();static float mSpeedtrapSpeed;
     Timer mIceCamTimer,mSlowdownTimer;FERESULTTYPE fResultType;int mPhotoHash;
     SillyTextureStreamerManager StreamTex;
 };
 
-inline void PhotoFinishScreen::SetTrapSpeed(float speed)
+inline void PhotoFinishScreen::SetTrapSpeed(float mps)
 {
-    mSpeedtrapSpeed = speed;
+    mSpeedtrapSpeed = mps;
 }
 
 inline void SillyTextureStreamerManager::MakeSpaceInPoolCallbackBridge(int context)

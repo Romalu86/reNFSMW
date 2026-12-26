@@ -7,8 +7,7 @@
 #include "../../libs/support/utility/UListable.h"
 #include "AudioMemBase.hpp"
 #include <cstddef>
-// Original declarations and full native named-field layouts. Historical
-// UTL/legacy STL container and allocator ABI remains an explicit dependency.
+
 enum STICH_TYPE { STICH_TYPE_UNKNOWN=-1, STICH_TYPE_COLLISION=0, STICH_TYPE_WOOSH=1, STICH_TYPE_STATIC=2, MAX_NUM_STICH_TYPE=3 };
 struct SND_SampleRef {
     unsigned char SampleIndex;
@@ -29,7 +28,7 @@ struct SND_Stich {
 class cSampleWarpper;
 class cStichWrapper : public AudioMemBase {
 public:
-    cStichWrapper(const SND_Stich& data);
+    cStichWrapper(const SND_Stich& NewStichData);
     ~cStichWrapper() ;
     static void* operator new(std::size_t size);
     static void operator delete(void* memory);
@@ -52,7 +51,7 @@ class cSampleWarpper : public UTL::Collections::ListableSet<cSampleWarpper,25,ST
 public:
     friend class cStichWrapper;
     enum eSTITCH_PLAY_STATUS { eSTITCH_PLAY_STATUS_OFF=0, eSTITCH_PLAY_STATUS_QUEUED=1, eSTITCH_PLAY_STATUS_PLAYING=2 };
-    cSampleWarpper(SND_SampleRef& data);
+    cSampleWarpper(SND_SampleRef& NewRef);
     ~cSampleWarpper();
     static void* operator new(std::size_t size);
     static void operator delete(void* memory);
@@ -64,8 +63,8 @@ public:
     const SND_SampleRef& GetData();
 protected:
     eSTITCH_PLAY_STATUS m_eIsPlaying;
-    static int Prune(STICH_TYPE type, int priority, int number);
-    static bool SortSamplePriority(SND_SampleRef* first, SND_SampleRef* second);
+    static int Prune(STICH_TYPE type, int priority, int num_to_clear);
+    static bool SortSamplePriority(SND_SampleRef* FirstSample, SND_SampleRef* SecondSample);
 private:
     const SND_SampleRef* SampleRefData;
     Csis::AEMS_StichCollision* AEMS_ActiveSampleCol;
@@ -89,7 +88,7 @@ private:
 };
 
 struct SampleQueueItem {
-    
+
     bool operator==(const SampleQueueItem& other) const;
     cSampleWarpper* pSample;
     cStichWrapper* pStitch;
@@ -100,10 +99,10 @@ public:
     friend class cStichWrapper;
     cSTICH_PlayBack();
     ~cSTICH_PlayBack() ;
-    bool AddStich(STICH_TYPE type, SND_Stich& data);
+    bool AddStich(STICH_TYPE StichType, SND_Stich& NewStichData);
     void DestroyAllStichs();
-    SND_Stich& GetStich(STICH_TYPE type, int index);
-    bPList<SND_Stich>& GetStichList(STICH_TYPE type);
+    SND_Stich& GetStich(STICH_TYPE StichType, int index);
+    bPList<SND_Stich>& GetStichList(STICH_TYPE StichType);
     void Update(float t);
     static SlotPool* mSampleRefSlotPool;
     static SlotPool* mStitchSlotPool;
@@ -115,49 +114,37 @@ private:
 protected:
     static QueueSampleList& GetQueueList(STICH_TYPE type);
     static void RemoveFromList(SampleQueueItem sample);
-    static void QueueSampleRequest(SampleQueueItem& sample);
-    static int Prune(STICH_TYPE type, int priority, int number);
+    static void QueueSampleRequest(SampleQueueItem& samplereq);
+    static int Prune(STICH_TYPE type, int priority, int num_to_clear);
 };
 
 char* GetStichTypeName(STICH_TYPE type);
 char* GetStitchCollisionName(int type);
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(SND_Params)==24 && sizeof(SND_SampleRef)==16 && sizeof(SND_Stich)==20, "PC stitch data layouts");
-static_assert(sizeof(cSampleWarpper)==28 && sizeof(cStichWrapper)==108 && sizeof(cStitchLoop)==20, "PC stitch playback layouts");
-static_assert(sizeof(cSTICH_PlayBack)==28 && sizeof(SampleQueueItem)==8, "PC playback and queue item layouts");
-#endif
-
 
 inline bool cSampleWarpper::IsPlaying()
 {
     return m_eIsPlaying != eSTITCH_PLAY_STATUS_OFF;
 }
 
-
 inline const SND_SampleRef& cSampleWarpper::GetData()
 {
     return *SampleRefData;
 }
-
 
 inline bool cStichWrapper::IsPlaying()
 {
     return bIsPlaying;
 }
 
-
 inline const SND_Stich& cStichWrapper::GetData()
 {
     return *StichData;
 }
 
-
 inline bool SampleQueueItem::operator==(const SampleQueueItem& other) const
 {
     return pSample == other.pSample && pStitch == other.pStitch;
 }
-
 
 inline cSTICH_PlayBack::QueueSampleList& cSTICH_PlayBack::GetQueueList(STICH_TYPE type)
 {

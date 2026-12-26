@@ -6,7 +6,7 @@ struct EngineMappingPair {
     unsigned int Start;
     unsigned int Finish;
 };
-// Original named declaration subset. Full manager/container ABI remains partial.
+
 class CSTATEMGR_CarState : public CSTATEMGR_Base {
 public:
     CSTATEMGR_CarState();
@@ -29,12 +29,10 @@ public:
     static UTL::FixedVector<EngToCarStruct, 24, 16> EngineToCarMapping;
 };
 
-
 inline CSTATEMGR_CarState::~CSTATEMGR_CarState()
 {
 
 }
-
 
 inline CSTATEMGR_CarState::CSTATEMGR_CarState()
 {

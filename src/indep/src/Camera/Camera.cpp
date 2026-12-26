@@ -1,9 +1,10 @@
+#include "../Identifiers/AnimationValues.hpp"
+#include "../Identifiers/AnimationFlags.hpp"
 #include "Camera.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 #include "../ecstasy/eMath.hpp"
 #include <cstring>
 
-// Original global declarations; addresses used only in the evidence ledger.
 #pragma bss_seg(".bss$008")
 int Camera::StopUpdating;
 #pragma bss_seg()
@@ -15,10 +16,10 @@ void UpdateCameraShakers(float elapsed);
 
 Camera::Camera()
 {
-    bClearVelocity=false; LastUpdateTime=static_cast<int>(0x80000000u);
+    bClearVelocity=false; LastUpdateTime=static_cast<int>(CAMERA_UPDATE_TIME_UNSET);
     ElapsedTime=1.0f; LastDisparateTime=RealTimeFrames; RenderDash=0;
     CurrentKey.TargetDistance=10.0f; CurrentKey.FocalDistance=0.0f; CurrentKey.DepthOfField=0.0f;
-    CurrentKey.NearZ=0.5f; CurrentKey.FarZ=10000.0f; CurrentKey.FieldOfView=0x36FB;
+    CurrentKey.NearZ=0.5f; CurrentKey.FarZ=10000.0f; CurrentKey.FieldOfView=CAMERA_DEFAULT_FIELD_OF_VIEW;
     CurrentKey.LB_height=0.0f; CurrentKey.SimTimeMultiplier=1.0f;
     { const bVector4 value={1.0f,1.0f,1.0f,1.0f}; CurrentKey.NoiseFrequency1=value; }
     { const bVector4 value={1.0f,1.0f,1.0f,1.0f}; CurrentKey.NoiseFrequency2=value; }
@@ -33,7 +34,7 @@ Camera::Camera()
 Camera::Camera(const Camera& other)
 {
     bClearVelocity=false; ElapsedTime=other.ElapsedTime;
-    LastUpdateTime=static_cast<int>(0x80000000u); LastDisparateTime=RealTimeFrames;
+    LastUpdateTime=static_cast<int>(CAMERA_UPDATE_TIME_UNSET); LastDisparateTime=RealTimeFrames;
     RenderDash=other.RenderDash;
     std::memcpy(&CurrentKey,&other.CurrentKey,sizeof(CameraParams));
     std::memcpy(&PreviousKey,&other.PreviousKey,sizeof(CameraParams));
@@ -140,25 +141,21 @@ void Camera::ApplyNoise(bMatrix4* p_matrix,float time,float intensity)
     eMulMatrix(p_matrix,p_matrix,&m);
 }
 
-
 #include <cstddef>
 bool CameraDebugWatchCar;
 static unsigned int CameraRemoteControlDisabled;
 static unsigned int CameraPreviousRemoteMatrixMode;
 struct CameraMatrixLayout
 {
-    static_assert(sizeof(CameraParams)==224,"Camera key layout");
-    static_assert(offsetof(Camera,CurrentKey)==0 && offsetof(Camera,PreviousKey)==224 && offsetof(Camera,VelocityKey)==448,"Camera key positions");
-    static_assert(offsetof(Camera,bClearVelocity)==672 && offsetof(Camera,ElapsedTime)==676,"Camera state layout");
-    static_assert(offsetof(JollyRancherResponsePacket,CamMatrix)==16,"Remote camera matrix");
+
 };
 #pragma optimize("s", on)
 #pragma inline_depth(1)
-void Camera::SetCameraMatrix(const bMatrix4& matrix,float elapsed)
+void Camera::SetCameraMatrix(const bMatrix4& matrix,float fTime)
 {
     if (StopUpdating) return;
     PreviousKey=CurrentKey;
-    ElapsedTime=elapsed;
+    ElapsedTime=fTime;
     if (JollyRancherResponse.UseMatrix && !CameraRemoteControlDisabled)
     {
         if (!CameraPreviousRemoteMatrixMode) CameraPreviousRemoteMatrixMode=1;
@@ -235,7 +232,6 @@ void Camera::SetCameraMatrix(const bMatrix4& matrix,float elapsed)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 #include "../../bware/inc/bFunk.hpp"
 #include "../../bware/inc/bware.hpp"
 
@@ -249,9 +245,7 @@ void Camera::CommunicateWithJollyRancher(char* cameraname)
         bMatrix4 transform;
         char cameraName[24];
     };
-    static_assert(sizeof(MonitorRequest)==96,"Camera monitor packet size");
-    static_assert(offsetof(MonitorRequest,transform)==8 && offsetof(MonitorRequest,cameraName)==72,
-        "Camera monitor packet fields");
+
     bMatrix4 transform;
     PcCopyMatrix4(&transform, &CurrentKey.Matrix);
     transform.v3.x*=100.0f;

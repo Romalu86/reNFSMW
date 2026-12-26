@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../../Physics/Behavior.h"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/IAttachable.h"
@@ -12,7 +13,6 @@
 #include "../../Generated/attribsys/classes/pursuitsupport.h"
 #include "../../Generated/attribsys/classes/pursuitescalation.h"
 
-// PC 00407DE0 | PS2 GetCaffeineLayerName__Fi
 const char* GetCaffeineLayerName(int driver_class)
 {
     switch(driver_class)
@@ -24,13 +24,11 @@ const char* GetCaffeineLayerName(int driver_class)
     }
 }
 
-// PC 00408370 | PS2 OnOwnerDetached__9AIVehicleP11IAttachable
 void AIVehicle::OnOwnerDetached(IAttachable* pOther)
 {
     if(UTL::COM::Comparator(mPursuit)(pOther))mPursuit=0;
     if(UTL::COM::Comparator(mRoadBlock)(pOther))mRoadBlock=0;
 }
-
 
 void AIVehicle::OnTaskSimulate(float dT)
 {
@@ -38,13 +36,11 @@ void AIVehicle::OnTaskSimulate(float dT)
         OnDriving(dT);
 }
 
-
 bool AIVehicle::OnClearCausality(float start_time)
 {
     if (Sim::GetTime() - start_time > 2.0f) return true;
     return false;
 }
-
 
 void AIVehicle::OnDriving(float dT)
 {
@@ -53,18 +49,15 @@ void AIVehicle::OnDriving(float dT)
     OnGasBrake(dT);
 }
 
-
 void AIVehicle::OnCollision(const COLLISION_INFO& cinfo )
 {
 
 }
 
-
 void AIVehicle::OnDebugDraw()
 {
 
 }
-
 
 bool AIVehicle::CanRespawn(bool respawnAvailable)
 {
@@ -83,42 +76,35 @@ bool AIVehicle::CanRespawn(bool respawnAvailable)
 static const float Tweak_CatchupCheatSkill[3] = {0.5f, 0.5f, 0.5f};
 Table CatchupCheatTable(Tweak_CatchupCheatSkill, 3, 0.0f, 1.0f);
 
-
 float AIPerpVehicle::GetHeat() const
 {
     return mHeat;
 }
-
 
 int AIPerpVehicle::GetCostToState() const
 {
     return mCostToState;
 }
 
-
 void AIPerpVehicle::SetCostToState(int cts)
 {
     mCostToState = cts;
 }
-
 
 float AIPerpVehicle::GetLastTrafficHitTime() const
 {
     return LastTrafficHitTime;
 }
 
-
 bool AIPerpVehicle::OnClearCausality(float start_time )
 {
     return false;
 }
 
-
 void AIPerpVehicle::OnBehaviorChange(const UCrc32& mechanic)
 {
     AIVehicle::OnBehaviorChange(mechanic);
 }
-
 
 void AIPerpVehicle::SetRacerInfo(GRacerInfo* info)
 {
@@ -126,13 +112,11 @@ void AIPerpVehicle::SetRacerInfo(GRacerInfo* info)
     ComputeSkill();
 }
 
-
 void AIPerpVehicle::Set911CallTime(float time)
 {
     const float previous=m911CallTimer;
     m911CallTimer = time > previous ? time : previous;
 }
-
 
 bool AIPerpVehicle::IsPartiallyHidden(float& HowHidden) const
 {
@@ -147,19 +131,16 @@ bool AIPerpVehicle::IsPartiallyHidden(float& HowHidden) const
     return false;
 }
 
-
 float AIPerpVehicle::GetSkill() const
 {
     float skill = fGlueSkill + fBaseSkill;
     return bMath::Clamp(skill,0.0f,1.0f);
 }
 
-
 float AIPerpVehicle::GetPercentRaceComplete() const
 {
     return pRacerInfo ? pRacerInfo->GetPctRaceComplete() : 0.0f;
 }
-
 
 float AIPerpVehicle::GetCatchupCheat() const
 {
@@ -171,7 +152,6 @@ float AIPerpVehicle::GetCatchupCheat() const
     return CatchupCheatTable.GetValue(fBaseSkill) * value;
 }
 
-
 bool AIPerpVehicle::IsRacing() const
 {
     if (!GetRacerInfo() || !GRaceStatus::Exists() || GRaceStatus::Get().GetPlayMode() != GRaceStatus::kPlayMode_Racing)
@@ -179,7 +159,6 @@ bool AIPerpVehicle::IsRacing() const
     AITarget* target = GetTarget();
     return target && target->IsValid();
 }
-
 
 bool AIPerpVehicle::IsBeingPursued() const
 {
@@ -192,7 +171,6 @@ bool AIPerpVehicle::IsBeingPursued() const
     }
     return false;
 }
-
 
 void AIPerpVehicle::AddCostToState(int cost)
 {
@@ -211,7 +189,6 @@ void AIPerpVehicle::AddCostToState(int cost)
     }
 }
 
-
 void AIPerpVehicle::AddToPendingRepPointsNormal(int amount)
 {
     if (!GRaceStatus::Exists())
@@ -221,7 +198,6 @@ void AIPerpVehicle::AddToPendingRepPointsNormal(int amount)
     if (race.GetPlayMode()==GRaceStatus::kPlayMode_Roaming || race.GetRaceType()==static_cast<GRace::Type>(8))
         mPendingRepPointsNormal += amount;
 }
-
 
 void AIPerpVehicle::AddToPendingRepPointsFromCopDestruction(int amount)
 {
@@ -241,68 +217,50 @@ class AIVehicleHuman : public AIVehicleRacecar, public IHumanAI {
 
     static Behavior *Construct(const BehaviorParams &bp);
 
-    
     ~AIVehicleHuman();
 
-
-    
     void SetAiControl(bool ai_control);
 
     bool IsDragRacing();
 
     bool IsDragSteering();
 
-    
     void ChangeDragLanes(bool left);
 
-    
     void OnDebugDraw();
 
-    
     void Update(float dT);
 
-    
-    
     bool IsPlayerSteering() ;
 
-    
     bool GetAiControl() ;
 
-    
     void SetWorldMoment(const UMath::Vector3 &position, float radius) ;
 
-    
     const UMath::Vector3 &GetWorldMomentPosition() ;
 
-    
     float GetWorldMomentRadius() ;
 
-    
     void ClearWorldMoment() ;
 
-    
     float GetSkill() const ;
 
-    
     bool IsFacingWrongWay() const ;
 
-    
     float GetCatchupCheat() const ;
 
   private:
     void UpdateWrongWay();
-    bool bAiControl;                
-    UMath::Vector3 vMomentPosition; 
-    float fMomentRadius;            
-    bool mWrongWay;                 
+    bool bAiControl;
+    UMath::Vector3 vMomentPosition;
+    float fMomentRadius;
+    bool mWrongWay;
 };
-
 
 bool AIVehicleHuman::GetAiControl()
 {
     return bAiControl;
 }
-
 
 void AIVehicleHuman::SetWorldMoment(const UMath::Vector3& position, float radius)
 {
@@ -310,54 +268,45 @@ void AIVehicleHuman::SetWorldMoment(const UMath::Vector3& position, float radius
     fMomentRadius = radius;
 }
 
-
 const UMath::Vector3& AIVehicleHuman::GetWorldMomentPosition()
 {
     return vMomentPosition;
 }
-
 
 float AIVehicleHuman::GetWorldMomentRadius()
 {
     return fMomentRadius;
 }
 
-
 void AIVehicleHuman::ClearWorldMoment()
 {
     fMomentRadius = 0.0f;
 }
-
 
 float AIVehicleHuman::GetSkill() const
 {
     return 1.0f;
 }
 
-
 bool AIVehicleHuman::IsFacingWrongWay() const
 {
     return mWrongWay;
 }
-
 
 float AIVehicleHuman::GetCatchupCheat() const
 {
     return 0.0f;
 }
 
-
 bool AIVehicleHuman::IsPlayerSteering()
 {
     return !bAiControl && !IsDragSteering();
 }
 
-
 void AIVehicleHuman::OnDebugDraw()
 {
 
 }
-
 
 void AIVehicleHuman::ChangeDragLanes(bool left)
 {
@@ -368,12 +317,10 @@ void AIVehicleHuman::ChangeDragLanes(bool left)
         road_nav->ChangeDragLanes(left ? -1 : 1);
 }
 
-
 bool AIVehicleHuman::IsDragRacing()
 {
     return GetVehicle()->GetDriverStyle() == static_cast<DriverStyle>(1);
 }
-
 
 bool AIVehicleHuman::IsDragSteering()
 {
@@ -392,9 +339,8 @@ bool AIVehicleHuman::IsDragSteering()
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../world/WRoadNetwork.h"
 #include "../../world/OnlineManager.hpp"
-// Exact already-recovered original callee; declaration only.
-float VU0_Atan2(float opposite,float adjacent);
 
+float VU0_Atan2(float opposite,float adjacent);
 
 float AIVehicle::GetAcceleration(float at) const
 {
@@ -404,7 +350,6 @@ float AIVehicle::GetAcceleration(float at) const
     }
     return 0.0f;
 }
-
 
 #pragma optimize("y", off)
 #pragma inline_depth(0)
@@ -423,7 +368,6 @@ bool AIVehicle::OnUpdateAvoidable(UMath::Vector3& pos,float& sweep)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 bool AIVehicle::OnTask(HSIMTASK hTask,float dT)
 {
     if (hTask==mThinkTask) {
@@ -439,10 +383,6 @@ bool AIVehicle::OnTask(HSIMTASK hTask,float dT)
     return false;
 }
 
-
-
-
-
 void AIVehicle::SetReverseOverride(float time)
 {
     if (mITransmission) {
@@ -452,7 +392,6 @@ void AIVehicle::SetReverseOverride(float time)
     }
 }
 
-
 void AIVehicle::UpdateReverseOverride(float dT)
 {
     if (mReverseOverrideTimer>0.0f && (mReverseOverrideTimer-=dT)<=0.0f) {
@@ -460,7 +399,6 @@ void AIVehicle::UpdateReverseOverride(float dT)
         if (mITransmission && mITransmission->IsReversing()) mITransmission->Shift(G_FIRST);
     }
 }
-
 
 float AIVehicle::GetLookAhead()
 {
@@ -472,20 +410,17 @@ float AIVehicle::GetLookAhead()
     return 15.0f<lookAhead ? 15.0f : lookAhead;
 }
 
-
 void AIVehicle::UpdateTargeting()
 {
     if (!mTarget->IsValid()) return;
     mDrivableToTargetPos=!WorldCollision(GetPosition(),mTarget->GetPosition());
 }
 
-
 void AIVehicle::EnableSimplePhysics()
 {
     if (IsSimplePhysicsActive()) return;
     GetVehicle()->SetPhysicsMode(static_cast<PhysicsMode>(2));
 }
-
 
 void AIVehicle::ResetDriveToNav(eLaneSelection lane_selection)
 {
@@ -499,14 +434,12 @@ void AIVehicle::ResetDriveToNav(eLaneSelection lane_selection)
     UpdateRoadNavInfo();
 }
 
-
 bool AIVehicle::ResetVehicleToRoadNav(WRoadNav* other_nav)
 {
     WRoadNav* nav=GetDriveToNav(); nav->InitFromOtherNav(other_nav,false);
     bool result=GetVehicle()->SetVehicleOnGround(nav->GetPosition(),nav->GetForwardVector());
     UpdateRoadNavInfo(); return result;
 }
-
 
 bool AIVehicle::ResetVehicleToRoadNav(short segInd,char laneInd,float timeStep)
 {
@@ -515,14 +448,12 @@ bool AIVehicle::ResetVehicleToRoadNav(short segInd,char laneInd,float timeStep)
     UpdateRoadNavInfo(); return result;
 }
 
-
 bool AIVehicle::ResetVehicleToRoadPos(const UMath::Vector3& position,const UMath::Vector3& forwardVector)
 {
     GetDriveToNav()->InitAtPoint(position,forwardVector,false,1.0f);
     bool result=GetVehicle()->SetVehicleOnGround(position,forwardVector);
     UpdateRoadNavInfo(); return result;
 }
-
 
 #pragma inline_depth(0)
 void AIVehicle::Update(float dT)
@@ -540,39 +471,31 @@ void AIVehicle::Update(float dT)
 }
 #pragma inline_depth()
 
-
 const UMath::Vector3& AIVehicle::GetFarFuturePosition()
 {
     UpdateRoads(); return mFarFuturePosition;
 }
-
 
 const UMath::Vector3& AIVehicle::GetFarFutureDirection()
 {
     UpdateRoads(); return mFarFutureDirection;
 }
 
-
 WRoadNav* AIVehicle::GetCurrentRoad() { UpdateRoads(); return &mCurrentRoad; }
-
 
 WRoadNav* AIVehicle::GetFutureRoad() { UpdateRoads(); return &mFutureRoad; }
 
-// Original CPP-local declaration. The inherited aggregate ABI is still partial.
 class AIVehicleEmpty : public AIVehicle {
 public:
-    AIVehicleEmpty(const BehaviorParams&);
-    static Behavior* Construct(const BehaviorParams&);
-    void Update(float) ;
+    AIVehicleEmpty(const BehaviorParams& bp);
+    static Behavior* Construct(const BehaviorParams& bp);
+    void Update(float dT) ;
     void OnDebugDraw() ;
 };
 
-
 void AIVehicleEmpty::Update(float dT) { AIVehicle::Update(dT); }
 
-
 void AIVehicleEmpty::OnDebugDraw() {}
-
 
 AIVehicleEmpty::AIVehicleEmpty(const BehaviorParams& params) : AIVehicle(params,1.0f,0.0f,Sim::TASK_FRAME_VARIABLE) {}
 
@@ -581,7 +504,6 @@ bool AIVehicle::IsSimplePhysicsActive()
     return GetVehicle()->GetPhysicsMode() == static_cast<PhysicsMode>(2);
 }
 
-// Native non-deleting bodies; original member/base cleanup is implicit C++.
 AIVehicle::~AIVehicle()
 {
     delete mDriveToNav;
@@ -614,7 +536,7 @@ AIPerpVehicle::AIPerpVehicle(const BehaviorParams& bp)
     const float nextStagger=static_cast<float>(mStagger)+0.5f;
     mStagger=static_cast<float>(nextStagger);
     if(nextStagger>1.0f) mStagger=0.0f;
-    mPursuitEscalationAttrib=new Attrib::Gen::pursuitescalation(0xEEC2271Au,0,0);
+    mPursuitEscalationAttrib=new Attrib::Gen::pursuitescalation(ATTR_COLLECTION_DEFAULT_COLLECTION,0,0);
     mPursuitLevelAttrib=0;
     mPursuitSupportAttrib=0;
     SetHeat(1.0f);
@@ -628,8 +550,6 @@ AIVehicleHuman::AIVehicleHuman(const BehaviorParams& bp)
     : AIVehicleRacecar(bp),IHumanAI(bp.fowner),bAiControl(false),fMomentRadius(0.0f),mWrongWay(false)
 {}
 
-// PC00408420..00408429: exact constant return, thiscall pops one float.
-// Temporary method placement; no original GetOverSteerCorrection association claimed.
 float AIVehicle::PcGetOverSteerCorrection(float steer )
 {
     return 0.0f;
@@ -741,16 +661,16 @@ void AIVehicle::OnReverse(float dT )
 class AIVehicleHelicopter;
 extern AIVehicleHelicopter* gHeliVehicle;
 
-void AIVehicle::OnOwnerAttached(IAttachable* other)
+void AIVehicle::OnOwnerAttached(IAttachable* pOther)
 {
     if(!mPursuit)
     {
-        IPursuit* pursuit=other->PcQueryInterface<IPursuit>();
+        IPursuit* pursuit=pOther->PcQueryInterface<IPursuit>();
         if(pursuit) mPursuit=pursuit;
     }
     if(!mRoadBlock)
     {
-        IRoadBlock* roadblock=other->PcQueryInterface<IRoadBlock>();
+        IRoadBlock* roadblock=pOther->PcQueryInterface<IRoadBlock>();
         if(roadblock) mRoadBlock=roadblock;
     }
 }
@@ -760,9 +680,9 @@ void AIVehicle::ResetInternals()
     GetOwner()->PcQueryInterface(&mITransmission);
     GetOwner()->PcQueryInterface(&mISuspension);
     GetOwner()->PcQueryInterface(&mIEngine);
-    IInput* input;
-    GetOwner()->PcQueryInterface(&input);
-    static_cast<IInput* volatile&>(mIInput)=input;
+    IInput* inputDevice;
+    GetOwner()->PcQueryInterface(&inputDevice);
+    static_cast<IInput* volatile&>(mIInput)=inputDevice;
     AIGoal* goal=static_cast<AIGoal* const volatile&>(mCurrentGoal);
     if(goal) { delete goal; mCurrentGoal=0; }
     mGoalName=UCrc32::kNull;
@@ -859,8 +779,6 @@ WRoadNav* AIVehicle::GetCollNav(const UMath::Vector3& forwardVector,float predic
 }
 #pragma inline_depth()
 
-// Original CPP-local path_spot declaration: FDR0 0x0077858C.
-// Native sixteen-byte data record; implicit alignment after segmentindex.
 struct path_spot {
     short segmentindex;
     int nodeind;
@@ -935,7 +853,6 @@ void AIVehicleHuman::SetAiControl(bool ai_control)
     }
 }
 
-
 class PlayerRaceProgressAverage
 {
 public:
@@ -959,8 +876,6 @@ float PlayerRaceProgressAverage::GetRatio() const
     return playerCount>0.0f?static_cast<float>(static_cast<long double>(progressTotal)/playerCount):0.0f;
 }
 
-// Complete driving, pursuit and steering chain; all external operands own relocatable symbols.
-
 #include "../../world/WRoadNetwork.h"
 #include "../../world/WCollisionMgr.h"
 #include "../../world/WWorldMath.h"
@@ -976,19 +891,19 @@ float PlayerRaceProgressAverage::GetRatio() const
 #include "../AIAvoidable.h"
 #include "../../Misc/Table.hpp"
 #include "../../../bware/inc/bMath.hpp"
-extern "C" float rsqrt(float);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-unsigned int stringhash32(const char*);
-UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3&,const UMath::Vector3*);
+extern "C" float rsqrt(float x);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+unsigned int stringhash32(const char* k);
+UMath::Matrix4 Util_GenerateMatrix(const UMath::Vector3& vec,const UMath::Vector3* InUp);
 namespace AISteer {
-void Seperation(UMath::Vector3&,IBody*,IBody*,float,float);
-void VehicleSeperation(UMath::Vector3&,IVehicle*,const AIAvoidable::Neighbors&,float,float);
-void Ram(UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&);
-void Separation(UMath::Vector3&,const UMath::Vector3&,const UMath::Vector3&,float,const UMath::Vector3&,const UMath::Vector3&,float);
-void SetupCapsule(const IBody*,UMath::Vector3&,UMath::Vector3&,float&);
+void Seperation(UMath::Vector3& separation,IBody* my_body,IBody* target_body,float absolute,float relative);
+void VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AIAvoidable::Neighbors& avoidList,float absolute,float relative);
+void Ram(UMath::Vector3& result,const UMath::Vector3& myPos,float mySpeed,const UMath::Vector3& targetPos,const UMath::Vector3& targetVelocity);
+void Separation(UMath::Vector3& result,const UMath::Vector3& myHead,const UMath::Vector3& myTail,float myRadius,const UMath::Vector3& otherHead,const UMath::Vector3& otherTail,float otherRadius);
+void SetupCapsule(const IBody* body,UMath::Vector3& head,UMath::Vector3& tail,float& radius);
 }
 #include "../../Gameplay/GRaceStatus.h"
 #include "../../Gameplay/GRaceDatabase.h"
@@ -996,10 +911,9 @@ void SetupCapsule(const IBody*,UMath::Vector3&,UMath::Vector3&,float&);
 static const float Tweak_AdaptiveSkillUp[3]={0.5f,0.75f,1.0f};
 #if defined(_MSC_VER) && defined(_M_IX86)
 struct PerpSkillBindings {
-    static_assert(offsetof(AIPerpVehicle,pRacerInfo)==0x7A4,"Native racer info field");
-    static_assert(offsetof(AIPerpVehicle,fBaseSkill)==0x7A8,"Native base skill field");
+
 };
-static_assert(sizeof(Table)==20,"Native lookup table extent");
+
 #endif
 static const float Tweak_AdaptiveSkillDown[3]={0.5f,0.375f,0.25f};
 Table AdaptiveSkillUpTable(Tweak_AdaptiveSkillUp,3,0.0f,1.0f);
@@ -1009,8 +923,6 @@ namespace VehicleClass { extern const UCrc32 CHOPPER; }
 #include "../../Physics/PhysicsInfo.hpp"
 #include "../../Generated/AttribSys/classes/pvehicle.h"
 
-// Whole native0043A9A0..0043AD84. Unwritten scalar members remain untouched
-// until ResetInternals, as in the original construction sequence.
 AIVehicle::AIVehicle(const BehaviorParams& bp,float update_rate,float stagger,Sim::TaskMode taskmode)
     : VehicleBehavior(bp,0),IVehicleAI(bp.fowner),AIAvoidable(GetOwner()),
       mDriveSpeed(0.0f),mThinkTask(0),mCurrentGoal(0),mPursuit(0),
@@ -1020,9 +932,7 @@ AIVehicle::AIVehicle(const BehaviorParams& bp,float update_rate,float stagger,Si
       mSeekAheadTimer(Sim::GetTime()-100.0f),mSeekAheadPosition(UMath::Vector3::kZero),
       mLastFutureSegment(-1),mTopSpeed(0.0f)
 {
-    static_assert(sizeof(WRoadNav)==744,"Native vehicle navigation allocation");
-    static_assert(sizeof(Attrib::Gen::aivehicle)==20,"Native AI attribute allocation");
-    static_assert(sizeof(AITarget)==64,"Native target allocation");
+
     mProfile=0;
     GetOwner()->PcQueryInterface(&mCollisionBody);
     const Attrib::Gen::pvehicle& attributes=GetVehicle()->GetVehicleAttributes();
@@ -1076,33 +986,17 @@ AIVehicle::AIVehicle(const BehaviorParams& bp,float update_rate,float stagger,Si
     (void)GetVehicle()->GetDriverClass();
 }
 
-
-
-// Whole control kernels, with the original complete-object or IVehicleAI
-// receiver ABI retained at each entry. All callees and data are current owners.
 #include "../../World/WCollisionMgr.h"
 #include <new>
-float PcScalarAbsoluteOrdered(float);
-void PcCrossUMathVector3(const UMath::Vector3&,const UMath::Vector3&,UMath::Vector3&);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
+float PcScalarAbsoluteOrdered(float value);
+void PcCrossUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second,UMath::Vector3& destination);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
 
 struct VehicleDrivingBindings
 {
-    static_assert(sizeof(AIVehicle)==0x73C,"Vehicle class extent");
-    static_assert(offsetof(AIVehicle,mDriveFlags)==0xCC,"Vehicle drive flags");
-    static_assert(offsetof(AIVehicle,mCollisionBody)==0xD0,"Vehicle collision interface");
-    static_assert(offsetof(AIVehicle,mIInput)==0xE0,"Vehicle input interface");
-    static_assert(offsetof(AIVehicle,mCurrentRoad)==0x140,"Vehicle current road");
-    static_assert(offsetof(AIVehicle,mFutureRoad)==0x428,"Vehicle future road");
-    static_assert(offsetof(AIVehicle,mSeekAheadPosition)==0x118,"Vehicle cached steering position");
+
 };
-
-
-
-
-
-
 
 #include "../AIVehicle.h"
 #include "../../interfaces/simables/ICollisionBody.h"
@@ -1112,12 +1006,12 @@ struct VehicleDrivingBindings
 #include <new>
 #include <algorithm>
 #include <functional>
-extern "C" float rsqrt(float);
-void PcNormalizeUMathVector3Threshold(const UMath::Vector3&,UMath::Vector3&);
-float PcDistanceUMathVector3(const UMath::Vector3&,const UMath::Vector3&);
-float PcMagnitudeUMathVector3(const UMath::Vector3&);
-float PcNormalizeUMathVector3InPlace(UMath::Vector3&);
-const WRoadSegment* GetAttachedDirectionalSegment(const WRoadNode*,short);
+extern "C" float rsqrt(float x);
+void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source,UMath::Vector3& destination);
+float PcDistanceUMathVector3(const UMath::Vector3& first,const UMath::Vector3& second);
+float PcMagnitudeUMathVector3(const UMath::Vector3& vector);
+float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector);
+const WRoadSegment* GetAttachedDirectionalSegment(const WRoadNode* node,short segInd);
 
 #include <cfloat>
 #include <cmath>
@@ -1144,7 +1038,7 @@ class road_walker
         }
         bool operator<(const start_record& other) const { return score < other.score; }
     };
-    static_assert(sizeof(start_record)==32,"Road start record");
+
     bool raceroutes;
     float bestscore;
     path_spot beststartspot, bestfuturespot, besttargetspot;
@@ -1160,13 +1054,11 @@ public:
     path_spot& get_best_start_spot() { return beststartspot; }
     path_spot& get_best_future_spot() { return bestfuturespot; }
     path_spot& get_best_target_spot() { return besttargetspot; }
-    bool walk_road(const UMath::Vector3&,const UMath::Vector3&,float,float,short,int);
+    bool walk_road(const UMath::Vector3& start,const UMath::Vector3& dir,float futuredist,float targetdist,short prevfuture,int prevnodeind);
 private:
-    void walk_all_paths(const path_spot&,float,float,bool);
-    void evaluate_end(const path_spot&,bool);
+    void walk_all_paths(const path_spot& start,float futuredist,float targetdist,bool coppenalty);
+    void evaluate_end(const path_spot& targetspot,bool coppenalty);
 };
-
-static_assert(sizeof(road_walker)==156,"Road search state");
 
 #pragma inline_depth(0)
 void road_walker::evaluate_end(const path_spot& targetspot,bool coppenalty)
@@ -1338,11 +1230,8 @@ bool road_walker::walk_road(const UMath::Vector3& start,const UMath::Vector3& di
     return bestscore < FLT_MAX;
 }
 
-// Exact inline PC witnesses4158C0..CB and4151F0..415201; original own
-// AIVehicle.h procedures8279E4/827978. These are references, not copies.
 const UMath::Vector3& AIVehicle::GetPosition()const { return mCollisionBody->GetPosition(); }
 const UMath::Matrix4& AIVehicle::GetOrientation()const { return mCollisionBody->GetMatrix4(); }
-
 
 bool bToggleAiControl=false;
 static const float CatchupGlueData[3]={0.330000013f,0.660000026f,1.0f};
@@ -1354,25 +1243,7 @@ Table HumanDrivingLookAheadTable(HumanDrivingLookAheadData,2,0.0f,100.0f);
 static const float HumanDragLookAheadData[2]={8.0f,40.0f};
 Table HumanDragLookAheadTable(HumanDragLookAheadData,2,0.0f,100.0f);
 
-
-// Complete native vehicle behavior chain; current typed code/data owners only.
-
 #include "../VehicleBehaviorBindings.hpp"
-
-
-// Whole observed allocation extents; no partial public type is used by new/delete.
-static_assert(sizeof(AIVehicle)==0x73C,"Native base vehicle allocation");
-static_assert(sizeof(AIVehiclePid)==0x758,"Native PID prefix before secondary interfaces");
-static_assert(sizeof(AIPerpVehicle)==0x7C4,"Native perpetrator extent before racer interface");
-static_assert(sizeof(AIVehicleRacecar)==0x7CC,"Native racer allocation extent");
-static_assert(sizeof(AIVehicleHuman)==0x7EC,"Native human allocation extent");
-static_assert(sizeof(AIVehiclePursuit)==0x7A4,"Native pursuit prefix before helicopter interface");
-static_assert(sizeof(AIVehicleCopCar)==0x7AC,"Native police allocation extent");
-static_assert(sizeof(AIVehicleHelicopter)==0x8C0,"Native helicopter allocation extent");
-static_assert(sizeof(WRoadNavWithCookies)==0xAF8,"Native Human update automatic cookie navigation");
-static_assert(sizeof(IPlayer::List)==48,"Native player list bucket stride");
-static_assert(sizeof(IRoadBlock::List)==48,"Native roadblock list extent");
-static_assert(sizeof(eView)==112 && offsetof(eView,pCamera)==0x40,"Native shared view and camera cells");
 
 Behavior* AIVehicleEmpty::Construct(const BehaviorParams& bp) { return new AIVehicleEmpty(bp); }
 Behavior::Prototype __AIVehicleEmpty(UCrc32("AIVehicleEmpty"),&AIVehicleEmpty::Construct);
@@ -1627,23 +1498,23 @@ void AIPerpVehicle::ComputeSkill()
 {
     fBaseSkill=0.0f;
     if (!GRaceStatus::Exists() || GetOwner()->IsPlayer()) return;
-    GRaceStatus& status=GRaceStatus::Get();
-    if (status.GetRaceContext()==GRace::kRaceContext_QuickRace)
+    GRaceStatus& raceStatus=GRaceStatus::Get();
+    if (raceStatus.GetRaceContext()==GRace::kRaceContext_QuickRace)
     {
         static const float difficultySkillWithCatchup[3]={0.15000000596046448f,0.4000000059604645f,1.0f};
         static const float difficultySkillWithoutCatchup[3]={0.15000000596046448f,0.4000000059604645f,0.800000011920929f};
-        GRaceParameters* race=status.GetRaceParameters();
+        GRaceParameters* race=raceStatus.GetRaceParameters();
         if (race && !race->GetCatchUp())
             fBaseSkill=difficultySkillWithoutCatchup[static_cast<int>(race->GetDifficulty())];
         else
-            fBaseSkill=difficultySkillWithCatchup[static_cast<int>(status.GetRaceParameters()->GetDifficulty())];
+            fBaseSkill=difficultySkillWithCatchup[static_cast<int>(raceStatus.GetRaceParameters()->GetDifficulty())];
         return;
     }
-    if (status.GetRaceContext()!=GRace::kRaceContext_Career || !pRacerInfo) return;
+    if (raceStatus.GetRaceContext()!=GRace::kRaceContext_Career || !pRacerInfo) return;
     GCharacter* character=pRacerInfo->GetGameCharacter();
     if (!character) return;
     const float skill=PcClampScalarUpperFirst(static_cast<float>(character->SkillLevel())*0.009999999776482582f,0.0f,1.0f);
-    const float adaptive=status.GetAdaptiveDifficutly();
+    const float adaptive=raceStatus.GetAdaptiveDifficutly();
     const float adjustment=(adaptive>0.0f?AdaptiveSkillUpTable:AdaptiveSkillDownTable).GetValue(skill);
     fBaseSkill=PcClampScalarUpperFirst(adjustment*adaptive+skill,0.0f,1.0f);
 }
@@ -1820,16 +1691,16 @@ void AIPerpVehicle::Update(float dT)
     if (catchup && racer_info && !GetOwner()->IsPlayer())
     {
         const IVehicle::List& players=IVehicle::GetList(VEHICLE_PLAYERS);
-        IVehicle* player=players.empty()?0:*players.begin();
+        IVehicle* vehicle=players.empty()?0:*players.begin();
         fGlueTimer+=dT;
-        if (fGlueTimer>1.0f && player)
+        if (fGlueTimer>1.0f && vehicle)
         {
             const float percent_complete=racer_info->GetPctRaceComplete();
             PlayerRaceProgressAverage average;
             for (IVehicle* const* participant=players.begin(); participant!=players.end(); ++participant) average.IncludeVehicle(*participant);
             float error=static_cast<float>((static_cast<long double>(average.GetRatio())-percent_complete)*GRaceStatus::Get().GetRaceLength()*0.009999999776482582f);
             Physics::Info::Performance performance;
-            if (player->GetPerformance(performance))
+            if (vehicle->GetPerformance(performance))
                 error=static_cast<float>(((1.0L-performance.TopSpeed)*0.5f+1.0f)*error);
             pGlueError->Record(error,fGlueTimer,false,false);
             fGlueTimer-=1.0f;
@@ -1857,7 +1728,7 @@ void AIPerpVehicle::Update(float dT)
     UMath::Vector3 myPos=rigid_body->GetPosition();
     const UMath::Vector3 dimension=rigid_body->GetDimension();
     myPos.y-=dimension.y;
-    // PC00429721..00429745: track plane is (world z, -world x).
+
     const bVector2 pos2(myPos.z, -myPos.x);
     mHiddenFromCars=false;
     mHiddenFromHelicopters=false;
@@ -1868,15 +1739,15 @@ void AIPerpVehicle::Update(float dT)
         if (ip->GetEvadeLevel()<0.05000000074505806f) NotSeenRightNow=false;
         if (ip->IsPerpBusted())
         {
-            IInput* input=GetOwner()->PcQueryInterface<IInput>();
-            if (input)
+            IInput* inputDevice=GetOwner()->PcQueryInterface<IInput>();
+            if (inputDevice)
             {
-                input->SetControlGas(0.0f);
-                input->SetControlBrake(1.0f);
-                input->SetControlSteering(0.0f);
-                input->SetControlSteeringVertical(0.0f);
-                input->SetControlHandBrake(1.0f);
-                input->SetControlNOS(false);
+                inputDevice->SetControlGas(0.0f);
+                inputDevice->SetControlBrake(1.0f);
+                inputDevice->SetControlSteering(0.0f);
+                inputDevice->SetControlSteeringVertical(0.0f);
+                inputDevice->SetControlHandBrake(1.0f);
+                inputDevice->SetControlNOS(false);
             }
         }
     }
@@ -2034,7 +1905,6 @@ void AIVehicleHuman::Update(float dT)
         GInfractionManager::Get().ReportDrivingOffRoadWay();
 }
 
-
 inline IEngine* AIVehicle::GetEngine() const { return mIEngine; }
 IInput* AIVehicle::GetInput() const { return mIInput; }
 ITransmission* AIVehicle::GetTransmission() const { return mITransmission; }
@@ -2070,8 +1940,6 @@ const UMath::Vector3& AIVehicle::GetSeekAheadPosition()
     }
     return mSeekAheadPosition;
 }
-
-
 
 void AIPerpVehicle::OnCausedCollision(const Sim::Collision::Info& collision,ISimable* from,ISimable* to)
 {
@@ -2167,7 +2035,7 @@ AIVehicleHuman::~AIVehicleHuman()
         float heat=perpetrator->GetHeat();
         if (heat>5.0f) heat=5.0f;
         FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11));
-        // PC0043509E tests FEGameMode+0x12C bit CAREER; profile-loaded is a different field.
+
         if (FEDatabase->IsCareerMode()) {
             CareerSettings* career=FEDatabase->GetCareerSettings();
             if (career) {

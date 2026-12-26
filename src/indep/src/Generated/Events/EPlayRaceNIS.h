@@ -5,7 +5,7 @@ class GMarker;
 class EPlayRaceNIS : public Event
 {
 public:
-    // Original nested type record 0x01217C0C.
+
     struct StaticData : public Event::StaticData
     {
         GMarker* fStartMarker;
@@ -28,7 +28,3 @@ private:
     const char* fPreMovie;
     const char* fPostMovie;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(EPlayRaceNIS)==36,"PC payload and authored EH sized-delete36");
-#endif

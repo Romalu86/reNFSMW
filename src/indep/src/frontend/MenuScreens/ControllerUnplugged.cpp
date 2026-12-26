@@ -1,26 +1,25 @@
+#include "../../Identifiers/Menus.hpp"
 #include "common/FEMenuScreen.hpp"
 #include "loading/FEBootFlowManager.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
-int FEngMapJoyParamToJoyport(int);char* GetLocalizedString(unsigned int);
+int FEngMapJoyParamToJoyport(int feng_param);char* GetLocalizedString(unsigned int string_label);
 class ControllerUnplugged : public MenuScreen
 {
 public:
-    ControllerUnplugged(ScreenConstructorData*);~ControllerUnplugged() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    ControllerUnplugged(ScreenConstructorData* sd);~ControllerUnplugged() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private: void Setup();int port;
 };
 
-
 ControllerUnplugged::ControllerUnplugged(ScreenConstructorData* sd):MenuScreen(sd),port(sd->Arg)
-{ FEPrintf(GetPackageName(),0xB244CF71u,GetLocalizedString(0x54EEFEC2u),port+1); }
+{ FEPrintf(GetPackageName(),FE_KEY_MAIN_BODY,GetLocalizedString(FE_TEXT_CONTROLLER_REMOVED),port+1); }
 
 ControllerUnplugged::~ControllerUnplugged() {}
-
 
 #pragma inline_depth(0)
 void ControllerUnplugged::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned int param1,unsigned int param2 )
 {
-    if(msg!=0xEBFCDA65u)return;
+    if(msg!=FE_MSG_PAD_START_RELEASED)return;
     if(port==-1)BootFlowManager::Get()->JumpToHead();
     else cFEng::Get()->PopErrorPackage(FEngMapJoyParamToJoyport(param1));
 }

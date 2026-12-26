@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationFlags.hpp"
 #include "WorldAnimCtrl.hpp"
 #include "WorldAnimInstanceDirectory.hpp"
 #include "../eagl4anim/MemoryPoolManager.h"
@@ -8,7 +9,7 @@
 static int NumWorldAnimCtrls=0;
 static int MaxNumWorldAnimCtrls=0;
 int GetMaxNumWorldAnimCtrls() { return MaxNumWorldAnimCtrls; }
-void* CWorldAnimCtrl::operator new(std::size_t,const char*)
+void* CWorldAnimCtrl::operator new(std::size_t size,const char* allocationName)
 {
     ++NumWorldAnimCtrls;
     if (NumWorldAnimCtrls>MaxNumWorldAnimCtrls) MaxNumWorldAnimCtrls=NumWorldAnimCtrls;
@@ -41,14 +42,14 @@ void CWorldAnimCtrl::AdvanceAnim()
 }
 bool CWorldAnimCtrl::IsCurrentlyDelayingBeforeWorldStart()
 {
-    float end=(m_flags&0x40)?GetLoopRangeScaledEnd():m_animLength;
-    if ((m_flags&0x80) && ((m_timeScale*m_f_speed_modifier)*MasterDelayElapsed)*30.0f<m_masterDelayTime*30.0f && m_evalTime<end) return true;
+    float end=(m_flags&WAC_PLAY_FLAG_RANGE)?GetLoopRangeScaledEnd():m_animLength;
+    if ((m_flags&WAC_START_FLAG_DELAY_MASTER) && ((m_timeScale*m_f_speed_modifier)*MasterDelayElapsed)*30.0f<m_masterDelayTime*30.0f && m_evalTime<end) return true;
     return false;
 }
 bool CWorldAnimCtrl::IsCurrentlyDelayingBetweenLoops()
 {
-    float end=(m_flags&0x40)?GetLoopRangeScaledEnd():m_animLength;
-    if ((m_flags&0x100) && ((m_timeScale*m_f_speed_modifier)*LocalDelayElapsed)*30.0f<m_localDelayTime*30.0f && m_evalTime<end) return true;
+    float end=(m_flags&WAC_PLAY_FLAG_RANGE)?GetLoopRangeScaledEnd():m_animLength;
+    if ((m_flags&WAC_START_FLAG_DELAY_LOCAL) && ((m_timeScale*m_f_speed_modifier)*LocalDelayElapsed)*30.0f<m_localDelayTime*30.0f && m_evalTime<end) return true;
     return false;
 }
 void CWorldAnimCtrl::Cleanup()
@@ -61,9 +62,9 @@ void CWorldAnimCtrl::Cleanup()
         }
     }
 }
-int CWorldAnimCtrl::CreateFnAnim(EAGL4Anim::AnimMemoryMap* map,int dof)
+int CWorldAnimCtrl::CreateFnAnim(EAGL4Anim::AnimMemoryMap* memMap,int dof)
 {
-    m_pFnAnim[dof]=EAGL4Anim::MemoryPoolManager::NewFnAnim(map);
+    m_pFnAnim[dof]=EAGL4Anim::MemoryPoolManager::NewFnAnim(memMap);
     m_pFnAnim[dof]->GetLength(m_animLength);
     if (m_pFnAnim[dof]) {
         SetAllocated();
@@ -71,9 +72,9 @@ int CWorldAnimCtrl::CreateFnAnim(EAGL4Anim::AnimMemoryMap* map,int dof)
     }
     return 0;
 }
-int CWorldAnimCtrl::CreateFnAnimFromBank(EAGL4Anim::AnimBank* bank,int index,int dof)
+int CWorldAnimCtrl::CreateFnAnimFromBank(EAGL4Anim::AnimBank* animBank,int animIndex,int dof)
 {
-    m_pFnAnim[dof]=bank->NewFnAnim(index);
+    m_pFnAnim[dof]=animBank->NewFnAnim(animIndex);
     m_pFnAnim[dof]->GetLength(m_animLength);
     if (m_pFnAnim[dof]) {
         SetAllocated();
@@ -81,11 +82,11 @@ int CWorldAnimCtrl::CreateFnAnimFromBank(EAGL4Anim::AnimBank* bank,int index,int
     }
     return 0;
 }
-int CWorldAnimCtrl::CreateFnAnimFromNamehash(unsigned int hash,int dof)
+int CWorldAnimCtrl::CreateFnAnimFromNamehash(unsigned int namehash,int dof)
 {
     EAGL4Anim::AnimBank* bank=0;
     int index=0;
-    if (GetAnimFromBankByNamehash(hash,&bank,&index)) {
+    if (GetAnimFromBankByNamehash(namehash,&bank,&index)) {
         CreateFnAnimFromBank(bank,index,dof);
         SetAllocated();
         return 1;
@@ -103,17 +104,17 @@ void CWorldAnimCtrl::UpdateAnim()
     if (GetFnAnim(0)) GetFnAnim(0)->EvalSQT(time,sqt,0);
     skeleton->PoseSQTToGlobal(sqt,matrices,0);
 }
-void CWorldAnimCtrl::GetFlagString(unsigned int flags,char* buffer,int size)
+void CWorldAnimCtrl::GetFlagString(unsigned int flag,char* buffer,int size)
 {
     std::memset(buffer,0,size);
-    if (flags&8) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_TYPE_FLAG_LINEAR");
-    if (flags&0x10) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_TYPE_FLAG_PINGPONG");
-    if (flags&0x20) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_FLAG_LOOP");
-    if (flags&0x40) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_FLAG_RANGE");
-    if (flags&0x80) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_DELAY_MASTER");
-    if (flags&0x100) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_DELAY_LOCAL");
-    if (flags&0x200) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_RANDOM_DELAY");
-    if (flags&0x400) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_RANDOM_START_FRAME");
+    if (flag&8) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_TYPE_FLAG_LINEAR");
+    if (flag&WAC_PLAY_TYPE_FLAG_PINGPONG) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_TYPE_FLAG_PINGPONG");
+    if (flag&WAC_PLAY_FLAG_LOOP) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_FLAG_LOOP");
+    if (flag&WAC_PLAY_FLAG_RANGE) bSPrintf(buffer,"%s%s,",buffer,"WAC_PLAY_FLAG_RANGE");
+    if (flag&WAC_START_FLAG_DELAY_MASTER) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_DELAY_MASTER");
+    if (flag&WAC_START_FLAG_DELAY_LOCAL) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_DELAY_LOCAL");
+    if (flag&WAC_START_FLAG_RANDOM_DELAY) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_RANDOM_DELAY");
+    if (flag&WAC_START_FLAG_RANDOM_START_FRAME) bSPrintf(buffer,"%s%s,",buffer,"WAC_START_FLAG_RANDOM_START_FRAME");
     bSPrintf(buffer,"%s%s,",buffer,")");
 }
 int CWorldAnimCtrl::UpdateAnimPose()
@@ -146,20 +147,20 @@ int CWorldAnimCtrl::AdvanceAnimTime(float timestep)
     float masterLength=m_masterDelayTime*30.0f;
     float localElapsed=(scale*LocalDelayElapsed)*30.0f;
     float localLength=m_localDelayTime*30.0f;
-    float range=(m_flags&0x40)?
+    float range=(m_flags&WAC_PLAY_FLAG_RANGE)?
         (static_cast<float>(m_loop_range_end)*m_f_speed_modifier)*m_timeScale-
         (static_cast<float>(m_loop_range_start)*m_f_speed_modifier)*m_timeScale:m_animLength;
-    float begin=(m_flags&0x40)?(static_cast<float>(m_loop_range_start)*m_f_speed_modifier)*m_timeScale:0.0f;
-    float end=(m_flags&0x40)?(static_cast<float>(m_loop_range_end)*m_f_speed_modifier)*m_timeScale:m_animLength;
-    bool triggered=(m_flags&0x800)!=0;
+    float begin=(m_flags&WAC_PLAY_FLAG_RANGE)?(static_cast<float>(m_loop_range_start)*m_f_speed_modifier)*m_timeScale:0.0f;
+    float end=(m_flags&WAC_PLAY_FLAG_RANGE)?(static_cast<float>(m_loop_range_end)*m_f_speed_modifier)*m_timeScale:m_animLength;
+    bool triggered=(m_flags&WAC_PLAY_FLAG_TRIGGERED)!=0;
     bool linear=(m_flags&8)!=0;
-    bool loop=(m_flags&0x20)!=0 && !triggered;
-    bool pingpong=(m_flags&0x10)!=0;
+    bool loop=(m_flags&WAC_PLAY_FLAG_LOOP)!=0 && !triggered;
+    bool pingpong=(m_flags&WAC_PLAY_TYPE_FLAG_PINGPONG)!=0;
     if (linear) {
-        if (pingpong) { m_flags&=~0x10u; pingpong=false; }
+        if (pingpong) { m_flags&=~WAC_PLAY_TYPE_FLAG_PINGPONG_UINT; pingpong=false; }
     } else if (!pingpong) { m_flags|=8; linear=true; }
-    bool masterDelay=(m_flags&0x80) && masterElapsed<masterLength && m_evalTime<end;
-    bool localDelay=(m_flags&0x100) && localElapsed<localLength && m_evalTime<end;
+    bool masterDelay=(m_flags&WAC_START_FLAG_DELAY_MASTER) && masterElapsed<masterLength && m_evalTime<end;
+    bool localDelay=(m_flags&WAC_START_FLAG_DELAY_LOCAL) && localElapsed<localLength && m_evalTime<end;
     float eval=m_evalTime;
     if (PlayState!=eACPS_PLAYING) return 0;
     if (masterDelay) {
@@ -171,7 +172,7 @@ int CWorldAnimCtrl::AdvanceAnimTime(float timestep)
         if (localElapsed>localLength) eval+=bFMod(localElapsed,localLength);
         LocalDelayElapsed=(localElapsed/scale)*0.0333333350718021392822265625f;
     } else if (linear) {
-        if (m_flags&0x1000) {
+        if (m_flags&WAC_PLAY_FLAG_REVERSE) {
             eval-=step;
             if (eval<begin) {
                 if (loop) { eval+=range; LocalDelayElapsed=0.0f; }

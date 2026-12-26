@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiQRTrackOptions.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../database/OnlineDB.hpp"
@@ -5,9 +6,6 @@
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../../RaceStarter.hpp"
 extern cFrontendDatabase* FEDatabase;
-
-// These widget classes are declared in the original CPP. They do not gain
-// separate headers. Compiler-generated destructors are not restored bodies.
 
 class MO_OL_PrivateRoom : public FEToggleWidget
 {
@@ -118,7 +116,7 @@ public:
 
 void MO_OL_PrivateRoom::Act(const char* parent_pkg , unsigned int data)
 {
-    if (data == 0x9120409Eu || data == 0xB5971BF1u)
+    if (data == FE_MSG_PAD_LEFT || data == FE_MSG_PAD_RIGHT)
         FEDatabase->GetOnlineSettings()->IsPrivateRoom = !FEDatabase->GetOnlineSettings()->IsPrivateRoom;
     if (FEDatabase->GetOnlineSettings()->IsPrivateRoom) FEDatabase->GetOnlineSettings()->Passworded = false;
     Update(data);
@@ -127,13 +125,13 @@ void MO_OL_PrivateRoom::Act(const char* parent_pkg , unsigned int data)
 
 void MO_OL_PrivateRoom::Draw()
 {
-    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->IsPrivateRoom ? 0x70E01038u : 0x417B25E4u);
-    FEngSetLanguageHash(GetTitleObject(), 0x95684A90u);
+    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->IsPrivateRoom ? FE_KEY_COMMON_YES : FE_KEY_COMMON_NO);
+    FEngSetLanguageHash(GetTitleObject(), FE_KEY_OL_PRIVATE_ROOM);
 }
 
 void OL_GameType::Act(const char* parent_pkg , unsigned int data)
 {
-    if (data == 0x9120409Eu || data == 0xB5971BF1u)
+    if (data == FE_MSG_PAD_LEFT || data == FE_MSG_PAD_RIGHT)
         FEDatabase->GetOnlineSettings()->RankedGame = !FEDatabase->GetOnlineSettings()->RankedGame;
     Update(data);
     Draw();
@@ -143,93 +141,93 @@ void OL_GameType::Draw()
 {
     if (FEDatabase->GetOnlineSettings()->RaceMode == static_cast<GRace::Type>(-1))
     {
-        FEngSetScript(GetTitleObject(), 0x7AB5521Au, true);
-        FEngSetScript(GetDataObject(), 0x7AB5521Au, true);
-        FEngSetScript("UI_QRModeOptions.fng", 0x7BCD6704u, 0x0016A259u, true);
-        FEngSetScript("UI_QRModeOptions.fng", 0x7C51B6D7u, 0x0016A259u, true);
+        FEngSetScript(GetTitleObject(), FE_KEY_UNHIGHLIGHT, true);
+        FEngSetScript(GetDataObject(), FE_KEY_UNHIGHLIGHT, true);
+        FEngSetScript("UI_QRModeOptions.fng", FE_KEY_TRACK_FIRST_OPTION, FE_KEY_HIDE, true);
+        FEngSetScript("UI_QRModeOptions.fng", FE_KEY_TRACK_SECOND_OPTION, FE_KEY_HIDE, true);
         FEDatabase->GetOnlineSettings()->RankedGame = false;
         Disable();
     }
-    FEngSetLanguageHash(GetTitleObject(), 0xFD85BCB4u);
+    FEngSetLanguageHash(GetTitleObject(), FE_KEY_OL_GAME_TYPE);
     if (FEDatabase->GetOnlineSettings()->RankedGame)
-        FEngSetLanguageHash(GetDataObject(), 0x66CF56AEu);
+        FEngSetLanguageHash(GetDataObject(), FE_KEY_OL_RANKED);
     else
-        FEngSetLanguageHash(GetDataObject(), 0x0E1F1271u);
+        FEngSetLanguageHash(GetDataObject(), FE_KEY_OL_UNRANKED);
 }
 
 void OL_NumPlayers::Act(const char* parent_pkg, unsigned int data)
 {
-    int value = FEDatabase->GetOnlineSettings()->MinOnlinePlayers;
+    int players = FEDatabase->GetOnlineSettings()->MinOnlinePlayers;
     int delta = 0;
-    if (data == 0x9120409Eu) delta = -1;
-    else if (data == 0xB5971BF1u) delta = 1;
-    value += delta;
-    if (value > nMax) value = nMin;
-    if (value < nMin) value = nMax;
-    FEDatabase->GetOnlineSettings()->MinOnlinePlayers = static_cast<unsigned char>(value);
-    cFEng::Get()->QueueGameMessage(0x92B703B5u, parent_pkg, 0xFF);
+    if (data == FE_MSG_PAD_LEFT) delta = -1;
+    else if (data == FE_MSG_PAD_RIGHT) delta = 1;
+    players += delta;
+    if (players > nMax) players = nMin;
+    if (players < nMin) players = nMax;
+    FEDatabase->GetOnlineSettings()->MinOnlinePlayers = static_cast<unsigned char>(players);
+    cFEng::Get()->QueueGameMessage(FE_MSG_FEMSG_REFRESH_WIDGETS, parent_pkg, FE_MSG_ALL_PLAYERS);
     Update(data);
     Draw();
 }
 
 void OL_NumPlayers::Draw()
 {
-    FEngSetLanguageHash(GetTitleObject(), 0xB755F08Bu);
+    FEngSetLanguageHash(GetTitleObject(), FE_KEY_OL_MIN_NUM_PLAYERS);
     FEPrintf(GetDataObject(), "%d", FEDatabase->GetOnlineSettings()->MinOnlinePlayers);
 }
 
 void OL_CollisionDetection::Act(const char* parent_pkg, unsigned int data)
 {
-    if (data == 0x9120409Eu || data == 0xB5971BF1u)
+    if (data == FE_MSG_PAD_LEFT || data == FE_MSG_PAD_RIGHT)
         FEDatabase->GetOnlineSettings()->CollisionDetection = !FEDatabase->GetOnlineSettings()->CollisionDetection;
-    cFEng::Get()->QueueGameMessage(0x92B703B5u, parent_pkg, 0xFF);
+    cFEng::Get()->QueueGameMessage(FE_MSG_FEMSG_REFRESH_WIDGETS, parent_pkg, FE_MSG_ALL_PLAYERS);
     Update(data);
     Draw();
 }
 
 void OL_CollisionDetection::Draw()
 {
-    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->CollisionDetection ? 0x417B2604u : 0x70DFE5C2u);
-    FEngSetLanguageHash(GetTitleObject(), 0x7712E575u);
+    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->CollisionDetection ? FE_KEY_COMMON_ON : FE_KEY_COMMON_OFF);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_COLLISION_DETECTION);
 }
 
 void OL_PerformanceMatching::Act(const char* parent_pkg, unsigned int data)
 {
-    if (data == 0x9120409Eu || data == 0xB5971BF1u)
+    if (data == FE_MSG_PAD_LEFT || data == FE_MSG_PAD_RIGHT)
         FEDatabase->GetOnlineSettings()->PerformanceMatching = !FEDatabase->GetOnlineSettings()->PerformanceMatching;
-    cFEng::Get()->QueueGameMessage(0x92B703B5u, parent_pkg, 0xFF);
+    cFEng::Get()->QueueGameMessage(FE_MSG_FEMSG_REFRESH_WIDGETS, parent_pkg, FE_MSG_ALL_PLAYERS);
     Update(data);
     Draw();
 }
 
 void OL_PerformanceMatching::Draw()
 {
-    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->PerformanceMatching ? 0x417B2604u : 0x70DFE5C2u);
-    FEngSetLanguageHash(GetTitleObject(), 0x711179F7u);
+    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->PerformanceMatching ? FE_KEY_COMMON_ON : FE_KEY_COMMON_OFF);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_PERFORMANCE_MATCHING);
 }
 
 void OL_UseNOS::Act(const char* parent_pkg, unsigned int data)
 {
-    if (data == 0x9120409Eu || data == 0xB5971BF1u)
+    if (data == FE_MSG_PAD_LEFT || data == FE_MSG_PAD_RIGHT)
         FEDatabase->GetOnlineSettings()->UseNOS = !FEDatabase->GetOnlineSettings()->UseNOS;
-    cFEng::Get()->QueueGameMessage(0x92B703B5u, parent_pkg, 0xFF);
+    cFEng::Get()->QueueGameMessage(FE_MSG_FEMSG_REFRESH_WIDGETS, parent_pkg, FE_MSG_ALL_PLAYERS);
     Update(data);
     Draw();
 }
 
 void OL_UseNOS::Draw()
 {
-    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->UseNOS ? 0x417B2604u : 0x70DFE5C2u);
-    FEngSetLanguageHash(GetTitleObject(), 0x0000C62Eu);
+    FEngSetLanguageHash(GetDataObject(), FEDatabase->GetOnlineSettings()->UseNOS ? FE_KEY_COMMON_ON : FE_KEY_COMMON_OFF);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_QR_TRACK_OPTIONS_NITROUS);
 }
 
 void OL_DisconnectPercentage::Act(const char* parent_pkg, unsigned int data)
 {
-    int value = FEDatabase->GetOnlineSettings()->DisconnectPerc;
-    if (data == 0x9120409Eu) { --value; if (value < m_eMinDiscThreshold) value = OLS_DISCONNECT_PERC_ANY; }
-    else if (data == 0xB5971BF1u) { ++value; if (value > OLS_DISCONNECT_PERC_ANY) value = m_eMinDiscThreshold; }
-    FEDatabase->GetOnlineSettings()->DisconnectPerc = static_cast<eOnlineDisconnectPerc>(value);
-    cFEng::Get()->QueueGameMessage(0x92B703B5u, parent_pkg, 0xFF);
+    int nDisconnectPerc = FEDatabase->GetOnlineSettings()->DisconnectPerc;
+    if (data == FE_MSG_PAD_LEFT) { --nDisconnectPerc; if (nDisconnectPerc < m_eMinDiscThreshold) nDisconnectPerc = OLS_DISCONNECT_PERC_ANY; }
+    else if (data == FE_MSG_PAD_RIGHT) { ++nDisconnectPerc; if (nDisconnectPerc > OLS_DISCONNECT_PERC_ANY) nDisconnectPerc = m_eMinDiscThreshold; }
+    FEDatabase->GetOnlineSettings()->DisconnectPerc = static_cast<eOnlineDisconnectPerc>(nDisconnectPerc);
+    cFEng::Get()->QueueGameMessage(FE_MSG_FEMSG_REFRESH_WIDGETS, parent_pkg, FE_MSG_ALL_PLAYERS);
     Update(data);
     Draw();
 }
@@ -239,29 +237,29 @@ void OL_DisconnectPercentage::Draw()
     unsigned int hash = 0;
     switch (FEDatabase->GetOnlineSettings()->DisconnectPerc)
     {
-    case OLS_DISCONNECT_PERC_5: hash = 0xD1A127C5u; break;
-    case OLS_DISCONNECT_PERC_10: hash = 0x05C62011u; break;
-    case OLS_DISCONNECT_PERC_15: hash = 0x05C62016u; break;
-    case OLS_DISCONNECT_PERC_20: hash = 0x05C62032u; break;
-    case OLS_DISCONNECT_PERC_25: hash = 0x05C62037u; break;
-    case OLS_DISCONNECT_PERC_50: hash = 0x05C62095u; break;
-    case OLS_DISCONNECT_PERC_ANY: hash = 0x7105FB23u; break;
+    case OLS_DISCONNECT_PERC_5: hash = FE_TEXT_LESS_THAN5; break;
+    case OLS_DISCONNECT_PERC_10: hash = FE_TEXT_LESS_THAN10; break;
+    case OLS_DISCONNECT_PERC_15: hash = FE_TEXT_LESS_THAN15; break;
+    case OLS_DISCONNECT_PERC_20: hash = FE_TEXT_LESS_THAN20; break;
+    case OLS_DISCONNECT_PERC_25: hash = FE_TEXT_LESS_THAN25; break;
+    case OLS_DISCONNECT_PERC_50: hash = FE_TEXT_LESS_THAN50; break;
+    case OLS_DISCONNECT_PERC_ANY: hash = FE_TEXT_ANY_UINT; break;
     }
     FEngSetLanguageHash(GetDataObject(), hash);
-    FEngSetLanguageHash(GetTitleObject(), 0xA1E78997u);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_DNF);
 }
 
 void NumOpponents::Act(const char* parent_pkg, unsigned int data)
 {
     int players = FEDatabase->iNumPlayers;
-    int value = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumOpponents;
-    if (data == 0x9120409Eu) { --value; if (value < 1) value = 4 - players; }
-    else if (data == 0xB5971BF1u) { ++value; if (value > 4 - players) value = 1; }
-    FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumOpponents = static_cast<unsigned char>(value);
+    int opponents = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumOpponents;
+    if (data == FE_MSG_PAD_LEFT) { --opponents; if (opponents < 1) opponents = 4 - players; }
+    else if (data == FE_MSG_PAD_RIGHT) { ++opponents; if (opponents > 4 - players) opponents = 1; }
+    FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumOpponents = static_cast<unsigned char>(opponents);
     if (FEDatabase->RaceMode == static_cast<GRace::Type>(3))
     {
-        FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumLaps = static_cast<unsigned char>(value);
-        cFEng::Get()->QueueGameMessage(0x92B703B5u, parent_pkg, 0xFF);
+        FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumLaps = static_cast<unsigned char>(opponents);
+        cFEng::Get()->QueueGameMessage(FE_MSG_FEMSG_REFRESH_WIDGETS, parent_pkg, FE_MSG_ALL_PLAYERS);
     }
     Update(data);
     Draw();
@@ -269,16 +267,16 @@ void NumOpponents::Act(const char* parent_pkg, unsigned int data)
 
 void NumOpponents::Draw()
 {
-    FEngSetLanguageHash(GetTitleObject(), 0x3384A679u);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_OPPONENTS);
     FEPrintf(GetDataObject(), "%d", FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumOpponents);
 }
 
 void AISkill::Act(const char* parent_pkg , unsigned int data)
 {
-    int value = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->AISkill;
-    if (data == 0x9120409Eu) { --value; if (value < 0) value = 2; }
-    else if (data == 0xB5971BF1u) { ++value; if (value > 2) value = 0; }
-    FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->AISkill = static_cast<unsigned char>(value);
+    int skill = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->AISkill;
+    if (data == FE_MSG_PAD_LEFT) { --skill; if (skill < 0) skill = 2; }
+    else if (data == FE_MSG_PAD_RIGHT) { ++skill; if (skill > 2) skill = 0; }
+    FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->AISkill = static_cast<unsigned char>(skill);
     Update(data);
     Draw();
 }
@@ -288,20 +286,20 @@ void AISkill::Draw()
     unsigned int hash = 0;
     switch (FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->AISkill)
     {
-    case 0: hash = 0x61973E01u; break;
-    case 1: hash = 0x3747F6D0u; break;
-    case 2: hash = 0x6198E2EEu; break;
+    case 0: hash = FE_TEXT_EASY; break;
+    case 1: hash = FE_TEXT_MEDIUM; break;
+    case 2: hash = FE_TEXT_HARD; break;
     }
-    FEngSetLanguageHash(GetTitleObject(), 0x4D156786u);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_DIFFICULTY);
     FEngSetLanguageHash(GetDataObject(), hash);
 }
 
 void TrafficLevel::Act(const char* parent_pkg , unsigned int data)
 {
-    int value = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->TrafficDensity;
-    if (data == 0x9120409Eu) { --value; if (value < 0) value = 3; }
-    else if (data == 0xB5971BF1u) { ++value; if (value > 3) value = 0; }
-    FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->TrafficDensity = static_cast<unsigned char>(value);
+    int level = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->TrafficDensity;
+    if (data == FE_MSG_PAD_LEFT) { --level; if (level < 0) level = 3; }
+    else if (data == FE_MSG_PAD_RIGHT) { ++level; if (level > 3) level = 0; }
+    FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->TrafficDensity = static_cast<unsigned char>(level);
     Update(data);
     Draw();
 }
@@ -311,18 +309,18 @@ void TrafficLevel::Draw()
     unsigned int hash = 0;
     switch (FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->TrafficDensity)
     {
-    case 0: hash = 0x8CDC3937u; break;
-    case 1: hash = 0x73C615A3u; break;
-    case 2: hash = 0xA2CCA838u; break;
-    case 3: hash = 0x61D1C5A5u; break;
+    case 0: hash = FE_KEY_COMMON_NONE; break;
+    case 1: hash = FE_KEY_COMMON_MINIMUM; break;
+    case 2: hash = FE_KEY_COMMON_MODERATE; break;
+    case 3: hash = FE_KEY_COMMON_MAXIMUM; break;
     }
     FEngSetLanguageHash(GetDataObject(), hash);
-    FEngSetLanguageHash(GetTitleObject(), 0xEB9DFC09u);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_TRAFFIC_LEVEL);
 }
 
 void CatchUp::Act(const char* parent_pkg , unsigned int data)
 {
-    if (data == 0x9120409Eu || data == 0xB5971BF1u)
+    if (data == FE_MSG_PAD_LEFT || data == FE_MSG_PAD_RIGHT)
         FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->CatchUp = !FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->CatchUp;
     Update(data);
     Draw();
@@ -331,20 +329,20 @@ void CatchUp::Act(const char* parent_pkg , unsigned int data)
 void CatchUp::Draw()
 {
     if (FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->CatchUp)
-        FEngSetLanguageHash(GetDataObject(), 0x417B2604u);
-    else FEngSetLanguageHash(GetDataObject(), 0x70DFE5C2u);
-    FEngSetLanguageHash(GetTitleObject(), 0x8B8E913Au);
+        FEngSetLanguageHash(GetDataObject(), FE_KEY_COMMON_ON);
+    else FEngSetLanguageHash(GetDataObject(), FE_KEY_COMMON_OFF);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_CATCH_UP);
 }
 
 void NumLaps::Act(const char* parent_pkg , unsigned int data)
 {
-    int value;
-    if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode()) value = FEDatabase->GetOnlineSettings()->GetRaceSettings()->NumLaps;
-    else value = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumLaps;
-    if (data == 0x9120409Eu) { --value; if (value < 1) value = 8; }
-    else if (data == 0xB5971BF1u) { ++value; if (value > 8) value = 1; }
-    if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode()) FEDatabase->GetOnlineSettings()->GetRaceSettings()->NumLaps = static_cast<unsigned char>(value);
-    else FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumLaps = static_cast<unsigned char>(value);
+    int laps;
+    if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode()) laps = FEDatabase->GetOnlineSettings()->GetRaceSettings()->NumLaps;
+    else laps = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumLaps;
+    if (data == FE_MSG_PAD_LEFT) { --laps; if (laps < 1) laps = 8; }
+    else if (data == FE_MSG_PAD_RIGHT) { ++laps; if (laps > 8) laps = 1; }
+    if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode()) FEDatabase->GetOnlineSettings()->GetRaceSettings()->NumLaps = static_cast<unsigned char>(laps);
+    else FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumLaps = static_cast<unsigned char>(laps);
     Update(data);
     Draw();
 }
@@ -354,12 +352,12 @@ void NumLaps::Draw()
     if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode())
         FEPrintf(GetDataObject(), "%d", FEDatabase->GetOnlineSettings()->GetRaceSettings()->NumLaps);
     else FEPrintf(GetDataObject(), "%d", FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->NumLaps);
-    FEngSetLanguageHash(GetTitleObject(), 0x48494E83u);
+    FEngSetLanguageHash(GetTitleObject(), FE_TEXT_QR_TRACK_OPTIONS_LAPS);
 }
 
 void TrackDirection::Act(const char* parent_pkg , unsigned int data)
 {
-    if (data == 0x9120409Eu || data == 0xB5971BF1u)
+    if (data == FE_MSG_PAD_LEFT || data == FE_MSG_PAD_RIGHT)
     {
         if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode())
             FEDatabase->GetOnlineSettings()->GetRaceSettings()->TrackDirection = FEDatabase->GetOnlineSettings()->GetRaceSettings()->TrackDirection == 0;
@@ -374,9 +372,9 @@ void TrackDirection::Draw()
     unsigned char direction;
     if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode()) direction = FEDatabase->GetOnlineSettings()->GetRaceSettings()->TrackDirection;
     else direction = FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->TrackDirection;
-    if (direction == 0) FEngSetLanguageHash(GetDataObject(), 0xDE6EFF34u);
-    else FEngSetLanguageHash(GetDataObject(), 0xA1CD823Eu);
-    FEngSetLanguageHash(GetTitleObject(), 0xA88FFEB4u);
+    if (direction == 0) FEngSetLanguageHash(GetDataObject(), FE_KEY_FORWARD);
+    else FEngSetLanguageHash(GetDataObject(), FE_KEY_BACKWARD);
+    FEngSetLanguageHash(GetTitleObject(), FE_KEY_TRACK_DIRECTION);
 }
 
 void UIQRTrackOptions::LoadOnlineDefaults()
@@ -471,8 +469,8 @@ TrackDirection::TrackDirection(bool enabled) : FEToggleWidget(enabled)
 #include <cstdarg>
 #include <new>
 #include <utility>
-char* GetLocalizedString(unsigned int);
-eOnlineDisconnectPerc GetDiconnectPercentageThreshold(const int&);
+char* GetLocalizedString(unsigned int string_label);
+eOnlineDisconnectPerc GetDiconnectPercentageThreshold(const int& nDisconnectPercentage);
 
 template<class T>
 static T* CreateTrackOption()
@@ -525,11 +523,11 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-void UIQRTrackOptions::BoilerPlateOnline(const bool& includeLaps)
+void UIQRTrackOptions::BoilerPlateOnline(const bool& boAddLaps)
 {
     if (FEDatabase->IsLANMode()) AddToggleOption(::new ("OL_GameType",0) OL_GameType(false),true);
     else AddToggleOption(::new ("OL_GameType",0) OL_GameType(true),true);
-    if (includeLaps) AddToggleOption(::new ("NumLaps",0) NumLaps(), true);
+    if (boAddLaps) AddToggleOption(::new ("NumLaps",0) NumLaps(), true);
     AddToggleOption(::new ("OL_UseNOS",0) OL_UseNOS(true), true);
     AddToggleOption(::new ("OL_CollisionDetection",0) OL_CollisionDetection(true), true);
     AddToggleOption(::new ("OL_PerformanceMatching",0) OL_PerformanceMatching(true), true);
@@ -650,20 +648,20 @@ void UIQRTrackOptions::SetupTollbooth()
 void UIQRTrackOptions::Setup()
 {
     unsigned int title = 0;
-    if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode()) title = 0x7DADEE33u;
+    if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode()) title = FE_KEY_OL_RACE_TRACK_OPTIONS;
     else
     {
         switch (static_cast<int>(race->GetRaceType()))
         {
-        case 0: title = 0xB80BFC8Au; break;
-        case 1: title = 0xA6ED015Du; break;
-        case 2: title = 0xEC86E188u; break;
-        case 3: title = 0x0CC959B8u; break;
-        case 4: title = 0x141EDFE1u; break;
-        case 5: title = 0xF2745852u; break;
+        case 0: title = FE_KEY_SPRINT_OPTIONS; break;
+        case 1: title = FE_KEY_CIRCUIT_OPTIONS; break;
+        case 2: title = FE_KEY_DRAG_OPTIONS; break;
+        case 3: title = FE_KEY_KNOCKOUT_OPTIONS; break;
+        case 4: title = FE_KEY_TOLLBOOTH_OPTIONS; break;
+        case 5: title = FE_KEY_SPEEDTRAP_OPTIONS; break;
         }
     }
-    FEngSetLanguageHash(GetPackageName(), 0x42ADB44Cu, title);
+    FEngSetLanguageHash(GetPackageName(), FE_KEY_HEADER_TEXT, title);
     GRace::Type type;
     if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode())
     {
@@ -678,7 +676,7 @@ void UIQRTrackOptions::Setup()
             {
                 if (!msgHandle)
                     msgHandle = DialogInterface::ShowOneButton(GetPackageName(), "", dialog_info,
-                        0x1A294DADu, 0x1FAB5998u, 0x1FAB5998u, GetLocalizedString(0x59B40454u));
+                        text_hash_cancel, dialog_message_cancel, dialog_message_cancel, GetLocalizedString(FE_TEXT_FETCHING_DISCONNECT_RATE));
                 return;
             }
             m_boDisconnectPercAvail = true;
@@ -705,7 +703,7 @@ void UIQRTrackOptions::NotificationMessage(unsigned int message, FEObject* objec
     UIWidgetMenu::NotificationMessage(message, object, param1, param2);
     switch (message)
     {
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         if (!FEDatabase->IsOnlineMode() && !FEDatabase->IsLANMode())
         {
             GRaceCustom* custom = GRaceDatabase::Get().AllocCustomRace(race);
@@ -728,24 +726,24 @@ void UIQRTrackOptions::NotificationMessage(unsigned int message, FEObject* objec
             if ((bStrLen(password) < 3 || bStrLen(FEDatabase->GetOnlineSettings()->Password) > 12) &&
                 FEDatabase->GetOnlineSettings()->Passworded == true)
             {
-                DialogInterface::ShowOk(GetPackageName(), "", dialog_alert, 0xD29A1A18u, 3, 12);
+                DialogInterface::ShowOk(GetPackageName(), "", dialog_alert, FE_TEXT_PASSWORD_LENGTH, 3, 12);
                 return;
             }
             if (bStrCmp(FEDatabase->GetOnlineSettings()->VerifyPassword, FEDatabase->GetOnlineSettings()->Password) &&
                 FEDatabase->GetOnlineSettings()->Passworded == true)
             {
-                DialogInterface::ShowOk(GetPackageName(), "", dialog_alert, 0xFF99D845u);
+                DialogInterface::ShowOk(GetPackageName(), "", dialog_alert, FE_TEXT_PASSWORD_MISMATCH);
                 return;
             }
             cFEng::Get()->QueuePackageSwitch("OL_GameRoom.fng", 0, 0, false);
         }
         return;
-    case 0x1FAB5998u:
+    case dialog_message_cancel:
         if (msgHandle) DialogInterface::DismissDialog(msgHandle);
         m_boDisconnectPercAvail = true;
         Setup();
         return;
-    case 0x4EBED0A1u:
+    case FE_RANKING_REFRESH:
         if (msgHandle)
         {
             DialogInterface::DismissDialog(msgHandle);
@@ -753,29 +751,29 @@ void UIQRTrackOptions::NotificationMessage(unsigned int message, FEObject* objec
         }
         if (m_code)
             msgHandle = DialogInterface::ShowOneButton(GetPackageName(), "", dialog_alert,
-                0x417B2601u, 0x1FAB5998u, 0x1FAB5998u, GetLocalizedString(0xF77B0D99u));
+                text_hash_ok, dialog_message_cancel, dialog_message_cancel, GetLocalizedString(FE_TEXT_DISCONNECT_RATE_ERROR));
         else Setup();
         return;
-    case 0x9120409Eu:
-    case 0xB5971BF1u:
+    case FE_MSG_PAD_LEFT:
+    case FE_MSG_PAD_RIGHT:
         if (FEDatabase->IsOnlineMode() && !FEDatabase->IsLANMode() && pCurrentOption &&
             pCurrentOption == GetWidget(1)) SetOnlineTogglesProperties();
         return;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         cFEng::Get()->QueuePackageSwitch("Track_Select.fng", 0, 0, false);
         return;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (onlineTogglesRefreshPending_)
         {
             onlineTogglesRefreshPending_ = false;
             SetOnlineTogglesProperties();
         }
         return;
-    case 0xC519BFC4u:
-        DialogInterface::ShowTwoButtons(GetPackageName(), "", dialog_alert, 0x70E01038u, 0x417B25E4u,
-            0xD05FC3A3u, 0x34DC1BCFu, 0x34DC1BCFu, first_dialog_button2, GetLocalizedString(0x8AEF5AE8u));
+    case FE_MSG_PAD_BUTTON5:
+        DialogInterface::ShowTwoButtons(GetPackageName(), "", dialog_alert, FE_KEY_COMMON_YES, FE_KEY_COMMON_NO,
+            dialog_message_yes, dialog_message_no, dialog_message_no, first_dialog_button2, GetLocalizedString(FE_TEXT_CONFIRM_RESTORE_DEFAULTS));
         return;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         FEDatabase->DefaultRaceSettings();
         if (FEDatabase->IsOnlineMode() || FEDatabase->IsLANMode())
         {
@@ -786,7 +784,7 @@ void UIQRTrackOptions::NotificationMessage(unsigned int message, FEObject* objec
         for (int i = 0; i < Options.CountElements(); ++i)
             static_cast<FEWidget*>(Options.GetNode(i))->Draw();
         return;
-    case 0xDA5B8712u:
+    case FE_KEY_CONFIRM_TEXT_ENTRY:
     {
         FEWidget* selected = pCurrentOption;
         FEWidget* password = GetWidget(EnterPasswordId);
@@ -801,7 +799,6 @@ void UIQRTrackOptions::NotificationMessage(unsigned int message, FEObject* objec
     }
 }
 
-
 UIQRTrackOptions::UIQRTrackOptions(ScreenConstructorData* data):UIWidgetMenu(data)
 {
     onlineTogglesRefreshPending_=false;m_code=0;msgHandle=0;m_boDisconnectPercAvail=false;
@@ -812,8 +809,7 @@ UIQRTrackOptions::UIQRTrackOptions(ScreenConstructorData* data):UIWidgetMenu(dat
     race=races.GetRaceFromHash(settings->EventHash);iMaxWidgetsOnScreen=9;Setup();
 }
 
-
-unsigned int UIQRTrackOptions::GetDisconnectPercentage(int* percentage)
+unsigned int UIQRTrackOptions::GetDisconnectPercentage(int* pDisconnectPercentage)
 {
     PlayerDataT stats;
     int result=LobbyUsers::Instance().GetMyUserStats(stats,GetExtendedStatsCB,this);
@@ -821,22 +817,21 @@ unsigned int UIQRTrackOptions::GetDisconnectPercentage(int* percentage)
         if(result<0) {
             if(msgHandle) DialogInterface::DismissDialog(msgHandle);
             const char* package=GetPackageName();
-            const char* text=GetLocalizedString(0xF77B0D99u);
-            msgHandle=DialogInterface::ShowOneButton(package,"",dialog_alert,0x417B2601u,0x1FAB5998u,0x1FAB5998u,text);
+            const char* text=GetLocalizedString(FE_TEXT_DISCONNECT_RATE_ERROR);
+            msgHandle=DialogInterface::ShowOneButton(package,"",dialog_alert,text_hash_ok,dialog_message_cancel,dialog_message_cancel,text);
         }
         return static_cast<unsigned int>(result);
     }
-    if(stats.GetTotalGamesPlayed(3)<20u) *percentage=0;
-    else *percentage=static_cast<int>(stats.GetTotalDisconnectPercentage());
+    if(stats.GetTotalGamesPlayed(3)<20u) *pDisconnectPercentage=0;
+    else *pDisconnectPercentage=static_cast<int>(stats.GetTotalDisconnectPercentage());
     return 0;
 }
-
 
 void UIQRTrackOptions::GetExtendedStatsCB(LobbyApiMsgT* message,void* context)
 {
     UIQRTrackOptions* screen=static_cast<UIQRTrackOptions*>(context);
     if(!screen->m_boDisconnectPercAvail) {
         screen->m_code=message->code;
-        cFEng::Get()->QueueGameMessage(0x4EBED0A1u,screen->GetPackageName(),0xFFu);
+        cFEng::Get()->QueueGameMessage(FE_RANKING_REFRESH,screen->GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
     }
 }

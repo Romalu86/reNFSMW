@@ -10,9 +10,7 @@ class ICollisionBody; class ITransmission; class ISuspension; class IEngine; cla
 class WRoadNav; class AITarget;
 namespace Sim { namespace Collision { struct Info; } }
 typedef Sim::Collision::Info COLLISION_INFO;
-// Original named storage and inheritance. The native constructor, traffic
-// interface placement and current x86 CodeView establish the0x73C extent.
-// VehicleDrivingBindings asserts the original control/navigation offsets.
+
 class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
 #if defined(__GNUC__) && defined(__i386__) && !defined(_MSC_VER)
 {
@@ -24,26 +22,20 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     friend struct VehicleDrivingBindings;
   public:
 
-
     static Behavior *Construct(const BehaviorParams &bp);
 
-    // Behavior
     void OnTaskSimulate(float dT);
 
-    // IVehicleAI
     ISimable *GetSimable() const;
 
     IVehicle *GetVehicle() const;
 
     virtual void Update(float dT);
 
-    // IVehicleAI
     const AvoidableList &GetAvoidableList();
 
-    // AIAvoidable
     bool OnUpdateAvoidable(UMath::Vector3 &pos, float &sweep);
 
-    // IVehicleAI
     void SetAvoidableRadius(float radius);
 
     const AISplinePath *GetSplinePath();
@@ -68,10 +60,8 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     float GetLookAhead();
 
     float GetOverSteerCorrection(float steer);
-    // Temporary name for actual PC00408420; original association unproved.
-    float PcGetOverSteerCorrection(float steer);
 
-    // IsUnderSteering
+    float PcGetOverSteerCorrection(float steer);
 
     const UMath::Vector3 &GetAngularVelocity() const;
 
@@ -110,8 +100,6 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
 
     AITarget *GetTarget() const;
 
-    // short GetDestSegment() const {}
-
     bool GetDrivableToTargetPos() const;
 
     WRoadNav *GetCollNav(const UMath::Vector3 &forwardVector, float predictTime);
@@ -120,13 +108,10 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     void UnSpawn();
     bool CanRespawn(bool respawnAvailable);
 
-    // Overrides: IVehicleAI
     float GetLastSpawnTime();
 
-    // Overrides: IVehicleAI
     const Attrib::Gen::aivehicle &GetAttributes() const;
 
-    // Overrides: IVehicleAI
     float GetTopSpeed() const;
 
     float GetAcceleration(float at) const;
@@ -134,13 +119,10 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     virtual void OnCollision(const COLLISION_INFO &cinfo);
     virtual void OnDebugDraw();
 
-    // Overrides: IVehicleAI
     IPursuit *GetPursuit();
 
-    // Overrides: IVehicleAI
     IRoadBlock *GetRoadBlock();
 
-    // Overrides: IVehicleAI
     bool IsCurrentGoal(const UCrc32 &name);
 
     UCrc32 &GetGoalName();
@@ -151,7 +133,6 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     WRoadNav *GetCurrentRoad();
     WRoadNav *GetFutureRoad();
 
-    // IVehicleAI
     bool IsCurrentAction(const UCrc32 &name);
 
     UCrc32 GetActionName();
@@ -169,7 +150,6 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     virtual void OnGasBrake(float dT);
     virtual void OnDriving(float dT);
 
-    // Behavior
     void OnOwnerAttached(IAttachable *pOther);
     void OnOwnerDetached(IAttachable *pOther);
     bool OnTask(HSIMTASK hTask, float dT);
@@ -179,7 +159,6 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     AIVehicle(const BehaviorParams &bp, float update_rate, float stagger, Sim::TaskMode taskmode);
     ~AIVehicle();
 
-    // Behavior
     void Reset();
 
     virtual void ResetInternals();
@@ -198,7 +177,6 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     bool WorldCollision(const UMath::Vector3 &pos, const UMath::Vector3 &dest);
     bool BarriersInPath(bool reverse);
 
-    // Overrides: IVehicleAI
     bool GetWorldAvoidanceInfo(float dT, UMath::Vector3 &leftCollNormal, UMath::Vector3 &rightCollNormal) const;
 
     virtual bool IsTetheredToTarget(UTL::COM::IUnknown *object);
@@ -206,7 +184,6 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     void UpdateSimplePhysics(float dT);
     bool IsSimplePhysicsActive();
 
-    // IVehicleAI
     void EnableSimplePhysics();
     void DisableSimplePhysics();
 
@@ -218,7 +195,6 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
 
     IInput *GetInput() const;
 
-    // Behavior
     void OnBehaviorChange(const UCrc32 &mechanic);
 
     WRoadNav *mDriveToNav;
@@ -270,210 +246,175 @@ class AIVehicle : public VehicleBehavior, public IVehicleAI, public AIAvoidable
     float mTopSpeed;
 };
 
-// PC 004052F0; original own-header procedure and named storage.
 inline ISimable* AIVehicle::GetSimable() const
 {
     return Behavior::GetOwner();
 }
 
-// PC 00405300; original own-header procedure and named storage.
 inline IVehicle* AIVehicle::GetVehicle() const
 {
     return VehicleBehavior::GetVehicle();
 }
 
-// PC 00431C20; original own-header procedure and named storage.
 inline const AvoidableList& AIVehicle::GetAvoidableList()
 {
     return GetAvoidableNeighbors();
 }
 
-// PC 00431C30; original own-header procedure and named storage.
 inline void AIVehicle::SetAvoidableRadius(float radius)
 {
     mAvoidableRadius = radius;
 }
 
-// PC 00431C40; original own-header procedure and named storage.
 inline const AISplinePath* AIVehicle::GetSplinePath()
 {
     return 0;
 }
 
-// PC 00431C50; original own-header procedure and named storage.
 inline WRoadNav* AIVehicle::GetDriveToNav()
 {
     return mDriveToNav;
 }
 
-// PC 00431C70; original own-header procedure and named storage.
 inline float AIVehicle::GetDriveSpeed()
 {
     return mDriveSpeed;
 }
 
-// PC 00431C80; original own-header procedure and named storage.
 inline void AIVehicle::SetDriveSpeed(float driveSpeed)
 {
     mDriveSpeed = driveSpeed;
 }
 
-// PC 00405310; original own-header procedure and named storage.
 inline void AIVehicle::SetDriveTarget(const UMath::Vector3& dest)
 {
     mDest = dest;
 }
 
-// PC 00431C90; original own-header procedure and named storage.
 inline const UMath::Vector3& AIVehicle::GetDriveTarget()
 {
     return mDest;
 }
 
-// PC 00431CA0; original own-header procedure and named storage.
 inline unsigned int AIVehicle::GetDriveFlags() const
 {
     return mDriveFlags;
 }
 
-// PC 00431CB0; original own-header procedure and named storage.
 inline void AIVehicle::ClearDriveFlags()
 {
     mDriveFlags = 0;
 }
 
-// PC 00431CF0; original own-header procedure and named storage.
 inline void AIVehicle::DoDriving(unsigned int flags)
 {
     mDriveFlags = flags;
 }
 
-// PC 00431D00; original own-header procedure and named storage.
 inline bool AIVehicle::GetReverseOverride()
 {
     return mReverseOverrideTimer > 0.0f;
 }
 
-// PC 00431D20; original own-header procedure and named storage.
 inline AITarget* AIVehicle::GetTarget() const
 {
     return mTarget;
 }
 
-// PC 00431D40; original own-header procedure and named storage.
 inline float AIVehicle::GetLastSpawnTime()
 {
     return mLastSpawnTime;
 }
 
-// PC 00431D50; original own-header procedure and named storage.
 inline const Attrib::Gen::aivehicle& AIVehicle::GetAttributes() const
 {
     return *mAttributes;
 }
 
-// PC 00431D60; original own-header procedure and named storage.
 inline float AIVehicle::GetTopSpeed() const
 {
     return mTopSpeed;
 }
 
-// PC 00431D70; original own-header procedure and named storage.
 inline IPursuit* AIVehicle::GetPursuit()
 {
     return mPursuit;
 }
 
-// PC 00431D80; original own-header procedure and named storage.
 inline IRoadBlock* AIVehicle::GetRoadBlock()
 {
     return mRoadBlock;
 }
 
-// PC 00431D90; original own-header procedure and named storage.
 inline bool AIVehicle::IsCurrentGoal(const UCrc32& name)
 {
     return name.GetValue() == mGoalName.GetValue();
 }
 
-// PC 00431DB0; original own-header procedure and named storage.
 inline UCrc32& AIVehicle::GetGoalName()
 {
     return mGoalName;
 }
 
-// PC 00431DC0; original own-header procedure and named storage.
 inline bool AIVehicle::IsCurrentAction(const UCrc32& name)
 {
     return mCurrentGoal ? mCurrentGoal->IsCurrentAction(name) : false;
 }
 
-// PC 00431DF0; original own-header procedure and named storage.
 inline UCrc32 AIVehicle::GetActionName()
 {
     return mCurrentGoal ? mCurrentGoal->GetActionName() : UCrc32(static_cast<const char*>(0));
 }
 
-// PC 00431E70; original own-header procedure and named storage.
 inline float AIVehicle::GetSkill() const
 {
     return 0.0f;
 }
 
-// PC 00431E80; original own-header procedure and named storage.
 inline float AIVehicle::GetShortcutSkill() const
 {
     return 0.0f;
 }
 
-// PC 00431E90; original own-header procedure and named storage.
 inline float AIVehicle::GetPercentRaceComplete() const
 {
     return 0.0f;
 }
 
-// PC 00431EA0; original own-header procedure and named storage.
 inline int AIVehicle::GetPriority() const
 {
     return -10;
 }
 
-// PC 00431EB0; original own-header procedure and named storage.
 inline bool AIVehicle::IsTetheredToTarget(UTL::COM::IUnknown* object )
 {
     return false;
 }
 
-// PC 00405390; original own-header procedure and named storage.
 inline void AIVehicle::Reset()
 {
     ResetDriveToNav(SELECT_CURRENT_LANE);
 }
 
-// PC 00431CC0; original own-header procedure and named storage.
 inline void AIVehicle::DoReverse()
 {
     mDriveFlags |= 4u;
 }
 
-// PC 00431CD0; original own-header procedure and named storage.
 inline void AIVehicle::DoSteering()
 {
     mDriveFlags |= 1u;
 }
 
-// PC 00431CE0; original own-header procedure and named storage.
 inline void AIVehicle::DoGasBrake()
 {
     mDriveFlags |= 2u;
 }
 
-
 inline bool AIVehicle::GetDrivableToDriveToNav() const
 {
     return mDrivableToNav;
 }
-
 
 inline bool AIVehicle::GetDrivableToTargetPos() const
 {
@@ -493,10 +434,8 @@ class AIVehiclePid : public AIVehicle {
 
     ~AIVehiclePid();
 
-    // Behavior
     void Reset();
 
-    // AIVehicle
     void OnGasBrake(float dT);
     void OnSteering(float dT);
 
@@ -512,112 +451,80 @@ class AIVehiclePid : public AIVehicle {
 
 #include "../interfaces/simables/ICause.h"
 #include "../interfaces/simables/ICheater.h"
-// Original named payload; inherited AIVehicle layout remains partial.
+
 class AIPerpVehicle : public AIVehiclePid, public IPerpetrator, public ICause, public ICheater {
     friend struct VehicleFamilyBindings;
     friend struct PerpSkillBindings;
   public:
     typedef AIVehiclePid Base;
 
-    
     void Update(float dT);
 
-    
     float GetHeat() const;
 
-    
     void SetHeat(float heat);
 
-    
     void AddCostToState(int cost);
 
-    
     int GetCostToState() const;
 
-    
     void SetCostToState(int cts);
 
-    
     bool IsRacing() const;
 
-    
     bool IsBeingPursued() const;
 
-    
     bool IsHiddenFromCars() const ;
 
-    
     bool IsHiddenFromHelicopters() const ;
 
-    
     bool IsPartiallyHidden(float &HowHidden) const;
 
-    
     void AddToPendingRepPointsFromCopDestruction(int amount);
 
-    
     void AddToPendingRepPointsNormal(int amount);
 
-    
     int GetPendingRepPointsNormal() const ;
 
-    
     int GetPendingRepPointsFromCopDestruction() const ;
 
-    
     void ClearPendingRepPoints() ;
 
-    
     void OnBehaviorChange(const UCrc32 &mechanic);
 
-    
     void OnCausedExplosion(IExplosion *explosion, ISimable *to);
 
-    
     void OnCausedCollision(const Sim::Collision::Info &cinfo, ISimable *from, ISimable *to);
 
-    
     Attrib::Gen::pursuitescalation *GetPursuitEscalationAttrib() ;
 
-    
     Attrib::Gen::pursuitlevels *GetPursuitLevelAttrib() ;
 
-    
     Attrib::Gen::pursuitsupport *GetPursuitSupportAttrib() ;
 
     bool IsOnLegalRoad() ;
 
-    
     void SetRacerInfo(GRacerInfo *info);
 
-    
     GRacerInfo *GetRacerInfo() const ;
 
-    
     float GetSkill() const;
 
-    
     float GetShortcutSkill() const ;
 
-    
     float GetPercentRaceComplete() const;
 
-    
     float GetLastTrafficHitTime() const;
 
-    
     void Set911CallTime(float time);
 
-    
     float Get911CallTime() const ;
 
-    
     float GetCatchupCheat() const;
 
   protected:
     void ComputeSkill();
 
-    
     bool OnClearCausality(float start_time);
 
     AIPerpVehicle(const BehaviorParams &bp);
@@ -625,56 +532,51 @@ class AIPerpVehicle : public AIVehiclePid, public IPerpetrator, public ICause, p
     ~AIPerpVehicle();
 
   private:
-    float mHeat;                                              
-    int mCostToState;                                         
-    int mPendingRepPointsNormal;                              
-    int mPendingRepPointsFromCopDestruction;                  
-    bool mHiddenFromCars;                                     
-    bool mHiddenFromHelicopters;                              
-    bool mWasInRaceEventLastHeatUpdate;                       
-    float mHiddenZoneTimer;                                   
-    float mHiddenZoneLatchTime;                               
-    bool mWasInZoneLastUpdate;                                
-    int mPursuitZoneCheck;                                    
-    Attrib::Gen::pursuitlevels *mPursuitLevelAttrib;          
-    Attrib::Gen::pursuitsupport *mPursuitSupportAttrib;       
-    Attrib::Gen::pursuitescalation *mPursuitEscalationAttrib; 
-    GRacerInfo *pRacerInfo;                                   
-    float fBaseSkill;                                         
-    float fGlueSkill;                                         
-    PidError *pGlueError;                                     
-    float fGlueTimer;                                         
-    float fGlueOutput;                                        
-    float LastTrafficHitTime;                                 
-    float m911CallTimer;                                      
+    float mHeat;
+    int mCostToState;
+    int mPendingRepPointsNormal;
+    int mPendingRepPointsFromCopDestruction;
+    bool mHiddenFromCars;
+    bool mHiddenFromHelicopters;
+    bool mWasInRaceEventLastHeatUpdate;
+    float mHiddenZoneTimer;
+    float mHiddenZoneLatchTime;
+    bool mWasInZoneLastUpdate;
+    int mPursuitZoneCheck;
+    Attrib::Gen::pursuitlevels *mPursuitLevelAttrib;
+    Attrib::Gen::pursuitsupport *mPursuitSupportAttrib;
+    Attrib::Gen::pursuitescalation *mPursuitEscalationAttrib;
+    GRacerInfo *pRacerInfo;
+    float fBaseSkill;
+    float fGlueSkill;
+    PidError *pGlueError;
+    float fGlueTimer;
+    float fGlueOutput;
+    float LastTrafficHitTime;
+    float m911CallTimer;
 
-    static float mStagger; 
+    static float mStagger;
 };
-
 
 inline bool AIPerpVehicle::IsHiddenFromCars() const
 {
     return mHiddenFromCars;
 }
 
-
 inline bool AIPerpVehicle::IsHiddenFromHelicopters() const
 {
     return mHiddenFromHelicopters;
 }
-
 
 inline int AIPerpVehicle::GetPendingRepPointsNormal() const
 {
     return mPendingRepPointsNormal;
 }
 
-
 inline int AIPerpVehicle::GetPendingRepPointsFromCopDestruction() const
 {
     return mPendingRepPointsFromCopDestruction;
 }
-
 
 inline void AIPerpVehicle::ClearPendingRepPoints()
 {
@@ -682,36 +584,30 @@ inline void AIPerpVehicle::ClearPendingRepPoints()
     mPendingRepPointsFromCopDestruction = 0;
 }
 
-
 inline Attrib::Gen::pursuitescalation* AIPerpVehicle::GetPursuitEscalationAttrib()
 {
     return mPursuitEscalationAttrib;
 }
-
 
 inline Attrib::Gen::pursuitlevels* AIPerpVehicle::GetPursuitLevelAttrib()
 {
     return mPursuitLevelAttrib;
 }
 
-
 inline Attrib::Gen::pursuitsupport* AIPerpVehicle::GetPursuitSupportAttrib()
 {
     return mPursuitSupportAttrib;
 }
-
 
 inline GRacerInfo* AIPerpVehicle::GetRacerInfo() const
 {
     return pRacerInfo;
 }
 
-
 inline float AIPerpVehicle::Get911CallTime() const
 {
     return m911CallTimer;
 }
-
 
 inline float AIPerpVehicle::GetShortcutSkill() const
 {
@@ -724,7 +620,6 @@ class AIVehicleRacecar : public AIPerpVehicle, public IRacer {
   public:
     static Behavior *Construct(const BehaviorParams &bp);
 
-    
     void PrepareForRace(const RacePreparationInfo &rpi);
     void PcBeginRaceDriving(DriverStyle style) ;
     void PcEndRaceDriving() ;
@@ -734,7 +629,6 @@ class AIVehicleRacecar : public AIPerpVehicle, public IRacer {
 
     ~AIVehicleRacecar();
 
-    
     void Update(float dT);
 
   private:
@@ -748,12 +642,10 @@ inline void AIVehicle::UpdateSpawnTimer(float dT)
 
 inline AIGoal* AIVehicle::GetGoal() const { return mCurrentGoal; }
 
-
 inline void AIVehicle::ClearReverseOverride()
 {
     mReverseOverrideTimer=0.0f; mSteeringBehind=false; mReversingSpeed=false;
 }
-
 
 inline void AIVehicle::ClearGoal()
 {

@@ -1,29 +1,25 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../SndBase.hpp"
 #include "../EAXSound.hpp"
 #include "../SimStates/EAX_HeliState.hpp"
 #include "STATE_Helicopter.hpp"
 
-// PC StateInfo 0x8efa04; all four original fields traced.
-CSTATE_Base::StateInfo CSTATE_Helicopter::s_StateInfo = {static_cast<int>(0xb0000u), "CSTATE_Helicopter", &CSTATE_Base::s_StateInfo, &CSTATE_Helicopter::CreateState};
-
+CSTATE_Base::StateInfo CSTATE_Helicopter::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_HELICOPTER), "CSTATE_Helicopter", &CSTATE_Base::s_StateInfo, &CSTATE_Helicopter::CreateState};
 
 CSTATE_Base::StateInfo* CSTATE_Helicopter::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* CSTATE_Helicopter::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
 
-
 CSTATE_Helicopter::~CSTATE_Helicopter()
 {
 
 }
-
 
 void CSTATE_Helicopter::Attach(void* pAttachment)
 {
@@ -31,14 +27,12 @@ void CSTATE_Helicopter::Attach(void* pAttachment)
     CSTATE_Base::Attach(pAttachment);
 }
 
-
 bool CSTATE_Helicopter::Detach()
 {
     if (!CSTATE_Base::Detach()) return false;
     m_pHeliState = 0;
     return true;
 }
-
 
 void CSTATE_Helicopter::UpdateParams(float t)
 {
@@ -60,12 +54,10 @@ void CSTATE_Helicopter::UpdateParams(float t)
     }
 }
 
-
 CSTATE_Helicopter::CSTATE_Helicopter()
 {
     m_pHeliState = 0;
 }
-
 
 CSTATE_Base* CSTATE_Helicopter::CreateState(unsigned int allocator)
 {

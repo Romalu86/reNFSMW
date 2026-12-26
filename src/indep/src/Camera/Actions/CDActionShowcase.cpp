@@ -14,25 +14,25 @@
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../interfaces/simactivities/ITrafficMgr.h"
 
-// Original FDR4 class declared in this source. Named fields are retained;
-// complete historical container/base allocation ABI is not asserted.
+
+
 class CDActionShowcase : public CameraAI::Action, public IAttachable
 {
 public:
-    static CameraAI::Action* Construct(CameraAI::Director*);
+    static CameraAI::Action* Construct(CameraAI::Director* director);
     const Attrib::StringKey& GetName() const ;
     Attrib::StringKey GetNext() const ;
     CameraMover* GetMover() ;
-    void SetSpecial(float) ;
-    void Update(float) ;
+    void SetSpecial(float val) ;
+    void Update(float dT) ;
     void Reset() ;
-    CDActionShowcase(CameraAI::Director*,IPlayer*);
+    CDActionShowcase(CameraAI::Director* director,IPlayer* player);
     ~CDActionShowcase() ;
-    bool Attach(UTL::COM::IUnknown*) ;
-    bool Detach(UTL::COM::IUnknown*) ;
-    bool IsAttached(const UTL::COM::IUnknown*) const ;
-    void OnAttached(IAttachable*) ;
-    void OnDetached(IAttachable*) ;
+    bool Attach(UTL::COM::IUnknown* pOther) ;
+    bool Detach(UTL::COM::IUnknown* pOther) ;
+    bool IsAttached(const UTL::COM::IUnknown* pOther) const ;
+    void OnAttached(IAttachable* pOther) ;
+    void OnDetached(IAttachable* pOther) ;
     const IAttachable::List* GetAttachments() const ;
     void AquireCar();
     void OnCarDetached();
@@ -43,54 +43,54 @@ private:
     EVIEW_ID mViewID;
 };
 
-// PC 00473940 | PS2 GetName__C16CDActionShowcase
+
 const Attrib::StringKey& CDActionShowcase::GetName() const
 { static Attrib::StringKey name("CDActionShowcase"); return name; }
 
-// PC 004739C0 | PS2 GetNext__C16CDActionShowcase
+
 Attrib::StringKey CDActionShowcase::GetNext() const
 { return Attrib::StringKey(); }
 
-// PC 004739E0 | PS2 GetMover__16CDActionShowcase
+
 CameraMover* CDActionShowcase::GetMover()
 { return mMover; }
 
-// PC 004739F0 | PS2 SetSpecial__16CDActionShowcasef
+
 void CDActionShowcase::SetSpecial(float value )
 { }
 
-// PC 0046A820 | PS2 Reset__16CDActionShowcase
+
 void CDActionShowcase::Reset()
 { }
 
-// PC 0046A800 | PS2 Attach__16CDActionShowcasePQ33UTL3COM8IUnknown
+
 bool CDActionShowcase::Attach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Attach(pOther); }
 
-// PC 0046A810 | PS2 Detach__16CDActionShowcasePQ33UTL3COM8IUnknown
+
 bool CDActionShowcase::Detach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Detach(pOther); }
 
-// PC 00473A00 | PS2 IsAttached__C16CDActionShowcasePCQ33UTL3COM8IUnknown
+
 bool CDActionShowcase::IsAttached(const UTL::COM::IUnknown* pOther) const
 { return mAttachments->IsAttached(pOther); }
 
-// PC 00473A10 | PS2 OnAttached__16CDActionShowcaseP11IAttachable
-void CDActionShowcase::OnAttached(IAttachable*)
+
+void CDActionShowcase::OnAttached(IAttachable* pOther)
 { }
 
-// PC 00473A20 | PS2 GetAttachments__C16CDActionShowcase
+
 const IAttachable::List* CDActionShowcase::GetAttachments() const
 { return &mAttachments->GetList(); }
 
-// PC 00473A40 | PS2 OnDetached__16CDActionShowcaseP11IAttachable
+
 void CDActionShowcase::OnDetached(IAttachable* pOther)
 {
     if (UTL::COM::Comparator(mPlayer)(pOther)) mPlayer=0;
     if (UTL::COM::Comparator(mVehicle)(pOther)) OnCarDetached();
 }
 
-// PC 0046A830 | PS2 OnCarDetached__16CDActionShowcase
+
 void CDActionShowcase::OnCarDetached()
 {
     if (mTarget.IsValid()) mTarget.Set(0);

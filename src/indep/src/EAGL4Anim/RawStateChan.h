@@ -5,19 +5,19 @@
 namespace EAGL4Anim {
 class RawStateChan : public AnimMemoryMap {
 public:
-    void SetNumFrames(unsigned short);
+    void SetNumFrames(unsigned short numFrames);
     unsigned short GetNumFrames() const { return mNumFrames; }
-    void SetNumKeys(unsigned short);
+    void SetNumKeys(unsigned short numKeys);
     unsigned short GetNumKeys() const { return mNumKeys; }
-    void SetKeySize(unsigned char);
+    void SetKeySize(unsigned char keySize);
     unsigned char GetKeySize() const { return mKeySize; }
-    void SetNumFields(unsigned char);
+    void SetNumFields(unsigned char numFields);
     unsigned char GetNumFields() const { return mNumFields; }
     const unsigned short* GetDecodeData() const;
     unsigned short* GetDecodeData();
     int GetSize() const;
-    static int ComputeSize(int,int,int);
-    const unsigned char* GetKeyData(int) const;
+    static int ComputeSize(int keyCount,int fieldCount,int keySize);
+    const unsigned char* GetKeyData(int keyIdx) const;
     unsigned char* GetKeyData(int keyIdx)
     {
         if (mNumFields & 1) return reinterpret_cast<unsigned char*>(this)+mKeySize*keyIdx+mNumFields*2+10;
@@ -31,7 +31,7 @@ public:
         destNumBytes=static_cast<unsigned char>(((data>>11)&3)+1);
         destByteOffset=static_cast<unsigned char>(data);
     }
-    void SetDecodeData(int,unsigned char,unsigned char,unsigned char);
+    void SetDecodeData(int fieldIndex,unsigned char bitCountPower,unsigned char byteCount,unsigned char byteOffset);
 private:
     unsigned short mNumFrames;
     unsigned short mNumKeys;
@@ -41,7 +41,7 @@ private:
 };
 class FnRawStateChan : public FnAnimMemoryMap {
 public:
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
     FnRawStateChan() : mKeyIdx(0) { mType=AnimTypeId::ANIM_RAWSTATE; }
     virtual ~FnRawStateChan() {}
@@ -50,11 +50,11 @@ public:
         timeLength=static_cast<const RawStateChan*>(mpAnim)->GetNumFrames();
         return true;
     }
-    virtual void Eval(float,float time,float* dofs) { EvalState(time,reinterpret_cast<State*>(dofs)); }
-    virtual bool EvalState(float,State*);
-    virtual bool FindTime(const StateTest&,float,float&);
+    virtual void Eval(float previousTime,float time,float* dofs) { EvalState(time,reinterpret_cast<State*>(dofs)); }
+    virtual bool EvalState(float currentTime,State* s);
+    virtual bool FindTime(const StateTest& test,float startTime,float& resultTime);
 private:
-    void Decode(unsigned char*,unsigned char*) const;
+    void Decode(unsigned char* src,unsigned char* dest) const;
     int mKeyIdx;
 };
 }

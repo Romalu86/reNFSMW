@@ -15,10 +15,10 @@ Moment::Moment(const IEntity* rb)
 
 Moment::Moment(const UMath::Matrix4& orientation,float mass,
     const UMath::Vector3& inertia,const UMath::Vector3& cg,
-    const UMath::Vector3& linearVelocity,const UMath::Vector3& angularVelocity,
+    const UMath::Vector3& linearVel,const UMath::Vector3& angularVel,
     const UMath::Vector3& position)
-    : mInertiaP(inertia),mCG(cg),mLinearVelocity(linearVelocity),
-      mAngularVelocity(angularVelocity),mPosition(position),mInertialScale(1.0f,1.0f,1.0f),
+    : mInertiaP(inertia),mCG(cg),mLinearVelocity(linearVel),
+      mAngularVelocity(angularVel),mPosition(position),mInertialScale(1.0f,1.0f,1.0f),
       mImmobile(false),mBrakingForce(0.0f),mMass(mass),
       mFrictionState(Friction::None),mElasticity(0.0f),mFixedCG(false)
 {
@@ -58,8 +58,6 @@ void Moment::GetMomentumArm(const UVector3& bumpPoint,UVector3& arm) const
     arm.z=static_cast<float>(static_cast<float>(bumpPoint.z)-center.z);
 }
 
-// PC 00486EC0..00486FAE. Parallel-axis terms are formed in body space
-// before the original principal-inertia scale and inverse world tensor.
 void Moment::GetParallelTensor(const UMath::Vector3& arm,UMath::Matrix4& result) const
 {
     Inertia::Tensor inertia(mInertiaP);
@@ -83,8 +81,6 @@ void Moment::GetParallelTensor(const UMath::Vector3& arm,UMath::Matrix4& result)
     inertia.GetInverseWorldTensor(mOrientation,result);
 }
 
-// PC 0048A910..0048AD3E. Iteration zero records the initial force and
-// closing velocity; later iterations progressively apply the correction.
 bool Moment::React(const Joint& joint,int nSteps)
 {
     UVector3 R0;
@@ -157,8 +153,6 @@ bool Moment::React(const Joint& joint,int nSteps)
     return true;
 }
 
-// PC 0048A000..0048A90A. Both declared-immobile bodies are treated as a
-// movable pair by this native solver; no plane/friction response is substituted.
 bool Moment::React(Moment& other,const Joint& joint,int nSteps)
 {
     Moment& o0=*this;

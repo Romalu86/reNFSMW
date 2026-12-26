@@ -3,31 +3,27 @@
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "FeHudElement.hpp"
 
-
-// PC 0058BBD0 | PS2 RegisterGroup__10HudElementUi
 #pragma optimize("s", on)
 FEGroup* HudElement::RegisterGroup(unsigned int hash)
 {
-    FEGroup* group=FEngFindGroup(pPackageName,hash);
-    if (group) {
-        for (FEObject* child=group->GetFirstChild();child;child=child->GetNext()) {
+    FEGroup* feGroup=FEngFindGroup(pPackageName,hash);
+    if (feGroup) {
+        for (FEObject* child=feGroup->GetFirstChild();child;child=child->GetNext()) {
             if (child->Type==FE_Group) RegisterGroup(child->NameHash);
             else Objects.AddTail(child);
         }
     }
-    return group;
+    return feGroup;
 }
 #pragma optimize("", on)
 
-
-// PC 005793F0 | PS2 Toggle__10HudElementUl
-void HudElement::Toggle(HudFeaturesType features)
+void HudElement::Toggle(HudFeaturesType hud_features)
 {
-    CurrentHudFeatures=features;
-    bool visible=(features & Mask)!=0;
+    CurrentHudFeatures=hud_features;
+    bool visible=(hud_features & Mask)!=0;
     for (bPNode* node=Objects.GetHead();node!=Objects.EndOfList();node=node->GetNext()) {
-        FEObject* object=static_cast<FEObject*>(node->GetObject());
-        if (visible) FEngSetVisible(object);
-        else FEngSetInvisible(object);
+        FEObject* feObject=static_cast<FEObject*>(node->GetObject());
+        if (visible) FEngSetVisible(feObject);
+        else FEngSetInvisible(feObject);
     }
 }

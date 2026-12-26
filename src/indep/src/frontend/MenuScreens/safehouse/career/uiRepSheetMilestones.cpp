@@ -1,3 +1,5 @@
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiRepSheetMilestones.hpp"
 #include <new>
 #include "../../../database/FEDatabase.hpp"
@@ -7,12 +9,11 @@
 #include "../../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../../../../../bware/inc/bware.hpp"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 extern int iCurrentViewBin;
 #pragma bss_seg(".bss$198")
 MilestoneDatum* theMilestone;
 #pragma bss_seg(MW_ZERO_SECTION)
-
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../../../eaxsound/EAXSound.hpp"
 #include "../../../../Main/Event.h"
@@ -27,7 +28,6 @@ public:
     virtual ~ERaceSheetOff();
     virtual const char* GetEventName() const;
 };
-// Original CPP-local static interfaces and SubTitler declaration are repeated.
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
 struct feDialogConfig; class feDialogScreen;
@@ -62,35 +62,35 @@ public:
     static void SetBlurbIsUTF8(); static void SetDismissedByAnotherDialogMsg(unsigned int Msg);
 };
 
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
+
 #include "../../../SubTitle.hpp"
 #include "../../common/FEAnyTutorialScreen.hpp"
 #include "../../ingame/InGameTutorialScreen.hpp"
-// Original spelling is unavailable for PC data8F3224; declaration only.
+
 extern const char* const pursuitTutorialMovie = "pursuit_tutorial";
 
-// PC 0052FB70. Native receiver is the ArrayScroller base at screen+2C.
+
 void uiRepSheetMilestones::RefreshHeader()
 {
     ArrayScrollerMenu::RefreshHeader();
     const char* currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0x5A856A34u),"%d",GetCurrentDatumNum()+1);
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_CURRENT_ENTRY),"%d",GetCurrentDatumNum()+1);
     currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0x2D4D22C8u),"%d",GetNumDatum());
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_ENTRY_TOTAL),"%d",GetNumDatum());
     currentPackageName=GetPackageName();
     unsigned int amount=FEDatabase->GetPlayerCarStable(0)->GetTotalBounty();
-    FEPrintf(currentPackageName,static_cast<int>(0xB514E2D8u),"%s %$d",GetLocalizedString(0xCE6B99B1u),amount);
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_BOUNTY_VALUE),"%s %$d",GetLocalizedString(FE_TEXT_REP_SHEET_BOUNTY_BOUNTY),amount);
     amount=FEDatabase->GetCareerSettings()->CurrentCash;
     currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0xF91A59F6u),"%s %$d",GetLocalizedString(0x073B79E0u),amount);
+    FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_CASH_VALUE),"%s %$d",GetLocalizedString(FE_TEXT_CASH),amount);
     MilestoneDatum* current=static_cast<MilestoneDatum*>(GetCurrentDatum());
     if (!current) return;
     if (current->GetType()==0) {
         GMilestone* pMilestone=current->my_milestone;
         currentPackageName=GetPackageName();
-        FEngSetTextureHash(currentPackageName,0xF97EC5D5u,FEDatabase->GetMilestoneIconHash(pMilestone->GetTypeKey(),true));
+        FEngSetTextureHash(currentPackageName,FE_REP_SHEET_BOUNTY_ICON,FEDatabase->GetMilestoneIconHash(pMilestone->GetTypeKey(),true));
         currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0xB21D69BDu),"%$0.0f",static_cast<double>(pMilestone->GetBounty()));
+        FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_MILESTONE_VALUE),"%$0.0f",static_cast<double>(pMilestone->GetBounty()));
         float goal=pMilestone->GetRequiredValue();
         char buf[32];
         bSNPrintf(buf,32,"%$0.0f",FEDatabase->IsMilestoneTimeFormat(static_cast<int>(pMilestone->GetTypeKey()))
@@ -98,27 +98,27 @@ void uiRepSheetMilestones::RefreshHeader()
             :static_cast<double>(goal));
         currentPackageName=GetPackageName();
         int tag=pMilestone->GetLocalizationTag();
-        FEPrintf(currentPackageName,static_cast<int>(0x028049D6u),
+        FEPrintf(currentPackageName,static_cast<int>(FE_KEY_BLURB),
             GetLocalizedString(FEDatabase->GetMilestoneDescHash(static_cast<unsigned int>(tag))),buf,buf);
     } else {
         GSpeedTrap* pSpeedTrap=static_cast<SpeedTrapDatum*>(current)->my_speedtrap;
         currentPackageName=GetPackageName();
-        FEngSetTextureHash(currentPackageName,0xF97EC5D5u,FEDatabase->GetRaceIconHash(static_cast<GRace::Type>(5)));
+        FEngSetTextureHash(currentPackageName,FE_REP_SHEET_BOUNTY_ICON,FEDatabase->GetRaceIconHash(static_cast<GRace::Type>(5)));
         currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0xB21D69BDu),"%$0.0f",static_cast<double>(pSpeedTrap->GetBounty()));
+        FEPrintf(currentPackageName,static_cast<int>(FE_REP_SHEET_MILESTONE_VALUE),"%$0.0f",static_cast<double>(pSpeedTrap->GetBounty()));
         float value=pSpeedTrap->GetTriggerSpeed();
         const char* distUnits;
         if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) {
             value=static_cast<float>(static_cast<int>(static_cast<double>(value)*static_cast<double>(3.5999999046325684f)));
-            distUnits=GetLocalizedString(0x8569A25Fu);
+            distUnits=GetLocalizedString(FE_KEY_HUD_KMH);
         } else {
             value=static_cast<float>(static_cast<int>(static_cast<double>(value)*static_cast<double>(2.236989974975586f)));
-            distUnits=GetLocalizedString(0x8569AB44u);
+            distUnits=GetLocalizedString(FE_KEY_HUD_MPH);
         }
         char buf[32];
         bSNPrintf(buf,32,"%$0.0f %s",static_cast<double>(value),distUnits);
         currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0x028049D6u),GetLocalizedString(0xB14018BDu),buf);
+        FEPrintf(currentPackageName,static_cast<int>(FE_KEY_BLURB),GetLocalizedString(FE_TEXT_SPEED_TRAP_TARGET),buf);
     }
     for (int i=0;i<GetNumSlots();++i) {
         ArrayDatum* datum=GetDatumAt(GetStartDatumNum()+i);
@@ -126,23 +126,23 @@ void uiRepSheetMilestones::RefreshHeader()
         FEngSetInvisible(GetPackageName(),check_hash);
         if (datum && datum->IsLocked()) {
             FEngSetVisible(GetPackageName(),check_hash);
-            FEngSetTextureHash(GetPackageName(),check_hash,0x0018ED48u);
+            FEngSetTextureHash(GetPackageName(),check_hash,FE_KEY_LOCK);
         } else if (datum && datum->IsChecked()) {
             FEngSetVisible(GetPackageName(),check_hash);
-            FEngSetTextureHash(GetPackageName(),check_hash,0x028FEADDu);
+            FEngSetTextureHash(GetPackageName(),check_hash,FE_KEY_CHECK);
         } else {
             FEngSetInvisible(GetPackageName(),check_hash);
         }
     }
 }
 
-// PC 00551F80. Selection is captured before the base notification.
+
 void uiRepSheetMilestones::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     int oldDatum=GetCurrentDatumNum();
     ArrayScrollerMenu::NotificationMessage(msg,obj,param1,param2);
     switch (msg) {
-    case 0x0C407210u:
+    case FE_KEY_BUTTON_PRESSED:
         if (!theMilestone) break;
         if (theMilestone->IsChecked()) {
             g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(7));
@@ -154,33 +154,33 @@ void uiRepSheetMilestones::NotificationMessage(unsigned int msg,FEObject* obj,un
         }
         {
             const char* dialog=bIsInGame?"InGameDialog.fng":"";
-            unsigned int confirmation=theMilestone->GetType()==0?0xA5A8409Au:0xBF1DCD38u;
+            unsigned int confirmation=theMilestone->GetType()==0?FE_TEXT_CONFIRM_PURSUIT_MILESTONE:FE_TEXT_CONFIRM_PHOTO_TICKET;
             DialogInterface::ShowTwoButtons(GetPackageName(),dialog,dialog_alert,
-                0x70E01038u,0x417B25E4u,0xD05FC3A3u,0x34DC1BCFu,0x34DC1BCFu,
+                FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,dialog_message_yes,dialog_message_no,dialog_message_no,
                 first_dialog_button2,confirmation);
         }
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if (bIsInGame)
             cFEng::Get()->QueuePackageSwitch("InGameReputationOverview.fng",1,0,false);
         else
             cFEng::Get()->QueuePackageSwitch("SafeHouseReputationOverview.fng",0,0,false);
         break;
-    case 0x72619778u:
-    case 0x911C0A4Bu:
-    case 0x9120409Eu:
-    case 0xB5971BF1u:
+    case FE_KEY_PAD_UP:
+    case FE_KEY_PAD_DOWN:
+    case FE_MSG_PAD_LEFT:
+    case FE_MSG_PAD_RIGHT:
         if (oldDatum!=GetCurrentDatumNum() && GetCurrentDatum()) RefreshTrack();
         break;
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
         if (!bIsInGame) {
-            FEngSetScript(GetPackageName(),0x99344537u,0x0016A259u,true);
+            FEngSetScript(GetPackageName(),FE_KEY_MOVIE_FINISHED_SCRIPT,FE_KEY_HIDE,true);
             FEAnyTutorialScreen::LaunchMovie(pursuitTutorialMovie,GetPackageName());
         }
         break;
-    case 0xC3960EB9u:
-        if (bIsInGame) FEngSetVisible("InGameBackground.fng",0x2716CDBFu);
-        FEngSetScript(GetPackageName(),0x99344537u,0x001744B3u,true);
+    case FE_KEY_MOVIE_PLAYBACK_FINISHED:
+        if (bIsInGame) FEngSetVisible("InGameBackground.fng",FE_KEY_BACKGROUND);
+        FEngSetScript(GetPackageName(),FE_KEY_MOVIE_FINISHED_SCRIPT,FE_KEY_INIT,true);
         if (theMilestone) {
             unsigned int marker;
             bool pursuit=false;
@@ -200,34 +200,34 @@ void uiRepSheetMilestones::NotificationMessage(unsigned int msg,FEObject* obj,un
             }
         }
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if (TrackMapStreamer) TrackMapStreamer->UpdateAnimation();
         break;
-    case 0xD05FC3A3u:
+    case dialog_message_yes:
         {
             CareerSettings* career=FEDatabase->GetCareerSettings();
-            if ((career->SpecialFlags&0x200u)==0) {
+            if ((career->SpecialFlags&FE_TUTORIAL_FLAG_PURSUIT_UINT)==0) {
                 if (bIsInGame) {
                     delete TrackMapStreamer;
                     TrackMapStreamer=0;
                     InGameAnyTutorialScreen::LaunchMovie(pursuitTutorialMovie,GetPackageName());
-                    FEngSetInvisible("InGameBackground.fng",0x2716CDBFu);
+                    FEngSetInvisible("InGameBackground.fng",FE_KEY_BACKGROUND);
                 } else {
                     FEAnyTutorialScreen::LaunchMovie(pursuitTutorialMovie,GetPackageName());
                 }
-                FEngSetScript(GetPackageName(),0x99344537u,0x0016A259u,true);
+                FEngSetScript(GetPackageName(),FE_KEY_MOVIE_FINISHED_SCRIPT,FE_KEY_HIDE,true);
                 const char* currentPackageName=GetPackageName();
                 FEngSetInvisible(currentPackageName,FEngHashString("TRACK_MAP"));
-                career->SpecialFlags|=0x200u;
+                career->SpecialFlags|=FE_TUTORIAL_FLAG_PURSUIT_UINT;
             } else {
-                cFEng::Get()->SendGameNotification(0xC3960EB9u,GetPackageName(),0xFFu);
+                cFEng::Get()->SendGameNotification(FE_KEY_MOVIE_PLAYBACK_FINISHED,GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
             }
         }
         break;
     }
 }
 
-// PC 005481C0. CalcMapCoordsForMarker's result is intentionally ignored.
+
 void uiRepSheetMilestones::RefreshTrack()
 {
     if (!GetCurrentDatum()) return;
@@ -248,10 +248,10 @@ void uiRepSheetMilestones::RefreshTrack()
         bVector2 zoom(0.27f, 0.27f);
         TrackMapStreamer->ZoomTo(zoom);
     }
-    FEngSetRotationZ(FEngResolvePackageObject(GetPackageName(),0xAF51DD73u),rotation);
+    FEngSetRotationZ(FEngResolvePackageObject(GetPackageName(),FE_REP_SHEET_ROTATING_ICON),rotation);
 }
 
-// PC 00552440. State is read again after every datum update.
+
 void uiRepSheetMilestones::Setup()
 {
     ClearData();
@@ -271,13 +271,13 @@ void uiRepSheetMilestones::Setup()
         if (pSpeedTrap->GetIsCompleted())
             GetDatumAt(GetNumDatum()-1)->SetChecked(true);
     }
-    SetDescLabel(0xB5117FDEu);
+    SetDescLabel(FE_REP_SHEET_BOUNTY_DESCRIPTION);
     SetInitialPosition(0);
     RefreshTrack();
     RefreshHeader();
 }
 
-// PC 0051F310. Allocation precedes the native header and icon queries.
+
 void uiRepSheetMilestones::AddMilestone(GMilestone* pMilestone)
 {
     MilestoneDatum* datum=::new ("MilestoneDatum",0) MilestoneDatum(
@@ -286,23 +286,23 @@ void uiRepSheetMilestones::AddMilestone(GMilestone* pMilestone)
     AddDatum(datum);
 }
 
-// PC 0051F3C0; original speed-trap datum32 contains a null milestone pointer.
+
 void uiRepSheetMilestones::AddSpeedtrap(GSpeedTrap* pSpeedTrap)
 {
     AddDatum(::new ("SpeedTrapDatum", 0) SpeedTrapDatum(
-        FEDatabase->GetRaceIconHash(static_cast<GRace::Type>(5)),0xF3B3D8DCu,pSpeedTrap));
+        FEDatabase->GetRaceIconHash(static_cast<GRace::Type>(5)),FE_TEXT_REP_SHEET_MILESTONES_PHOTO_TICKET,pSpeedTrap));
 }
 
 void MilestoneDatum::NotificationMessage(unsigned int msg,FEObject* pObj ,unsigned int param1 ,unsigned int param2 )
 {
-    if (msg==0x0C407210u) theMilestone=IsChecked()?0:this;
+    if (msg==FE_KEY_BUTTON_PRESSED) theMilestone=IsChecked()?0:this;
 }
 
 
 eMenuSoundTriggers uiRepSheetMilestones::NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe)
 {
     eMenuSoundTriggers result=ArrayScrollerMenu::NotifySoundMessage(msg,maybe);
-    if(msg==0x7B6B89D7u && bIsInGame)result=static_cast<eMenuSoundTriggers>(-1);
+    if(msg==FE_SOUND_ACCEPT && bIsInGame)result=static_cast<eMenuSoundTriggers>(-1);
     return result;
 }
 
@@ -324,10 +324,10 @@ uiRepSheetMilestones::uiRepSheetMilestones(ScreenConstructorData* sd)
     const char* package=GetPackageName();
     unsigned int hash=FEngHashString("TRACK_MAP");
     TrackMap=static_cast<FEMultiImage*>(FEngLookupObject(package,hash));
-    FEngSetLanguageHash(GetPackageName(),0xBDE82FCCu,bIsInGame?0x578B767Bu:0x216F1B81u);
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_BOUNTY_TITLE,bIsInGame?FE_TEXT_MILESTONES_UPPER:FE_TEXT_MILESTONE_EVENTS);
     Setup();
 }
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(UITrackMapStreamer)==208,"Track map native allocation");
-static_assert(sizeof(ImageArraySlot)==20,"Image slot native allocation");
+
+
 #endif

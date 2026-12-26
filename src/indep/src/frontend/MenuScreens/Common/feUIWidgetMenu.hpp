@@ -2,54 +2,52 @@
 #include "FEMenuScreen.hpp"
 #include "../Common/feWidget.hpp"
 
-// Native ScrollBar includes its real R23 temporary mouse word at+58.
-// Later fields are original named members with independently traced PC offsets.
 class UIWidgetMenu : public MenuScreen
 {
 public:
     UIWidgetMenu(ScreenConstructorData* data);
     ~UIWidgetMenu() ;
-    void NotificationMessage(unsigned int, FEObject*, unsigned int, unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int, eMenuSoundTriggers) ;
-    void StorePrevNotification(unsigned int, FEObject*, unsigned int, unsigned int);
-    FEWidget* GetWidget(unsigned int);
+    void NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg, eMenuSoundTriggers maybe) ;
+    void StorePrevNotification(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2);
+    FEWidget* GetWidget(unsigned int id);
     unsigned int GetNumWidgets();
 protected:
     FEWidget* FindWidgetAtPC(float x,float y);
     void UpdateMousePC();
     void UpdateMouseScrollPC();
-    void Scroll(eScrollDir);
-    void ScrollWrapped(eScrollDir);
-    void ScrollView(int);
+    void Scroll(eScrollDir dir);
+    void ScrollWrapped(eScrollDir dir);
+    void ScrollView(int dir);
     void PageUp();
     void PageDown();
-    unsigned int AddButtonOption(FEButtonWidget*);
-    unsigned int AddStatOption(FEStatWidget*);
-    unsigned int AddToggleOption(FEToggleWidget*, bool);
-    unsigned int AddToggleImageOption(FEToggleImageWidget*, bool);
-    unsigned int AddSliderOption(FESliderWidget*, bool);
-    unsigned int AddInputOption(FEInputWidget*);
-    unsigned int AddDateOption(FEDateWidget*);
-    void SetDoneButton(const char*);
-    FEString* GetCurrentFEString(const char*);
-    FEImage* GetCurrentFEImage(const char*);
-    FEObject* GetCurrentFEObject(const char*);
+    unsigned int AddButtonOption(FEButtonWidget* option);
+    unsigned int AddStatOption(FEStatWidget* option);
+    unsigned int AddToggleOption(FEToggleWidget* option, bool use_arrow);
+    unsigned int AddToggleImageOption(FEToggleImageWidget* option, bool use_arrow);
+    unsigned int AddSliderOption(FESliderWidget* option, bool use_arrow);
+    unsigned int AddInputOption(FEInputWidget* option);
+    unsigned int AddDateOption(FEDateWidget* option);
+    void SetDoneButton(const char* doneButton);
+    FEString* GetCurrentFEString(const char* string_name);
+    FEImage* GetCurrentFEImage(const char* img_name);
+    FEObject* GetCurrentFEObject(const char* name);
     virtual void Setup();
     void ClearWidgets();
     void RefreshWidgets();
-    void SetInitialOption(int);
-    void SetOption(FEWidget*);
+    void SetInitialOption(int number);
+    void SetOption(FEWidget* opt);
     void SetInitialPositions();
     void Reposition();
     void Reset();
     void UpdateCursorPos();
     void IncrementStartPos();
-    void SetWidgetStartPos(bVector2&);
-    void SetWidgetStartX(float);
-    void SetWidgetStartY(float);
+    void SetWidgetStartPos(bVector2& pos);
+    void SetWidgetStartX(float x);
+    void SetWidgetStartY(float y);
     void SyncViewToSelection();
-    void SetScrollWrapped(bool);
-    unsigned int GetWidgetIndex(FEWidget*);
+    void SetScrollWrapped(bool wrapped);
+    unsigned int GetWidgetIndex(FEWidget* opt);
     FEInputWidget* GetCurrentInputWidget();
     bTList<FEWidget> Options;
     FEWidget *pCurrentOption, *pViewTop;
@@ -66,13 +64,10 @@ protected:
     bool bScrollWrapped, bCurrentOptionSet, bHasScrollBar, bViewNeedsSync, bAllowScroll;
 };
 
-// PC 00528E90 | PS2 Setup__12UIWidgetMenu
 inline void UIWidgetMenu::Setup()
 {}
 
-// PC 00528E30 | PS2 _$_12UIWidgetMenu
 inline UIWidgetMenu::~UIWidgetMenu()
 {}
-
 
 inline FEInputWidget* UIWidgetMenu::GetCurrentInputWidget() { return static_cast<FEInputWidget*>(pCurrentOption); }

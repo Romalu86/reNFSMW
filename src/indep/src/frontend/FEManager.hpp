@@ -1,8 +1,7 @@
 #pragma once
 class ResourceFile;
 enum eGarageType { GARAGETYPE_NONE=0, GARAGETYPE_MAIN_FE=1, GARAGETYPE_CAREER_SAFEHOUSE=2, GARAGETYPE_CUSTOMIZATION_SHOP=3, GARAGETYPE_CUSTOMIZATION_SHOP_BACKROOM=4, GARAGETYPE_CAR_LOT=5 };
-// Native storage0x30 is complete. R20 firstScreenControlMask_ at+0x14 has
-// a temporary spelling, recorded separately from original PS2 member names.
+
 class FEManager
 {
 public:
@@ -10,41 +9,42 @@ public:
     static void Init();
     static void Destroy();
     static FEManager* Get();
-    void SetFirstScreen(const char*, int);
+    void SetFirstScreen(const char* screen, int argument);
     void RequestBootFlow();
-    void SetGarageType(eGarageType);
+    void SetGarageType(eGarageType pGarageType);
     eGarageType GetGarageType();
     eGarageType GetPreviousGarageType();
     const char* GetGarageNameFromType();
-    const char* GetGaragePrefixFromType(eGarageType);
+    const char* GetGaragePrefixFromType(eGarageType pGarageType);
     ResourceFile* GetGarageBackground();
-    void SetGarageBackground(ResourceFile*);
+    void SetGarageBackground(ResourceFile* pcBackground);
     void StartFE();
     void StopFE();
     void Render();
     void Update();
     void UpdateJoyInput();
-    void SetEATraxDelay(int);
+    void SetEATraxDelay(int eATraxDelay);
     int GetEATraxDelay();
-    void SetEATraxFirstButton(bool);
+    void SetEATraxFirstButton(bool onOff);
     void SetEATraxSecondButton();
-    static bool IsOkayToRequestPauseSimulation(int, bool, bool);
-    static void RequestPauseSimulation(const char*);
-    static bool ShouldPauseSimulation(bool);
-    static void RequestUnPauseSimulation(const char*);
+    static bool IsOkayToRequestPauseSimulation(int playerIndex, bool useControllerErrors, bool allowWhileAutoSaving);
+    static void RequestPauseSimulation(const char* reason);
+    static bool ShouldPauseSimulation(bool useControllerErrors);
+    static void RequestUnPauseSimulation(const char* reason);
     static bool IsPaused();
     static int GetNumPauseRequests();
-    static const char* GetPauseReason(int);
-    void WantControllerError(int);
-    void ClearControllerError(int);
+    static const char* GetPauseReason(int playerIndex);
+    void WantControllerError(int port);
+    void ClearControllerError(int port);
     bool WaitingForControllerError();
-    void SuppressControllerError(bool);
-    void AllowControllerError(bool);
+    void SuppressControllerError(bool b);
+    void AllowControllerError(bool b);
     bool IsAllowingControllerError();
     void ExitOnlineGameplayBasedOnConnection();
     bool IsFirstBoot();
 private:
-    friend class LoadingTips; // Native prompt preserves the exact saved suppression byte.
+    friend class cFEng;
+    friend class LoadingTips;
     FEManager();
     ~FEManager();
     friend class UIOnlineGameSessionSearch;
@@ -96,14 +96,11 @@ inline bool FEManager::IsPaused()
     return mPauseRequest>0;
 }
 
-// Original FEManager.hpp own scope, line40; PC 006BF735..006BF738.
 inline eGarageType FEManager::GetPreviousGarageType()
 {
     return mPreviousGarageType;
 }
 
-
-// Complete R26 native inline operations in GameFlow garage loading.
 inline ResourceFile* FEManager::GetGarageBackground()
 {
     return mGarageBackground;
@@ -114,7 +111,6 @@ inline void FEManager::SetGarageBackground(ResourceFile* pcBackground)
     mGarageBackground = pcBackground;
 }
 
-// Original header35; native BootFlowManager stores all three PC screen words.
 inline void FEManager::SetFirstScreen(const char* screen,int argument)
 {
     mFirstScreen=screen;
@@ -122,7 +118,6 @@ inline void FEManager::SetFirstScreen(const char* screen,int argument)
     firstScreenControlMask_=0;
 }
 
-// Original header79; native LoadingScreen reads the first-boot byte at+24.
 inline bool FEManager::IsFirstBoot() { return mFirstBoot; }
 
 inline bool FEManager::WaitingForControllerError()

@@ -1,3 +1,6 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include <cstring>
 #include "../../../bware/inc/bware.hpp"
 #include "RigidBody.h"
@@ -13,7 +16,6 @@
 #include "../../../tools/attribsys/runtime/attribhash.h"
 #include "../../../libs/support/utility/UStandard.h"
 
-// Original FDR24/014456CC, all named members and the native48-byte stride.
 struct CollisionPacket
 {
     UMath::Vector3 lever;
@@ -25,11 +27,7 @@ struct CollisionPacket
     bool operator<(const CollisionPacket& other) const
     { return penetration>other.penetration; }
 };
-static_assert(sizeof(CollisionPacket)==48,"Native collision packet48");
 
-// Native00689D10..0068A0F5. The original spelling and definition binding
-// are unconfirmed. The four-vertex unrolling has the same sequential read/
-// write order as this loop, including a complete source copy before each write.
 static void TransformVertexArray(const UMath::Vector4* source,const UMath::Matrix4& matrix,
     UMath::Vector4* destination,int count)
 {
@@ -59,8 +57,6 @@ static void TransformVertexArray(const UMath::Vector4* source,const UMath::Matri
     }
 }
 
-// Original definitions014456E4..01445708; native93B2C8/9382EC and
-// scratch tables9383B0/9386C8. The PC body payload has176-byte stride.
 template<> void* ScratchPtr<RigidBody::Volatile>::mWorkSpace=0;
 template<> RigidBody::Volatile* ScratchPtr<RigidBody::Volatile>::mPointer[64]={};
 #pragma bss_seg(".bss$173")
@@ -72,14 +68,10 @@ template<> unsigned int AttributeStructPtr<Attrib::Gen::rigidbodyspecs>::mAttrib
 bTList<RigidBody> TheRigidBodies;
 #pragma bss_seg(pop)
 
-// The original authored Volatile constructor has an empty own body. Its
-// Tensor/UVector3 member construction clears only the inertia tensor.
 RigidBody::Volatile::Volatile()
 {
 }
 
-// Native006B59F0..006B5FBE; all interfaces, scratch allocation, geometry,
-// broadphase placement and final map registration retain the native order.
 RigidBody::RigidBody(const BehaviorParams& bp,const RBComplexParams& params)
     : Behavior(bp,0),IRigidBody(bp.fowner),ICollisionBody(bp.fowner),
       IDynamicsEntity(bp.fowner),CollisionGeometry::IBoundable(bp.fowner),
@@ -131,27 +123,26 @@ RigidBody::RigidBody(const BehaviorParams& bp,const RBComplexParams& params)
     if ((static_cast<float>(drag.x)*drag.x
          +static_cast<float>(drag.y)*drag.y)
          +static_cast<float>(drag.z)*drag.z>0.0f)
-        mData->SetStatus(0x20u);
+        mData->SetStatus(RIGID_BODY_LINEAR_DRAG);
     else
-        mData->RemoveStatus(0x20u);
+        mData->RemoveStatus(RIGID_BODY_LINEAR_DRAG);
     const UMath::Vector4& angularDrag=mSpecs->DRAG_ANGULAR();
     if ((static_cast<float>(angularDrag.x)*angularDrag.x
          +static_cast<float>(angularDrag.y)*angularDrag.y)
          +static_cast<float>(angularDrag.z)*angularDrag.z>0.0f)
-        mData->SetStatus(0x800u);
+        mData->SetStatus(RIGID_BODY_ANGULAR_DRAG);
     else
-        mData->RemoveStatus(0x800u);
+        mData->RemoveStatus(RIGID_BODY_ANGULAR_DRAG);
     if (mSimableType==static_cast<SimableType>(1))
-        mData->SetStatus(0x40u);
+        mData->SetStatus(RIGID_BODY_CHECK_WORLD);
     mWCollider=WCollider::Create(Behavior::GetOwner()->GetWorldID(),
-        WCollider::kColliderShape_Cylinder,0x1Cu,mCollisionMask);
+        WCollider::kColliderShape_Cylinder,WORLD_COLLIDER_ALL_UPDATE_TYPES,mCollisionMask);
     CreateGeometries();
     mMaps[mData->index]=this;
     ++mCount;
-    mData->SetStatus(0x200u);
+    mData->SetStatus(RIGID_BODY_REGISTERED);
 }
 
-// Native006A6E30..006A6FA7, including the two fallback shape choices.
 void RigidBody::CreateGeometries()
 {
     SimSurface material(mSpecs->BASE_MATERIAL().GetHash32());
@@ -170,76 +161,64 @@ void RigidBody::CreateGeometries()
             UMath::Vector4::kIdentity,7u,UCrc32::kNull);
 }
 
-
 void RigidBody::SetPosition(const UMath::Vector3& value)
 {
     mData->position=value;
 }
-
 
 void RigidBody::SetLinearVelocity(const UMath::Vector3& value)
 {
     mData->linearVel=value;
 }
 
-
 void RigidBody::SetAngularVelocity(const UMath::Vector3& value)
 {
     mData->angularVel=value;
 }
 
-// Native shared named status; initial zero in the supplied PC image.
 #pragma bss_seg(".bss$413")
 bool RigidBody::mOnSP;
 #pragma bss_seg()
-
 
 void RigidBody::Debug()
 {
 
 }
 
-
 void RigidBody::OnTaskSimulate(float dT )
 {
 
 }
-
 
 void RigidBody::OnDebugDraw()
 {
 
 }
 
-
 void RigidBody::SetRadius(float radius)
 {
     mData->radius=radius;
 }
 
-
-void RigidBody::AttachedToWorld(bool attached,float force)
+void RigidBody::AttachedToWorld(bool attached,float detachforce)
 {
     if(attached) mData->SetStatus(2u); else mData->RemoveStatus(2u);
-    mDetachForce=force;
+    mDetachForce=detachforce;
 }
-
 
 void RigidBody::Detach()
 {
     if(mData->GetStatus(2u)) {
         mData->RemoveStatus(2u);
         EventSequencer::IEngine* engine=GetOwner()->GetEventSequencer();
-        if(engine) engine->ProcessStimulus(0xC91B90D9u,Sim::GetTime(),0,EventSequencer::QUEUE_ALLOW);
+        if(engine) engine->ProcessStimulus(VEHICLE_STIMULUS_RIGID_BODY_ENGINE_IMPACT,Sim::GetTime(),0,EventSequencer::QUEUE_ALLOW);
     }
 }
 
-
-void RigidBody::SetInertiaTensor(const UMath::Vector3& tensor)
+void RigidBody::SetInertiaTensor(const UMath::Vector3& moment)
 {
-    mData->inertiaTensor=tensor;
+    mData->inertiaTensor=moment;
 }
-
 
 void RigidBody::SetMass(float newMass)
 {
@@ -252,37 +231,31 @@ void RigidBody::SetMass(float newMass)
     }
 }
 
-
 float RigidBody::GetOrientToGround() const
 {
     const Volatile& data=*mData;
     return (data.bodyMatrix.v1.z*mGroundNormal.z+data.bodyMatrix.v1.y*mGroundNormal.y)+data.bodyMatrix.v1.x*mGroundNormal.x;
 }
 
-
 void RigidBody::DisableTriggering()
 {
     mData->SetStatus(1u);
 }
-
 
 bool RigidBody::IsTriggering() const
 {
     return !mData->GetStatus(1u);
 }
 
-
 void RigidBody::EnableTriggering()
 {
     mData->RemoveStatus(1u);
 }
 
-
 void RigidBody::DisableModeling()
 {
     mData->state=STATE_NOMODEL;
 }
-
 
 void RigidBody::EnableModeling()
 {
@@ -293,50 +266,44 @@ void RigidBody::EnableModeling()
     }
 }
 
-
 void RigidBody::Resolve(const UMath::Vector3& force,const UMath::Vector3& torque)
 {
     Volatile& data=*mData;
     if(data.state!=STATE_NOMODEL) {
-        data.SetStatus(0x40u); data.state=STATE_AWAKE; Detach();
+        data.SetStatus(RIGID_BODY_CHECK_WORLD); data.state=STATE_AWAKE; Detach();
         data.force.x+=force.x; data.force.y = static_cast<const volatile float&>(data.force.y) + force.y; data.force.z = static_cast<const volatile float&>(data.force.z) + force.z;
         data.torque.x+=torque.x; data.torque.y = static_cast<const volatile float&>(data.torque.y) + torque.y; data.torque.z = static_cast<const volatile float&>(data.torque.z) + torque.z;
     }
 }
 
-
 void RigidBody::ResolveTorque(const UMath::Vector3& torque)
 {
     Volatile& data=*mData;
     if(data.state!=STATE_NOMODEL) {
-        data.SetStatus(0x40u); data.state=STATE_AWAKE; Detach();
+        data.SetStatus(RIGID_BODY_CHECK_WORLD); data.state=STATE_AWAKE; Detach();
         data.torque.x = static_cast<const volatile float&>(data.torque.x) + torque.x; data.torque.y = static_cast<const volatile float&>(data.torque.y) + torque.y; data.torque.z = static_cast<const volatile float&>(data.torque.z) + torque.z;
     }
 }
-
 
 void RigidBody::ResolveForce(const UMath::Vector3& force)
 {
     Volatile& data=*mData;
     if(data.state!=STATE_NOMODEL) {
-        data.SetStatus(0x40u); data.state=STATE_AWAKE; Detach();
+        data.SetStatus(RIGID_BODY_CHECK_WORLD); data.state=STATE_AWAKE; Detach();
         data.force.x = static_cast<const volatile float&>(data.force.x) + force.x; data.force.y = static_cast<const volatile float&>(data.force.y) + force.y; data.force.z = static_cast<const volatile float&>(data.force.z) + force.z;
     }
 }
 
-
 void RigidBody::SetAnimating(bool animating)
 {
-    if(animating) mData->SetStatus(0x100u); else mData->RemoveStatus(0x100u);
+    if(animating) mData->SetStatus(RIGID_BODY_ANIMATING); else mData->RemoveStatus(RIGID_BODY_ANIMATING);
 }
-
 
 bool RigidBody::CanCollideWith(const RigidBody& other) const
 {
-    if (mData->GetStatus(0x100u) && other.mData->GetStatus(0x100u)) return false;
+    if (mData->GetStatus(RIGID_BODY_ANIMATING) && other.mData->GetStatus(RIGID_BODY_ANIMATING)) return false;
     return true;
 }
-
 
 bool RigidBody::CanCollideWithGround() const
 {
@@ -344,19 +311,16 @@ bool RigidBody::CanCollideWithGround() const
     return false;
 }
 
-
 bool RigidBody::IsImmobile() const
 {
     if (mSpecs->IMMOBILE_OBJECT_COLLISIONS() || mData->GetStatus(2u)) return true;
     return false;
 }
 
-
 void RigidBody::ModifyCollision(const SimSurface& other ,const Dynamics::Collision::Plane& plane ,Dynamics::Collision::Moment& moment)
 {
     moment.SetInertiaScale(reinterpret_cast<const UMath::Vector3&>(mSpecs->WORLD_MOMENT_SCALE()));
 }
-
 
 void RigidBody::ModifyCollision(const RigidBody& other,const Dynamics::Collision::Plane& plane ,Dynamics::Collision::Moment& moment)
 {
@@ -367,9 +331,8 @@ void RigidBody::ModifyCollision(const RigidBody& other,const Dynamics::Collision
     }
     moment.SetInertiaScale(reinterpret_cast<const UMath::Vector3&>(mSpecs->OBJ_MOMENT_SCALE()));
     if(mSpecs->OBJ_MOMENT_SCALE().w>0.0f) moment.SetMass(moment.GetMass()*mSpecs->OBJ_MOMENT_SCALE().w);
-    if(data.GetStatus(0x80u)) moment.SetFixedCG(true);
+    if(data.GetStatus(RIGID_BODY_FIXED_CENTER_OF_GRAVITY)) moment.SetFixedCG(true);
 }
-
 
 void RigidBody::UpdateCollider()
 {
@@ -380,16 +343,14 @@ void RigidBody::UpdateCollider()
     Behavior::GetOwner()->GetWPos().Update(position,mGroundNormal,true,mWCollider,true);
 }
 
-
 bool RigidBody::CanCollideWithWorld() const
 {
-    if(!mData->GetStatus(0x40u)) return false;
+    if(!mData->GetStatus(RIGID_BODY_CHECK_WORLD)) return false;
     if(mSpecs->NO_WORLD_COLLISIONS()) return false;
     if(IsSleeping()) return false;
     if (mPrimitives.Size()!=0) return true;
     return false;
 }
-
 
 void RigidBody::Accelerate(const UMath::Vector3& acceleration,float dT)
 {
@@ -401,7 +362,6 @@ void RigidBody::Accelerate(const UMath::Vector3& acceleration,float dT)
     }
 }
 
-
 bool RigidBody::CanCollideWithObjects() const
 {
     if(!mPrimitives.Size()) return false;
@@ -410,25 +370,21 @@ bool RigidBody::CanCollideWithObjects() const
     return false;
 }
 
-
 unsigned int RigidBody::GetTriggerFlags() const
 {
     if(mData->GetStatus(1u) || IsSleeping()) return 0;
-    return 0x40u;
+    return WORLD_TRIGGER_BODY_ACTIVATED;
 }
-
 
 void RigidBody::PushSP(void* workspace )
 {
     mOnSP=true;
 }
 
-
 void RigidBody::PopSP()
 {
     mOnSP=false;
 }
-
 
 void RigidBody::Damp(float amount)
 {
@@ -440,18 +396,16 @@ void RigidBody::Damp(float amount)
     data.torque.x*=scale; data.torque.y*=scale; data.torque.z*=scale;
 }
 
-
 void RigidBody::Reset()
 {
     mWCollider->Clear();
     UpdateCollider();
 }
 
-
 void RigidBody::OnBeginFrame(float dT)
 {
     Volatile& data=*mData;
-    data.SetStatus(0x400u);
+    data.SetStatus(RIGID_BODY_FRAME_IN_PROGRESS);
     if(data.state!=STATE_NOMODEL) {
         for(Primitive* collider=mPrimitives.GetHead();collider!=mPrimitives.EndOfList();collider=collider->GetNext()) collider->Prepare(data);
         DoIntegration(dT);
@@ -464,7 +418,6 @@ void RigidBody::OnBeginFrame(float dT)
     }
 }
 
-
 void RigidBody::OnEndFrame(float dT)
 {
     Volatile& data=*mData;
@@ -474,20 +427,18 @@ void RigidBody::OnEndFrame(float dT)
         if(!mWCollider->IsEmpty()) DoWorldCollisions(dT);
         DoDrag();
         bool sleep=ShouldSleep();
-        data.RemoveStatus(0x400u);
+        data.RemoveStatus(RIGID_BODY_FRAME_IN_PROGRESS);
         if(sleep) data.state=STATE_SLEEPING;
     } else {
         Behavior::GetOwner()->GetWPos().Update(data.position,mGroundNormal,true,0,true);
-        data.RemoveStatus(0x400u);
+        data.RemoveStatus(RIGID_BODY_FRAME_IN_PROGRESS);
     }
 }
-
 
 bool RigidBody::AddCollisionMesh(UCrc32 name,const UMath::Vector4* vertices,unsigned int count,const SimSurface& material,CollisionGeometry::BoundFlags flags ,bool persistent)
 {
     return mMeshes.Create(material,vertices,count,name,persistent);
 }
-
 
 bool RigidBody::ShouldSleep() const
 {
@@ -504,9 +455,7 @@ bool RigidBody::ShouldSleep() const
 RigidBody* RigidBody::mMaps[64];
 #pragma bss_seg()
 
-
 IRigidBody* RigidBody::Get(unsigned int index) { if(index>=64) return 0; return mMaps[index]; }
-
 
 void RigidBody::SetOrientation(const UMath::Matrix4& orientMat)
 {
@@ -517,7 +466,6 @@ void RigidBody::SetOrientation(const UMath::Matrix4& orientMat)
     data.inertiaTensor.GetInverseWorldTensor(data.bodyMatrix,mInvWorldTensor);
 }
 
-
 void RigidBody::SetOrientation(const UMath::Vector4& newOrientation)
 {
     Volatile& data=*mData;
@@ -525,7 +473,6 @@ void RigidBody::SetOrientation(const UMath::Vector4& newOrientation)
     UMath::QuaternionToMatrix4(data.orientation,data.bodyMatrix);
     data.inertiaTensor.GetInverseWorldTensor(data.bodyMatrix,mInvWorldTensor);
 }
-
 
 bool RigidBody::DistributeMass()
 {
@@ -555,13 +502,11 @@ bool RigidBody::DistributeMass()
     return false;
 }
 
-
 void RigidBody::Primitive::Enable(bool enable)
 {
     if (enable) mFlags &= ~8u;
     else mFlags |= 8u;
 }
-
 
 void RigidBody::Mesh::Enable(bool enable)
 {
@@ -569,16 +514,14 @@ void RigidBody::Mesh::Enable(bool enable)
     else mFlags |= 1u;
 }
 
-
 bool RigidBody::AddCollisionSphere(float radius,const UMath::Vector3& offset,const SimSurface& material,unsigned int flags,const UCrc32& name)
 {
     UMath::Vector3 dimension;
     dimension.x=radius;dimension.y=radius;dimension.z=radius;
-    return mPrimitives.Create(dimension,offset,material,static_cast<Dynamics::Collision::Geometry::Shape>(2),UMath::Vector4::kIdentity,flags|0x10u,name);
+    return mPrimitives.Create(dimension,offset,material,static_cast<Dynamics::Collision::Geometry::Shape>(2),UMath::Vector4::kIdentity,flags|COLLISION_PRIMITIVE_FORCE_SINGLE_SIDED,name);
 }
 
-extern "C" float rsqrt(float);
-
+extern "C" float rsqrt(float x);
 
 bool RigidBody::PrimList::Create(const UMath::Vector3& dim,const UMath::Vector3& offset,const SimSurface& material,Dynamics::Collision::Geometry::Shape shape,const UMath::Vector4& orient,unsigned int flags,const UCrc32& name)
 {
@@ -594,7 +537,6 @@ bool RigidBody::PrimList::Create(const UMath::Vector3& dim,const UMath::Vector3&
     return true;
 }
 
-
 RigidBody::Mesh::Mesh(const SimSurface& material,const UMath::Vector4* verts,unsigned int count,UCrc32 name,bool persistant)
     : mVerts(0),mNumVertices(static_cast<unsigned short>(count)),mFlags(0),mMaterial(material.GetConstCollection()),mName(name)
 {
@@ -607,12 +549,10 @@ RigidBody::Mesh::Mesh(const SimSurface& material,const UMath::Vector4* verts,uns
     }
 }
 
-
 RigidBody::Mesh::~Mesh()
 {
     if(mFlags&2u)gFastMem.Free(mVerts,static_cast<unsigned int>(mNumVertices)*16u,"RigidBody::Mesh::Verts");
 }
-
 
 bool RigidBody::MeshList::Create(const SimSurface& material,const UMath::Vector4* verts,unsigned int count,UCrc32 name,bool persistant)
 {
@@ -622,7 +562,6 @@ bool RigidBody::MeshList::Create(const SimSurface& material,const UMath::Vector4
     ++mSize;
     return true;
 }
-
 
 void RigidBody::PrimList::CalcRadius()
 {
@@ -638,7 +577,6 @@ void RigidBody::PrimList::CalcRadius()
         mRadius=static_cast<float>(static_cast<long double>(mRadius)>r?static_cast<long double>(mRadius):r);
     }
 }
-
 
 void RigidBody::EnableCollisionGeometries(UCrc32 name,bool enable)
 {
@@ -661,15 +599,14 @@ void RigidBody::PlaceObject(const UMath::Matrix4& orientMat, const UMath::Vector
     currentData.angularVel.x = currentData.angularVel.y = currentData.angularVel.z = 0.0f;
     currentData.position = initPos;
     currentData.leversInContact = 0;
-    if (mSimableType == static_cast<SimableType>(1)) currentData.SetStatus(0x40u);
-    else currentData.RemoveStatus(0x40u);
+    if (mSimableType == static_cast<SimableType>(1)) currentData.SetStatus(RIGID_BODY_CHECK_WORLD);
+    else currentData.RemoveStatus(RIGID_BODY_CHECK_WORLD);
     Volatile& syncedData = *mData;
     syncedData.statusPrev = syncedData.status;
     mWCollider->Clear();
     UpdateCollider();
 }
 
-// PC 00699EA0; original named generated padding accessor remains a boundary.
 bool RigidBody::AddCollisionBox(const UMath::Vector3& dim,const UMath::Vector3& offset,const SimSurface& material,const UMath::Vector4& orient,unsigned int flags,const UCrc32& name)
 {
     const UMath::Vector4& collisionPadding=mSpecs->COLLISION_BOX_PAD();
@@ -680,19 +617,18 @@ bool RigidBody::AddCollisionBox(const UMath::Vector3& dim,const UMath::Vector3& 
     return mPrimitives.Create(result,offset,material,static_cast<Dynamics::Collision::Geometry::Shape>(1),orient,flags,name);
 }
 
-// PC 006A6DA0, incoming IBoundable receiver +0x68.
 bool RigidBody::AddCollisionPrimitive(UCrc32 name,const UMath::Vector3& dim,float radius,const UMath::Vector3& offset,const SimSurface& material,const UMath::Vector4& orient,CollisionGeometry::BoundFlags boundflags)
 {
     bool result=false;
     unsigned int flags=0;
     if(static_cast<unsigned int>(boundflags)&1u) flags=8;
-    if(static_cast<unsigned int>(boundflags)&0xEu) {
+    if(static_cast<unsigned int>(boundflags)&COLLISION_BOUND_PRIMITIVE_TESTS) {
         if(static_cast<unsigned int>(boundflags)&8u) flags|=4;
         if(static_cast<unsigned int>(boundflags)&2u) flags|=1;
         if(static_cast<unsigned int>(boundflags)&4u) flags|=2;
-        if(static_cast<unsigned int>(boundflags)&0x40u)
+        if(static_cast<unsigned int>(boundflags)&COLLISION_BOUND_BOX)
             result=AddCollisionBox(dim,offset,material,orient,flags,name);
-        else if(static_cast<unsigned int>(boundflags)&0x80u)
+        else if(static_cast<unsigned int>(boundflags)&COLLISION_BOUND_SPHERE)
             result=AddCollisionSphere(radius,offset,material,flags,name);
     }
     return result;
@@ -701,14 +637,11 @@ bool RigidBody::AddCollisionPrimitive(UCrc32 name,const UMath::Vector3& dim,floa
 #include <new>
 #include "../../Sim/SimSubSystem.h"
 
-// Both original callbacks are empty in the PC executable as well as in PS2.
 void RigidBody::InitRigidBodySystem() {}
 void RigidBody::ShutdownRigidBodySystem() {}
 Sim::SubSystem _Physics_System_RigidBody("RigidBody",RigidBody::InitRigidBodySystem,
                                        RigidBody::ShutdownRigidBodySystem);
 
-// Original static array:6912 chars. Native935A48 has sufficient alignment
-// for the original108-byte Grid object; no extra fields or storage wrapper.
 #pragma bss_seg(".bss$406")
 #pragma section(".data$903", read, write)
 __declspec(allocate(".data$903")) __declspec(align(4)) static char RBGrid_Memory[6912] = {0};
@@ -745,7 +678,7 @@ void RigidBody::UpdateGrid(int& overlapx,int& overlapz)
     }
 }
 
-namespace Dynamics { namespace Articulation { void Release(Dynamics::IEntity*); void Resolve(); } }
+namespace Dynamics { namespace Articulation { void Release(Dynamics::IEntity* rb0); void Resolve(); } }
 #pragma bss_seg(push, ".bss$W20")
 unsigned int RigidBody::mCount;
 #pragma bss_seg(pop)
@@ -771,11 +704,9 @@ RigidBody::~RigidBody()
 unsigned int RigidBody::AssignSlot()
 {
     for(unsigned int i=0;i<64;++i) if(!mMaps[i]) return i;
-    return 0xFFFFFFFFu;
+    return RIGID_BODY_NO_FREE_SLOT;
 }
 
-// Complete PC coordinate-conversion bodies; native/name associations remain
-// explicitly provisional, with original named mData fields retained.
 void RigidBody::ConvertLocalToWorld(UMath::Vector3& val,bool translate) const
 {
     PcRotateVector3ByMatrix4(val,mData->bodyMatrix,val);
@@ -886,8 +817,6 @@ void RigidBody::DoWorldCollisions(float dT)
     }
 }
 
-// R25 native list storage binding; original global spelling remains provisional.
-
 void RigidBody::Update(float dT)
 {
     int overlapx=0,overlapz=0;
@@ -933,13 +862,12 @@ void RigidBody::OnObjectOverlap(RigidBody& objA,RigidBody& objB,float dT )
     }
 }
 
-
 void RigidBody::DoDrag()
 {
     const Volatile& data=*mData;
     if (data.status&2u)
         return;
-    if (data.status&0x800u)
+    if (data.status&RIGID_BODY_ANGULAR_DRAG)
     {
         UMath::Vector3 avel=data.angularVel;
         ConvertWorldToLocal(avel,false);
@@ -955,7 +883,7 @@ void RigidBody::DoDrag()
         ConvertLocalToWorld(drag,false);
         ResolveTorque(drag);
     }
-    if (data.status&0x20u)
+    if (data.status&RIGID_BODY_LINEAR_DRAG)
     {
         const float xSquared=static_cast<float>(mDimension.x)*mDimension.x;
         const float ySquared=static_cast<float>(mDimension.y)*mDimension.y;
@@ -972,7 +900,6 @@ void RigidBody::DoDrag()
         ResolveForce(drag);
     }
 }
-
 
 void RigidBody::DoIntegration(float timeStep)
 {
@@ -999,7 +926,7 @@ void RigidBody::DoIntegration(float timeStep)
     data.angularVel.x=static_cast<float>(static_cast<long double>(data.angularVel.x)+data.torque.x);
     data.angularVel.y=static_cast<float>(static_cast<long double>(data.torque.y)+data.angularVel.y);
     data.angularVel.z=static_cast<float>(static_cast<long double>(data.torque.z)+data.angularVel.z);
-    // Native upper comparison chooses +limit for unordered values.
+
     data.linearVel.x=data.linearVel.x<300.0f?(-300.0f>data.linearVel.x?-300.0f:data.linearVel.x):300.0f;
     data.linearVel.y=data.linearVel.y<300.0f?(-300.0f>data.linearVel.y?-300.0f:data.linearVel.y):300.0f;
     data.linearVel.z=data.linearVel.z<300.0f?(-300.0f>data.linearVel.z?-300.0f:data.linearVel.z):300.0f;
@@ -1039,13 +966,12 @@ void RigidBody::DoIntegration(float timeStep)
     data.position.z=static_cast<float>(static_cast<long double>(dz)+data.position.z);
 }
 
-
 void RigidBody::ResolveForce(const UMath::Vector3& force, const UMath::Vector3& point)
 {
     Volatile& data=*mData;
     if (data.state==STATE_NOMODEL)
         return;
-    data.status|=0x40u;
+    data.status|=RIGID_BODY_CHECK_WORLD;
     data.state=STATE_AWAKE;
     Detach();
     UMath::Vector3 rotatedCOG;
@@ -1067,13 +993,12 @@ void RigidBody::ResolveForce(const UMath::Vector3& force, const UMath::Vector3& 
     data.force.z=static_cast<float>(static_cast<long double>(data.force.z)+force.z);
 }
 
-
 void RigidBody::ResolveTorque(const UMath::Vector3& force, const UMath::Vector3& point)
 {
     Volatile& data=*mData;
     if (data.state==STATE_NOMODEL)
         return;
-    data.status|=0x40u;
+    data.status|=RIGID_BODY_CHECK_WORLD;
     data.state=STATE_AWAKE;
     Detach();
     UMath::Vector3 rotatedCOG;
@@ -1095,31 +1020,26 @@ void RigidBody::ResolveTorque(const UMath::Vector3& force, const UMath::Vector3&
 #include "../VehicleBehaviors.h"
 void bBreak();
 
-// Native006B7610..006B7705; the copied parameter object and nonthrowing
-// behavior allocation retain the original failure and exception paths.
 Behavior* RigidBody::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = RBComplexParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const RBComplexParams rp=*static_cast<const RBComplexParams*>(p->GetData());
+    const RBComplexParams rp=*static_cast<const RBComplexParams*>(simulationParams->GetData());
     return new RigidBody(params,rp);
 }
 
-// Original named registration; native static initializer00887E80..00887EB1.
 Behavior::Prototype __RigidBody(UCrc32("RigidBody"),&RigidBody::Construct);
 
 #include "../../Generated/Events/ECollision.h"
 
-// Native00699B50..00699CBC. The callback receiver is the collision-handler
-// base; C++ performs the real base adjustment for the original override.
 bool RigidBody::OnWCollide(const WCollisionMgr::WorldCollisionInfo& cinfo,
-    const UMath::Vector3& point,void* context)
+    const UMath::Vector3& cPoint,void* userdata)
 {
     Volatile& data=*mData;
     data.SetStatus(4u);
@@ -1137,8 +1057,8 @@ bool RigidBody::OnWCollide(const WCollisionMgr::WorldCollisionInfo& cinfo,
     }
     Sim::Collision::Info info;
     const UMath::Vector3 normal={cinfo.fNormal.x,cinfo.fNormal.y,cinfo.fNormal.z};
-    const Primitive* primitive=static_cast<const Primitive*>(context);
-    if (ResolveWorldCollision(normal,point,&info,primitive->GetMaterial(),surface,worldVelocity)>0.0f)
+    const Primitive* primitive=static_cast<const Primitive*>(userdata);
+    if (ResolveWorldCollision(normal,cPoint,&info,primitive->GetMaterial(),surface,worldVelocity)>0.0f)
     {
         void* memory=Event::operator new(sizeof(ECollision));
         if (memory)
@@ -1150,8 +1070,6 @@ bool RigidBody::OnWCollide(const WCollisionMgr::WorldCollisionInfo& cinfo,
     return true;
 }
 
-// Native00699410..006998B3; complete contact, friction, collision-event
-// payload and final velocity application, including the unsuccessful exit.
 float RigidBody::ResolveWorldCollision(const UMath::Vector3& cn,
     const UMath::Vector3& cp,Sim::Collision::Info* collisionInfo,
     const Attrib::Collection* objSurface,const SimSurface& worldSurface,
@@ -1263,7 +1181,7 @@ void RigidBody::DoBarrierCollision(float dT)
         const unsigned int flags=collider->GetFlags();
         if((flags&1u) && !(flags&8u) && collider->SetCollision(data,thisGeom))
         {
-            const bool force_single_sided=(collider->GetFlags()&0x10u)!=0;
+            const bool force_single_sided=(collider->GetFlags()&COLLISION_PRIMITIVE_FORCE_SINGLE_SIDED)!=0;
             WCollisionMgr(mCollisionMask,3).Collide(&thisGeom,&barrierList,
                                                    this,collider,force_single_sided);
         }
@@ -1586,7 +1504,7 @@ bool RigidBody::ResolveObjectCollision(RigidBody& objA,RigidBody& objB,
     {
         dataA.angularVel=moA.GetAngularVelocity();
         dataA.linearVel=moA.GetLinearVelocity();
-        dataA.status|=0x40u;
+        dataA.status|=RIGID_BODY_CHECK_WORLD;
         dataA.state=STATE_AWAKE;
         collisionInfo.impulseA=static_cast<float>(static_cast<long double>(moA.GetOOMass())*force);
     }
@@ -1599,7 +1517,7 @@ bool RigidBody::ResolveObjectCollision(RigidBody& objA,RigidBody& objB,
     {
         dataB.angularVel=moB.GetAngularVelocity();
         dataB.linearVel=moB.GetLinearVelocity();
-        dataB.status|=0x40u;
+        dataB.status|=RIGID_BODY_CHECK_WORLD;
         dataB.state=STATE_AWAKE;
         collisionInfo.impulseB=static_cast<float>(static_cast<long double>(moB.GetOOMass())*force);
     }
@@ -1638,8 +1556,6 @@ bool RigidBody::ResolveObjectCollision(RigidBody& objA,RigidBody& objB,
     return true;
 }
 
-// Native00697CE0..006981E9. Contacts are considered in order and the first
-// successful ground impulse ends this call, after its event and velocity stores.
 void RigidBody::ResolveGroundCollision(const CollisionPacket* bcp,int numContacts)
 {
     Volatile& data=*mData;
@@ -1714,8 +1630,6 @@ void RigidBody::ResolveGroundCollision(const CollisionPacket* bcp,int numContact
     }
 }
 
-// Native006BA510..006BAC9C. Original local spelling "diagnols" and its
-// eight native vectors at008AD6F8 are retained.
 void RigidBody::DoInstanceCollision2d(float dT)
 {
     Volatile& data=*mData;
@@ -1860,5 +1774,3 @@ void RigidBody::DoInstanceCollision2d(float dT)
         }
     }
 }
-
-static_assert(__alignof(RBGrid) == 4, "Preserve source alignment");

@@ -17,11 +17,11 @@
 #include "../../interfaces/simables/ISuspension.h"
 class ICheater;
 #include "../../Main/AEClient.h"
-// Original named fields and complete native engine/factory/lifetime chain.
+
 #include "../../interfaces/simables/INISCarControl.h"
 class EngineSpline : protected VehicleBehavior, protected ITransmission, protected IEngine, public IAttributeable, public INISCarEngine {
 public:
-    static Behavior* Construct(const BehaviorParams&);
+    static Behavior* Construct(const BehaviorParams& params);
     float GetMaxHorsePower() const ;
     float GetMinHorsePower() const ;
     float GetHorsePower() const ;
@@ -30,13 +30,13 @@ public:
     float GetPeakTorqueRPM() const ;
     float GetRedline() const ;
     float GetMinRPM() const ;
-    void MatchSpeed(float) ;
+    void MatchSpeed(float speed) ;
     float GetNOSCapacity() const ;
     float GetNOSBoost() const ;
     bool IsNOSEngaged() const ;
     bool HasNOS() const ;
     float GetNOSFlowRate() const ;
-    void ChargeNOS(float) ;
+    void ChargeNOS(float amount) ;
     virtual bool IsEngineBraking();
     virtual bool IsShiftingGear();
     bool IsReversing() const ;
@@ -44,33 +44,33 @@ public:
     GearID GetTopGear() const ;
     GearID GetGear() const ;
     bool IsGearChanging() const ;
-    bool Shift(GearID) ;
+    bool Shift(GearID gear) ;
     float GetSpeedometer() const ;
     float GetMaxSpeedometer() const ;
-    float GetShiftPoint(GearID,GearID) const ;
+    float GetShiftPoint(GearID from_gear,GearID to_gear) const ;
     ShiftStatus GetShiftStatus() const ;
     ShiftPotential GetShiftPotential() const ;
     void Reset() ;
-    void OnTaskSimulate(float) ;
-    void OnBehaviorChange(const UCrc32&) ;
-    void OnAttributeChange(const Attrib::Collection*,unsigned int) ;
-    virtual ShiftPotential GetShiftPotential(GearID,float) const;
-    void RestoreState() ; void SetNitro(bool) ; void SetNeutralRev(bool,float,float) ;
+    void OnTaskSimulate(float dT) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
+    void OnAttributeChange(const Attrib::Collection* collection,unsigned int attribkey) ;
+    virtual ShiftPotential GetShiftPotential(GearID gear,float rpm) const;
+    void RestoreState() ; void SetNitro(bool b) ; void SetNeutralRev(bool b,float throttle,float speed) ;
 protected:
-    EngineSpline(const BehaviorParams&); ~EngineSpline() ;
-    float GetAVRpmRatio(int); float GetGearMaxAV(int); float GetTorquePoint(float) const;
+    EngineSpline(const BehaviorParams& bp); ~EngineSpline() ;
+    float GetAVRpmRatio(int whichGear); float GetGearMaxAV(int whichGear); float GetTorquePoint(float rpm) const;
     unsigned int GetNumGearRatios() const;
-    float GetGearRatio(unsigned int) const;
-    float GetGearEfficiency(unsigned int) const;
+    float GetGearRatio(unsigned int idx) const;
+    float GetGearEfficiency(unsigned int idx) const;
     float GetFinalGear() const;
-    float GetShiftDelay(unsigned int) const;
+    float GetShiftDelay(unsigned int gear) const;
     bool RearWheelDrive() const;
     bool FrontWheelDrive() const;
     void AutoShift();
     void CalcShiftPoints();
     float GetDifferentialAngularVelocity() const;
-    float CalcSpeedometer(float,unsigned int) const;
-    float GetShiftUpRPM(int); float GetShiftDownRPM(int);
+    float CalcSpeedometer(float rpm,unsigned int gear) const;
+    float GetShiftUpRPM(int gear); float GetShiftDownRPM(int gear);
 private:
     int mGear; int mDesiredGear; float mGearShiftTimer; float mThrottle;
     float mShiftUpRPM[10]; float mShiftDownRPM[10];
@@ -84,54 +84,45 @@ private:
     bool mNitro; float mNOSCapacity; float mMaxTorque; float mMaxTorqueRPM; float mMaxHP;
 };
 
-
 float EngineSpline::GetMaxHorsePower() const
 {
     return mMaxHP;
 }
-
 
 float EngineSpline::GetRPM() const
 {
     return mRPM;
 }
 
-
 float EngineSpline::GetMaxRPM() const
 {
     return mEngineInfo.MAX_RPM();
 }
-
 
 float EngineSpline::GetPeakTorqueRPM() const
 {
     return mMaxTorqueRPM;
 }
 
-
 float EngineSpline::GetRedline() const
 {
     return mEngineInfo.RED_LINE();
 }
-
 
 float EngineSpline::GetMinRPM() const
 {
     return mEngineInfo.IDLE();
 }
 
-
 float EngineSpline::GetDriveTorque() const
 {
     return 0.0f;
 }
 
-
 GearID EngineSpline::GetGear() const
 {
     return static_cast<GearID>(mGear);
 }
-
 
 bool EngineSpline::IsGearChanging() const
 {
@@ -139,24 +130,20 @@ bool EngineSpline::IsGearChanging() const
     return false;
 }
 
-
 bool EngineSpline::IsReversing() const
 {
     return mGear==G_REVERSE;
 }
-
 
 ShiftStatus EngineSpline::GetShiftStatus() const
 {
     return SHIFT_STATUS_NORMAL;
 }
 
-
 ShiftPotential EngineSpline::GetShiftPotential() const
 {
     return SHIFT_POTENTIAL_NONE;
 }
-
 
 float EngineSpline::GetShiftPoint(GearID from_gear,GearID to_gear) const
 {
@@ -167,66 +154,55 @@ float EngineSpline::GetShiftPoint(GearID from_gear,GearID to_gear) const
     return 0.0f;
 }
 
-
 GearID EngineSpline::GetTopGear() const
 {
     return static_cast<GearID>(GetNumGearRatios()-1);
 }
-
 
 unsigned int EngineSpline::GetNumGearRatios() const
 {
     return mTranyInfo.Num_GEAR_RATIO();
 }
 
-
 bool EngineSpline::IsEngineBraking()
 {
     return mEngineBraking;
 }
-
 
 bool EngineSpline::IsShiftingGear()
 {
     return mGearShiftTimer>0.0f;
 }
 
-
-void EngineSpline::OnAttributeChange(const Attrib::Collection*,unsigned int)
+void EngineSpline::OnAttributeChange(const Attrib::Collection* collection,unsigned int attribkey)
 {
 
 }
-
 
 float EngineSpline::GetNOSCapacity() const
 {
     return mNOSCapacity;
 }
 
-
 float EngineSpline::GetNOSBoost() const
 {
     return 1.0f;
 }
-
 
 bool EngineSpline::IsNOSEngaged() const
 {
     return mNitro;
 }
 
-
 bool EngineSpline::HasNOS() const
 {
     return mNOSInfo.NOS_CAPACITY()>0.0f;
 }
 
-
 float EngineSpline::GetNOSFlowRate() const
 {
     return mNOSInfo.FLOW_RATE();
 }
-
 
 void EngineSpline::ChargeNOS(float charge)
 {
@@ -239,13 +215,11 @@ void EngineSpline::ChargeNOS(float charge)
     else mNOSCapacity=1.0f;
 }
 
-
 float EngineSpline::GetMinHorsePower() const
 {
     const float rpm=mEngineInfo.IDLE();
     return Physics::Info::Torque(mEngineInfo,rpm)*rpm*0.00019040366169065237f;
 }
-
 
 float EngineSpline::GetHorsePower() const
 {
@@ -257,7 +231,6 @@ float EngineSpline::GetHorsePower() const
     return (boost+1.0f)*torque*static_cast<const volatile float&>(torqueScale)*mThrottle*mRPM*static_cast<const volatile float&>(poundFeetScale)*0.00019040366169065237f;
 }
 
-
 float EngineSpline::GetSpeedometer() const
 {
     const float rpm=mAngularVelocity*9.549296379089355f;
@@ -265,27 +238,23 @@ float EngineSpline::GetSpeedometer() const
     return Physics::Info::Speedometer(mTranyInfo,mEngineInfo,mTireInfo,rpm,gear,0);
 }
 
-
-ShiftPotential EngineSpline::GetShiftPotential(GearID,float) const
+ShiftPotential EngineSpline::GetShiftPotential(GearID gear,float rpm) const
 {
     return SHIFT_POTENTIAL_NONE;
 }
-
 
 void EngineSpline::SetNitro(bool nitro)
 {
     mNitro=nitro;
 }
 
-
-void EngineSpline::SetNeutralRev(bool enabled,float fraction,float speed)
+void EngineSpline::SetNeutralRev(bool enabled,float throttle,float speed)
 {
     mNeutralRev=enabled;
-    const float rpm=(mEngineInfo.RED_LINE()-mEngineInfo.IDLE())*fraction+mEngineInfo.IDLE();
+    const float rpm=(mEngineInfo.RED_LINE()-mEngineInfo.IDLE())*throttle+mEngineInfo.IDLE();
     mNeutralRevSpeed=speed;
     mNeutralRevRPM=rpm;
 }
-
 
 void EngineSpline::RestoreState()
 {
@@ -299,7 +268,6 @@ void EngineSpline::RestoreState()
     mAngularVelocity=idle*0.10471975803375244f;
 }
 
-
 void EngineSpline::Reset()
 {
     mAngularVelocity=0.0f;
@@ -310,12 +278,10 @@ void EngineSpline::Reset()
     CalcShiftPoints();
 }
 
-
 void EngineSpline::CalcShiftPoints()
 {
     Physics::Info::ShiftPoints(mTranyInfo,mEngineInfo,mInductionInfo,mShiftUpRPM,mShiftDownRPM,10);
 }
-
 
 bool EngineSpline::Shift(GearID gear)
 {
@@ -331,7 +297,6 @@ bool EngineSpline::Shift(GearID gear)
     return true;
 }
 
-
 float EngineSpline::GetMaxSpeedometer() const
 {
     const unsigned int count=GetNumGearRatios();
@@ -344,14 +309,11 @@ float EngineSpline::GetMaxSpeedometer() const
     return speed;
 }
 
-
 float EngineSpline::GetGearRatio(unsigned int idx) const
 { return mTranyInfo.GEAR_RATIO(idx); }
 
-
 float EngineSpline::GetGearEfficiency(unsigned int idx) const
 { return mTranyInfo.GEAR_EFFICIENCY(idx); }
-
 
 float EngineSpline::GetShiftDelay(unsigned int gear) const
 {
@@ -363,17 +325,13 @@ float EngineSpline::GetShiftDelay(unsigned int gear) const
     return layout->SHIFT_SPEED * *fallback;
 }
 
-
 bool EngineSpline::RearWheelDrive() const
 { return mTranyInfo.TORQUE_SPLIT()<1.0f; }
-
 
 bool EngineSpline::FrontWheelDrive() const
 { return mTranyInfo.TORQUE_SPLIT()>0.0f; }
 
-
 float EngineSpline::GetFinalGear() const { return mTranyInfo.FINAL_GEAR(); }
-
 
 float EngineSpline::GetTorquePoint(float rpm) const
 {
@@ -382,18 +340,14 @@ float EngineSpline::GetTorquePoint(float rpm) const
     return static_cast<float>((boost*ftlbs)*1.35580003261566162109375f);
 }
 
-
 float EngineSpline::GetShiftUpRPM(int gear) { return mShiftUpRPM[gear]; }
 
-
 float EngineSpline::GetShiftDownRPM(int gear) { return mShiftDownRPM[gear]; }
-
 
 float EngineSpline::CalcSpeedometer(float rpm,unsigned int gear) const
 {
     return Physics::Info::Speedometer(mTranyInfo,mEngineInfo,mTireInfo,rpm,static_cast<GearID>(gear),0);
 }
-
 
 void EngineSpline::AutoShift()
 {
@@ -436,7 +390,6 @@ void EngineSpline::AutoShift()
         Shift(static_cast<GearID>(currentGear-1));
 }
 
-
 float EngineSpline::GetDifferentialAngularVelocity() const
 {
     float into_gearbox=0.0f;
@@ -457,7 +410,6 @@ float EngineSpline::GetDifferentialAngularVelocity() const
     }
     return into_gearbox;
 }
-
 
 void EngineSpline::MatchSpeed(float speed)
 {
@@ -496,10 +448,8 @@ void EngineSpline::MatchSpeed(float speed)
     mAngularVelocity=static_cast<float>((total_gear_ratio*differential_w)*power_range+min_w);
 }
 
-
 EngineSpline::~EngineSpline() {}
 
-// Native006A1480..006A1518. The ratio stays in the x87 register stack.
 float EngineSpline::GetGearMaxAV(int whichGear)
 {
     const float efficiency=mTranyInfo.GEAR_EFFICIENCY(static_cast<unsigned int>(whichGear));
@@ -509,7 +459,6 @@ float EngineSpline::GetGearMaxAV(int whichGear)
     return static_cast<float>((static_cast<float>(mEngineInfo.RED_LINE())/ratio)*0.10471975803375244f);
 }
 
-// Native006A1520..006A155D.
 float EngineSpline::GetAVRpmRatio(int whichGear)
 {
     const float gearMaxVel=GetGearMaxAV(whichGear);
@@ -517,7 +466,6 @@ float EngineSpline::GetAVRpmRatio(int whichGear)
     return static_cast<float>((1.0f/gearMaxVel)*mEngineInfo.RED_LINE());
 }
 
-// Native006A13E0..006A142D; the two checks are independent.
 void EngineSpline::OnBehaviorChange(const UCrc32& mechanic)
 {
     if(mechanic.GetValue()==BEHAVIOR_MECHANIC_INPUT.GetHash32())
@@ -528,7 +476,6 @@ void EngineSpline::OnBehaviorChange(const UCrc32& mechanic)
 
 float Engine_SmoothRPM(bool is_shifting,GearID gear,float dT,float old_rpm,float new_rpm,float engine_inertia);
 
-// Native006A1AC0..006A1DA6; includes both neutral-rev and road-speed branches.
 void EngineSpline::OnTaskSimulate(float dT)
 {
     if(!mIInput||!mSuspension)return;
@@ -581,7 +528,6 @@ void EngineSpline::OnTaskSimulate(float dT)
     mIInput->SetControlGas(mThrottle);
 }
 
-// Native006B3EF0..006B41C1. Both native ShiftPoints calls are preserved.
 EngineSpline::EngineSpline(const BehaviorParams& bp)
     : VehicleBehavior(bp,0),ITransmission(bp.fowner),IEngine(bp.fowner),
       IAttributeable(),INISCarEngine(bp.fowner),mGear(G_NEUTRAL),mDesiredGear(G_NEUTRAL),
@@ -601,15 +547,9 @@ EngineSpline::EngineSpline(const BehaviorParams& bp)
     CalcShiftPoints();
 }
 
-// Native006B6DA0..006B6E02.
 Behavior* EngineSpline::Construct(const BehaviorParams& params)
 {
     return new EngineSpline(params);
 }
 
-// Original __EngineSpline prototype; native CRT00888770 storage009382C4.
 Behavior::Prototype __EngineSpline(UCrc32("EngineSpline"),&EngineSpline::Construct);
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(EngineSpline)==0x160,"PC EngineSpline allocation geometry");
-#endif

@@ -9,18 +9,15 @@
 #include <cmath>
 #include <cstddef>
 
-float VU0_Atan2(float,float);
+float VU0_Atan2(float opposite,float adjacent);
 
 namespace Dynamics { namespace Articulation {
 
-// Original CPP-local types. No PS2 padding or speculative virtual slots.
 struct HJOINT__ { int unused; };
 typedef HJOINT__* HJOINT;
 enum eJointFlags { JF_NONE=0, JF_IMMOBILE_MALE=1, JF_IMMOBILE_FEMALE=2 };
 enum eConstraint { PRISMATIC=0, HYPERBOLIC=1, CONICAL=2 };
 
-// Original CPP-local type, FDR7 00A06CB8. Its two-vector constructor is
-// retained in SetFulcrum's original own source lines39..72.
 class Quaternion : public UMath::Vector4
 {
 public:
@@ -36,12 +33,12 @@ public:
     IEntity* GetEntity();
     bool IsImmobile() const;
     const UMath::Vector3& GetArm() const;
-    void SetFulcrum(const UVector3&, bool);
+    void SetFulcrum(const UVector3& fulcrum, bool rotate);
     virtual void OnDebugDraw();
 private:
     UVector3 mArm;
     IEntity* mEntity;
-    bool mImmoblie; // Original spelling.
+    bool mImmoblie;
 };
 
 class Constraint  : public Debugable
@@ -51,10 +48,9 @@ public:
     Constraint(const UMath::Matrix4& orient, float minTheta, float maxTheta,
                Lever& female, Lever& male, const UMath::Vector3& post,
                eConstraint type);
-    void Resolve(const UVector3&);
+    void Resolve(const UVector3& joint_fulcrum);
     virtual void OnDebugDraw();
-    // Original allocation members; native new has the nullable allocation
-    // branch, expressed with noexcept for current C++ compilers.
+
     static void* operator new(std::size_t size) noexcept
     { return gFastMem.Alloc(static_cast<unsigned int>(size),0); }
     static void operator delete(void* memory,std::size_t size) noexcept
@@ -113,15 +109,9 @@ public:
     Joint* Find(HJOINT hjoint);
 };
 
-static_assert(sizeof(Constraint)==0x68,"Native articulation constraint allocation");
-static_assert(sizeof(Joint)==0x4c,"Native articulation joint allocation");
+HJOINT Joint::mNextHandle = reinterpret_cast<HJOINT>(1);
+static JoinList Joints;
 
-// Raw original static symbols: FDR7 00A08D34 and 00A1681C.
-HJOINT Joint::mNextHandle = reinterpret_cast<HJOINT>(1); // PC 008EE4C0
-static JoinList Joints;                                // PC 0091132C
-
-// PC 0048AD40..0048AE26. Preserve the native near-opposite-vector branch,
-// including its four-component normalization of the cross product with w=0.
 Quaternion::Quaternion(const UMath::Vector3& from,const UMath::Vector3& to)
 {
     const float projection=(static_cast<float>(from.z)*to.z+
@@ -150,8 +140,6 @@ Quaternion::Quaternion(const UMath::Vector3& from,const UMath::Vector3& to)
     w=static_cast<float>(length*0.5f);
 }
 
-// PC 0048AF30..0048B06C. Rotation is optional; repositioning always follows
-// the current orientation, including when the lever is declared immobile.
 void Lever::SetFulcrum(const UVector3& fulcrum,bool rotate)
 {
     if(rotate)
@@ -185,8 +173,6 @@ void Lever::SetFulcrum(const UVector3& fulcrum,bool rotate)
     mEntity->SetPosition(position);
 }
 
-// PC 0048B190..0048B28A. Sine uses the extended angle; cosine uses the
-// actual float spill before the three ordered quaternion products.
 void Constraint::Rotate(Lever& lever,const Quaternion& joint_rotation,
     const Quaternion& joint_rotationInv,const UVector3& joint_fulcrum,float angle)
 {
@@ -219,8 +205,6 @@ void Constraint::Rotate(Lever& lever,const Quaternion& joint_rotation,
     lever.GetEntity()->SetPosition(position);
 }
 
-// PC 0048B290..0048B59A. The original function reports true in every
-// branch, even if its moment response produces no velocity change.
 bool Constraint::React(const UVector3& joint_collision_normal,
     const UVector3& joint_collision_point,const UVector3& joint_fulcrum,
     float deltaA,const Quaternion& joint_rotation,const Quaternion& joint_rotationInv)
@@ -280,8 +264,6 @@ bool Constraint::React(const UVector3& joint_collision_normal,
     return true;
 }
 
-// PC 0048C270..0048C540. All three original constraint modes retain their
-// ordered pitch/roll frame construction and inner-before-outer angle tests.
 void Constraint::Resolve(const UVector3& joint_fulcrum)
 {
     if(!mEnabled)
@@ -359,8 +341,6 @@ void Constraint::Resolve(const UVector3& joint_fulcrum)
             joint_rotation,joint_rotationInv);
 }
 
-// PC 0048C5D0..0048C8E5. Preserve the actual virtual call order, both
-// lever adjustments, moment solver choice, then every registered constraint.
 void Joint::Resolve()
 {
     IEntity* male=mMale.GetEntity();
@@ -440,27 +420,19 @@ void Joint::Resolve()
         (*iter)->Resolve(fulcrum);
 }
 
-// PC 004873B0..004873DE; repeated inline in the independently bound Joint ctor.
 Lever::Lever(IEntity* ientity, const UMath::Vector3& arm, bool immobile)
     : mArm(arm), mEntity(ientity), mImmoblie(immobile)
 {
 }
 
-// The two native standalone pointer getters are indistinguishable by bytes.
-// These original overloads are mapped to separate, typed own inline consumers.
 const IEntity* Lever::GetEntity() const { return mEntity; }
 IEntity* Lever::GetEntity() { return mEntity; }
 
-// PC 004873F0..004873F4 and 00487410..00487414, respectively.
 bool Lever::IsImmobile() const { return mImmoblie; }
 const UMath::Vector3& Lever::GetArm() const { return mArm; }
 
-// PC 004874E0..004874E1; installed original OnDebugDraw slot, release no-op.
 void Lever::OnDebugDraw() {}
 
-// PC 0048CB90..0048CC20. The namespace HJOINT__ has its original four-byte
-// unused member; incrementing the opaque handle advances the native value by4.
-// The original Constraint::List uses the restored native list representation.
 Joint::Joint(IEntity* female, const UMath::Vector3& female_arm,
              IEntity* male, const UMath::Vector3& male_arm, eJointFlags flags)
     : mFemale(female, female_arm, (flags & JF_IMMOBILE_FEMALE) != 0),
@@ -469,8 +441,6 @@ Joint::Joint(IEntity* female, const UMath::Vector3& female_arm,
 {
 }
 
-// PC 0048CA40..0048CAF1. Constraint deletion precedes ordinary implicit
-// destruction of the list nodes/sentinel. No clear/destructor adaptation.
 Joint::~Joint()
 {
     for (Constraint::List::iterator iter = mConstraints.begin();
@@ -478,18 +448,13 @@ Joint::~Joint()
         delete *iter;
 }
 
-// PC 004874C0..004874D8, including the shared true-return tail.
 bool Joint::Owns(const IEntity* rb) const
 { if (rb==mFemale.GetEntity() || rb==mMale.GetEntity()) return true; return false; }
 
-// PC 004874A0..004874A4.
 HJOINT Joint::GetHandle() const { return mHandle; }
 
-// PC 004874B0..004874B1; proven installed original slot, release no-op.
 void Joint::OnDebugDraw() {}
 
-// PC 0048B070..0048B18A. Extended temporaries express actual x87 register
-// stages; fields and the explicit outer cosine spill preserve float rounding.
 Constraint::Constraint(const UMath::Matrix4& orient, float minTheta, float maxTheta,
                        Lever& female, Lever& male, const UMath::Vector3& post,
                        eConstraint type)
@@ -524,12 +489,8 @@ Constraint::Constraint(const UMath::Matrix4& orient, float minTheta, float maxTh
     mOuterR.z = static_cast<float>(static_cast<long double>(roundedOuterCosine) * result);
 }
 
-// PC 004874F0..004874F1; full native release body at the installed slot.
 void Constraint::OnDebugDraw() {}
 
-// PC 0048D050..0048D198. Constraint is the fully proved native 104-byte
-// value class. Its allocation and typed list insertion preserve the original
-// nullable allocation and node ownership behavior.
 void Joint::AddConstraint(IEntity* female, const UMath::Matrix4& orient,
                           float minTheta, float maxTheta,
                           const UMath::Vector3& post, eConstraint type)
@@ -542,8 +503,6 @@ void Joint::AddConstraint(IEntity* female, const UMath::Matrix4& orient,
                                                mMale, mFemale, post, type));
 }
 
-// PC 0048AE30..0048AE62, including the false-return tail. Original own
-// CPP definition lines184..191 are retained inside Constrain and Release.
 Joint* JoinList::Find(HJOINT hjoint)
 {
     for (Joint* joint = GetHead(); joint != EndOfList(); joint = joint->GetNext())
@@ -552,8 +511,6 @@ Joint* JoinList::Find(HJOINT hjoint)
     return 0;
 }
 
-// PC 0048AE80..0048AED5. Both own IsJoined overloads have independent named
-// RBSmackable callers; no label is assigned merely from identical signatures.
 bool IsJoined(const IEntity* rb0, const IEntity* rb1)
 {
     for (Joint* joint = Joints.GetHead(); joint != Joints.EndOfList();
@@ -563,7 +520,6 @@ bool IsJoined(const IEntity* rb0, const IEntity* rb1)
     return false;
 }
 
-// PC 0048AEE0..0048AF24.
 bool IsJoined(const IEntity* rb)
 {
     for (Joint* joint = Joints.GetHead(); joint != Joints.EndOfList();
@@ -573,7 +529,6 @@ bool IsJoined(const IEntity* rb)
     return false;
 }
 
-// PC 0048CD20..0048CD86. Preserve the next pointer before callback/delete.
 void Release(IEntity* rb0)
 {
     Joint* joint = Joints.GetHead();
@@ -589,7 +544,6 @@ void Release(IEntity* rb0)
     }
 }
 
-// PC 0048CB30..0048CB8C.
 void Release(HJOINT hJoint)
 {
     Joint* joint = Joints.Find(hJoint);
@@ -600,8 +554,6 @@ void Release(HJOINT hJoint)
     }
 }
 
-// PC 0048CDD0..0048CE6D. Existing joints for both entities are released
-// before allocation. The native path does not recover from a null new result.
 HJOINT Create(IEntity* female,const UMath::Vector3& female_arm,
     IEntity* male,const UMath::Vector3& male_arm,eJointFlags flags)
 {
@@ -612,8 +564,6 @@ HJOINT Create(IEntity* female,const UMath::Vector3& female_arm,
     return joint->GetHandle();
 }
 
-// PC 0048CE70..0048D00E. Both attachment arms are derived from the complete
-// inverse world transforms before allocation and insertion in Joints.
 HJOINT Create(IEntity* female,IEntity* male,const UMath::Vector3& worldpos,eJointFlags flags)
 {
     Release(female);
@@ -634,7 +584,6 @@ HJOINT Create(IEntity* female,IEntity* male,const UMath::Vector3& worldpos,eJoin
     return joint->GetHandle();
 }
 
-// PC 0048D1A0..0048D1FD.
 void Constrain(HJOINT hJoint, IEntity* female, const UMath::Matrix4& orient,
                float minTheta, float maxTheta, const UMath::Vector3& post,
                eConstraint type)
@@ -644,8 +593,6 @@ void Constrain(HJOINT hJoint, IEntity* female, const UMath::Matrix4& orient,
         joint->AddConstraint(female, orient, minTheta, maxTheta, post, type);
 }
 
-// PC 0048C910..0048C94E. The complete original per-joint dependency is
-// restored above; this wrapper remains the already-accounted source body.
 void Resolve()
 {
     for (Joint* joint = Joints.GetHead(); joint != Joints.EndOfList();

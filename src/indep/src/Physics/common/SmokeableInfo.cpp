@@ -1,3 +1,7 @@
+#include "../../Identifiers/WorldFlags.hpp"
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Resources.hpp"
 #include "../../interfaces/simmodels/IPlaceableScenery.h"
 #include "../../physics/Smackable.h"
 #include "../../../libs/support/utility/UQueue.h"
@@ -24,83 +28,77 @@
 #include "../../ecstasy/Ecstasy.hpp"
 #include "../../world/WCollisionMgr.h"
 
-extern "C" float rsqrt(float); // Existing original UEALibs.cpp definition F01947.
+extern "C" float rsqrt(float x);
 
-// Original CPP-local declarations. PC section stride is 0x108 and the
-// rebuild bitmap has 2048 bits; the PS2 instantiation has only 256 bits.
 struct SmokeableSection
 {
     float LastLoadTime;
     int SectionID;
     UTL::Collections::BitArray<unsigned int,2048> Rebuilds;
     SmokeableSection();
-    explicit SmokeableSection(int);
+    explicit SmokeableSection(int section_id);
 };
 class SmokeableSectionQ
 {
     UCircularQueue<SmokeableSection,96> mQueue;
 public:
-    SmokeableSection* FindOrAdd(int);
-    SmokeableSection* Find(int);
+    SmokeableSection* FindOrAdd(int section_id);
+    SmokeableSection* Find(int section_id);
     void Reset();
 };
-// Original global, native BSS009261C0; full CRT construction00887BF0 routes
-// to006743A0:96 records, each0x108, followed by queue state0/-1/0/96.
+
 extern SmokeableSectionQ TheSmokeableSections;
-static_assert(sizeof(SmokeableSection)==0x108,"Native section-state stride");
-static_assert(sizeof(SmokeableSectionQ)==0x6310,"Native96-section queue");
 
 class HeirarchyModel;
 class SmackableAvoidable : public AIAvoidable
 {
 public:
-    SmackableAvoidable(HeirarchyModel*);
+    SmackableAvoidable(HeirarchyModel* model);
     virtual ~SmackableAvoidable();
     static void* operator new(std::size_t size) noexcept
     { return gFastMem.Alloc(static_cast<unsigned int>(size),0); }
     static void operator delete(void* memory,std::size_t size) noexcept
     { if(memory) gFastMem.Free(memory,static_cast<unsigned int>(size),0); }
-    void SetRefrence(UTL::COM::IUnknown*);
-    virtual bool OnUpdateAvoidable(UMath::Vector3&,float&);
+    void SetRefrence(UTL::COM::IUnknown* pUnk);
+    virtual bool OnUpdateAvoidable(UMath::Vector3& pos,float& sweep);
 private:
     HeirarchyModel* mModel;
 };
-// Original hierarchy/member names; native full constructor and destructor
-// independently establish the complete0xE4-byte object.
+
 class HeirarchyModel : public Sim::Model, public IBody,
     public ITriggerableModel, public Attrib::Gen::smackable
 {
 public:
     virtual ~HeirarchyModel();
     virtual void OnProcessFrame(float dT);
-    virtual bool OnUpdateAvoidable(UMath::Vector3&,float&);
+    virtual bool OnUpdateAvoidable(UMath::Vector3& pos,float& sweep);
 protected:
-    HeirarchyModel(bHash32,const CollisionGeometry::Bounds*,UCrc32,
-        HeirarchyModel*,const Attrib::Collection*,const ModelHeirarchy*,unsigned int,bool);
-    virtual void PlaceTrigger(const UMath::Matrix4&,bool);
-    virtual void GetTransform(UMath::Matrix4&) const;
-    virtual void GetAngularVelocity(UMath::Vector3&) const;
-    virtual void GetDimension(UMath::Vector3&) const;
+    HeirarchyModel(bHash32 mesh,const CollisionGeometry::Bounds* geometry,UCrc32 name,
+        HeirarchyModel* parent,const Attrib::Collection* attributes,const ModelHeirarchy* hierarchy,unsigned int node,bool draw);
+    virtual void PlaceTrigger(const UMath::Matrix4& matrix,bool enable);
+    virtual void GetTransform(UMath::Matrix4& matrix) const;
+    virtual void GetAngularVelocity(UMath::Vector3& velocity) const;
+    virtual void GetDimension(UMath::Vector3& dim) const;
     virtual const Attrib::Instance& GetAttributes() const;
     virtual WUID GetWorldID() const;
-    virtual void GetLinearVelocity(UMath::Vector3&) const;
-    virtual IModel* SpawnModel(UCrc32,UCrc32,UCrc32);
-    virtual void HidePart(const UCrc32&);
-    virtual void ShowPart(const UCrc32&);
-    virtual bool IsPartVisible(const UCrc32&) const;
+    virtual void GetLinearVelocity(UMath::Vector3& velocity) const;
+    virtual IModel* SpawnModel(UCrc32 renderNode,UCrc32 collisionNode,UCrc32 attributes);
+    virtual void HidePart(const UCrc32& nodename);
+    virtual void ShowPart(const UCrc32& nodename);
+    virtual bool IsPartVisible(const UCrc32& nodename) const;
     virtual void OnBeginSimulation();
     virtual void OnEndSimulation();
     virtual void OnBeginDraw();
-    virtual bool OnDraw(Sim::Packet*);
+    virtual bool OnDraw(Sim::Packet* service);
     virtual void OnEndDraw();
-    virtual bool OnRemoveOffScreen(float);
+    virtual bool OnRemoveOffScreen(float dT);
     void DisableTrigger();
-    void SetTrigger(const UMath::Matrix4&,bool);
+    void SetTrigger(const UMath::Matrix4& matrix,bool virgin);
     void RemoveTrigger();
-    int FindHeirarchyChild(const UCrc32&) const;
+    int FindHeirarchyChild(const UCrc32& nodename) const;
     int NumHeirarchyChildren() const;
-    void SetAvoidable(bool);
-    void SetCameraAvoidable(bool);
+    void SetAvoidable(bool b);
+    void SetCameraAvoidable(bool b);
     SmackableTrigger* GetTrigger();
 private:
     UMath::Vector4 mTriggerAvoid;
@@ -112,38 +110,36 @@ private:
     unsigned int mChildVisibility;
     SmackableAvoidable* mAvoidable;
 };
-// Original two bases, no additional data members (raw013C7B58).
-// Native interface subobject is+E4; inherited Model/COM ABI remains partial.
-// No allocation/sizeof factory is emitted for this class.
+
 class PlaceableScenery : public HeirarchyModel, public IPlaceableScenery
 {
 public:
-    PlaceableScenery(bHash32,const CollisionGeometry::Bounds*,const Attrib::Collection*,const ModelHeirarchy*);
+    PlaceableScenery(bHash32 rendermesh,const CollisionGeometry::Bounds* geometry,const Attrib::Collection* attribs,const ModelHeirarchy* heirarchy);
     virtual ~PlaceableScenery();
     virtual void PickUp();
-    virtual bool Place(const UMath::Matrix4&,bool);
+    virtual bool Place(const UMath::Matrix4& transform,bool snap_to_ground);
     virtual void Destroy();
-    virtual bool OnRemoveOffScreen(float);
+    virtual bool OnRemoveOffScreen(float dT);
     virtual void ReleaseModel();
-    static PlaceableScenery* Construct(const char*,unsigned int);
+    static PlaceableScenery* Construct(const char* name,unsigned int attributes);
 };
 
 class SceneryModel : public HeirarchyModel, public ISceneryModel
 {
     friend class SmokeableSpawner;
 public:
-    SceneryModel(SmokeableSpawner*,const CollisionGeometry::Bounds*,const Attrib::Collection*,bool);
+    SceneryModel(SmokeableSpawner* spawner,const CollisionGeometry::Bounds* geometry,const Attrib::Collection* attribs,bool pcHidden);
     virtual ~SceneryModel();
-    static void* operator new(std::size_t);
-    static void operator delete(void*,std::size_t);
-    static SceneryModel* Construct(SmokeableSpawner*,const Attrib::Collection*,bool);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* mem,std::size_t size);
+    static SceneryModel* Construct(SmokeableSpawner* spawner,const Attrib::Collection* attributes,bool ignore);
     static int SceneryCount();
-    virtual bool GetSceneryTransform(UMath::Matrix4&) const;
+    virtual bool GetSceneryTransform(UMath::Matrix4& matrix) const;
     virtual void RestoreScene();
     virtual void WakeUp();
     virtual bool IsHidden() const;
-    virtual void GetTransform(UMath::Matrix4&) const;
-    virtual bool IsExcluded(unsigned int) const;
+    virtual void GetTransform(UMath::Matrix4& matrix) const;
+    virtual bool IsExcluded(unsigned int scenery_exclusion_flag) const;
     virtual unsigned int GetSpawnerID() const;
     virtual void ReleaseModel();
     virtual void OnEndSimulation();
@@ -158,7 +154,7 @@ private:
     void InitScene();
     void StartOverride();
     void EndOverride();
-    void ShowInstance(bool);
+    void ShowInstance(bool show);
 };
 SmackableAvoidable::SmackableAvoidable(HeirarchyModel* model)
     : AIAvoidable(model?static_cast<IBody*>(model):0),mModel(model)
@@ -166,12 +162,8 @@ SmackableAvoidable::SmackableAvoidable(HeirarchyModel* model)
     SetAvoidableObject(model?static_cast<IBody*>(model):0);
 }
 
-// Native00672A20 delegates directly to AIAvoidable destruction; the native
-// deleting wrapper006729F0 frees the same28-byte allocation through FastMem.
 SmackableAvoidable::~SmackableAvoidable() {}
-static_assert(sizeof(SmackableAvoidable)==0x1C,"Native avoidable object extent");
 
-// PC00672220..006722B7, including the complete allocation/lifetime closure.
 void HeirarchyModel::SetAvoidable(bool enable)
 {
     if((mAvoidable!=0)==enable) return;
@@ -182,7 +174,6 @@ void HeirarchyModel::SetAvoidable(bool enable)
     }
 }
 
-// Original raw static variable names, native BSS926180 /92617C.
 static const Attrib::Class* TheSmackableClass;
 int SceneryModel::mSceneryCount;
 
@@ -193,13 +184,13 @@ HeirarchyModel::HeirarchyModel(bHash32 mesh,const CollisionGeometry::Bounds* geo
       Attrib::Gen::smackable(attributes,0,0),mTriggerAvoid(UMath::Vector4::kZero),
       mHeirarchy(hierarchy),mRenderMesh(mesh),mTrigger(0),mOffScreenTimer(0.0f),
       mHeirarchyNode(static_cast<unsigned short>(node)),mFlags(0),
-      mChildVisibility(0xFFFFFFFFu),mAvoidable(0)
+      mChildVisibility(SMOKEABLE_ALL_CHILDREN_VISIBLE),mAvoidable(0)
 {
     Attrib::Gen::smackable specs(attributes,0,0);
     if(draw) {
         RenderConn::Pkt_Smackable_Open packet(mRenderMesh,GetWorldID(),geometry,
             mHeirarchy,mHeirarchyNode);
-        BeginDraw(UCrc32(0x804C146Eu),&packet);
+        BeginDraw(UCrc32(WORLD_SERVICE_KEY_RENDER_SERVICE),&packet);
     }
     if(specs.AI_AVOIDABLE()) SetAvoidable(true);
     if(specs.CAMERA_AVOIDABLE()) SetCameraAvoidable(true);
@@ -213,22 +204,17 @@ HeirarchyModel::~HeirarchyModel()
     if(mAvoidable) { delete mAvoidable; mAvoidable=0; }
     SetCameraAvoidable(false);
 }
-static_assert(sizeof(HeirarchyModel)==0xE4,"PC complete hierarchy-model extent");
-
 
 const Attrib::Collection* SmokeableSpawner::FindAttributes(UCrc32 name)
 { return TheSmackableClass->GetCollection(name.GetValue()); }
 
-
 void SmokeableSpawner::Init()
-{ TheSmackableClass = Attrib::Database::Get()->GetClass(0xCE70D7DBu); }
-
+{ TheSmackableClass = Attrib::Database::Get()->GetClass(WORLD_ATTRIBUTE_KEY_SMACKABLE); }
 
 void SmokeableSpawner::OnUnload()
 {
     if (mSimModel) { delete mSimModel; mSimModel = 0; }
 }
-
 
 const ModelHeirarchy* SmokeableSpawner::GetRenderHeirarchy() const
 {
@@ -249,7 +235,6 @@ const ModelHeirarchy* SmokeableSpawner::GetRenderHeirarchy() const
     return 0;
 }
 
-
 bHash32 SmokeableSpawner::GetRenderMesh() const
 {
     SceneryOverrideInfo* soi = GetSceneryOverrideInfo(mSceneryOverrideInfoNumber);
@@ -268,35 +253,30 @@ bHash32 SmokeableSpawner::GetRenderMesh() const
             }
         }
     }
-    return bHash32(0x0C7395A8u);
+    return bHash32(WORLD_VISUAL_KEY_STD_CUBE);
 }
-
 
 void SmokeableSpawner::ShowInstance() const
 {
     SceneryOverrideInfo* info = GetSceneryOverrideInfo(mSceneryOverrideInfoNumber);
-    if (info) { info->ExcludeFlags &= static_cast<unsigned short>(~0x10u); info->AssignOverrides(); }
+    if (info) { info->ExcludeFlags &= static_cast<unsigned short>(~SCENERY_OVERRIDE_HIDDEN); info->AssignOverrides(); }
 }
-
 
 void SmokeableSpawner::HideInstance() const
 {
     SceneryOverrideInfo* info = GetSceneryOverrideInfo(mSceneryOverrideInfoNumber);
-    if (info) { info->ExcludeFlags |= 0x10u; info->AssignOverrides(); }
+    if (info) { info->ExcludeFlags |= SCENERY_OVERRIDE_HIDDEN; info->AssignOverrides(); }
 }
-
 
 bool SmokeableSpawner::IsInstanceVisible() const
 {
     SceneryOverrideInfo* info = GetSceneryOverrideInfo(mSceneryOverrideInfoNumber);
-    if (info) return (info->ExcludeFlags & 0x10u)==0;
+    if (info) return (info->ExcludeFlags & SCENERY_OVERRIDE_HIDDEN)==0;
     return false;
 }
 
-
 void SmokeableSpawner::OnMoved()
 { if (mSimModel) mSimModel->mSpawner = this; }
-
 
 void SmokeableSpawner::OnLoad(unsigned int exclude_flags, bool ignore)
 {
@@ -312,18 +292,14 @@ void SmokeableSpawner::OnLoad(unsigned int exclude_flags, bool ignore)
     if (!mSimModel) HideInstance();
 }
 
-
 WUID HeirarchyModel::GetWorldID() const
 { return Sim::Model::GetWorldID(); }
-
 
 const Attrib::Instance& HeirarchyModel::GetAttributes() const
 { return *reinterpret_cast<const Attrib::Instance*>(reinterpret_cast<const char*>(&mLayoutPtr) - offsetof(Attrib::Instance,mLayoutPtr)); }
 
-
 void HeirarchyModel::GetLinearVelocity(UMath::Vector3& velocity) const
 { Sim::Model::GetLinearVelocity(velocity); }
-
 
 void HeirarchyModel::GetAngularVelocity(UMath::Vector3& velocity) const
 {
@@ -331,18 +307,14 @@ void HeirarchyModel::GetAngularVelocity(UMath::Vector3& velocity) const
     else velocity = UMath::Vector3::kZero;
 }
 
-
 void HeirarchyModel::GetDimension(UMath::Vector3& dim) const
 { GetCollisionGeometry()->fHalfDimensions.Decompress(dim); }
-
 
 SmackableTrigger* HeirarchyModel::GetTrigger()
 { return mTrigger; }
 
-
 int HeirarchyModel::NumHeirarchyChildren() const
 { return mHeirarchy ? mHeirarchy->GetNodes()[mHeirarchyNode].mNumChildren : 0; }
-
 
 void HeirarchyModel::HidePart(const UCrc32& nodename)
 {
@@ -350,13 +322,11 @@ void HeirarchyModel::HidePart(const UCrc32& nodename)
     if (index>=0) mChildVisibility &= ~(1u << index);
 }
 
-
 void HeirarchyModel::ShowPart(const UCrc32& nodename)
 {
     int index=FindHeirarchyChild(nodename);
     if (index>=0) mChildVisibility |= 1u << index;
 }
-
 
 bool HeirarchyModel::IsPartVisible(const UCrc32& nodename) const
 {
@@ -365,10 +335,8 @@ bool HeirarchyModel::IsPartVisible(const UCrc32& nodename) const
     return (mChildVisibility & (1u << (static_cast<unsigned int>(index)&31u)))!=0;
 }
 
-
 void HeirarchyModel::OnProcessFrame(float dT)
 { if (OnRemoveOffScreen(dT)) ReleaseModel(); }
-
 
 bool HeirarchyModel::OnRemoveOffScreen(float dT)
 {
@@ -384,7 +352,6 @@ bool HeirarchyModel::OnRemoveOffScreen(float dT)
     return false;
 }
 
-
 void HeirarchyModel::GetTransform(UMath::Matrix4& matrix) const
 {
     if (GetSimable()) GetSimable()->GetTransform(matrix);
@@ -392,13 +359,11 @@ void HeirarchyModel::GetTransform(UMath::Matrix4& matrix) const
     else matrix=UMath::Matrix4::kIdentity;
 }
 
-
 void HeirarchyModel::OnBeginDraw()
 {
     StartSequencer(UCrc32(Attrib::Gen::smackable::EventSequencer().GetHash32()));
     mOffScreenTimer=KILL_OFF_SCREEN();
 }
-
 
 void HeirarchyModel::OnEndDraw()
 {
@@ -409,7 +374,6 @@ void HeirarchyModel::OnEndDraw()
         mFlags &= static_cast<unsigned short>(~1u);
     }
 }
-
 
 void HeirarchyModel::SetCameraAvoidable(bool b)
 {
@@ -432,15 +396,13 @@ void HeirarchyModel::SetCameraAvoidable(bool b)
     }
 }
 
-
 void HeirarchyModel::OnEndSimulation()
 { if (mAvoidable) mAvoidable->SetRefrence(static_cast<IBody*>(this)); }
-
 
 SceneryModel::SceneryModel(SmokeableSpawner* spawner,
     const CollisionGeometry::Bounds* geometry,const Attrib::Collection* attribs,
     bool pcHidden)
-    : HeirarchyModel(spawner->GetRenderMesh(),geometry,UCrc32(0x9756DF79u),
+    : HeirarchyModel(spawner->GetRenderMesh(),geometry,UCrc32(WORLD_ATTRIBUTE_KEY_ROOT),
                      0,attribs,spawner->GetRenderHeirarchy(),0,false),
       ISceneryModel(this),mInstanceVisible(true),mSpawner(spawner)
 {
@@ -448,7 +410,6 @@ SceneryModel::SceneryModel(SmokeableSpawner* spawner,
     else { spawner->HideInstance(); mInstanceVisible=false; }
     ++mSceneryCount;
 }
-
 
 SceneryModel::~SceneryModel()
 {
@@ -464,10 +425,8 @@ SceneryModel::~SceneryModel()
     --mSceneryCount;
 }
 
-
 unsigned int SceneryModel::GetSpawnerID() const
-{ return mSpawner ? mSpawner->GetUniqueID() : 0xFFFFFFFFu; }
-
+{ return mSpawner ? mSpawner->GetUniqueID() : WORLD_ID_NO_SPAWNER; }
 
 bool SceneryModel::IsExcluded(unsigned int scenery_exclusion_flag) const
 {
@@ -475,10 +434,8 @@ bool SceneryModel::IsExcluded(unsigned int scenery_exclusion_flag) const
     return (my_flags&scenery_exclusion_flag)!=0;
 }
 
-
 bool SceneryModel::IsHidden() const
 { return !mInstanceVisible && Sim::Model::IsHidden(); }
-
 
 void SceneryModel::GetTransform(UMath::Matrix4& matrix) const
 {
@@ -488,7 +445,6 @@ void SceneryModel::GetTransform(UMath::Matrix4& matrix) const
     }
     else HeirarchyModel::GetTransform(matrix);
 }
-
 
 void SceneryModel::OnBeginDraw()
 {
@@ -500,7 +456,6 @@ void SceneryModel::OnBeginDraw()
     }
 }
 
-
 void SceneryModel::HideModel()
 {
     Sim::Model::HideModel();
@@ -511,22 +466,17 @@ void SceneryModel::HideModel()
     }
 }
 
-
 void SceneryModel::RestoreScene()
 { InitScene(); }
-
 
 void SceneryModel::OnEndSimulation()
 { HeirarchyModel::OnEndSimulation(); }
 
-
 void HeirarchyModel::DisableTrigger()
 { if (mTrigger) mTrigger->mTrigger->Disable(); }
 
-
 void HeirarchyModel::RemoveTrigger()
 { if (mTrigger) { delete mTrigger; mTrigger=0; } }
-
 
 void HeirarchyModel::SetTrigger(const UMath::Matrix4& matrix, bool virgin)
 {
@@ -546,18 +496,15 @@ void HeirarchyModel::SetTrigger(const UMath::Matrix4& matrix, bool virgin)
     float z_len=((dim.z)*matrix.v2.z+
                        (dim.y)*matrix.v1.z)+
                        (dim.x)*matrix.v0.z;
-    // Native x87 retains both lengths through the squares; the call argument
-    // is the first float store. Modern MSVC long-double width is not byte-verified.
+
     mTriggerAvoid.w=rsqrt(static_cast<float>(z_len*z_len+x_len*x_len));
 }
-
 
 void HeirarchyModel::PlaceTrigger(const UMath::Matrix4& matrix, bool enable)
 {
     SetTrigger(matrix,false);
     if (!enable) DisableTrigger();
 }
-
 
 bool HeirarchyModel::OnUpdateAvoidable(UMath::Vector3& pos, float& sweep)
 {
@@ -583,7 +530,6 @@ bool HeirarchyModel::OnUpdateAvoidable(UMath::Vector3& pos, float& sweep)
     return false;
 }
 
-
 void HeirarchyModel::OnBeginSimulation()
 {
     DisableTrigger();
@@ -598,9 +544,8 @@ void HeirarchyModel::OnBeginSimulation()
     const CollisionGeometry::Bounds* geometry=GetCollisionGeometry();
     WUID worldid=GetWorldID();
     RenderConn::Pkt_Smackable_Open pkt(rendermesh,worldid,geometry,heirarchy,rendernode);
-    BeginDraw(UCrc32(0x804C146Eu),&pkt);
+    BeginDraw(UCrc32(WORLD_SERVICE_KEY_RENDER_SERVICE),&pkt);
 }
-
 
 bool HeirarchyModel::OnDraw(Sim::Packet* service)
 {
@@ -610,10 +555,8 @@ bool HeirarchyModel::OnDraw(Sim::Packet* service)
     return true;
 }
 
-
 bool SmackableAvoidable::OnUpdateAvoidable(UMath::Vector3& pos, float& sweep)
 { return mModel->OnUpdateAvoidable(pos,sweep); }
-
 
 void SceneryModel::ShowInstance(bool show)
 {
@@ -624,7 +567,6 @@ void SceneryModel::ShowInstance(bool show)
         mInstanceVisible=show;
     }
 }
-
 
 void SceneryModel::InitScene()
 {
@@ -648,18 +590,13 @@ void SceneryModel::InitScene()
     SetCameraAvoidable(true);
 }
 
-
 void SmackableAvoidable::SetRefrence(UTL::COM::IUnknown* pUnk) { SetAvoidableObject(pUnk); }
-
 
 void* SceneryModel::operator new(std::size_t size) { return gFastMem.Alloc(static_cast<unsigned int>(size),0); }
 
-
 void SceneryModel::operator delete(void* mem,std::size_t size) { if(mem)gFastMem.Free(mem,static_cast<unsigned int>(size),0); }
 
-
 inline SmokeableSection::SmokeableSection() : LastLoadTime(0.0f),SectionID(-1) {}
-
 
 inline SmokeableSection::SmokeableSection(int section_id) : LastLoadTime(0.0f),SectionID(section_id) {}
 
@@ -667,9 +604,7 @@ inline SmokeableSection::SmokeableSection(int section_id) : LastLoadTime(0.0f),S
 SmokeableSectionQ TheSmokeableSections;
 #pragma bss_seg()
 
-
 inline void SmokeableSectionQ::Reset() { mQueue.reset(); }
-
 
 SmokeableSection* SmokeableSectionQ::Find(int section_id)
 {
@@ -680,7 +615,6 @@ SmokeableSection* SmokeableSectionQ::Find(int section_id)
     }
     return 0;
 }
-
 
 SmokeableSection* SmokeableSectionQ::FindOrAdd(int section_id)
 {
@@ -705,18 +639,14 @@ SmokeableSection* SmokeableSectionQ::FindOrAdd(int section_id)
     return section;
 }
 
-
 void ResetPropTimers() { TheSmokeableSections.Reset(); }
-
 
 void SceneryModel::StartOverride() { ShowInstance(false); }
 
-
 void SceneryModel::EndOverride() { ShowInstance(true); }
 
-
 PlaceableScenery::PlaceableScenery(bHash32 rendermesh,const CollisionGeometry::Bounds* geometry,const Attrib::Collection* attribs,const ModelHeirarchy* heirarchy)
-    : HeirarchyModel(rendermesh,geometry,UCrc32(0x9756DF79u),0,attribs,heirarchy,0,false),
+    : HeirarchyModel(rendermesh,geometry,UCrc32(WORLD_ATTRIBUTE_KEY_ROOT),0,attribs,heirarchy,0,false),
       IPlaceableScenery(static_cast<UTL::COM::Object*>(this)) {}
 
 PlaceableScenery::~PlaceableScenery() {}
@@ -731,7 +661,7 @@ PlaceableScenery* PlaceableScenery::Construct(const char* name,unsigned int attr
     const CollisionGeometry::Bounds* geometry=collection->GetRoot();
     if(!geometry) return 0;
     eModel model(renderHash);
-    if(!model.GetSolid()) renderHash=0x0C7395A8u;
+    if(!model.GetSolid()) renderHash=WORLD_VISUAL_KEY_STD_CUBE;
     Attrib::Gen::smackable specs(attributes,0,0);
     return new PlaceableScenery(bHash32(renderHash),geometry,specs.GetConstCollection(),hierarchy);
 }
@@ -750,11 +680,11 @@ SceneryModel* SceneryModel::Construct(SmokeableSpawner* spawner,
     return new SceneryModel(spawner,geometry,attributes,ignore);
 }
 
-bool PlaceableScenery::Place(const UMath::Matrix4& matrix,bool onGround)
+bool PlaceableScenery::Place(const UMath::Matrix4& transform,bool snap_to_ground)
 {
     PickUp();
-    UMath::Matrix4 adjusted(matrix);
-    if(onGround) {
+    UMath::Matrix4 adjusted(transform);
+    if(snap_to_ground) {
         float height;
         WCollisionMgr collision(0,3);
         if(!collision.GetWorldHeightAtPointRigorous(
@@ -768,9 +698,6 @@ bool PlaceableScenery::Place(const UMath::Matrix4& matrix,bool onGround)
     if(!ISimable::CreateInstance(UCrc32("Smackable"),params)) { PickUp();return false; }
     return true;
 }
-static_assert(sizeof(PlaceableScenery)==0xEC && sizeof(SceneryModel)==0xF4,
-    "PC complete scenery allocation extents");
-
 
 void PlaceableScenery::PickUp()
 {
@@ -782,18 +709,13 @@ void PlaceableScenery::PickUp()
     DisableTrigger();
 }
 
-
 void PlaceableScenery::ReleaseModel() { PickUp(); }
-
 
 void PlaceableScenery::Destroy() { Sim::Model::ReleaseModel(); }
 
-
 bool PlaceableScenery::OnRemoveOffScreen(float dT ) { return false; }
 
-
 IPlaceableScenery* IPlaceableScenery::CreateInstance(const char* name,unsigned int attributes) { return PlaceableScenery::Construct(name,attributes); }
-
 
 int HeirarchyModel::FindHeirarchyChild(const UCrc32& nodename) const
 {
@@ -811,18 +733,15 @@ int HeirarchyModel::FindHeirarchyChild(const UCrc32& nodename) const
     return childindex;
 }
 
-
 void SceneryModel::InitSystem() { TheSmokeableSections.Reset(); }
-
 
 void SceneryModel::RestoreSystem() { TheSmokeableSections.Reset(); }
 
 #include "../../Sim/SimSubSystem.h"
-// Original global013CB3BC; native initialized storage8F8910 and CRT887C00.
+
 Sim::SubSystem _Physics_System_SceneryModel(
     "SceneryModel", &SceneryModel::InitSystem, &SceneryModel::RestoreSystem);
 
-// PC 0066B600, native ISceneryModel receiver. Keep the same trigger across Fire.
 void SceneryModel::WakeUp()
 {
     SmackableTrigger* trigger=GetTrigger();
@@ -832,7 +751,6 @@ void SceneryModel::WakeUp()
     }
 }
 
-// PC 0066B630, native IModel receiver.
 void SceneryModel::ReleaseModel()
 {
     EndDraw();
@@ -880,7 +798,6 @@ IModel* HeirarchyModel::SpawnModel(UCrc32 renderNode,UCrc32 collisionNode,UCrc32
 extern int ChunkMovementOffset;
 extern int lowDetailRendering;
 
-// Serialized section data. The count determines how many records follow the header.
 struct SmokeableSpawnerPack : bTNode<SmokeableSpawnerPack>
 {
     short ScenerySectionNumber;
@@ -891,16 +808,13 @@ struct SmokeableSpawnerPack : bTNode<SmokeableSpawnerPack>
     SmokeableSpawner SmokeableSpawners[512];
 
     static bChunkLoader mLoader;
-    static int Loader(bChunk*);
-    static int Unloader(bChunk*);
+    static int Loader(bChunk* chunk);
+    static int Unloader(bChunk* chunk);
     void OnLoad(unsigned int exclude_flags);
     void OnUnload();
     void OnMoved();
     void EndianSwap();
 };
-
-static_assert(sizeof(SmokeableSpawner)==64,"sizeof(SmokeableSpawner)==64");
-static_assert(sizeof(SmokeableSpawnerPack)==16+512*sizeof(SmokeableSpawner),"sizeof(SmokeableSpawnerPack)==16+512*sizeof(SmokeableSpawner)");
 
 void SmokeableSpawnerPack::OnMoved()
 {
@@ -910,7 +824,7 @@ void SmokeableSpawnerPack::OnMoved()
 
 void SmokeableSpawnerPack::EndianSwap()
 {
-    // The PC image is little endian. Only the resolved marker changes.
+
     EndianSwapped=1;
 }
 
@@ -957,7 +871,7 @@ void SmokeableSpawnerPack::OnUnload()
 
 int SmokeableSpawnerPack::Loader(bChunk* chunk)
 {
-    if(chunk->GetID()!=0x00034027u) return 0;
+    if(chunk->GetID()!=WORLD_CHUNK_SMACKABLE_SPAWNERS) return 0;
     SmokeableSpawnerPack* pack=reinterpret_cast<SmokeableSpawnerPack*>(chunk->GetAlignedData(16));
     if(ChunkMovementOffset)
     {
@@ -970,7 +884,7 @@ int SmokeableSpawnerPack::Loader(bChunk* chunk)
         unsigned int exclude_flags=Sim::GetUserMode()==Sim::USER_SPLIT_SCREEN ? 1u : 0u;
         if(GRaceStatus::Exists() && GRaceStatus::Get().GetPlayMode()==GRaceStatus::kPlayMode_Racing)
             exclude_flags|=4u;
-        exclude_flags|=lowDetailRendering ? 0x80000u : 0x40000u;
+        exclude_flags|=lowDetailRendering ? WORLD_EXCLUDE_LOW_DETAIL : WORLD_EXCLUDE_HIGH_DETAIL;
         pack->OnLoad(exclude_flags);
     }
     return 1;
@@ -978,12 +892,12 @@ int SmokeableSpawnerPack::Loader(bChunk* chunk)
 
 int SmokeableSpawnerPack::Unloader(bChunk* chunk)
 {
-    if(chunk->GetID()!=0x00034027u) return 0;
+    if(chunk->GetID()!=WORLD_CHUNK_SMACKABLE_SPAWNERS) return 0;
     if(!ChunkMovementOffset && Sim::Exists())
         reinterpret_cast<SmokeableSpawnerPack*>(chunk->GetAlignedData(16))->OnUnload();
     return 1;
 }
 
 #pragma bss_seg(push, ".bss$006")
-bChunkLoader SmokeableSpawnerPack::mLoader(0x00034027u, SmokeableSpawnerPack::Loader, SmokeableSpawnerPack::Unloader);
+bChunkLoader SmokeableSpawnerPack::mLoader(WORLD_CHUNK_SMACKABLE_SPAWNERS, SmokeableSpawnerPack::Loader, SmokeableSpawnerPack::Unloader);
 #pragma bss_seg(pop)

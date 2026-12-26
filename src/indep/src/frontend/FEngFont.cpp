@@ -1,3 +1,7 @@
+#include "../Identifiers/InterfaceValues.hpp"
+#include "../Identifiers/InterfaceLimits.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/MenuObjects.hpp"
 #include <cstring>
 #include <cstdint>
 #include "../../bware/inc/bware.hpp"
@@ -8,8 +12,8 @@
 #include "FERenderObject.hpp"
 #include "../feng/FETypes.h"
 
-void WideToCharString(char*, unsigned int, const short*);
-unsigned int FEngColorToEpolyColor(FEColor);
+void WideToCharString(char* destination, unsigned int destlen, const short* source);
+unsigned int FEngColorToEpolyColor(FEColor c);
 
 struct ExtraFontData
 {
@@ -19,10 +23,10 @@ struct ExtraFontData
 };
 ExtraFontData ExtraFontDataTable[4] =
 {
-    { 0xDCA5485Au, 18.0f, 2.0f }, { 0x833A8678u, 22.0f, 2.0f },
-    { 0xF88A75F9u, 18.0f, 1.0f }, { 0x71C777D7u, 23.0f, 1.0f }
+    { FE_KEY_PRIMARY_SMALL_FONT, 18.0f, 2.0f }, { FE_KEY_PRIMARY_LARGE_FONT, 22.0f, 2.0f },
+    { FE_KEY_ALTERNATE_SMALL_FONT, 18.0f, 1.0f }, { FE_KEY_ALTERNATE_LARGE_FONT, 23.0f, 1.0f }
 };
-unsigned int FontReplacementTable[2] = { 0x9583AA1Au, 0x5B9D88B9u };
+unsigned int FontReplacementTable[2] = { FE_KEY_PRIMARY_REPLACEMENT_FONT, FE_KEY_ALTERNATE_REPLACEMENT_FONT };
 #pragma bss_seg(push, ".bss$W69")
 bTList<FEngFont> FEngFonts;
 #pragma bss_seg(pop)
@@ -42,7 +46,7 @@ void FEngFont::PrintCharacter(const RealFontOld::Glyph* glyph, float x, float y,
         1.0f, s0, t0, s1, t1, colors, packageInfo);
 }
 
-float FEngFont::PrintSpecialCharacter(TextureInfo* texture, float x, float,
+float FEngFont::PrintSpecialCharacter(TextureInfo* texture, float x, float y,
     unsigned int* colors, FERenderObject* renderObject, FEPackageRenderInfo* packageInfo)
 {
     float width = static_cast<float>(texture->Width);
@@ -54,78 +58,78 @@ float FEngFont::PrintSpecialCharacter(TextureInfo* texture, float x, float,
     return width;
 }
 
-float FEngFont::RenderJoyEventTexture(const short* text, float x, float y,
-    unsigned int* colors, FERenderObject* renderObject, FEPackageRenderInfo* packageInfo)
+float FEngFont::RenderJoyEventTexture(const short* input, float x, float y,
+    unsigned int* render_colors, FERenderObject* renderObject, FEPackageRenderInfo* pkg_render_info)
 {
-    TextureInfo* texture = const_cast<TextureInfo*>(GetJoyEventTextureInfo(text));
-    return PrintSpecialCharacter(texture, x, y, colors, renderObject, packageInfo);
+    TextureInfo* texture = const_cast<TextureInfo*>(GetJoyEventTextureInfo(input));
+    return PrintSpecialCharacter(texture, x, y, render_colors, renderObject, pkg_render_info);
 }
 
-const short* FEngFont::HandleJoyEventTexture(const short* text, float x, float y,
-    unsigned int* colors, FERenderObject* renderObject, float& width, FEPackageRenderInfo* packageInfo)
+const short* FEngFont::HandleJoyEventTexture(const short* input, float x, float y,
+    unsigned int* render_colors, FERenderObject* renderObject, float& advance, FEPackageRenderInfo* pkg_render_info)
 {
     short textureName[64] = {};
     unsigned int bytes = 0;
-    while (*text != '$' && *text != 0 && bytes < 128)
+    while (*input != '$' && *input != 0 && bytes < 128)
     {
-        textureName[bytes / 2] = *text++;
+        textureName[bytes / 2] = *input++;
         bytes += 2;
     }
     char name[128];
     WideToCharString(name, 128, textureName);
     TextureInfo* texture = ::GetTextureInfo(bStringHashUpper(name), 1, 0);
-    width = PrintSpecialCharacter(texture, x, y, colors, renderObject, packageInfo);
-    return text + 1;
+    advance = PrintSpecialCharacter(texture, x, y, render_colors, renderObject, pkg_render_info);
+    return input + 1;
 }
 
-void FEngFont::RenderString(const FEColor& color, const short* text, FEString* string,
-    bMatrix4* transform, FERenderObject* renderObject, FEPackageRenderInfo* packageInfo)
+void FEngFont::RenderString(const FEColor& color, const short* pcString, FEString* string,
+    bMatrix4* transform, FERenderObject* renderObject, FEPackageRenderInfo* pkg_render_info)
 {
     int leading = static_cast<int>(string->Leading * fLeadingScale);
     unsigned int flags = string->Flags;
     unsigned int format = string->Format;
     unsigned int maxWidth = string->MaxWidth;
-    bool wrap = (format & 0x10) != 0;
+    bool wrap = (format & FESTRING_FORMAT_WORDWRAP) != 0;
     unsigned int packed = FEngColorToEpolyColor(color);
     unsigned int colors[4] = {packed, packed, packed, packed};
-    float lineWidth = GetLineWidth(text, flags, maxWidth, wrap);
-    float y = CalculateYOffset(format, GetTextHeight(text, leading, flags, maxWidth, wrap));
+    float lineWidth = GetLineWidth(pcString, flags, maxWidth, wrap);
+    float y = CalculateYOffset(format, GetTextHeight(pcString, leading, flags, maxWidth, wrap));
     float x = CalculateXOffset(format, lineWidth);
     float lineStart = x;
     if (pTextureInfo == 0) return;
     renderObject->SetTransform(transform);
     unsigned int index = 0;
     bool rejectSingleDollar = true;
-    unsigned short character = static_cast<unsigned short>(*text++);
+    unsigned short character = static_cast<unsigned short>(*pcString++);
     while (character != 0)
     {
-        if (character == ' ' && lineStart == x && (string->Format & 0x10) != 0)
+        if (character == ' ' && lineStart == x && (string->Format & FESTRING_FORMAT_WORDWRAP) != 0)
             goto next_character;
-        if ((flags & 0x20) == 0 && (character == '\n' || character == '^'))
+        if ((flags & FE_TEXT_PLAIN_INT) == 0 && (character == '\n' || character == '^'))
         {
-            if (*text == 0) break;
-            lineWidth = GetLineWidth(text, flags, maxWidth, wrap);
+            if (*pcString == 0) break;
+            lineWidth = GetLineWidth(pcString, flags, maxWidth, wrap);
             x = CalculateXOffset(format, lineWidth);
             lineStart = x;
             y = (static_cast<float>(leading) + Height) + y;
             goto next_character;
         }
-        if (maxWidth != 0 && character == ' ' && (string->Format & 0x10) != 0)
+        if (maxWidth != 0 && character == ' ' && (string->Format & FESTRING_FORMAT_WORDWRAP) != 0)
         {
-            float wordWidth = GetNextWordWidth(text - 1, string->Flags);
+            float wordWidth = GetNextWordWidth(pcString - 1, string->Flags);
             if (static_cast<float>(maxWidth) < wordWidth + (x - lineStart))
             {
-                x = CalculateXOffset(format, GetLineWidth(text, flags, maxWidth, wrap));
+                x = CalculateXOffset(format, GetLineWidth(pcString, flags, maxWidth, wrap));
                 lineStart = x;
                 y = (static_cast<float>(leading) + Height) + y;
                 goto next_character;
             }
         }
-        if ((flags & 0x20) == 0 && character == '$')
+        if ((flags & FE_TEXT_PLAIN_INT) == 0 && character == '$')
         {
-            if (static_cast<unsigned short>(*text) == character)
+            if (static_cast<unsigned short>(*pcString) == character)
             {
-                ++text;
+                ++pcString;
                 ++index;
                 rejectSingleDollar = false;
             }
@@ -137,25 +141,24 @@ void FEngFont::RenderString(const FEColor& color, const short* text, FEString* s
             const RealFontOld::Glyph* glyph = pFont->GetGlyph(static_cast<wchar_t>(unicode));
             if (glyph != 0)
             {
-                short previous = *reinterpret_cast<const volatile short*>(text - 2);
+                short previous = *reinterpret_cast<const volatile short*>(pcString - 2);
                 float kern = 0.0f;
                 if (previous != 0 && index != 0)
                     kern = static_cast<float>(pFont->GetKern(glyph, static_cast<wchar_t>(previous)));
-                PrintCharacter(glyph, kern + x, y, colors, renderObject, packageInfo);
+                PrintCharacter(glyph, kern + x, y, colors, renderObject, pkg_render_info);
                 x = GetCharacterWidth(static_cast<short>(unicode), index != 0 ? previous : 0, flags) + x;
             }
         }
     next_character:
         ++index;
-        character = static_cast<unsigned short>(*text++);
+        character = static_cast<unsigned short>(*pcString++);
     }
     renderObject->Render();
 }
 
-// PC 00591EB0; native plain scalar allocation is 48 bytes.
 int LoaderFEngFont(bChunk* chunk)
 {
-    if (chunk->GetID()==0x00030201u) {
+    if (chunk->GetID()==FE_KEY_FONT_CHUNK) {
         FEngFont* font=new FEngFont(chunk);
         FEngFonts.AddHead(font);
         return 1;
@@ -163,11 +166,10 @@ int LoaderFEngFont(bChunk* chunk)
     return 0;
 }
 
-// PC 0059AC10. Matching chunks are handled even if no font remains loaded.
 #pragma inline_depth(1)
 int UnloaderFEngFont(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x00030201u) {
+    if (chunk->GetID() == FE_KEY_FONT_CHUNK) {
         FEngFont* font=FindFont(FEHashUpper(chunk->GetData()));
         if (font)
         {
@@ -180,7 +182,6 @@ int UnloaderFEngFont(bChunk* chunk)
 }
 #pragma inline_depth()
 
-// Original localization declarations; no synthetic Localize.hpp source path.
 enum eLanguages
 {
     eLANGUAGE_NONE = -1, eLANGUAGE_FIRST = 0, eLANGUAGE_ENGLISH = 0,
@@ -189,43 +190,40 @@ enum eLanguages
     eLANGUAGE_CHINESE, eLANGUAGE_JAPANESE, eLANGUAGE_THAI, eLANGUAGE_POLISH,
     eLANGUAGE_FINNISH, eLANGUAGE_LARGEST, eLANGUAGE_LABELS, eLANGUAGE_MAX
 };
-char* GetLanguageName(eLanguages);
-void WideToCharString(char*, unsigned int, const short*);
+char* GetLanguageName(eLanguages language);
+void WideToCharString(char* destination, unsigned int destlen, const short* source);
 
-// PC 005720D0 | PS2 FindExtraFontData__FUi
-ExtraFontData* FindExtraFontData(unsigned int hash)
+ExtraFontData* FindExtraFontData(unsigned int font_hash)
 {
     for (int i = 0; i < 4; ++i)
-        if (ExtraFontDataTable[i].FontHash == hash) return &ExtraFontDataTable[i];
+        if (ExtraFontDataTable[i].FontHash == font_hash) return &ExtraFontDataTable[i];
     return 0;
 }
 
-// PC 00585B50 | PS2 FindFont__FUi
-FEngFont* FindFont(unsigned int hash)
+FEngFont* FindFont(unsigned int font_hash)
 {
-    bNode* head = FEngFonts.HeadNode.Next;
     for (;;)
     {
-        for (bNode* node = head; node != &FEngFonts.HeadNode; node = node->Next)
+        for (FEngFont* font = FEngFonts.GetHead(); font != FEngFonts.EndOfList(); font = font->GetNext())
+            if (font->GetHashID() == font_hash)
+                return font;
+        for (int i = 0; ; i += 2)
         {
-            FEngFont* font = static_cast<FEngFont*>(node);
-            if (font->GetHashID() == hash) return font;
-        }
-        unsigned int i;
-        for (i = 0; i < 2; i += 2)
-            if (FontReplacementTable[i] == hash)
+            if (i >= 2) return 0;
+            const unsigned int fontHash = FontReplacementTable[i];
+            const unsigned int fallbackHash = FontReplacementTable[i + 1];
+            if (font_hash == fontHash)
             {
-                hash = FontReplacementTable[i + 1];
+                font_hash = fallbackHash;
                 break;
             }
-        if (i == 2) return 0;
+        }
     }
 }
 
-// PC 00585BA0 | PS2 __8FEngFontP6bChunk
 FEngFont::FEngFont(bChunk* chunk)
 : pTextureInfo(0), pFont(0), mfZValue(0.0f), FontHash(0), TextureHash(0),
-    pFontName(chunk->GetData()), pTextureName(chunk->GetData() + 0x100), Height(0.0f)
+    pFontName(chunk->GetData()), pTextureName(chunk->GetData() + FE_FONT_NAME_FIELD_BYTES), Height(0.0f)
 {
     unsigned int rawHash = FEHashUpper(pFontName);
     for (int i = 0; i < bStrLen(pFontName); ++i)
@@ -240,7 +238,7 @@ FEngFont::FEngFont(bChunk* chunk)
             }
         }
     }
-    pFont = RealFontOld::Font::Create(pTextureName + 0x100);
+    pFont = RealFontOld::Font::Create(pTextureName + FE_FONT_NAME_FIELD_BYTES);
     FontHash = FEHashUpper(pFontName);
     TextureHash = FEHashUpper(pTextureName);
     Height = static_cast<float>(pFont->GetHeight());
@@ -258,74 +256,67 @@ FEngFont::FEngFont(bChunk* chunk)
     }
 }
 
-// PC 00585D00 | PS2 _$_8FEngFont
 FEngFont::~FEngFont()
 { RealFontOld::Font::Destroy(pFont); }
 
-// PC 00572130 | PS2 NotifyTextureLoading__8FEngFontP11TexturePackb
-void FEngFont::NotifyTextureLoading(TexturePack* pack, bool loading)
+void FEngFont::NotifyTextureLoading(TexturePack* texture_pack, bool loading)
 {
-    TextureInfo* texture = FixupTextureInfoNull(pTextureInfo, TextureHash, pack, loading);
+    TextureInfo* texture = FixupTextureInfoNull(pTextureInfo, TextureHash, texture_pack, loading);
     if (texture != pTextureInfo) pTextureInfo = texture;
 }
 
-// PC 00585D10 | PS2 FEngFontNotifyTextureLoading__FP11TexturePackb
-void FEngFontNotifyTextureLoading(TexturePack* pack, bool loading)
+void FEngFontNotifyTextureLoading(TexturePack* texture_pack, bool loading)
 {
-    for (bNode* node = FEngFonts.HeadNode.Next; node != &FEngFonts.HeadNode; node = node->Next)
-        static_cast<FEngFont*>(node)->NotifyTextureLoading(pack, loading);
+    for (bNode* listNode = FEngFonts.HeadNode.Next; listNode != &FEngFonts.HeadNode; listNode = listNode->Next)
+        static_cast<FEngFont*>(listNode)->NotifyTextureLoading(texture_pack, loading);
 }
 
-// PC 00572170 | PS2 IsJoyEventTexture__8FEngFontPCsUi
-bool FEngFont::IsJoyEventTexture(const short* text, unsigned int flags)
+bool FEngFont::IsJoyEventTexture(const short* pInputString, unsigned int flags)
 {
     bool found = false;
-    if (text && !(flags & 0x820u) && *text == '$')
+    if (pInputString && !(flags & FE_TEXT_SKIP_JOY_EVENT_TEXTURE) && *pInputString == '$')
     {
         int length = 0;
-        for (++text; *text && *text != '$'; ++text)
+        for (++pInputString; *pInputString && *pInputString != '$'; ++pInputString)
             ++length;
         found = length != 0 ? true : false;
     }
     return found;
 }
 
-// PC 005721C0 | PS2 SkipJoyEventTexture__8FEngFontPCsUi
-const short* FEngFont::SkipJoyEventTexture(const short* text, unsigned int flags)
+const short* FEngFont::SkipJoyEventTexture(const short* pInputString, unsigned int flags)
 {
-    if (text && !(flags & 0x820u) && *text == '$')
+    if (pInputString && !(flags & FE_TEXT_SKIP_JOY_EVENT_TEXTURE) && *pInputString == '$')
     {
-        ++text;
-        if (*text == '$') return text;
-        while (*text && *text != '$') ++text;
-        ++text;
+        ++pInputString;
+        if (*pInputString == '$') return pInputString;
+        while (*pInputString && *pInputString != '$') ++pInputString;
+        ++pInputString;
     }
-    return text;
+    return pInputString;
 }
 
-// PC 00572210 | PS2 GetJoyEventTextureInfo__8FEngFontPCs
-const TextureInfo* FEngFont::GetJoyEventTextureInfo(const short* text)
+const TextureInfo* FEngFont::GetJoyEventTextureInfo(const short* pInputString)
 {
-    if (*text == '$')
+    if (*pInputString == '$')
     {
         short data[64];
-        std::memset(data, 0, 0x80);
-        const short* input = text + 1;
+        std::memset(data, 0, FE_FONT_TOKEN_CAPACITY);
+        const short* input = pInputString + 1;
         unsigned int bytes = 0;
         short* output = data;
-        while (*input != '$' && *input && bytes < 0x80)
+        while (*input != '$' && *input && bytes < FE_FONT_TOKEN_CAPACITY)
         {
             *output++ = *input++;
             bytes += 2;
         }
         char buffer[128];
-        WideToCharString(buffer, 0x80, data);
+        WideToCharString(buffer, FE_FONT_TOKEN_CAPACITY, data);
         bStrCmp(buffer, "ICON_SPACER");
     }
     return ::GetTextureInfo(0, 1, 0);
 }
 
-// PC 00585F20 | PS2 GetJoyEventTextureWidth__8FEngFontPCs
 float FEngFont::GetJoyEventTextureWidth(const short* pInputString)
 {
     float Width = 0.0f;
@@ -334,125 +325,117 @@ float FEngFont::GetJoyEventTextureWidth(const short* pInputString)
     return Width;
 }
 
-// PC 005722B0 | PS2 GetHeight__8FEngFont
 float FEngFont::GetHeight()
 { return Height; }
 
-// PC 005722C0 | PS2 ConvertCharacter__8FEngFontUs
 unsigned short FEngFont::ConvertCharacter(unsigned short c)
 {
-    if (c >= 0xFF80) c &= 0xFF;
-    if (c == 0x99) c = 0x2122;
-    else if (c == 0x9C) c = 0x0153;
-    else if (c == 0xA0) c = 0x20;
+    if (c >= FE_SIGN_EXTENDED_BYTE_MIN) c &= 0xFF;
+    if (c == FE_CP1252_TRADEMARK) c = FE_UNICODE_TRADEMARK;
+    else if (c == FE_CP1252_LOWER_OE) c = FE_UNICODE_LOWER_OE;
+    else if (c == FE_UNICODE_NONBREAKING_SPACE) c = FE_UNICODE_SPACE;
     return c;
 }
 
-// PC 00572300 | PS2 CalculateXOffset__8FEngFontUif
-float FEngFont::CalculateXOffset(unsigned int format, float size)
+float FEngFont::CalculateXOffset(unsigned int ulJustification, float fLineWidth)
 {
-    if (format & 1) return size * -0.5f;
-    if (format & 2) return -size;
+    if (ulJustification & 1) return fLineWidth * -0.5f;
+    if (ulJustification & 2) return -fLineWidth;
     return 0.0f;
 }
 
-// PC 00572330 | PS2 CalculateYOffset__8FEngFontUif
-float FEngFont::CalculateYOffset(unsigned int format, float size)
+float FEngFont::CalculateYOffset(unsigned int ulJustification, float fTextHeight)
 {
-    if (format & 4) return size * -0.5f;
-    if (format & 8) return -size;
+    if (ulJustification & 4) return fTextHeight * -0.5f;
+    if (ulJustification & 8) return -fTextHeight;
     return 0.0f;
 }
 
-// PC 00586050 | PS2 GetCharacterWidth__8FEngFontssUi
-float FEngFont::GetCharacterWidth(short character, short previous, unsigned int flags)
+float FEngFont::GetCharacterWidth(short character, short PrevChar, unsigned int flags)
 {
-    if (!(flags & 0x20u) && (character == '\n' || character == '^')) return 0.0f;
+    float width = 0.0f;
+    if (!(flags & FE_TEXT_PLAIN) && (character == '\n' || character == '^')) return 0.0f;
     if (character == '\r') return 0.0f;
     unsigned short unicode = ConvertCharacter(static_cast<unsigned short>(character));
-    if ((flags & 0x80u) && unicode == 0xA0)
+    if ((flags & FE_TEXT_NORMALIZE_NONBREAKING_SPACE) && unicode == FE_UNICODE_NONBREAKING_SPACE)
     {
-        previous = 0;
-        unicode = 0x20;
+        PrevChar = 0;
+        unicode = FE_UNICODE_SPACE;
     }
     const RealFontOld::Glyph* glyph = pFont->GetGlyph(static_cast<wchar_t>(unicode));
     if (!glyph) return 0.0f;
-    float width = 0.0f;
-    if (previous != 0) width = static_cast<float>(pFont->GetKern(glyph, static_cast<wchar_t>(previous)));
-    return width + static_cast<float>(glyph->mAdvanceX);
+    if (PrevChar != 0) width = static_cast<float>(pFont->GetKern(glyph, static_cast<wchar_t>(PrevChar)));
+    width += static_cast<float>(glyph->mAdvanceX);
+    return width;
 }
 
-// PC 00591F60 | PS2 GetNextWordWidth__8FEngFontPCsUi
-float FEngFont::GetNextWordWidth(const short* text, unsigned int flags)
+float FEngFont::GetNextWordWidth(const short* pcString, unsigned int flags)
 {
     float width = 0.0f;
-    const short* previous = text - 1;
-    if (!(flags & 0x200u))
+    const short* previous = pcString - 1;
+    if (!(flags & FE_TEXT_SKIP_WORD_LOOKAHEAD))
     {
         do
         {
-            width = GetCharacterWidth(*text, *previous, flags) + width;
-            previous = text++;
+            width = GetCharacterWidth(*pcString, *previous, flags) + width;
+            previous = pcString++;
         }
-        while (*text != ' ' && *text != 0 && *text != '\n' && *text != '^');
+        while (*pcString != ' ' && *pcString != 0 && *pcString != '\n' && *pcString != '^');
     }
     return width;
 }
 
-// PC 00586130 | PS2 GetLineWidth__8FEngFontPCsUiUib
-#pragma optimize("y", off)
-float FEngFont::GetLineWidth(const short* text, unsigned int flags, unsigned int maxWidth, bool wrap)
+float FEngFont::GetLineWidth(const short* pcString, unsigned int flags, unsigned int maxWidth, bool word_wrap)
 {
-    if (!text) return 0.0f;
+    if (!pcString) return 0.0f;
     float width = 0.0f;
     float lastSpaceWidth = 0.0f;
+    short character = *pcString++;
     unsigned int index = 0;
-    short character = *text++;
     while (character)
     {
         if (character == '\n' || character == '^') break;
         if (character == ' ') lastSpaceWidth = width;
-        short previous = index ? static_cast<short>(reinterpret_cast<std::uintptr_t>(text - 1)) : 0;
-        width = GetCharacterWidth(character, previous, flags) + width;
-        if (maxWidth && width > static_cast<float>(maxWidth) && wrap)
+        if (index == 0)
+            width = GetCharacterWidth(character, 0, flags) + width;
+        else
+            width = GetCharacterWidth(character, static_cast<short>(reinterpret_cast<std::uintptr_t>(pcString - 1)), flags) + width;
+        if (maxWidth && width > static_cast<float>(maxWidth) && word_wrap)
         {
             if (lastSpaceWidth > 0.0f) width = lastSpaceWidth;
             break;
         }
-        character = *text++;
         ++index;
+        character = *pcString++;
     }
     return width;
 }
-#pragma optimize("", on)
 
-// PC 00586210 | PS2 GetTextWidth__8FEngFontPCsUi
-float FEngFont::GetTextWidth(const short* text, unsigned int flags)
+float FEngFont::GetTextWidth(const short* pcString, unsigned int flags)
 {
-    float width = GetLineWidth(text, 0, 0, false);
-    short character = *text++;
+    float width = GetLineWidth(pcString, 0, 0, false);
+    short character = *pcString++;
     while (character)
     {
-        if ((flags & 0x20u) || (character != '\n' && character != '^'))
+        if ((flags & FE_TEXT_PLAIN) || (character != '\n' && character != '^'))
         {
-            float nextWidth = GetLineWidth(text, 0, 0, false);
+            float nextWidth = GetLineWidth(pcString, 0, 0, false);
             if (nextWidth > width) width = nextWidth;
         }
-        character = *text++;
+        character = *pcString++;
     }
     return width;
 }
 
-// PC 00591FD0 | PS2 GetTextHeight__8FEngFontPCsiUiUib
-float FEngFont::GetTextHeight(const short* text, int leading, unsigned int flags, unsigned int maxWidth, bool wrap)
+float FEngFont::GetTextHeight(const short* pcString, int ilLeading, unsigned int flags, unsigned int maxWidth, bool word_wrap)
 {
-    if (!text) return 0.0f;
+    if (!pcString) return 0.0f;
     float height = 0.0f;
     float lineWidth = 0.0f;
     bool lastCharNotReturn = true;
     bool newLine = false;
     short previous = 0;
-    short character = *text++;
+    short character = *pcString++;
     while (character)
     {
         if (character == '\n' || character == '^')
@@ -461,9 +444,9 @@ float FEngFont::GetTextHeight(const short* text, int leading, unsigned int flags
         {
             unsigned short unicode = static_cast<unsigned short>(character) & 0xFFu;
             if (pFont->GetGlyph(static_cast<wchar_t>(unicode))) lastCharNotReturn = true;
-            if (wrap && maxWidth)
+            if (word_wrap && maxWidth)
             {
-                if (character == ' ' && static_cast<float>(maxWidth) < GetNextWordWidth(text - 1, flags) + lineWidth)
+                if (character == ' ' && static_cast<float>(maxWidth) < GetNextWordWidth(pcString - 1, flags) + lineWidth)
                     newLine = true;
                 lineWidth = GetCharacterWidth(character, previous, flags) + lineWidth;
             }
@@ -473,10 +456,10 @@ float FEngFont::GetTextHeight(const short* text, int leading, unsigned int flags
             newLine = false;
             lastCharNotReturn = false;
             lineWidth = 0.0f;
-            height = (static_cast<float>(leading) + height) + Height;
+            height = (static_cast<float>(ilLeading) + height) + Height;
         }
         previous = character;
-        character = *text++;
+        character = *pcString++;
     }
     if (lastCharNotReturn) height += Height;
     return height;

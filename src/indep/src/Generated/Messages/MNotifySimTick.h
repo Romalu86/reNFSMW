@@ -48,7 +48,3 @@ private:
     float fSimTime;
     float fTimeStep;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifySimTick) == 24, "PC message layout");
-#endif

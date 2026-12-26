@@ -10,7 +10,7 @@ template<int N> class FEObjectSorter
 public:
     FEObjectSorter() : mulNumObjects(0) {}
     void Zero();
-    void AddObject(FEObject*, float depth);
+    void AddObject(FEObject* feObject, float depth);
     unsigned int GetNumObjects() { return mulNumObjects; }
     SFERadixKey* GetListPtr() { return mastFinalList; }
     void SortObjects();
@@ -26,7 +26,6 @@ template<int N> void FEObjectSorter<N>::AddObject(FEObject* object, float depth)
     ++mulNumObjects;
 }
 
-// PC 005B3850 | PS2 SortObjects__t14FEObjectSorter1i1024
 template<int N> void FEObjectSorter<N>::SortObjects()
 {
     SFERadixKey* source = mastFinalList;

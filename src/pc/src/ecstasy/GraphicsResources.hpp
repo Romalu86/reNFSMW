@@ -9,8 +9,6 @@
 #include <d3d9.h>
 #include "eViewPlat.hpp"
 
-// Actual PC resource stores. Descriptive names and this counterpart path are
-// provisional; the native creation/release interfaces establish their types.
 extern HWND gameWindow;
 extern IDirect3D9* direct3D;
 extern IDirect3DDevice9* graphicsDevice;
@@ -74,15 +72,13 @@ void ReleasePostProcessingResources();
 void SelectRenderTarget(eRenderTarget* target, int clear);
 void ShutdownGraphicsAndFileQueues();
 
-// Independently read native boundaries. These declarations retain the calls
-// while their complete dependency families are restored in the same PC lane.
-void CreatePostProcessingResources();               //006C2E60
-void ReleaseGraphicsEffects();                      //006C5D20
-void ReleaseAllTextureResources();                  //006DE040
-void ReleaseAllGeometryResources();                 //006DDCA0
-void FlushGraphicsSubmission();                     //006E2F50
-void FinishRenderTargetCreation();                  //006C3A30, exact RET
-void BeginRenderTargetCleanup();                    //006C3A40, exact RET
+void CreatePostProcessingResources();
+void ReleaseGraphicsEffects();
+void ReleaseAllTextureResources();
+void ReleaseAllGeometryResources();
+void FlushGraphicsSubmission();
+void FinishRenderTargetCreation();
+void BeginRenderTargetCleanup();
 
 extern int postProcessWidth, postProcessHeight;
 extern D3DFORMAT postProcessFormat, sceneCaptureFormat;

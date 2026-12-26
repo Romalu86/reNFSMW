@@ -19,11 +19,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x012289AC.
 class ESetCopAutoSpawnMode : public Event
 {
 public:
-    // Original nested type record 0x012289A0.
+
     struct StaticData : public Event::StaticData
     {
         int fAutoSpawn;
@@ -35,7 +34,6 @@ private:
     int fAutoSpawn;
 };
 
-// PC 00624D30; port evaluation precedes the payload read.
 #pragma optimize("w", on)
 ESetCopAutoSpawnMode::~ESetCopAutoSpawnMode()
 {
@@ -44,25 +42,21 @@ ESetCopAutoSpawnMode::~ESetCopAutoSpawnMode()
 }
 #pragma optimize("", on)
 
-// PC 0x00624D10; PS2 procedure 0x012289DC.
 ESetCopAutoSpawnMode::ESetCopAutoSpawnMode(int pAutoSpawn)
     : Event(16),
       fAutoSpawn(pAutoSpawn)
 {
 }
 
-// PC 0x00624DD0; PS2 procedure 0x01229030.
 const char* ESetCopAutoSpawnMode::GetEventName() const
 {
     return "ESetCopAutoSpawnMode";
 }
 
-// PC 0x00624DE0; PS2 procedure 0x012291BC.
-void ESetCopAutoSpawnMode_ResolveEvent_Callback(void* data , const UGroup* context )
+void ESetCopAutoSpawnMode_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00630B90; PS2 procedure 0x012290A8.
 void ESetCopAutoSpawnMode_MakeEvent_Callback(const void* staticData)
 {
     const ESetCopAutoSpawnMode::StaticData* data = static_cast<const ESetCopAutoSpawnMode::StaticData*>(staticData);
@@ -72,12 +66,11 @@ void ESetCopAutoSpawnMode_MakeEvent_Callback(const void* staticData)
         ::new (memory) ESetCopAutoSpawnMode(data->fAutoSpawn);
 }
 
-// PC 0x00630BC0; PS2 procedure 0x01229120.
-int ESetCopAutoSpawnMode_MakeEvent_LuaBinding(lua_State* L)
+int ESetCopAutoSpawnMode_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (gCreationPoint) ESetCopAutoSpawnMode(static_cast<int>(lua_tonumber(L, 1)));
+        new (gCreationPoint) ESetCopAutoSpawnMode(static_cast<int>(lua_tonumber(luaState, 1)));
     }
     return 0;
 }

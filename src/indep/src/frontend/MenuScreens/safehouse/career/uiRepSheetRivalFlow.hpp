@@ -1,11 +1,11 @@
 #pragma once
-// Complete native8-byte own layout: leading virtual pointer and mStage+4.
+
 class uiRepSheetRivalFlow
 {
 public:
     uiRepSheetRivalFlow(); virtual ~uiRepSheetRivalFlow();
     static void Init(); static void Destroy(); static uiRepSheetRivalFlow* Get();
-    void StartFlow(int); void Next(); int GetStage();
+    void StartFlow(int start_stage); void Next(); int GetStage();
 private:
     friend class FEAnyMovieScreen;
     friend class uiRepSheetRivalBio;
@@ -17,7 +17,6 @@ inline uiRepSheetRivalFlow::~uiRepSheetRivalFlow()
 {
 
 }
-
 
 inline int uiRepSheetRivalFlow::GetStage() { return mStage; }
 

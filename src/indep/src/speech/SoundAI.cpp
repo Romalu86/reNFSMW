@@ -1,3 +1,7 @@
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Sound.hpp"
+#include "../Identifiers/Vehicles.hpp"
 #include "../Generated/AttribSys/classes/aivehicle.h"
 #include <cmath>
 #include "../interfaces/simables/IINput.h"
@@ -20,7 +24,7 @@
 #include "../generated/messages/MGamePlayMoment.h"
 #include "../generated/messages/MMiscSound.h"
 #include "../../bware/inc/bMath.hpp"
-// Original PS2 global spelling, native zero-initialized request flag.
+
 int FORCE_VOICE_RANDOMIZATION = 0;
 #include "../eaxsound/Stream/SpeechManager.hpp"
 #include "Observer.h"
@@ -36,8 +40,6 @@ int SoundAI::mRefCount;
 extern int IsSpeechEnabled;
 extern int IsSoundEnabled;
 
-
-
 bool SoundAI::IsMusicActive()
 {
     if (this->mMusicFlow == 0) {
@@ -45,7 +47,6 @@ bool SoundAI::IsMusicActive()
     }
     return static_cast<bool>(this->mMusicFlow->GetState() != -1);
 }
-
 
 void SoundAI::UpdateStateMachines()
 {
@@ -87,7 +88,6 @@ void SoundAI::UpdateStateMachines()
     this->mMusicFlow->Update();
 }
 
-
 bool SoundAI::IsHeadingValid()
 {
     if (this->mPlayerCurrent[0].roadID > untagged && this->mPlayerCurrent[0].roadID < Seaside_Interchange &&
@@ -97,11 +97,10 @@ bool SoundAI::IsHeadingValid()
     return false;
 }
 
-
-void SoundAI::RemoveCop(HSIMABLE__* handle)
+void SoundAI::RemoveCop(HSIMABLE__* seeya)
 {
     if (mActors.size() == 0) return;
-    EAXCop* cop = mActors.Remove(handle);
+    EAXCop* cop = mActors.Remove(seeya);
     if (!cop) return;
     gSpeechCache.RemoveSpeaker(cop->GetSpeakerID());
     if (!mCopsInFormation.empty()) {
@@ -125,7 +124,6 @@ void SoundAI::RemoveCop(HSIMABLE__* handle)
     delete cop;
 }
 
-
 void SoundAI::MessageUnspawnCop(const MUnspawnCop& message)
 {
     EAXCop* cop = mActors.Find(message.GetCopHandle());
@@ -139,7 +137,6 @@ void SoundAI::MessageUnspawnCop(const MUnspawnCop& message)
             return;
     }
 }
-
 
 EAXCop* SoundAI::FindClosestCop(bool enforceLOS, bool includeHeli)
 {
@@ -157,7 +154,6 @@ EAXCop* SoundAI::FindClosestCop(bool enforceLOS, bool includeHeli)
     return closest;
 }
 
-
 EAXCop* SoundAI::GetCop(int speaker)
 {
     for (Speech::copMap::iterator item = mActors.begin(); item != mActors.end(); ++item) {
@@ -166,7 +162,6 @@ EAXCop* SoundAI::GetCop(int speaker)
     }
     return 0;
 }
-
 
 IRoadBlock* SoundAI::GetRoadblock()
 {
@@ -181,7 +176,6 @@ IRoadBlock* SoundAI::GetRoadblock()
     }
     return 0;
 }
-
 
 bool SoundAI::OnTask(HSIMTASK htask, float dT )
 {
@@ -212,7 +206,6 @@ bool SoundAI::OnTask(HSIMTASK htask, float dT )
     return true;
 }
 
-
 EAXCop* SoundAI::FindFurthestCop(bool includeHeli)
 {
     if (mActors.size() == 0) return 0;
@@ -228,7 +221,6 @@ EAXCop* SoundAI::FindFurthestCop(bool includeHeli)
     }
     return furthest;
 }
-
 
 #pragma optimize("s", on)
 EAXCop* SoundAI::GetRandomActiveCop(int type, bool reqLOS)
@@ -265,7 +257,6 @@ EAXCop* SoundAI::GetRandomActiveCop(int type, bool reqLOS)
     return spkr;
 }
 #pragma optimize("", on)
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -322,16 +313,14 @@ void SoundAI::Force911State()
     }
 }
 
-
 int SoundAI::GetBattalionFromKey(unsigned int theKey)
 {
-    if (theKey == 0x38B38226u || theKey == 0x54B10E38u || theKey == 0x2E149EACu)
+    if (theKey == VEHICLE_COLLECTION_KEY_COP_SUV || theKey == ATTR_COLLECTION_COP_SUVL || theKey == VEHICLE_COLLECTION_KEY_COP_SUV_PATROL)
         return Csis::Type_speaker_battalion_Rhino_Units;
-    if (theKey == 0x7A49CCCBu || theKey == 0xA4EB6688u || theKey == 0xB2F32FE2u || theKey == 0xD37C806Du)
+    if (theKey == VEHICLE_COLLECTION_KEY_COP_SPORT || theKey == VEHICLE_COLLECTION_KEY_COP_SPORT_GHOST || theKey == VEHICLE_COLLECTION_KEY_COP_SPORT_HENCH || theKey == VEHICLE_COLLECTION_KEY_COP_CROSS)
         return Csis::Type_speaker_battalion_Super_Pursuit;
     return -1;
 }
-
 
 int SoundAI::GetBattalionFromRoadID(int roadID)
 {
@@ -346,7 +335,6 @@ int SoundAI::GetBattalionFromRoadID(int roadID)
         default: return -1;
     }
 }
-
 
 unsigned int SoundAI::CalcPlayerDirection(bool force_set)
 {
@@ -367,12 +355,10 @@ unsigned int SoundAI::CalcPlayerDirection(bool force_set)
     return 0;
 }
 
-
 void SoundAI::Release()
 {
     if (mRefCount != 0 && --mRefCount == 0) Sim::Activity::Release();
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(1)
@@ -389,7 +375,6 @@ void SoundAI::MessagePerpBusted(const MPerpBusted& message )
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 void SoundAI::MessageAIPerpBusted(const MPerpBusted& message )
 {
     if (mPursuitState != kInactive) {
@@ -398,12 +383,10 @@ void SoundAI::MessageAIPerpBusted(const MPerpBusted& message )
     }
 }
 
-
 void SoundAI::MessageInfraction(const MMiscSound& message)
 {
     mInfraction = message.GetSoundID();
 }
-
 
 void SoundAI::MessageRestart(const MRestartRace& message )
 {
@@ -412,7 +395,6 @@ void SoundAI::MessageRestart(const MRestartRace& message )
     if (copSpeech) copSpeech->ReleaseResource();
     Speech::Manager::ClearPlayback();
 }
-
 
 void SoundAI::MessageTireBlown(const MGamePlayMoment& message )
 {
@@ -424,18 +406,15 @@ void SoundAI::MessageTireBlown(const MGamePlayMoment& message )
     }
 }
 
-// Original Sim::Collision boundaries. PC AddListener adds the traced debug name argument.
 namespace Sim { namespace Collision {
-void AddListener(IListener*, const UTL::COM::IUnknown*, const char*);
-void RemoveListener(IListener*, const UTL::COM::IUnknown*);
+void AddListener(IListener* listener, const UTL::COM::IUnknown* object, const char* debugName);
+void RemoveListener(IListener* listener, const UTL::COM::IUnknown* object);
 }}
-
 
 void SoundAI::OnVehicleAdded(IVehicle* ivehicle)
 {
     Sim::Collision::AddListener(this, ivehicle, "SoundAI");
 }
-
 
 void SoundAI::OnVehicleRemoved(IVehicle* ivehicle)
 {
@@ -446,7 +425,6 @@ void SoundAI::OnVehicleRemoved(IVehicle* ivehicle)
         if (cop == ramCop) mObserver->DetachRamCop();
     }
 }
-
 
 void SoundAI::DealWithDeadAir()
 {
@@ -479,7 +457,6 @@ void SoundAI::DealWithDeadAir()
         mLeader->PursuitUpdateReply();
 }
 
-
 void SoundAI::SyncFormations()
 {
     for (Speech::copMap::iterator iter=mActors.begin(); iter!=mActors.end(); ++iter) {
@@ -511,7 +488,6 @@ void SoundAI::SyncFormations()
     if (!mCopsInFormation.empty()) mT_outofFormation = WorldTimer;
 }
 
-
 void SoundAI::RandomBailoutDeny(EAXCop* wimp)
 {
     if (wimp->GetInFormation() == true && mActors.size() > 1 && mPursuitState != kInactive) {
@@ -526,7 +502,6 @@ void SoundAI::RandomBailoutDeny(EAXCop* wimp)
     }
 }
 
-// PC 00715B00; R24 independent native audit in evidence.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void SoundAI::RandomizeCallsign(Speech::voiceIDs& cs, Csis::Type_speaker_call_sign_id start, Csis::Type_speaker_call_sign_id finish)
@@ -547,7 +522,6 @@ void SoundAI::RandomizeCallsign(Speech::voiceIDs& cs, Csis::Type_speaker_call_si
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 0070DB50; R24 independent native audit in evidence.
 int SoundAI::GetVoice(int type)
 {
     int return_voice = -1;
@@ -598,7 +572,6 @@ int SoundAI::GetVoice(int type)
     return return_voice;
 }
 
-// PC 0071D730; R24 independent native audit in evidence.
 int SoundAI::GetCallsign(Csis::Type_speaker_battalion battalion)
 {
     Speech::voiceIDs* cs_pool = 0;
@@ -636,7 +609,6 @@ int SoundAI::GetCallsign(Csis::Type_speaker_battalion battalion)
     return id;
 }
 
-// PC 00713310; R24 independent native audit in evidence.
 bool SoundAI::MakeLeader(EAXCop* newprim)
 {
     if (mLeader && newprim && mLeader->GetSpeakerID() == newprim->GetSpeakerID()) return true;
@@ -689,7 +661,6 @@ bool SoundAI::MakeLeader(EAXCop* newprim)
     return true;
 }
 
-// PC 00704E70; R24 independent native audit in evidence.
 #pragma optimize("y", off)
 void SoundAI::AttemptReattachPursuit()
 {
@@ -746,26 +717,24 @@ void SoundAI::AttemptReattachPursuit()
 
 #include "../frontend/database/VehicleDB.hpp"
 
-// Original SoundAI.cpp local record and native thirteen-entry colour mapping.
 struct ColourHashToSoundColour { unsigned long Hash; Csis::Type_car_color SoundColour; };
 ColourHashToSoundColour ColourHashToSoundColourMap[13] = {
-    {0x0000D99Aul, static_cast<Csis::Type_car_color>(0x1u)},
-    {0x027FF2DCul, static_cast<Csis::Type_car_color>(0x2u)},
-    {0x03F9E820ul, static_cast<Csis::Type_car_color>(0x4u)},
-    {0x00136707ul, static_cast<Csis::Type_car_color>(0x8u)},
-    {0x02DDC8F0ul, static_cast<Csis::Type_car_color>(0x10u)},
-    {0x713E201Bul, static_cast<Csis::Type_car_color>(0x20u)},
-    {0x79F61014ul, static_cast<Csis::Type_car_color>(0x40u)},
-    {0x00163085ul, static_cast<Csis::Type_car_color>(0x80u)},
-    {0x73D2EDD7ul, static_cast<Csis::Type_car_color>(0x100u)},
-    {0x02837B47ul, static_cast<Csis::Type_car_color>(0x200u)},
-    {0x87AC789Bul, static_cast<Csis::Type_car_color>(0x400u)},
-    {0x001B06B1ul, static_cast<Csis::Type_car_color>(0x800u)},
-    {0x027C3EBBul, static_cast<Csis::Type_car_color>(0x1000u)},
+    {PAINT_COLOR_KEY_RED, static_cast<Csis::Type_car_color>(MW_Type_car_color_Red)},
+    {PAINT_COLOR_KEY_BLACK_ULONG, static_cast<Csis::Type_car_color>(MW_Type_car_color_Black)},
+    {PAINT_COLOR_KEY_WHITE, static_cast<Csis::Type_car_color>(MW_Type_car_color_White)},
+    {PAINT_COLOR_KEY_BLUE, static_cast<Csis::Type_car_color>(MW_Type_car_color_Blue)},
+    {PAINT_COLOR_KEY_GREEN_ULONG, static_cast<Csis::Type_car_color>(MW_Type_car_color_Green)},
+    {PAINT_COLOR_KEY_ORANGE, static_cast<Csis::Type_car_color>(MW_Type_car_color_Orange)},
+    {PAINT_COLOR_KEY_SILVER, static_cast<Csis::Type_car_color>(MW_Type_car_color_Silver)},
+    {PAINT_COLOR_KEY_GOLD, static_cast<Csis::Type_car_color>(MW_Type_car_color_Gold)},
+    {PAINT_COLOR_KEY_PURPLE, static_cast<Csis::Type_car_color>(MW_Type_car_color_Purple)},
+    {PAINT_COLOR_KEY_BROWN, static_cast<Csis::Type_car_color>(MW_Type_car_color_Brown)},
+    {PAINT_COLOR_KEY_YELLOW, static_cast<Csis::Type_car_color>(MW_Type_car_color_Yellow)},
+    {PAINT_COLOR_KEY_PINK, static_cast<Csis::Type_car_color>(MW_Type_car_color_Pink)},
+    {PAINT_COLOR_KEY_BEIGE, static_cast<Csis::Type_car_color>(MW_Type_car_color_Beige)},
 };
 int NumberOfColourHashToSoundColourMaps = 13;
 
-// PC 007012E0; R24 independent native audit in evidence.
 unsigned char SoundAI::GetCustomized(IVehicle* vehicle, CarCustomizations& custrec)
 {
     const FECustomizationRecord* record = vehicle->GetCustomizations();
@@ -776,7 +745,7 @@ unsigned char SoundAI::GetCustomized(IVehicle* vehicle, CarCustomizations& custr
     if (record) {
         CarPart* paint_part = record->GetInstalledPart(vehicle->GetModelType(), 76);
         if (!paint_part) return 1;
-        unsigned long colour_hash = paint_part->GetAppliedAttributeUParam(0xD68A7BABu, 0);
+        unsigned long colour_hash = paint_part->GetAppliedAttributeUParam(PAINT_ATTRIBUTE_KEY_CAR_COLOR, 0);
         for (int i = 0; i < NumberOfColourHashToSoundColourMaps; ++i) {
             if (ColourHashToSoundColourMap[i].Hash == colour_hash) {
                 custrec.color = ColourHashToSoundColourMap[i].SoundColour;
@@ -798,7 +767,7 @@ unsigned char SoundAI::GetCustomized(IVehicle* vehicle, CarCustomizations& custr
         const unsigned int nativeBasePaint = static_cast<unsigned int>(CarTypeInfoArray[vehicle->GetModelType()].DefaultBasePaint);
         CarPart* paint_part = CarPartDB.NewGetCarPart(vehicle->GetModelType(), 76, nativeBasePaint, 0, -1);
         if (!paint_part) return 1;
-        unsigned long colour_hash = paint_part->GetAppliedAttributeUParam(0xD68A7BABu, 0);
+        unsigned long colour_hash = paint_part->GetAppliedAttributeUParam(PAINT_ATTRIBUTE_KEY_CAR_COLOR, 0);
         for (int i = 0; i < NumberOfColourHashToSoundColourMaps; ++i) {
             if (ColourHashToSoundColourMap[i].Hash == colour_hash) {
                 custrec.color = ColourHashToSoundColourMap[i].SoundColour;
@@ -813,14 +782,12 @@ unsigned char SoundAI::GetCustomized(IVehicle* vehicle, CarCustomizations& custr
     return 1;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundAI::OnAttached(IAttachable* pOther)
 {
     IVehicle* ivehicle = pOther->PcQueryInterface<IVehicle>();
     if (ivehicle) OnVehicleAdded(ivehicle);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundAI::OnDetached(IAttachable* pOther)
 {
     IVehicle* ivehicle = pOther->PcQueryInterface<IVehicle>();
@@ -836,7 +803,6 @@ void SoundAI::OnDetached(IAttachable* pOther)
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundAI::AddNewHeli(IVehicle* heli)
 {
     HSIMABLE handle = heli->GetSimable()->GetOwnerHandle();
@@ -858,7 +824,6 @@ void SoundAI::AddNewHeli(IVehicle* heli)
         nativeHeli->BackupArrives();
 }
 
-// PC 0070EF40; actor destruction precedes both native vector-buffer releases.
 void SoundAI::ForceGlobalVoiceChange()
 {
     for (Speech::copMap::iterator actor = mActors.begin(); actor != mActors.end(); ++actor)
@@ -872,18 +837,8 @@ void SoundAI::ForceGlobalVoiceChange()
 #include "../../bware/inc/bSlotPool.hpp"
 #include "../../bware/inc/bware.hpp"
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(Speech::PursuitFlow) == 0x20, "Native pursuit flow allocation");
-static_assert(sizeof(Speech::StrategyFlow) == 0x48, "Native strategy flow allocation");
-static_assert(sizeof(Speech::RoadblockFlow) == 0x44, "Native roadblock flow allocation");
-static_assert(sizeof(Speech::MusicFlow) == 0x64, "Native music flow allocation");
-#endif
-
-// Original factory registration. Native CRT00889C50 stores the signature,
-// Construct pointer and previous IActivity prototype head.
 Sim::IActivity::Prototype _SoundAI(UCrc32("SoundAI"), SoundAI::Construct);
 
-// Full native007200C0..007207BF, including every observed exception state.
 SoundAI::SoundAI()
     : Sim::Activity(1), Sim::Collision::IListener(),
       UTL::Collections::Singleton<SoundAI>(),
@@ -908,11 +863,11 @@ SoundAI::SoundAI()
       mT_lastCopNailed(0), mT_pursuitStart(WorldTimer), mT_sinceLastPursuit(0),
       mPlayerCarCustom(0), mAICarCustom(0), mActorPool(0),
       mMsgPerpBusted(Hermes::Handler::PcCreateMember<MPerpBusted>(this,
-          &SoundAI::MessagePerpBusted, UCrc32(0x20D60DBFu), 0)),
+          &SoundAI::MessagePerpBusted, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0)),
       mMsgAIPerpBusted(Hermes::Handler::PcCreateMember<MPerpBusted>(this,
           &SoundAI::MessageAIPerpBusted, UCrc32("AIRacerBusted"), 0)),
       mMsgRestartRace(Hermes::Handler::PcCreateMember<MRestartRace>(this,
-          &SoundAI::MessageRestart, UCrc32(0x20D60DBFu), 0)),
+          &SoundAI::MessageRestart, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0)),
       mMsgInfraction(Hermes::Handler::PcCreateMember<MMiscSound>(this,
           &SoundAI::MessageInfraction, UCrc32("Infraction"), 0)),
       mMsgUnspawnCop(Hermes::Handler::PcCreateMember<MUnspawnCop>(this,
@@ -925,8 +880,8 @@ SoundAI::SoundAI()
     mRecentBlowby.Reset();
     Sim::ProfileTask(mMainUpdate, "Speech");
     Sim::ProfileTask(mProcessObservations, "Speech");
-    mTune.Attrib::Instance::Change(Attrib::FindCollectionWithDefault(0xBC683501u, 0));
-    mPursuitLevel.Attrib::Instance::Change(Attrib::FindCollectionWithDefault(0x551E22B3u, 0));
+    mTune.Attrib::Instance::Change(Attrib::FindCollectionWithDefault(ATTR_CLASS_SPEECH_TUNE, 0));
+    mPursuitLevel.Attrib::Instance::Change(Attrib::FindCollectionWithDefault(ATTR_CLASS_PURSUIT_LEVELS, 0));
     mActorPool = bNewSlotPool(160, 10, "VoiceActors slotpool", AudioMemoryPool);
     mActorPool->ClearFlag(SLOTPOOL_FLAG_OVERFLOW_IF_FULL);
     mActorPool->ClearFlag(SLOTPOOL_FLAG_WARN_IF_NONEMPTY_DELETE);
@@ -981,8 +936,6 @@ SoundAI::SoundAI()
     Enable();
 }
 
-// Full native0070EBF0..0070EF08. The pool release and container releases occur
-// before flow deletion; ordinary member/base cleanup follows the body.
 SoundAI::~SoundAI()
 {
     mRefCount = 0;
@@ -1019,7 +972,6 @@ SoundAI::~SoundAI()
     if (mMsgTireBlown) Hermes::Handler::Destroy(mMsgTireBlown);
 }
 
-// Full native007207C0..00720846 and sized-allocation unwind008804B0.
 Sim::IActivity* SoundAI::Construct(Sim::Param params )
 {
     if (!IsSoundEnabled || Sim::GetUserMode() == Sim::USER_SPLIT_SCREEN)
@@ -1032,9 +984,6 @@ Sim::IActivity* SoundAI::Construct(Sim::Param params )
     return new SoundAI;
 }
 
-// Native startup00885C90 constructs this actual parameter-map accessor with
-// literal "Speech"; atexit0088E280 invokes the original destructor.
-// Original PC-only global spelling and placement remain unconfirmed.
 static ParameterAccessor speechRoadParameterAccessor("Speech");
 const SoundAI::HeatCutoffs SoundAI::heat_cutoffs[4] = {
     {2.0f, static_cast<Csis::Type_heat_level>(1)},
@@ -1043,7 +992,6 @@ const SoundAI::HeatCutoffs SoundAI::heat_cutoffs[4] = {
     {5.0f, static_cast<Csis::Type_heat_level>(8)}
 };
 
-// PC0071CB10..0071CC7A.
 void SoundAI::ResetPursuit(bool including_music)
 {
     mPursuitFlow->Reset();
@@ -1082,7 +1030,6 @@ void SoundAI::ResetPursuit(bool including_music)
     mPursuitState = kInactive;
 }
 
-// PC0071F6E0..0071F853, all branches and the inlined no-cop fallback.
 void SoundAI::TerminatePursuit(BailoutType type)
 {
     switch (type) {
@@ -1123,7 +1070,6 @@ void SoundAI::TerminatePursuit(BailoutType type)
     mFocus = kTerminal;
 }
 
-// PC00720850..00720DB7. Original SoundAI::SyncPursuit.
 void SoundAI::SyncPursuit()
 {
     struct { float begin, end; } quadrant;
@@ -1266,8 +1212,8 @@ void SoundAI::SyncPursuit()
     }
 }
 
-extern "C" float rsqrt(float);
-// PC0071F860..0071FA8C. Full original SoundAI::SpawnCop.
+extern "C" float rsqrt(float x);
+
 EAXCop* SoundAI::SpawnCop()
 {
     for (Speech::copMap::iterator item = mActors.begin(); item != mActors.end(); ++item) {
@@ -1298,14 +1244,13 @@ EAXCop* SoundAI::SpawnCop()
     return cop;
 }
 
-// PC0071FA90..0071FEB1. Full original SoundAI::AddNewCop.
 void SoundAI::AddNewCop(IVehicle* newcop)
 {
     IVehicleAI* vehicleAI = newcop->PcQueryInterface<IVehicleAI>();
     HSIMABLE handle = newcop->GetSimable()->GetOwnerHandle();
     vehicleAI->GetAttributes();
     const unsigned int roadId = vehicleAI->GetDriveToNav()->GetRoadSpeechId();
-    const bool isCross = newcop->GetVehicleKey() == 0xD37C806Du;
+    const bool isCross = newcop->GetVehicleKey() == VEHICLE_COLLECTION_KEY_COP_CROSS;
     bool inRoadblock = false;
     IRoadBlock* roadblock = GetRoadblock();
     if (roadblock && roadblock->IsComprisedOf(handle) == newcop) inRoadblock = true;
@@ -1373,7 +1318,6 @@ void SoundAI::AddNewCop(IVehicle* newcop)
     }
 }
 
-// PC0071CC80..0071D07B. Complete original SoundAI::ShuffleActors.
 void SoundAI::ShuffleActors()
 {
     if (mActors.empty()) return;
@@ -1434,13 +1378,11 @@ void SoundAI::ShuffleActors()
     }
 }
 
-// Original _type_IVehiclePtrs is present in PS2 own function scope.
 struct _type_IVehiclePtrs;
 namespace VehicleClass { extern const UCrc32 CAR; extern const UCrc32 CHOPPER; }
-// Original file-static name, PS2 FDR28 record016DD7A0; native word009922BC.
+
 static int DESTROY_COPS_ON_INACTIVITY = 0;
 
-// PC00720DC0..0072155E, complete SoundAI::SyncCarsToActors.
 void SoundAI::SyncCarsToActors()
 {
     UTL::Std::vector<IVehicle*, _type_IVehiclePtrs> new_cop_cars;
@@ -1527,7 +1469,7 @@ void SoundAI::SyncCarsToActors()
             if (vehicle->IsActive()) {
                 if (!actor->IsActive()) actor->SetActive(true);
             } else if (DESTROY_COPS_ON_INACTIVITY) {
-                // Native continues using the same actor after this optional call.
+
                 RemoveCop(actor->GetHandle());
             } else {
                 actor->SetActive(false);
@@ -1592,8 +1534,6 @@ void SoundAI::SyncCarsToActors()
     if (mDispatch) mDispatch->Update();
 }
 
-
-// PC0071D080..0071D72D. Original SoundAI::SyncPlayers.
 void SoundAI::SyncPlayers()
 {
     IPlayer* player = IPlayer::First(PLAYER_LOCAL);
@@ -1622,11 +1562,11 @@ void SoundAI::SyncPlayers()
     const unsigned int playerCollection = player->GetSimable()->GetAttributes().GetCollection();
     if (mPVehicle.GetCollection() != playerCollection) {
         const unsigned int key = player->GetSimable()->GetAttributes().GetCollection();
-        mPVehicle.Attrib::Instance::Change(Attrib::FindCollectionWithDefault(0x4A97EC8Fu, key));
+        mPVehicle.Attrib::Instance::Change(Attrib::FindCollectionWithDefault(WORLD_ATTRIBUTE_KEY_PHYSICS_VEHICLE, key));
     }
     if (!mPlayerCarCustom || mPlayerCarCustom->color == 0) {
         if (mPlayerCarCustom) ::operator delete(mPlayerCarCustom);
-        // The native boundary is array allocation and scalar deallocation.
+
         mPlayerCarCustom = static_cast<CarCustomizations*>(::operator new[](sizeof(CarCustomizations)));
         if (!GetCustomized(vehicle, *mPlayerCarCustom)) {
             ::operator delete(mPlayerCarCustom);
@@ -1721,12 +1661,9 @@ void SoundAI::SyncPlayers()
         static_cast<long double>(mSmoothedFWRoad.z) * 0.9f);
 }
 
-// Native startup00889C90 stores this exact float in009922C4. The first
-// comparison is against closing-velocity magnitude squared, as in the EXE.
 static float minimumSpeechCollisionSpeedSquared = 11.175749778747559f;
 namespace VehicleClass { extern const UCrc32 TRACTOR; extern const UCrc32 TRAILER; }
 
-// PC0071B990..0071C92B. Native entry receives the IListener base at+0x48.
 void SoundAI::OnCollision(const Sim::Collision::Info& cinfo)
 {
     const float closingX = cinfo.closingVel.x;
@@ -1826,10 +1763,10 @@ void SoundAI::OnCollision(const Sim::Collision::Info& cinfo)
         bool inRoadblock = false;
         bool isRhino = false;
         bool braking = false;
-        IInput* input = 0;
-        if (theOtherObj->PcQueryInterface(&input)) {
-            const float brake = PcClampScalarUpperFirst(input->GetControls().fBrake, 0.0f, 1.0f);
-            const float handbrake = PcClampScalarUpperFirst(input->GetControls().fHandBrake, 0.0f, 1.0f);
+        IInput* inputDevice = 0;
+        if (theOtherObj->PcQueryInterface(&inputDevice)) {
+            const float brake = PcClampScalarUpperFirst(inputDevice->GetControls().fBrake, 0.0f, 1.0f);
+            const float handbrake = PcClampScalarUpperFirst(inputDevice->GetControls().fHandBrake, 0.0f, 1.0f);
             braking = brake > 0.0f || handbrake > 0.0f;
         }
         if (mFocus == kPursuitFlow && !(mFlags & SETUP_RESTARTED)) {
@@ -1865,7 +1802,7 @@ void SoundAI::OnCollision(const Sim::Collision::Info& cinfo)
         theOtherObj->PcQueryInterface(&vehicle);
         if (vehicle) {
             const unsigned int vtype = vehicle->GetVehicleAttributes().GetCollection();
-            isRhino = vtype == 0x38B38226u || vtype == 0x54B10E38u || vtype == 0x2E149EACu;
+            isRhino = vtype == VEHICLE_COLLECTION_KEY_COP_SUV || vtype == ATTR_COLLECTION_COP_SUVL || vtype == VEHICLE_COLLECTION_KEY_COP_SUV_PATROL;
         }
         const IRigidBody* rbRacer = firstSimable->GetRigidBody();
         const IRigidBody* rbCop = theOtherObj->GetRigidBody();
@@ -1988,7 +1925,7 @@ void SoundAI::OnCollision(const Sim::Collision::Info& cinfo)
         if (!objects.empty()) {
             for (IRoadBlock::Smackables::const_iterator item = objects.begin(); item != objects.end(); ++item) {
                 if (PcCompareCOMIdentity(*item, model) && model) {
-                    if (model->GetAttributes().GetCollection() == 0xCA89EF8Fu) {
+                    if (model->GetAttributes().GetCollection() == WORLD_ATTRIBUTE_KEY_SPIKE_STRIP) {
                         mRoadblockFlow->NailedSomethingInRB(Speech::RoadblockFlow::NAILED_SPIKES);
                         EAXCop* spkr = FindClosestCop(false, true);
                         const int spkrID = spkr ? spkr->GetSpeakerID() : -1;

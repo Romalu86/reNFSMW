@@ -1,6 +1,6 @@
 #pragma once
 struct EncodedIntegerParameters;
-// Shared actual region encoding owner; integration boundary has0 source credit.
+
 EncodedIntegerParameters* GetRegionStageParameters();
 
 unsigned int EqualEncodedRegionStages(unsigned int first, unsigned int second);

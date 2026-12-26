@@ -1,3 +1,4 @@
+#include "../../Identifiers/MemoryFlags.hpp"
 #include <cstdint>
 #include "../../generated/attribsys/classes/audiosystem.h"
 #include "../../misc/QueuedFile.hpp"
@@ -24,24 +25,20 @@ bool Speech::SED_NISSFX::m_dataIsLoaded;
 #pragma bss_seg(MW_ZERO_SECTION)
 CLUMP_IDX_FILEtag* Speech::SED_NISSFX::m_clumpIdx=0;
 
-
 int Speech::SED_NISSFX::TestSentenceRuleCallback(int eventID , int ruleID , int parmValue )
 {
     return 0;
 }
-
 
 int Speech::SED_NISSFX::SetSentenceRuleCallback(int eventID , int ruleID , int parmValue )
 {
     return 0;
 }
 
-
 SPCHType_EventRuleResult Speech::SED_NISSFX::EventRuleCallback(int eventID )
 {
     return kSPCH_EventRule_OK;
 }
-
 
 bool Speech::SED_NISSFX::QueStream(eNISSFX_TYPE stream_type, void (*callback)(), bool trigger_play_after_callback )
 {
@@ -64,7 +61,6 @@ bool Speech::SED_NISSFX::QueStream(eNISSFX_TYPE stream_type, void (*callback)(),
     return false;
 }
 
-
 unsigned int Speech::SED_NISSFX::SampleRequestCallback(SPCHType_SampleRequestData* data)
 {
     if (IsNISAudioEnabled && m_strm) {
@@ -82,7 +78,6 @@ unsigned int Speech::SED_NISSFX::SampleRequestCallback(SPCHType_SampleRequestDat
     return 1;
 }
 
-
 bool Speech::SED_NISSFX::PlayStream(int stream_id )
 {
     if (m_strm) {
@@ -97,7 +92,6 @@ bool Speech::SED_NISSFX::PlayStream(int stream_id )
     return false;
 }
 
-
 void Speech::SED_NISSFX::ClearStream()
 {
     if (m_SyncObject.qsObject) {
@@ -106,7 +100,6 @@ void Speech::SED_NISSFX::ClearStream()
         m_SyncObject.qsObject=0;
     }
 }
-
 
 void Speech::SED_NISSFX::Update()
 {
@@ -163,7 +156,6 @@ void Speech::SED_NISSFX::Update()
     }
 }
 
-// PC 006FFB70; R24 independent native audit in evidence.
 void Speech::SED_NISSFX::LoadBanks()
 {
     if (!IsNISAudioEnabled) return;
@@ -180,7 +172,6 @@ void Speech::SED_NISSFX::LoadBanks()
 
 char* Speech::SED_NISSFX::m_tempCharPtr = 0;
 
-// PC 0070D0F0; R24 independent native audit in evidence.
 void Speech::SED_NISSFX::LoadingCallback(int param, int error_status )
 {
     SED_NISSFX* nativeObject = reinterpret_cast<SED_NISSFX*>(param);
@@ -248,7 +239,6 @@ Speech::SED_NISSFX::~SED_NISSFX()
     }
 }
 
-// PC 00712F30: native NIS-enabled gate and retained collection instance.
 void Speech::SED_NISSFX::Init(int channel)
 {
     if (!IsNISAudioEnabled) return;
@@ -270,7 +260,7 @@ void Speech::SED_NISSFX::Init(int channel)
     } else m_eventDat = 0;
     nfilesize = bFileSize(idxfile);
     if (nfilesize > 0) {
-        m_tempCharPtr = static_cast<char*>(bMalloc(nfilesize, 0x1040));
+        m_tempCharPtr = static_cast<char*>(bMalloc(nfilesize, B_MEMORY_ALIGN_64_FROM_TOP));
         if (m_tempCharPtr) {
             mLoadState.push_back(1);
             AddQueuedFile(m_tempCharPtr, idxfile, 0, nfilesize, LoadingCallback,

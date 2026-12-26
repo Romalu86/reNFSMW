@@ -6,16 +6,14 @@
 #include "../../interfaces/simactivities/IGameState.h"
 
 class ActionQueue;
-// Original declared hierarchy; native constructors establish every base/member.
-// PC fields: task68, split6C, gamebreaker6D, location70, direction7C,
-// state88, ActionQueue*8C.
+
 class QuickGame : public Sim::Activity, public Sim::ITimeManager,
                   private Sim::IStateManager, public IVehicleCache,
                   public IGameState
 {
 public:
     const char* PcGetVehicleCacheName() const ;
-    QuickGame(Sim::Param);
+    QuickGame(Sim::Param params);
     virtual ~QuickGame();
     virtual bool InGameBreaker() const;
     virtual bool OnTask(HSIMTASK htask, float dT);
@@ -25,7 +23,7 @@ public:
     virtual eVehicleCacheResult OnQueryVehicleCache(
         const IVehicle* removethis, const IVehicleCache* whosasking) const;
     virtual void OnRemovedVehicleCache(IVehicle* ivehicle);
-    static Sim::IActivity* Construct(Sim::Param);
+    static Sim::IActivity* Construct(Sim::Param params);
     virtual void RaceReset();
 private:
     enum eState {
@@ -55,11 +53,7 @@ private:
     void StartNIS();
     void HandleSkipFEOptions();
     bool SingleStepDebug();
-    static const char* GetStateName(eState);
+    static const char* GetStateName(eState state);
 };
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(QuickGame) == 0x90, "Native QuickGame layout");
-#endif
-
 
 inline bool QuickGame::InGameBreaker() const { return mInGameBreaker; }

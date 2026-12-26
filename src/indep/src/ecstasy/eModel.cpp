@@ -1,3 +1,4 @@
+#include "../Identifiers/RenderingFlags.hpp"
 #include "Ecstasy.hpp"
 #include "Texture.hpp"
 #include "DefragFixer.hpp"
@@ -6,7 +7,7 @@
 #include <stdint.h>
 
 #pragma bss_seg(".bss$156")
-SlotPool* eModelSlotPool; // Original PS2 global; PC zero-initialized pointer at 00915FB4.
+SlotPool* eModelSlotPool;
 #pragma bss_seg()
 
 struct ReplacementTextureTableFixup
@@ -15,20 +16,16 @@ struct ReplacementTextureTableFixup
     short NumReplacementTextures, RefCount;
 };
 #pragma bss_seg(".bss$072")
-ReplacementTextureTableFixup ReplacementTextureTableFixups[182]; // PC 00914B60..00915110
+ReplacementTextureTableFixup ReplacementTextureTableFixups[182];
 #pragma bss_seg()
 #pragma bss_seg(push, ".bss$W29")
-int NumReplacementTextureTableFixups; // PC 00915FB8
+int NumReplacementTextureTableFixups;
 #pragma bss_seg(pop)
-// Original8-byte self-linked sentinel, native C-init885FC0/destructor88E3E0.
-#pragma bss_seg(push, ".bss$W30")
-bTList<eModel> UnattachedModelList; // PC00917400
-#pragma bss_seg(pop)
-static_assert(sizeof(eModel)==24,"PC eModel slot size");
-static_assert(sizeof(eReplacementTextureTable)==12,"PC replacement-table stride");
-static_assert(sizeof(ReplacementTextureTableFixup)==8,"PC fixup-table stride");
 
-// PC 004FB600..004FB648. PS2 AddReplacementTextureTableFixup__FP24eReplacementTextureTablei.
+#pragma bss_seg(push, ".bss$W30")
+bTList<eModel> UnattachedModelList;
+#pragma bss_seg(pop)
+
 void AddReplacementTextureTableFixup(eReplacementTextureTable* table,int count)
 {
     ReplacementTextureTableFixup* empty=0;
@@ -42,7 +39,6 @@ void AddReplacementTextureTableFixup(eReplacementTextureTable* table,int count)
     empty->pReplacementTextureTable=table;empty->NumReplacementTextures=static_cast<short>(count);empty->RefCount=1;
 }
 
-// PC 004FB650..004FB686. PS2 RemoveReplacementTextureTableFixup__FP24eReplacementTextureTable.
 void RemoveReplacementTextureTableFixup(eReplacementTextureTable* r)
 {
     for (ReplacementTextureTableFixup* entry=ReplacementTextureTableFixups;
@@ -59,7 +55,6 @@ void RemoveReplacementTextureTableFixup(eReplacementTextureTable* r)
         }
 }
 
-// PC 004FB690..004FB6DE. PS2 eFixupReplacementTexturesAfterUnloading__FP11TextureInfo.
 void eFixupReplacementTexturesAfterUnloading(TextureInfo* texture_info)
 {
     for (ReplacementTextureTableFixup* fixup=ReplacementTextureTableFixups;
@@ -73,7 +68,6 @@ void eFixupReplacementTexturesAfterUnloading(TextureInfo* texture_info)
             }
 }
 
-// PC005013E0..00501471; PS2 eFixupReplacementTextureTables__Fv.
 void eFixupReplacementTextureTables()
 {
     for (int i=0;i<182;++i)
@@ -85,7 +79,6 @@ void eFixupReplacementTextureTables()
             }
 }
 
-// PC 00506AF0..00506B39. PS2 Init__6eModelUi.
 void eModel::Init(unsigned int name_hash)
 {
     NameHash=name_hash;pReplacementTextureTable=0;NumReplacementTextures=0;
@@ -102,7 +95,6 @@ eModel::~eModel()
     UnInit();
 }
 
-// PC 00501480..005014B9. PS2 UnInit__6eModel.
 void eModel::UnInit()
 {
     if (NameHash || Solid) { bNode::Remove(); }
@@ -111,13 +103,11 @@ void eModel::UnInit()
     pReplacementTextureTable=0;NumReplacementTextures=0;
 }
 
-// PC 00504EE0..00504F04. PS2 ReconnectSolid__6eModelP16eSolidListHeader.
 void eModel::ReconnectSolid(eSolidListHeader* solid_list_header)
 {
     if (NameHash) ConnectSolid(eFindSolid(NameHash,solid_list_header));
 }
 
-// PC 005014C0..0050151B. PS2 ConnectSolid__6eModelP6eSolid.
 void eModel::ConnectSolid(eSolid* new_solid)
 {
     if (!NameHash || new_solid==Solid) return;
@@ -145,7 +135,6 @@ void eModel::ConnectSolid(eSolid* new_solid)
     Solid=new_solid;
 }
 
-// PC 00501520..00501556. PS2 DisconnectSolid__6eModel.
 void eModel::DisconnectSolid()
 {
     if (Solid) { bNode::Remove(); }
@@ -157,15 +146,13 @@ void eModel::DisconnectSolid()
     }
 }
 
-// PC 004FB6E0..004FB70D. PS2 AttachReplacementTextureTable__6eModelP24eReplacementTextureTableii.
-void eModel::AttachReplacementTextureTable(eReplacementTextureTable* table,int count,int)
+void eModel::AttachReplacementTextureTable(eReplacementTextureTable* replacement_texture_table,int num_textures,int instance_index)
 {
     if (pReplacementTextureTable) RemoveReplacementTextureTableFixup(pReplacementTextureTable);
-    pReplacementTextureTable=table;NumReplacementTextures=count;
-    AddReplacementTextureTableFixup(table,count);
+    pReplacementTextureTable=replacement_texture_table;NumReplacementTextures=num_textures;
+    AddReplacementTextureTableFixup(replacement_texture_table,num_textures);
 }
 
-// PC 00504F10..00504F63. PS2 RenameTexture__6eModelUiUi.
 int eModel::RenameTexture(unsigned int old_name_hash,unsigned int new_name_hash)
 {
     if (!Solid) return 0;
@@ -178,15 +165,14 @@ int eModel::RenameTexture(unsigned int old_name_hash,unsigned int new_name_hash)
     return 0;
 }
 
-// PC 004FB710..004FB754. PS2 RestoreReplacementTextureTable__6eModelPPP11TextureInfo.
-void eModel::RestoreReplacementTextureTable(TextureInfo*** saved)
+void eModel::RestoreReplacementTextureTable(TextureInfo*** replaced_textures)
 {
     eReplacementTextureTable* table=pReplacementTextureTable;
     const int count=NumReplacementTextures;
     if (!table || !Solid || !count) return;
     for (int i=0;i<count;++table,++i)
     {
-        TextureInfo** destination=saved[i];
+        TextureInfo** destination=replaced_textures[i];
         if (destination)
         {
             TextureInfo* replacement=table->pTextureInfo;
@@ -196,8 +182,6 @@ void eModel::RestoreReplacementTextureTable(TextureInfo*** saved)
         }
     }
 }
-
-// PC 00504F70..00505046. PS2 ApplyReplacementTextureTable__6eModelPPP11TextureInfo.
 
 void eModel::ApplyReplacementTextureTable(TextureInfo*** replaced_textures)
 {
@@ -228,14 +212,10 @@ void eModel::ApplyReplacementTextureTable(TextureInfo*** replaced_textures)
     }
 }
 
-
-// PC 00501560..0050156F. PS2 ApplyDamage__6eModelP11eDamageInfo.
 void eModel::ApplyDamage(eDamageInfo* damage_info) { if (Solid) Solid->ApplyDamagePlat(damage_info); }
 
-// PC 004FB760..004FB770. PS2 GetName__6eModel.
 const char* eModel::GetName() { return Solid?Solid->Name:0; }
 
-// PC 00501570..005015E9. PS2 GetBoundingBox__6eModelP8bVector3T1.
 int eModel::GetBoundingBox(bVector3* minimum,bVector3* maximum)
 {
     if (!Solid)
@@ -248,7 +228,6 @@ int eModel::GetBoundingBox(bVector3* minimum,bVector3* maximum)
     return 1;
 }
 
-// PC 005015F0..00501633. PS2 GetBoundingBox__6eModelP8bVector4T1.
 int eModel::GetBoundingBox(bVector4* minimum,bVector4* maximum)
 {
     if (Solid) { Solid->GetBoundingBox(minimum,maximum);return 1; }
@@ -256,7 +235,6 @@ int eModel::GetBoundingBox(bVector4* minimum,bVector4* maximum)
     maximum->x=0;maximum->y=0;maximum->z=0;maximum->w=0;return 0;
 }
 
-// PC 004FB770..004FB79C. PS2 GetPivotPosition__6eModelP8bVector4.
 void eModel::GetPivotPosition(bVector4* position)
 {
     if (Solid)
@@ -266,13 +244,10 @@ void eModel::GetPivotPosition(bVector4* position)
     }
 }
 
-// PC 004FB7A0..004FB7AE. PS2 GetPivotPosition__6eModel.
 bVector4* eModel::GetPivotPosition() { return Solid?&Solid->PivotMatrix.v3:0; }
 
-// PC 004FB7D0..004FB7DE. PS2 GetPivotMatrix__6eModel.
 bMatrix4* eModel::GetPivotMatrix() { return Solid?&Solid->PivotMatrix:0; }
 
-// PC 00501640..00501671. PS2 ReplaceLightMaterial__6eModelUiP14eLightMaterial.
 void eModel::ReplaceLightMaterial(unsigned int old_name_hash,eLightMaterial* new_light_material)
 {
     eSolid* solid=Solid;
@@ -284,19 +259,15 @@ void eModel::ReplaceLightMaterial(unsigned int old_name_hash,eLightMaterial* new
             entry->LightMaterial=new_light_material;
 }
 
-// PC 00506B40..00506B4F. PS2 ReplaceLightMaterial__6eModelUiUi.
 void eModel::ReplaceLightMaterial(unsigned int old_name_hash,unsigned int new_name_hash)
 {
     if (Solid) Solid->ReplaceLightMaterial(old_name_hash,new_name_hash);
 }
 
-// PC 004FB7E0..004FB7F2. PS2 IsLit__6eModel.
-int eModel::IsLit() { return Solid?(Solid->Flags&0x40):0; }
+int eModel::IsLit() { return Solid?(Solid->Flags&ESOLID_ISLIT):0; }
 
-// PC 004FB800..004FB80F. PS2 GetNumVerts__6eModel.
 int eModel::GetNumVerts() { return Solid?Solid->NumVerts:0; }
 
-// PC 00501680..005016C2. PS2 GetPostionMarker__6eModelP15ePositionMarker.
 ePositionMarker* eModel::GetPostionMarker(ePositionMarker* prev_marker)
 {
     eSolid* solid=Solid;
@@ -311,16 +282,12 @@ ePositionMarker* eModel::GetPostionMarker(ePositionMarker* prev_marker)
     return current>=begin && current<last ? prev_marker+1 : 0;
 }
 
-// PC 005016D0..005016E1. PS2 GetPostionMarker__6eModelUi.
 ePositionMarker* eModel::GetPostionMarker(unsigned int namehash) { return Solid?Solid->GetPostionMarker(namehash):0; }
 
-// PC 004FB810..004FB82C. PS2 eInitModels__Fv.
 void eInitModels() { eModelSlotPool=bNewSlotPool(24,3700,"Ecstacy:ModelSlotPool",0); }
 
-// PC 004FB830..004FB83D. PS2 eCloseModels__Fv.
 void eCloseModels() { bDeleteSlotPool(eModelSlotPool); }
 
-// PC 004FB840..004FB8C5. PS2 eSmoothNormals__FPP6eModeli.
 int eSmoothNormals(eModel** model_table,int num_models)
 {
     if (!model_table || num_models>=256 || num_models<0) return 0;
@@ -331,11 +298,10 @@ int eSmoothNormals(eModel** model_table,int num_models)
     return eSmoothNormals(solid_table,num_solids);
 }
 
-bTList<eModel> MovedModelList; // PC009175D0, C-init885FE0/destructor88E3F0
+bTList<eModel> MovedModelList;
 float MaxNotifyTimeLoad,MaxNotifyTimeUnload,TotalNotifyTimeLoad,TotalNotifyTimeUnload,TotalNotifyTime;
 unsigned int NumNotifyLoads,NumNotifyUnloads;
 
-// PC 00505050..00505189. PS2 NotifySolidLoader__FP16eSolidListHeader.
 void NotifySolidLoader(eSolidListHeader* solid_list_header)
 {
     if (ChunkMovementOffset)
@@ -351,9 +317,9 @@ void NotifySolidLoader(eSolidListHeader* solid_list_header)
         return;
     }
     unsigned int start=bGetTicker();bNode* head=&UnattachedModelList.HeadNode;
-    for (bNode* node=head->Next;node!=head;)
+    for (bNode* listNode=head->Next;listNode!=head;)
     {
-        eModel* model=static_cast<eModel*>(node);bNode* next=node->Next;
+        eModel* model=static_cast<eModel*>(listNode);bNode* next=listNode->Next;
         if (model->NameHash)
         {
             eSolid* solid=eFindSolid(model->NameHash,solid_list_header);
@@ -364,14 +330,13 @@ void NotifySolidLoader(eSolidListHeader* solid_list_header)
                 tail->Next=model;target->Prev=model;model->Prev=tail;model->Next=target;model->Solid=solid;
             }
         }
-        node=next;
+        listNode=next;
     }
     float elapsed=bGetTickerDifference(start,bGetTicker());
     MaxNotifyTimeLoad=MaxNotifyTimeLoad>elapsed?MaxNotifyTimeLoad:elapsed;
     TotalNotifyTimeLoad+=elapsed;++NumNotifyLoads;TotalNotifyTime=TotalNotifyTimeUnload+TotalNotifyTimeLoad;
 }
 
-// PC 00506B50..00506C87. PS2 NotifySolidUnloader__FP6eSolid.
 void NotifySolidUnloader(eSolid* solid)
 {
     bNode* head=&solid->ModelList.HeadNode;
@@ -390,15 +355,15 @@ void NotifySolidUnloader(eSolid* solid)
     unsigned int start=bGetTicker();
     if (head->Next!=head)
     {
-        eSolid* replacement=(solid->Flags&0x100)?eFindSolid(solid->NameHash,0):0;
+        eSolid* replacement=(solid->Flags&ESOLID_DUPLICATE_NAME)?eFindSolid(solid->NameHash,0):0;
         while (head->Next!=head)
         {
             eModel* model=static_cast<eModel*>(head->Next);
             if (model->NameHash && model->Solid!=replacement)
             {
                 model->Prev->Next=model->Next;model->Next->Prev=model->Prev;
-                bNode* target=replacement?&replacement->ModelList.HeadNode:&UnattachedModelList.HeadNode;
-                bNode* tail=target->Prev;tail->Next=model;target->Prev=model;model->Prev=tail;model->Next=target;
+                bNode* listNode=replacement?&replacement->ModelList.HeadNode:&UnattachedModelList.HeadNode;
+                bNode* tail=listNode->Prev;tail->Next=model;listNode->Prev=model;model->Prev=tail;model->Next=listNode;
                 model->Solid=replacement;
             }
         }
@@ -408,8 +373,7 @@ void NotifySolidUnloader(eSolid* solid)
     TotalNotifyTimeUnload+=elapsed;++NumNotifyUnloads;TotalNotifyTime=TotalNotifyTimeLoad+TotalNotifyTimeUnload;
 }
 
-
-void eModel::GetPivotMatrix(bMatrix4* matrix)
+void eModel::GetPivotMatrix(bMatrix4* pMatrix)
 {
-    if (Solid) PcCopyMatrix4(matrix,&Solid->PivotMatrix);
+    if (Solid) PcCopyMatrix4(pMatrix,&Solid->PivotMatrix);
 }

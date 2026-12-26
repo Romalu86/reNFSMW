@@ -2,8 +2,7 @@
 #include "../utility/UMath.h"
 
 namespace SAP {
-// Original template family; Node24 / Axis52 / Grid108 on PC Win32.
-// T is a registered unconfirmed spelling of the original template parameter.
+
 template<class T> class Grid
 {
 public:
@@ -90,9 +89,9 @@ public:
         };
         Axis(Grid& grid,Node*& root,float position,float radius)
             :mMin(*this,root,position-radius),mMax(*this,root,position+radius),mGrid(grid) {}
-         // Proven implicit mMax/mMin cleanup; zero source credit.
+
         Node& GetMin() { return mMin; }
-        // R26 full native inline address operation at6B5000 in the overlap walker.
+
         Node& GetMax() { return mMax; }
         Grid& GetGrid() { return mGrid; }
         T& GetOwner() { return mGrid.GetOwner(); }
@@ -110,7 +109,7 @@ public:
     };
     Grid(T& owner,const UMath::Vector3& position,float radius)
         :mX(*this,mRootX,position.x,radius),mZ(*this,mRootZ,position.z,radius),mOwner(owner) {}
-     // Proven implicit mZ/mX cleanup; zero source credit.
+
     T& GetOwner() { return mOwner; }
     Axis& GetX() { return mX; }
     Axis& GetZ() { return mZ; }
@@ -145,8 +144,7 @@ typename Grid<T>::Axis::Node* Grid<T>::mRootZ = 0;
 }
 
 namespace SAP {
-// R25 provisional name for the two complete PC callback enumeration emissions.
-// Original public accessors and original Node/Axis/Grid storage are retained.
+
 template<class T>
 void (*PcForEachOverlap(bool xprimary,void (*callback)(T&,T&,float),float cbparam))(T&,T&,float)
 {

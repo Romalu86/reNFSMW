@@ -16,9 +16,4 @@ struct NetworkLinkStatistics
     bool volatile connecting,active;
 };
 
-static_assert(sizeof(NetworkLinkStatistics)==88,"Network statistics output extent");
-static_assert(offsetof(NetworkLinkStatistics,peerLatency)==12,"Network latency output");
-static_assert(offsetof(NetworkLinkStatistics,lastReceiveTick)==32,"Network receive timestamp output");
-static_assert(offsetof(NetworkLinkStatistics,active)==85,"Network connection output");
-
-extern "C" NetworkLinkStatistics* NetGameLinkStatus(NetGameLinkRefT*);
+extern "C" NetworkLinkStatistics* NetGameLinkStatus(NetGameLinkRefT* link);

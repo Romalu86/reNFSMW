@@ -1,6 +1,6 @@
 #pragma once
 #include "STATEMGR_CarState.hpp"
-// Original named declaration subset. Derived allocation ABI remains partial.
+
 class CSTATEMGR_CopCar : public CSTATEMGR_CarState {
 public:
     CSTATEMGR_CopCar();

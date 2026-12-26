@@ -6,10 +6,10 @@
 #include "../../../../bware/inc/bware.hpp"
 
 class RideInfo;class GarageMainScreen;
-BootFlowManager* BootFlowManager::mInstance; // Original static singleton, native BSS0091CF48.
+BootFlowManager* BootFlowManager::mInstance;
 
 
-// PC 0056AD30.
+
 void BootFlowManager::Destroy()
 {
     if(mInstance) {
@@ -21,7 +21,7 @@ void BootFlowManager::Destroy()
 }
 
 
-// PC 0057DA30.
+
 BootFlowScreen* BootFlowManager::FindScreen(const char* name)
 {
     for(BootFlowScreen* screen=BootFlowScreens.GetHead();screen!=BootFlowScreens.EndOfList();screen=screen->GetNext()) {
@@ -30,7 +30,7 @@ BootFlowScreen* BootFlowManager::FindScreen(const char* name)
     return 0;
 }
 
-// PC 0057DA90.
+
 BootFlowScreen* BootFlowManager::FindScreenSubStr(const char* name)
 {
     for(BootFlowScreen* screen=BootFlowScreens.GetHead();screen!=BootFlowScreens.EndOfList();screen=screen->GetNext()) {
@@ -39,10 +39,10 @@ BootFlowScreen* BootFlowManager::FindScreenSubStr(const char* name)
     return 0;
 }
 
-// PC 0057DAF0.
-bool BootFlowManager::JumpToScreen(const char* name)
+
+bool BootFlowManager::JumpToScreen(const char* screen_name)
 {
-    BootFlowScreen* screen=FindScreen(name);
+    BootFlowScreen* screen=FindScreen(screen_name);
     if(!screen) return false;
     CurrentScreen=screen;
     cFEng::Get()->QueuePackagePop(0);
@@ -51,7 +51,7 @@ bool BootFlowManager::JumpToScreen(const char* name)
     return true;
 }
 
-// PC 0057DB80.
+
 bool BootFlowManager::DoAttract()
 {
     BootFlowScreen* screen=FindScreenSubStr("AttractFMV");
@@ -59,15 +59,15 @@ bool BootFlowManager::DoAttract()
     return JumpToScreen(screen->Name);
 }
 
-// PC 0057DBB0.
-void BootFlowManager::ChangeToNextBootFlowScreen(int parameter)
+
+void BootFlowManager::ChangeToNextBootFlowScreen(int port)
 {
     CurrentScreen=CurrentScreen->GetNext();
-    cFEng::Get()->QueuePackageSwitch(CurrentScreen->Name,0,static_cast<unsigned int>(parameter),false);
+    cFEng::Get()->QueuePackageSwitch(CurrentScreen->Name,0,static_cast<unsigned int>(port),false);
     if(static_cast<BootFlowScreen*>(BootFlowScreens.HeadNode.Prev)==CurrentScreen) Destroy();
 }
 
-// PC 0058EC50.
+
 void BootFlowManager::JumpToHead()
 {
     CurrentScreen=BootFlowScreens.GetHead();

@@ -1,3 +1,5 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include "../EAXSound.hpp"
 #include "../EAXTunerCar.hpp"
 #include "../eaxcar.hpp"
@@ -6,22 +8,18 @@
 #include "../SFXCTL/SFXCTL_Shifting.hpp"
 #include "../carsfx/CARSFX_SparkChatter.hpp"
 
-// PC TypeInfo 0x8efa78; all four original fields traced.
-SndBase::TypeInfo CARSFX_SparkChatter::s_TypeInfo = {static_cast<int>(0x20060u), const_cast<char*>("CARSFX_SparkChatter"), &SndBase::s_TypeInfo, &CARSFX_SparkChatter::CreateObject};
+SndBase::TypeInfo CARSFX_SparkChatter::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_SPARK_CHATTER), const_cast<char*>("CARSFX_SparkChatter"), &SndBase::s_TypeInfo, &CARSFX_SparkChatter::CreateObject};
 #pragma data_seg()
-
 
 SndBase::TypeInfo* CARSFX_SparkChatter::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_SparkChatter::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_SparkChatter::GetController(int index)
 {
@@ -33,16 +31,14 @@ int CARSFX_SparkChatter::GetController(int index)
     }
 }
 
-
-void CARSFX_SparkChatter::AttachController(SFXCTL* control)
+void CARSFX_SparkChatter::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftingCTL = static_cast<SFXCTL_Shifting*>(control); break;
-    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 2: m_pShiftingCTL = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
-
 
 void CARSFX_SparkChatter::Destroy()
 {
@@ -55,7 +51,6 @@ void CARSFX_SparkChatter::Destroy()
     m_pSparkChatterOutput = 0;
 }
 
-
 void CARSFX_SparkChatter::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
@@ -63,23 +58,20 @@ void CARSFX_SparkChatter::SetupSFX(CSTATE_Base* state)
     m_pSweetnersData = &m_pEAXCar->GetAttributes();
 }
 
-
 void CARSFX_SparkChatter::UpdateMixerOutputs()
 {
     if (BlipVol) {
-        SetDMIX_Input(2, 0x7fff);
+        SetDMIX_Input(2, AUDIO_Q15_FULL_LEVEL);
         SetDMIX_Input(0, BlipVol);
     } else {
         SetDMIX_Input(2, 0);
     }
 }
 
-
 CARSFX_SparkChatter::~CARSFX_SparkChatter()
 {
     Destroy();
 }
-
 
 void CARSFX_SparkChatter::UpdateParams(float t )
 {
@@ -98,7 +90,6 @@ void CARSFX_SparkChatter::UpdateParams(float t )
     }
 }
 
-
 CARSFX_SparkChatter::CARSFX_SparkChatter()
 {
     m_pSparkChatterControl=0;
@@ -114,7 +105,6 @@ CARSFX_SparkChatter::CARSFX_SparkChatter()
     BlipVol=0;
 }
 
-
 void CARSFX_SparkChatter::InitSFX()
 {
     SndBase::InitSFX();
@@ -122,7 +112,6 @@ void CARSFX_SparkChatter::InitSFX()
     m_pSparkChatterControl=new Csis::CAR_Sputter(m_pEAXCar->GetAttributes().CarID(),reinterpret_cast<int>(this),0,0,0,0,0,0,0,0,0);
      static int tmp_refCnt=m_pSparkChatterControl->GetRefCount();
 }
-
 
 void CARSFX_SparkChatter::SparkChatCreateCallBack(Csis::Class* pSparkChatClass, Csis::Parameter* pParameters, void* pClientData)
 {
@@ -136,19 +125,16 @@ void CARSFX_SparkChatter::SparkChatCreateCallBack(Csis::Class* pSparkChatClass, 
     }
 }
 
-
 void CARSFX_SparkChatter::SparkChatUpdateCallBack(Csis::Parameter* pParameters, void* pClientData)
 {
     SparkChatOutputInstance* pSparkChatInstance=static_cast<SparkChatOutputInstance*>(pClientData);
     pSparkChatInstance->m_pThis->ReceiveSparkChatterInputs(reinterpret_cast<Csis::CAR_SputOutputStruct*>(pParameters));
 }
 
-
 void CARSFX_SparkChatter::ReceiveSparkChatterInputs(Csis::CAR_SputOutputStruct* pInputs)
 {
     BlipVol=pInputs->volume;
 }
-
 
 void CARSFX_SparkChatter::SparkChatDestroyCallBack(Csis::Class* pSparkChatClass, void* pClientData)
 {
@@ -157,7 +143,6 @@ void CARSFX_SparkChatter::SparkChatDestroyCallBack(Csis::Class* pSparkChatClass,
     pSparkChatClass->UnsubscribeMemberData(&pSparkChatInstance->UpdateClient);
     pSparkChatClass->UnsubscribeDestructor(&pSparkChatInstance->DestroyClient);
 }
-
 
 void CARSFX_SparkChatter::ProcessUpdate()
 {
@@ -176,7 +161,6 @@ void CARSFX_SparkChatter::ProcessUpdate()
         m_pSparkChatterControl->CommitMemberData();
     }
 }
-
 
 SndBase* CARSFX_SparkChatter::CreateObject(unsigned int allocator)
 {

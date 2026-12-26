@@ -1,3 +1,4 @@
+#include "../Identifiers/Vehicles.hpp"
 #include "ExtrapolatedCar.hpp"
 #include "../../libs/support/utility/UStandard.h"
 #include "../../libs/support/utility/FastMem.h"
@@ -7,11 +8,27 @@ float VU0_Atan2(float opposite,float adjacent);
 
 struct HSIMABLE__;
 
-class ExtrapolatedCar::Mutex : public RealSystem::Mutex {};
+class ExtrapolatedCar::Mutex : public RealSystem::Mutex
+{
+public:
+    static void* operator new(std::size_t size) throw()
+    {
+        return gFastMem.Alloc(static_cast<unsigned int>(size),0);
+    }
+    static void operator delete(void* memory,std::size_t size)
+    {
+        if (memory)
+            gFastMem.Free(memory,static_cast<unsigned int>(size),0);
+    }
+};
 class ExtrapolatedCar::CopMap :
     public UTL::Std::map<HSIMABLE__*,ExtrapolatedCar*,_type_map>
 {
 public:
+    static void* operator new(std::size_t size) throw()
+    {
+        return gFastMem.Alloc(static_cast<unsigned int>(size),0);
+    }
     static void operator delete(void* memory,std::size_t size)
     {
         if (memory)
@@ -33,48 +50,61 @@ ExtrapolatedCar::~ExtrapolatedCar()
     }
 }
 
-void ExtrapolatedCar::ExtractExtrapolatedPosition(UMath::Vector3& result) const
+void ExtrapolatedCar::ExtractExtrapolatedPosition(UMath::Vector3& position) const
 {
     mMutex->Lock();
-    result=mBlended.mPosition;
+    position=mBlended.mPosition;
     mMutex->Unlock();
 }
 
-void ExtrapolatedCar::ExtractExtrapolatedDirection(UMath::Vector3& result) const
+void ExtrapolatedCar::ExtractExtrapolatedDirection(UMath::Vector3& direction) const
 {
     mMutex->Lock();
-    VU0_ExtractZAxis3FromQuat(mBlended.mRotation,result);
+    VU0_ExtractZAxis3FromQuat(mBlended.mRotation,direction);
     mMutex->Unlock();
 }
 
 #include <new>
 
 ExtrapolatedCar::State::State()
-    : mPosition(),mSteering(0),mLinearVelocity(),mGas(0),
-      mLinearAcceleration(),mBrake(0),mRotation(),
-      mAngularVelocity(),mAngularAcceleration(),
-      mHandBrake(0),mBlendRate(-1),mBlend(1),mTime(0),
-      mInFlight(false),mNOS(false),mGear(1)
 {
-    mRotation.w=1.0f;
-    mAngularVelocity.w=1.0f;
-    mAngularAcceleration.w=1.0f;
+    mPosition.x=0; mPosition.y=0; mPosition.z=0;
+    mLinearVelocity.x=0; mLinearVelocity.y=0; mLinearVelocity.z=0;
+    mLinearAcceleration.x=0; mLinearAcceleration.y=0; mLinearAcceleration.z=0;
+    mRotation.x=0; mRotation.y=0; mRotation.z=0; mRotation.w=1.0f;
+    mAngularVelocity.x=0; mAngularVelocity.y=0; mAngularVelocity.z=0; mAngularVelocity.w=1.0f;
+    mAngularAcceleration.x=0; mAngularAcceleration.y=0; mAngularAcceleration.z=0; mAngularAcceleration.w=1.0f;
+    mSteering=0;
+    mGas=0;
+    mBrake=0;
+    mHandBrake=0;
+    mGear=1;
+    mBlendRate=-1.0f;
+    mBlend=1.0f;
+    mTime=0;
+    mInFlight=false;
+    mNOS=false;
 }
 
-#pragma inline_depth(0)
 ExtrapolatedCar::ExtrapolatedCar(unsigned int cartype)
-    : mCarType(cartype),mCops(0),mLast(mStateArray),
-      mLastPriorityUpdateTime(0),mLastPhysicsMode(static_cast<PhysicsMode>(1)),
-      mHead(0),mTail(0),mMutex(0),mCollisionTime(0),mUpdateTime(0),
-      mActive(true),mRepositionCount(0),mHasHeadset(false),mPaused(false),mUseDriverAI(false)
+    : mCarType(cartype),mCops(0)
 {
-    static_assert(sizeof(State)==116 && sizeof(Mutex)==28,"Native complete members");
-    void* memory=gFastMem.Alloc(sizeof(Mutex),0);
-    mMutex=memory?::new (memory) Mutex:0;
-    mMutex->Create();
-}
-#pragma inline_depth()
 
+    mMutex=new Mutex;
+    mMutex->Create();
+    mUpdateTime=0;
+    mLastPriorityUpdateTime=0;
+    mTail=0;
+    mHead=0;
+    mCollisionTime=0;
+    mRepositionCount=0;
+    mHasHeadset=false;
+    mPaused=false;
+    mUseDriverAI=false;
+    mLast=mStateArray;
+    mLastPhysicsMode=static_cast<PhysicsMode>(1);
+    mActive=true;
+}
 
 #include "OnlineManager.hpp"
 #include "../online/smartbitstream.hpp"
@@ -312,7 +342,12 @@ bool ExtrapolatedCar::State::Blend(State& blended,float t)
 
 struct HSIMABLE__;
 HSIMABLE__* onlineCopMessageHandles[16]={};
-static const unsigned int onlineCopVehicleTypes[7]={0xA3A1D182u,0xCC985356u,0x06465EB2u,0xE9EC1DF6u,0xB2F32FE2u,0x2E149EACu,0xA4EB6688u};
+static const unsigned int onlineCopVehicleTypes[7]={VEHICLE_COLLECTION_KEY_COP_GHOST,VEHICLE_COLLECTION_KEY_COP_GTO,VEHICLE_COLLECTION_KEY_COP_HELICOPTER,VEHICLE_COLLECTION_KEY_COP_GTO_GHOST,VEHICLE_COLLECTION_KEY_COP_SPORT_HENCH,VEHICLE_COLLECTION_KEY_COP_SUV_PATROL,VEHICLE_COLLECTION_KEY_COP_SPORT_GHOST};
+
+namespace UTL { namespace Std {
+template __forceinline map<HSIMABLE__*,ExtrapolatedCar*,::_type_map>::const_iterator&
+    map<HSIMABLE__*,ExtrapolatedCar*,::_type_map>::const_iterator::operator++();
+} }
 
 void ExtrapolatedCar::ExportStream(SmartBitStream& data,ePosDataPriorityMask priority_mask)
 {
@@ -321,69 +356,67 @@ void ExtrapolatedCar::ExportStream(SmartBitStream& data,ePosDataPriorityMask pri
     mLast->Export(data,priority_mask,mRepositionCount);
     data.AddBool(mHasHeadset);
     mSaved=*mLast;
-    mUpdateTime=TheOnlineManager.GetMasterTime();
+    mUpdateTime=NetworkCore::Instance().GetTime()-TheOnlineManager.mMasterTime;
     if(mCops) {
-        for(CopMap::iterator current=mCops->begin();current!=mCops->end();++current) {
-            int handleIndex=0;
-            while(handleIndex<15 && onlineCopMessageHandles[handleIndex]!=current->first) ++handleIndex;
-            if(handleIndex!=16) {
-                data.AddQuantizedInt(handleIndex,TheOnlineManager.QuantInt4Bit);
+        for(CopMap::const_iterator iter=mCops->begin();iter!=mCops->end();++iter) {
+            int i=0;
+            while(i<15 && iter->first!=onlineCopMessageHandles[i]) ++i;
+            if(i!=16) {
+                data.AddQuantizedInt(i,TheOnlineManager.QuantInt4Bit);
+                const unsigned int type=iter->second->mCarType;
                 int typeIndex=0;
-                while(typeIndex<7 && onlineCopVehicleTypes[typeIndex]!=current->second->mCarType) ++typeIndex;
+                while(typeIndex<7 && type!=onlineCopVehicleTypes[typeIndex]) ++typeIndex;
                 data.AddQuantizedInt(typeIndex,TheOnlineManager.QuantInt3Bit);
-                current->second->ExportStream(data,priority_mask);
+                iter->second->ExportStream(data,priority_mask);
             }
         }
     }
     mMutex->Unlock();
 }
 
-void ExtrapolatedCar::ImportStream(SmartBitStream& data,ePosDataPriorityMask mask)
+void ExtrapolatedCar::ImportStream(SmartBitStream& data,ePosDataPriorityMask priority_mask)
 {
     if(Sim::GetState()!=Sim::STATE_ACTIVE) return;
-    const float time=data.GetFloat();
+    float time;
+    data.GetFloat(time);
     if(time<=mSaved.mTime) return;
-    if(mask&PDP_MASK_AESTHETIC) mLastPriorityUpdateTime=time;
+    if(priority_mask&PDP_MASK_AESTHETIC) mLastPriorityUpdateTime=time;
     mMutex->Lock();
     if(mLast->mBlend>0) {
-        int next=mHead+1;
-        if(next>=32) next=0;
-        if(next==mTail) { mMutex->Unlock();return; }
-        mLast=&mStateArray[mHead];
-        mHead=next;
+        const int c=mHead;
+        const int n=(c+1>=32)?0:c+1;
+        if(n==mTail) { mMutex->Unlock();return; }
+        mLast=&mStateArray[c];
+        mHead=n;
     }
-    const float now=Sim::GetTime();
+    const float t=Sim::GetTime();
     *mLast=mSaved;
-    if(now-mLastPriorityUpdateTime<1.2f) mLast->Extrapolate(time);
+    if(t-mLastPriorityUpdateTime<1.2f) mLast->Extrapolate(time);
     else ::new(mLast) State;
-    const unsigned char repositionCount=mLast->Import(time,data,mask);
-    mHasHeadset=data.GetBits(1)!=0;
-    if(repositionCount!=mRepositionCount || now-mLast->mTime>1.2f) {
+    const unsigned char repositioncount=mLast->Import(time,data,priority_mask);
+    data.GetBool(mHasHeadset);
+    if(repositioncount!=mRepositionCount || t-mLast->mTime>1.2f) {
         mLast->Blend(mSaved,0.2f);
-        mRepositionCount=repositionCount;
+        mRepositionCount=repositioncount;
     }
     mSaved=*mLast;
-    mUpdateTime=TheOnlineManager.GetMasterTime();
-    while(data.GetByteLengthRemaining()>1) {
-        if(!mCops) {
-            void* memory=gFastMem.Alloc(sizeof(CopMap),0);
-            try { mCops=memory?::new(memory) CopMap:0; }
-            catch(...) { gFastMem.Free(memory,sizeof(CopMap),0);throw; }
-        }
-        const int index=data.GetQuantizedInt(TheOnlineManager.QuantInt4Bit);
-        // The sender searches seven keys. Code 7 selects the last PC entry at 008B2BFC.
-        const int typeIndex=data.GetQuantizedInt(TheOnlineManager.QuantInt3Bit);
-        const unsigned int type=typeIndex==7 ? 0xBB9B2938u : onlineCopVehicleTypes[typeIndex];
-        HSIMABLE__* key=reinterpret_cast<HSIMABLE__*>(static_cast<std::uintptr_t>(index));
-        std::pair<CopMap::iterator,bool> result=mCops->insert(std::make_pair(key,static_cast<ExtrapolatedCar*>(0)));
-        if(result.second) result.first->second=new ExtrapolatedCar(type);
-        result.first->second->ImportStream(data,mask);
+    mUpdateTime=NetworkCore::Instance().GetTime()-TheOnlineManager.mMasterTime;
+    if(data.GetByteLengthRemaining()>1) {
+        if(!mCops) mCops=new CopMap;
+        int code;
+        data.GetQuantizedInt(code,TheOnlineManager.QuantInt4Bit);
+        const int index=code;
+        data.GetQuantizedInt(code,TheOnlineManager.QuantInt3Bit);
+        const int typeIndex=code;
+        const unsigned int cartype=typeIndex==7 ? VEHICLE_COLLECTION_KEY_COP_MIDSIZE : onlineCopVehicleTypes[typeIndex];
+        HSIMABLE__* simableHandle=reinterpret_cast<HSIMABLE__*>(static_cast<std::uintptr_t>(index));
+        std::pair<CopMap::iterator,bool> result=mCops->insert(std::make_pair(simableHandle,static_cast<ExtrapolatedCar*>(0)));
+        if(result.second) result.first->second=new ExtrapolatedCar(cartype);
+        result.first->second->ImportStream(data,priority_mask);
     }
     mMutex->Unlock();
 }
 
-// PC 007407C0 and 00740C90. Capture simulation state independently of
-// the packet's priority mask. The network input only carries yaw on land.
 #include "../Interfaces/simables/IVehicle.h"
 #include "../Interfaces/simables/IRigidBody.h"
 #include "../Interfaces/simables/ICollisionBody.h"
@@ -397,11 +430,11 @@ void ExtrapolatedCar::ImportStream(SmartBitStream& data,ePosDataPriorityMask mas
 #include "WCollisionMgr.h"
 #include "../../tools/attribsys/runtime/attribsys.h"
 
-void ExtrapolatedCar::State::Import(const ISimable* simable,float time)
+void ExtrapolatedCar::State::Import(const ISimable* simable,float simtime)
 {
-    IInput* input=simable->PcQueryInterface<IInput>();
-    if(input) {
-        const InputControls& controls=input->GetControls();
+    IInput* inputDevice=simable->PcQueryInterface<IInput>();
+    if(inputDevice) {
+        const InputControls& controls=inputDevice->GetControls();
         mSteering=controls.fSteering;
         mGas=controls.fGas;
         mBrake=controls.fBrake;
@@ -449,7 +482,7 @@ void ExtrapolatedCar::State::Import(const ISimable* simable,float time)
     }
     mBlendRate=13.333333015441895f;
     mBlend=1.0f;
-    mTime=time;
+    mTime=simtime;
 }
 
 void ExtrapolatedCar::State::Export(ISimable* simable) const
@@ -494,20 +527,19 @@ void ExtrapolatedCar::State::Export(ISimable* simable) const
         angular.z=body->GetAngularVelocity().z;
         body->SetAngularVelocity(angular);
     }
-    IInput* input=simable->PcQueryInterface<IInput>();
-    if(input) {
-        input->SetControlSteering(mSteering);
-        input->SetControlGas(mGas);
-        input->SetControlBrake(mBrake);
-        input->SetControlHandBrake(mHandBrake);
-        input->SetControlNOS(mNOS);
+    IInput* inputDevice=simable->PcQueryInterface<IInput>();
+    if(inputDevice) {
+        inputDevice->SetControlSteering(mSteering);
+        inputDevice->SetControlGas(mGas);
+        inputDevice->SetControlBrake(mBrake);
+        inputDevice->SetControlHandBrake(mHandBrake);
+        inputDevice->SetControlNOS(mNOS);
     }
     ITransmission* transmission=simable->PcQueryInterface<ITransmission>();
     if(transmission && (mGear<G_FIRST || transmission->GetGear()<G_FIRST))
         transmission->Shift(static_cast<GearID>(mGear));
 }
 
-// PC 00734B60, 00734B90, 0074D430
 void ExtrapolatedCar::State::SetOnGround(IVehicle* vehicle)
 {
     UMath::Vector3 forward;
@@ -531,7 +563,6 @@ ISimable* ExtrapolatedCar::State::SpawnVehicle(unsigned int carType)
     return ISimable::CreateInstance(UCrc32("PVehicle"),params);
 }
 
-// PC 00760700. Only a player owns the nested police stream.
 void ExtrapolatedCar::ExportSimable(ISimable* simable)
 {
     if(!simable) return;
@@ -579,8 +610,6 @@ void ExtrapolatedCar::ExportSimable(ISimable* simable)
     mMutex->Unlock();
 }
 
-// PC 0075E210. mHead is one past the last packet. Keep the oldest
-// state available until its successor has finished blending.
 void ExtrapolatedCar::ImportSimable(ISimable* simable,float dT,float simTime)
 {
     if(!simable) return;

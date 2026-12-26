@@ -5,9 +5,8 @@ class GenericNISControlScenario : public IControlScenario {
 public:
     GenericNISControlScenario();
     virtual ~GenericNISControlScenario();
-    virtual void HandleEventMessage(CWorldAnimEntityTree*,unsigned int,void*);
+    virtual void HandleEventMessage(CWorldAnimEntityTree* entity_tree,unsigned int wa_msg,void* data);
 };
-
 
 inline GenericNISControlScenario::~GenericNISControlScenario()
 {

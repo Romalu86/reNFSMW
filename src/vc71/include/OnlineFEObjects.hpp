@@ -1,14 +1,15 @@
 #pragma once
+#include "../../indep/src/Identifiers/FrontEndFlags.hpp"
 inline void FEngHideObject(FEObject* object)
 {
     if (object)
     {
-        object->Flags |= 0x02400001u;
+        object->Flags |= FE_DIRTY_CODE_AND_HIDDEN;
         if (object->Type == FE_Group)
         {
-            FEGroup* group = static_cast<FEGroup*>(object);
-            FEObject* child = group->GetFirstChild();
-            int count = static_cast<int>(group->GetNumChildren());
+            FEGroup* feGroup = static_cast<FEGroup*>(object);
+            FEObject* child = feGroup->GetFirstChild();
+            int count = static_cast<int>(feGroup->GetNumChildren());
             for (int i = 0; i < count; ++i)
             {
                 FEngSetInvisible(child);

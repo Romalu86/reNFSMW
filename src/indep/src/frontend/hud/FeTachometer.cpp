@@ -1,3 +1,6 @@
+#include "../../Identifiers/InterfaceValues.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include "FEPkg_Hud.hpp"
 #include "../../Sim/Simulation.h"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
@@ -5,7 +8,6 @@
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeTachometer.hpp"
 
-// PC 005687A0 | PS2 GetLetterForGear__10Tachometer6GearID
 char Tachometer::GetLetterForGear(GearID gear)
 {
     if (gear==2) return '1';
@@ -19,7 +21,6 @@ char Tachometer::GetLetterForGear(GearID gear)
     return gear==0 ? 'R' : 'N';
 }
 
-
 static float CalcAngleForRPM(float rpm,float redline)
 {
     long double factor=static_cast<long double>(rpm)/FEngHud::ChooseMaxRpmTextureNumber(redline);
@@ -30,7 +31,6 @@ static float CalcAngleForRPM(float rpm,float redline)
     if (angle<0.0f) angle=360.0f-angle;
     return static_cast<float>(angle);
 }
-
 
 Tachometer::Tachometer(UTL::COM::Object* pOutter,const char* pkg_name,int player_number )
     : HudElement(pkg_name,2ULL),ITachometer(pOutter),PerfectShiftDetectedTimer(),MissedShiftTimer(),
@@ -43,11 +43,10 @@ Tachometer::Tachometer(UTL::COM::Object* pOutter,const char* pkg_name,int player
     pShiftIndicator=FEngFindObject(pkg_name,FEHashUpper("Shift_light"));
     pRPM_bar=FEngFindObject(pkg_name,FEHashUpper("TAC_Lines_7500"));
     pGearString=static_cast<FEString*>(FEngFindObject(pkg_name,FEHashUpper("3rdPersonGear")));
-    RegisterGroup(0x045E9562u);
+    RegisterGroup(FE_KEY_TACHOMETER_GROUP);
     PerfectShiftDetectedTimer.ResetLow(); MissedShiftTimer.ResetLow();
     mOriginalNeedleWidth=TachNeedle->GetObjData()->Size.x;
 }
-
 
 void Tachometer::Update(IPlayer* player )
 {
@@ -56,7 +55,7 @@ void Tachometer::Update(IPlayer* player )
         float normalizedRev=static_cast<float>((static_cast<float>(mRpm)/mMaxRpm)*mOriginalNeedleWidth);
         FEngGetSize(TachNeedle,x,y); FEngSetSize(TachNeedle,normalizedRev,y);
         FEngGetTopLeft(TachNeedle,x,y); FEngSetTopLeft(TachNeedle,x,y);
-        FEngSetScript(TachNeedle,mRpm>=mRedline?0x61D30442u:0x001744B3u,true);
+        FEngSetScript(TachNeedle,mRpm>=mRedline?FE_KEY_REDLINE:FE_KEY_INIT,true);
     } else FEngSetRotationZ(TachNeedle,CalcAngleForRPM(mRpm,mMaxRpm));
     if (pGearString) {
         FEPrintf(pGearString,"%c",GetLetterForGear(mGear));
@@ -66,15 +65,15 @@ void Tachometer::Update(IPlayer* player )
         }
     }
     if (mShiftPotential>=static_cast<ShiftPotential>(2)) {
-        if (!FEngIsScriptSet(pShiftIndicator,0x02DDC8F0u)) FEngSetScript(pShiftIndicator,0x02DDC8F0u,true);
-    } else if (!FEngIsScriptSet(pShiftIndicator,0x001744B3u)) FEngSetScript(pShiftIndicator,0x001744B3u,true);
+        if (!FEngIsScriptSet(pShiftIndicator,PAINT_COLOR_KEY_GREEN)) FEngSetScript(pShiftIndicator,PAINT_COLOR_KEY_GREEN,true);
+    } else if (!FEngIsScriptSet(pShiftIndicator,FE_KEY_INIT)) FEngSetScript(pShiftIndicator,FE_KEY_INIT,true);
     if (mInPerfectLaunchRange) {
         if (!pcNeedleColorInverted) {
             pcNeedleColorInverted=true;
-            FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|0xFF000000u);
+            FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|FE_COLOR_OPAQUE_ALPHA);
         }
     } else if (pcNeedleColorInverted) {
         pcNeedleColorInverted=false;
-        FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|0xFF000000u);
+        FEngSetColor(TachNeedle,(~static_cast<unsigned int>(FEngGetObjectColor(TachNeedle)))|FE_COLOR_OPAQUE_ALPHA);
     }
 }

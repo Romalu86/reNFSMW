@@ -6,7 +6,7 @@
 #include "../../libs/support/utility/FastMem.h"
 #include "../../bware/inc/bChunk.hpp"
 namespace CARP { struct Map; }
-// Original complete named36-byte PC declaration; no invented storage.
+
 class WWorld
 {
 public:
@@ -16,13 +16,13 @@ public:
     static bool IsPresent();
     static WWorld& Get() { return *fgWorld; }
     static void Init(); static void Shutdown();
-    int Loader(bChunk*); int Unloader(bChunk*);
+    int Loader(bChunk* chunk); int Unloader(bChunk* chunk);
     bool Open(); void Close();
     const Attrib::Gen::world& GetAttributes() const;
     bool IsValid() { return fRootWorldGroup!=0; }
     const UGroup& GetMapGroup() const;
     const UGroup* GetMapGroup() { return fRootWorldGroup; }
-    void GetStartPosition(UMath::Vector3&);
+    void GetStartPosition(UMath::Vector3& position);
     static void Debug();
 private:
     static WWorld* fgWorld;
@@ -32,5 +32,5 @@ private:
     unsigned int fCarpDataSize;
     CARP::Map* fMap;
     static UMath::Vector4 mStartPosition;
-    WWorld(const WWorld&); WWorld& operator=(const WWorld&);
+    WWorld(const WWorld& wWorld); WWorld& operator=(const WWorld& other);
 };

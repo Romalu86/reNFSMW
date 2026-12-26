@@ -3,8 +3,7 @@
 namespace ICE { struct Vector3; }
 class ICEGroup; class ICEShakeGroup;
 enum ICEContext { eDCE_NIS=0,eDCE_FMV=1,eDCE_REPLAY=2,eDCE_GENERIC=3,eDCE_NUM_CONTEXTS=4,eDCE_NOCONTEXT=4 };
-// Original raw declaration and PC serialized strides:132,6640,24,2912.
-// vEye/vLook are two arrays of three floats, not three arrays of two.
+
 class ICEData
 {
 public:
@@ -15,23 +14,23 @@ public:
     float fDutch[2],fLens[2],fNearClip[2],fNoiseAmplitude[2],fNoiseFrequency[2],fFocalDistance[2];
     unsigned char fAperture[2],fLetterbox[2],fSimSpeed[2];
     void InitData(); void PlatEndianSwap();
-    void GetEye(int,ICE::Vector3*); void GetLook(int,ICE::Vector3*);
+    void GetEye(int i,ICE::Vector3* p); void GetLook(int i,ICE::Vector3* p);
 };
 class ICETrack : public bTNode<ICETrack>
 {
 public:
-    ICETrack(ICEGroup*,char*); ICETrack(ICEGroup*,char*,ICEData*,int,float); 
-    bool IsAllocated(); char* GetName(); void SetName(char*);
-    int GetNumKeys(); void SetNumKeys(int);
-    ICEData* GetKey(int); ICEData* GetKey(float);
-    void SetData(ICEData*,int,float); int MemoryImageSize();
-    float GetParameter(); float GetParameter(int);
-    void SetGroup(ICEGroup*); ICEGroup* GetGroup();
-    void SetStart(float); void SetLength(float); float GetStart(); float GetLength();
-    int GetKeyNumber(ICEData*); int GetKeyNumber(float);
+    ICETrack(ICEGroup* iceGroup,char* trackName); ICETrack(ICEGroup* iceGroup,char* trackName,ICEData* iceData,int keyCount,float trackLength);
+    bool IsAllocated(); char* GetName(); void SetName(char* name);
+    int GetNumKeys(); void SetNumKeys(int numKeys);
+    ICEData* GetKey(int n); ICEData* GetKey(float trackTime);
+    void SetData(ICEData* iceData,int keyCount,float trackLength); int MemoryImageSize();
+    float GetParameter(); float GetParameter(int n);
+    void SetGroup(ICEGroup* group); ICEGroup* GetGroup();
+    void SetStart(float value); void SetLength(float length); float GetStart(); float GetLength();
+    int GetKeyNumber(ICEData* data); int GetKeyNumber(float f_param);
     void PlatEndianSwap(); int GetContext();
-    ICEData* GetCameraData(float*,float*,float*);
-    // Keep the parameter comparison with the same rounding as the scene lookup.
+    ICEData* GetCameraData(float* p_start,float* p_end,float* p_current);
+
     static __forceinline bool IsParameterInRange(float value)
     {
         float limited=value>0.0f ? value : 0.0f;
@@ -50,10 +49,10 @@ class ICEGroup
 {
 public:
     ICEGroup(); ~ICEGroup();
-    void GetName(char*,bool); unsigned int GetHandle(); int GetContext();
-    void SetHandle(unsigned int); void SetContext(int); int GetNumTracks();
-    ICETrack* GetTrack(int); ICETrack* GetTrack(char*);
-    void AddTrack(ICETrack*); void FlushTrack(ICETrack*); void FlushTracks(); void FlushAllocatedTracks();
+    void GetName(char* nameBuffer,bool includeContext); unsigned int GetHandle(); int GetContext();
+    void SetHandle(unsigned int handle); void SetContext(int context); int GetNumTracks();
+    ICETrack* GetTrack(int n); ICETrack* GetTrack(char* s);
+    void AddTrack(ICETrack* track); void FlushTrack(ICETrack* iceTrack); void FlushTracks(); void FlushAllocatedTracks();
     bTList<ICETrack>* GetTrackList();
 private:
     unsigned int Handle;
@@ -68,11 +67,11 @@ struct ICEShakeData
 class ICEShakeTrack : public bTNode<ICEShakeTrack>
 {
 public:
-    ICEShakeTrack(ICEShakeGroup*,char*); ICEShakeTrack(ICEShakeGroup*,char*,ICEShakeData*,int); 
-    bool IsAllocated(); char* GetName(); void SetName(char*);
-    int GetNumKeys(); void SetNumKeys(int); ICEShakeData* GetKey(int);
-    void SetData(ICEShakeData*,int); int MemoryImageSize();
-    void SetGroup(ICEShakeGroup*); ICEShakeGroup* GetGroup(); int GetKeyNumber(ICEShakeData*); void PlatEndianSwap();
+    ICEShakeTrack(ICEShakeGroup* iceShakeGroup,char* trackName); ICEShakeTrack(ICEShakeGroup* iceShakeGroup,char* trackName,ICEShakeData* iceShakeData,int keyCount);
+    bool IsAllocated(); char* GetName(); void SetName(char* name);
+    int GetNumKeys(); void SetNumKeys(int numKeys); ICEShakeData* GetKey(int index);
+    void SetData(ICEShakeData* iceShakeData,int keyCount); int MemoryImageSize();
+    void SetGroup(ICEShakeGroup* group); ICEShakeGroup* GetGroup(); int GetKeyNumber(ICEShakeData* f_param); void PlatEndianSwap();
 private:
     ICEShakeGroup* Group;
     short NumKeys;
@@ -83,8 +82,8 @@ private:
 class ICEShakeGroup
 {
 public:
-    ICEShakeGroup(); ~ICEShakeGroup(); int GetNumTracks(); ICEShakeTrack* GetTrack(int);
-    void AddTrack(ICEShakeTrack*); void FlushTracks(); void FlushAllocatedTracks();
+    ICEShakeGroup(); ~ICEShakeGroup(); int GetNumTracks(); ICEShakeTrack* GetTrack(int n);
+    void AddTrack(ICEShakeTrack* track); void FlushTracks(); void FlushAllocatedTracks();
     bTList<ICEShakeTrack>* GetTrackList();
 private:
     int NumTracks;
@@ -92,12 +91,12 @@ private:
 };
 namespace ICE
 {
-    bool DataEqual(ICEData*,ICEData*);
-    bool KeysShared(ICEData*,int,ICEData*,int);
-    bool KeysSharedSpace(ICEData*,int,ICEData*,int);
-    bool KeysSharedDOF(ICEData*,int,ICEData*,int);
-    bool KeysSharedShake(ICEData*,int,ICEData*,int);
-    bool KeysSharedFX(ICEData*,int,ICEData*,int);
+    bool DataEqual(ICEData* p1,ICEData* p2);
+    bool KeysShared(ICEData* p1,int n1,ICEData* p2,int n2);
+    bool KeysSharedSpace(ICEData* p1,int n1,ICEData* p2,int n2);
+    bool KeysSharedDOF(ICEData* p1,int n1,ICEData* p2,int n2);
+    bool KeysSharedShake(ICEData* p1,int n1,ICEData* p2,int n2);
+    bool KeysSharedFX(ICEData* p1,int n1,ICEData* p2,int n2);
 }
 
 inline int ICEShakeTrack::GetNumKeys() { return NumKeys; }
@@ -108,12 +107,10 @@ inline ICEShakeData* ICEShakeTrack::GetKey(int index)
     return index==limited?&Keys[index]:0;
 }
 
-
 inline char* ICETrack::GetName()
 {
     return Name;
 }
-
 
 inline int ICETrack::GetNumKeys()
 {
@@ -124,14 +121,12 @@ inline float ICETrack::GetStart() { return Start; }
 inline float ICETrack::GetLength() { return Length; }
 inline void ICETrack::SetStart(float value) { Start=value; }
 
-
 inline float ICETrack::GetParameter(int n)
 {
     if (n<0) return 0.0f;
     if (n>=NumKeys) return 1.0f;
     return Keys[n].fParameter;
 }
-
 
 __forceinline ICEData* ICETrack::GetKey(int n)
 {
@@ -142,54 +137,45 @@ __forceinline ICEData* ICETrack::GetKey(int n)
     return 0;
 }
 
-
 inline void ICETrack::SetGroup(ICEGroup* group)
 {
     Group=group;
 }
-
 
 inline int ICETrack::MemoryImageSize()
 {
     return 40+NumKeys*132;
 }
 
-
 inline int ICETrack::GetKeyNumber(ICEData* data)
 {
     return static_cast<int>(data-Keys);
 }
-
 
 inline unsigned int ICEGroup::GetHandle()
 {
     return Handle;
 }
 
-
 inline int ICEGroup::GetContext()
 {
     return Context;
 }
-
 
 inline void ICEGroup::SetHandle(unsigned int handle)
 {
     Handle=handle;
 }
 
-
 inline void ICEGroup::SetContext(int context)
 {
     Context=context;
 }
 
-
 inline int ICEGroup::GetNumTracks()
 {
     return NumTracks;
 }
-
 
 inline void ICEGroup::AddTrack(ICETrack* track)
 {
@@ -198,18 +184,15 @@ inline void ICEGroup::AddTrack(ICETrack* track)
     ++NumTracks;
 }
 
-
 inline int ICEShakeTrack::MemoryImageSize()
 {
     return 32+NumKeys*24;
 }
 
-
 inline void ICEShakeTrack::SetGroup(ICEShakeGroup* group)
 {
     Group=group;
 }
-
 
 inline void ICEShakeGroup::AddTrack(ICEShakeTrack* track)
 {
@@ -218,42 +201,35 @@ inline void ICEShakeGroup::AddTrack(ICEShakeTrack* track)
     ++NumTracks;
 }
 
-
 inline ICEGroup::ICEGroup()
     : Handle(0), Context(eDCE_NOCONTEXT), NumTracks(0)
 {
 }
-
 
 inline ICEShakeGroup::ICEShakeGroup()
     : NumTracks(0)
 {
 }
 
-
 inline ICEGroup::~ICEGroup()
 {
 
 }
-
 
 inline ICEShakeGroup::~ICEShakeGroup()
 {
 
 }
 
-
 inline bool ICETrack::IsAllocated()
 {
     return Allocated!=0;
 }
 
-
 inline bool ICEShakeTrack::IsAllocated()
 {
     return Allocated!=0;
 }
-
 
 inline void ICEGroup::FlushTracks()
 {
@@ -264,7 +240,6 @@ inline void ICEGroup::FlushTracks()
         if (track->IsAllocated()) delete track;
     }
 }
-
 
 inline void ICEShakeGroup::FlushTracks()
 {
@@ -279,10 +254,9 @@ inline void ICEShakeGroup::FlushTracks()
 inline int ICEShakeGroup::GetNumTracks() { return NumTracks; }
 inline char* ICEShakeTrack::GetName() { return Name; }
 
-
 inline ICEShakeTrack* ICEShakeGroup::GetTrack(int n)
 {
-    bNode* node=TrackList.GetNode(n);
-    if (node==&TrackList.HeadNode) node=0;
-    return static_cast<ICEShakeTrack*>(node);
+    bNode* listNode=TrackList.GetNode(n);
+    if (listNode==&TrackList.HeadNode) listNode=0;
+    return static_cast<ICEShakeTrack*>(listNode);
 }

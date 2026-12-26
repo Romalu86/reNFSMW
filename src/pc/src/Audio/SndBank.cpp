@@ -1,3 +1,4 @@
+#include "../../../indep/src/Identifiers/SoundFlags.hpp"
 #include "SndBank.hpp"
 #include <algorithm>
 #include <cmath>
@@ -164,10 +165,10 @@ int SelectPatchRenderMode(int& index,unsigned short requested)
     while (index<settings.numrendermodes)
     {
         const unsigned short available=settings.rendermode[index++];
-        int mode=available&0x70C;
-        if (requested&0x70C) { mode&=requested;if (!mode) continue; }
-        if (requested&0x60) { const int flags=requested&available&0x60;if (!flags) continue;mode|=flags; }
-        else mode|=available&0x60;
+        int mode=available&SOUND_OUTPUT_MODE_MASK;
+        if (requested&SOUND_OUTPUT_MODE_MASK) { mode&=requested;if (!mode) continue; }
+        if (requested&SOUND_PROCESSOR_MODE_MASK) { const int flags=requested&available&SOUND_PROCESSOR_MODE_MASK;if (!flags) continue;mode|=flags; }
+        else mode|=available&SOUND_PROCESSOR_MODE_MASK;
         if (mode) return mode;
     }
     return 0;
@@ -202,7 +203,7 @@ int PlayPatchTimbre(int bankHandle,int patchIndex,void* bankBase,SNDPLAYOPTS& op
         volume=std::max(0,std::min(127,volume))*velocity/127;
         owner.bendrange=static_cast<short>(patch.bendrange*100);owner.pitchbend=options.bend;
         owner.paenvelope=patch.penvelope;owner.envvol=static_cast<int>(patch.initialenvvol)*65536;
-        owner.envduration=owner.paenvelope[0].duration<0 ? 0x7FFFFFFF : owner.paenvelope[0].duration;
+        owner.envduration=owner.paenvelope[0].duration<0 ? SOUND_ENVELOPE_INFINITE_DURATION : owner.paenvelope[0].duration;
         if (!owner.envduration) throw std::invalid_argument("Sound patch first envelope has zero duration");
         owner.envpertick=(owner.paenvelope[0].targetvol*65536-owner.envvol)/owner.envduration;
         owner.ppitchlfo=patch.plfopitch;owner.pitchlfolength=patch.lfopitchlength;owner.pitchlfodepth=patch.lfopitchdepth;

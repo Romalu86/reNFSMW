@@ -1,7 +1,11 @@
-static void LoadingTips_FinishLoadingTexBridge(unsigned int);
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/LoadingTipFlags.hpp"
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
+static void LoadingTips_FinishLoadingTexBridge(unsigned int p);
 #include "FELoadingTips.hpp"
-// Original global declaration; implemented in FEngFrontend.cpp (PC00573140).
-unsigned int FEngHashString(const char*, ...);
+
+unsigned int FEngHashString(const char* fmt, ...);
 #include "../../FEPackageManager.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 #include "../../fenginterfaces/FEngInterfaceFEImages.hpp"
@@ -11,41 +15,41 @@ unsigned int FEngHashString(const char*, ...);
 #pragma data_seg(push, ".data$521")
 bool LoadingTips::mDoneShowingLoadingTips=true;
 #pragma data_seg(pop)
-// Independent native pointer 0091CF54; the tip table keeps its existing address.
+
 #pragma bss_seg(push, ".bss$LT1")
 void* LoadingTips::mLoadingTipsScreenPtr;
 #pragma bss_seg(pop)
-extern unsigned char frontendLoadingPhaseDone; // PC0091CF58, shared with GameFlow.
+extern unsigned char frontendLoadingPhaseDone;
 #pragma data_seg(push, ".data$LT")
 static GameTipInfo GameTipInfoTable[28]={
-    {const_cast<char*>("TIP_STRIKEOUT"),static_cast<eGameTipBins>(0x00000000u),static_cast<eGameTipFlags>(0x00000000u),0x00000400u},
-    {const_cast<char*>("TIP_ENGAGE_MECHANIC"),static_cast<eGameTipBins>(0x00000000u),static_cast<eGameTipFlags>(0x00000000u),0x00000400u},
-    {const_cast<char*>("TIP_WORLDMAP"),static_cast<eGameTipBins>(0x00000000u),static_cast<eGameTipFlags>(0x00000000u),0x00000400u},
-    {const_cast<char*>("TIP_CUSTOMIZATION_SHOPS"),static_cast<eGameTipBins>(0x0000D800u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_CARLOTS"),static_cast<eGameTipBins>(0x00002400u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_ENGAGE_MECHANIC"),static_cast<eGameTipBins>(0x0000E000u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_SMS"),static_cast<eGameTipBins>(0x0000E200u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_UNLOCKS"),static_cast<eGameTipBins>(0x00004800u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_SPEEDBREAKER"),static_cast<eGameTipBins>(0x00001440u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_ROADBLOCKS"),static_cast<eGameTipBins>(0x00005540u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_SUVRAM"),static_cast<eGameTipBins>(0x00000A80u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_CROSS"),static_cast<eGameTipBins>(0x0000002Au),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_HELICOPTER"),static_cast<eGameTipBins>(0x00000150u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_ROLLING_ROADBLOCK"),static_cast<eGameTipBins>(0x0000A800u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_BOX_FORMATION"),static_cast<eGameTipBins>(0x00005400u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_PURSUIT_BREAKERS"),static_cast<eGameTipBins>(0x0000E490u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_HIDING_SPOTS"),static_cast<eGameTipBins>(0x0000E924u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_BUSTED"),static_cast<eGameTipBins>(0x00001210u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_WORLDMAP"),static_cast<eGameTipBins>(0x00005400u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_RIVAL_CHALLENGES"),static_cast<eGameTipBins>(0x0000C000u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_MARKER_REWARDS"),static_cast<eGameTipBins>(0x00002A00u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_BLACKLIST"),static_cast<eGameTipBins>(0x0000108Au),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_BOUNTY"),static_cast<eGameTipBins>(0x000004A0u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_CHALLENGE_SERIES"),static_cast<eGameTipBins>(0x00000096u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_RAP_SHEET"),static_cast<eGameTipBins>(0x00000328u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_SAFEHOUSE"),static_cast<eGameTipBins>(0x0000E000u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("TIP_STRIKEOUT"),static_cast<eGameTipBins>(0x00001F80u),static_cast<eGameTipFlags>(0x00000010u),0x00000200u},
-    {const_cast<char*>("GAME_TIP_USE_CONTROLLER_CONFIG"),static_cast<eGameTipBins>(0xFFFFFFFFu),static_cast<eGameTipFlags>(0x0000FFFFu),0x00000200u},
+    {const_cast<char*>("TIP_STRIKEOUT"),static_cast<eGameTipBins>(FE_TIP_BINS_NONE),static_cast<eGameTipFlags>(FE_TIP_TYPE_NONE),FE_TIP_WAIT_FOR_ACCEPT},
+    {const_cast<char*>("TIP_ENGAGE_MECHANIC"),static_cast<eGameTipBins>(FE_TIP_BINS_NONE),static_cast<eGameTipFlags>(FE_TIP_TYPE_NONE),FE_TIP_WAIT_FOR_ACCEPT},
+    {const_cast<char*>("TIP_WORLDMAP"),static_cast<eGameTipBins>(FE_TIP_BINS_NONE),static_cast<eGameTipFlags>(FE_TIP_TYPE_NONE),FE_TIP_WAIT_FOR_ACCEPT},
+    {const_cast<char*>("TIP_CUSTOMIZATION_SHOPS"),static_cast<eGameTipBins>(FE_TIP_BINS_CUSTOMIZATION_SHOPS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_CARLOTS"),static_cast<eGameTipBins>(FE_TIP_BINS_CARLOTS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_ENGAGE_MECHANIC"),static_cast<eGameTipBins>(FE_TIP_BINS_ENGAGE_MECHANIC),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_SMS"),static_cast<eGameTipBins>(FE_TIP_BINS_SMS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_UNLOCKS"),static_cast<eGameTipBins>(FE_TIP_BINS_UNLOCKS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_SPEEDBREAKER"),static_cast<eGameTipBins>(FE_TIP_BINS_SPEEDBREAKER),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_ROADBLOCKS"),static_cast<eGameTipBins>(FE_TIP_BINS_ROADBLOCKS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_SUVRAM"),static_cast<eGameTipBins>(FE_TIP_BINS_SUVRAM),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_CROSS"),static_cast<eGameTipBins>(FE_TIP_BINS_CROSS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_HELICOPTER"),static_cast<eGameTipBins>(FE_TIP_BINS_HELICOPTER),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_ROLLING_ROADBLOCK"),static_cast<eGameTipBins>(FE_TIP_BINS_ROLLING_ROADBLOCK),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_BOX_FORMATION"),static_cast<eGameTipBins>(FE_TIP_BINS_BOX_FORMATION),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_PURSUIT_BREAKERS"),static_cast<eGameTipBins>(FE_TIP_BINS_PURSUIT_BREAKERS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_HIDING_SPOTS"),static_cast<eGameTipBins>(FE_TIP_BINS_HIDING_SPOTS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_BUSTED"),static_cast<eGameTipBins>(FE_TIP_BINS_BUSTED),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_WORLDMAP"),static_cast<eGameTipBins>(FE_TIP_BINS_WORLDMAP),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_RIVAL_CHALLENGES"),static_cast<eGameTipBins>(FE_TIP_BINS_RIVAL_CHALLENGES),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_MARKER_REWARDS"),static_cast<eGameTipBins>(FE_TIP_BINS_MARKER_REWARDS),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_BLACKLIST"),static_cast<eGameTipBins>(FE_TIP_BINS_BLACKLIST),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_BOUNTY"),static_cast<eGameTipBins>(FE_TIP_BINS_BOUNTY),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_CHALLENGE_SERIES"),static_cast<eGameTipBins>(FE_TIP_BINS_CHALLENGE_SERIES),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_RAP_SHEET"),static_cast<eGameTipBins>(FE_TIP_BINS_RAP_SHEET),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_SAFEHOUSE"),static_cast<eGameTipBins>(FE_TIP_BINS_SAFEHOUSE),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("TIP_STRIKEOUT"),static_cast<eGameTipBins>(FE_TIP_BINS_STRIKEOUT),static_cast<eGameTipFlags>(FE_TIP_TYPE_FREE_ROAM),FE_TIP_ON_GAME_ENTRY},
+    {const_cast<char*>("GAME_TIP_USE_CONTROLLER_CONFIG"),static_cast<eGameTipBins>(FE_TIP_BINS_ALL),static_cast<eGameTipFlags>(FE_TIP_TYPES_ALL),FE_TIP_ON_GAME_ENTRY},
 };
 #pragma data_seg(pop)
 
@@ -53,7 +57,7 @@ LoadingTips::LoadingTips(ScreenConstructorData* sd) : MenuScreen(sd),DisplayTime
 {
     DisplayTime.ResetHigh();
     CurrentTip=GetGameTip(static_cast<eGameTips>(sd->Arg));
-    mDoneShowingLoadingTips=(CurrentTip->controlFlags_&0x400u)==0;
+    mDoneShowingLoadingTips=(CurrentTip->controlFlags_&FE_TIP_WAIT_FOR_ACCEPT)==0;
     frontendLoadingPhaseDone=0;acceptPromptShown_=false;
     StartLoadingTipImage();
 }
@@ -84,13 +88,13 @@ void LoadingTips::ShowTipInfo()
     if (!CurrentTip) CurrentTip=&GameTipInfoTable[16];
     if (CurrentTip) {
         unsigned int hash=FEngHashString("%s_DESC",CurrentTip->Name);
-        FEngSetLanguageHash(GetPackageName(),0xC5FBC710u,hash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_LOADING_TIP_TEXT,hash);
         hash=FEngHashString("%s_HEADER",CurrentTip->Name);
-        FEngSetLanguageHash(GetPackageName(),0x0D555245u,hash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE_TEXT,hash);
         const char* package=GetPackageName();
         const unsigned int texture=TipTextureHash;
-        FEngSetTextureHash(FEngFindImage(package,0xC9D77CB6u),texture);
-        FEngSetScript(GetPackageName(),0x3248E720u,0x5079C8F8u,true);DisplayTime=RealTimer;
+        FEngSetTextureHash(FEngFindImage(package,FE_KEY_LOADING_TIP_IMAGE),texture);
+        FEngSetScript(GetPackageName(),FE_KEY_CONTROL_DIAGRAM,FE_KEY_APPEAR,true);DisplayTime=RealTimer;
     }
 }
 
@@ -110,12 +114,11 @@ void LoadingTips::StartLoadingTipImage()
 
 static void LoadingTips_FinishLoadingTexBridge(unsigned int parameter)
 {
-    FEPackageData* data = FEPackageManager::mInstance->FindFEPackageData("Loading_Tips.fng");
-    if (!data) return;
-    LoadingTips* screen=static_cast<LoadingTips*>(data->GetScreen());
+    FEPackageData* packageData = FEPackageManager::mInstance->FindFEPackageData("Loading_Tips.fng");
+    if (!packageData) return;
+    LoadingTips* screen=static_cast<LoadingTips*>(packageData->GetScreen());
     if (screen) screen->FinishLoadingTexCallback(parameter);
 }
-
 
 #include "../../database/FEDatabase.hpp"
 #include "../../FEManager.hpp"
@@ -131,7 +134,7 @@ static bool PcShouldShowStrikeoutTip(LoadingScreen::LoadingScreenTypes loading_t
     CareerSettings* career=profile->GetCareer();
     if (!career) return false;
     FECarRecord* car=cars->GetCarRecordByHandle(career->CurrentCar);
-    if (!car || car->Handle==0xFFFFFFFFu) return false;
+    if (!car || car->Handle==FE_CAR_INVALID_HANDLE) return false;
     FECareerRecord* record=cars->GetCareerRecordByHandle(car->CareerHandle);
     return record && static_cast<int>(record->TheImpoundData.TimesBusted)==static_cast<int>(record->TheImpoundData.MaxBusted)-1;
 }
@@ -142,7 +145,7 @@ static bool PcShouldShowWorldMapTip(LoadingScreen::LoadingScreenTypes loading_ty
     if (!FEDatabase->IsCareerMode() || !free_roam || static_cast<int>(loading_type)!=1) return false;
     CareerSettings* career=FEDatabase->GetCareerSettings();
     if (!career || !career->HasDoneCareerIntro() || (static_cast<unsigned char>(career->SpecialFlags >> 19) & 1u)!=0) return false;
-    career->SpecialFlags|=0x80000u;
+    career->SpecialFlags|=CAREER_FLAG_WORLD_MAP_TIP_SHOWN;
     return true;
 }
 
@@ -158,10 +161,10 @@ static eGameTips PcChooseEligibleLoadingTip(LoadingScreen::LoadingScreenTypes lo
     unsigned int bins=0;
     CareerSettings* career=FEDatabase->GetCareerSettings();
     if (career->HasCareerStarted()) bins=1u<<(career->CurrentBin&31u);
-    else if (static_cast<int>(loading_type)==1) bins=0x0001E000u;
+    else if (static_cast<int>(loading_type)==1) bins=FE_TIP_BINS_BEFORE_CAREER;
     unsigned int types=1;
-    if (GRaceDatabase::Exists() && !GRaceDatabase::Get().GetStartupRace()) types=0x11u;
-    unsigned int controls=static_cast<int>(loading_type)==1?0x20Fu:0x100u;
+    if (GRaceDatabase::Exists() && !GRaceDatabase::Get().GetStartupRace()) types=FE_TIP_TYPES_FREE_ROAM;
+    unsigned int controls=static_cast<int>(loading_type)==1?FE_TIP_CONTROLS_ENTER_GAME:FE_TIP_CONTROLS_EXIT_GAME;
     int candidates[28];int count=0;
     for (int index=0;index<28;++index)
     {
@@ -183,36 +186,35 @@ eGameTips LoadingTips::WhatTipScreenShouldIUseToday(LoadingScreen::LoadingScreen
     return PcChooseEligibleLoadingTip(loading_type);
 }
 
-void LoadingTips::NotificationMessage(unsigned int msg,FEObject*,unsigned int,unsigned int)
+void LoadingTips::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2)
 {
     switch (msg) {
-    case 0x0C407210u:
-    case 0x406415E3u: {
-        if (!CurrentTip || !(CurrentTip->controlFlags_&0x400u)) return;
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT: {
+        if (!CurrentTip || !(CurrentTip->controlFlags_&FE_TIP_WAIT_FOR_ACCEPT)) return;
         mDoneShowingLoadingTips=true;
         FEManager::Get()->AllowControllerError(false);
         bool suppressed=savedControllerSuppression_;
         FEManager::Get()->SuppressControllerError(suppressed);
         return;
     }
-    case 0xC98356BAu: {
+    case FE_KEY_INPUT_NOTIFICATION: {
         if (!frontendLoadingPhaseDone) return;
         std::int32_t elapsed=static_cast<std::int32_t>(static_cast<std::uint32_t>(RealTimer.GetPackedTime())-
                                                      static_cast<std::uint32_t>(DisplayTime.GetPackedTime()));
         if (static_cast<float>(elapsed)*static_cast<float>(0.00025f)>5.0f &&
-            (CurrentTip->controlFlags_&0x400u)!=0)
+            (CurrentTip->controlFlags_&FE_TIP_WAIT_FOR_ACCEPT)!=0)
             PcShowAcceptPrompt();
         break;
     }
     }
 }
 
-// Whole native0056AF70..0056AFAF, using the existing named state bytes.
 void LoadingTips::PcShowAcceptPrompt()
 {
     if (acceptPromptShown_) return;
     acceptPromptShown_=true;
-    cFEng::Get()->QueuePackageMessage(0x9938A38Fu,0,0);
+    cFEng::Get()->QueuePackageMessage(FE_KEY_SHOW_ACCEPT,0,0);
     FEManager::Get()->AllowControllerError(true);
     savedControllerSuppression_=FEManager::Get()->bSuppressControllerError;
     FEManager::Get()->SuppressControllerError(false);

@@ -3,11 +3,9 @@
 #include <cstring>
 class WTrigger;
 
-// Original type record 0x011E4C6C; source N_SOL 0x012BC7E0.
-// PC gEventDynamicData: 0x0091F170; actual factory reads establish this layout.
 struct EventDynamicData
 {
-    // Original procedure0x012BC804; inline PC zeroing0x006385F9..0x00638608.
+
     void Clear() { std::memset(this, 0, sizeof(*this)); }
     UMath::Vector4 fPosition;
     UMath::Vector4 fVector;

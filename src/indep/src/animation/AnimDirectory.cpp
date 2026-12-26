@@ -1,3 +1,4 @@
+#include "../Identifiers/Resources.hpp"
 #include "AnimDirectory.hpp"
 #include "../../bware/inc/bChunk.hpp"
 
@@ -11,21 +12,21 @@ void LoadSceneCandidateData(bChunk* chunk)
 {
     TheAnimCandidateData = reinterpret_cast<CAnimCandidateData*>(chunk->GetData());
 }
-void UnloadSceneCandidateData(bChunk*) { TheAnimCandidateData = 0; }
+void UnloadSceneCandidateData(bChunk* chunk) { TheAnimCandidateData = 0; }
 void LoadSceneLoadData(bChunk* chunk)
 {
     TheAnimDirectory = reinterpret_cast<AnimDirectory*>(chunk->GetData());
 }
-void UnloadSceneLoadData(bChunk*) { TheAnimDirectory = 0; }
+void UnloadSceneLoadData(bChunk* chunk) { TheAnimDirectory = 0; }
 int LoaderAnimDirectoryData(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x80037050u) {
-        bChunk* sub = chunk->GetFirstChunk();
+    if (chunk->GetID() == WORLD_CHUNK_ANIMATION_DIRECTORY) {
+        bChunk* childChunk = chunk->GetFirstChunk();
         bChunk* last = chunk->GetLastChunk();
-        for (; sub != last; sub = sub->GetNext()) {
-            switch (sub->GetID()) {
-            case 0x37060: LoadSceneLoadData(sub); break;
-            case 0x37070: LoadSceneCandidateData(sub); break;
+        for (; childChunk != last; childChunk = childChunk->GetNext()) {
+            switch (childChunk->GetID()) {
+            case WORLD_CHUNK_SCENE_LOAD_DATA: LoadSceneLoadData(childChunk); break;
+            case WORLD_CHUNK_SCENE_CANDIDATES: LoadSceneCandidateData(childChunk); break;
             }
         }
         return 1;
@@ -34,13 +35,13 @@ int LoaderAnimDirectoryData(bChunk* chunk)
 }
 int UnloaderAnimDirectoryData(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x80037050u) {
-        bChunk* sub = chunk->GetFirstChunk();
+    if (chunk->GetID() == WORLD_CHUNK_ANIMATION_DIRECTORY) {
+        bChunk* childChunk = chunk->GetFirstChunk();
         bChunk* last = chunk->GetLastChunk();
-        for (; sub != last; sub = sub->GetNext()) {
-            switch (sub->GetID()) {
-            case 0x37060: UnloadSceneLoadData(sub); break;
-            case 0x37070: UnloadSceneCandidateData(sub); break;
+        for (; childChunk != last; childChunk = childChunk->GetNext()) {
+            switch (childChunk->GetID()) {
+            case WORLD_CHUNK_SCENE_LOAD_DATA: UnloadSceneLoadData(childChunk); break;
+            case WORLD_CHUNK_SCENE_CANDIDATES: UnloadSceneCandidateData(childChunk); break;
             }
         }
         return 1;

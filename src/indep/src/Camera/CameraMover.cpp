@@ -1,25 +1,24 @@
+#include "../Identifiers/EngineLimits.hpp"
+#include "../Identifiers/Attributes.hpp"
 #include "CameraMover.hpp"
 #include "../Misc/Table.hpp"
 #include "../World/WCollider.h"
 #include "../World/WWorldMath.h"
 #include "../ecstasy/eMath.hpp"
 #include "../../../pc/src/ecstasy/eViewPlat.hpp"
-int AmIinATunnel(eView*,int);
+int AmIinATunnel(eView* view,int CheckOverPass);
 #include "../World/CarInfo.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 
-
-void CameraMover::Update(float)
+void CameraMover::Update(float dT)
 {
 
 }
 
-
-void CameraMover::Render(eView*)
+void CameraMover::Render(eView* view)
 {
 
 }
-
 
 void CameraMover::Enable()
 {
@@ -29,7 +28,6 @@ void CameraMover::Enable()
     pView->AttachCameraMover(this);
     pCamera->SetNearZ(0.5f);
 }
-
 
 void CameraMover::Disable()
 {
@@ -41,25 +39,21 @@ void CameraMover::Disable()
     }
 }
 
-
 float CameraMover::MinDistToWall()
 {
     return 0.699999988079071f;
 }
 
-
-bool CameraMover::OnWCollide(const WCollisionMgr::WorldCollisionInfo&,const UMath::Vector3&,void*)
+bool CameraMover::OnWCollide(const WCollisionMgr::WorldCollisionInfo& cInfo,const UMath::Vector3& cPoint,void* userdata)
 {
     return true;
 }
-
 
 unsigned int CameraMover::GetAnchorID()
 {
     CameraAnchor* anchor=GetAnchor();
     return anchor ? anchor->GetWorldID() : 0;
 }
-
 
 void CameraMover::FovCubicInit(tCubic1D* pFov)
 {
@@ -71,56 +65,56 @@ void CameraMover::FovCubicInit(tCubic1D* pFov)
 }
 
 #pragma optimize("y", off)
-void CameraMover::EyeCubicInit(tCubic3D* p,bMatrix4* matrix,bVector3* velocity)
+void CameraMover::EyeCubicInit(tCubic3D* pEye,bMatrix4* pMatrix,bVector3* pVelocity)
 {
     bVector3 value;
     PcScaleAddVector3(&value,pCamera->GetPosition(),pCamera->GetVelocityPosition(),0.03333333507180214f);
-    if(matrix)
-        bMulMatrix(&value,matrix,&value);
-    p->SetVal(&value);
+    if(pMatrix)
+        bMulMatrix(&value,pMatrix,&value);
+    pEye->SetVal(&value);
     const bVector3& cameraVelocity=*pCamera->GetVelocityPosition();
     long double x=cameraVelocity.x,y=cameraVelocity.y;
     float z=cameraVelocity.z;
-    if(velocity)
+    if(pVelocity)
     {
-        x-=velocity->x;
-        y-=velocity->y;
-        z=static_cast<float>(static_cast<float>(z)-velocity->z);
+        x-=pVelocity->x;
+        y-=pVelocity->y;
+        z=static_cast<float>(static_cast<float>(z)-pVelocity->z);
     }
-    const float duration=p->x.duration;
+    const float duration=pEye->x.duration;
     bVector4 derivative={static_cast<float>(x*duration),static_cast<float>(y*duration),
         static_cast<float>(static_cast<float>(z)*duration),0.0f};
-    if(matrix)
-        bMulMatrix(&derivative,matrix,&derivative);
+    if(pMatrix)
+        bMulMatrix(&derivative,pMatrix,&derivative);
     bVector3 firstThree(derivative.x, derivative.y, derivative.z, 0.0f);
-    p->SetdVal(&firstThree);
+    pEye->SetdVal(&firstThree);
 }
 #pragma optimize("", on)
 
 #pragma optimize("y", off)
-void CameraMover::LookCubicInit(tCubic3D* p,bMatrix4* matrix,bVector3* velocity)
+void CameraMover::LookCubicInit(tCubic3D* pLook,bMatrix4* pMatrix,bVector3* pVelocity)
 {
     bVector3 value;
     PcScaleAddVector3(&value,pCamera->GetTarget(),pCamera->GetVelocityTarget(),0.03333333507180214f);
-    if(matrix)
-        bMulMatrix(&value,matrix,&value);
-    p->SetVal(&value);
+    if(pMatrix)
+        bMulMatrix(&value,pMatrix,&value);
+    pLook->SetVal(&value);
     const bVector3& cameraVelocity=*pCamera->GetVelocityTarget();
     long double x=cameraVelocity.x,y=cameraVelocity.y;
     float z=cameraVelocity.z;
-    if(velocity)
+    if(pVelocity)
     {
-        x-=velocity->x;
-        y-=velocity->y;
-        z=static_cast<float>(static_cast<float>(z)-velocity->z);
+        x-=pVelocity->x;
+        y-=pVelocity->y;
+        z=static_cast<float>(static_cast<float>(z)-pVelocity->z);
     }
-    const float duration=p->x.duration;
+    const float duration=pLook->x.duration;
     bVector4 derivative={static_cast<float>(x*duration),static_cast<float>(y*duration),
         static_cast<float>(static_cast<float>(z)*duration),0.0f};
-    if(matrix)
-        bMulMatrix(&derivative,matrix,&derivative);
+    if(pMatrix)
+        bMulMatrix(&derivative,pMatrix,&derivative);
     bVector3 firstThree(derivative.x, derivative.y, derivative.z, 0.0f);
-    p->SetdVal(&firstThree);
+    pLook->SetdVal(&firstThree);
 }
 #pragma optimize("", on)
 
@@ -135,13 +129,11 @@ bool CameraMover::IsSomethingInBetween(const UMath::Vector4& first,const UMath::
     return info.HitSomething();
 }
 
-
 void CameraMover::SetEyeLook(tCubic3D* pEye,tCubic3D* pLook,bMatrix4* pMatrix,bVector3* pVelocity)
 {
     EyeCubicInit(pEye,pMatrix,pVelocity);
     LookCubicInit(pLook,pMatrix,pVelocity);
 }
-
 
 void CameraMover::SetEyeLook(tCubic3D* pEye,tCubic3D* pLook,tCubic1D* pFov,bMatrix4* pMatrix,bVector3* pVelocity)
 {
@@ -149,7 +141,6 @@ void CameraMover::SetEyeLook(tCubic3D* pEye,tCubic3D* pLook,tCubic1D* pFov,bMatr
     EyeCubicInit(pEye,pMatrix,pVelocity);
     LookCubicInit(pLook,pMatrix,pVelocity);
 }
-
 
 bool CameraMover::IsSomethingInBetween(const bVector3* v0,const bVector3* v1)
 {
@@ -161,12 +152,11 @@ bool CameraMover::IsSomethingInBetween(const bVector3* v0,const bVector3* v1)
 
 #include "CameraAI.hpp"
 #include "../World/WCollider.h"
-extern int DisablePrecullerCounter; // Original Scenery.cpp global, PC009A3A70.
+extern int DisablePrecullerCounter;
 #pragma bss_seg(push, ".bss$JR2")
-int WeHaveCheckedIfJR2ServerExists; // Original CameraMover.cpp global, PC0091102C.
+int WeHaveCheckedIfJR2ServerExists;
 #pragma bss_seg(pop)
-bool DoesCameraTypeDisablePreculler(CameraMoverTypes);
-
+bool DoesCameraTypeDisablePreculler(CameraMoverTypes type);
 
 bool DoesCameraTypeDisablePreculler(CameraMoverTypes type)
 {
@@ -174,7 +164,6 @@ bool DoesCameraTypeDisablePreculler(CameraMoverTypes type)
     if (type == CM_TRACK_CAR) return true;
     return false;
 }
-
 
 CameraMover::CameraMover(int view_id,CameraMoverTypes type)
     : mCollider(WCollider::Create(0,WCollider::kColliderShape_Sphere,28,0)),mWPos(0.025f)
@@ -200,14 +189,12 @@ CameraMover::CameraMover(int view_id,CameraMoverTypes type)
     if (DoesCameraTypeDisablePreculler(Type)) ++DisablePrecullerCounter;
 }
 
-
 CameraMover::~CameraMover()
 {
     WCollider::Destroy(mCollider);
     if (DoesCameraTypeDisablePreculler(Type)) --DisablePrecullerCounter;
     Disable();
 }
-
 
 void CameraMoverRestartRace()
 {
@@ -221,7 +208,6 @@ void CameraMoverRestartRace()
         if (cm) cm->ResetState();
     }
 }
-
 
 char* GetCameraMoverTypeName(CameraMoverTypes type)
 {
@@ -249,7 +235,6 @@ char* GetCameraMoverTypeName(CameraMoverTypes type)
     }
 }
 
-
 void Slerp(bQuaternion& pQRes,bQuaternion& pQ1,bQuaternion& pQ2,float t)
 {
     const float dot=((static_cast<float>(pQ1.x)*pQ2.x
@@ -268,7 +253,7 @@ void Slerp(bQuaternion& pQRes,bQuaternion& pQ1,bQuaternion& pQ2,float t)
             fScale1=static_cast<float>(1.0f-t);
             fScale2=t;
         } else {
-            const unsigned short theta=static_cast<unsigned short>(0x4000-bASin(fCosTheta));
+            const unsigned short theta=static_cast<unsigned short>(B_ANGLE_QUARTER_TURN-bASin(fCosTheta));
             const float sine=bSin(theta);
             const float theta_float=static_cast<float>(theta);
             const float fSinTheta=static_cast<float>(1.0f/sine);
@@ -289,12 +274,9 @@ void Slerp(bQuaternion& pQRes,bQuaternion& pQ1,bQuaternion& pQ2,float t)
     pQRes.z=static_cast<float>(static_cast<float>(fScale1)*pQ1.z+fScale2*pQ2.z);
 }
 
-
 BBController::BBController(float start,float end) : DomainStart(start),DomainEnd(end) {}
 
-
 BBController::~BBController() {}
-
 
 float BBController::GetValue(float param)
 {
@@ -302,20 +284,15 @@ float BBController::GetValue(float param)
     return Function(param);
 }
 
-
 SinController::SinController(float start,float end,float rangemin,float rangemax)
     : BBController(start,end),RangeMin(rangemin),RangeMax(rangemax) {}
 
-
 SinController::~SinController() {}
-
 
 LinController::LinController(float start,float end,float rangemin,float rangemax)
     : BBController(start,end),RangeMin(rangemin),RangeMax(rangemax) {}
 
-
 LinController::~LinController() {}
-
 
 float SinController::Function(float domain)
 {
@@ -323,16 +300,13 @@ float SinController::Function(float domain)
     return static_cast<float>(v*(static_cast<float>(RangeMax)-RangeMin)+RangeMin);
 }
 
-
 float LinController::Function(float domain)
 {
     return static_cast<float>((static_cast<float>(RangeMax)-RangeMin)*domain+RangeMin);
 }
 
-// Original static CameraMover.cpp globals, raw FDR4 009C60E0/009C60EC.
 static bVector4 CameraNoiseHandheldFrequency={0.213f,0.175f,0.153f,0.192f};
 static bVector4 CameraNoiseHandheldAmplitude={0.01f,0.01f,0.03f,0.03f};
-
 
 #pragma optimize("y", off)
 void CameraMover::HandheldNoise(bMatrix4* world_to_camera,float f_scale,bool useWorldTimer)
@@ -351,21 +325,17 @@ void CameraMover::HandheldNoise(bMatrix4* world_to_camera,float f_scale,bool use
 }
 #pragma optimize("", on)
 
-
 void RenderCameraMovers(eView* pView)
 {
     if (pView->GetCameraMover()) pView->GetCameraMover()->Render(pView);
 }
 
 #include "../interfaces/simables/IVehicle.h"
-// Original qualified global declaration, raw FDR23 0137339C and ELF symbol
-// _12VehicleClass$CHOPPER. No new initialization/body/source credit.
+
 namespace VehicleClass { extern const UCrc32 CHOPPER; }
-// Original file-static globals FDR4 009C60C8/009C60D4. PC values are read
-// independently from008EDF60 and008EDF50, respectively.
+
 static bVector4 CameraNoiseChopperFrequency={3.1410000324249268f,2.9709999561309814f,0.8423399925231934f,0.9234499931335449f};
 static bVector4 CameraNoiseChopperAmplitude={0.009999999776482582f,0.05000000074505806f,1.100000023841858f,2.700000047683716f};
-
 
 #pragma optimize("y", off)
 void CameraMover::ChopperNoise(bMatrix4* world_to_camera,float f_scale,bool useWorldTimer)
@@ -399,18 +369,18 @@ void CameraMover::ChopperNoise(bMatrix4* world_to_camera,float f_scale,bool useW
 #pragma optimize("", on)
 
 #pragma optimize("y", off)
-void CameraAnchor::Update(float elapsed,const bMatrix4& geometry,const bVector3& velocity,const bVector3&)
+void CameraAnchor::Update(float elapsed,const bMatrix4& orientpos,const bVector3& velocity,const bVector3& inputAcceleration)
 {
-    const bVector3 position(geometry.v3.x, geometry.v3.y, geometry.v3.z, 0.0f);
+    const bVector3 position(orientpos.v3.x, orientpos.v3.y, orientpos.v3.z, 0.0f);
     const float distance=PcDistanceVector3(&mGeomPos,&position);
     const float previousSpeed=mVelMag;
-    mGeomRot=geometry;
+    mGeomRot=orientpos;
     mGeomRot.v3.x=0.0f;
     mGeomRot.v3.y=0.0f;
     mGeomRot.v3.z=0.0f;
-    mGeomPos.x=geometry.v3.x;
-    mGeomPos.y=geometry.v3.y;
-    mGeomPos.z=geometry.v3.z;
+    mGeomPos.x=orientpos.v3.x;
+    mGeomPos.y=orientpos.v3.y;
+    mGeomPos.z=orientpos.v3.z;
     mVelocity.x=velocity.x;
     mVelocity.y=velocity.y;
     mVelocity.z=velocity.z;
@@ -429,34 +399,34 @@ void CameraAnchor::Update(float elapsed,const bMatrix4& geometry,const bVector3&
 }
 #pragma optimize("", on)
 
-void CameraAnchor::SetModel(int model)
+void CameraAnchor::SetModel(int model_hash)
 {
-    if (mModel==model) return;
-    const CarTypeInfo* info=GetCarTypeInfoFromHash(static_cast<unsigned int>(model));
+    if (mModel==model_hash) return;
+    const CarTypeInfo* info=GetCarTypeInfoFromHash(static_cast<unsigned int>(model_hash));
     const char* name=info?info->CarTypeName:"";
-    mModel=model;
+    mModel=model_hash;
     mModelAttributes.ChangeWithDefault(Attrib::StringToLowerCaseKey(name));
 }
 
 #pragma optimize("y", off)
-void CameraMover::IsoProjectionMatrix(bMatrix4* matrix,bVector3* eye,bVector3* target,bVector2* screenPosition)
+void CameraMover::IsoProjectionMatrix(bMatrix4* pMatrix,bVector3* pEye,bVector3* pLook,bVector2* pProjection)
 {
-    const bVector3 up(-matrix->v0.y, -matrix->v1.y, -matrix->v2.y, 0.0f);
+    const bVector3 up(-pMatrix->v0.y, -pMatrix->v1.y, -pMatrix->v2.y, 0.0f);
     bMatrix4 centered,inverse;
-    BuildGraphicsLookAtMatrix(&centered,eye,target,&up);
+    BuildGraphicsLookAtMatrix(&centered,pEye,pLook,&up);
     eInvertTransformationMatrix(&inverse,&centered);
     bVector3 projected;
-    eMulVector(&projected,&centered,target);
-    projected.x-=projected.z*screenPosition->x;
-    projected.y-=projected.z*screenPosition->y;
+    eMulVector(&projected,&centered,pLook);
+    projected.x-=projected.z*pProjection->x;
+    projected.y-=projected.z*pProjection->y;
     bVector3 adjustedTarget;
     eMulVector(&adjustedTarget,&inverse,&projected);
-    BuildGraphicsLookAtMatrix(matrix,eye,&adjustedTarget,&up);
+    BuildGraphicsLookAtMatrix(pMatrix,pEye,&adjustedTarget,&up);
 }
 #pragma optimize("", on)
 
 #pragma optimize("y", off)
-bool CameraMover::EnforceMinGapToWalls(WCollider*,bVector3* target,bVector3* eye,bVector4* adjustment)
+bool CameraMover::EnforceMinGapToWalls(WCollider* collider,bVector3* pCarPos,bVector3* pCameraPos,bVector4* pAdjust)
 {
     float fieldScale=static_cast<float>(pCamera->GetFieldOfView())*0.0000784737712820060551166534423828125f;
     if (fieldScale>1.0f)
@@ -464,7 +434,7 @@ bool CameraMover::EnforceMinGapToWalls(WCollider*,bVector3* target,bVector3* eye
         if (fieldScale>1.5f) fieldScale=1.5f;
     }
     else fieldScale=1.0f;
-    const bVector3 difference(target->x-eye->x, target->y-eye->y, target->z-eye->z, 0.0f);
+    const bVector3 difference(pCarPos->x-pCameraPos->x, pCarPos->y-pCameraPos->y, pCarPos->z-pCameraPos->z, 0.0f);
     const float distance=std::sqrt(difference.z*difference.z+difference.y*difference.y+difference.x*difference.x);
     if (distance<0.001f) return false;
     const bVector3 direction(difference.x/distance, difference.y/distance, difference.z/distance, 0.0f);
@@ -483,8 +453,8 @@ bool CameraMover::EnforceMinGapToWalls(WCollider*,bVector3* target,bVector3* eye
         bVector3 rayDirection;
         PcNormalizeVector3(&rayDirection,&edge);
         bVector3 end;
-        PcScaleAddVector3(&end,eye,&rayDirection,-0.9f);
-        const UMath::Vector4 ray[2]={{-target->y,target->z,target->x,1.0f},{-end.y,end.z,end.x,1.0f}};
+        PcScaleAddVector3(&end,pCameraPos,&rayDirection,-0.9f);
+        const UMath::Vector4 ray[2]={{-pCarPos->y,pCarPos->z,pCarPos->x,1.0f},{-end.y,end.z,end.x,1.0f}};
         WCollisionMgr::WorldCollisionInfo collision;
         WCollisionMgr query(0,3);
         collided=query.CheckHitWorld(ray,collision,2)!=0;
@@ -492,46 +462,46 @@ bool CameraMover::EnforceMinGapToWalls(WCollider*,bVector3* target,bVector3* eye
         {
             const bVector3 hit(collision.fCollidePt.z, -collision.fCollidePt.x, collision.fCollidePt.y, 0.0f);
             const float dot=collision.fNormal.y*direction.z-collision.fNormal.x*direction.y+collision.fNormal.z*direction.x;
-            const float penetration=PcDistanceVector3(target,&end)-PcDistanceVector3(target,&hit);
+            const float penetration=PcDistanceVector3(pCarPos,&end)-PcDistanceVector3(pCarPos,&hit);
             const float push=penetration*((1.0f-std::fabs(dot))*0.6f+1.0f);
             if (push>maximumPush) maximumPush=push;
         }
     }
     const float filtered=(maximumPush+fAccumulatedClearance)*0.5f;
     fAccumulatedClearance+=maximumPush-filtered;
-    adjustment->x=0.0f;
-    adjustment->y=0.0f;
-    adjustment->z=0.0f;
-    adjustment->w=0.0f;
+    pAdjust->x=0.0f;
+    pAdjust->y=0.0f;
+    pAdjust->z=0.0f;
+    pAdjust->w=0.0f;
     if (filtered>0.0f)
     {
-        adjustment->x=direction.x*filtered;
-        adjustment->y=direction.y*filtered;
-        adjustment->z=direction.z*filtered;
+        pAdjust->x=direction.x*filtered;
+        pAdjust->y=direction.y*filtered;
+        pAdjust->z=direction.z*filtered;
     }
     return collided;
 }
 #pragma optimize("", on)
 
-bool CameraMover::MinGapTopology(bMatrix4* matrix,bVector3* target)
+bool CameraMover::MinGapTopology(bMatrix4* pMatrix,bVector3* pCarPos)
 {
     bMatrix4 cameraToWorld;
-    eInvertTransformationMatrix(&cameraToWorld,matrix);
+    eInvertTransformationMatrix(&cameraToWorld,pMatrix);
     bVector3 eye(cameraToWorld.v3.x, cameraToWorld.v3.y, cameraToWorld.v3.z, 0.0f);
     bVector3 center(eye.x*0.5f, eye.y*0.5f, eye.z*0.5f, 0.0f);
-    PcScaleAddVector3(&center,&center,target,0.5f);
-    float radius=(PcDistanceVector3(target,&eye)+1.0f)*0.5f;
+    PcScaleAddVector3(&center,&center,pCarPos,0.5f);
+    float radius=(PcDistanceVector3(pCarPos,&eye)+1.0f)*0.5f;
     if (radius>24.9f) radius=24.9f;
     const UMath::Vector3 collisionCenter={-center.y,center.z,center.x};
     mCollider->Refresh(collisionCenter,radius,true);
     bVector4 adjustment={0.0f,0.0f,0.0f,0.0f};
-    const bool adjusted=EnforceMinGapToWalls(mCollider,target,&eye,&adjustment);
+    const bool adjusted=EnforceMinGapToWalls(mCollider,pCarPos,&eye,&adjustment);
     eye.x+=adjustment.x;
     eye.y+=adjustment.y;
     eye.z+=adjustment.z;
     const bool tunnel=AmIinATunnel(eGetView(ViewID,false),1)!=0;
     UMath::Vector3 position={-eye.y,eye.z,eye.x};
-    if (!tunnel && eye.z<target->z+0.5f) position.y=target->z+0.5f;
+    if (!tunnel && eye.z<pCarPos->z+0.5f) position.y=pCarPos->z+0.5f;
     WWorldPos worldPosition(0.025f);
     worldPosition.FindClosestFace(mCollider,position,true);
     if (worldPosition.OnValidFace())
@@ -545,10 +515,10 @@ bool CameraMover::MinGapTopology(bMatrix4* matrix,bVector3* target)
         if (tunnel && eye.z>height+4.5f) eye.z=height+4.5f;
     }
     bVector3 projected;
-    eMulVector(&projected,matrix,target);
+    eMulVector(&projected,pMatrix,pCarPos);
     if (projected.z<=0.0f) return false;
     bVector2 screenPosition(projected.x/projected.z, projected.y/projected.z);
-    IsoProjectionMatrix(matrix,&eye,target,&screenPosition);
+    IsoProjectionMatrix(pMatrix,&eye,pCarPos,&screenPosition);
     if (!(adjusted)) return false;
     return true;
 }
@@ -558,8 +528,8 @@ CameraAnchor::CameraAnchor(int model)
       mCollisionDamping(0.0f),mDrift(0.0f),mGroundCollision(0.0f),mObjectCollision(0.0f),
       mIsNosEngaged(false),mIsBrakeEngaged(false),mIsDragRace(false),mIsOverRev(false),
       mIsTouchingGround(false),mIsVehicleDestroyed(false),mIsGearChanging(false),
-      mIsCloseToRoadBlock(false),mZoom(1.0f),mModelAttributes(0xEEC2271Au,0,0),
-      mCameraInfoAttributes(0xEEC2271Au,0,0)
+      mIsCloseToRoadBlock(false),mZoom(1.0f),mModelAttributes(ATTR_COLLECTION_DEFAULT_COLLECTION,0,0),
+      mCameraInfoAttributes(ATTR_COLLECTION_DEFAULT_COLLECTION,0,0)
 {
     mVelocity.x=mVelocity.y=mVelocity.z=0.0f;
     mGeomPos.x=mGeomPos.y=mGeomPos.z=0.0f;
@@ -590,10 +560,10 @@ void CameraAnchor::ApplyCameraInfo(unsigned int index,float zoom)
 }
 
 #pragma optimize("y", off)
-POV* CameraAnchor::GetPov(int type)
+POV* CameraAnchor::GetPov(int pov_type)
 {
-    mPOV.Type=static_cast<short>(type);
-    switch(type)
+    mPOV.Type=static_cast<short>(pov_type);
+    switch(pov_type)
     {
     case 0: mCameraInfoAttributes.ChangeWithDefault(mModelAttributes.CameraInfo_Bumper()); break;
     case 1: mCameraInfoAttributes.ChangeWithDefault(mModelAttributes.CameraInfo_Hood()); break;
@@ -604,7 +574,7 @@ POV* CameraAnchor::GetPov(int type)
     case 6: mCameraInfoAttributes.ChangeWithDefault(mModelAttributes.CameraInfo_Pursuit()); break;
     default:
         mPOV.Type=3;
-        mCameraInfoAttributes.Change(Attrib::FindCollection(Attrib::Gen::camerainfo::ClassKey(),0xEEC2271Au));
+        mCameraInfoAttributes.Change(Attrib::FindCollection(Attrib::Gen::camerainfo::ClassKey(),ATTR_COLLECTION_DEFAULT_COLLECTION));
         break;
     }
     const float zoom=mZoom>0.0f?mZoom:1.0f;
@@ -614,9 +584,9 @@ POV* CameraAnchor::GetPov(int type)
 #pragma optimize("", on)
 
 #pragma optimize("y", off)
-void CameraMover::ComputeBankedUpVector(bVector3* up,bVector3* eye,bVector3* target,unsigned short bank)
+void CameraMover::ComputeBankedUpVector(bVector3* up,bVector3* eye,bVector3* look,unsigned short bank)
 {
-    bVector3 forward(target->x-eye->x, target->y-eye->y, target->z-eye->z, 0.0f);
+    bVector3 forward(look->x-eye->x, look->y-eye->y, look->z-eye->z, 0.0f);
     PcNormalizeVector3(&forward,&forward);
     bMatrix4 rotation;
     eCreateAxisRotationMatrix(&rotation,forward,bank);
@@ -821,7 +791,7 @@ void CameraMover::TerrainVelocityNoise(bMatrix4* world_to_camera,CameraAnchor* p
 }
 
 #pragma optimize("y", off)
-float CameraMover::AdjustHeightAroundCar(const bVector3* position,bVector3*,bVector3*)
+float CameraMover::AdjustHeightAroundCar(const bVector3* position,bVector3* pCarPos,bVector3* pCarVelocity)
 {
     for (CameraAI::Avoidables::iterator iter=TheAvoidables->begin();iter!=TheAvoidables->end();++iter)
     {

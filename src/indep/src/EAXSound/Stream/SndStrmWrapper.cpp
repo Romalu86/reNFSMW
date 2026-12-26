@@ -1,16 +1,15 @@
+#include "../../Identifiers/MemoryFlags.hpp"
 #include "SpeechModule.hpp"
 #include "../AudioMemoryManager.hpp"
 #include "../../misc/bFile.hpp"
 #include "bware.hpp"
 #include <climits>
 
-
 SndStrmWrapper::SndStrmWrapper()
 {
     m_handle = -1;
     m_StreamID = 0;
 }
-
 
 int SndStrmWrapper::Create(int maxChunks, int maxRequests, int buffersize)
 {
@@ -23,14 +22,13 @@ int SndStrmWrapper::Create(int maxChunks, int maxRequests, int buffersize)
     overhead += buffersize;
     m_BufferSize = overhead;
     if (overhead <= bLargestMalloc(AudioMemoryPool))
-        m_buffer = static_cast<char*>(bMalloc(overhead, (AudioMemoryPool & 15) + 0x1000));
+        m_buffer = static_cast<char*>(bMalloc(overhead, (AudioMemoryPool & 15) + B_MEMORY_ALIGN_64));
     else {
         bMemoryPrintAllocationsByAddress(AudioMemoryPool, 0, INT_MAX);
-        m_buffer = static_cast<char*>(bMalloc(overhead, 0x1000));
+        m_buffer = static_cast<char*>(bMalloc(overhead, B_MEMORY_ALIGN_64));
     }
     return CreateStream(maxChunks, maxRequests, m_buffer, buffersize, &options);
 }
-
 
 int SndStrmWrapper::CreateStream(int maxChunks, int maxRequests, char* pmem, int buffersize, void* pplayopts)
 {
@@ -47,7 +45,6 @@ int SndStrmWrapper::CreateStream(int maxChunks, int maxRequests, char* pmem, int
     }
     return m_handle;
 }
-
 
 bool SndStrmWrapper::IsPlaying()
 {
@@ -66,14 +63,12 @@ bool SndStrmWrapper::IsPlaying()
     return false;
 }
 
-
 int SndStrmWrapper::IsStrmQueued()
 {
     SNDSTREAMSTATUS status;
     GetStatus(&status);
     return status.outstandingrequests;
 }
-
 
 int SndStrmWrapper::GetCurrentTime()
 {
@@ -84,7 +79,6 @@ int SndStrmWrapper::GetCurrentTime()
     return request.currenttime;
 }
 
-
 int SndStrmWrapper::GetTimeRemaining()
 {
     SNDSTREAMSTATUS status;
@@ -93,7 +87,6 @@ int SndStrmWrapper::GetTimeRemaining()
     GetRequestStatus(status.currentrequest, &request);
     return request.timetoend;
 }
-
 
 bool SndStrmWrapper::AlmostDone()
 {
@@ -110,31 +103,26 @@ bool SndStrmWrapper::AlmostDone()
     return true;
 }
 
-
 int SndStrmWrapper::Play(const char* filename, long offset)
 {
     if (IsPlaying()) Stop();
     return AddToStream(filename, offset, 0);
 }
 
-
 int SndStrmWrapper::AddToStream(const char* filename, long offset, int holdtime)
 {
     return SNDSTRM_queuefile(m_handle, holdtime, const_cast<char*>(filename), offset);
 }
-
 
 int SndStrmWrapper::AddToStream(int holdtime, void* paddr, int length , int offset)
 {
     return SNDSTRM_queuemem(m_handle, holdtime, paddr, offset << 7);
 }
 
-
 int SndStrmWrapper::ModifyHold(int sndrequesthandle, int holdtime)
 {
     return SNDSTRM_modifyhold(sndrequesthandle, holdtime);
 }
-
 
 int SndStrmWrapper::SetVol(int vol, bool bramp)
 {
@@ -146,7 +134,6 @@ int SndStrmWrapper::SetVol(int vol, bool bramp)
     return result;
 }
 
-
 int SndStrmWrapper::SetAz(int Azimuth)
 {
     SNDSYS_entercritical();
@@ -154,7 +141,6 @@ int SndStrmWrapper::SetAz(int Azimuth)
     SNDSYS_leavecritical();
     return result;
 }
-
 
 int SndStrmWrapper::RampVol(int vol, int time)
 {
@@ -168,12 +154,10 @@ int SndStrmWrapper::RampVol(int vol, int time)
     return result < 0 ? -3 : 0;
 }
 
-
 int SndStrmWrapper::GetVol()
 {
     return m_vol;
 }
-
 
 int SndStrmWrapper::SetFXLevel(int bus, int level)
 {
@@ -183,7 +167,6 @@ int SndStrmWrapper::SetFXLevel(int bus, int level)
     return result;
 }
 
-
 int SndStrmWrapper::SetDryLevel(int level)
 {
     SNDSYS_entercritical();
@@ -191,7 +174,6 @@ int SndStrmWrapper::SetDryLevel(int level)
     SNDSYS_leavecritical();
     return result;
 }
-
 
 int SndStrmWrapper::SetPitchMult(int pitchmult)
 {
@@ -201,7 +183,6 @@ int SndStrmWrapper::SetPitchMult(int pitchmult)
     return result;
 }
 
-
 int SndStrmWrapper::SetTimeMult(int timemult)
 {
     SNDSYS_entercritical();
@@ -209,7 +190,6 @@ int SndStrmWrapper::SetTimeMult(int timemult)
     SNDSYS_leavecritical();
     return result;
 }
-
 
 int SndStrmWrapper::SetLowPass(int lowpass)
 {
@@ -219,7 +199,6 @@ int SndStrmWrapper::SetLowPass(int lowpass)
     return result;
 }
 
-
 int SndStrmWrapper::GetStatus(SNDSTREAMSTATUS* sss)
 {
     SNDSYS_entercritical();
@@ -227,7 +206,6 @@ int SndStrmWrapper::GetStatus(SNDSTREAMSTATUS* sss)
     SNDSYS_leavecritical();
     return result;
 }
-
 
 int SndStrmWrapper::GetRequestStatus(int sndrequesthandle, SNDREQUESTSTATUS* psrs)
 {
@@ -237,14 +215,12 @@ int SndStrmWrapper::GetRequestStatus(int sndrequesthandle, SNDREQUESTSTATUS* psr
     return result;
 }
 
-
 int SndStrmWrapper::GetTimeBuffered()
 {
     SNDSTREAMSTATUS status;
     if (GetStatus(&status) >= 0) return status.timebuffered;
     return 0;
 }
-
 
 void SndStrmWrapper::Pause()
 {
@@ -253,14 +229,12 @@ void SndStrmWrapper::Pause()
     SNDSYS_leavecritical();
 }
 
-
 void SndStrmWrapper::Resume()
 {
     SNDSYS_entercritical();
     SNDSTRM_pitchmult(m_handle, 4096);
     SNDSYS_leavecritical();
 }
-
 
 SndStrmWrapper::~SndStrmWrapper()
 {
@@ -269,7 +243,6 @@ SndStrmWrapper::~SndStrmWrapper()
         if (m_buffer) bFree(m_buffer);
     }
 }
-
 
 void SndStrmWrapper::DestroyStream()
 {
@@ -281,25 +254,21 @@ void SndStrmWrapper::DestroyStream()
     }
 }
 
-
 SndStrmWrapper::SndStrmWrapper(int maxChunks, int maxRequests, int buffersize)
 {
     Create(maxChunks, maxRequests, buffersize);
 }
-
 
 int SndStrmWrapper::PurgeStream()
 {
     return SNDSTRM_purge(m_handle) < 0 ? -3 : 0;
 }
 
-
 int SndStrmWrapper::Stop()
 {
     return SNDSTRM_purge(m_handle) < 0 ? -3 : 0;
 }
 
-// PC 004B2110..004B2124; preserve the real SND stream dependency.
 void SndStrmWrapper::SetStreamGreedyLevel(int nbytes)
 {
     SNDSTRM_setgreedylevel(m_handle, nbytes);

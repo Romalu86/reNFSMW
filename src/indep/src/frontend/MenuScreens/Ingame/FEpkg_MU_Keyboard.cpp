@@ -1,3 +1,7 @@
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../Identifiers/MenuFlags.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "FEPkg_MU_Keyboard.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 #include "../../fenginterfaces/FEngInterfaceFEObjects.hpp"
@@ -9,10 +13,8 @@
 #include <cstring>
 #include <new>
 
-// Original FEngFrontend.cpp function; declaration-only consumer dependency.
-void FEngSNMakeHidden(char*, int, const char*);
+void FEngSNMakeHidden(char* outBuffer, int out_buf_size, const char* strInput);
 
-// Original declaration also used by Localize.cpp; no replacement ABI type.
 enum eLanguages
 {
     eLANGUAGE_NONE = -1, eLANGUAGE_FIRST = 0, eLANGUAGE_ENGLISH = 0,
@@ -22,8 +24,8 @@ enum eLanguages
     eLANGUAGE_FINNISH, eLANGUAGE_LARGEST, eLANGUAGE_LABELS, eLANGUAGE_MAX
 };
 extern eLanguages CurrentLanguage;
-FEString* FEngFindString(const char*, int);
-void FEngSetLanguageHash(const char*, unsigned int, unsigned int);
+FEString* FEngFindString(const char* pkg_name, int name_hash);
+void FEngSetLanguageHash(const char* pkg_name, unsigned int obj_hash, unsigned int language);
 
 int KeyboardActive;
 FEKeyboard* gFEKeyboard;
@@ -32,7 +34,6 @@ const FEColor FEKeyboard::LetterHighlight(0xFFFFFFFFu);
 const FEColor FEKeyboard::ButtonIdle(0x50549AC0u);
 const FEColor FEKeyboard::LetterIdle(0xFF323232u);
 
-// Original PC keyboard data, 8 languages/modes x 2 cases x 45 keys.
 char FEKeyboard::mLetterMap[8][2][45] = {
     {
         {49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 39, 95, 45, 46, 64, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 63, 33, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 44, 38},
@@ -68,85 +69,75 @@ char FEKeyboard::mLetterMap[8][2][45] = {
     },
 };
 
-// PC 00569F90; original own definition GetCase__10FEKeyboard.
 int FEKeyboard::GetCase()
 {
     return mbShift ? !mbCaps : !!mbCaps;
 }
 
-// PC 0056A010; original own definition SetString__10FEKeyboardPc.
-void FEKeyboard::SetString(char* text)
+void FEKeyboard::SetString(char* pStr)
 {
-    FEPrintf(mpInputString,text);
+    FEPrintf(mpInputString,pStr);
 }
 
-// PC 0056A030; original own definition SetMaxLength__10FEKeyboardi.
-void FEKeyboard::SetMaxLength(int length)
+void FEKeyboard::SetMaxLength(int nLength)
 {
-    mnMaxLength=length>156 ? 156 : length;
+    mnMaxLength=nLength>156 ? 156 : nLength;
 }
 
-// PC 0056A050; original own definition IsKeyButton__10FEKeyboardP8FEObject.
 int FEKeyboard::IsKeyButton(FEObject* object)
 {
     for (int i=0;i<45;++i) if (mpKeyButton[i]==object) return i;
     return -1;
 }
 
-// PC 0056A080; original own definition IsSymbol__10FEKeyboardc.
-bool FEKeyboard::IsSymbol(char value)
+bool FEKeyboard::IsSymbol(char character)
 {
     const char symbols[] = {45, 61, 47, 63, 92, 59, 39, 44, 46, 33, 64, 35, 126, 37, 96, 38, 42, 40, 41, 95, 43, 91, 93, 124, 58, 34, 60, 62};
-    for (unsigned int i=0;i<sizeof(symbols);++i) if (value==symbols[i]) return true;
+    for (unsigned int i=0;i<sizeof(symbols);++i) if (character==symbols[i]) return true;
     return false;
 }
 
-// PC 0056A130; original own definition IsNotOkForEmail__10FEKeyboardc.
-bool FEKeyboard::IsNotOkForEmail(char value)
+bool FEKeyboard::IsNotOkForEmail(char character)
 {
     const char symbols[] = {61, 47, 63, 92, 59, 39, 44, 33, 35, 126, 37, 96, 38, 42, 40, 41, 43, 91, 93, 124, 58, 34, 60, 62};
-    for (unsigned int i=0;i<sizeof(symbols);++i) if (value==symbols[i]) return true;
+    for (unsigned int i=0;i<sizeof(symbols);++i) if (character==symbols[i]) return true;
     return false;
 }
 
-// PC 0056A1D0; original own definition IsNumericSymbol__10FEKeyboardc.
-bool FEKeyboard::IsNumericSymbol(char value)
+bool FEKeyboard::IsNumericSymbol(char character)
 {
     const char symbols[] = {47, 92, 124, 96, 126, 35, 37, 43, 42, 61};
-    for (unsigned int i=0;i<sizeof(symbols);++i) if (value==symbols[i]) return true;
+    for (unsigned int i=0;i<sizeof(symbols);++i) if (character==symbols[i]) return true;
     return false;
 }
 
-// PC 0056A230; original own definition IsEmailSymbol__10FEKeyboardc.
-bool FEKeyboard::IsEmailSymbol(char value)
+bool FEKeyboard::IsEmailSymbol(char character)
 {
     const char symbols[] = {58, 59, 40, 41};
-    for (unsigned int i=0;i<sizeof(symbols);++i) if (value==symbols[i]) return true;
+    for (unsigned int i=0;i<sizeof(symbols);++i) if (character==symbols[i]) return true;
     return false;
 }
 
-// PC 0056A270; original own definition GetLetterMap__10FEKeyboardi.
-char FEKeyboard::GetLetterMap(int key)
+char FEKeyboard::GetLetterMap(int nButton)
 {
-    char value=mLetterMap[mnLetterMapIndex][mbShift ? !mbCaps : !!mbCaps][key];
+    char value=mLetterMap[mnLetterMapIndex][mbShift ? !mbCaps : !!mbCaps][nButton];
     if (mnMode==MODE_ALL_KEYS && mbOnSpecialCharacters)
-        return mLetterMap[7][mbShift ? !mbCaps : !!mbCaps][key];
+        return mLetterMap[7][mbShift ? !mbCaps : !!mbCaps][nButton];
     if (mnMode==MODE_ALPHANUMERIC || mnMode==MODE_ALPHANUMERIC_PASSWORD || mnMode==MODE_FILENAME)
         return IsSymbol(value) ? 0 : value;
     if (mnMode==MODE_EMAIL)
     {
-        if (IsEmailSymbol(value) || IsNumericSymbol(value)) value=mLetterMap[mnLetterMapIndex][0][key];
+        if (IsEmailSymbol(value) || IsNumericSymbol(value)) value=mLetterMap[mnLetterMapIndex][0][nButton];
         if (IsNotOkForEmail(value)) return 0;
     }
     else if (mnMode==MODE_PROFILE_ENTRY)
     {
-        if (IsNumericSymbol(value)) return mLetterMap[mnLetterMapIndex][0][key];
+        if (IsNumericSymbol(value)) return mLetterMap[mnLetterMapIndex][0][nButton];
         if (IsSymbol(value)) return 0;
     }
     return value;
 }
 
-// PC 00595F80; original own definition UpdateVisuals__10FEKeyboard.
 #pragma optimize("y", off)
 void FEKeyboard::UpdateVisuals()
 {
@@ -158,9 +149,9 @@ void FEKeyboard::UpdateVisuals()
             short text[16]={};
             text[0]=value;
             mpKeyName[i]->string=text;
-            mpKeyName[i]->Flags|=0x400000;
+            mpKeyName[i]->Flags|=FF_DIRTY_CODE_INT;
             mpKeyNameShadow[i]->string=text;
-            mpKeyNameShadow[i]->Flags|=0x400000;
+            mpKeyNameShadow[i]->Flags|=FF_DIRTY_CODE_INT;
         }
         else
         {
@@ -174,16 +165,15 @@ void FEKeyboard::UpdateVisuals()
                 disabled=IsSymbol(value);
             else if (mnMode==MODE_EMAIL) disabled=IsNotOkForEmail(value);
         }
-        FEngSetScript(mpKeyDisable[i],disabled ? 0x001CA7C0u : 0x0016A259u,true);
+        FEngSetScript(mpKeyDisable[i],disabled ? FE_KEY_SHOW : FE_KEY_HIDE,true);
     }
     if (mbShift ? !mbCaps : !!mbCaps)
-        FEngSetLanguageHash(GetPackageName(),0xDE045B20u,0x36F274D0u);
-    else FEngSetLanguageHash(GetPackageName(),0xDE045B20u,0x20BC9973u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_KEYBOARD_CASE_LABEL,FE_TEXT_LOWERCASE);
+    else FEngSetLanguageHash(GetPackageName(),FE_KEY_KEYBOARD_CASE_LABEL,FE_TEXT_UPPERCASE);
     UpdateStringVisual();
 }
 #pragma optimize("", on)
 
-// PC 00596100; original own definition MoveCursor__10FEKeyboardi.
 void FEKeyboard::MoveCursor(int direction)
 {
     mbIsFirstKey=false;
@@ -194,7 +184,6 @@ void FEKeyboard::MoveCursor(int direction)
     UpdateVisuals();
 }
 
-// PC 00596140; original own definition ToggleCapsLock__10FEKeyboard.
 void FEKeyboard::ToggleCapsLock()
 {
     if (mnMode==MODE_PROFILE_ENTRY) return;
@@ -204,7 +193,6 @@ void FEKeyboard::ToggleCapsLock()
     UpdateVisuals();
 }
 
-// PC 00596170; original own definition ToggleShift__10FEKeyboard.
 void FEKeyboard::ToggleShift()
 {
     mbShift ^= true;
@@ -212,7 +200,6 @@ void FEKeyboard::ToggleShift()
     UpdateVisuals();
 }
 
-// PC 00596190; original own definition ToggleSpecialCharacters__10FEKeyboard.
 void FEKeyboard::ToggleSpecialCharacters()
 {
     mbOnSpecialCharacters ^= true;
@@ -222,19 +209,16 @@ void FEKeyboard::ToggleSpecialCharacters()
     UpdateVisuals();
 }
 
-// PC 005A6E80; original own definition AppendLetter__10FEKeyboardi.
-void FEKeyboard::AppendLetter(int index)
+void FEKeyboard::AppendLetter(int nButton)
 {
-    AppendChar(GetLetterMap(index));
+    AppendChar(GetLetterMap(nButton));
 }
 
-// PC 005A6EA0; original own definition AppendSpace__10FEKeyboard.
 void FEKeyboard::AppendSpace()
 {
     if (mnMode==MODE_ALL_KEYS) AppendChar(' ');
 }
 
-// PC 0058DFD0; original own definition AppendBackspace__10FEKeyboard.
 void FEKeyboard::AppendBackspace()
 {
     if (mbIsFirstKey)
@@ -253,7 +237,6 @@ void FEKeyboard::AppendBackspace()
     UpdateStringVisual();
 }
 
-// PC 005A18F0; original own definition AppendChar__10FEKeyboardc.
 void FEKeyboard::AppendChar(char value)
 {
     if (!value) return;
@@ -280,22 +263,20 @@ void FEKeyboard::AppendChar(char value)
     }
 }
 
-// PC 00569FB0; original own definition HighlightButton__10FEKeyboardib.
-void FEKeyboard::HighlightButton(int index, bool highlight)
+void FEKeyboard::HighlightButton(int nButton, bool bHighlight)
 {
-    if (highlight)
+    if (bHighlight)
     {
-        mpKeyName[index]->SetColor(LetterHighlight,false);
-        mpKeyButton[index]->SetColor(ButtonHighlight,false);
+        mpKeyName[nButton]->SetColor(LetterHighlight,false);
+        mpKeyButton[nButton]->SetColor(ButtonHighlight,false);
     }
     else
     {
-        mpKeyName[index]->SetColor(LetterIdle,false);
-        mpKeyButton[index]->SetColor(ButtonIdle,false);
+        mpKeyName[nButton]->SetColor(LetterIdle,false);
+        mpKeyButton[nButton]->SetColor(ButtonIdle,false);
     }
 }
 
-// PC 00569F20; original own definition Dispose__10FEKeyboardb.
 void FEKeyboard::Dispose(bool bBack)
 {
     if (bBack) std::memset(mString,0,156);
@@ -308,17 +289,14 @@ void FEKeyboard::Dispose(bool bBack)
     KeyboardActive=0;
 }
 
-
 #include "../../../misc/Timer.hpp"
 #pragma bss_seg(push, ".bss$W91")
 Timer KBCreationTimer;
 #pragma bss_seg(pop)
-void WideToCharString(char*,unsigned int,const short*);
-
+void WideToCharString(char* destination,unsigned int destlen,const short* source);
 
 FEKeyboard::FEKeyboard(ScreenConstructorData* sd):MenuScreen(sd),pcVisibleStart(0)
 { mThis=sd->pPackage;KBCreationTimer=RealTimer;Initialize();UpdateVisuals(); }
-
 
 void FEKeyboard::UpdateCursorPosition()
 {
@@ -339,8 +317,8 @@ class WideCharHistogram
 {
 public:
     WideCharHistogram();void PlatEndianSwap();
-    bool PackString(char*,int,const unsigned short*);bool UnpackString(unsigned short*,int,const char*);
-    void AddEntry(unsigned short);
+    bool PackString(char* text,int string_size,const unsigned short* wide_string);bool UnpackString(unsigned short* wide_string,int wide_string_size,const char* text);
+    void AddEntry(unsigned short wide_char);
 protected: int NumEntries;unsigned short EntryTable[3072];
 };
 
@@ -348,7 +326,7 @@ extern WideCharHistogram* pWideCharHistogram;
 
 MenuScreen* CreateFEKeyboard(ScreenConstructorData* data)
 {
-    void* storage = ::operator new[](0x354);
+    void* storage = ::operator new[](FE_KEYBOARD_ALLOCATION_BYTES);
     if (storage == 0) return 0;
     try
     {
@@ -380,17 +358,17 @@ void FEKeyboard::Initialize()
     case 6: mnLetterMapIndex = 6; break;
     default: mnLetterMapIndex = 0; break;
     }
-    FEngSetButtonTexture(FEngFindImage(GetPackageName(), 0x5BC), 0x5BC);
-    FEngSetButtonTexture(FEngFindImage(GetPackageName(), 0x682), 0x682);
+    FEngSetButtonTexture(FEngFindImage(GetPackageName(), FE_KEY_LEFT_SHOULDER_BUTTON_INT), FE_KEY_LEFT_SHOULDER_BUTTON_INT);
+    FEngSetButtonTexture(FEngFindImage(GetPackageName(), FE_KEY_RIGHT_SHOULDER_BUTTON_INT), FE_KEY_RIGHT_SHOULDER_BUTTON_INT);
     mbIsFirstKey = true;
     mbShift = false;
     mbCaps = false;
     mbOnSpecialCharacters = false;
     if (mnMode == MODE_FILENAME || mnMode == MODE_PROFILE_ENTRY) mbCaps = true;
-    mpInputString = FEngFindString(GetPackageName(), static_cast<int>(0xADDA7E89u));
-    mpCursor = FEngFindObject(GetPackageName(), 0xA2DEEF46u);
-    mpTextBox = FEngFindImage(GetPackageName(), 0x128FDCB8);
-    pcMeasureString = static_cast<FEString*>(FEngFindObject(GetPackageName(), 0x95D7D3D2u));
+    mpInputString = FEngFindString(GetPackageName(), static_cast<int>(FE_KEY_KEYBOARD_INPUT_TEXT));
+    mpCursor = FEngFindObject(GetPackageName(), FE_KEY_KEYBOARD_CURSOR);
+    mpTextBox = FEngFindImage(GetPackageName(), FE_TEXTURE_MW_GRIT01);
+    pcMeasureString = static_cast<FEString*>(FEngFindObject(GetPackageName(), FE_KEY_KEYBOARD_MEASUREMENT));
     for (int index = 0; index < 45; ++index)
     {
         char name[32];
@@ -405,14 +383,14 @@ void FEKeyboard::Initialize()
     }
     if (mnMode != MODE_ALL_KEYS || CurrentLanguage == eLANGUAGE_KOREAN)
     {
-        FEngSetInvisible(FEngFindObject(GetPackageName(), 0x2C99C4E2u));
-        FEngSetScript(GetPackageName(), 0xDCBC8286u, 0x001CA7C0u, true);
+        FEngSetInvisible(FEngFindObject(GetPackageName(), FE_KEY_KEYBOARD_HIDDEN_GROUP));
+        FEngSetScript(GetPackageName(), FE_KEY_KEYBOARD_INPUT_GROUP, FE_KEY_SHOW, true);
     }
     if (mnMode == MODE_PROFILE_ENTRY)
         FEngSetScript(GetPackageName(), FEHashUpper("KEY 61 DISABLE"), FEHashUpper("SHOW"), true);
-    FEngSetLanguageHash(GetPackageName(), 0x42ADB44Cu, 0x7F042BCDu);
+    FEngSetLanguageHash(GetPackageName(), FE_KEY_HEADER_TEXT, FE_TEXT_KEYBOARD);
     unsigned short initial[1024];
-    const char* initialText = reinterpret_cast<const char*>(this) + 0x334;
+    const char* initialText = reinterpret_cast<const char*>(this) + FE_KEYBOARD_INITIAL_TEXT_OFFSET;
     if (pWideCharHistogram != 0) pWideCharHistogram->UnpackString(initial, 2048, initialText);
     else bStrCpy(initial, initialText);
     FESetString(mpInputString, reinterpret_cast<const short*>(initial));
@@ -420,7 +398,6 @@ void FEKeyboard::Initialize()
     gFEKeyboard = this;
     KeyboardActive = 1;
 }
-
 
 void FEKeyboard::UpdateStringVisual()
 {
@@ -451,18 +428,17 @@ void FEKeyboard::UpdateStringVisual()
     FESetString(mpInputString,start);UpdateCursorPosition();
 }
 
-
 void FEKeyboard::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1 ,unsigned int param2 )
 {
     switch(msg)
     {
-    case 0x72619778u:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(0));break;
-    case 0x911C0A4Bu:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(1));break;
-    case 0x9120409Eu:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(2));break;
-    case 0xB5971BF1u:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(3));break;
-    case 0x5073EF13u:MoveCursor(-1);break;
-    case 0xD9FEEC59u:MoveCursor(1);break;
-    case 0x0C407210u:
+    case FE_KEY_PAD_UP:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(0));break;
+    case FE_KEY_PAD_DOWN:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(1));break;
+    case FE_MSG_PAD_LEFT:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(2));break;
+    case FE_MSG_PAD_RIGHT:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(3));break;
+    case FE_KEY_PAD_LTRIGGER:MoveCursor(-1);break;
+    case FE_KEY_PAD_RTRIGGER:MoveCursor(1);break;
+    case FE_KEY_BUTTON_PRESSED:
         if(obj)
         {
             int key=IsKeyButton(obj);
@@ -471,24 +447,24 @@ void FEKeyboard::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int
             else g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(7));
         }
         break;
-    case 0x911AB364u:if(mnDeclineHash!=0xFFFFFFFFu)Dispose(true);break;
-    case 0xB5AF2461u:
-        if(bStrCmp(mString,"")==0)cFEng::Get()->QueuePackageMessage(0x8CB81F09u,GetPackageName(),0);
+    case FE_KEY_PAD_BACK:if(mnDeclineHash!=DIALOG_MESSAGE_NOTHING)Dispose(true);break;
+    case FE_MSG_PAD_START:
+        if(bStrCmp(mString,"")==0)cFEng::Get()->QueuePackageMessage(FE_MSG_EMPTY_KEYBOARD_TEXT,GetPackageName(),0);
         else {g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(47));Dispose(false);}
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if(bStrCmp(mString,"")==0 && mnMode==MODE_FILENAME)break;
         g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(47));Dispose(false);break;
-    case 0xD7AD0DD9u:
-        if(mnMode==MODE_PROFILE_ENTRY && !(FEDatabase->GetGameMode()&0x48u))
+    case FE_MSG_KEYBOARD_ACTION:
+        if(mnMode==MODE_PROFILE_ENTRY && !(FEDatabase->GetGameMode()&FE_GAME_MODE_ONLINE_OR_LAN))
             g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(7));
         else {ToggleCapsLock();g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(48));}
         break;
-    case 0xC519BFC4u:if(CurrentLanguage!=eLANGUAGE_KOREAN)ToggleSpecialCharacters();break;
-    case 0xC1A6F000u:
+    case FE_MSG_PAD_BUTTON5:if(CurrentLanguage!=eLANGUAGE_KOREAN)ToggleSpecialCharacters();break;
+    case FE_MSG_KEYBOARD_MODIFIER:
         if(mnMode==MODE_PROFILE_ENTRY)g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(7));
         else {AppendSpace();g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(46));}
         break;
-    case 0xDB3D597Cu:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(48));AppendBackspace();break;
+    case FE_KEY_BACKSPACE:g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(48));AppendBackspace();break;
     }
 }

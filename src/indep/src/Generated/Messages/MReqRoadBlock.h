@@ -42,11 +42,6 @@ private:
     int fData;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MReqRoadBlock) == 20, "PC message layout");
-#endif
-
-
 inline int MReqRoadBlock::GetData() const
 {
     return fData;

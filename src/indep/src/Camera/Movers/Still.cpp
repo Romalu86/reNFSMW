@@ -2,7 +2,6 @@
 
 #include "../../ecstasy/eMath.hpp"
 
-
 StillCameraMover::StillCameraMover(int view_id) : CameraMover(view_id,CM_STILL)
 {
     {
@@ -21,9 +20,7 @@ StillCameraMover::StillCameraMover(int view_id) : CameraMover(view_id,CM_STILL)
     FOV=6000;
 }
 
-
 StillCameraMover::~StillCameraMover() {}
-
 
 void StillCameraMover::Update(float elapsed_time)
 {

@@ -4,7 +4,6 @@
 
 void (*UDevCons_Printf)(const char*) = 0;
 
-// Original UDevCons qualification; namespace/class-static choice is recorded.
 namespace UDevCons {
 void Print(const char* format, ...)
 {

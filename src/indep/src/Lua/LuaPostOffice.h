@@ -33,8 +33,8 @@ protected:
         : UTL::COM::IUnknown(object, _IHandle()) {}
     virtual ~IMessageFilterContext() {}
 private:
-    IMessageFilterContext(const IMessageFilterContext&);
-    IMessageFilterContext& operator=(const IMessageFilterContext&);
+    IMessageFilterContext(const IMessageFilterContext& messageFilterContext);
+    IMessageFilterContext& operator=(const IMessageFilterContext& other);
 };
 
 class LuaMessageDeliveryInfo : public UTL::COM::Object,
@@ -82,7 +82,7 @@ public:
     static void Shutdown();
     static bool Exists();
     static LuaPostOffice& Get() { return *fObj; }
-    void RouteMessage(LuaMessageDeliveryInfo* info);
+    void RouteMessage(LuaMessageDeliveryInfo* deliveryInfo);
     void RegisterHandler(unsigned int kind, GActivity* activity);
     void UnregisterHandler(unsigned int kind, GActivity* activity);
 private:

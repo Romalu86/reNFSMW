@@ -1,3 +1,4 @@
+#include "../../../Identifiers/Sound.hpp"
 #include "AudioStateManagerTypes.hpp"
 #include "STATEMGR_Base.hpp"
 #include "STATEMGR_Enviro.hpp"
@@ -6,28 +7,22 @@
 #include "../../EAXSndUtil.h"
 #include "../../../../libs/support/utility/UStandard.h"
 
-
-// PC StateInfo 0x8efa28; all four original fields traced.
-CSTATE_Base::StateInfo CSTATE_WorldObject::s_StateInfo = {static_cast<int>(0x60000u), "CSTATE_WorldObject", &CSTATE_Base::s_StateInfo, &CSTATE_WorldObject::CreateState};
-
+CSTATE_Base::StateInfo CSTATE_WorldObject::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_WORLD_OBJECT), "CSTATE_WorldObject", &CSTATE_Base::s_StateInfo, &CSTATE_WorldObject::CreateState};
 
 CSTATE_Base::StateInfo* CSTATE_WorldObject::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* CSTATE_WorldObject::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
 
-
 CSTATE_WorldObject::~CSTATE_WorldObject()
 {
     mSndAttachment=0;
 }
-
 
 void CSTATE_WorldObject::Attach(void* pAttachment)
 {
@@ -35,14 +30,11 @@ void CSTATE_WorldObject::Attach(void* pAttachment)
     CSTATE_Base::Attach(pAttachment);
 }
 
-
 bool CSTATE_WorldObject::Detach()
 {
     mSndAttachment = 0;
     return CSTATE_Base::Detach();
 }
-
-
 
 CSTATE_Base* CSTATE_WorldObject::CreateState(unsigned int allocator)
 {
@@ -51,10 +43,6 @@ CSTATE_Base* CSTATE_WorldObject::CreateState(unsigned int allocator)
     return new (s_StateInfo.stateName, true) CSTATE_WorldObject;
 }
 
-// Original CSTATEMGR_Enviro declaration; native list storage is complete.
-// The shared declaration is in AudioStateManagerTypes.hpp.
-
-// PC 004E61A0; R24 independent native audit in evidence.
 void CSTATEMGR_Enviro::EnterWorld(eSndGameMode esgm)
 {
     for (int n=0; n<5; ++n) {
@@ -64,7 +52,6 @@ void CSTATEMGR_Enviro::EnterWorld(eSndGameMode esgm)
     CSTATEMGR_Base::EnterWorld(esgm);
 }
 
-// PC 004FA050; R24 independent native audit in evidence.
 void CSTATEMGR_Enviro::RegisterWorldObjects()
 {
     m_WorldObjects.clear();
@@ -74,7 +61,6 @@ void CSTATEMGR_Enviro::RegisterWorldObjects()
     AddWorldObject(3582.0f, 1079.0f, 85.0f, WORLDOBJECT_FOUNTAIN);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void CSTATEMGR_Enviro::UpdateParams(float t)
 {
     if (SndCamera::NumPlayers < 1) return;
@@ -115,9 +101,6 @@ void CSTATEMGR_Enviro::AddWorldObject(float x, float y, float z, WORLDOBJECT_TYP
 }
 #pragma optimize("", on)
 
-// PC 004F7880..004F7920. WorldObject destruction removes the inherited
-// ISndAttachable list entry before global deallocation; the native list is then
-// cleared explicitly and destroyed normally with its sentinel allocation.
 #pragma inline_depth(1)
 CSTATEMGR_Enviro::~CSTATEMGR_Enviro()
 {

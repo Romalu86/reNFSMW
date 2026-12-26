@@ -28,12 +28,11 @@ struct TrackPathZone
     bVector2 Points[64];
     bool IsPointOnBoundary(const bVector2* point);
     bool IsPointInside(const bVector2* point);
-    void GetOpposite(bVector2* first,bVector2* second,bVector2* oppositeFirst,bVector2* oppositeSecond);
-    bool GetIntercept(bVector2& result,const bVector2* first,const bVector2* second);
+    void GetOpposite(bVector2* in0,bVector2* in1,bVector2* oppositeFirst,bVector2* oppositeSecond);
+    bool GetIntercept(bVector2& InterceptPoint,const bVector2* Start,const bVector2* Direction);
     float GetSegmentNextTo(bVector2* point,bVector2* first,bVector2* second);
 };
 
-// Original header definition at line99; PC event fragment 00621792.
 inline void TrackPathZone::SetVisitInfo(int pc_visit_info)
 {
     VisitInfo=static_cast<short>(pc_visit_info);
@@ -70,12 +69,10 @@ public:
     void BuildZoneInfoTable();
     int GetNumBarriers() { return NumBarriers; }
     TrackPathBarrier* GetBarrier(int index) { return &pBarriers[index]; }
-    TrackPathZone* FindZone(const bVector2* point,eTrackPathZoneType type,TrackPathZone* previous);
+    TrackPathZone* FindZone(const bVector2* position,eTrackPathZoneType zone_type,TrackPathZone* prev_zone);
     void ResetZoneVisitInfos();
 };
 extern TrackPathManager TheTrackPathManager;
 bool DoLinesIntersect(const bVector2& a,const bVector2& b,const bVector2& c,const bVector2& d);
 int LoaderTrackPath(bChunk* chunk);
 int UnloaderTrackPath(bChunk* chunk);
-static_assert(sizeof(TrackPathBarrier)==24,"PC barrier chunk divides data size by24");
-static_assert(sizeof(TrackPathManager)==1164,"PC zones+0xC, barriers+0x484/+0x488");

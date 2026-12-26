@@ -1,3 +1,4 @@
+#include "../../../../../../src/Identifiers/EngineFlags.hpp"
 #include "../../../include/common/realgraph/fontold.h"
 
 namespace RealFontOld
@@ -8,7 +9,7 @@ int Font::GetKern(const Glyph* glyph, wchar_t previous) const
     if (count == 0) return 0;
     const unsigned char* table = reinterpret_cast<const unsigned char*>(this) + mKernTbl;
     const unsigned char* entry = 0;
-    if ((mFlags & 0x40000) != 0)
+    if ((mFlags & FONT_EXTENDED_GLYPH_RECORDS) != 0)
     {
         table += 4 + glyph->mKernIndex * 4;
         for (int index = 0; index < count; ++index)

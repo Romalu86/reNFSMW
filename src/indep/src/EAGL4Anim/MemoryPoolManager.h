@@ -4,8 +4,7 @@ namespace AnimationRuntime { struct Bindings; }
 #include "eagl4supportdef.h"
 #include <new>
 namespace EAGL4Anim {
-// Original complete method/base declaration, raw00A19BB8 with continuations.
-// Native manager is one vptr; all pool state below is static.
+
 class MemoryPoolManager {
     friend struct AnimationRuntime::Bindings;
 public:
@@ -34,22 +33,22 @@ public:
     static void DeleteFnAnim(FnAnim* fnAnim) { gMemoryManager->DeleteFnAnimAux(fnAnim); }
     static void InitAnimMemoryMap(AnimMemoryMap* anim) { gMemoryManager->InitAnimMemoryMapAux(anim); }
     static void ResetPool() { gMemoryManager->ResetPoolAux(); }
-    static void SetMemoryPoolManager(MemoryPoolManager&);
+    static void SetMemoryPoolManager(MemoryPoolManager& manager);
     static MemoryPoolManager* GetMemoryPoolManager();
 protected:
-    static void AllocateIdxBlock(unsigned short);
-    virtual void InitAux(unsigned int);
+    static void AllocateIdxBlock(unsigned short idx);
+    virtual void InitAux(unsigned int poolSize);
     virtual void CleanupAux();
     virtual unsigned int GetMemoryPoolUsageAux();
     virtual unsigned int GetFreePoolSizeAux();
-    virtual void* NewBlockAux(std::size_t);
-    virtual void DeleteBlockAux(void*);
-    virtual void* NewBlockByIdxAux(unsigned short);
-    virtual void DeleteBlockByIdxAux(unsigned short,void*);
-    virtual FnAnim* NewFnAnimAux(AnimTypeId::Type);
-    virtual FnAnimMemoryMap* NewFnAnimAux(AnimMemoryMap*);
-    virtual void DeleteFnAnimAux(FnAnim*);
-    virtual void InitAnimMemoryMapAux(AnimMemoryMap*);
+    virtual void* NewBlockAux(std::size_t size);
+    virtual void DeleteBlockAux(void* ptr);
+    virtual void* NewBlockByIdxAux(unsigned short idx);
+    virtual void DeleteBlockByIdxAux(unsigned short idx,void* ptr);
+    virtual FnAnim* NewFnAnimAux(AnimTypeId::Type animTypeId);
+    virtual FnAnimMemoryMap* NewFnAnimAux(AnimMemoryMap* anim);
+    virtual void DeleteFnAnimAux(FnAnim* fnAnim);
+    virtual void InitAnimMemoryMapAux(AnimMemoryMap* memMap);
     virtual void ResetPoolAux();
 protected:
     static MemoryPoolManager* gDefaultMemoryManager;

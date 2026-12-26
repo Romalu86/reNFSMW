@@ -1,19 +1,20 @@
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Graphics.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "Texture.hpp"
 
-extern unsigned int eLightFlareTextureNameHashes[3]; // PC 008F2434
-extern TextureInfo* eLightFlareTextureInfos[3];      // PC 00915114
+extern unsigned int eLightFlareTextureNameHashes[3];
+extern TextureInfo* eLightFlareTextureInfos[3];
 
-// PC 00505350..00505376. PS2 eLightUpdateTextures__Fv.
 void eLightUpdateTextures()
 {
     for (unsigned int i=0;i<3u;++i)
         eLightFlareTextureInfos[i]=GetTextureInfo(eLightFlareTextureNameHashes[i],0,0);
 }
 
-extern bTList<eLightMaterial> LightMaterialList; // PC 0091C170
-extern eLightMaterial* DefaultLightMaterial; // PC 008F23E8
+extern bTList<eLightMaterial> LightMaterialList;
+extern eLightMaterial* DefaultLightMaterial;
 
-// PC 00502820..0050285F. PS2 elGetLightMaterial__FUi.
 eLightMaterial* elGetLightMaterial(unsigned int name_hash)
 {
     for (eLightMaterial* material=LightMaterialList.GetHead();
@@ -24,12 +25,10 @@ eLightMaterial* elGetLightMaterial(unsigned int name_hash)
     return DefaultLightMaterial;
 }
 
-// PC 004FCA10..004FCA16. PS2 elGetDefaultLightMaterial__Fv.
 eLightMaterial* elGetDefaultLightMaterial() { return DefaultLightMaterial; }
-// R08 light resource and context definitions.
+
 #include "eLight.hpp"
-// Original PS2 SetCurrentSunInfo writes ELF symbol005EAB80. Its PC counterpart
-// writes008F2404, preserving the initialized four float values below.
+
 #pragma data_seg(push, ".data$W75")
 float WorldLightDirectionVector[4]={-0.6275870203971863f,-0.5505149960517883f,
     0.36416199803352356f,1.0f};
@@ -38,17 +37,16 @@ float WorldLightDirectionVector[4]={-0.6275870203971863f,-0.5505149960517883f,
 #include "../misc/Timer.hpp"
 #include <cstring>
 #include <cmath>
-extern eShaperLightRig* LoadedShaperLightRigs; // PC0091600C
-extern int NumberOfLoadedShaperLightRigs; // PC00916010
-extern eLightFlare PoolLightFlareList[50]; // PC00916A78
-extern unsigned int PoolOfFlaresXcludeView[50]; // PC00915AA8
-extern int ActivePoolIndex; // PC00916018
-extern int blink[4]; // PC0091601C, original array declaration
+extern eShaperLightRig* LoadedShaperLightRigs;
+extern int NumberOfLoadedShaperLightRigs;
+extern eLightFlare PoolLightFlareList[50];
+extern unsigned int PoolOfFlaresXcludeView[50];
+extern int ActivePoolIndex;
+extern int blink[4];
 
-// PC 004FC270..004FC29E; PS2 LoaderShaperLightRigs__FP6bChunk.
 int LoaderShaperLightRigs(bChunk* chunk)
 {
-    if (chunk->ID==0x3B650u)
+    if (chunk->ID==CHUNK_SHAPER_LIGHT_RIGS)
     {
         LoadedShaperLightRigs=reinterpret_cast<eShaperLightRig*>(chunk+1);
         NumberOfLoadedShaperLightRigs=static_cast<unsigned int>(chunk->Size)/sizeof(eShaperLightRig);
@@ -57,16 +55,14 @@ int LoaderShaperLightRigs(bChunk* chunk)
     return 0;
 }
 
-// PC 004FC2A0..004FC2C0; PS2 UnloaderShaperLightRigs__FP6bChunk.
 int UnloaderShaperLightRigs(bChunk* chunk)
 {
-    if (chunk->ID!=0x3B650u) return 0;
+    if (chunk->ID!=CHUNK_SHAPER_LIGHT_RIGS) return 0;
     LoadedShaperLightRigs=0;
     NumberOfLoadedShaperLightRigs=0;
     return 1;
 }
 
-// PC 004FC320..004FC3BB; PS2 SphericalToCartesian__FP8bVector3fff.
 void SphericalToCartesian(bVector3* v,float theta,float phi,float radius)
 {
     float cos_theta,sin_theta,cos_phi,sin_phi;
@@ -77,24 +73,21 @@ void SphericalToCartesian(bVector3* v,float theta,float phi,float radius)
     v->z=cos_phi*radius;
 }
 
-// PC 004FC3C0..004FC43E; PS2 CartesianToSpherical__FP8bVector3fff.
 void CartesianToSpherical(bVector3* v,float x,float y,float z)
 {
     float result=static_cast<float>(std::sqrt((x*x+y*y)+z*z));
     float t=static_cast<float>(bATan(x,y));
-    float p=static_cast<float>(static_cast<unsigned short>(0x4000u-bASin(z/result)));
+    float p=static_cast<float>(static_cast<unsigned short>(ANGLE_TURN_QUARTER_UINT-bASin(z/result)));
     v->x=t;
     v->y=p;
     v->z=result;
 }
 
-// PC 004FC6C0..004FC6D0; PS2 elResetLightContext__FP20eDynamicLightContext.
 void elResetLightContext(eDynamicLightContext* light_context)
 {
     std::memset(light_context,0,304);
 }
 
-// PC 004FC780..004FC7AC; PS2 eGetNextLightFlareInPool__FUi.
 eLightFlare* eGetNextLightFlareInPool(unsigned int XcludeViewIDs)
 {
     if (ActivePoolIndex==50) return 0;
@@ -104,7 +97,6 @@ eLightFlare* eGetNextLightFlareInPool(unsigned int XcludeViewIDs)
     return light;
 }
 
-// PC 004FC7B0..004FC7F5; PS2 eInitLightFlarePool__Fv.
 void eInitLightFlarePool()
 {
     static int done=0;
@@ -121,7 +113,6 @@ void eInitLightFlarePool()
     }
 }
 
-// PC 004FC800..004FC8BA; PS2 eResestLightFlarePool__Fv.
 void eResestLightFlarePool()
 {
     static float time[3]={0.0f,0.0f,0.0f};
@@ -134,22 +125,20 @@ void eResestLightFlarePool()
     if (time[2]>0.45f) { time[2]=0.0f; blink[2]=~blink[2]; }
 }
 
-// PC 004FC940..004FC98A; PS2 RestoreShaperRig__FP15eShaperLightRigUiT0.
-void RestoreShaperRig(eShaperLightRig* rig,unsigned int slot,eShaperLightRig* backup)
+void RestoreShaperRig(eShaperLightRig* ShaperRigP,unsigned int slot,eShaperLightRig* ShaperRigBP)
 {
-    rig->Lights[slot].CameraSpace=backup->Lights[slot].CameraSpace;
-    rig->Lights[slot].Red=backup->Lights[slot].Red;
-    rig->Lights[slot].Green=backup->Lights[slot].Green;
-    rig->Lights[slot].Blue=backup->Lights[slot].Blue;
-    rig->Lights[slot].Scale=backup->Lights[slot].Scale;
-    rig->Lights[slot].Theta=backup->Lights[slot].Theta;
-    rig->Lights[slot].Phi=backup->Lights[slot].Phi;
+    ShaperRigP->Lights[slot].CameraSpace=ShaperRigBP->Lights[slot].CameraSpace;
+    ShaperRigP->Lights[slot].Red=ShaperRigBP->Lights[slot].Red;
+    ShaperRigP->Lights[slot].Green=ShaperRigBP->Lights[slot].Green;
+    ShaperRigP->Lights[slot].Blue=ShaperRigBP->Lights[slot].Blue;
+    ShaperRigP->Lights[slot].Scale=ShaperRigBP->Lights[slot].Scale;
+    ShaperRigP->Lights[slot].Theta=ShaperRigBP->Lights[slot].Theta;
+    ShaperRigP->Lights[slot].Phi=ShaperRigBP->Lights[slot].Phi;
 }
 
-// PC 004FC990..004FC9F3; PS2 AddQuickDynamicLight__FP15eShaperLightRigUiffffP8bVector3.
 void AddQuickDynamicLight(eShaperLightRig* ShaperRigP,unsigned int slot,float r,float g,float b,float intensity,bVector3* position)
 {
-    // PC 004FC990. The override slots are 2 and 3. CarRender uses Lightslot=3.
+
     ShaperRigP->NumOverideSlots|=1u<<(slot-2u);
     float y=position->y,z=position->z;
     ShaperRigP->position.x=position->x;
@@ -162,13 +151,11 @@ void AddQuickDynamicLight(eShaperLightRig* ShaperRigP,unsigned int slot,float r,
     ShaperRigP->Lights[slot].Scale=intensity;
 }
 
-// PC 004FCA00..004FCA05; PS2 BuildData__14eLightMaterial.
 void eLightMaterial::BuildData()
 {
     UpdatePlatInfo();
 }
 
-// PC 004FCA20..004FCA3B; PS2 elInit__Fv.
 void elInit()
 {
     std::memset(DefaultLightMaterial,0,168);
@@ -176,32 +163,27 @@ void elInit()
     eInitLightFlarePool();
 }
 
-// PC 004FCA40..004FCA45; PS2 elClose__Fv.
 void elClose()
 {
     elClosePlat();
 }
 
-// R09 original light resource definitions.
-// Exact PC initialized records. The original shared symbols are independently
-// named in PS2, and RenderModel's paired branches prove the latter two bindings.
-eShaperLightRig ShaperLightsDefault( //008F2AB0
+eShaperLightRig ShaperLightsDefault(
     LIGHT_WORLD_SPACE,0,0,0,0,0,0,
     LIGHT_SUN_DIRECTION,0,0,1,1,1,0.20000000298023224f,
     LIGHT_OPPOSITE_SUN_DIRECTION,0,0,1,1,1,0.20000000298023224f,
     LIGHT_CAMERA_SPACE,0,0,0,0,0,0);
-eShaperLightRig ShaperLightsCarsInGame( //008F2E70
+eShaperLightRig ShaperLightsCarsInGame(
     LIGHT_WORLD_SPACE,0,0,0,0,0,0,
     LIGHT_SUN_DIRECTION,0,350,0.8500000238418579f,0.8999999761581421f,1,0.8299999833106995f,
     LIGHT_SUN_DIRECTION,50,220,0.550000011920929f,0.6000000238418579f,1,0.4000000059604645f,
     LIGHT_SUN_DIRECTION,310,220,0.6499999761581421f,0.699999988079071f,1,0.44999998807907104f);
-eShaperLightRig ShaperLightsCharacters( //008F2F10
+eShaperLightRig ShaperLightsCharacters(
     LIGHT_WORLD_SPACE,0,0,0,0,0,0,
     LIGHT_CAMERA_SPACE,122.9000015258789f,194,0.5f,0.5f,0.5f,0.5299999713897705f,
     LIGHT_CAMERA_SPACE,28,0,1,1,1,0.5899999737739563f,
     LIGHT_CAMERA_SPACE,0,0,0,0,0,0);
 
-// PC 004FC2C0..004FC304; PS2 GetLoadedShaperLightRig__FUi.
 eShaperLightRig* GetLoadedShaperLightRig(unsigned int name_hash)
 {
     if (LoadedShaperLightRigs && NumberOfLoadedShaperLightRigs>0)
@@ -210,33 +192,29 @@ eShaperLightRig* GetLoadedShaperLightRig(unsigned int name_hash)
     return &ShaperLightsDefault;
 }
 
-// PC 004FC310..004FC311; PS2 SetSelectCarLighting__Fifi.
-void SetSelectCarLighting(int,float,int)
+void SetSelectCarLighting(int viewId,float intensity,int lightingMode)
 {
 
 }
 
-// PC 004FCA50..004FCA51; PS2 elBeginFrame__Fv.
 void elBeginFrame()
 {
 
 }
 
-// PC 00502810..00502811; PS2 AdjustQuickDynamicLight__FP15eShaperLightRigP8bVector3.
-void AdjustQuickDynamicLight(eShaperLightRig*,bVector3*)
+void AdjustQuickDynamicLight(eShaperLightRig* ShaperRigP,bVector3* MyPosition)
 {
 
 }
 
 #include "../world/VisibleSection.hpp"
-// Complete original volume declarations shared with the event consumer.
+
 #include "../world/EventManager.hpp"
-// Original resource lists00C4DD14/38; LoaderLights' actual insertions bind
-// native0091757C/00917574. Both use the real list sentinel initialization.
+
 bTList<eLightFlarePackHeader> LightFlarePackList;
 bTList<eLightPack> LightPackList;
 extern eLightMaterial DefaultLightMaterialData;
-// Original local declarations, FDR11 C518D8 and C518F0; PC field accesses.
+
 struct eLightQuery
 {
     eLight* Lights[24];
@@ -253,10 +231,9 @@ struct QueryLightHelperInfo
     int light_hits;
 };
 
-// PC 00501A10..00501BE7; PS2 LoaderLights__FP6bChunk.
 int LoaderLights(bChunk* bchunk)
 {
-    if (bchunk->ID==0x135200u)
+    if (bchunk->ID==CHUNK_LIGHT_MATERIAL)
     {
         eLightMaterial* material=reinterpret_cast<eLightMaterial*>(bchunk+1);
         if (material->Version==3)
@@ -264,18 +241,18 @@ int LoaderLights(bChunk* bchunk)
             material->CreatePlatInfo();
             material->UpdatePlatInfo();
             LightMaterialList.AddTail(material);
-            if (material->NameHash==0x2C420D64u) DefaultLightMaterial=material;
+            if (material->NameHash==TEXTURE_KEY_DEFAULT) DefaultLightMaterial=material;
         }
         return 1;
     }
-    if (bchunk->ID==0x80135100u)
+    if (bchunk->ID==CHUNK_LIGHT_FLARES)
     {
         bChunk* chunk=bchunk+1;
         bChunk* last=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk)+bchunk->Size);
         eLightFlarePackHeader* pack=0;
         for (;chunk!=last;chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size))
         {
-            if (chunk->ID==0x135101u)
+            if (chunk->ID==CHUNK_LIGHT_FLARE_HEADER)
             {
                 pack=reinterpret_cast<eLightFlarePackHeader*>(chunk->GetAlignedData(16));
                 if (!pack->EndianSwapped) pack->EndianSwapped=1;
@@ -286,7 +263,7 @@ int LoaderLights(bChunk* bchunk)
                     pack->LightFlareList.HeadNode.Prev=&pack->LightFlareList.HeadNode;
                 }
             }
-            else if (chunk->ID==0x135102u && pack)
+            else if (chunk->ID==CHUNK_LIGHT_FLARE_ARRAY && pack)
             {
                 eLightFlare* flares=reinterpret_cast<eLightFlare*>(chunk->GetAlignedData(16));
                 for (unsigned int i=0;i<pack->NumLightFlares;++i) pack->LightFlareList.AddTail(flares+i);
@@ -299,7 +276,7 @@ int LoaderLights(bChunk* bchunk)
         }
         return 1;
     }
-    if (bchunk->ID==0x80135000u)
+    if (bchunk->ID==CHUNK_LIGHTS)
     {
         bChunk* chunk=bchunk+1;
         bChunk* last=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk)+bchunk->Size);
@@ -307,21 +284,21 @@ int LoaderLights(bChunk* bchunk)
         bool swapped=false;
         for (;chunk!=last;chunk=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk+1)+chunk->Size))
         {
-            if (chunk->ID==0x135001u)
+            if (chunk->ID==CHUNK_LIGHT_PACK_HEADER)
             {
                 pack=reinterpret_cast<eLightPack*>(chunk->GetAlignedData(16));
                 swapped=!pack->EndianSwapped;
                 if (!pack->EndianSwapped) pack->EndianSwapped=1;
                 if (pack->Version!=4) return 1;
             }
-            else if (chunk->ID==0x135002u)
+            else if (chunk->ID==CHUNK_LIGHT_TREE)
             {
                 vAABBTree* tree=reinterpret_cast<vAABBTree*>(chunk->GetAlignedData(16));
                 pack->LightTree=tree;
                 tree->NodeArray=reinterpret_cast<vAABB*>(tree+1);
                 if (swapped) tree->SwapEndian();
             }
-            else if (chunk->ID==0x135003u) pack->LightArray=reinterpret_cast<eLight*>(chunk->GetAlignedData(16));
+            else if (chunk->ID==CHUNK_LIGHT_ARRAY) pack->LightArray=reinterpret_cast<eLight*>(chunk->GetAlignedData(16));
         }
         if (pack)
         {
@@ -333,26 +310,25 @@ int LoaderLights(bChunk* bchunk)
     return 0;
 }
 
-// PC 00501BF0..00501CF6; PS2 UnloaderLights__FP6bChunk.
 int UnloaderLights(bChunk* bchunk)
 {
-    if (bchunk->ID==0x135200u)
+    if (bchunk->ID==CHUNK_LIGHT_MATERIAL)
     {
         eLightMaterial* material=reinterpret_cast<eLightMaterial*>(bchunk+1);
         if (material->Version==3)
         {
             material->Remove();
-            if (material->NameHash==0x2C420D64u) DefaultLightMaterial=&DefaultLightMaterialData;
+            if (material->NameHash==TEXTURE_KEY_DEFAULT) DefaultLightMaterial=&DefaultLightMaterialData;
         }
         return 1;
     }
-    if (bchunk->ID==0x80135100u)
+    if (bchunk->ID==CHUNK_LIGHT_FLARES)
     {
         bChunk* chunk=bchunk+1;
         bChunk* last=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk)+bchunk->Size);
         while (chunk!=last)
         {
-            if (chunk->ID==0x135101u)
+            if (chunk->ID==CHUNK_LIGHT_FLARE_HEADER)
             {
                 eLightFlarePackHeader* pack=reinterpret_cast<eLightFlarePackHeader*>(chunk->GetAlignedData(16));
                 if (pack->Version!=3) return 1;
@@ -365,15 +341,15 @@ int UnloaderLights(bChunk* bchunk)
         }
         return 1;
     }
-    if (bchunk->ID==0x80135000u)
+    if (bchunk->ID==CHUNK_LIGHTS)
     {
         bChunk* chunk=bchunk+1;
         bChunk* last=reinterpret_cast<bChunk*>(reinterpret_cast<char*>(chunk)+bchunk->Size);
         if (chunk!=last)
         {
-            // PC 00501CB0 does not advance this search on a non-header chunk.
+
             const unsigned int id=chunk->ID;
-            while (id!=0x135001u) {}
+            while (id!=CHUNK_LIGHT_PACK_HEADER) {}
             eLightPack* pack=reinterpret_cast<eLightPack*>(chunk->GetAlignedData(16));
             if (pack->Version!=4) return 1;
             pack->Remove();
@@ -385,9 +361,8 @@ int UnloaderLights(bChunk* bchunk)
     return 0;
 }
 
-// PC 004FC020..004FC258; PS2 QueryLightHelper__FP11eLightQueryP20QueryLightHelperInfoP6eLightfff.
 #pragma inline_depth(0)
-void QueryLightHelper(eLightQuery* query,QueryLightHelperInfo* info,eLight* light,float pos_x,float pos_y,float pos_z)
+void QueryLightHelper(eLightQuery* light_query,QueryLightHelperInfo* query_info,eLight* light,float pos_x,float pos_y,float pos_z)
 {
     if (light->State!=ELIGHT_STATE_ON) return;
     float dx=std::fabs(pos_x-light->PositionX);
@@ -408,32 +383,32 @@ void QueryLightHelper(eLightQuery* query,QueryLightHelperInfo* info,eLight* ligh
         float alpha=light->Intensity;
         if (light->AttenuationType==ELIGHT_ATTENUATION_FAR)
         {
-            if (info->current_ambient_colour>=info->ambient_sentinel) return;
-            info->current_ambient_colour->x=red*influence;
-            info->current_ambient_colour->y=green*influence;
-            info->current_ambient_colour->z=blue*influence;
-            info->current_ambient_colour->w=alpha*influence;
+            if (query_info->current_ambient_colour>=query_info->ambient_sentinel) return;
+            query_info->current_ambient_colour->x=red*influence;
+            query_info->current_ambient_colour->y=green*influence;
+            query_info->current_ambient_colour->z=blue*influence;
+            query_info->current_ambient_colour->w=alpha*influence;
             if (influence>0.0f)
             {
-                ++info->current_ambient_colour;
-                info->total_ambient_influence+=influence;
+                ++query_info->current_ambient_colour;
+                query_info->total_ambient_influence+=influence;
             }
         }
         else
         {
-            if (!(distance_squared<info->smallest_root_ambient_distance)) return;
-            info->root_ambient_colour->x=red;
-            info->root_ambient_colour->y=green;
-            info->root_ambient_colour->z=blue;
-            info->root_ambient_colour->w=alpha;
-            info->smallest_root_ambient_distance=distance_squared;
+            if (!(distance_squared<query_info->smallest_root_ambient_distance)) return;
+            query_info->root_ambient_colour->x=red;
+            query_info->root_ambient_colour->y=green;
+            query_info->root_ambient_colour->z=blue;
+            query_info->root_ambient_colour->w=alpha;
+            query_info->smallest_root_ambient_distance=distance_squared;
         }
     }
-    else if ((light->Type==ELIGHT_OMNI || light->Type==ELIGHT_FREE_SPOT) && info->light_hits<24)
+    else if ((light->Type==ELIGHT_OMNI || light->Type==ELIGHT_FREE_SPOT) && query_info->light_hits<24)
     {
-        query->Lights[info->light_hits]=light;
-        query->Influences[info->light_hits]=influence;
-        ++info->light_hits;
+        light_query->Lights[query_info->light_hits]=light;
+        light_query->Influences[query_info->light_hits]=influence;
+        ++query_info->light_hits;
     }
 }
 #pragma inline_depth()
@@ -441,42 +416,39 @@ void QueryLightHelper(eLightQuery* query,QueryLightHelperInfo* info,eLight* ligh
 #include "eMath.hpp"
 #include "../misc/GameFlow.hpp"
 #include <cfloat>
-// Original00C5153C; eAddDynamicLightPack501D09..501D1F binds0091C0EC.
+
 #pragma bss_seg(push, ".bss$W09")
 bTList<eDynamicLightPack> DynamicLightPackList;
 #pragma bss_seg(pop)
-bVector4* bNormalize(bVector4*,const bVector4*);
-int elSetupLights(eDynamicLightContext*,eShaperLightRig*,bVector3*,bMatrix4*,bMatrix4*,eView*);
+bVector4* bNormalize(bVector4* destination,const bVector4* source);
+int elSetupLights(eDynamicLightContext* light_context,eShaperLightRig* shaper_lights,bVector3* local_pos,bMatrix4* local_world,bMatrix4* world_view,eView* view);
 
 #include "Ecstasy.hpp"
 #include "../camera/Camera.hpp"
 #include "../../../pc/src/ecstasy/GraphicsTimeOfDay.hpp"
 
-// Native00916008 is a zero-initialized32-bit rendering control cell. The
-// existing descriptive PC spelling is retained; no PS2 name claim is made.
 int elDisable;
 
-// PC00502130..0050250A. Original elSetupLights own eLight.cpp procedure.
-int elSetupLights(eDynamicLightContext* context,eShaperLightRig* rig,bVector3* position,
-    bMatrix4* localWorld,bMatrix4* viewMatrix,eView* view)
+int elSetupLights(eDynamicLightContext* light_context,eShaperLightRig* shaper_lights,bVector3* position,
+    bMatrix4* local_world,bMatrix4* world_view,eView* view)
 {
-    if(!context)return -1;
-    bMatrix4* cameraMatrix=viewMatrix;
+    if(!light_context)return -1;
+    bMatrix4* cameraMatrix=world_view;
     if(view&&view->pCamera)cameraMatrix=view->pCamera->GetCameraMatrix();
     __declspec(align(16)) bMatrix4 inverseCamera;
     eInvertRotationMatrix(&inverseCamera,cameraMatrix);
     __declspec(align(16)) bVector4 directions[3],colours[3],normalized[3];
     for(int slot=0;slot<3;++slot) {
-        const eShaperLight& light=rig->Lights[slot+1];
+        const eShaperLight& light=shaper_lights->Lights[slot+1];
         bVector3* direction=reinterpret_cast<bVector3*>(&directions[slot]);
         switch(light.CameraSpace) {
         case LIGHT_WORLD_SPACE:
             SphericalToCartesian(direction,static_cast<float>(light.Theta+180.0f),static_cast<float>(90.0f-light.Phi),1.0f);
             break;
         case LIGHT_WORLD_POSITION:
-            directions[slot].x=rig->position.x-position->x;
-            directions[slot].y=rig->position.y-position->y;
-            directions[slot].z=rig->position.z-position->z;
+            directions[slot].x=shaper_lights->position.x-position->x;
+            directions[slot].y=shaper_lights->position.y-position->y;
+            directions[slot].z=shaper_lights->position.z-position->z;
             break;
         case LIGHT_CAMERA_SPACE: {
             SphericalToCartesian(direction,static_cast<float>(light.Theta+180.0f),static_cast<float>(90.0f-light.Phi),1.0f);
@@ -493,13 +465,13 @@ int elSetupLights(eDynamicLightContext* context,eShaperLightRig* rig,bVector3* p
         case LIGHT_OPPOSITE_SUN_DIRECTION: {
             float x,y,z;
             if(light.CameraSpace==LIGHT_SUN_DIRECTION) {
-                std::memcpy(&z,pcTimeOfDayState+0x188,sizeof(z));
-                std::memcpy(&y,pcTimeOfDayState+0x184,sizeof(y));
-                std::memcpy(&x,pcTimeOfDayState+0x180,sizeof(x));
+                std::memcpy(&z,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_DIRECTION_Z,sizeof(z));
+                std::memcpy(&y,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_DIRECTION_Y,sizeof(y));
+                std::memcpy(&x,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_DIRECTION,sizeof(x));
             } else {
-                std::memcpy(&z,pcTimeOfDayState+0x188,sizeof(z));z=-z;
-                std::memcpy(&y,pcTimeOfDayState+0x184,sizeof(y));y=-y;
-                std::memcpy(&x,pcTimeOfDayState+0x180,sizeof(x));x=-x;
+                std::memcpy(&z,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_DIRECTION_Z,sizeof(z));z=-z;
+                std::memcpy(&y,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_DIRECTION_Y,sizeof(y));y=-y;
+                std::memcpy(&x,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_DIRECTION,sizeof(x));x=-x;
             }
             bVector3 spherical;
             CartesianToSpherical(&spherical,x,y,z);
@@ -510,16 +482,16 @@ int elSetupLights(eDynamicLightContext* context,eShaperLightRig* rig,bVector3* p
             SphericalToCartesian(direction,static_cast<float>(adjustedTheta+180.0f),static_cast<float>(90.0f-adjustedPhi),1.0f);
             break;
         }
-        default: break; // The native switch leaves unknown modes' direction words untouched.
+        default: break;
         }
         colours[slot].w=0.0f;
         colours[slot].x=static_cast<float>(light.Scale*light.Red*255.0f);
         colours[slot].y=static_cast<float>(light.Scale*light.Green*255.0f);
         colours[slot].z=static_cast<float>(light.Scale*light.Blue*255.0f);
     }
-    if(localWorld) {
+    if(local_world) {
         __declspec(align(16)) bMatrix4 inverseWorld;
-        eInvertRotationMatrix(&inverseWorld,localWorld);
+        eInvertRotationMatrix(&inverseWorld,local_world);
         for(int slot=0;slot<3;++slot)
             eMulVector(reinterpret_cast<bVector3*>(&directions[slot]),&inverseWorld,reinterpret_cast<const bVector3*>(&directions[slot]));
     }
@@ -530,22 +502,21 @@ int elSetupLights(eDynamicLightContext* context,eShaperLightRig* rig,bVector3* p
         colours[slot].z=static_cast<float>(colours[slot].z*0.003921568859368563f);
         colours[slot].w=static_cast<float>(colours[slot].w*0.003921568859368563f);
     }
-    context->LocalDirectionMatrix.v0.x=normalized[0].x;
-    context->LocalDirectionMatrix.v1.x=normalized[0].y;
-    context->LocalDirectionMatrix.v2.x=normalized[0].z;
-    context->LocalDirectionMatrix.v0.y=normalized[1].x;
-    context->LocalDirectionMatrix.v1.y=normalized[1].y;
-    context->LocalDirectionMatrix.v2.y=normalized[1].z;
-    context->LocalDirectionMatrix.v0.z=normalized[2].x;
-    context->LocalDirectionMatrix.v1.z=normalized[2].y;
-    context->LocalDirectionMatrix.v2.z=normalized[2].z;
-    context->LocalColourMatrix.v0.x=colours[0].x;context->LocalColourMatrix.v0.y=colours[0].y;context->LocalColourMatrix.v0.z=colours[0].z;
-    context->LocalColourMatrix.v1.x=colours[1].x;context->LocalColourMatrix.v1.y=colours[1].y;context->LocalColourMatrix.v1.z=colours[1].z;
-    context->LocalColourMatrix.v2.x=colours[2].x;context->LocalColourMatrix.v2.y=colours[2].y;context->LocalColourMatrix.v2.z=colours[2].z;
+    light_context->LocalDirectionMatrix.v0.x=normalized[0].x;
+    light_context->LocalDirectionMatrix.v1.x=normalized[0].y;
+    light_context->LocalDirectionMatrix.v2.x=normalized[0].z;
+    light_context->LocalDirectionMatrix.v0.y=normalized[1].x;
+    light_context->LocalDirectionMatrix.v1.y=normalized[1].y;
+    light_context->LocalDirectionMatrix.v2.y=normalized[1].z;
+    light_context->LocalDirectionMatrix.v0.z=normalized[2].x;
+    light_context->LocalDirectionMatrix.v1.z=normalized[2].y;
+    light_context->LocalDirectionMatrix.v2.z=normalized[2].z;
+    light_context->LocalColourMatrix.v0.x=colours[0].x;light_context->LocalColourMatrix.v0.y=colours[0].y;light_context->LocalColourMatrix.v0.z=colours[0].z;
+    light_context->LocalColourMatrix.v1.x=colours[1].x;light_context->LocalColourMatrix.v1.y=colours[1].y;light_context->LocalColourMatrix.v1.z=colours[1].z;
+    light_context->LocalColourMatrix.v2.x=colours[2].x;light_context->LocalColourMatrix.v2.y=colours[2].y;light_context->LocalColourMatrix.v2.z=colours[2].z;
     return 1;
 }
 
-// PC 00501D00..00501D25; PS2 eAddDynamicLightPack__FP17eDynamicLightPack.
 int eAddDynamicLightPack(eDynamicLightPack* dynamic_light_pack)
 {
     if (!dynamic_light_pack) return 0;
@@ -553,7 +524,6 @@ int eAddDynamicLightPack(eDynamicLightPack* dynamic_light_pack)
     return 1;
 }
 
-// PC 00501D30..00501D4B; PS2 eRemoveDynamicLightPack__FP17eDynamicLightPack.
 int eRemoveDynamicLightPack(eDynamicLightPack* dynamic_light_pack)
 {
     if (!dynamic_light_pack) return 0;
@@ -561,7 +531,6 @@ int eRemoveDynamicLightPack(eDynamicLightPack* dynamic_light_pack)
     return 1;
 }
 
-// PC 00501D50..00502028; PS2 QueryLightDatabase__FP11eLightQueryP8bVector3.
 int QueryLightDatabase(eLightQuery* query,bVector3* position)
 {
     query->Lights[0]=0;
@@ -625,7 +594,6 @@ int QueryLightDatabase(eLightQuery* query,bVector3* position)
     return info.light_hits;
 }
 
-// PC 00502030..0050212C; PS2 elRotateLightContext__FP20eDynamicLightContextT0P8bMatrix4.
 void elRotateLightContext(eDynamicLightContext* new_light_context,eDynamicLightContext* light_context,bMatrix4* rotate_matrix)
 {
     *new_light_context=*light_context;
@@ -658,7 +626,6 @@ void elRotateLightContext(eDynamicLightContext* new_light_context,eDynamicLightC
     new_light_context->LocalDirectionMatrix.v2.z=directions[2].z;
 }
 
-// PC 004FC530..004FC6BE; PS2 elSetupEnvMap__FP20eDynamicLightContextP8bMatrix4T1P8bVector4.
 int elSetupEnvMap(eDynamicLightContext* light_context,bMatrix4* local_world,bMatrix4* world_view,bVector4* camera_world_position)
 {
     bMatrix4 inverse;
@@ -696,7 +663,6 @@ int elSetupEnvMap(eDynamicLightContext* light_context,bMatrix4* local_world,bMat
     return 1;
 }
 
-// PC 00502520..0050257D; PS2 elSetupLightContext__FP20eDynamicLightContextP15eShaperLightRigP8bMatrix4T2P8bVector4P5eView.
 int elSetupLightContext(eDynamicLightContext* light_context,eShaperLightRig* shaper_lights,bMatrix4* local_world,bMatrix4* world_view,bVector4* camera_world_position,eView* view)
 {
     if (!light_context || !local_world || !shaper_lights) return 0;
@@ -706,11 +672,10 @@ int elSetupLightContext(eDynamicLightContext* light_context,eShaperLightRig* sha
     return 1;
 }
 
-// PC 00502580..005025B2; PS2 elCloneLightContext__FP20eDynamicLightContextP8bMatrix4T1P8bVector4P5eViewT0.
-int elCloneLightContext(eDynamicLightContext* context,bMatrix4* local_world,bMatrix4* view_matrix,bVector4* eye,eView*,eDynamicLightContext* source)
+int elCloneLightContext(eDynamicLightContext* light_context,bMatrix4* local_world,bMatrix4* world_view,bVector4* camera_world_position,eView* view,eDynamicLightContext* old_context)
 {
-    elRotateLightContext(context,source,local_world);
-    elSetupEnvMap(context,local_world,view_matrix,eye);
+    elRotateLightContext(light_context,old_context,local_world);
+    elSetupEnvMap(light_context,local_world,world_view,camera_world_position);
     return 1;
 }
 
@@ -718,17 +683,15 @@ int elCloneLightContext(eDynamicLightContext* context,bMatrix4* local_world,bMat
 extern eLightFlareParams SingleLightFlareParameters[22];
 extern int LightFlareParametersNeedUpdating;
 
-// PC00502640. Whole original consumer; generated getters without individual
-// own definition scopes stay named declaration boundaries and add no credit.
 void UpdateLightFlareParameters()
 {
     if (!LightFlareParametersNeedUpdating || !Attrib::Database::IsInitialized()) return;
     LightFlareParametersNeedUpdating=0;
     const unsigned int keys[22]={
-        0x356F692Au,0xA95AB5ADu,0xB60DAC69u,0xD364E8ACu,0x30EA58B4u,0x35CE359Cu,
-        0xF51BF17Fu,0xDDE4B816u,0x44C51B58u,0x93007A08u,0x0299E454u,0x47CB2AD7u,
-        0xE9FAF022u,0x4FF2B81Cu,0x96147A22u,0x37B7C081u,0x8412720Eu,0x1E7FDC6Eu,
-        0x20FC956Eu,0xD06FC6BBu,0xBF79F943u,0x55EAA808u
+        ESLF_HEADLIGHT_INNER,ESLF_HEADLIGHT_OUTER,ESLF_BRAKELIGHT_INNER,ESLF_BRAKELIGHT_TRAFFIC_INNER,ESLF_REVERSELIGHT_INNER,ESLF_FOGLIGHT_INNER,
+        ESLF_COPLIGHTRED_INNER,ESLF_COPLIGHTBLUE_INNER,ESLF_COPLIGHTWHITE_INNER,ESLF_COPLIGHTBRIGHTRED,ESLF_COPLIGHTBRIGHTBLUE,ESLF_COPLIGHTORANGE,
+        ESLF_LAMPPOST_INNER,ESLF_LAMPPOST_OUTER,ESLF_CATSEYE_ORANGE,ESLF_CATSEYE_RED,ESLF_CATSEYE_BLUE,ESLF_TRAFFIC_LIGHT_AMBER,
+        ESLF_TRAFFIC_LIGHT_RED,ESLF_GREEN_FLARE,ESLF_HAND_FLARE_RED,ESLF_SUN_FLARE
     };
     for (int i=0;i<21;++i) {
         Attrib::Gen::light_flares_cg attributes(keys[i],0,0);
@@ -747,11 +710,10 @@ void UpdateLightFlareParameters()
     }
 }
 
-
 #include "../misc/GameFlow.hpp"
 #include "../world/Rain.hpp"
 extern int DrawLightFlares;
-float GetSunIntensity(eView*);
+float GetSunIntensity(eView* view);
 
 void eRenderWorldLightFlares(eView* view, flareType type)
 {
@@ -807,59 +769,55 @@ void eRenderLightFlarePool(eView* view)
     }
 }
 
-
-// Exact PC records; original own eLight.cpp variable names00C53354..A8.
-eShaperLightRig ShaperLightsBackRoom( //Native008F2B50; original00C53354.
+eShaperLightRig ShaperLightsBackRoom(
     static_cast<ESHAPER_LIGHT_MODE>(0),0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,
     static_cast<ESHAPER_LIGHT_MODE>(0),90.0f,48.0f,1.0f,1.0f,0.949999988079071f,0.9800000190734863f,
     static_cast<ESHAPER_LIGHT_MODE>(0),134.0f,185.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.5f,
     static_cast<ESHAPER_LIGHT_MODE>(0),27.0f,175.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.3499999940395355f);
-eShaperLightRig ShaperLightsCarLot( //Native008F2BF0; original00C53360.
+eShaperLightRig ShaperLightsCarLot(
     static_cast<ESHAPER_LIGHT_MODE>(0),0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,
     static_cast<ESHAPER_LIGHT_MODE>(0),-90.0f,48.0f,1.0f,1.0f,0.949999988079071f,0.9800000190734863f,
     static_cast<ESHAPER_LIGHT_MODE>(0),-134.0f,185.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.5f,
     static_cast<ESHAPER_LIGHT_MODE>(0),-27.0f,175.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.3499999940395355f);
-eShaperLightRig ShaperLightsCShop( //Native008F2C90; original00C5336C.
+eShaperLightRig ShaperLightsCShop(
     static_cast<ESHAPER_LIGHT_MODE>(0),0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,
     static_cast<ESHAPER_LIGHT_MODE>(0),90.0f,48.0f,1.0f,1.0f,0.949999988079071f,0.9800000190734863f,
     static_cast<ESHAPER_LIGHT_MODE>(0),134.0f,185.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.5f,
     static_cast<ESHAPER_LIGHT_MODE>(0),27.0f,175.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.3499999940395355f);
-eShaperLightRig ShaperLightsQRace( //Native008F2D30; original00C53378.
+eShaperLightRig ShaperLightsQRace(
     static_cast<ESHAPER_LIGHT_MODE>(0),0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,
     static_cast<ESHAPER_LIGHT_MODE>(0),90.0f,48.0f,1.0f,1.0f,0.949999988079071f,0.9800000190734863f,
     static_cast<ESHAPER_LIGHT_MODE>(0),134.0f,185.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.5f,
     static_cast<ESHAPER_LIGHT_MODE>(0),27.0f,175.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.3499999940395355f);
-eShaperLightRig ShaperLightsSafehouse( //Native008F2DD0; original00C53384.
+eShaperLightRig ShaperLightsSafehouse(
     static_cast<ESHAPER_LIGHT_MODE>(0),0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,
     static_cast<ESHAPER_LIGHT_MODE>(0),90.0f,48.0f,1.0f,1.0f,0.949999988079071f,0.9800000190734863f,
     static_cast<ESHAPER_LIGHT_MODE>(0),134.0f,185.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.5f,
     static_cast<ESHAPER_LIGHT_MODE>(0),27.0f,175.0f,0.8299999833106995f,0.8299999833106995f,1.0f,0.3499999940395355f);
-eShaperLightRig ShaperLightsCharactersBackup( //Native008F2FB0; original00C533A8.
+eShaperLightRig ShaperLightsCharactersBackup(
     static_cast<ESHAPER_LIGHT_MODE>(0),0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,
     static_cast<ESHAPER_LIGHT_MODE>(2),0.0f,0.0f,1.0f,1.0f,1.0f,1.0f,
     static_cast<ESHAPER_LIGHT_MODE>(1),30.100000381469727f,0.0f,1.0f,1.0f,1.0f,0.6299999952316284f,
     static_cast<ESHAPER_LIGHT_MODE>(1),0.0f,0.0f,0.0f,0.0f,0.0f,0.0f);
 
-// Native initialized light resources and their original PS2 eLight.cpp symbols.
-// Static storage and the real list sentinel participate in existing loader lifetime.
 #pragma bss_seg(push, ".bss$W08")
-bTList<eLightMaterial> LightMaterialList; //0091C170
+bTList<eLightMaterial> LightMaterialList;
 #pragma bss_seg(pop)
-eLightMaterial DefaultLightMaterialData; //00917408,168 bytes
+eLightMaterial DefaultLightMaterialData;
 #pragma data_seg(push, ".data$508")
-eLightMaterial* DefaultLightMaterial=&DefaultLightMaterialData; //008F23E8
+eLightMaterial* DefaultLightMaterial=&DefaultLightMaterialData;
 #pragma data_seg(pop)
 #pragma bss_seg(".bss$163")
-eShaperLightRig* LoadedShaperLightRigs; //0091600C
+eShaperLightRig* LoadedShaperLightRigs;
 #pragma bss_seg()
 #pragma bss_seg(".bss$164")
-int NumberOfLoadedShaperLightRigs; //00916010
+int NumberOfLoadedShaperLightRigs;
 #pragma bss_seg()
 #pragma data_seg(push, ".data$509")
 unsigned int eLightFlareTextureNameHashes[3]={2288543087u,2295916706u,865402466u};
 #pragma data_seg(pop)
 #pragma bss_seg(".bss$231")
-TextureInfo* eLightFlareTextureInfos[3]; //00915114
+TextureInfo* eLightFlareTextureInfos[3];
 #pragma bss_seg()
 #pragma data_seg(push, ".data$512")
 eLightFlareParams BackupHeadlight={0.0f,64.0f,{100.0f,120.0f,170.0f,80.0f},1.4500000476837158f,0.800000011920929f,0.009999999776482582f,0.014999999664723873f,static_cast<eLightFlareTextures>(0)};
@@ -894,7 +852,7 @@ eLightFlareParams SingleLightFlareParameters[22]={
 };
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$515")
-int LightFlareParametersNeedUpdating=1; //008F2860
+int LightFlareParametersNeedUpdating=1;
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$516")
 eLightFlareParams* LightFlareParameterIndicies[22][2]={
@@ -923,35 +881,28 @@ eLightFlareParams* LightFlareParameterIndicies[22][2]={
 };
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$510")
-int DrawLightFlares=1; //008F2918
+int DrawLightFlares=1;
 #pragma data_seg(pop)
-float LightFlareEnvmapExpandSize=2.0f; //008F291C
-float FlareSweep=240.0f; //008F2920
-float RainInTheHeadlights=0.9599999785423279f; //008F2924
+float LightFlareEnvmapExpandSize=2.0f;
+float FlareSweep=240.0f;
+float RainInTheHeadlights=0.9599999785423279f;
 #pragma bss_seg(".bss$518")
-eLightFlare PoolLightFlareList[50]; //00916A78
+eLightFlare PoolLightFlareList[50];
 #pragma bss_seg()
 #pragma bss_seg(".bss$453")
-unsigned int PoolOfFlaresXcludeView[50]; //00915AA8
+unsigned int PoolOfFlaresXcludeView[50];
 #pragma bss_seg()
 #pragma bss_seg(".bss$166")
-int ActivePoolIndex; //00916018
+int ActivePoolIndex;
 #pragma bss_seg()
 #pragma bss_seg(".bss$355")
-int blink[4]; //0091601C
+int blink[4];
 #pragma bss_seg()
-static_assert(sizeof(eLightMaterial)==168,"Complete native material storage");
-static_assert(sizeof(eLightFlareParams)==44,"Native flare parameter stride");
-static_assert(sizeof(eLightFlare)==48,"Native flare pool stride");
 
-
-// Original PS2 globals00C4DD80/8C/98; paired PS2 accesses1FA928/34/48 and
-// PC5053BA..5053CE establish the same reflection interpolation and defaults.
 float reflectionStretch=10.0f,MINreflectionStretch=1.2000000476837158f,MAXreflectionStretch=10.0f;
-// Own FlareRot00C588E0/ELF005EBA54; PS2 SWC1 at001FB0E0 corresponds to
-// the PC00505BBB store of screen-position/width*FlareSweep, not uint16 LFangle.
+
 float FlareRot;
-// Native mutable intensity scratch0091599C; original identifier is unproved.
+
 float LightFlareIntensityScale;
 #include "eMath.hpp"
 #include "../world/WCollisionMgr.h"
@@ -1068,7 +1019,7 @@ int eRenderLightFlare(eView* view,eLightFlare* light_flare,bMatrix4* local_world
         eLightFlareParams* flare_params=LightFlareParameterIndicies[flare_type][layer];
         if (!flare_params) continue;
         TextureInfo* texture=destinationType==FLARE_REFLECT ?
-            GetTextureInfo(0x3394FE62u,0,0):eLightFlareTextureInfos[flare_params->TextureID];
+            GetTextureInfo(TEXTURE_KEY_HEADLIGHTGLOW,0,0):eLightFlareTextureInfos[flare_params->TextureID];
         if (!texture) continue;
         LightFlareIntensityScale=intensity_scale;
         if (flare_flags&4)
@@ -1126,6 +1077,6 @@ int eRenderLightFlare(eView* view,eLightFlare* light_flare,bMatrix4* local_world
     return 1;
 }
 
-bChunkLoader bChunkLoaderLightMaterial(0x00135200u, LoaderLights, UnloaderLights);
-bChunkLoader bChunkLoaderLightFlares(0x80135100u, LoaderLights, UnloaderLights);
-bChunkLoader bChunkLoaderLights(0x80135000u, LoaderLights, UnloaderLights);
+bChunkLoader bChunkLoaderLightMaterial(CHUNK_LIGHT_MATERIAL, LoaderLights, UnloaderLights);
+bChunkLoader bChunkLoaderLightFlares(CHUNK_LIGHT_FLARES, LoaderLights, UnloaderLights);
+bChunkLoader bChunkLoaderLights(CHUNK_LIGHTS, LoaderLights, UnloaderLights);

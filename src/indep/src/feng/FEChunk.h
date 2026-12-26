@@ -3,7 +3,7 @@ class FEChunk
 {
     unsigned int ID, Size;
 public:
-    FEChunk(unsigned int, unsigned int);
+    FEChunk(unsigned int chunkId, unsigned int chunkSize);
     FEChunk();
     unsigned int GetID() { return ID; }
     unsigned int GetSize() { return Size; }

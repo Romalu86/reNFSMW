@@ -22,11 +22,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F2D30.
 class EBreakerStopCops : public Event
 {
 public:
-    // Original nested type record 0x011F2D24.
+
     struct StaticData : public Event::StaticData
     {
         float fEventRadius;
@@ -41,7 +40,6 @@ private:
     UMath::Vector4 fPosition;
 };
 
-// PC 00620DF0; complete original event dispatch and ordinary base cleanup.
 #pragma optimize("w", on)
 EBreakerStopCops::~EBreakerStopCops()
 {
@@ -52,7 +50,6 @@ EBreakerStopCops::~EBreakerStopCops()
 }
 #pragma optimize("", on)
 
-// PC 0x00620DB0; PS2 procedure 0x011F2D60.
 EBreakerStopCops::EBreakerStopCops(float pEventRadius, float pDuration, UMath::Vector4 pPosition)
     : Event(32),
       fEventRadius(pEventRadius),
@@ -61,18 +58,15 @@ EBreakerStopCops::EBreakerStopCops(float pEventRadius, float pDuration, UMath::V
 {
 }
 
-// PC 0x00620EE0; PS2 procedure 0x011F348C.
 const char* EBreakerStopCops::GetEventName() const
 {
     return "EBreakerStopCops";
 }
 
-// PC 0x00620EF0; PS2 procedure 0x011F3618.
-void EBreakerStopCops_ResolveEvent_Callback(void* data , const UGroup* context )
+void EBreakerStopCops_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062AF90; PS2 procedure 0x011F3504.
 void EBreakerStopCops_MakeEvent_Callback(const void* staticData)
 {
     const EBreakerStopCops::StaticData* data = static_cast<const EBreakerStopCops::StaticData*>(staticData);
@@ -82,7 +76,6 @@ void EBreakerStopCops_MakeEvent_Callback(const void* staticData)
         ::new (memory) EBreakerStopCops(data->fEventRadius, data->fDuration, gEventDynamicData.fPosition);
 }
 
-// PC 0x0062AFF0; PS2 procedure 0x011F357C.
 int EBreakerStopCops_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 2)

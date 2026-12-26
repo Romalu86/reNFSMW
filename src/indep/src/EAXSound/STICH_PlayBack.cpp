@@ -12,49 +12,42 @@ SlotPool* cSTICH_PlayBack::mStitchSlotPool;
 #pragma bss_seg(pop)
 cSTICH_PlayBack::QueueSampleList cSTICH_PlayBack::mQueuedSampleList[3];
 
-bool cSTICH_PlayBack::AddStich(STICH_TYPE type,SND_Stich& data)
+bool cSTICH_PlayBack::AddStich(STICH_TYPE StichType,SND_Stich& NewStichData)
 {
-    StichList[type].AddTail(&data);
+    StichList[StichType].AddTail(&NewStichData);
     return true;
 }
 
-
-char* GetStichTypeName(STICH_TYPE type )
+char* GetStichTypeName(STICH_TYPE CurType )
 {
     return const_cast<char*>("");
 }
 
-
-char* GetStitchCollisionName(int type )
+char* GetStitchCollisionName(int stitchnum )
 {
     return const_cast<char*>("");
 }
 
-
-bPList<SND_Stich>& cSTICH_PlayBack::GetStichList(STICH_TYPE type)
+bPList<SND_Stich>& cSTICH_PlayBack::GetStichList(STICH_TYPE StichType)
 {
-    return StichList[type];
+    return StichList[StichType];
 }
-
 
 void cSTICH_PlayBack::DEBUG_Update(float t )
 {
 
 }
 
-
-cStichWrapper::cStichWrapper(const SND_Stich& data)
+cStichWrapper::cStichWrapper(const SND_Stich& NewStichData)
 {
-    StichData = &data;
+    StichData = &NewStichData;
     for (int i=0; i<18; ++i) ActiveSamplesRefs[i] = 0;
 }
-
 
 void* cStichWrapper::operator new(std::size_t size )
 {
     return cSTICH_PlayBack::mStitchSlotPool->Malloc(1, 0);
 }
-
 
 void cStichWrapper::operator delete(void* memory)
 {
@@ -62,12 +55,10 @@ void cStichWrapper::operator delete(void* memory)
         cSTICH_PlayBack::mStitchSlotPool->Free(memory);
 }
 
-
 void cStichWrapper::Pause()
 {
 
 }
-
 
 int cStichWrapper::GetNumVoicesPlaying()
 {
@@ -78,7 +69,6 @@ int cStichWrapper::GetNumVoicesPlaying()
     return count;
 }
 
-
 void* cSampleWarpper::operator new(std::size_t size )
 {
     if (!cSTICH_PlayBack::mSampleRefSlotPool ||
@@ -87,32 +77,27 @@ void* cSampleWarpper::operator new(std::size_t size )
     return cSTICH_PlayBack::mSampleRefSlotPool->Malloc(1, 0);
 }
 
-
 void cSampleWarpper::operator delete(void* memory)
 {
     if (cSTICH_PlayBack::mSampleRefSlotPool && memory)
         cSTICH_PlayBack::mSampleRefSlotPool->Free(memory);
 }
 
-
 void cSampleWarpper::Initialize()
 {
     m_eIsPlaying = eSTITCH_PLAY_STATUS_QUEUED;
 }
 
-
-bool cSampleWarpper::SortSamplePriority(SND_SampleRef* first, SND_SampleRef* second)
+bool cSampleWarpper::SortSamplePriority(SND_SampleRef* FirstSample, SND_SampleRef* SecondSample)
 {
-    return first->Priority > second->Priority;
+    return FirstSample->Priority > SecondSample->Priority;
 }
-
 
 cStitchLoop::~cStitchLoop()
 {
     delete m_Stitch[0];
     delete m_Stitch[1];
 }
-
 
 cSTICH_PlayBack::cSTICH_PlayBack()
 {
@@ -124,13 +109,11 @@ cSTICH_PlayBack::cSTICH_PlayBack()
     mStitchSlotPool->Flags |= 4;
 }
 
-
 cSTICH_PlayBack::~cSTICH_PlayBack()
 {
     if (mSampleRefSlotPool) bDeleteSlotPool(mSampleRefSlotPool);
     if (mStitchSlotPool) bDeleteSlotPool(mStitchSlotPool);
 }
-
 
 void cSTICH_PlayBack::DestroyAllStichs()
 {
@@ -139,7 +122,6 @@ void cSTICH_PlayBack::DestroyAllStichs()
         while (!StichList[i].IsEmpty()) StichList[i].RemoveHead();
     }
 }
-
 
 void cSTICH_PlayBack::Update(float t )
 {
@@ -153,12 +135,10 @@ void cSTICH_PlayBack::Update(float t )
     }
 }
 
-
-void KillSample(cSampleWarpper* sample)
+void KillSample(cSampleWarpper* sampleref)
 {
-    sample->Destroy();
+    sampleref->Destroy();
 }
-
 
 void cSTICH_PlayBack::RemoveFromList(SampleQueueItem sample)
 {
@@ -173,12 +153,10 @@ void cSTICH_PlayBack::RemoveFromList(SampleQueueItem sample)
     sample.pSample->Destroy();
 }
 
-
 cSampleWarpper::~cSampleWarpper()
 {
     Destroy();
 }
-
 
 void cSampleWarpper::Destroy()
 {
@@ -193,16 +171,14 @@ void cSampleWarpper::Destroy()
     m_eIsPlaying = eSTITCH_PLAY_STATUS_OFF;
 }
 
-
-cSampleWarpper::cSampleWarpper(SND_SampleRef& data)
+cSampleWarpper::cSampleWarpper(SND_SampleRef& NewRef)
 {
-    SampleRefData = &data;
+    SampleRefData = &NewRef;
     m_eIsPlaying = eSTITCH_PLAY_STATUS_OFF;
     AEMS_ActiveSampleWsh = 0;
     AEMS_ActiveSampleCol = 0;
     AEMS_ActiveSampleStatic = 0;
 }
-
 
 void cStichWrapper::Destroy()
 {
@@ -221,12 +197,10 @@ void cStichWrapper::Destroy()
     bIsPlaying = false;
 }
 
-
 cStichWrapper::~cStichWrapper()
 {
     Destroy();
 }
-
 
 void cStichWrapper::Update(const SND_Params* parameters)
 {
@@ -246,7 +220,6 @@ void cStichWrapper::Update(const SND_Params* parameters)
     }
 }
 
-
 void cStichWrapper::Play(int volume, int pitch, int azimuth)
 {
     SndParams.Az = azimuth;
@@ -255,17 +228,15 @@ void cStichWrapper::Play(int volume, int pitch, int azimuth)
     Play(&SndParams);
 }
 
-
-void cSTICH_PlayBack::QueueSampleRequest(SampleQueueItem& sample)
+void cSTICH_PlayBack::QueueSampleRequest(SampleQueueItem& samplereq)
 {
-    GetQueueList(static_cast<STICH_TYPE>(sample.pStitch->GetData().eStichType)).push_back(sample);
+    GetQueueList(static_cast<STICH_TYPE>(samplereq.pStitch->GetData().eStichType)).push_back(samplereq);
 }
 
-
 #pragma inline_depth(1)
-int cSTICH_PlayBack::Prune(STICH_TYPE type, int priority, int number)
+int cSTICH_PlayBack::Prune(STICH_TYPE type, int priority, int num_to_clear)
 {
-    if (number == 0) return 0;
+    if (num_to_clear == 0) return 0;
     int count = 0;
     UTL::Std::list<SampleQueueItem, _type_list> destroyed;
     QueueSampleList& queue = GetQueueList(type);
@@ -275,7 +246,7 @@ int cSTICH_PlayBack::Prune(STICH_TYPE type, int priority, int number)
             destroyed.push_back(sample);
             ++count;
         }
-        if (count == number) break;
+        if (count == num_to_clear) break;
     }
     for (UTL::Std::list<SampleQueueItem, _type_list>::iterator item=destroyed.begin(); item!=destroyed.end(); ++item)
         RemoveFromList(*item);
@@ -283,11 +254,10 @@ int cSTICH_PlayBack::Prune(STICH_TYPE type, int priority, int number)
 }
 #pragma inline_depth()
 
-
 #pragma inline_depth(1)
-int cSampleWarpper::Prune(STICH_TYPE type, int priority, int number)
+int cSampleWarpper::Prune(STICH_TYPE type, int priority, int num_to_clear)
 {
-    if (number == 0) return 0;
+    if (num_to_clear == 0) return 0;
     int count = 0;
     const List& active = GetList(type);
     UTL::Std::list<cSampleWarpper*, _type_list> destroyed;
@@ -297,14 +267,13 @@ int cSampleWarpper::Prune(STICH_TYPE type, int priority, int number)
             destroyed.push_back(sample);
             ++count;
         }
-        if (count == number) break;
+        if (count == num_to_clear) break;
     }
     for (UTL::Std::list<cSampleWarpper*, _type_list>::iterator item=destroyed.begin(); item!=destroyed.end(); ++item)
         KillSample(*item);
     return count;
 }
 #pragma inline_depth()
-
 
 void cStichWrapper::Play(const SND_Params* parameters)
 {
@@ -336,7 +305,6 @@ void cStichWrapper::Play(const SND_Params* parameters)
     }
 }
 
-
 void cSampleWarpper::Update(const SND_Params* parameters)
 {
     const int pitch = m_nLocalPitch;
@@ -366,7 +334,6 @@ void cSampleWarpper::Update(const SND_Params* parameters)
         if (AEMS_ActiveSampleStatic->GetRefCount() <= 1) Destroy();
     }
 }
-
 
 void cSampleWarpper::Play(const SND_Params* parameters)
 {
@@ -422,12 +389,10 @@ void cSampleWarpper::Play(const SND_Params* parameters)
     }
 }
 
-
-SND_Stich& cSTICH_PlayBack::GetStich(STICH_TYPE type, int index)
+SND_Stich& cSTICH_PlayBack::GetStich(STICH_TYPE StichType, int index)
 {
-    return *static_cast<SND_Stich*>(static_cast<bPNode*>(StichList[type].GetNode(index))->GetObject());
+    return *static_cast<SND_Stich*>(static_cast<bPNode*>(StichList[StichType].GetNode(index))->GetObject());
 }
-
 
 cStitchLoop::cStitchLoop(unsigned int attribute)
 {
@@ -441,7 +406,6 @@ cStitchLoop::cStitchLoop(unsigned int attribute)
     m_Stitch[0] = new cStichWrapper(*m_StichData);
     m_Stitch[0]->Play(0, 0, 0);
 }
-
 
 void cStitchLoop::Update(const SND_Params* parameters, float dt)
 {

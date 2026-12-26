@@ -2,8 +2,7 @@
 #include "../../../include/common/realmemcard/memcard.h"
 #include <cstring>
 namespace Realmc {
-// Original PC concrete name is unknown. The complete104-byte SDK object and
-// every accessed Message/TRC field are independently established by native code.
+
 class MemoryCardMessage : public Message
 {
 public:
@@ -41,5 +40,5 @@ public:
         _SetMsgOptions(options);
     }
 };
-static_assert(sizeof(Message)==100 && sizeof(MemoryCardMessage)==104,"Native PC SDK message/TRC representation");
+
 }

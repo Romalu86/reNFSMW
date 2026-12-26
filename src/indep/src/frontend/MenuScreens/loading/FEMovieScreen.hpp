@@ -1,11 +1,11 @@
 #pragma once
 #include "../common/FEMenuScreen.hpp"
-// Original SubTitler CPP declaration precedes this header in the consumer.
+
 class MovieScreen : public MenuScreen
 {
 public:
-    MovieScreen(ScreenConstructorData*);~MovieScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    MovieScreen(ScreenConstructorData* sd);~MovieScreen() ;
+    void NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private: bool bByPassable;SubTitler mSubtitler;
 };
 

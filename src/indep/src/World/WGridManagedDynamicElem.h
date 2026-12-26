@@ -5,12 +5,12 @@ class WGridManagedDynamicElem
 {
 public:
     WGridManagedDynamicElem();
-    WGridManagedDynamicElem(UMath::Vector4*,const UMath::Vector4*,const WGridNodeElem&);
-    WGridManagedDynamicElem(CARP::CollisionInstance*,const WGridNodeElem&);
-    WGridManagedDynamicElem(CARP::Trigger*,const UMath::Vector4&,const WGridNodeElem&);
+    WGridManagedDynamicElem(UMath::Vector4* destination,const UMath::Vector4* source,const WGridNodeElem& element);
+    WGridManagedDynamicElem(CARP::CollisionInstance* dst,const WGridNodeElem& elem);
+    WGridManagedDynamicElem(CARP::Trigger* destination,const UMath::Vector4& offset,const WGridNodeElem& element);
     void Update();void Print();
     static void UpdateElems();
-    static void AddElem(const UMath::Vector4*,const UMath::Vector4*,WGridNode_ElemType,unsigned int);
+    static void AddElem(const UMath::Vector4* oldPosRad,const UMath::Vector4* newPosRad,WGridNode_ElemType type,unsigned int dataInd);
     static UTL::Std::list<WGridManagedDynamicElem>& DynamicElemList() { return fgManagedDynamicElemList; }
     static void Init();static void Shutdown();
 private:

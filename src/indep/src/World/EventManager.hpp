@@ -2,16 +2,14 @@
 #include "bList.hpp"
 #include "bSlotPool.hpp"
 #include "bMath.hpp"
-// Original volume types are declared in this proved original consumer.
 
-// Original type00C4D6A8; PC Create reads the four named leading floats.
 struct vSphere
 {
     float PositionX,PositionY,PositionZ,Radius;
     unsigned short ParentIndex;
     short ChildrenIndicies[7];
 };
-// Original FDR29 records017916B0/017916BC. PC fields and node stride are48 bytes.
+
 struct vAABB
 {
     float PositionX,PositionY,PositionZ;
@@ -19,12 +17,12 @@ struct vAABB
     float ExtentX,ExtentY,ExtentZ;
     short ChildrenIndicies[10];
     void Empty();
-    void Create(bVector3*,bVector3*);
-    void Create(vSphere*);
+    void Create(bVector3* position,bVector3* extent);
+    void Create(vSphere* vsphere);
     float GetVolume();
-    int Contains(float,float,float);
-    int Encloses(vAABB*);
-    int Intersects(vAABB*);
+    int Contains(float x,float y,float z);
+    int Encloses(vAABB* test_aabb);
+    int Intersects(vAABB* test_aabb);
 };
 class vAABBTree
 {
@@ -33,14 +31,14 @@ public:
     short NumLeafNodes,NumParentNodes,TotalNodes,Depth;
     int pad1;
     void SwapEndian();
-    vAABB* QueryLeaf(float,float,float);
+    vAABB* QueryLeaf(float x,float y,float z);
 private:
-    vAABB* QueryLeafHelper(vAABB*,float,float,float);
+    vAABB* QueryLeafHelper(vAABB* aabb,float x,float y,float z);
 };
 
 class bChunk;
 class Car;
-// Exact original EVENT_ID spelling/values FDR29 raw01791668.
+
 enum EVENT_ID {
     TRIGGER_EVENT_CAR_ON_FERN=65539,TRIGGER_EVENT_VIEW_DRIVING_LINE=65541,
     TRIGGER_EVENT_ACTIVATE_TRAIN=65542,TRIGGER_EVENT_SOUND=65543,
@@ -57,7 +55,7 @@ struct EventTrigger
     unsigned int NameHash,EventID,Parameter;
     int TrackDirectionMask;
     float PositionX,PositionY,PositionZ,Radius;
-    // Own header28/30 and native trigger-query consumer.
+
     unsigned int GetEventID() { return EventID; }
     float GetRadius() { return Radius; }
 };
@@ -76,20 +74,20 @@ struct emEvent : public bTNode<emEvent>
     EventTrigger* pEventTrigger;
     Car* CarPtr;
     int Parameter0,Parameter1,Parameter2;
-    // Original own header158/159; actual allocation/free within native consumers.
-    static void* operator new(unsigned int) { return bOMalloc(EventSlotPool); }
+
+    static void* operator new(unsigned int size) { return bOMalloc(EventSlotPool); }
     static void operator delete(void* ptr) { bFree(EventSlotPool,ptr); }
 };
 typedef void (*EVENT_HANDLER_FUNC)(emEvent*);
-int emAddHandler(EVENT_HANDLER_FUNC,unsigned int);
-void emRemoveHandler(EVENT_HANDLER_FUNC);
-emEvent* emAddEvent(EVENT_ID);
-emEvent** emTriggerEventsInSection(bVector3*,int);
+int emAddHandler(EVENT_HANDLER_FUNC function,unsigned int stream_mask);
+void emRemoveHandler(EVENT_HANDLER_FUNC function);
+emEvent* emAddEvent(EVENT_ID event_id);
+emEvent** emTriggerEventsInSection(bVector3* position,int section_number);
 void emEventManagerInit();
 void emEventManagerClose();
 void emRemoveEvent(emEvent* event);
 void emLockEvent(emEvent* event);
 void emUnlockEvent(emEvent* event);
 void emProcessAllEvents();
-int LoaderEventManager(bChunk*);
-int UnloaderEventManager(bChunk*);
+int LoaderEventManager(bChunk* bchunk);
+int UnloaderEventManager(bChunk* bchunk);

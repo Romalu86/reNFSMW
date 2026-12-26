@@ -8,7 +8,6 @@
 #include "WCollisionMgr.h"
 #include <cmath>
 
-// Original FDR29 0178F7CC, PC009031F0; shared by tunnel bloom/rain curtain.
 float TUNHEIGHT=10.0f;
 
 #pragma bss_seg(".bss$536")
@@ -104,11 +103,10 @@ void FlushAccumulationBuffer() { FACflush=1; }
 void AccumulationBufferFlushed() { FACflush=0; }
 unsigned int QueryFlushAccumulationBuffer() { return FACflush; }
 
-
 #pragma bss_seg(".bss$535")
-int debugflash; // Original PC9A3AB8.
+int debugflash;
 #pragma bss_seg(MW_ZERO_SECTION)
-// PC0072CC50.
+
 void TickSFX()
 {
     static unsigned int ticS = 0;
@@ -118,7 +116,7 @@ void TickSFX()
         ticS = eFrameCounter;
     }
 }
-// PC0072AA70. Exactly two player views, original stride70 remains eView ABI gate.
+
 void UpdateAllScreenEFX()
 {
     for (int i = 1; i <= 2; ++i)
@@ -135,7 +133,7 @@ void UpdateAllScreenEFX()
         }
     }
 }
-// PC00725580. No IsRainDisabled guard exists in this PC body.
+
 void DoTinting(eView* view)
 {
     const float intensity = view->Precipitation ? view->Precipitation->GetCloudIntensity() : 0.0f;
@@ -154,8 +152,6 @@ void DoTinting(eView* view)
     }
 }
 
-// Original public method declaration: FDR11 record00C318A4. Its complete
-// native inline operation is006C3876/006C38A2..006C38B1 in the glare caller.
 float ScreenEffectDB::GetIntensity(ScreenEffectType type)
 {
     if (!SE_inf[type].active)
@@ -312,4 +308,3 @@ void DoTunnelBloom(eView* view)
         effects->AddScreenEffect(SE_GLARE,&effect,1,SEC_FRAME);
     }
 }
-

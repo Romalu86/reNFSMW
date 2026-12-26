@@ -1,9 +1,7 @@
+#include "../../../Identifiers/Sound.hpp"
 #include "AudioStateManagerTypes.hpp"
 #include "../../EAXCarState.hpp"
 #include "STATEMGR_CarState.hpp"
-// Original type confirmed; separate header absent from supplied original owner tree.
-// The shared declaration is in AudioStateManagerTypes.hpp.
-
 
 CSTATEMGR_TrafficCar::CSTATEMGR_TrafficCar()
 {
@@ -11,18 +9,16 @@ CSTATEMGR_TrafficCar::CSTATEMGR_TrafficCar()
     m_fConnectDistance = 65.0f;
 }
 
-
 CSTATEMGR_TrafficCar::~CSTATEMGR_TrafficCar()
 {
 
 }
 
-
 void CSTATEMGR_TrafficCar::EnterWorld(eSndGameMode esgm)
 {
     for (int n = 0; n < 6; ++n) {
-        CSTATE_Base* state = CreateState(0, 0xf);
-        state->Setup(0xf);
+        CSTATE_Base* state = CreateState(0, VEHICLE_SOUND_SET_TRAFFIC_CAR);
+        state->Setup(VEHICLE_SOUND_SET_TRAFFIC_CAR);
     }
     CSTATEMGR_Base::EnterWorld(esgm);
 }
@@ -31,13 +27,11 @@ void CSTATEMGR_TrafficCar::EnterWorld(eSndGameMode esgm)
 bool DEBUG_TRAFFIC_CAR_CONNECTIONS;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-
 void CSTATEMGR_TrafficCar::UpdateParams(float t)
 {
     CSTATEMGR_CarState::UpdateParams(t);
     if (DEBUG_TRAFFIC_CAR_CONNECTIONS) DebugDisplayTrafficConnections();
 }
-
 
 #pragma optimize("s", on)
 void CSTATEMGR_TrafficCar::DebugDisplayTrafficConnections()

@@ -1,13 +1,12 @@
-
+#include "../Identifiers/Network.hpp"
 #include "LobbyRanks.hpp"
 #include "../frontend/database/FEDatabase.hpp"
 #include "../frontend/database/OnlineDB.hpp"
 #include "../../bware/inc/bware.hpp"
 #include <cstring>
 unsigned int LobbyRanks::tierPoints[3][10];
-extern "C" int DispListCount(DispListRef*);
-extern "C" void* DispListIndex(DispListRef*,int);
-
+extern "C" int DispListCount(DispListRef* list);
+extern "C" void* DispListIndex(DispListRef* list,int index);
 
 LobbyRanks::LobbyRanks()
 {
@@ -17,72 +16,67 @@ LobbyRanks::LobbyRanks()
     std::memset(tierPoints,0,sizeof(tierPoints));
 }
 
-
 void LobbyRanks::ClearCache()
 {
     std::memset(gotRankList,0,sizeof(gotRankList));
 }
 
-
-_RankListE LobbyRanks::GetRankListFromMode(_OnlineRaceModeE mode,_RankListSubcategoryE subcategory,int period)
+_RankListE LobbyRanks::GetRankListFromMode(_OnlineRaceModeE raceMode,_RankListSubcategoryE category,int weekOffset)
 {
-    if(period==1) {
-        if(mode==OL_RACE_MODE_CIRCUIT)return static_cast<_RankListE>(subcategory+14);
-        if(mode==OL_RACE_MODE_SPRINT)return static_cast<_RankListE>(subcategory+18);
-        if(mode==OL_RACE_MODE_DRAG)return static_cast<_RankListE>(subcategory+22);
-    } else if(period==2) {
-        if(mode==OL_RACE_MODE_CIRCUIT)return static_cast<_RankListE>(subcategory+27);
-        if(mode==OL_RACE_MODE_SPRINT)return static_cast<_RankListE>(subcategory+31);
-        if(mode==OL_RACE_MODE_DRAG)return static_cast<_RankListE>(subcategory+35);
+    if(weekOffset==1) {
+        if(raceMode==OL_RACE_MODE_CIRCUIT)return static_cast<_RankListE>(category+14);
+        if(raceMode==OL_RACE_MODE_SPRINT)return static_cast<_RankListE>(category+18);
+        if(raceMode==OL_RACE_MODE_DRAG)return static_cast<_RankListE>(category+22);
+    } else if(weekOffset==2) {
+        if(raceMode==OL_RACE_MODE_CIRCUIT)return static_cast<_RankListE>(category+27);
+        if(raceMode==OL_RACE_MODE_SPRINT)return static_cast<_RankListE>(category+31);
+        if(raceMode==OL_RACE_MODE_DRAG)return static_cast<_RankListE>(category+35);
     }
-    if(mode==OL_RACE_MODE_CIRCUIT)return static_cast<_RankListE>(subcategory+1);
-    if(mode==OL_RACE_MODE_SPRINT)return static_cast<_RankListE>(subcategory+5);
-    if(mode==OL_RACE_MODE_DRAG)return static_cast<_RankListE>(subcategory+9);
+    if(raceMode==OL_RACE_MODE_CIRCUIT)return static_cast<_RankListE>(category+1);
+    if(raceMode==OL_RACE_MODE_SPRINT)return static_cast<_RankListE>(category+5);
+    if(raceMode==OL_RACE_MODE_DRAG)return static_cast<_RankListE>(category+9);
     return RL_INVALID;
 }
 
-
-LobbyRanks::RankListMapping LobbyRanks::RankList2SnapIndex(_RankListE list,RankListTypeE type)
+LobbyRanks::RankListMapping LobbyRanks::RankList2SnapIndex(_RankListE rankList,RankListTypeE type)
 {
     RankListMapping result=static_cast<RankListMapping>(-1);
     if(type==RLT_TOP100) {
-        if(list>=1 && list<=4)result=static_cast<RankListMapping>(5);
-        else if(list>=5 && list<=8)result=static_cast<RankListMapping>(6);
-        else if(list>=9 && list<=13)result=static_cast<RankListMapping>(7);
-        else if(list>=14 && list<=17)result=static_cast<RankListMapping>(11);
-        else if(list>=18 && list<=21)result=static_cast<RankListMapping>(12);
-        else if(list>=22 && list<=26)result=static_cast<RankListMapping>(13);
-        else if(list>=27 && list<=30)result=static_cast<RankListMapping>(17);
-        else if(list>=31 && list<=34)result=static_cast<RankListMapping>(18);
-        else if(list>=35 && list<=39)result=static_cast<RankListMapping>(19);
+        if(rankList>=1 && rankList<=4)result=static_cast<RankListMapping>(5);
+        else if(rankList>=5 && rankList<=8)result=static_cast<RankListMapping>(6);
+        else if(rankList>=9 && rankList<=13)result=static_cast<RankListMapping>(7);
+        else if(rankList>=14 && rankList<=17)result=static_cast<RankListMapping>(11);
+        else if(rankList>=18 && rankList<=21)result=static_cast<RankListMapping>(12);
+        else if(rankList>=22 && rankList<=26)result=static_cast<RankListMapping>(13);
+        else if(rankList>=27 && rankList<=30)result=static_cast<RankListMapping>(17);
+        else if(rankList>=31 && rankList<=34)result=static_cast<RankListMapping>(18);
+        else if(rankList>=35 && rankList<=39)result=static_cast<RankListMapping>(19);
     } else if(type==RLT_PERSONAL) {
-        if(list>=1 && list<=4)result=static_cast<RankListMapping>(8);
-        else if(list>=5 && list<=8)result=static_cast<RankListMapping>(9);
-        else if(list>=9 && list<=13)result=static_cast<RankListMapping>(10);
-        else if(list>=14 && list<=17)result=static_cast<RankListMapping>(14);
-        else if(list>=18 && list<=21)result=static_cast<RankListMapping>(15);
-        else if(list>=22 && list<=26)result=static_cast<RankListMapping>(16);
-        else if(list>=27 && list<=30)result=static_cast<RankListMapping>(20);
-        else if(list>=31 && list<=34)result=static_cast<RankListMapping>(21);
-        else if(list>=35 && list<=39)result=static_cast<RankListMapping>(22);
+        if(rankList>=1 && rankList<=4)result=static_cast<RankListMapping>(8);
+        else if(rankList>=5 && rankList<=8)result=static_cast<RankListMapping>(9);
+        else if(rankList>=9 && rankList<=13)result=static_cast<RankListMapping>(10);
+        else if(rankList>=14 && rankList<=17)result=static_cast<RankListMapping>(14);
+        else if(rankList>=18 && rankList<=21)result=static_cast<RankListMapping>(15);
+        else if(rankList>=22 && rankList<=26)result=static_cast<RankListMapping>(16);
+        else if(rankList>=27 && rankList<=30)result=static_cast<RankListMapping>(20);
+        else if(rankList>=31 && rankList<=34)result=static_cast<RankListMapping>(21);
+        else if(rankList>=35 && rankList<=39)result=static_cast<RankListMapping>(22);
     } else if(type==RLT_CURRENT_WEEK) {
-        if(list>=14 && list<=17)result=static_cast<RankListMapping>(11);
-        else if(list>=18 && list<=21)result=static_cast<RankListMapping>(12);
-        else if(list>=22 && list<=26)result=static_cast<RankListMapping>(13);
+        if(rankList>=14 && rankList<=17)result=static_cast<RankListMapping>(11);
+        else if(rankList>=18 && rankList<=21)result=static_cast<RankListMapping>(12);
+        else if(rankList>=22 && rankList<=26)result=static_cast<RankListMapping>(13);
     } else if(type==RLT_CURRENT_MONTH) {
-        if(list>=27 && list<=30)result=static_cast<RankListMapping>(17);
-        else if(list>=31 && list<=34)result=static_cast<RankListMapping>(18);
-        else if(list>=35 && list<=39)result=static_cast<RankListMapping>(19);
+        if(rankList>=27 && rankList<=30)result=static_cast<RankListMapping>(17);
+        else if(rankList>=31 && rankList<=34)result=static_cast<RankListMapping>(18);
+        else if(rankList>=35 && rankList<=39)result=static_cast<RankListMapping>(19);
     }
     return result;
 }
-
 
 int LobbyRanks::RankListMapping2DispListIndex(RankListMapping mapping)
 {
     return static_cast<int>(static_cast<unsigned int>(mapping)-5u);
 }
-
 
 RankListTypeE LobbyRanks::RankListMapping2RankListType(RankListMapping mapping)
 {
@@ -95,42 +89,37 @@ RankListTypeE LobbyRanks::RankListMapping2RankListType(RankListMapping mapping)
     return RLT_INVALID;
 }
 
-
-int LobbyRanks::RankList2DispListIndex(_RankListE list,RankListTypeE type)
+int LobbyRanks::RankList2DispListIndex(_RankListE rankList,RankListTypeE type)
 {
-    return RankListMapping2DispListIndex(RankList2SnapIndex(list,type));
+    return RankListMapping2DispListIndex(RankList2SnapIndex(rankList,type));
 }
 
-
-DispListRef* LobbyRanks::GetDisplayListReference(_RankListE list)
+DispListRef* LobbyRanks::GetDisplayListReference(_RankListE index)
 {
-    return rankDispLists[RankList2DispListIndex(list,RLT_TOP100)];
+    return rankDispLists[RankList2DispListIndex(index,RLT_TOP100)];
 }
 
-
-int LobbyRanks::RankSort(void* context ,int flags ,void* first,void* second)
+int LobbyRanks::RankSort(void* sortref ,int sortcon ,void* recptr1,void* recptr2)
 {
-    return static_cast<int>(static_cast<unsigned int>(static_cast<LobbyApiRankT*>(second)->pts)-static_cast<unsigned int>(static_cast<LobbyApiRankT*>(first)->pts));
+    return static_cast<int>(static_cast<unsigned int>(static_cast<LobbyApiRankT*>(recptr2)->pts)-static_cast<unsigned int>(static_cast<LobbyApiRankT*>(recptr1)->pts));
 }
 
-
-LobbyApiRankT* LobbyRanks::GetRankData(_RankListE list,RankListTypeE type,int index)
+LobbyApiRankT* LobbyRanks::GetRankData(_RankListE rankList,RankListTypeE type,int index)
 {
-    LobbyApiRankT* result=static_cast<LobbyApiRankT*>(DispListIndex(rankDispLists[RankList2DispListIndex(list,type)],index));
+    LobbyApiRankT* result=static_cast<LobbyApiRankT*>(DispListIndex(rankDispLists[RankList2DispListIndex(rankList,type)],index));
     if(type==RLT_PERSONAL && (!result || bStrCmp(result->name,FEDatabase->GetOnlineSettings()->GetLobbyPersona())))return 0;
     return result;
 }
 
-
-int LobbyRanks::GetRankListSize(_RankListE list,RankListTypeE type)
+int LobbyRanks::GetRankListSize(_RankListE rankList,RankListTypeE type)
 {
-    const int index=RankList2DispListIndex(list,type);
+    const int index=RankList2DispListIndex(rankList,type);
     if(!rankDispLists[index])return 0;
     return DispListCount(rankDispLists[index]);
 }
 
 #include "LobbyCore.hpp"
-extern "C" void LobbyApiListFree(LobbyApiRefT*,int,DispListRef*);
+extern "C" void LobbyApiListFree(LobbyApiRefT* lobby,int kind,DispListRef* list);
 
 LobbyRanks& LobbyRanks::Instance()
 {
@@ -156,24 +145,24 @@ void LobbyRanks::Reset()
 #include "OnlineMutex.hpp"
 extern OnlineMutex lobbyMutex;
 extern "C" {
-    DispListRef* LobbyApiListAlloc(LobbyApiRefT*,int,void (*)(LobbyApiRefT*,LobbyApiMsgT*,void*),void*);
-    void DispListSort(DispListRef*,void*,int,int (*)(void*,int,void*,void*));
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetNumber(const char*,int);
+    DispListRef* LobbyApiListAlloc(LobbyApiRefT* lobby,int kind,void (*callback)(LobbyApiRefT*,LobbyApiMsgT*,void*),void* context);
+    void DispListSort(DispListRef* list,void* context,int argument,int (*compare)(void*,int,void*,void*));
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetNumber(const char* value,int defaultValue);
 }
 
-void LobbyRanks::SnapsDispListCB(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void LobbyRanks::SnapsDispListCB(LobbyApiRefT* pRef,LobbyApiMsgT* message,void* context)
 {
     LobbyRanks* ranks=static_cast<LobbyRanks*>(context);
     const int index=message->kind-5;
     if (ranks->snapsTotal[index]!=static_cast<unsigned int>(DispListCount(ranks->rankDispLists[index]))) return;
     ranks->gotRankList[index]=true;
     LobbyCore& core=LobbyCore::Instance();
-    if (core.currentCommand && core.currentCommand->kind==0x736E6170)
+    if (core.currentCommand && core.currentCommand->kind==NET_TAG_SNAPSHOT)
         core.FinishCommand(message,true);
 }
 
-void LobbyRanks::SnapCB(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void LobbyRanks::SnapCB(LobbyApiRefT* pRef,LobbyApiMsgT* message,void* context)
 {
     if (message->code) { LobbyCore::Instance().FinishCommand(message,true);return; }
     LobbyRanks* ranks=static_cast<LobbyRanks*>(context);
@@ -188,10 +177,10 @@ void LobbyRanks::SnapCB(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
     ranks->snapsTotal[index]=static_cast<unsigned int>(range);
 }
 
-int LobbyRanks::GetRanks(_RankListE list,void (*callback)(LobbyApiMsgT*,void*),void* context)
+int LobbyRanks::GetRanks(_RankListE rankList,void (*callback)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
-    const int result=GetRanksLocked(list,callback,context);
+    const int result=GetRanksLocked(rankList,callback,context);
     lobbyMutex.Unlock(0);
     return result;
 }
@@ -200,7 +189,7 @@ int LobbyRanks::GetRanksLocked(_RankListE list,void (*callback)(LobbyApiMsgT*,vo
 {
         if (list<RL_FIRST || list>=NUM_RANK_LISTS) return -1;
         LobbyCore& core=LobbyCore::Instance();
-        const int snap=0x736E6170;
+        const int snap=NET_TAG_SNAPSHOT;
         if (core.currentCommand && core.currentCommand->kind==snap && core.currentCommand->commandID!=-1) return -1;
         for (LobbyCore::LobbyCommand* queued=core.lobbyCommandQueue.GetHead();queued!=core.lobbyCommandQueue.EndOfList();queued=queued->GetNext())
             if (queued->kind==snap && queued->commandID!=-1) return -1;

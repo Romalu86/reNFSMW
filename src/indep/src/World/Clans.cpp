@@ -3,26 +3,22 @@
 #include "../ecstasy/Ecstasy.hpp"
 #include "../misc/Timer.hpp"
 
-// Original globals, PS2 FDR29 0173F8A0/0173F8AC; PC 009AA480/009A3A00.
 #pragma bss_seg(".bss$524")
 SlotPool* ClanSlotPool;
 #pragma bss_seg()
 bTList<Clan> ClanList;
 
-// PC 007223D0..007223F2. PC Clan allocation is 80 bytes.
 void InitClans()
 {
     if (!ClanSlotPool) ClanSlotPool=bNewSlotPool(sizeof(Clan),40,"ClanSlotPool",0);
 }
 
-// PC 0072ED40..0072ED80.
 void FlushClans()
 {
     while (ClanList.HeadNode.Next!=&ClanList.HeadNode)
         delete static_cast<Clan*>(ClanList.RemoveHead());
 }
 
-// PC 0072ED80..0072EDA7.
 void CloseClans()
 {
     if (ClanSlotPool)
@@ -33,20 +29,18 @@ void CloseClans()
     }
 }
 
-// PC 0072EDB0..0072EEC1. The original source reuses the head insertion
-// after allocation and after an existing clan is moved to the front.
 Clan* GetClan(bVector3* position)
 {
     unsigned int cx=static_cast<unsigned int>(static_cast<int>(position->x*65536.0f)>>22)&0xffffu;
     unsigned int cy=static_cast<unsigned int>(static_cast<int>(position->y*65536.0f)>>22)<<16;
     unsigned int hash=cy+cx;
-    bNode* node=ClanList.HeadNode.Next;
-    while (node!=&ClanList.HeadNode && static_cast<Clan*>(node)->GetHash()!=hash)
-        node=node->Next;
+    bNode* listNode=ClanList.HeadNode.Next;
+    while (listNode!=&ClanList.HeadNode && static_cast<Clan*>(listNode)->GetHash()!=hash)
+        listNode=listNode->Next;
     Clan* clan;
-    if (node!=&ClanList.HeadNode)
+    if (listNode!=&ClanList.HeadNode)
     {
-        clan=static_cast<Clan*>(node);
+        clan=static_cast<Clan*>(listNode);
         clan->SetLastUpdateTime(WorldTime);
         clan->Remove();
     }
@@ -68,14 +62,13 @@ Clan* GetClan(bVector3* position)
     return clan;
 }
 
-// PC 007268C0..0072695D. This PC build contains no ProfileNode operation.
 void RenderClans(eView* view)
 {
-    bNode* node=ClanList.HeadNode.Next;
-    while (node!=&ClanList.HeadNode)
+    bNode* listNode=ClanList.HeadNode.Next;
+    while (listNode!=&ClanList.HeadNode)
     {
-        Clan* clan=static_cast<Clan*>(node);
-        bNode* next_clan=node->Next;
+        Clan* clan=static_cast<Clan*>(listNode);
+        bNode* next_clan=listNode->Next;
         if (view->GetPixelSize(clan->GetBBoxMin(),clan->GetBBoxMax())>10
             && view->GetVisibleState(clan->GetBBoxMin(),clan->GetBBoxMax(),0)!=0)
         {
@@ -91,12 +84,10 @@ void RenderClans(eView* view)
             }
             RenderSkids(view,clan);
         }
-        node=next_clan;
+        listNode=next_clan;
     }
 }
 
-// PC 0072E7C0..0072E830. LastUpdateTime and vector alignment words are
-// deliberately not initialized by the original constructor.
 Clan::Clan(bVector3* position,unsigned int hash)
 {
     Position.x=position->x;
@@ -106,7 +97,6 @@ Clan::Clan(bVector3* position,unsigned int hash)
     bInitializeBoundingBox(&BBoxMin,&BBoxMax,position);
 }
 
-// PC 0072D5A0..0072D66A. The bPList member destructor runs after this body.
 Clan::~Clan()
 {
     while (SkidSetList.HeadNode.Next!=&SkidSetList.HeadNode)

@@ -1,4 +1,3 @@
-/* Lua 5.0.1; EA typed allocator contract, see lua.h license. */
 #ifndef lmem_h
 #define lmem_h
 #include <stddef.h>
@@ -20,7 +19,7 @@ const char *luaM_gettypename(LuaAllocType type);
 void *luaM_realloc(lua_State *L, void *oldblock, lu_mem oldsize, lu_mem size, LuaAllocType type);
 void *luaM_growaux(lua_State *L, void *block, int *size, int size_elem,
                    int limit, const char *errormsg, LuaAllocType type);
-/* The C89 callers supply the same LuaAllocType as the C11 selection. */
+
 #define luaM_free(L,b,s,type) luaM_realloc(L,(b),(s),0,(type))
 #define luaM_freelem(L,b,tag) luaM_realloc(L,(b),sizeof(*(b)),0,(tag))
 #define luaM_freearray(L,b,n,t,tag) luaM_realloc(L,(b),cast(lu_mem,n)*cast(lu_mem,sizeof(t)),0,(tag))

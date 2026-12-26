@@ -24,17 +24,14 @@ protected:
     IEntity(UTL::COM::Object* object);
     virtual ~IEntity();
 private:
-    IEntity(const IEntity&);
-    IEntity& operator=(const IEntity&);
+    IEntity(const IEntity& entity);
+    IEntity& operator=(const IEntity& other);
 };
 }
 
-
 inline void* Sim::IEntity::_IHandle() { return reinterpret_cast<void*>(&Sim::IEntity::_IHandle); }
-
 
 inline Sim::IEntity::IEntity(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline Sim::IEntity::~IEntity() {}

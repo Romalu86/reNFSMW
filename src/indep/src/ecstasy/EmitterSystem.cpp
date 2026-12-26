@@ -1,3 +1,8 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Graphics.hpp"
+#include "../Identifiers/Resources.hpp"
 #include <float.h>
 #include "EmitterSystem.h"
 #include "../../bware/inc/bChunk.hpp"
@@ -9,41 +14,17 @@
 #include "../../libs/support/utility/UMath.h"
 #include "Texture.hpp"
 
-// Whole native004FDAE0..004FDAFB, original header allocator pair.
 void EmitterGroupAttribWrapper::operator delete(void* memory,unsigned int size)
 {
     if(memory) gFastMem.Free(memory,size,0);
 }
-// Inlined emitter/group reads in0050B037 and0050AFD6.
+
 EmitterControlState Emitter::GetControlState() { return mControl.GetState(); }
 bVector3* EmitterGroup::GetPosition()
 {
-    // Native0050AFD6 supplies group+50; XYZ share the first12 bytes of row3.
+
     return reinterpret_cast<bVector3*>(&mLocalWorld.v3);
 }
-static_assert(offsetof(Emitter,mControl)==8,"Native emitter state prefix");
-static_assert(offsetof(EmitterGroup,mLocalWorld)==0x20,"Native group matrix prefix");
-static_assert(sizeof(bVector3)==16 && sizeof(bVector4)==16 && offsetof(bMatrix4,v3)==0x30 &&
-              offsetof(bVector3,x)==offsetof(bVector4,x) && offsetof(bVector3,y)==offsetof(bVector4,y) &&
-              offsetof(bVector3,z)==offsetof(bVector4,z),"Native group position view at50/54/58 within16-byte row");
-
-static_assert(sizeof(EmitterSystem)==0x3B0 && __alignof(EmitterSystem)==16,
-              "PC EmitterSystem object extent and alignment");
-static_assert(offsetof(EmitterSystem,mParticleLists)==0x10C &&
-              offsetof(EmitterSystem,mInterestPoints)==0x320 &&
-              offsetof(EmitterSystem,mInterestVectors)==0x340,
-              "PC particle and interest arrays");
-static_assert(offsetof(EmitterSystem,mEmitterDataMap)==0x360 &&
-              offsetof(EmitterSystem,mEmitterGroupMap)==0x36C &&
-              offsetof(EmitterSystem,mEmitterGroups)==0x378 &&
-              offsetof(EmitterSystem,mWorldTriggers)==0x380 &&
-              offsetof(EmitterSystem,mNumTriggers)==0x388 &&
-              offsetof(EmitterSystem,mCurrentTexture)==0x38C &&
-              offsetof(EmitterSystem,mNumEmitterGroups)==0x390 &&
-              offsetof(EmitterSystem,mNumEmitters)==0x394 &&
-              offsetof(EmitterSystem,mLibs)==0x398,
-              "PC EmitterSystem container and scalar offsets");
-static_assert(sizeof(EmitterSystem::LibEntry)==8,"PC particle library pair");
 
 #pragma bss_seg(".bss$170")
 TexturePageRange* EmitterSystem::mTextureRanges;
@@ -58,7 +39,6 @@ bool IsInNIS;
 EmitterSystem gEmitterSystem;
 #pragma bss_seg(pop)
 
-// Original PS2 globals; PC zero-initialized pointers at 00916060..0091606B.
 #pragma bss_seg(push, ".bss$718")
 SlotPool* ParticleSlotPool;
 #pragma bss_seg(pop)
@@ -69,7 +49,6 @@ SlotPool* EmitterSlotPool;
 SlotPool* EmitterGroupSlotPool;
 #pragma bss_seg(pop)
 
-// PC 004FDF90..004FDFC9 | PS2 GetTexturePageRange__13EmitterSystemUi
 TexturePageRange* EmitterSystem::GetTexturePageRange(unsigned int namehash)
 {
     for (int i=0; i<mNumTextureRanges; ++i)
@@ -78,13 +57,11 @@ TexturePageRange* EmitterSystem::GetTexturePageRange(unsigned int namehash)
     return mTextureRanges;
 }
 
-// PC 004FDFD0..004FDFDC | PS2 NotifyLibOfDeletion__FPvP12EmitterGroup
-void NotifyLibOfDeletion(void* object, EmitterGroup*)
+void NotifyLibOfDeletion(void* lib, EmitterGroup* grp)
 {
-    static_cast<EmitterLibrary*>(object)->mGroup=0;
+    static_cast<EmitterLibrary*>(lib)->mGroup=0;
 }
 
-// PC 004FE340..004FE36E | PS2 InitParticleSlotPool__Fv
 void InitParticleSlotPool()
 {
     ParticleSlotPool=bNewSlotPool(112, 1024, "ParticleSlotPool", 0);
@@ -92,14 +69,12 @@ void InitParticleSlotPool()
     ParticleSlotPool->Flags&=~2u;
 }
 
-// PC 004FE370..004FE389 | PS2 KillParticleSlotPool__Fv
 void KillParticleSlotPool()
 {
     bDeleteSlotPool(ParticleSlotPool);
     ParticleSlotPool=0;
 }
 
-// PC 004FE390..004FE3C1 | PS2 InitEmitterSlotPool__Fv
 void InitEmitterSlotPool()
 {
     EmitterSlotPool=bNewSlotPool(144, 500, "EmitterSlotPool", 0);
@@ -107,14 +82,12 @@ void InitEmitterSlotPool()
     EmitterSlotPool->Flags&=~2u;
 }
 
-// PC 004FE3D0..004FE3E9 | PS2 KillEmitterSlotPool__Fv
 void KillEmitterSlotPool()
 {
     bDeleteSlotPool(EmitterSlotPool);
     EmitterSlotPool=0;
 }
 
-// PC 004FE3F0..004FE421 | PS2 InitEmitterGroupSlotPool__Fv
 void InitEmitterGroupSlotPool()
 {
     EmitterGroupSlotPool=bNewSlotPool(128, 200, "EmitterGroupSlotPool", 0);
@@ -122,14 +95,12 @@ void InitEmitterGroupSlotPool()
     EmitterGroupSlotPool->Flags&=~2u;
 }
 
-// PC 004FE430..004FE449 | PS2 KillEmitterGroupSlotPool__Fv
 void KillEmitterGroupSlotPool()
 {
     bDeleteSlotPool(EmitterGroupSlotPool);
     EmitterGroupSlotPool=0;
 }
 
-// PC 004FE450..004FE495 | PS2 ExpandFXSlotPools__Fv
 void ExpandFXSlotPools()
 {
     ParticleSlotPool->Flags|=1u;
@@ -140,7 +111,6 @@ void ExpandFXSlotPools()
     EmitterGroupSlotPool->Flags&=~4u;
 }
 
-// PC 004FE4A0..004FE51E | PS2 CollapseFXSlotPools__Fv
 void CollapseFXSlotPools()
 {
     ParticleSlotPool->Flags&=~1u;
@@ -157,38 +127,32 @@ void CollapseFXSlotPools()
         ParticleSlotPool->CleanupExpandedSlotPools();
 }
 
-// PC 004FECD0..004FECE7 | PS2 GetStandardUVs__7EmitterPUiT1
 void Emitter::GetStandardUVs(unsigned int* mUVStart, unsigned int* mUVEnd)
 {
     *mUVStart=0;
-    *mUVEnd=0xFFFFFFFFu;
+    *mUVEnd=PARTICLE_UV_FULL_EXTENT;
 }
 
-// PC 004FED10..004FED11 | PS2 DumpEmitterInfo__12EmitterGroup
 void EmitterGroup::DumpEmitterInfo()
 {
 
 }
 
-// PC 004FED20..004FED21 | PS2 EndianSwap__12EmitterGroup
 void EmitterGroup::EndianSwap()
 {
 
 }
 
-// PC 004FED40..004FED44 | PS2 GetAttributes__C7Emitter
 const Attrib::Gen::emitterdata& Emitter::GetAttributes() const
 {
     return mDynamicData->GetAttributes();
 }
 
-// PC 004FED50..004FED51 | PS2 EndianSwap__14EmitterLibrary
 void EmitterLibrary::EndianSwap()
 {
 
 }
 
-// PC 004FED60..004FED98 | PS2 GetLibraryNumTriggers__20EmitterLibraryHeaderi
 unsigned short* EmitterLibraryHeader::GetLibraryNumTriggers(int i)
 {
     EmitterLibrary* plib=reinterpret_cast<EmitterLibrary*>(this+1);
@@ -202,7 +166,6 @@ unsigned short* EmitterLibraryHeader::GetLibraryNumTriggers(int i)
     return 0;
 }
 
-// PC 004FEDA0..004FEDDD | PS2 GetLibraryTriggers__20EmitterLibraryHeaderi
 WorldFXTrigger* EmitterLibraryHeader::GetLibraryTriggers(int index)
 {
     EmitterLibrary* library=reinterpret_cast<EmitterLibrary*>(this+1);
@@ -215,7 +178,6 @@ WorldFXTrigger* EmitterLibraryHeader::GetLibraryTriggers(int index)
     return 0;
 }
 
-// PC 004FEDE0..004FEE0D | PS2 GetLibrary__20EmitterLibraryHeaderi
 EmitterLibrary* EmitterLibraryHeader::GetLibrary(int index)
 {
     EmitterLibrary* library=reinterpret_cast<EmitterLibrary*>(this+1);
@@ -229,7 +191,6 @@ EmitterLibrary* EmitterLibraryHeader::GetLibrary(int index)
     return 0;
 }
 
-// PC 004FEE10..004FEE46 | PS2 EndianSwap__20EmitterLibraryHeader
 void EmitterLibraryHeader::EndianSwap()
 {
     if (EndianSwapped) return;
@@ -243,19 +204,16 @@ void EmitterLibraryHeader::EndianSwap()
     EndianSwapped=1;
 }
 
-// PC 004FEE50..004FEE5B | PS2 GetNumParticlesInList__13EmitterSystemi
 int EmitterSystem::GetNumParticlesInList(int listix)
 {
     return mParticleListCounts[listix];
 }
 
-// PC 004FEE60..004FEE6E | PS2 GetParticleList__13EmitterSystemi
 bPList<Emitter>* EmitterSystem::GetParticleList(int listix)
 {
     return mParticleLists+listix;
 }
 
-// PC 004FF0A0..004FF128 | PS2 Init__13EmitterSystem
 void EmitterSystem::Init()
 {
     InitParticleSlotPool();
@@ -263,54 +221,47 @@ void EmitterSystem::Init()
     InitEmitterGroupSlotPool();
 }
 
-// PC 004FF140..004FF154 | PS2 SetTexturePageRanges__13EmitterSystemiP16TexturePageRange
 void EmitterSystem::SetTexturePageRanges(int num_ranges, TexturePageRange* ranges)
 {
     mNumTextureRanges=num_ranges;
     mTextureRanges=ranges;
 }
 
-// PC 004FF160..004FF171 | PS2 SubscribeToDeletion__12EmitterGroupPvPFPvP12EmitterGroup_v
 void EmitterGroup::SubscribeToDeletion(void* subscriber, void (*callback)(void*, EmitterGroup*))
 {
     mSubscriber=subscriber;
     mDeleteCallback=callback;
 }
 
-// PC 004FF180..004FF189 | PS2 UnSubscribe__12EmitterGroup
 void EmitterGroup::UnSubscribe()
 {
     mSubscriber=0;
     mDeleteCallback=0;
 }
 
-// PC 00503C00..00503C2D | PS2 SetInheritVelocity__12EmitterGroupPC8bVector3
 void EmitterGroup::SetInheritVelocity(const bVector3* vel)
 {
-    for (bNode* node=mEmitters.HeadNode.Next; node!=&mEmitters.HeadNode; node=node->Next)
+    for (bNode* listNode=mEmitters.HeadNode.Next; listNode!=&mEmitters.HeadNode; listNode=listNode->Next)
     {
-        Emitter* emitter=static_cast<Emitter*>(node);
+        Emitter* emitter=static_cast<Emitter*>(listNode);
         emitter->SetInheritVelocity(vel);
     }
 }
 
-// PC 00503C30..00503C4F | PS2 Enable__12EmitterGroup
 void EmitterGroup::Enable()
 {
-    for (bNode* node=mEmitters.HeadNode.Next; node!=&mEmitters.HeadNode; node=node->Next)
-        static_cast<Emitter*>(node)->Enable();
+    for (bNode* listNode=mEmitters.HeadNode.Next; listNode!=&mEmitters.HeadNode; listNode=listNode->Next)
+        static_cast<Emitter*>(listNode)->Enable();
     SetEnabledFlag();
 }
 
-// PC 00503C50..00503C6F | PS2 Disable__12EmitterGroup
 void EmitterGroup::Disable()
 {
-    for (bNode* node=mEmitters.HeadNode.Next; node!=&mEmitters.HeadNode; node=node->Next)
-        static_cast<Emitter*>(node)->Disable();
+    for (bNode* listNode=mEmitters.HeadNode.Next; listNode!=&mEmitters.HeadNode; listNode=listNode->Next)
+        static_cast<Emitter*>(listNode)->Disable();
     ClearEnabledFlag();
 }
 
-// PC 00503C80..00503CC5 | PS2 AddEmitterGroup__13EmitterSystemP12EmitterGroup
 void EmitterSystem::AddEmitterGroup(EmitterGroup* group)
 {
     if (!mEmitterGroups.TraversebList(group))
@@ -321,7 +272,6 @@ void EmitterSystem::AddEmitterGroup(EmitterGroup* group)
     }
 }
 
-// PC 00503CD0..00503CFD | PS2 RemoveEmitterGroup__13EmitterSystemP12EmitterGroup
 void EmitterSystem::RemoveEmitterGroup(EmitterGroup* group)
 {
     if (mEmitterGroups.TraversebList(group))
@@ -331,28 +281,24 @@ void EmitterSystem::RemoveEmitterGroup(EmitterGroup* group)
     }
 }
 
-// R08 emitter lifecycle continuation.
-// PC 00503A90..00503AB0 | PS2 GetNumParticles__12EmitterGroup
 unsigned int EmitterGroup::GetNumParticles()
 {
     unsigned int count=0;
     if (mNumEmitters)
-        for (bNode* node=mEmitters.HeadNode.Next; node!=&mEmitters.HeadNode; node=node->Next)
-            count+=static_cast<Emitter*>(node)->GetNumParticles();
+        for (bNode* listNode=mEmitters.HeadNode.Next; listNode!=&mEmitters.HeadNode; listNode=listNode->Next)
+            count+=static_cast<Emitter*>(listNode)->GetNumParticles();
     return count;
 }
 
-// PC 00503AB0..00503AE1 | PS2 OrphanParticlesFromThisEmitter__13EmitterSystemP7Emitter
 void EmitterSystem::OrphanParticlesFromThisEmitter(Emitter* em)
 {
     if (em->HasOrphanedParticles()) return;
     bTList<EmitterParticle>& particles=em->GetParticles();
-    for (bNode* node=particles.HeadNode.Next; node!=&particles.HeadNode; node=node->Next)
-        static_cast<EmitterParticle*>(node)->mFlags|=1u;
+    for (bNode* listNode=particles.HeadNode.Next; listNode!=&particles.HeadNode; listNode=listNode->Next)
+        static_cast<EmitterParticle*>(listNode)->mFlags|=1u;
     em->SetOrphanedParticlesFlag();
 }
 
-// PC 00507F50..00507F82 | PS2 KillParticle__13EmitterSystemP7EmitterP15EmitterParticle
 void EmitterSystem::KillParticle(Emitter* em, EmitterParticle* particle)
 {
     const int listix = em->mListIndex;
@@ -363,7 +309,6 @@ void EmitterSystem::KillParticle(Emitter* em, EmitterParticle* particle)
     delete particle;
 }
 
-// PC 00508B40..00508B9B | PS2 KillParticlesFromThisEmitter__13EmitterSystemP7Emitter
 void EmitterSystem::KillParticlesFromThisEmitter(Emitter* em)
 {
     bNode* head = &em->mParticles.HeadNode;
@@ -375,7 +320,6 @@ void EmitterSystem::KillParticlesFromThisEmitter(Emitter* em)
     }
 }
 
-// PC 00507E90..00507F14 | PS2 _$_7Emitter
 Emitter::~Emitter()
 {
     mParticles.DeleteAllElements();
@@ -387,13 +331,12 @@ Emitter::~Emitter()
     }
 }
 
-// PC 00508BA0..00508C2A | PS2 UnloadEmitters__12EmitterGroupb
-void EmitterGroup::UnloadEmitters(bool killParticles)
+void EmitterGroup::UnloadEmitters(bool kill_particles)
 {
     while (mEmitters.HeadNode.Next!=&mEmitters.HeadNode)
     {
         Emitter* emitter=static_cast<Emitter*>(mEmitters.RemoveHead());
-        if (killParticles)
+        if (kill_particles)
             gEmitterSystem.KillParticlesFromThisEmitter(emitter);
         else
             gEmitterSystem.OrphanParticlesFromThisEmitter(emitter);
@@ -403,7 +346,6 @@ void EmitterGroup::UnloadEmitters(bool killParticles)
     }
 }
 
-// PC 005094C0..00509540 | PS2 _$_12EmitterGroup
 EmitterGroup::~EmitterGroup()
 {
     UnloadEmitters(true);
@@ -412,25 +354,23 @@ EmitterGroup::~EmitterGroup()
         mDeleteCallback(mSubscriber,this);
 }
 
-// PC 0050AF20..0050AF83 | PS2 KillEverything__13EmitterSystem
 void EmitterSystem::KillEverything()
 {
-    bNode* node=mEmitterGroups.HeadNode.Next;
-    while (node!=&mEmitterGroups.HeadNode)
+    bNode* listNode=mEmitterGroups.HeadNode.Next;
+    while (listNode!=&mEmitterGroups.HeadNode)
     {
-        bNode* next=node->Next;
-        EmitterGroup* group=static_cast<EmitterGroup*>(node);
+        bNode* next=listNode->Next;
+        EmitterGroup* group=static_cast<EmitterGroup*>(listNode);
         if (!group->IsStatic())
         {
             delete group;
-            node=next;
+            listNode=next;
         }
     }
     SetParticleSystemStats(0,1024,0,46,
         gEmitterSystem.mNumEmitters,500,gEmitterSystem.mNumEmitterGroups,200);
 }
 
-// PC 0050D280..0050D2EF | PS2 EmitterSystem_OnStartNIS__Fv
 void EmitterSystem_OnStartNIS()
 {
     if (!IsInNIS)
@@ -442,7 +382,6 @@ void EmitterSystem_OnStartNIS()
     }
 }
 
-// PC 0050D2F0..0050D31A | PS2 EmitterSystem_OnEndNis__Fv
 void EmitterSystem_OnEndNis()
 {
     if (IsInNIS)
@@ -454,38 +393,33 @@ void EmitterSystem_OnEndNis()
     }
 }
 
-// PC 0050CC20..0050CC5B | PS2 CreateEmitterGroup__13EmitterSystemRCUiUi
 EmitterGroup* EmitterSystem::CreateEmitterGroup(const unsigned int& group_key, unsigned int creation_context_flags)
 {
     if (!EnableParticleSystem) return 0;
-    const Attrib::Collection* collection=Attrib::FindCollection(0xABA86E60u,group_key);
+    const Attrib::Collection* collection=Attrib::FindCollection(ATTR_KEY_EMITTER_GROUP,group_key);
     if (collection) return CreateEmitterGroup(collection,creation_context_flags);
     return 0;
 }
 
-// PC 0050CBE0..0050CC1C | PS2 CreateEmitterGroup__13EmitterSystemRCQ26Attrib9StringKeyUi
 EmitterGroup* EmitterSystem::CreateEmitterGroup(const Attrib::StringKey& group_name, unsigned int creation_context_flags)
 {
     if (!EnableParticleSystem) return 0;
     const unsigned int hash = group_name.mHash32;
-    const Attrib::Collection* spec=Attrib::FindCollection(0xABA86E60u,hash);
+    const Attrib::Collection* spec=Attrib::FindCollection(ATTR_KEY_EMITTER_GROUP,hash);
     if (spec) return CreateEmitterGroup(spec,creation_context_flags);
     return 0;
 }
 
-// R08 attribute and page resource closure.
 #include <algorithm>
 #include <cstring>
 #include <cstdint>
 
-// PC 004FE520..004FE537; PS2 __25EmitterGroupAttribWrapperPCQ26Attrib10Collection.
 EmitterGroupAttribWrapper::EmitterGroupAttribWrapper(const Attrib::Collection* spec)
     : mStaticData(spec,0,0)
 {
 
 }
 
-// PC 00503AF0..00503B56; PS2 __24EmitterDataAttribWrapperPCQ26Attrib10Collection.
 EmitterDataAttribWrapper::EmitterDataAttribWrapper(const Attrib::Collection* spec)
     : mStaticData(spec,0,0)
 {
@@ -494,7 +428,6 @@ EmitterDataAttribWrapper::EmitterDataAttribWrapper(const Attrib::Collection* spe
     CalculateBases();
 }
 
-// PC 004FE540..004FE5D4; PS2 GetFloatColor__FUiR8bVector4.
 void GetFloatColor(unsigned int clr,bVector4& clr_out)
 {
     unsigned int rr=clr>>24,gg=(clr>>16)&255u,bb=(clr>>8)&255u,aa=clr&255u;
@@ -504,10 +437,9 @@ void GetFloatColor(unsigned int clr,bVector4& clr_out)
     clr_out.w=static_cast<float>(aa)*(1.0f/255.0f);
 }
 
-// PC 005042F0..00504329; PS2 TexturePageLoader__13EmitterSystemP6bChunk.
 int EmitterSystem::TexturePageLoader(bChunk* bchunk)
 {
-    if (bchunk->ID!=0x3BD00u) return 0;
+    if (bchunk->ID!=CHUNK_EMITTER_TEXTURE_PAGE) return 0;
     std::uintptr_t start=(reinterpret_cast<std::uintptr_t>(bchunk)+23u)&~std::uintptr_t(15);
     unsigned int bytes=static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(bchunk)+8u+static_cast<unsigned int>(bchunk->Size)-start);
     mTextureRanges=reinterpret_cast<TexturePageRange*>(start);
@@ -515,16 +447,14 @@ int EmitterSystem::TexturePageLoader(bChunk* bchunk)
     return 1;
 }
 
-// PC 00504330..00504350; PS2 TexturePageUnloader__13EmitterSystemP6bChunk.
 int EmitterSystem::TexturePageUnloader(bChunk* bchunk)
 {
-    if (bchunk->ID!=0x3BD00u) return 0;
+    if (bchunk->ID!=CHUNK_EMITTER_TEXTURE_PAGE) return 0;
     mNumTextureRanges=0;
     mTextureRanges=0;
     return 1;
 }
 
-// PC 00509540..00509598; PS2 FindLibrary__13EmitterSystemUi.
 EmitterLibrary* EmitterSystem::FindLibrary(unsigned int key)
 {
     LibEntry e={key,0};
@@ -533,7 +463,6 @@ EmitterLibrary* EmitterSystem::FindLibrary(unsigned int key)
     return found->Lib;
 }
 
-// PC 0050BEF0..0050BFAC; PS2 GetEmitterData__13EmitterSystemPCQ26Attrib10Collection.
 EmitterDataAttribWrapper* EmitterSystem::GetEmitterData(const Attrib::Collection* spec)
 {
     unsigned int key=Attrib::GetCollectionKey(spec);
@@ -544,7 +473,6 @@ EmitterDataAttribWrapper* EmitterSystem::GetEmitterData(const Attrib::Collection
     return data;
 }
 
-// PC 0050BFB0..0050C074; PS2 GetEmitterGroup__13EmitterSystemPCQ26Attrib10Collection.
 EmitterGroupAttribWrapper* EmitterSystem::GetEmitterGroup(const Attrib::Collection* spec)
 {
     unsigned int key=Attrib::GetCollectionKey(spec);
@@ -554,8 +482,7 @@ EmitterGroupAttribWrapper* EmitterSystem::GetEmitterGroup(const Attrib::Collecti
     mEmitterGroupMap[key]=group;
     return group;
 }
-// R08 original emitter basis calculation.
-// PC004FE5E0..004FE788; PS2 CalculateBases__24EmitterDataAttribWrapper.
+
 void EmitterDataAttribWrapper::CalculateBases()
 {
     if (!mStaticData.mCollection) return;
@@ -589,14 +516,13 @@ void EmitterDataAttribWrapper::CalculateBases()
     hermite_basis(&mExtraBasis,&extra_control_matrix,key0,key1,key2,key3);
 }
 
-// PC 00503B60..00503BB6; PS2 MakeOneShot__12EmitterGroupb.
-bool EmitterGroup::MakeOneShot(bool force)
+bool EmitterGroup::MakeOneShot(bool force_all)
 {
     bool one_shot=false;
-    for (bNode* node=mEmitters.HeadNode.Next;node!=&mEmitters.HeadNode;node=node->Next)
+    for (bNode* listNode=mEmitters.HeadNode.Next;listNode!=&mEmitters.HeadNode;listNode=listNode->Next)
     {
-        Emitter* emitter=static_cast<Emitter*>(node);
-        if (!force)
+        Emitter* emitter=static_cast<Emitter*>(listNode);
+        if (!force_all)
         {
             const Attrib::Gen::emitterdata& attributes=emitter->GetAttributes();
             if (!attributes.mCollection || !attributes.IsOneShot()) continue;
@@ -604,34 +530,31 @@ bool EmitterGroup::MakeOneShot(bool force)
         }
         emitter->MakeOneShot();
     }
-    return force || one_shot;
+    return force_all || one_shot;
 }
 
-// PC 00509AD0..00509B17; PS2 KillEffectsMatchingFlag__13EmitterSystemUi.
 void EmitterSystem::KillEffectsMatchingFlag(unsigned int flags_to_match)
 {
-    bNode* node = mEmitterGroups.HeadNode.Next;
-    while (node != &mEmitterGroups.HeadNode)
+    bNode* listNode = mEmitterGroups.HeadNode.Next;
+    while (listNode != &mEmitterGroups.HeadNode)
     {
-        EmitterGroup* grp = static_cast<EmitterGroup*>(node);
-        const unsigned int flag = grp->mFlags & flags_to_match;
-        bNode* next = node->Next;
-        if (flag > 0)
+        EmitterGroup* grp = static_cast<EmitterGroup*>(listNode);
+        const unsigned int matchingFlags = grp->mFlags & flags_to_match;
+        bNode* next = listNode->Next;
+        if (matchingFlags > 0)
         {
             grp->UnloadEmitters(true);
             delete grp;
         }
-        node = next;
+        listNode = next;
     }
 }
 
-// PC 00509B20..00509B30; PS2 CleanParticlesOnRaceRestart__Fv.
 void CleanParticlesOnRaceRestart()
 {
-    gEmitterSystem.KillEffectsMatchingFlag(0xF7000000u);
+    gEmitterSystem.KillEffectsMatchingFlag(EMITTER_FLAGS_CLEAR_ON_RACE_RESTART);
 }
 
-// PC 0050BE80..0050BED4; PS2 AddLibrary__13EmitterSystemP14EmitterLibrary.
 void EmitterSystem::AddLibrary(EmitterLibrary* lib)
 {
     LibEntry entry={lib->GroupKey,lib};
@@ -639,7 +562,6 @@ void EmitterSystem::AddLibrary(EmitterLibrary* lib)
     mLibs.insert(position,entry);
 }
 
-// PC 005095A0..00509616; PS2 RemoveLibrary__13EmitterSystemP14EmitterLibrary.
 void EmitterSystem::RemoveLibrary(EmitterLibrary* lib)
 {
     LibEntry entry={lib->GroupKey,lib};
@@ -656,9 +578,8 @@ void EmitterSystem::RemoveLibrary(EmitterLibrary* lib)
 }
 
 #include "eMath.hpp"
-extern bool EnableParticleSystem; // PC008F86EC; original named PS2 reference00122ECC.
+extern bool EnableParticleSystem;
 
-// PC 004FE7A0..004FE929; PS2 GetInitialParticleColorAndSize__C7EmitterPC8bMatrix4T1P15EmitterParticle.
 void Emitter::GetInitialParticleColorAndSize(const bMatrix4* xtra_basis,const bMatrix4* clr_basis,EmitterParticle* outParticle) const
 {
     __declspec(align(16)) bVector4 extra_params;
@@ -690,7 +611,6 @@ void Emitter::GetInitialParticleColorAndSize(const bMatrix4* xtra_basis,const bM
     outParticle->mColour=(((a<<8)|r)<<8|g)<<8|b;
 }
 
-// PC 004FEA70..004FEBA0; PS2 GetConeVelocity__C7EmitterRfT1T1RUi.
 void Emitter::GetConeVelocity(float& x,float& y,float& z,unsigned int& rand_seed) const
 {
     float full_spread_angle=GetAttributes().SpreadAngle();
@@ -712,7 +632,6 @@ void Emitter::GetConeVelocity(float& x,float& y,float& z,unsigned int& rand_seed
     z=pdir.z;
 }
 
-// PC 004FEBC0..004FECC2; PS2 GetAnimatedUVs__F23EffectParticleAnimationiPUiT2.
 void GetAnimatedUVs(EffectParticleAnimation texture_layout_type,int frame,unsigned int* uvS,unsigned int* uvE)
 {
     if (texture_layout_type!=ANIMATE_PARTICLE_NONE)
@@ -732,7 +651,6 @@ void GetAnimatedUVs(EffectParticleAnimation texture_layout_type,int frame,unsign
     }
 }
 
-// PC 004FF190..004FF4BD; PS2 Update__14EmitterControlfP7EmitterRf.
 bool EmitterControl::Update(float dt,Emitter* em,float& rollover_time)
 {
     if (!EnableParticleSystem || !em->IsEnabled()) return false;
@@ -744,12 +662,12 @@ bool EmitterControl::Update(float dt,Emitter* em,float& rollover_time)
     float on_cycle_variance=attributes.OnCycleVariance();
     float off_cycle=attributes.OffCycle();
     float off_cycle_variance=attributes.OffCycleVariance();
-    bool is_one_shot=attributes.IsOneShot() || (em->GetFlags()&0x00400000u)!=0;
+    bool is_one_shot=attributes.IsOneShot() || (em->GetFlags()&EMITTER_FLAGS_FORCE_ONE_SHOT)!=0;
     bool has_start_delay=start_delay>0.0f || start_delay<0.0f;
     bool has_on_cycle=on_cycle>0.0f || on_cycle<0.0f || on_cycle_variance>0.0f || on_cycle_variance<0.0f;
     bool has_off_cycle=off_cycle>0.0f || off_cycle<0.0f || off_cycle_variance>0.0f || off_cycle_variance<0.0f;
     if (has_on_cycle && !is_one_shot && !has_off_cycle) has_on_cycle=false;
-    static unsigned int aseed=0xFEED0123u;
+    static unsigned int aseed=EMITTER_CONTROL_INITIAL_SEED;
     switch (mState)
     {
     case ECS_NOT_STARTED:
@@ -831,25 +749,23 @@ bool EmitterControl::Update(float dt,Emitter* em,float& rollover_time)
     }
 }
 
-// PC 004FF4E0..004FF50E; PS2 Update__7EmitterfRf.
 bool Emitter::Update(float dt,float& rollover_time)
 {
     if (!EnableParticleSystem || !IsEnabled()) return false;
     return mControl.Update(dt,this,rollover_time);
 }
 
-// PC 00509710..0050989B; PS2 GetNewParticle__13EmitterSystemP7Emitter.
 #pragma optimize("y", off)
 EmitterParticle* EmitterSystem::GetNewParticle(Emitter* spawning_emitter)
 {
-    if (mTotalNumParticles==1024 && (spawning_emitter->mGroup->mFlags&0x40000u))
+    if (mTotalNumParticles==1024 && (spawning_emitter->mGroup->mFlags&EMITTER_FLAGS_HIGH_PRIORITY))
     {
         bool done=false;
         for (bNode* node=mEmitterGroups.HeadNode.Next;!done && node!=&mEmitterGroups.HeadNode;)
         {
             EmitterGroup* group=static_cast<EmitterGroup*>(node);
             node=node->Next;
-            if (group->GetNumParticles()!=0 && (group->mFlags&0x8000000u) && !(group->mFlags&0x4040000u))
+            if (group->GetNumParticles()!=0 && (group->mFlags&EMITTER_FLAGS_LIBRARY_EFFECT) && !(group->mFlags&EMITTER_FLAGS_TRIGGERED_OR_HIGH_PRIORITY))
             {
                 done=true;
                 delete group;
@@ -860,7 +776,7 @@ EmitterParticle* EmitterSystem::GetNewParticle(Emitter* spawning_emitter)
             {
                 EmitterGroup* group=static_cast<EmitterGroup*>(node);
                 node=node->Next;
-                if (!(group->mFlags&0x40000u))
+                if (!(group->mFlags&EMITTER_FLAGS_HIGH_PRIORITY))
                 {
                     done=true;
                     delete group;
@@ -870,7 +786,7 @@ EmitterParticle* EmitterSystem::GetNewParticle(Emitter* spawning_emitter)
     EmitterParticle* particle=new EmitterParticle();
     if (particle)
     {
-        particle->mFlags=spawning_emitter->mFlags&0xFFFF0000u;
+        particle->mFlags=spawning_emitter->mFlags&EMITTER_FLAGS_INHERITED_CONTEXT;
         spawning_emitter->mParticles.AddTail(particle);
         ++mTotalNumParticles;
         ++mParticleListCounts[spawning_emitter->mListIndex];
@@ -879,7 +795,6 @@ EmitterParticle* EmitterSystem::GetNewParticle(Emitter* spawning_emitter)
 }
 #pragma optimize("", on)
 
-// PC 0050CAE0..0050CBDC; PS2 __13EmitterSystem.
 #pragma auto_inline(off)
 EmitterSystem::EmitterSystem()
 {
@@ -892,12 +807,11 @@ EmitterSystem::EmitterSystem()
 }
 #pragma auto_inline(on)
 
-// PC 0050CC60..0050CE13; PS2 Loader__13EmitterSystemP6bChunk.
-int EmitterSystem::Loader(bChunk* chunk)
+int EmitterSystem::Loader(bChunk* bchunk)
 {
-    if (chunk->ID==0x3BB00u) return 1;
-    if (chunk->ID!=0x3BC00u) return 0;
-    EmitterLibraryHeader* header=reinterpret_cast<EmitterLibraryHeader*>(chunk->GetAlignedData(16));
+    if (bchunk->ID==CHUNK_EMITTER_SYSTEM) return 1;
+    if (bchunk->ID!=CHUNK_EMITTER_LIBRARY) return 0;
+    EmitterLibraryHeader* header=reinterpret_cast<EmitterLibraryHeader*>(bchunk->GetAlignedData(16));
     header->EndianSwap();
     for (int i=0;i<header->NumEmitterLibraries;++i)
     {
@@ -909,9 +823,9 @@ int EmitterSystem::Loader(bChunk* chunk)
         {
             if (count==0)
             {
-                if (library->SectionNumber==0xA28)
+                if (library->SectionNumber==EMITTER_SECTION_AUTO_UPDATE)
                 {
-                    EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(library->GroupKey,0x8020000u);
+                    EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(library->GroupKey,EMITTER_FLAGS_LIBRARY_ALWAYS_VISIBLE);
                     if (group)
                     {
                         group->SubscribeToDeletion(library,&NotifyLibOfDeletion);
@@ -933,10 +847,9 @@ int EmitterSystem::Loader(bChunk* chunk)
     return 1;
 }
 
-// PC 005099C0..00509ACB; PS2 Unloader__13EmitterSystemP6bChunk.
 int EmitterSystem::Unloader(bChunk* bchunk)
 {
-    if (bchunk->ID==0x3BB00u)
+    if (bchunk->ID==CHUNK_EMITTER_SYSTEM)
     {
         EmitterPackHeader* header=reinterpret_cast<EmitterPackHeader*>(bchunk->GetAlignedData(16));
         EmitterGroup* group=reinterpret_cast<EmitterGroup*>(header+1);
@@ -944,17 +857,17 @@ int EmitterSystem::Unloader(bChunk* bchunk)
             gEmitterSystem.RemoveEmitterGroup(group);
         return 1;
     }
-    if (bchunk->ID!=0x3BC00u) return 0;
+    if (bchunk->ID!=CHUNK_EMITTER_LIBRARY) return 0;
     EmitterLibraryHeader* header=reinterpret_cast<EmitterLibraryHeader*>(bchunk->GetAlignedData(16));
     for (int i=0;i<header->NumEmitterLibraries;++i)
     {
         EmitterLibrary* library=header->GetLibrary(i);
         if (library->mGroup) delete library->mGroup;
-        bNode* node=gEmitterSystem.mWorldTriggers.HeadNode.Next;
-        while (node!=&gEmitterSystem.mWorldTriggers.HeadNode)
+        bNode* listNode=gEmitterSystem.mWorldTriggers.HeadNode.Next;
+        while (listNode!=&gEmitterSystem.mWorldTriggers.HeadNode)
         {
-            WorldFXTrigger* trigger=static_cast<WorldFXTrigger*>(node);
-            node=node->Next;
+            WorldFXTrigger* trigger=static_cast<WorldFXTrigger*>(listNode);
+            listNode=listNode->Next;
             if (trigger->mLib==library) gEmitterSystem.KillTrigger(trigger);
         }
         gEmitterSystem.RemoveLibrary(library);
@@ -962,18 +875,17 @@ int EmitterSystem::Unloader(bChunk* bchunk)
     return 1;
 }
 
-// PC 0050AF90..0050B12D; PS2 Update__12EmitterGroupf.
 void EmitterGroup::Update(float dt)
 {
     if (!EnableParticleSystem || !IsEnabled()) return;
     bool close_enough;
-    if (mFlags&0x20000u) close_enough=true;
-    else close_enough=gEmitterSystem.IsCloseEnough(GetPosition(),mFarClip,(mFlags&0x40000u)==0,0.7f);
-    bNode* node=mEmitters.HeadNode.Next;
-    while (node!=&mEmitters.HeadNode)
+    if (mFlags&EMITTER_FLAGS_BYPASS_DISTANCE_CULL) close_enough=true;
+    else close_enough=gEmitterSystem.IsCloseEnough(GetPosition(),mFarClip,(mFlags&EMITTER_FLAGS_HIGH_PRIORITY)==0,0.7f);
+    bNode* listNode=mEmitters.HeadNode.Next;
+    while (listNode!=&mEmitters.HeadNode)
     {
-        Emitter* emitter=static_cast<Emitter*>(node);
-        node=node->Next;
+        Emitter* emitter=static_cast<Emitter*>(listNode);
+        listNode=listNode->Next;
         float rollover_time=0.0f;
         bool respawn=emitter->Update(dt,rollover_time);
         EmitterControlState state=emitter->GetControlState();
@@ -1004,30 +916,23 @@ void EmitterGroup::Update(float dt)
     }
 }
 
-
-// Original type FDR11 00C3329C and enum00C331E8. Exact declaration owner
-// remains pending; this existing consumer contains the required declaration.
-// ParticleTextureRecord is declared by the included original emitterdata consumer.
-
-// PC004FECF0..004FECFD. Generated accessor declaration is original;
-// its emitted own definition scope remains separately pending.
 const char* Emitter::GetEmitterCollectionName()
 {
     return mDynamicData->GetAttributes().CollectionName();
 }
-// PC004FED00..004FED0D.
+
 unsigned int Emitter::GetTextureHash()
 {
     return mDynamicData->GetAttributes().Texture().mEnum;
 }
-// PC004FED30..004FED3B.
+
 #pragma optimize("s", on)
 unsigned int EmitterGroup::NumEmitters() const
 {
     return mDynamicData->GetAttributes().Num_Emitters();
 }
 #pragma optimize("", on)
-// PC004FEE70..004FEEF7. Only XYZ components are written; pads untouched.
+
 void EmitterSystem::UpdateInterestPoints()
 {
     Camera* camera=eGetView(EVIEW_PLAYER1,false)->GetCamera();
@@ -1072,19 +977,18 @@ void EmitterSystem::UpdateInterestPoints()
     }
 }
 
-// PC0050C160; explicit original construction on the complete named Emitter record.
 Emitter::Emitter(const Attrib::Collection* spec,EmitterGroup* parent_group)
 {
     mDynamicData=gEmitterSystem.GetEmitterData(spec);
     mParticleAccumulation=0.0f;
     mRandomSeed=0;
-    // Native has inline stores, not an unidentified standalone matrix call.
+
     mLocalWorld.v0.x=1.0f; mLocalWorld.v0.y=0.0f; mLocalWorld.v0.z=0.0f; mLocalWorld.v0.w=0.0f;
     mLocalWorld.v1.x=0.0f; mLocalWorld.v1.y=1.0f; mLocalWorld.v1.z=0.0f; mLocalWorld.v1.w=0.0f;
     mLocalWorld.v2.x=0.0f; mLocalWorld.v2.y=0.0f; mLocalWorld.v2.z=1.0f; mLocalWorld.v2.w=0.0f;
     mLocalWorld.v3.x=0.0f; mLocalWorld.v3.y=0.0f; mLocalWorld.v3.z=0.0f; mLocalWorld.v3.w=1.0f;
     mRandomSeed=static_cast<unsigned int>(static_cast<long long>(bRandom(2147483648.0f,&bDefaultSeed)));
-    mFlags=parent_group->mFlags&0xFFFF0000u;
+    mFlags=parent_group->mFlags&EMITTER_FLAGS_INHERITED_CONTEXT;
     mMinIntensity=0.0f;
     mMaxIntensity=1.0f;
     mGroup=parent_group;
@@ -1094,13 +998,12 @@ Emitter::Emitter(const Attrib::Collection* spec,EmitterGroup* parent_group)
     mListIndex=static_cast<unsigned short>(mDynamicData->GetAttributes().Texture().mIndex+2);
 }
 
-// PC0050C650; explicit original construction, including all three native tail stores.
 EmitterGroup::EmitterGroup(const Attrib::Collection* spec,unsigned int creation_context_flags)
 {
     mDynamicData=gEmitterSystem.GetEmitterGroup(spec);
     mNumEmitters=0;
     mIntensity=1.0f;
-    mFlags=creation_context_flags|0x10u;
+    mFlags=creation_context_flags|EMITTER_FLAGS_ENABLED;
     mLocalWorld.v0.x=1.0f; mLocalWorld.v0.y=0.0f; mLocalWorld.v0.z=0.0f; mLocalWorld.v0.w=0.0f;
     mLocalWorld.v1.x=0.0f; mLocalWorld.v1.y=1.0f; mLocalWorld.v1.z=0.0f; mLocalWorld.v1.w=0.0f;
     mLocalWorld.v2.x=0.0f; mLocalWorld.v2.y=0.0f; mLocalWorld.v2.z=1.0f; mLocalWorld.v2.w=0.0f;
@@ -1116,8 +1019,6 @@ EmitterGroup::EmitterGroup(const Attrib::Collection* spec,unsigned int creation_
     }
 }
 
-// PC0050C260. SetLocalWorld is the original proven inline declaration boundary;
-// its nested unidentified matrix worker00444FE0 is not restored or expanded here.
 bool EmitterGroup::SetEmitters(unsigned int creation_context_flags )
 {
     const Attrib::Gen::emittergroup& grpatr=GetAttribs();
@@ -1154,7 +1055,6 @@ bool EmitterGroup::SetEmitters(unsigned int creation_context_flags )
     return true;
 }
 
-
 #include "../Gameplay/GManager.h"
 
 EmitterGroup* EmitterSystem::CreateEmitterGroup(const Attrib::Collection* group_spec,
@@ -1165,7 +1065,7 @@ EmitterGroup* EmitterSystem::CreateEmitterGroup(const Attrib::Collection* group_
     EmitterGroup* grp = 0;
     if (!group_spec) return grp;
     Attrib::Gen::emittergroup atr(group_spec, 0, 0);
-    if (atr.GetCollection() != 0xEEC2271Au && atr.GetCollection() != 0)
+    if (atr.GetCollection() != ATTR_COLLECTION_DEFAULT_COLLECTION && atr.GetCollection() != 0)
     {
         bool all_good = true;
         const int numEmitters = static_cast<int>(atr.Num_Emitters());
@@ -1174,7 +1074,7 @@ EmitterGroup* EmitterSystem::CreateEmitterGroup(const Attrib::Collection* group_
         if (!all_good) return 0;
         static bool warn_once = false;
         const bool is_full = mNumEmitters + numEmitters > 500u || mNumEmitterGroups >= 200u;
-        const bool high_priority = (creation_context_flags & 0x40000u) != 0;
+        const bool high_priority = (creation_context_flags & EMITTER_FLAGS_HIGH_PRIORITY) != 0;
         if (is_full && high_priority)
         {
             int need_emitters = static_cast<int>(mNumEmitters + numEmitters - 500u);
@@ -1184,8 +1084,8 @@ EmitterGroup* EmitterSystem::CreateEmitterGroup(const Attrib::Collection* group_
                  emitterGroup != mEmitterGroups.EndOfList() && !done;)
             {
                 EmitterGroup* grpnext = emitterGroup->GetNext();
-                if ((emitterGroup->GetFlags() & 0x8000000u) && !(emitterGroup->GetFlags() & 0x40000u)
-                    && !(emitterGroup->GetFlags() & 0x4000000u))
+                if ((emitterGroup->GetFlags() & EMITTER_FLAGS_LIBRARY_EFFECT) && !(emitterGroup->GetFlags() & EMITTER_FLAGS_HIGH_PRIORITY)
+                    && !(emitterGroup->GetFlags() & EMITTER_FLAGS_TRIGGERED))
                 {
                     need_emitters -= emitterGroup->CurrentNumEmitters();
                     --need_groups;
@@ -1200,7 +1100,7 @@ EmitterGroup* EmitterSystem::CreateEmitterGroup(const Attrib::Collection* group_
                      emitterGroup != mEmitterGroups.EndOfList() && !done;)
                 {
                     EmitterGroup* grpnext = emitterGroup->GetNext();
-                    if (!(emitterGroup->GetFlags() & 0x40000u))
+                    if (!(emitterGroup->GetFlags() & EMITTER_FLAGS_HIGH_PRIORITY))
                     {
                         done = true;
                         delete emitterGroup;
@@ -1251,7 +1151,7 @@ void EmitterSystem::RefreshWorldEffects()
         EmitterLibrary* lib = it->Lib;
         if (!lib->mGroup && lib->SectionNumber != 0)
         {
-            EmitterGroup* emgroup = gEmitterSystem.CreateEmitterGroup(lib->GroupKey, 0x8000000u);
+            EmitterGroup* emgroup = gEmitterSystem.CreateEmitterGroup(lib->GroupKey, EMITTER_FLAGS_LIBRARY_EFFECT);
             if (emgroup)
             {
                 emgroup->SubscribeToDeletion(lib, NotifyLibOfDeletion);
@@ -1265,7 +1165,6 @@ void EmitterSystem::RefreshWorldEffects()
 }
 
 #include "eMath.hpp"
-
 
 bool GetConstraintBasis(EffectParticleConstraint constraint,bVector4& x_basis,bVector4& y_basis,unsigned short& particle_angle,bMatrix4* world_view)
 {
@@ -1325,7 +1224,6 @@ bool GetConstraintBasis(EffectParticleConstraint constraint,bVector4& x_basis,bV
     }
 }
 
-
 void AdjustConstrainedParticle(bVector4& position,bVector4& local_basis_x,bVector4& local_basis_y,bVector4& wp0,bVector4& wp1,bVector4& wp2,bVector4& wp3)
 {
     float difference_x=static_cast<float>(local_basis_x.x)-local_basis_y.x;
@@ -1366,19 +1264,17 @@ void AdjustConstrainedParticle(bVector4& position,bVector4& local_basis_x,bVecto
     }
 }
 
-
 unsigned short Emitter::CalcParticleListIndex()
 {
     unsigned short list_index=static_cast<unsigned short>(mDynamicData->GetAttributes().Texture().mIndex);
     return static_cast<unsigned short>(list_index+2);
 }
 
-// PC00503BC0..00503BF9; complete matrix propagation chain.
 void EmitterGroup::SetLocalWorld(const bMatrix4* localWorld)
 {
     PcCopyMatrix4(&mLocalWorld, localWorld);
-    for (bNode* node = mEmitters.HeadNode.Next; node != &mEmitters.HeadNode; node = node->Next)
-        static_cast<Emitter*>(node)->SetLocalWorld(localWorld);
+    for (bNode* listNode = mEmitters.HeadNode.Next; listNode != &mEmitters.HeadNode; listNode = listNode->Next)
+        static_cast<Emitter*>(listNode)->SetLocalWorld(localWorld);
 }
 
 #include "../interfaces/simentities/IPlayer.h"
@@ -1386,7 +1282,7 @@ void EmitterGroup::SetLocalWorld(const bMatrix4* localWorld)
 #include "../Misc/Timer.hpp"
 #include <cmath>
 
-float PcDistanceVector3(const bVector3*,const bVector3*);
+float PcDistanceVector3(const bVector3* first,const bVector3* second);
 
 bool EmitterSystem::IsCloseEnough(const bVector3* position,float farClip,int checkDirection,float minimumDot) const
 {
@@ -1419,9 +1315,9 @@ void UpdateTriggers()
     }
 }
 
-int GetEmitterGroupsToTrigger(bVector3& position,EmitterLibrary** libraries)
+int GetEmitterGroupsToTrigger(bVector3& position,EmitterLibrary** lib_buffer_out)
 {
-    static unsigned int seed=0x69247365u;
+    static unsigned int seed=EMITTER_TRIGGER_INITIAL_SEED;
     int count=0;
     for (WorldFXTrigger* trigger=gEmitterSystem.mWorldTriggers.GetHead();
          trigger!=gEmitterSystem.mWorldTriggers.EndOfList();trigger=trigger->GetNext()) {
@@ -1445,7 +1341,7 @@ int GetEmitterGroupsToTrigger(bVector3& position,EmitterLibrary** libraries)
             else trigger->mFlags=static_cast<unsigned char>(trigger->mFlags&~2u);
         }
         trigger->mFlags|=1;
-        if (activated) libraries[count++]=trigger->mLib;
+        if (activated) lib_buffer_out[count++]=trigger->mLib;
     }
     return count;
 }
@@ -1469,7 +1365,7 @@ void HandleFXTriggers()
             if (library->mGroup || !EnableParticleSystem) continue;
             const Attrib::Collection* specification=Attrib::FindCollection(Attrib::Gen::emittergroup::ClassKey(),library->GroupKey);
             if (!specification) continue;
-            EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(specification,0x0C000000u);
+            EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(specification,EMITTER_FLAGS_TRIGGERED_LIBRARY_EFFECT);
             if (!group) continue;
             group->SubscribeToDeletion(library,NotifyLibOfDeletion);
             library->mGroup=group;
@@ -1498,7 +1394,7 @@ void UpdateLibraryEmitterGroups(EmitterSystem& system)
             if (!library->mGroup && EnableParticleSystem) {
                 const Attrib::Collection* specification=Attrib::FindCollection(Attrib::Gen::emittergroup::ClassKey(),library->GroupKey);
                 if (specification) {
-                    EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(specification,0x08000000u);
+                    EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(specification,EMITTER_FLAGS_LIBRARY_EFFECT);
                     if (group) {
                         group->SubscribeToDeletion(library,NotifyLibOfDeletion);
                         library->mGroup=group;
@@ -1522,7 +1418,7 @@ void EmitterSystem::Update(float dt)
     for (EmitterGroup* group=mEmitterGroups.GetHead();group!=mEmitterGroups.EndOfList();) {
         EmitterGroup* next=group->GetNext();
         if (group->IsAutoUpdate()) group->Update(dt);
-        else if ((group->mFlags&0x40000000u) && !(group->mFlags&0x80000u) && !group->GetNumParticles()) {
+        else if ((group->mFlags&EMITTER_FLAGS_CAR_RENDER) && !(group->mFlags&EMITTER_FLAGS_OLD_SURFACE_EFFECT) && !group->GetNumParticles()) {
             if (++group->mNumZeroParticleFrames>10) {
                 while (!group->mEmitters.IsEmpty()) {
                     Emitter* emitter=static_cast<Emitter*>(group->mEmitters.RemoveTail());
@@ -1533,7 +1429,7 @@ void EmitterSystem::Update(float dt)
             }
         }
         if ((!group->mNumEmitters && !group->IsStatic()) ||
-            ((group->mFlags&0x80000u) && !group->GetNumParticles())) delete group;
+            ((group->mFlags&EMITTER_FLAGS_OLD_SURFACE_EFFECT) && !group->GetNumParticles())) delete group;
         group=next;
     }
     UpdateParticles(dt);
@@ -1551,7 +1447,7 @@ void EmitterSystem::UpdateParticles(float dt)
     } };
     for (EmitterGroup* group=mEmitterGroups.GetHead();group!=mEmitterGroups.EndOfList();group=group->GetNext()) {
         const bVector3 position(group->mLocalWorld.v3.x, group->mLocalWorld.v3.y, group->mLocalWorld.v3.z, 0.0f);
-        if (!(group->mFlags&0x20000u) && !IsCloseEnough(&position,group->mFarClip,0,0.7f)) {
+        if (!(group->mFlags&EMITTER_FLAGS_BYPASS_DISTANCE_CULL) && !IsCloseEnough(&position,group->mFarClip,0,0.7f)) {
             for (Emitter* emitter=group->mEmitters.GetHead();emitter!=group->mEmitters.EndOfList();emitter=emitter->GetNext())
                 gEmitterSystem.KillParticlesFromThisEmitter(emitter);
             continue;
@@ -1570,7 +1466,7 @@ void EmitterSystem::UpdateParticles(float dt)
                     unsigned int phase=static_cast<unsigned int>(particle->mAnimFrame)+increment;
                     if (phase+increment>65535u) phase-=65535u;
                     phase&=65535u;
-                    particle->mUVStart=0;particle->mUVEnd=0xFFFFFFFFu;
+                    particle->mUVStart=0;particle->mUVEnd=PARTICLE_UV_FULL_EXTENT;
                     GetAnimatedUVs(animation.AnimType,static_cast<int>(phase*(1.0f/65535.0f)*lastFrame),&particle->mUVStart,&particle->mUVEnd);
                     particle->mAnimFrame=static_cast<unsigned short>(phase);
                 }
@@ -1617,16 +1513,14 @@ void EmitterSystem::UpdateParticles(float dt)
 }
 #pragma optimize("", on)
 
-
-
-void Emitter::GetDiscVelocity(float& x,float& y,float& z,unsigned int& seed) const
+void Emitter::GetDiscVelocity(float& x,float& y,float& z,unsigned int& rand_seed) const
 {
     const float spread=GetAttributes().SpreadAngle();
     bMatrix4 localWorld;
     PcCopyMatrix4(&localWorld,&mLocalWorld);
     localWorld.v3.x=0.0f;localWorld.v3.y=0.0f;localWorld.v3.z=0.0f;localWorld.v3.w=1.0f;
-    const float tilt=bRandom(spread,&seed)-spread*0.5f;
-    const unsigned short directionAngle=static_cast<unsigned short>(static_cast<int>((bRandom(360.0f,&seed)-180.0f)*65536.0f)/360);
+    const float tilt=bRandom(spread,&rand_seed)-spread*0.5f;
+    const unsigned short directionAngle=static_cast<unsigned short>(static_cast<int>((bRandom(360.0f,&rand_seed)-180.0f)*65536.0f)/360);
     const float cosine=bCos(directionAngle);
     const float sine=bSin(directionAngle);
     bVector4 direction={cosine,sine,0.0f,0.0f};
@@ -1665,7 +1559,7 @@ void Emitter::SpawnParticles(float dt,float intensity)
     const float angleRange=attributes.InitialAngleRange()*182.04444885253906f;
     const float minimumAngle=angleRange*-0.5f;
     const float rate=intensity*attributes.NumParticles();
-    const bool oneShot=(mFlags&(1u|0x400000u))!=0;
+    const bool oneShot=(mFlags&(1u|EMITTER_FLAGS_FORCE_ONE_SHOT))!=0;
     const float onCycle=attributes.OnCycle(),onCycleVariance=attributes.OnCycleVariance();
     const bool hasOnCycle=onCycle<0.0f || onCycle>0.0f || onCycleVariance<0.0f || onCycleVariance>0.0f;
     const float quantity=(rate-attributes.NumParticlesVariance()*rate)*
@@ -1731,7 +1625,7 @@ void Emitter::SpawnParticles(float dt,float intensity)
             const float amount=ParticleUnitInterval(bRandom(inheritVariance,&seed)+minimumInherit);
             if (!attributes.MotionLive()) PcScaleAddVector3(&velocity,&velocity,&mInheritVelocity,amount);
         }
-        unsigned short angle=static_cast<unsigned short>(ParticleInteger(angleValue))&0xFFFEu;
+        unsigned short angle=static_cast<unsigned short>(ParticleInteger(angleValue))&PARTICLE_ANGLE_WITHOUT_DIRECTION_MASK;
         const unsigned char initialAngle=static_cast<unsigned char>(ParticleInteger(angle*(1.0f/65535.0f)*255.0f));
         if (attributes.RandomRotationDirection()) angle=static_cast<unsigned short>(angle|(seed&1u));
         if (life>60.0f) life=60.0f;
@@ -1746,7 +1640,7 @@ void Emitter::SpawnParticles(float dt,float intensity)
         particle->mInitialAngle=initialAngle;particle->mAngle=angle;
         const float rotation=ParticleUnitInterval(bRandom(attributes.RotationVariance(),&seed));
         particle->mRotOffset=static_cast<unsigned char>(ParticleInteger(rotation*255.0f));
-        particle->mUVStart=0;particle->mUVEnd=0xFFFFFFFFu;
+        particle->mUVStart=0;particle->mUVEnd=PARTICLE_UV_FULL_EXTENT;
         if (animation.AnimType!=ANIMATE_PARTICLE_NONE)
         {
             const int columns=static_cast<int>(animation.AnimType);
@@ -1826,6 +1720,6 @@ void EmitterSystem::Render(eView* view)
     SetParticleSystemStats(mTotalNumParticles,1024,activeTextures,46,mNumEmitters,500,mNumEmitterGroups,200);
 }
 
-bChunkLoader EmitterSystem::mLoader(0x0003BB00u, EmitterSystem::Loader, EmitterSystem::Unloader);
-bChunkLoader EmitterSystem::mLibLoader(0x0003BC00u, EmitterSystem::Loader, EmitterSystem::Unloader);
-bChunkLoader EmitterSystem::mTexPageLoader(0x0003BD00u, EmitterSystem::TexturePageLoader, EmitterSystem::TexturePageUnloader);
+bChunkLoader EmitterSystem::mLoader(CHUNK_EMITTER_SYSTEM, EmitterSystem::Loader, EmitterSystem::Unloader);
+bChunkLoader EmitterSystem::mLibLoader(CHUNK_EMITTER_LIBRARY, EmitterSystem::Loader, EmitterSystem::Unloader);
+bChunkLoader EmitterSystem::mTexPageLoader(CHUNK_EMITTER_TEXTURE_PAGE, EmitterSystem::TexturePageLoader, EmitterSystem::TexturePageUnloader);

@@ -1,3 +1,9 @@
+#include "../Identifiers/GameplayFlags.hpp"
+#include "../Identifiers/WorldFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/MenuText.hpp"
 #include "../interfaces/simables/IAI.h"
 #include "../world/WCollisionAssets.h"
 #include "../world/WRoadNetwork.h"
@@ -58,8 +64,6 @@ inline void GTimer::FreezeElapsedTime()
     mRunning = false;
 }
 
-
-// Same complete original declaration as GVault.cpp; no original GVault header exists.
 namespace Attrib { class Vault; }
 class LoggingAttribAllocator;
 struct GObjectBlock;
@@ -74,10 +78,10 @@ class GVault
     friend class GRaceBin;
     friend class GRaceStatus;
 public:
-    GVault(AttribVaultPackEntry* entry, const char* name);
+    GVault(AttribVaultPackEntry* packEntry, const char* vaultName);
     ~GVault();
-    void LoadResident(AttribVaultPackImage* image);
-    void PreloadTransient(AttribVaultPackImage* image, int pool);
+    void LoadResident(AttribVaultPackImage* packImage);
+    void PreloadTransient(AttribVaultPackImage* packImage, int pool_num);
     void LoadSyncTransient();
     void LoadAsyncTransient();
     void Unload();
@@ -123,8 +127,6 @@ inline int GRaceParameters::ReadLapCount() const
     return mRaceRecord->NumLaps();
 }
 
-// Original route types: FDR17 010D8964, 010D8A54 and 010D8A60.
-// The PC set object occupies 12 bytes, so its PathSegment value is 16 bytes.
 struct _type_ID_ROAD_SET;
 struct _type_ID_PATH_SET;
 typedef UTL::Std::set<short, _type_ID_ROAD_SET> ROAD_SET;
@@ -132,7 +134,7 @@ struct PathSegment
 {
     float Length;
     ROAD_SET Roads;
-    // Native inline comparisons005F9700/005F9766, including unordered=false.
+
     bool operator<(const PathSegment& rhs) const { return Length < rhs.Length; }
 };
 typedef UTL::Std::set<PathSegment, _type_ID_PATH_SET> PATH_SET;
@@ -141,8 +143,6 @@ typedef UTL::Std::set<PathSegment, _type_ID_PATH_SET> PATH_SET;
 GRaceStatus* GRaceStatus::fObj;
 #pragma bss_seg()
 
-// Native00603720..006038F2. The members without native initialization stores
-// retain their original default construction or indeterminate scalar state.
 GRaceStatus::GRaceStatus()
     : UTL::COM::Object(1), IVehicleCache(this)
 {
@@ -182,7 +182,6 @@ GRaceStatus::GRaceStatus()
     }
 }
 
-// Native00603900..00603963, including replacement of the singleton value.
 void GRaceStatus::Init()
 {
     fObj = new ("GRaceStatus", 0) GRaceStatus;
@@ -244,13 +243,13 @@ void GRaceStatus::Update(float elapsed)
         const bool timeLimited = GetIsTimeLimited();
         const float timeElapsed = GetRaceTimeElapsed();
         const float timeRemaining = GetRaceTimeRemaining();
-        MNotifyRaceTime(timeElapsed, timeLimited, timeRemaining).Post(UCrc32(0x20D60DBFu));
+        MNotifyRaceTime(timeElapsed, timeLimited, timeRemaining).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         const float tickTime = GetRaceTimeElapsed();
         const int second = static_cast<int>(static_cast<long long>(tickTime));
         if (second > mLastSecondTickSent)
         {
             mLastSecondTickSent = second;
-            MNotifyRaceTimeSecTick(tickTime).Post(UCrc32(0x20D60DBFu));
+            MNotifyRaceTimeSecTick(tickTime).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         }
         if (GetIsTimeLimited())
         {
@@ -265,7 +264,7 @@ void GRaceStatus::Update(float elapsed)
             }
             if (!mTimeExpiredMsgSent && GetRaceTimeRemaining() <= 0.0f)
             {
-                MNotifyRaceTimeExpired().Post(UCrc32(0x20D60DBFu));
+                MNotifyRaceTimeExpired().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
                 mTimeExpiredMsgSent = true;
                 for (int index = 0; index < mRacerCount; ++index)
                 {
@@ -295,7 +294,7 @@ void GRaceStatus::Update(float elapsed)
         }
         else if (resourcesLoading || copLoading)
             return;
-        MLoadingComplete().Post(UCrc32(0x20D60DBFu));
+        MLoadingComplete().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         mScriptWaitingForLoad = false;
     }
 }
@@ -352,12 +351,12 @@ void GRaceStatus::EnableBinBarriers()
     if (mRaceBin) mRaceBin->EnableBarriers();
 }
 
-void GRaceStatus::AddAvailableEventToMap(GRuntimeInstance*, GRuntimeInstance*)
+void GRaceStatus::AddAvailableEventToMap(GRuntimeInstance* trigger, GRuntimeInstance* activity)
 {
 
 }
 
-void GRaceStatus::AddSpeedTrapToMap(GRuntimeInstance*)
+void GRaceStatus::AddSpeedTrapToMap(GRuntimeInstance* trigger)
 {
 
 }
@@ -411,22 +410,25 @@ float GRaceStatus::GetAdaptiveDifficutly() const
     return static_cast<int>(mRaceContext) == 2 ? fCatchUpAdaptiveBonus : 0.0f;
 }
 
-void GRaceStatus::SetLapTime(int lap, int racer, float time)
+void GRaceStatus::SetLapTime(int lapIndex, int racerIndex, float time)
 {
-    mLapTimes[lap][racer] = time;
+    mLapTimes[lapIndex][racerIndex] = time;
 }
 
 float GRaceStatus::GetLapTime(int lap, int racer, bool cumulative)
 {
-    if (!cumulative) return mLapTimes[lap][racer];
-    float total = 0.0f;
-    for (int index = 0; index <= lap; ++index)
+    if (cumulative)
     {
-        float time = mLapTimes[index][racer];
-        if (!(time > 0.0f)) return 0.0f;
-        total += time;
+        float total = 0.0f;
+        for (int index = 0; index <= lap; ++index)
+        {
+            float time = mLapTimes[index][racer];
+            if (time > 0.0f) total += time;
+            else { total = 0.0f; break; }
+        }
+        return total;
     }
-    return total;
+    return mLapTimes[lap][racer];
 }
 
 int GRaceStatus::GetLapPosition(int lap, int racer, bool overall)
@@ -442,26 +444,26 @@ int GRaceStatus::GetLapPosition(int lap, int racer, bool overall)
     return ++position;
 }
 
-void GRaceStatus::SetCheckpointTime(int lap, int checkpoint, int racer, float time)
+void GRaceStatus::SetCheckpointTime(int lapIndex, int checkIndex, int racerIndex, float time)
 {
-    mCheckTimes[lap][checkpoint][racer] = time;
+    mCheckTimes[lapIndex][checkIndex][racerIndex] = time;
 }
 
-float GRaceStatus::GetCheckpointTime(int lap, int checkpoint, int racer, bool cumulative)
+float GRaceStatus::GetCheckpointTime(int lapIndex, int checkIndex, int racerIndex, bool bCumulative)
 {
-    if (!cumulative) return mCheckTimes[lap][checkpoint][racer];
+    if (!bCumulative) return mCheckTimes[lapIndex][checkIndex][racerIndex];
     unsigned int count = Get().GetRaceParameters()->GetNumCheckpoints();
     float total = 0.0f;
     for (unsigned int index = 1; index < count; ++index)
     {
-        float time = mCheckTimes[lap][index][racer];
+        float time = mCheckTimes[lapIndex][index][racerIndex];
         if (!(time > 0.0f)) { total = 0.0f; break; }
         total += time;
-        if (index == static_cast<unsigned int>(checkpoint)) break;
+        if (index == static_cast<unsigned int>(checkIndex)) break;
     }
-    if (static_cast<unsigned int>(checkpoint) == count)
+    if (static_cast<unsigned int>(checkIndex) == count)
     {
-        float time = mCheckTimes[lap][0][racer];
+        float time = mCheckTimes[lapIndex][0][racerIndex];
         if (time > 0.0f) total += time;
         else total = 0.0f;
     }
@@ -511,19 +513,19 @@ int GRaceStatus::GetLapsLed(int racerIndex)
     return result;
 }
 
-float GRaceStatus::GetRaceSpeedTrapSpeed(int checkpoint, int racer)
+float GRaceStatus::GetRaceSpeedTrapSpeed(int trapIndex, int racerIndex)
 {
-    return mRacerInfo[racer].mSpeedTrapSpeed[checkpoint];
+    return mRacerInfo[racerIndex].mSpeedTrapSpeed[trapIndex];
 }
 
-int GRaceStatus::GetRaceSpeedTrapPosition(int checkpoint, int racer)
+int GRaceStatus::GetRaceSpeedTrapPosition(int trapIndex, int racerIndex)
 {
-    return mRacerInfo[racer].mSpeedTrapPosition[checkpoint];
+    return mRacerInfo[racerIndex].mSpeedTrapPosition[trapIndex];
 }
 
-float GRaceStatus::GetRaceTollboothTime(int checkpoint, int racer)
+float GRaceStatus::GetRaceTollboothTime(int boothIndex, int racerIndex)
 {
-    return mRacerInfo[racer].mTimeRemainingToBooth[checkpoint];
+    return mRacerInfo[racerIndex].mTimeRemainingToBooth[boothIndex];
 }
 
 float GRaceStatus::GetBestSpeedTrapSpeed(int racerIndex)
@@ -610,8 +612,8 @@ void GRaceStatus::ClearTimes()
 
 void GRaceStatus::NotifyEmitterGroupDelete(void* obj, EmitterGroup* group)
 {
-    GRaceStatus* status = static_cast<GRaceStatus*>(obj);
-    if (group == status->mCheckpointEmitter) status->mCheckpointEmitter = 0;
+    GRaceStatus* raceStatus = static_cast<GRaceStatus*>(obj);
+    if (group == raceStatus->mCheckpointEmitter) raceStatus->mCheckpointEmitter = 0;
 }
 
 void GRaceStatus::MakeDefaultCatchUpData()
@@ -773,7 +775,7 @@ int NotNumeric(char c)
     return value!=clamped;
 }
 
-int SplitChars(char* text, char*** output, int (*isDelimiter)(char))
+int SplitChars(char* text, char*** array, int (*isDelimiter)(char))
 {
     while (*text && isDelimiter(*text)) ++text;
     int count = 0;
@@ -787,10 +789,10 @@ int SplitChars(char* text, char*** output, int (*isDelimiter)(char))
         }
         else ++scan;
     }
-    *output = new char*[count];
+    *array = new char*[count];
     for (int index = 0; index < count; ++index)
     {
-        (*output)[index] = text;
+        (*array)[index] = text;
         while (*text && !isDelimiter(*text)) ++text;
         char* end = text;
         while (*text && isDelimiter(*text)) ++text;
@@ -872,26 +874,25 @@ void GRaceStatus::MakeCatchUpData()
     else MakeDefaultCatchUpData();
 }
 
-// Original callee declarations; their implementations retain their own source owners.
 char* GetLocalizedString(unsigned int key);
 bool DoesStringExist(unsigned int key);
 void RedoTopologyAndSceneryGroups();
 float rsqrt(float value);
 
-
 GRacerInfo* GRaceStatus::GetRacerInfo(ISimable* isim)
 {
     for (int index = 0; index < mRacerCount; ++index)
-        if (mRacerInfo[index].GetSimable() == isim) return &mRacerInfo[index];
+    {
+        GRacerInfo* racer = &mRacerInfo[index];
+        if (racer->GetSimable() == isim) return racer;
+    }
     return 0;
 }
-
 
 void GRacerInfo::SetSimable(ISimable* simable)
 {
     mhSimable = simable ? simable->GetInstanceHandle() : 0;
 }
-
 
 GTrigger* GRaceStatus::GetCheckpoint(int index)
 {
@@ -899,12 +900,10 @@ GTrigger* GRaceStatus::GetCheckpoint(int index)
     return *checkpoint;
 }
 
-
 bool GRaceStatus::IsLoading()
 {
     return IsAudioLoading() || IsModelsLoading() || !GManager::Get().StockCarsLoaded();
 }
-
 
 void GRaceStatus::ClearRacers()
 {
@@ -917,14 +916,12 @@ void GRaceStatus::ClearRacers()
     mRacerCount = 0;
 }
 
-
 void GRaceStatus::DisableBarriers()
 {
     RedoTopologyAndSceneryGroups();
     WRoadNetwork::Get().ResetBarriers();
     WRoadNetwork::Get().ResetRaceSegments();
 }
-
 
 void GRaceStatus::DisableBinBarriers()
 {
@@ -936,7 +933,6 @@ void GRaceStatus::DisableBinBarriers()
     }
 }
 
-
 float GRaceStatus::GetFinishTimeBehind(int racerIndex)
 {
     float time = mRacerInfo[racerIndex].GetRaceTime();
@@ -946,7 +942,6 @@ float GRaceStatus::GetFinishTimeBehind(int racerIndex)
             best = mRacerInfo[index].GetRaceTime();
     return time - best;
 }
-
 
 void GRacerInfo::FinishRace()
 {
@@ -961,7 +956,6 @@ void GRacerInfo::FinishRace()
         mFinishingSpeed = rsqrt(square);
     }
 }
-
 
 void GRacerInfo::ChooseRandomName()
 {
@@ -985,7 +979,6 @@ void GRacerInfo::ChooseRandomName()
     }
 }
 
-
 bool GRacerInfo::ChooseBossName()
 {
     if (GRaceStatus::Exists() && static_cast<int>(GRaceStatus::Get().GetRaceContext()) == 2)
@@ -1003,7 +996,6 @@ bool GRacerInfo::ChooseBossName()
     return false;
 }
 
-
 void GRaceStatus::AddRacer(GRuntimeInstance* instance)
 {
     GRacerInfo& racer = mRacerInfo[mRacerCount++];
@@ -1012,7 +1004,6 @@ void GRaceStatus::AddRacer(GRuntimeInstance* instance)
     racer.SetIndex(mRacerCount - 1);
     if (!racer.ChooseBossName() && !racer.ChooseRacerName()) racer.ChooseRandomName();
 }
-
 
 bool GRacerInfo::ChooseRacerName()
 {
@@ -1024,7 +1015,6 @@ bool GRacerInfo::ChooseRacerName()
     return false;
 }
 
-
 void GRaceStatus::CalculateRankings()
 {
     GRacerInfo* ranked[16];
@@ -1033,16 +1023,16 @@ void GRaceStatus::CalculateRankings()
     for (int last = mRacerCount - 1; last > 0; --last)
         for (int index = 0; index < last; ++index)
         {
-            GRacerInfo* first = ranked[index];
+            GRacerInfo* racerInfo = ranked[index];
             GRacerInfo* second = ranked[last];
             bool behind;
-            if (points && first->GetPointTotal() + second->GetPointTotal() > 1.0f)
-                behind = first->GetPointTotal() < second->GetPointTotal();
+            if (points && racerInfo->GetPointTotal() + second->GetPointTotal() > 1.0f)
+                behind = racerInfo->GetPointTotal() < second->GetPointTotal();
             else
-                behind = first->IsBehind(*second);
+                behind = racerInfo->IsBehind(*second);
             if (behind)
             {
-                ranked[last] = first;
+                ranked[last] = racerInfo;
                 ranked[index] = second;
             }
         }
@@ -1059,30 +1049,24 @@ void GRaceStatus::CalculateRankings()
     }
 }
 
-
 GRacerInfo* GRaceStatus::GetWinningPlayerInfo()
 {
     IPlayer* player=IPlayer::First(PLAYER_ALL);
     while (player)
     {
-        GRacerInfo* info=GetRacerInfo(player->GetSimable());
-        if (info && info->IsFinishedRacing() && info->GetRanking()==1) return info;
+        GRacerInfo* racerInfo=GetRacerInfo(player->GetSimable());
+        if (racerInfo && racerInfo->IsFinishedRacing() && racerInfo->GetRanking()==1) return racerInfo;
         player=player->Next(PLAYER_ALL);
     }
     return 0;
 }
-
 
 void GRaceStatus::SyncronizeAdaptiveBonus()
 {
     fCatchUpAdaptiveBonus=FEDatabase->GetUserProfile(0)->GetCareer()->GetAdaptiveDifficulty();
 }
 
-
 void GRaceStatus::RefreshBinWhileInGame() { mQueueBinChange=true; }
-
-// Native standalone methods for the additional PC race state. Original
-// spellings absent from the supplied PS2 class are recorded separately.
 
 void GRaceStatus::PauseRaceMasterTimer(bool paused)
 {
@@ -1094,9 +1078,6 @@ void GRaceStatus::SetPendingRoamingWarpMarker(unsigned int markerKey)
     mPendingRoamingWarpMarkerKey = markerKey;
 }
 
-
-
-// These are the complete declarations already used by the generated events.
 class EReloadHud : public Event
 {
 public:
@@ -1106,13 +1087,6 @@ public:
     virtual const char* GetEventName() const;
 };
 
-
-
-
-
-
-// Native 005FE3E0..005FE5F6. The second race-parameter read follows event
-// construction and deliberately remains a read of the live owner.
 void GRaceStatus::SetRoaming()
 {
     bool suppressHudReload = false;
@@ -1151,7 +1125,6 @@ void GRaceStatus::SetRoaming()
     ICopMgr::mDisableCops = 0;
 }
 
-// Native 00602010..006021A4.
 void GRaceStatus::SetRacing()
 {
     mPlayMode = kPlayMode_Racing;
@@ -1162,7 +1135,7 @@ void GRaceStatus::SetRacing()
             player->ToggleGameBreaker();
 
     mNumTollbooths = 0;
-    for (GObjectIterator<GTrigger> trigger(0x800u); trigger.IsValid(); trigger.Advance())
+    for (GObjectIterator<GTrigger> trigger(GAME_TRIGGER_TIME_BONUS_CHECKPOINT); trigger.IsValid(); trigger.Advance())
         if (trigger.GetInstance()->IsEnabled())
             ++mNumTollbooths;
 
@@ -1174,8 +1147,6 @@ void GRaceStatus::SetRacing()
     mAdaptiveOutcomeProcessed = false;
 }
 
-// Native 005EEA60..005EEB3A. Loading queries and the second streamer query
-// retain their original evaluation order because they service live loading.
 void GRaceStatus::NotifyScriptWhenLoaded()
 {
     const bool resourcesLoading = IsAudioLoading() || IsModelsLoading() ||
@@ -1199,7 +1170,6 @@ void GRaceStatus::NotifyScriptWhenLoaded()
     mScriptWaitingForLoad = true;
 }
 
-
 void GRaceStatus::EnableBarriers()
 {
     if (!mRaceParms) return;
@@ -1219,14 +1189,11 @@ void GRaceStatus::EnableBarriers()
     WRoadNetwork::Get().ResolveBarriers();
 }
 
-// Original Table globals are named external dependencies. PC stored data and
-// original symbol/type identities are audited separately; no static ctor claimed.
 extern Table Tweak_GlueSpreadTable_Low;
 extern Table Tweak_GlueSpreadTable_High;
 extern Table Tweak_GlueStrengthTable_Low;
 extern Table Tweak_GlueStrengthTable_High;
 
-// PC 005FF990; R24 independent native audit in evidence.
 bool GRaceStatus::ComputeCatchUpSkill(GRacerInfo* racer_info, PidError* pid, float* output, float* skill, bool nativeForceCatchUp)
 {
     bool use_race_override = false;
@@ -1296,7 +1263,6 @@ bool GRaceStatus::ComputeCatchUpSkill(GRacerInfo* racer_info, PidError* pid, flo
     return true;
 }
 
-// PC 006007B0; R24 independent native audit in evidence.
 void GRacerInfo::FinalizeRaceStats()
 {
     if (mFinishedRacing) return;
@@ -1366,7 +1332,6 @@ void GRacerInfo::FinalizeRaceStats()
     }
 }
 
-
 void GRacerInfo::ForceStop()
 {
     IVehicle* vehicle;
@@ -1375,7 +1340,6 @@ void GRacerInfo::ForceStop()
         if (simable->PcQueryInterface(&vehicle))
             vehicle->ForceStopOn(1);
 }
-
 
 void GRacerInfo::RestoreStartPosition()
 {
@@ -1397,12 +1361,10 @@ void GRacerInfo::RestoreStartPosition()
     racer->PrepareForRace(info);
 }
 
-
 #include "../interfaces/simables/IAudible.h"
 #include "../interfaces/simables/IRenderable.h"
 #include <new>
 
-// Native005E95F0..005E965F. The racer count is captured once before the loop.
 bool GRaceStatus::IsAudioLoading()
 {
     const int count=mRacerCount;
@@ -1419,7 +1381,6 @@ bool GRaceStatus::IsAudioLoading()
     return false;
 }
 
-// Native005E9660..005E96CF, actual IRenderable+8 IsRenderable predicate.
 bool GRaceStatus::IsModelsLoading()
 {
     const int count=mRacerCount;
@@ -1436,14 +1397,12 @@ bool GRaceStatus::IsModelsLoading()
     return false;
 }
 
-// Native005EEB40..005EEB89: release the legacy pointer vector, not just its elements.
 void GRaceStatus::ClearCheckpoints()
 {
     mCheckpoints.~TriggerList();
     ::new (static_cast<void*>(&mCheckpoints)) TriggerList;
 }
 
-// Native005E3400..005E34F8. Record only the highest reached unrecorded split.
 void GRacerInfo::PcRecordProgressSplit()
 {
     int split;
@@ -1456,15 +1415,12 @@ void GRacerInfo::PcRecordProgressSplit()
     mNativeProgressPositions[split]=mRanking;
 }
 
-
 #include "../interfaces/simables/Iengine.h"
 
-// Original static source identity is unproved; these are the real PC BSS producers.
-unsigned int pcRacerPerformanceConstantsInitialized; // Native0091E0B8.
-float pcRacerQuarterMileDistance;                    // Native0091E0B4.
-float pcRacerSixtyMphSpeed;                          // Native0091E0B0.
+unsigned int pcRacerPerformanceConstantsInitialized;
+float pcRacerQuarterMileDistance;
+float pcRacerSixtyMphSpeed;
 
-// Native005E9290..005E92D5; the IVehicle result is returned directly.
 bool GRacerInfo::IsLoading() const
 {
     ISimable* simable=GetSimable();
@@ -1474,7 +1430,6 @@ bool GRacerInfo::IsLoading() const
     return vehicle ? vehicle->IsLoading() : false;
 }
 
-// Native005E8BF0..005E8CB7. Original return type is GRacerInfo&.
 GRacerInfo& GRaceStatus::AddSimablePlayer(ISimable* isim)
 {
     GRacerInfo& info=mRacerInfo[mRacerCount++];
@@ -1482,22 +1437,21 @@ GRacerInfo& GRaceStatus::AddSimablePlayer(ISimable* isim)
     info.SetSimable(isim);
     info.SetIndex(mRacerCount-1);
     if(Sim::GetUserMode()==Sim::USER_SPLIT_SCREEN)
-        info.SetName(GetLocalizedString(mRacerCount==1 ? 0x7B070984u : 0x7B070985u));
+        info.SetName(GetLocalizedString(mRacerCount==1 ? GAMEPLAY_SYMBOL_COMMON_PLAYER1 : GAMEPLAY_SYMBOL_COMMON_PLAYER2));
     else
     {
         UserProfile* profile=FEDatabase->GetUserProfile(isim->GetPlayer()->GetSettingsIndex());
-        info.SetName(profile ? profile->GetProfileName() : GetLocalizedString(0xF760EABEu));
+        info.SetName(profile ? profile->GetProfileName() : GetLocalizedString(FE_TEXT_PLAYER));
     }
     return info;
 }
 
-// Native005E92E0..005E95E5. All thresholds and x87 store boundaries follow the PC.
 void GRacerInfo::Update(float dT)
 {
     if(mFinishedRacing || mEngineBlown || mTotalled || mKnockedOut) return;
     ISimable* simable=GetSimable();
     if(!simable) return;
-    GRaceStatus& status=GRaceStatus::Get();
+    GRaceStatus& raceStatus=GRaceStatus::Get();
     IEngine* engine=simable->PcQueryInterface<IEngine>();
     if(engine && engine->IsNOSEngaged())
         mPoundsNOSUsed=static_cast<float>((engine->GetNOSFlowRate())*dT+mPoundsNOSUsed);
@@ -1530,37 +1484,35 @@ void GRacerInfo::Update(float dT)
         }
         if(mTopSpeed>=pcRacerSixtyMphSpeed) mZeroToSixtyTime=GetRaceTime();
     }
-    const float race_length=status.GetRaceLength();
+    const float race_length=raceStatus.GetRaceLength();
     IVehicleAI* ai=simable->PcQueryInterface<IVehicleAI>();
     const float distanceToCheck=ai ? ai->GetPathDistanceRemaining() : 0.0f;
     mDistToNextCheckpoint=distanceToCheck;
     if(!(race_length>0.0f)) return;
     const int laps_completed=mLapsCompleted;
     float race_distance_completed=0.0f;
-    if(laps_completed>0) race_distance_completed=status.GetFirstLapLength();
+    if(laps_completed>0) race_distance_completed=raceStatus.GetFirstLapLength();
     if(laps_completed>1)
-        race_distance_completed=static_cast<float>(static_cast<float>(laps_completed-1)*status.GetSubsequentLapLength()+race_distance_completed);
+        race_distance_completed=static_cast<float>(static_cast<float>(laps_completed-1)*raceStatus.GetSubsequentLapLength()+race_distance_completed);
     const int checkpoints_completed=mCheckpointsHitThisLap;
     float lap_distance_completed=0.0f;
     for(int i=0;i<checkpoints_completed;++i)
-        lap_distance_completed=static_cast<float>((status.GetSegmentLength(i,laps_completed))+lap_distance_completed);
+        lap_distance_completed=static_cast<float>((raceStatus.GetSegmentLength(i,laps_completed))+lap_distance_completed);
     if(distanceToCheck==0.0f) return;
-    const float current_distance_completed=(status.GetSegmentLength(checkpoints_completed,laps_completed))-distanceToCheck+lap_distance_completed;
+    const float current_distance_completed=(raceStatus.GetSegmentLength(checkpoints_completed,laps_completed))-distanceToCheck+lap_distance_completed;
     lap_distance_completed=static_cast<float>(current_distance_completed);
     race_distance_completed=static_cast<float>(current_distance_completed+race_distance_completed);
-    const float lap=status.GetLapLength(laps_completed);
+    const float lap=raceStatus.GetLapLength(laps_completed);
     if(lap>0.0f)
         mPctLapComplete=static_cast<float>(static_cast<float>(PcClampScalar(static_cast<float>((lap_distance_completed)/lap),0.0f,1.0f))*100.0f);
     else mPctLapComplete=100.0f;
     mPctRaceComplete=static_cast<float>(static_cast<float>(PcClampScalar(static_cast<float>((race_distance_completed)/race_length),0.0f,1.0f))*100.0f);
 }
 
-
 #include "../interfaces/simactivities/ICopMgr.h"
 #include "../interfaces/simactivities/ITrafficMgr.h"
-namespace Sim { float DistanceToCamera(const UMath::Vector3&); }
+namespace Sim { float DistanceToCamera(const UMath::Vector3& v); }
 
-// Native005E8960..005E8A1D. Unordered time/distance comparisons take the PC path.
 bool GRaceStatus::PcCanReleaseCachedVehicle(const IVehicle* vehicle) const
 {
     if(!vehicle->IsActive()) return true;
@@ -1578,24 +1530,21 @@ bool GRaceStatus::PcCanReleaseCachedVehicle(const IVehicle* vehicle) const
     return true;
 }
 
-// Native005E8A20..005E8B15, including identity of two null interface pointers.
 #pragma optimize("y", off)
-eVehicleCacheResult GRaceStatus::OnQueryVehicleCache(const IVehicle* vehicle,const IVehicleCache* cache) const
+eVehicleCacheResult GRaceStatus::OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const
 {
     if(mPlayMode!=kPlayMode_Racing && !mVehicleCacheLocked)
     {
-        if(PcCompareCOMIdentity(cache,ICopMgr::Get()) || PcCompareCOMIdentity(cache,ITrafficMgr::Get()))
-            if(!PcCanReleaseCachedVehicle(vehicle)) return VCR_WANT;
+        if(PcCompareCOMIdentity(whosasking,ICopMgr::Get()) || PcCompareCOMIdentity(whosasking,ITrafficMgr::Get()))
+            if(!PcCanReleaseCachedVehicle(removethis)) return VCR_WANT;
         return VCR_DONTCARE;
     }
     for(int index=0;index<mRacerCount;++index)
-        if(PcCompareCOMIdentity(mRacerInfo[index].GetSimable(),vehicle)) return VCR_WANT;
+        if(PcCompareCOMIdentity(mRacerInfo[index].GetSimable(),removethis)) return VCR_WANT;
     return VCR_DONTCARE;
 }
 #pragma optimize("", on)
 
-
-// Native00602BB0..00602C73.
 void GRaceStatus::EnterBin(unsigned int binNumber)
 {
     if(mRaceBin)
@@ -1624,8 +1573,6 @@ void GRaceStatus::EnterBin(unsigned int binNumber)
     }
 }
 
-
-// Native005E9130..005E9198, standalone own operation; GetSimable's inline copy adds0.
 void GRacerInfo::GetPosition(UMath::Vector3& pos) const
 {
     ISimable* simable=GetSimable();
@@ -1633,7 +1580,6 @@ void GRacerInfo::GetPosition(UMath::Vector3& pos) const
     else pos=UMath::Vector3::kZero;
 }
 
-// Native005E91A0..005E91F0.
 void GRacerInfo::GetLinearVelocity(UMath::Vector3& vel) const
 {
     ISimable* simable=GetSimable();
@@ -1641,7 +1587,6 @@ void GRacerInfo::GetLinearVelocity(UMath::Vector3& vel) const
     else vel=UMath::Vector3::kZero;
 }
 
-// Native005E91F0..005E923F clears every currently set force-stop bit.
 void GRacerInfo::EndForceStop()
 {
     ISimable* simable=GetSimable();
@@ -1653,15 +1598,11 @@ void GRacerInfo::EndForceStop()
     }
 }
 
-
-// Native005EEA50..005EEA56; installed IVehicleCache table008A3A60, entry+4.
 const char* GRaceStatus::PcGetVehicleCacheName() const
 {
     return "GRaceStatus";
 }
 
-
-// Native005E31D0..005E3383. The two-incomplete comparison intentionally has native > direction.
 bool GRacerInfo::IsBehind(const GRacerInfo& rhs) const
 {
     if(mFinishedRacing && rhs.mFinishedRacing)
@@ -1694,7 +1635,6 @@ bool GRacerInfo::IsBehind(const GRacerInfo& rhs) const
     return mPctRaceComplete<rhs.mPctRaceComplete;
 }
 
-// Actual native empty virtual operation005DBEB0..005DBEB3, installed008A3A60+0C.
 void GRaceStatus::OnRemovedVehicleCache(IVehicle* ivehicle)
 {
     (void)ivehicle;
@@ -1703,7 +1643,6 @@ void GRaceStatus::OnRemovedVehicleCache(IVehicle* ivehicle)
 #include "../world/WorldModel.hpp"
 #include "../ecstasy/EmitterSystem.h"
 
-// Native005EE920..005EEA4B; member/base cleanup is ordinary C++ destruction.
 GRaceStatus::~GRaceStatus()
 {
     if(mCheckpointModel)
@@ -1719,7 +1658,6 @@ GRaceStatus::~GRaceStatus()
     }
 }
 
-// Native005DBD50..005DBD6B.
 void GRaceStatus::Shutdown()
 {
     delete fObj;
@@ -1733,7 +1671,7 @@ void GRaceStatus::SetNextCheckpointPos(GRuntimeInstance* trigger)
     const bool checkpointVisible = mRaceParms ? mRaceParms->GetCheckpointsVisible() : false;
     if (gtrigger && checkpointVisible)
     {
-        if (!mCheckpointModel) mCheckpointModel = new WorldModel(0x738B1F9Bu, 0, false);
+        if (!mCheckpointModel) mCheckpointModel = new WorldModel(GAMEPLAY_ATTRIBUTE_KEY_CHECKPOINT_BEAM, 0, false);
         UMath::Vector3 triggerPos;
         gtrigger->GetPosition(triggerPos);
         bVector3 triggerPosSwiz;
@@ -1769,8 +1707,6 @@ void GRaceStatus::FinalizeRaceStats()
     PcUpdateAdaptiveOutcome(2, 0);
 }
 
-// Native005FE840..005FEF2A. Successive paths disable their first shortcut;
-// roads unique to the shorter path receive the native fixed-point scale.
 float GRaceStatus::DetermineRaceSegmentLength(const UMath::Vector4* positions,
                                             const UMath::Vector4* directions,
                                             int start, int end)
@@ -1891,8 +1827,6 @@ float GRaceStatus::DetermineRaceSegmentLength(const UMath::Vector4* positions,
     return distance;
 }
 
-// Native005FEF30..005FF2D7. The path arrays retain the original Vector4 stride;
-// each marker query writes only its Vector3 coordinates, as in the PC image.
 void GRaceStatus::DetermineRaceLength()
 {
     nSpeedTraps = 0;
@@ -1955,7 +1889,7 @@ void GRaceStatus::DetermineRaceLength()
         {
             nav.IncNavPosition(1.0f, zero_direction, 0.0f);
             WRoadSegment* segment = WRoadNetwork::Get().GetSegmentNonConst(nav.GetSegmentInd());
-            segment->fFlags |= 0x8000;
+            segment->fFlags |= ROAD_SEGMENT_IN_RACE;
             if (nav.GetNodeInd() == 1)
                 segment->fFlags |= 4;
             else
@@ -1963,14 +1897,12 @@ void GRaceStatus::DetermineRaceLength()
         }
     }
     int num_speed_traps = 0;
-    for (GObjectIterator<GTrigger> iter(0x100); iter.IsValid(); iter.Advance())
+    for (GObjectIterator<GTrigger> iter(GAME_TRIGGER_SPEED_TRAP); iter.IsValid(); iter.Advance())
         if (!iter.GetInstance()->OpenWorldSpeedTrap())
             aSpeedTraps[num_speed_traps++] = iter.GetInstance();
     nSpeedTraps = num_speed_traps;
 }
 
-// Native005FF2E0..005FF983. The initial length test rejects ordered <=0;
-// unlike the later positive-distance tests, its native parity branch admits NaN.
 void GRaceStatus::PcUpdateAdaptiveOutcome(int reason, ISimable* currentSimable)
 {
     if (mAdaptiveOutcomeProcessed || static_cast<int>(mRaceContext) != 2 || mRacerCount < 2
@@ -2147,17 +2079,14 @@ void GRaceStatus::PcUpdateAdaptiveOutcome(int reason, ISimable* currentSimable)
 extern int SkipFE;
 extern const char* SkipFEOpponentPresetRide;
 
-// Native005E8E60..005E9126. Original GRacerInfo::CreateVehicle identity is
-// independently retained at PS2 FDR17 010E1A9C, with the same preset/factory path.
 IVehicle* GRacerInfo::CreateVehicle(unsigned int default_key)
 {
     GCharacter* racerChar = GetGameCharacter();
     if (!racerChar)
         return 0;
     const char* carName = racerChar->CarType();
-    // This native attribute lookup and missing-data call remain observable,
-    // although the returned four-byte value is not consumed by the retail body.
-    if (!racerChar->GetAttributePointer(0xFD3CF790u, 0))
+
+    if (!racerChar->GetAttributePointer(GAMEPLAY_SYMBOL_CHARACTER_SPAWN_PARAMETER, 0))
         Attrib::DefaultDataArea(4);
     const char* presetRide = racerChar->PresetRide();
     FECustomizationRecord customizations;
@@ -2215,7 +2144,6 @@ IVehicle* GRacerInfo::CreateVehicle(unsigned int default_key)
     return 0;
 }
 
-// Original five-sample catch-up curves and native Table arguments.
 static const float Tweak_GlueSpreadData_Low[5]={1000.0f,900.0f,750.0f,600.0f,800.0f};
 #pragma data_seg(push, ".data$950")
 Table Tweak_GlueSpreadTable_Low(Tweak_GlueSpreadData_Low,5,0.0f,100.0f);

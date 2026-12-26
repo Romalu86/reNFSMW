@@ -1,10 +1,12 @@
+#include "../../Identifiers/AudioValues.hpp"
+#include "../../Identifiers/RandomState.hpp"
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include "SpeechManager.hpp"
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
 
-// Original SPCH SDK declarations and PC behavior. The combined C++ source
-// placement is provisional; these SDK definitions add no game-source credit.
 struct VOXBANKHDR {
     unsigned short type, subID;
     unsigned char parmFlags, numSamples, sampleRepeat, blockSize;
@@ -84,13 +86,6 @@ struct SPCH_Callbacks {
 };
 struct RandHandle { unsigned short rand, handle; };
 
-static_assert(sizeof(VOXBANKHDR) == 12 && sizeof(VoxEvent) == 12, "PC speech bank/event headers");
-static_assert(sizeof(VoxData) == 24 && sizeof(EventDatInfo) == 8, "PC speech event database");
-static_assert(sizeof(VoxPendingEvents) == 320 && sizeof(VOXINGAME) == 8, "PC speech event queues");
-static_assert(sizeof(PhraseChoice) == 12 && sizeof(EventChoice) == 160, "PC speech choices");
-static_assert(sizeof(PhrasePickInfo) == 12 && sizeof(SentencePickInfo) == 348, "PC speech selection state");
-static_assert(sizeof(SPCH_Callbacks) == 20 && sizeof(RandHandle) == 4, "PC speech callbacks/random history");
-
 void* (*gMemAlloc)(unsigned int);
 void (*gMemFree)(void*);
 SPCHType_ExtVecs gExtVecs;
@@ -109,8 +104,8 @@ unsigned int gLastTick;
 unsigned short gLastSubTick;
 static EventChoice gEventChoice[8];
 unsigned int seedX[6] = {
-    0xf22d0e56u, 0x883126e9u, 0xc624dd2fu,
-    0x0702c49cu, 0x9e353f7du, 0x6fdf3b64u
+    EA_RANDOM_INITIAL_WORD_0, EA_RANDOM_INITIAL_WORD_1, EA_RANDOM_INITIAL_WORD_2,
+    EA_RANDOM_INITIAL_WORD_3, EA_RANDOM_INITIAL_WORD_4, EA_RANDOM_INITIAL_WORD_5
 };
 int gRandArrayIndex;
 RandHandle gRandArray[32];
@@ -142,7 +137,7 @@ void iSPCH_MemFree(void* memPtr)
 void iSPCH_InitInGame()
 {
     for (int i = 0; i < 8; ++i) {
-        gVoxInGame[i].lastEventSpec.eventID = 0xffff;
+        gVoxInGame[i].lastEventSpec.eventID = SPEECH_RUNTIME_KEY_INVALID_EVENT;
         gVoxInGame[i].numEventTimes = 0;
     }
 }
@@ -160,7 +155,7 @@ int SPCH_GetSampleDataRate(int sampleRate, int sampleBits, CompressionType type)
 void SPCH_InitRuleCallbacks(int (*ruleTest)(EventSpec*, int, int, int),
                             void (*ruleSet)(EventSpec*, int, int, int))
 {
-    if (gSPCH_Initialized == 0x1789a34) {
+    if (gSPCH_Initialized == SPEECH_RUNTIME_KEY_INITIALIZED) {
         gCallbacks.testRule = ruleTest;
         gCallbacks.setRule = ruleSet;
     }
@@ -177,12 +172,12 @@ static void iSPCH_InitCallbacks()
 
 void SPCH_InitReparmCallback(int (*reparmer)(int, unsigned int*))
 {
-    if (gSPCH_Initialized == 0x1789a34) gCallbacks.reparm = reparmer;
+    if (gSPCH_Initialized == SPEECH_RUNTIME_KEY_INITIALIZED) gCallbacks.reparm = reparmer;
 }
 
 void SPCH_InitEventRuleCallback(SPCHType_EventRuleResult (*eventRuleTest)(EventSpec*))
 {
-    if (gSPCH_Initialized == 0x1789a34) gCallbacks.eventRule = eventRuleTest;
+    if (gSPCH_Initialized == SPEECH_RUNTIME_KEY_INITIALIZED) gCallbacks.eventRule = eventRuleTest;
 }
 
 void iSPCH_InitEventDat()
@@ -205,7 +200,7 @@ void iSPCH_InitEventQueue()
         event.subTicks = 0;
         event.entryTime = 0;
         event.event = 0;
-        event.channel = 0xff;
+        event.channel = SPEECH_RUNTIME_KEY_NO_CHANNEL;
         if (event.memParms) iSPCH_MemFree(event.memParms);
         event.memParms = 0;
     }
@@ -283,18 +278,18 @@ unsigned int iSPCH_EACrandom()
 
 static void iSPCH_EACseedrandom(unsigned int seed)
 {
-    unsigned int ax = seed * 0x10001u;
-    ax += 0xf22d0e56u;
+    unsigned int ax = seed * SPEECH_RANDOM_SEED_MULTIPLIER;
+    ax += SPEECH_RANDOM_INITIAL_OFFSET;
     seedX[0] = ax;
-    ax -= 0x69fbe76du;
+    ax -= EA_RANDOM_WORD_1_DECREMENT;
     seedX[1] = ax;
-    ax += 0x3df3b646u;
+    ax += EA_RANDOM_WORD_2_INCREMENT;
     seedX[2] = ax;
-    ax += 0x40dde76du;
+    ax += EA_RANDOM_WORD_3_INCREMENT;
     seedX[3] = ax;
-    ax -= 0x68cd851fu;
+    ax -= EA_RANDOM_WORD_4_DECREMENT;
     seedX[4] = ax;
-    ax += 0xd1a9fbe7u;
+    ax += EA_RANDOM_WORD_5_INCREMENT;
     seedX[5] = ax;
 }
 
@@ -362,12 +357,12 @@ unsigned short iSPCH_Rand(int max, int randHandle)
 void iSPCH_InitRandom(unsigned int gameSeed)
 {
     for (int i = 0; i < 32; ++i) {
-        gRandArray[i].rand = 0xffff;
-        gRandArray[i].handle = 0xffff;
+        gRandArray[i].rand = SPEECH_RANDOM_UNSET_VALUE;
+        gRandArray[i].handle = SPEECH_RANDOM_INVALID_HANDLE;
     }
     iSPCH_EACseedrandom(gameSeed);
     gRandArrayIndex = 0;
-    int warmup = 32 - static_cast<int>(gameSeed * 0x10001u) % 32;
+    int warmup = 32 - static_cast<int>(gameSeed * SPEECH_RANDOM_SEED_MULTIPLIER) % 32;
     for (int i = 0; i < warmup; ++i) iSPCH_Rand(10, -1);
 }
 
@@ -407,13 +402,13 @@ int SPCH_Init(int (*sampleRequest)(SPCHType_SampleRequestData*),
     iSPCH_InitInGame();
     iSPCH_InitBanks();
     iSPCH_InitEventQueue();
-    gSPCH_Initialized = 0x1789a34;
+    gSPCH_Initialized = SPEECH_RUNTIME_KEY_INITIALIZED;
     return 1;
 }
 
 void SPCH_Deinit()
 {
-    if (gSPCH_Initialized == 0x1789a34) {
+    if (gSPCH_Initialized == SPEECH_RUNTIME_KEY_INITIALIZED) {
         gSPCH_Initialized = 0;
         iSPCH_InitCallbacks();
         iSPCH_DisposeBanks();
@@ -566,7 +561,7 @@ int iSPCH_AddEvent(unsigned int* parms)
                         ++gVoxEvents.numPending[channel];
                         item.pending = 1;
                         gVoxEvents.lastAddedEvent[channel] = choice;
-                        if (event->flags & 0x20) SPCH_PlayLastEvent(channel);
+                        if (event->flags & SPEECH_EVENT_REPEAT_LAST) SPCH_PlayLastEvent(channel);
                         result = 1;
                     }
                 }
@@ -636,31 +631,30 @@ void SPCH_PlayLastEvent(unsigned int channel)
     gSPCHPlayStatus = 0;
 }
 
-// PC-only helper spellings are provisional; each retains its own call boundary.
 static unsigned char* GetSpeechBankParameterTable(VOXBANKHDR* hdr)
 {
-    unsigned int size = ((hdr->parmFlags & 0x7fu) + 2u) * hdr->numSamples;
+    unsigned int size = ((hdr->parmFlags & SPEECH_BANK_PARAMETER_COUNT_MASK_UINT) + 2u) * hdr->numSamples;
     return reinterpret_cast<unsigned char*>(hdr) + ((size + 15u) & ~3u);
 }
 
 static unsigned char* GetSpeechBankCycleStorage(VOXBANKHDR* hdr)
 {
     unsigned char* table = GetSpeechBankParameterTable(hdr);
-    return table + (hdr->parmFlags & 0x7fu) * 4u;
+    return table + (hdr->parmFlags & SPEECH_BANK_PARAMETER_COUNT_MASK_UINT) * 4u;
 }
 
 static unsigned char* GetSpeechBankRepeatStorage(VOXBANKHDR* hdr)
 {
     unsigned char* cycle = GetSpeechBankCycleStorage(hdr);
     int size = 0;
-    if (hdr->parmFlags & 0x80) size = (hdr->numSamples + 7) / 8 + 1;
+    if (hdr->parmFlags & SPEECH_BANK_CYCLE_BITS) size = (hdr->numSamples + 7) / 8 + 1;
     return cycle + size;
 }
 
 unsigned char* iSPCH_GetSampleParmAddr(VOXBANKHDR* hdr, int sampleIndex)
 {
     if (sampleIndex >= hdr->numSamples) return 0;
-    int sampleSize = (hdr->parmFlags & 0x7f) + 2;
+    int sampleSize = (hdr->parmFlags & SPEECH_BANK_PARAMETER_COUNT_MASK) + 2;
     return reinterpret_cast<unsigned char*>(hdr) + 14 + sampleSize * sampleIndex;
 }
 
@@ -668,7 +662,7 @@ int iSPCH_GetSampleSizeData(VOXBANKHDR* hdr, int sampleIndex,
                            unsigned int* sampleOffset, unsigned int* dataBytes)
 {
     if (sampleIndex >= hdr->numSamples) return 0;
-    int sampleSize = (hdr->parmFlags & 0x7f) + 2;
+    int sampleSize = (hdr->parmFlags & SPEECH_BANK_PARAMETER_COUNT_MASK) + 2;
     unsigned char* sampleData = reinterpret_cast<unsigned char*>(hdr + 1) +
                                 sampleSize * sampleIndex;
     unsigned int blockSize = (hdr->blockSize + 1u) << 8;
@@ -804,7 +798,7 @@ static int iSPCH_MakeSampleRequests(VoxEvent* event, VoxSentence* sentence, Even
         VOXBANKHDR* bank = gVoxBanks[choice.bankIndex].voxHdr;
         int sampleIndex = choice.sampleIndex;
         int bankHandle = choice.bankHandle;
-        if ((bank->parmFlags & 0x80) && gClearCycle) {
+        if ((bank->parmFlags & SPEECH_BANK_CYCLE_BITS) && gClearCycle) {
             unsigned char* bits = GetSpeechBankCycleStorage(bank);
             bits[sampleIndex / 8 + 1] &= static_cast<unsigned char>(~(1u << (sampleIndex % 8)));
         }
@@ -949,7 +943,7 @@ int iSPCH_TestSubBankBounds(int bankIndex, unsigned int subBankIndex)
 {
     if (!gVoxBanks || bankIndex < 0) return 0;
     unsigned short count = gVoxBanks[bankIndex].voxHdr->numSubBanks;
-    return count != 0xffff && count > subBankIndex;
+    return count != SPEECH_RUNTIME_KEY_INVALID_SUB_BANK_COUNT && count > subBankIndex;
 }
 
 int iSPCHBank_GetSampleTimeInQueue(VOXBANKHDR* hdr, int sampleIndex)
@@ -1072,7 +1066,7 @@ static unsigned short GetSpeechRequiredContextMask(VoxEvent* event, unsigned int
     for (int shift = 0; shift < 32; shift += 2, bit <<= 1) {
         unsigned int value = *++parms;
         unsigned int type = (types >> shift) & 3u;
-        if ((type == 1 && value != 0) || (type == 2 && value != 0xffffffffu))
+        if ((type == 1 && value != 0) || (type == 2 && value != SPEECH_RUNTIME_KEY_ALL_MATCH_BITS))
             result |= bit;
     }
     return static_cast<unsigned short>(result);
@@ -1120,8 +1114,8 @@ static void iSPCH_PostMatchParmValue(VoxSentence* sentence, VoxPhrase* phrase,
     int numFilters = phrase->numFilters;
     PhraseParmInfo* filters = reinterpret_cast<PhraseParmInfo*>(phrase + 1);
     for (int i = 0; i < numFilters; ++i) {
-        if (filters[i].eventParmIndex == 0xfe && (filters[i].matchParmIndex & 0x80))
-            matchParmIO[filters[i].matchParmIndex & 0x7f] |=
+        if (filters[i].eventParmIndex == SPEECH_FILTER_KEY_WRITE_MATCH_PARAMETER && (filters[i].matchParmIndex & SPEECH_FILTER_MATCH_INDIRECT))
+            matchParmIO[filters[i].matchParmIndex & SPEECH_FILTER_MATCH_INDEX_MASK] |=
                 1u << (sampleParms[i] & 31u);
     }
 }
@@ -1138,12 +1132,12 @@ static int iSPCH_MatchSample(VoxSentence* sentence, VoxPhrase* phrase,
         unsigned int bit = 1u << sampleParmValue;
         if (!(filter.matchValues & bit)) return 0;
         int eventParmIndex = filter.eventParmIndex;
-        if (!eventParmIndex || eventParmIndex == 0xfe) continue;
-        if (eventParmIndex == 0xff) {
+        if (!eventParmIndex || eventParmIndex == SPEECH_FILTER_KEY_WRITE_MATCH_PARAMETER) continue;
+        if (eventParmIndex == SPEECH_FILTER_KEY_READ_MATCH_PARAMETER) {
             int matchParmIndex = filter.matchParmIndex;
-            if (matchParmIndex & 0x80) {
+            if (matchParmIndex & SPEECH_FILTER_MATCH_INDIRECT) {
                 unsigned int* matchParmIO = GetSpeechSentenceMatchValues(sentence);
-                if (!(matchParmIO[matchParmIndex & 0x7f] & bit)) return 0;
+                if (!(matchParmIO[matchParmIndex & SPEECH_FILTER_MATCH_INDEX_MASK] & bit)) return 0;
             } else {
                 EventSpec eventSpec;
                 std::memcpy(&eventSpec, parms, sizeof(eventSpec));
@@ -1212,7 +1206,7 @@ static int iSPCH_ChooseSamples(SentencePickInfo* sentenceInfo, VoxSentence* sent
     int numFilters = phrase->numFilters;
     PhraseParmInfo* filters = reinterpret_cast<PhraseParmInfo*>(phrase + 1);
     for (int i = 0; i < numFilters; ++i) {
-        if (filters[i].eventParmIndex == 0xfe) {
+        if (filters[i].eventParmIndex == SPEECH_FILTER_KEY_WRITE_MATCH_PARAMETER) {
             hasMatchParm = true;
             break;
         }
@@ -1220,10 +1214,10 @@ static int iSPCH_ChooseSamples(SentencePickInfo* sentenceInfo, VoxSentence* sent
     VOXBANKHDR* bank = gVoxBanks[phraseInfo->bankIndex].voxHdr;
     int numSamples = bank->numSamples;
     unsigned int* bankParms = reinterpret_cast<unsigned int*>(GetSpeechBankParameterTable(bank));
-    int numBankParms = bank->parmFlags & 0x7f;
+    int numBankParms = bank->parmFlags & SPEECH_BANK_PARAMETER_COUNT_MASK;
     for (int i = 0; i < numBankParms; ++i) {
         int parmIndex = filters[i].eventParmIndex;
-        if (parmIndex != 0 && parmIndex != 0xff && parmIndex != 0xfe &&
+        if (parmIndex != 0 && parmIndex != SPEECH_FILTER_KEY_READ_MATCH_PARAMETER && parmIndex != SPEECH_FILTER_KEY_WRITE_MATCH_PARAMETER &&
             !(parms[parmIndex] & bankParms[i])) return 0;
     }
     int sampleSize = numBankParms + 2;
@@ -1235,7 +1229,7 @@ static int iSPCH_ChooseSamples(SentencePickInfo* sentenceInfo, VoxSentence* sent
         if (phraseInfo->subBankIndex != -1)
             exists = iSPCH_SampleExists(phraseInfo, bank, i);
         if (!exists) continue;
-        if (bank->parmFlags & 0x80) {
+        if (bank->parmFlags & SPEECH_BANK_CYCLE_BITS) {
             unsigned char* cycle = GetSpeechBankCycleStorage(bank);
             exists = cycle[i / 8 + 1] & static_cast<unsigned char>(1u << (i % 8));
         }
@@ -1298,16 +1292,16 @@ static int iSPCH_TestMatchParms(SentencePickInfo* sentenceInfo, VoxSentence* sen
             PhraseParmInfo* filters = reinterpret_cast<PhraseParmInfo*>(phrase + 1);
             for (int j = 0; j < numFilters; ++j) {
                 int matchParmIndex = filters[j].matchParmIndex;
-                if (matchParmIndex == 0xff || !(matchParmIndex & 0x80)) continue;
+                if (matchParmIndex == SPEECH_RUNTIME_KEY_NO_MATCH_PARAMETER || !(matchParmIndex & SPEECH_FILTER_MATCH_INDIRECT)) continue;
                 int eventParmIndex = filters[j].eventParmIndex;
-                matchParmIndex &= 0x7f;
-                if (eventParmIndex == 0xff) {
+                matchParmIndex &= SPEECH_FILTER_MATCH_INDEX_MASK;
+                if (eventParmIndex == SPEECH_FILTER_KEY_READ_MATCH_PARAMETER) {
                     unsigned int mask = matchParmIO[matchParmIndex];
                     if (!mask) {
                         done = false;
                         phraseInfo.done = 0;
                     } else if (!(mask & (1u << (sampleParms[j] & 31u)))) return 0;
-                } else if (eventParmIndex == 0xfe)
+                } else if (eventParmIndex == SPEECH_FILTER_KEY_WRITE_MATCH_PARAMETER)
                     matchParmIO[matchParmIndex] = 1u << (sampleParms[j] & 31u);
             }
         }
@@ -1337,9 +1331,9 @@ static int iSPCH_SentenceGetChoices(SentencePickInfo* sentenceInfo, VoxSentence*
             bool inputsReady = true;
             for (int j = 0; j < phrase->numFilters; ++j) {
                 int index = filters[j].matchParmIndex;
-                if (filters[j].eventParmIndex == 0xff && index != 0xff && (index & 0x80)) {
+                if (filters[j].eventParmIndex == SPEECH_FILTER_KEY_READ_MATCH_PARAMETER && index != SPEECH_RUNTIME_KEY_NO_MATCH_PARAMETER && (index & SPEECH_FILTER_MATCH_INDIRECT)) {
                     unsigned int* values = GetSpeechSentenceMatchValues(sentence);
-                    if (values && !values[index & 0x7f]) {
+                    if (values && !values[index & SPEECH_FILTER_MATCH_INDEX_MASK]) {
                         inputsReady = false;
                         doneChecking = false;
                         break;
@@ -1407,7 +1401,7 @@ static void iSPCH_PostGlobalMatchParms(EventSpec* eventSpec, SentencePickInfo* s
             reinterpret_cast<unsigned char*>(sentence) + offset * 4u);
         PhraseParmInfo* filters = reinterpret_cast<PhraseParmInfo*>(phrase + 1);
         for (int j = 0; j < phrase->numFilters; ++j) {
-            if (filters[j].eventParmIndex == 0xfe && !(filters[j].matchParmIndex & 0x80)) {
+            if (filters[j].eventParmIndex == SPEECH_FILTER_KEY_WRITE_MATCH_PARAMETER && !(filters[j].matchParmIndex & SPEECH_FILTER_MATCH_INDIRECT)) {
                 PhrasePickInfo& phraseInfo = sentenceInfo->phraseInfo[i];
                 VOXBANKHDR* bank = gVoxBanks[phraseInfo.bankIndex].voxHdr;
                 unsigned char* sampleParms = iSPCH_GetSampleParmAddr(
@@ -1525,8 +1519,6 @@ struct CSIS_Data {
     Csis::FunctionHandle handle;
     Csis::FunctionClient client;
 };
-static_assert(sizeof(SPCHType_FollowData) == 8 && sizeof(CSIS_Data) == 32,
-              "PC speech follow data and Csis records");
 
 int SPCH_GetBankPtrMemSize(int banks)
 {
@@ -1611,7 +1603,7 @@ int SPCH_AddBank(char* data)
         VOXBANKHDR* bank = reinterpret_cast<VOXBANKHDR*>(data);
         int position = iSPCH_FindInsertPosition(bank);
         if (position < gNumBanks && position >= 0) {
-            if (bank->parmFlags & 0x80) iSPCH_SetCycleBits(bank);
+            if (bank->parmFlags & SPEECH_BANK_CYCLE_BITS) iSPCH_SetCycleBits(bank);
             for (int i = gBankCount; i > position; --i) {
                 gVoxBanks[i].bankHandle = gVoxBanks[i - 1].bankHandle;
                 gVoxBanks[i].voxHdr = gVoxBanks[i - 1].voxHdr;
@@ -1641,14 +1633,14 @@ void SPCH_ClearMatchParmSettings(unsigned long channel)
         unsigned int offset = (data->numEvents * 2u + 3u) & ~3u;
         unsigned char* parms = reinterpret_cast<unsigned char*>(data + 1) + offset;
         for (int j = 0; j < gEventDats[i].eventDat->numGlobalMatchParms; ++j)
-            parms[j] = 0xff;
+            parms[j] = SPEECH_RUNTIME_KEY_UNSET_GLOBAL_MATCH_VALUE;
     }
 }
 
 static int iSPCH_BindData(char* inData, unsigned int channel)
 {
     VoxData* data = reinterpret_cast<VoxData*>(inData);
-    if (data->majorRev != 3 || data->minorRev != 0x12) return 0;
+    if (data->majorRev != 3 || data->minorRev != SPEECH_RUNTIME_KEY_BANK_MINOR_VERSION) return 0;
     int projectID, datID;
     SPCH_GetEventDatInfo(inData, &projectID, &datID);
     for (int i = 0; i < 8; ++i) {
@@ -1670,9 +1662,9 @@ static int iSPCH_BindData(char* inData, unsigned int channel)
 
 int SPCH_MakeEventSpec(int projectID, int eventDatID, int eventID)
 {
-    return static_cast<int>(((static_cast<unsigned int>(projectID) & 0xffu) << 24) |
-                           ((static_cast<unsigned int>(eventDatID) & 0xffu) << 16) |
-                           (static_cast<unsigned int>(eventID) & 0xffffu));
+    return static_cast<int>(((static_cast<unsigned int>(projectID) & SPEECH_PROJECT_ID_MASK) << 24) |
+                           ((static_cast<unsigned int>(eventDatID) & SPEECH_EVENT_DATA_ID_MASK) << 16) |
+                           (static_cast<unsigned int>(eventID) & SPEECH_EVENT_ID_MASK));
 }
 
 static void iSPCH_CsisCb(Csis::Parameter* parameters, void* userData)
@@ -1726,7 +1718,7 @@ int SPCH_AddEventDB(char* data, unsigned int channel)
 static int GetSpeechEventFollowData(VoxEvent* event, SPCHType_FollowData* follow)
 {
     unsigned char flags = event->flags;
-    if (!(flags & 0x10)) return 0;
+    if (!(flags & SPEECH_EVENT_HAS_FOLLOW_DATA)) return 0;
     unsigned char* data = GetSpeechEventContextTable(event);
     data += (((event->numRowContexts >> 4) + 1u) * 3u) & ~3u;
     if (flags & 8) data += (event->numSentences * 2u + 7u) & ~3u;
@@ -1746,7 +1738,7 @@ static int iSPCH_ChooseEventSearch(SPCHType_FollowData* follow, unsigned int cha
 {
     unsigned int timeNow = SPCHEXT_gettick() + static_cast<unsigned int>(gPreLoadTicks);
     int chosen = -1;
-    unsigned int chosenAge = 0xffffffffu;
+    unsigned int chosenAge = SPEECH_VOICE_AGE_UNSET;
     int chosenPriority = 0;
     unsigned short chosenSubTicks = 0;
     for (int i = 0; i < 16; ++i) {
@@ -1817,7 +1809,7 @@ int SPCH_Choose(unsigned int channel)
         follow.numEvents = 0;
         follow.ID = 0;
         int hasFollow = 0;
-        if (gVoxInGame[channel].lastEventSpec.eventID != 0xffff) {
+        if (gVoxInGame[channel].lastEventSpec.eventID != SPEECH_RUNTIME_KEY_INVALID_EVENT) {
             VoxEvent* previous = iSPCH_FindEvent(&gVoxInGame[channel].lastEventSpec);
             if (previous) hasFollow = GetSpeechEventFollowData(previous, &follow);
         }

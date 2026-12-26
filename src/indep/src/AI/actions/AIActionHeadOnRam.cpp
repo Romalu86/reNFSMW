@@ -9,16 +9,13 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionHeadOnRam : public AIAction, public Debugable {
   public:
     AIActionHeadOnRam(AIActionParams *params, float score);
-    
 
     static AIAction *Construct(AIActionParams *params);
 
-    // AIAction
     bool CanBeAttempted(float dT);
     bool IsFinished();
     void BeginAction(float dT);
@@ -41,18 +38,15 @@ class AIActionHeadOnRam : public AIAction, public Debugable {
     bool mBrakeLeft;
 };
 
-
 void AIActionHeadOnRam::FinishAction(float dT )
 {
 
 }
 
-
 AIAction* AIActionHeadOnRam::Construct(AIActionParams* params)
 {
     return new AIActionHeadOnRam(params, 0.1f);
 }
-
 
 bool AIActionHeadOnRam::CanBeAttempted(float dT )
 {
@@ -65,12 +59,10 @@ bool AIActionHeadOnRam::CanBeAttempted(float dT )
     return (!mIPursuitAI->GetChicken()) ? true : false;
 }
 
-
 bool AIActionHeadOnRam::IsFinished()
 {
     return !mIVehicleAI->GetTarget()->IsValid();
 }
-
 
 void AIActionHeadOnRam::BeginAction(float dT )
 {
@@ -83,13 +75,11 @@ void AIActionHeadOnRam::BeginAction(float dT )
     }
 }
 
-
 void AIActionHeadOnRam::OnDebugDraw()
 {
 
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionHeadOnRam(UCrc32("AIActionHeadOnRam"), AIActionHeadOnRam::Construct);
 
 namespace AISteer {
@@ -139,7 +129,7 @@ void AIActionHeadOnRam::OnBehaviorChange(const UCrc32& mechanic)
 AIActionHeadOnRam::AIActionHeadOnRam(AIActionParams* params,float score)
     : AIAction(params,score)
 {
-    // Original constructor-local brakeLeft, PS2 record0074C018; PC90D980.
+
     static int brakeLeft;
     params->mOwner->PcQueryInterface<IVehicleAI>(&mIVehicleAI);
     params->mOwner->PcQueryInterface<IPursuitAI>(&mIPursuitAI);
@@ -150,8 +140,8 @@ AIActionHeadOnRam::AIActionHeadOnRam(AIActionParams* params,float score)
     mBrakeLeft=(brakeLeft&1)!=0;
 }
 
-namespace AISteer { float GetDesiredSpeedToTarget(float,float); }
-extern "C" float rsqrt(float);
+namespace AISteer { float GetDesiredSpeedToTarget(float distToTarget,float targetSpeed); }
+extern "C" float rsqrt(float x);
 
 #pragma inline_depth(0)
 void AIActionHeadOnRam::GetSeekPosition(UMath::Vector3& seekPosition)

@@ -9,7 +9,7 @@ class Vector
 {
 public:
     Vector() { Init(); }
-    Vector(const Vector&);
+    Vector(const Vector& vector);
     Vector& operator=(const Vector& src)
     {
         assign(src.begin(), src.end());
@@ -111,7 +111,7 @@ public:
         }
     }
     void assign(unsigned int count, const T& value);
-    // PC00480B10: preserve the source range when it aliases allocated storage.
+
     template<class InputIterator>
     void assign(InputIterator first, InputIterator last)
     {
@@ -139,8 +139,7 @@ public:
     {
         return static_cast<unsigned int>(position - mBegin);
     }
-    // Actual PC sequenced-insertion boundary. Only independently recovered
-    // concrete specializations are defined; nontrivial generic semantics remain open.
+
     template<class Sequencer>
     void PcInsertSequenced(T* position, unsigned int count, Sequencer& sequencer);
     void insert(T* position, unsigned int count, const T& value)
@@ -180,7 +179,7 @@ protected:
         return count > grown ? count : grown;
     }
     virtual unsigned int GetMaxCapacity() const { return 0x7FFFFFFF; }
-    virtual void OnGrowRequest(unsigned int) {}
+    virtual void OnGrowRequest(unsigned int newSize) {}
     void Init()
     {
         mBegin = 0;
@@ -194,7 +193,6 @@ protected:
         return index >= 0 && static_cast<unsigned int>(index) < mCapacity;
     }
 
-    // Original member spellings; PC vptr is +0, fields are +4/+8/+12.
     T* mBegin;
     unsigned int mCapacity;
     unsigned int mSize;
@@ -208,7 +206,7 @@ public:
     virtual ~FixedVector() { this->clear(); }
     FixedVector(unsigned int count);
     FixedVector(unsigned int count, T& value);
-    // PC00485A00: the empty base is initialized before assigning the range.
+
     FixedVector(const FixedVector& from) : Vector<T, Alignment>()
     {
         *this = from;
@@ -220,13 +218,13 @@ public:
     }
 
 protected:
-    virtual unsigned int GetGrowSize(unsigned int) const { return Capacity; }
+    virtual unsigned int GetGrowSize(unsigned int minSize) const { return Capacity; }
     virtual unsigned int GetMaxCapacity() const { return Capacity; }
-    virtual T* AllocVectorSpace(unsigned int, unsigned int)
+    virtual T* AllocVectorSpace(unsigned int num, unsigned int alignment)
     {
         return reinterpret_cast<T*>(mVectorSpace);
     }
-    virtual void FreeVectorSpace(T*, unsigned int) {}
+    virtual void FreeVectorSpace(T* buffer, unsigned int num) {}
 
 private:
     int mVectorSpace[(sizeof(T) * Capacity + sizeof(int) - 1) / sizeof(int)];

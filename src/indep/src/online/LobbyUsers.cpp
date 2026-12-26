@@ -1,3 +1,5 @@
+#include "../Identifiers/FrontEnd.hpp"
+#include "../Identifiers/Network.hpp"
 #include "LobbyUsers.hpp"
 #include "LobbyGames.hpp"
 #include "OnlineMutex.hpp"
@@ -12,14 +14,13 @@
 extern OnlineMutex lobbyMutex;
 extern LobbyUsers* activeLobbyUsers;
 extern "C" {
-    void* LobbyApiInfoPtr(LobbyApiRefT*,int);
-    int TagFieldSetNumber(char*,int,const char*,int);
-    int TagFieldSetFloat(char*,int,const char*,float);
-    int TagFieldSetString(char*,int,const char*,const char*);
-    int TagFieldSetStructure(char*,int,const char*,const void*,int,const char*);
-    int TagFieldDelete(char*,const char*);
+    void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind);
+    int TagFieldSetNumber(char* record,int length,const char* name,int value);
+    int TagFieldSetFloat(char* record,int length,const char* name,float value);
+    int TagFieldSetString(char* record,int length,const char* name,const char* value);
+    int TagFieldSetStructure(char* record,int length,const char* name,const void* source,int byteCount,const char* pattern);
+    int TagFieldDelete(char* record,const char* name);
 }
-
 void LobbyUsers::UpdateCarName()
 {
     if (FEDatabase->GetOnlineSettings()->GetState() < 2) return;
@@ -34,7 +35,7 @@ void LobbyUsers::UpdateCarName()
         TagFieldSetNumber(auxiData, 128, "CN", static_cast<int>(car->GetNameHash()));
         {
             Attrib::Gen::pvehicle attributes(car->VehicleKey, 0, 0);
-            if (car->Customization != 0xFF)
+            if (car->Customization != FE_RECORD_INVALID_HANDLE)
                 cars->GetCustomizationRecordByHandle(car->Customization)->WriteRecordIntoPhysics(attributes);
             Physics::Info::Performance performance;
             Physics::Info::EstimatePerformance(attributes, performance);
@@ -46,17 +47,19 @@ void LobbyUsers::UpdateCarName()
     }
     lobbyMutex.Unlock(0);
 }
-
 void LobbyUsers::UpdateSessionConnectionStatus()
 {
     if (FEDatabase->GetOnlineSettings()->GetState()<2) return;
     lobbyMutex.Lock(0);
     MaybeCreateAuxiBuffer();
-    LobbyApiPlayT* game=LobbyGames::Instance().GetMyGame();
+    LobbyGames& games=LobbyGames::Instance();
+    LobbyApiPlayT* game=games.myCurrentGame.iIdent==-1 ? 0 : &games.myCurrentGame;
     if (game && !bStrCmp(FEDatabase->GetOnlineSettings()->GetLobbyPersona(),game->strHost))
     {
         ConnectionCore& connections=ConnectionCore::Instance();
-        int status[4]={CONNAPI_STATUS_ACTV,0,0,0};
+        int status[4];
+        memset(status,0,sizeof(status));
+        status[0]=CONNAPI_STATUS_ACTV;
         for (int i=1;i<game->iMaxsize;++i)
         {
             ConnApiClientT* client=connections.GetPlayer(game->aOpponents[i].strPers);
@@ -90,14 +93,14 @@ int LobbyUsers::SendAuxiData()
     TagFieldSetNumber(auxiData,128,"V",NetworkCore::Instance().GetNetworkVersionNumber());
     char buf[132]={0};
     TagFieldSetString(buf,128,"TEXT",auxiData);
-    return LobbyCore::Instance().QueueCommand(0x61757869,buf,LobbyCore::DefaultCB,this,0,0,false);
+    return LobbyCore::Instance().QueueCommand(NET_TAG_AUXILIARY_DATA,buf,LobbyCore::DefaultCB,this,0,0,false);
 }
 
-void LobbyUsers::SetSessionChangeFlag(bool flag)
+void LobbyUsers::SetSessionChangeFlag(bool setFlag)
 {
     if(FEDatabase->GetOnlineSettings()->GetState()>=2) {
         MaybeCreateAuxiBuffer();
-        TagFieldSetNumber(auxiData,128,"SCF",flag?1:0);
+        TagFieldSetNumber(auxiData,128,"SCF",setFlag?1:0);
         SendAuxiData();
     }
 }
@@ -179,7 +182,7 @@ int LobbyUsers::GetOtherUserStats(PlayerDataT& userStats ,const char* persona,vo
     lobbyMutex.Lock(0);
     char buf[128]={0};
     TagFieldSetString(buf,128,"PERS",persona);
-    const int rc=LobbyCore::Instance().QueueCommand(0x75736572,buf,LobbyCore::DefaultCB,this,func,context,false);
+    const int rc=LobbyCore::Instance().QueueCommand(NET_TAG_USER,buf,LobbyCore::DefaultCB,this,func,context,false);
     lobbyMutex.Unlock(0);
     return rc;
 }
@@ -192,22 +195,22 @@ int LobbyUsers::GetMyUserStats(PlayerDataT& userStats,void (*func)(LobbyApiMsgT*
         lobbyMutex.Unlock(0);
         return 0;
     }
-    char buf[128]={0};
-    TagFieldSetString(buf,128,"PERS",FEDatabase->GetOnlineSettings()->GetLobbyPersona());
-    const int rc=LobbyCore::Instance().QueueCommand(0x75736572,buf,UserCB,this,func,context,false);
+    char statsRequest[128]={0};
+    TagFieldSetString(statsRequest,128,"PERS",FEDatabase->GetOnlineSettings()->GetLobbyPersona());
+    const int rc=LobbyCore::Instance().QueueCommand(NET_TAG_USER,statsRequest,UserCB,this,func,context,false);
     lobbyMutex.Unlock(0);
     return rc;
 }
 
-int LobbyUsers::SubmitFeedback(const char* persona,const char* type,void (*func)(LobbyApiMsgT*,void*),void* context)
+int LobbyUsers::SubmitFeedback(const char* persona,const char* feedback,void (*func)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
     if(!persona || !persona[0]) { lobbyMutex.Unlock(0); return -1; }
     char buf[64]={0};
     TagFieldSetString(buf,64,"PERS",persona);
     TagFieldSetString(buf,64,"LANG",BuildRegion::GetAbbreviation());
-    if(type && type[0])TagFieldSetString(buf,64,"TYPE",type);
-    const int rc=LobbyCore::Instance().QueueCommand(0x72657074,buf,LobbyCore::DefaultCB,0,func,context,false);
+    if(feedback && feedback[0])TagFieldSetString(buf,64,"TYPE",feedback);
+    const int rc=LobbyCore::Instance().QueueCommand(NET_TAG_REPORT,buf,LobbyCore::DefaultCB,0,func,context,false);
     lobbyMutex.Unlock(0);
     return rc;
 }
@@ -216,12 +219,12 @@ int LobbyUsers::SubmitFeedbackCodePC(const char* persona,unsigned int code,void 
 {
     lobbyMutex.Lock(0);
     if (!persona || !persona[0]) { lobbyMutex.Unlock(0); return -1; }
-    if (code<0x100u || code>0x700u) return -1;
+    if (code<USER_FEEDBACK_FIRST_CODE || code>USER_FEEDBACK_LAST_CODE) return -1;
     char buffer[64]={0};
     TagFieldSetString(buffer,64,"PERS",persona);
     TagFieldSetString(buffer,64,"LANG",BuildRegion::GetAbbreviation());
     TagFieldSetNumber(buffer,64,"TYPE",static_cast<int>(code));
-    int result=LobbyCore::Instance().QueueCommand(0x72657074,buffer,LobbyCore::DefaultCB,
+    int result=LobbyCore::Instance().QueueCommand(NET_TAG_REPORT,buffer,LobbyCore::DefaultCB,
         0,callback,context,false);
     lobbyMutex.Unlock(0);
     return result;
@@ -232,16 +235,16 @@ int LobbyUsers::SubmitFeedbackCodePC(const char* persona,unsigned int code,void 
 #include "../Physics/PhysicsInfo.hpp"
 #include "../../../pc/src/Network/NetworkRuntime.hpp"
 extern "C" {
-    const char* TagFieldFind(const char*,const char*);
-    int TagFieldGetNumber(const char*,int);
-    int TagFieldGetString(const char*,char*,int,const char*);
+    const char* TagFieldFind(const char* record,const char* name);
+    int TagFieldGetNumber(const char* value,int defaultValue);
+    int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
 }
-extern "C" void LobbyApiExtractUserRecord(LobbyApiUserT*,const char*);
-extern "C" float TagFieldGetFloat(const char*,float);
+extern "C" void LobbyApiExtractUserRecord(LobbyApiUserT* user,const char* record);
+extern "C" float TagFieldGetFloat(const char* value,float defaultValue);
 
 LobbyUsers* activeLobbyUsers=0;
 LobbyUsers::LobbyUsers() : gotMyStats(false),auxiData(0),mLate(-1),
-                          mCar(0xFFFFFFFFu),mLap(-1) {}
+                          mCar(FE_CAR_INVALID_HANDLE),mLap(-1) {}
 LobbyUsers::OnlineUsersData::~OnlineUsersData() {}
 
 LobbyApiUserT* LobbyUsers::GetUserRecord(const char* persona)
@@ -252,7 +255,7 @@ LobbyApiUserT* LobbyUsers::GetUserRecord(const char* persona)
         lobbyMutex.Unlock(0);
         if(!LobbyCore::Instance().pLobbyRef) return 0;
         return static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(
-            LobbyCore::Instance().pLobbyRef,0x73656C66));
+            LobbyCore::Instance().pLobbyRef,NET_TAG_SELF));
     }
     for(OnlineUsersData* node=userList.GetHead();node!=userList.EndOfList();node=node->GetNext()) {
         if(!bStrCmp(node->user.name,persona) && node->commandID==0) {
@@ -264,27 +267,27 @@ LobbyApiUserT* LobbyUsers::GetUserRecord(const char* persona)
     return result;
 }
 
-bool LobbyUsers::GetCarNameFromUserRecord(const char* persona,unsigned int& car,
+bool LobbyUsers::GetCarNameFromUserRecord(const char* persona,unsigned int& carNameHash,
                                          Physics::Info::Performance& performance)
 {
     lobbyMutex.Lock(0);
     const char* fields=0;
     if(!bStrCmp(persona,FEDatabase->GetOnlineSettings()->GetLobbyPersona())) {
         if(LobbyCore::Instance().GetLobbyApiRef()) {
-            LobbyApiUserT* user=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(
-                LobbyCore::Instance().GetLobbyApiRef(),0x73656C66));
-            if(user && user->aux[0]) fields=user->aux;
+            LobbyApiUserT* me=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(
+                LobbyCore::Instance().GetLobbyApiRef(),NET_TAG_SELF));
+            if(me && me->aux[0]) fields=me->aux;
         }
     } else {
-        for(OnlineUsersData* node=userList.GetHead();node!=userList.EndOfList();node=node->GetNext()) {
-            if(!bStrCmp(node->user.name,persona) && node->commandID==0 && node->user.aux[0]) {
-                fields=node->user.aux;
+        for(OnlineUsersData* oud=userList.GetHead();oud!=userList.EndOfList();oud=oud->GetNext()) {
+            if(!bStrCmp(oud->user.name,persona) && oud->commandID==0 && oud->user.aux[0]) {
+                fields=oud->user.aux;
                 break;
             }
         }
     }
     if(!fields) { lobbyMutex.Unlock(0); return false; }
-    car=static_cast<unsigned int>(TagFieldGetNumber(TagFieldFind(fields,"CN"),0));
+    carNameHash=static_cast<unsigned int>(TagFieldGetNumber(TagFieldFind(fields,"CN"),0));
     performance.TopSpeed=TagFieldGetFloat(TagFieldFind(fields,"PT"),0.0f);
     performance.Handling=TagFieldGetFloat(TagFieldFind(fields,"PH"),0.0f);
     performance.Acceleration=TagFieldGetFloat(TagFieldFind(fields,"PA"),0.0f);
@@ -303,7 +306,7 @@ bool LobbyUsers::GetPointsFromUserRecord(const char* persona,unsigned int& point
         }
         if(LobbyCore::Instance().pLobbyRef) {
             LobbyApiUserT* user=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(
-                LobbyCore::Instance().pLobbyRef,0x73656C66));
+                LobbyCore::Instance().pLobbyRef,NET_TAG_SELF));
             if(user) {
                 PlayerDataT data;
                 data.ExtractRecord(*user);
@@ -327,22 +330,22 @@ bool LobbyUsers::GetPointsFromUserRecord(const char* persona,unsigned int& point
     return false;
 }
 
-bool LobbyUsers::GetDisqualificationsFromUserRecord(const char* persona,unsigned int& count)
+bool LobbyUsers::GetDisqualificationsFromUserRecord(const char* persona,unsigned int& disqs)
 {
     lobbyMutex.Lock(0);
     if(!bStrCmp(persona,FEDatabase->GetOnlineSettings()->GetLobbyPersona())) {
         if(gotMyStats==true) {
-            count=myStats.stats.disqualifications;
+            disqs=myStats.stats.disqualifications;
             lobbyMutex.Unlock(0);
             return true;
         }
         if(LobbyCore::Instance().pLobbyRef) {
             LobbyApiUserT* user=static_cast<LobbyApiUserT*>(LobbyApiInfoPtr(
-                LobbyCore::Instance().pLobbyRef,0x73656C66));
+                LobbyCore::Instance().pLobbyRef,NET_TAG_SELF));
             if(user) {
                 PlayerDataT data;
                 data.ExtractRecord(*user);
-                count=data.stats.disqualifications;
+                disqs=data.stats.disqualifications;
                 lobbyMutex.Unlock(0);
                 return true;
             }
@@ -352,7 +355,7 @@ bool LobbyUsers::GetDisqualificationsFromUserRecord(const char* persona,unsigned
             if(!bStrCmp(node->user.name,persona) && node->commandID==0) {
                 PlayerDataT data;
                 data.ExtractRecord(node->user);
-                count=data.stats.disqualifications;
+                disqs=data.stats.disqualifications;
                 lobbyMutex.Unlock(0);
                 return true;
             }
@@ -362,12 +365,12 @@ bool LobbyUsers::GetDisqualificationsFromUserRecord(const char* persona,unsigned
     return false;
 }
 
-inline void* operator new(std::size_t size,const char*,int,unsigned int flags) throw()
+inline void* operator new(std::size_t size,const char* allocationName,int sourceLine,unsigned int flags) throw()
 {
     return PcAllocateWithFlags(size,flags);
 }
 
-inline void operator delete(void* memory,const char*,int,unsigned int) throw()
+inline void operator delete(void* memory,const char* allocationName,int sourceLine,unsigned int allocationFlags) throw()
 {
     std::free(memory);
 }
@@ -410,7 +413,7 @@ int LobbyUsers::GetUserOnlineRecord(const char* persona,void (*callback)(LobbyAp
     if(node) {
         char buffer[64]={0};
         TagFieldSetString(buffer,64,"PERS",persona);
-        const int command=LobbyCore::Instance().QueueCommand(0x6F6E6C6E,buffer,
+        const int command=LobbyCore::Instance().QueueCommand(NET_TAG_ONLINE,buffer,
             OnlnCB,this,callback,context,false);
         node->commandID=command;
         if(command==-1) {
@@ -426,24 +429,24 @@ int LobbyUsers::GetUserOnlineRecord(const char* persona,void (*callback)(LobbyAp
     return -1;
 }
 
-void LobbyUsers::OnlnCB(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void LobbyUsers::OnlnCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData)
 {
-    if(message->code==0) {
-        char persona[16]={};
-        TagFieldGetString(TagFieldFind(message->pData,"N"),persona,16,"");
-        LobbyUsers* users=static_cast<LobbyUsers*>(context);
-        for(OnlineUsersData* node=users->userList.GetHead();node!=users->userList.EndOfList();node=node->GetNext()) {
-            if(!bStrCmp(node->user.name,persona)) {
-                LobbyApiExtractUserRecord(&node->user,message->pData);
-                node->commandID=0;
+    LobbyUsers* lobbyUsers=static_cast<LobbyUsers*>(pData);
+    if(pMsg->code==0) {
+        char newName[16]="";
+        TagFieldGetString(TagFieldFind(pMsg->pData,"N"),newName,sizeof(newName),"");
+        for(OnlineUsersData* oud=lobbyUsers->userList.GetHead();oud!=lobbyUsers->userList.EndOfList();oud=oud->GetNext()) {
+            if(!bStrCmp(oud->user.name,newName)) {
+                LobbyApiExtractUserRecord(&oud->user,pMsg->pData);
+                oud->commandID=0;
                 break;
             }
         }
     }
-    LobbyCore::Instance().FinishCommand(message,true);
+    LobbyCore::Instance().FinishCommand(pMsg,true);
 }
 
-void LobbyUsers::UserCB(LobbyApiRefT*,LobbyApiMsgT* message,void* context)
+void LobbyUsers::UserCB(LobbyApiRefT* pRef,LobbyApiMsgT* message,void* context)
 {
     if(message->code==0) {
         LobbyUsers* users=static_cast<LobbyUsers*>(context);

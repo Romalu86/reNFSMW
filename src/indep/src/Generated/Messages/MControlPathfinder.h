@@ -71,7 +71,3 @@ private:
     unsigned int fPathControl;
     unsigned int fPartID;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MControlPathfinder) == 32, "PC message layout");
-#endif

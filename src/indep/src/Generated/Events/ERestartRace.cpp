@@ -1,3 +1,4 @@
+#include "../../Identifiers/Events.hpp"
 #include "../../interfaces/simactivities/IGameState.h"
 #include "../../interfaces/simactivities/ITrafficMgr.h"
 #include "../../World/VisualTreatment.h"
@@ -13,7 +14,6 @@ void CameraMoverRestartRace();
 #include "../../frontend/hud/FEPkg_Hud.hpp"
 #include "../../generated/messages/MRestartRace.h"
 
-
 #include "../../Main/Event.h"
 
 class WTrigger;
@@ -28,8 +28,6 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-
-
 const char* ERestartRace::GetEventName() const
 {
     return "ERestartRace";
@@ -39,8 +37,6 @@ void ERestartRace_MakeEvent_Callback(const void* staticData )
 {
     new (static_cast<int>(sizeof(ERestartRace))) ERestartRace();
 }
-
-
 
 #pragma optimize("w", on)
 ERestartRace::ERestartRace()
@@ -53,7 +49,7 @@ ERestartRace::ERestartRace()
         g_pEAXSound->ReStartRace(false);
     GRaceStatus::Get().PcUpdateAdaptiveOutcome(5,0);
     FEngHud::bIsRestartingRace=true;
-    MRestartRace().Send(UCrc32(0x20D60DBFu));
+    MRestartRace().Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
     new (static_cast<int>(sizeof(EFadeScreenOn))) EFadeScreenOn(false);
 }
 #pragma optimize("", on)

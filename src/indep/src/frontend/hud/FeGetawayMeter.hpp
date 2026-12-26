@@ -1,22 +1,20 @@
 #pragma once
 #include "FeHudElement.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original named members; PC layout and operations govern platform differences.
+
 class GetAwayMeter : public HudElement, public IGetAwayMeter {
     float mGetawayDistance;
     FEObject* mpDataDistanceBar;
     FEString* mpDataDistanceString;
 public:
-    GetAwayMeter(UTL::COM::Object*, const char*, int);
+    GetAwayMeter(UTL::COM::Object* pOutter, const char* pkg_name, int player_number);
     virtual ~GetAwayMeter();
-    void Update(IPlayer*) ;
-    void SetGetAwayDistance(float) ;
+    void Update(IPlayer* player) ;
+    void SetGetAwayDistance(float getawayDistance) ;
 };
 
-// PC 0059CBA0 | PS2 _$_12GetAwayMeter
 inline GetAwayMeter::~GetAwayMeter()
 {}
 
-// PC 0059CB60 | PS2 SetGetAwayDistance__12GetAwayMeterf
-inline void GetAwayMeter::SetGetAwayDistance(float distance)
-{ mGetawayDistance=distance; }
+inline void GetAwayMeter::SetGetAwayDistance(float getawayDistance)
+{ mGetawayDistance=getawayDistance; }

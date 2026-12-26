@@ -1,3 +1,5 @@
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../Main/Event.h"
 #include "../../frontend/FEManager.hpp"
 #include "../../frontend/fenginterfaces/FEngInterface.hpp"
@@ -13,20 +15,13 @@ void DismissChyron();
 #include "../../Main/Event.h"
 #include "../../frontend/FEManager.hpp"
 
-
-
 const char* EQuitToFE::GetEventName() const { return "EQuitToFE"; }
-
-// Definition compiled in pc/src/FrontendAliasDefinitions.cpp with its isolated alias mode.
-
 
 void EQuitToFE_MakeEvent_Callback(const void* staticData)
 {
     const EQuitToFE::StaticData* data=static_cast<const EQuitToFE::StaticData*>(staticData);
     new (static_cast<int>(sizeof(EQuitToFE))) EQuitToFE(data->fGarageType,data->fFirstScreenName);
 }
-
-
 
 #pragma optimize("w", on)
 EQuitToFE::~EQuitToFE()
@@ -61,8 +56,8 @@ EQuitToFE::~EQuitToFE()
                         careerManager=true;
                     else
                     {
-                        FEDatabase->GetCareerSettings()->SpecialFlags|=0x4000u;
-                        FEDatabase->SetGameMode(static_cast<eFEGameModes>(0x40000u));
+                        FEDatabase->GetCareerSettings()->SpecialFlags|=CAREER_SPECIAL_FLAG_END_GAME_TRANSITION;
+                        FEDatabase->SetGameMode(static_cast<eFEGameModes>(FRONTEND_MODE_KEY_CAREER_END_GAME));
                         FEManager::Get()->SetGarageType(GARAGETYPE_CAREER_SAFEHOUSE);
                         pcEndGameScreenIndex=0;
                         FEManager::Get()->SetFirstScreen("GameWon.fng",0);

@@ -1,19 +1,18 @@
 #pragma once
 #include "FeHudElement.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original named members; PC layout and operations govern platform differences.
+
 class EngineTempGauge : public HudElement, public IEngineTempGauge {
     float mEngineTemp;
     bool mEngineTempChanged;
     FEObject* mpWarningLight;
     FEMultiImage* mpEngineTempGaugeBar;
 public:
-    EngineTempGauge(UTL::COM::Object*, const char*, int);
+    EngineTempGauge(UTL::COM::Object* pOutter, const char* pkg_name, int player_number);
     virtual ~EngineTempGauge();
-    void Update(IPlayer*) ;
-    void SetEngineTemp(float) ;
+    void Update(IPlayer* player) ;
+    void SetEngineTemp(float temp) ;
 };
 
-// PC 0059E760 | PS2 _$_15EngineTempGauge
 inline EngineTempGauge::~EngineTempGauge()
 {}

@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../EAXCarState.hpp"
 #include "../EAXSound.hpp"
 #include <cmath>
@@ -8,21 +9,17 @@
 #include "SFXCTL_Shifting.hpp"
 #include "SFXCTL_HybridMotor.hpp"
 
-// PC TypeInfo 0x8ee714; all four original fields traced.
-SndBase::TypeInfo SFXCTL_HybridMotor::s_TypeInfo = {static_cast<int>(0x20050u), const_cast<char*>("SFXCTL_HybridMotor"), &SFXCTL::s_TypeInfo, &SFXCTL_HybridMotor::CreateObject};
-
+SndBase::TypeInfo SFXCTL_HybridMotor::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_HYBRID_MOTOR), const_cast<char*>("SFXCTL_HybridMotor"), &SFXCTL::s_TypeInfo, &SFXCTL_HybridMotor::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_HybridMotor::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_HybridMotor::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_HybridMotor::GetController(int index)
 {
@@ -35,17 +32,15 @@ int SFXCTL_HybridMotor::GetController(int index)
     }
 }
 
-
-void SFXCTL_HybridMotor::AttachController(SFXCTL* control)
+void SFXCTL_HybridMotor::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftingCtl = static_cast<SFXCTL_Shifting*>(control); break;
-    case 3: m_pAccelTranCtl = static_cast<SFXCTL_AccelTrans*>(control); break;
-    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(control); break;
+    case 2: m_pShiftingCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 3: m_pAccelTranCtl = static_cast<SFXCTL_AccelTrans*>(psfxctl); break;
+    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(psfxctl); break;
     }
 }
-
 
 void SFXCTL_HybridMotor::InitSFX()
 {
@@ -54,12 +49,10 @@ void SFXCTL_HybridMotor::InitSFX()
     m_EngVolDecelGinsu = 0;
 }
 
-
 SFXCTL_HybridMotor::~SFXCTL_HybridMotor()
 {
 
 }
-
 
 SFXCTL_HybridMotor::SFXCTL_HybridMotor() : DecelCrossfadeMix(CrossFadesPoints, 5), m_AvgDeltaRPM(4)
 {
@@ -80,7 +73,6 @@ SFXCTL_HybridMotor::SFXCTL_HybridMotor() : DecelCrossfadeMix(CrossFadesPoints, 5
     mPcDeltaRpmHistory = 0;
 }
 
-
 void SFXCTL_HybridMotor::UpdateParams(float t)
 {
     if (!m_pEAXCar->GetAttributes().IsValid()) return;
@@ -94,7 +86,6 @@ void SFXCTL_HybridMotor::UpdateParams(float t)
     else UpdateDualMixEng(t);
     UpdateVolumeRedlining();
 }
-
 
 void SFXCTL_HybridMotor::UpdateDeltaRPM()
 {
@@ -115,7 +106,6 @@ void SFXCTL_HybridMotor::UpdateDeltaRPM()
     m_AvgDeltaRPM.Recalculate();
 }
 
-
 void SFXCTL_HybridMotor::UpdateVolumeRedlining()
 {
     m_EngVolRedLine=static_cast<int>(static_cast<float>(m_EngVolRedLine)*m_pEngineCtl->RedLineSampFactor.GetValue());
@@ -123,7 +113,6 @@ void SFXCTL_HybridMotor::UpdateVolumeRedlining()
     m_EngVolAccelGinsu=static_cast<int>(static_cast<float>(m_EngVolAccelGinsu)*m_pEngineCtl->RedLineEngFactor.GetValue());
     m_EngVolDecelGinsu=static_cast<int>(static_cast<float>(m_EngVolDecelGinsu)*m_pEngineCtl->RedLineEngFactor.GetValue());
 }
-
 
 void SFXCTL_HybridMotor::SetupSFX(CSTATE_Base* state)
 {
@@ -139,7 +128,6 @@ void SFXCTL_HybridMotor::SetupSFX(CSTATE_Base* state)
     CrossFadesPoints[4].x=static_cast<float>(m_pEAXCar->GetAttributes().GINSU_Decel_MaxRPM());
     CrossFadesPoints[4].y=0.0f;
 }
-
 
 void SFXCTL_HybridMotor::UpdateMixerOutputs()
 {
@@ -171,14 +159,11 @@ void SFXCTL_HybridMotor::UpdateMixerOutputs()
     if (m_pEngineCtl->bIsRedlining) GetOutputBlockPtr()[1]=mPcDeltaRpmHistory;
 }
 
-
 SndBase* SFXCTL_HybridMotor::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_HybridMotor;
 }
 
-// Complete native engine mixing paths; evidence records the different single
-// and dual smoothing operands and the native intermediate float stores.
 #pragma optimize("y", off)
 void SFXCTL_HybridMotor::UpdateSingleMixEng(float t )
 {
@@ -245,8 +230,7 @@ void SFXCTL_HybridMotor::UpdateSingleMixEng(float t )
     newmix.Cutoff = static_cast<int>(
         (static_cast<float>(AccelMix.Cutoff) - DecelMix.Cutoff) * AccelDecelMix + DecelMix.Cutoff);
     if (USE_SMOOTHING) {
-        // The single-engine carrier compares each new value with bounds made
-        // from that same value. Preserve those operands, including NaNs.
+
         const float upperAems = static_cast<float>(newmix.Aems) + 0.2f;
         const float lowerAems = static_cast<float>(newmix.Aems) - 0.2f;
         m_EngineMix.Aems = static_cast<float>(newmix.Aems > upperAems ? upperAems :

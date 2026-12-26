@@ -4,11 +4,11 @@ namespace Dynamics { namespace Inertia {
 class Tensor : public UVector3 {
 public:
     Tensor() {}
-    Tensor(const UMath::Vector3&);
-    const Tensor& operator=(const UMath::Vector3&);
-    void GetInverseWorldTensor(const UMath::Matrix4&,UMath::Matrix4&) const;
+    Tensor(const UMath::Vector3& from);
+    const Tensor& operator=(const UMath::Vector3& from);
+    void GetInverseWorldTensor(const UMath::Matrix4& orientation,UMath::Matrix4& result) const;
 };
-// Original inertia.h96..102, FDR23 type01368140. No additional payload.
+
 class Box : public Tensor {
 public:
     Box(float mass,float width,float height,float length);
@@ -19,8 +19,6 @@ public:
 };
 } }
 
-// Native inline006889E8..00688A52 in Smackable construction. The native x2
-// temporary and the first two unit-mass moments are rounded before scaling.
 inline Dynamics::Inertia::Box::Box(float mass,float width,float height,float length)
 {
     const float x2=static_cast<float>(static_cast<long double>(width)*width);
@@ -31,8 +29,6 @@ inline Dynamics::Inertia::Box::Box(float mass,float width,float height,float len
     z=static_cast<float>(((y2+x2)*0.0833333358168602f)*mass);
 }
 
-// Native00486B90..00486BA9 and00486BB0..00486BC9; restore the
-// already-accounted source definitions lost from this header.
 inline Dynamics::Inertia::Tensor::Tensor(const UMath::Vector3& from)
     : UVector3(from) {}
 
@@ -41,7 +37,6 @@ inline const Dynamics::Inertia::Tensor& Dynamics::Inertia::Tensor::operator=(con
     UVector3::operator=(from);
     return *this;
 }
-
 
 inline void Dynamics::Inertia::Tensor::GetInverseWorldTensor(const UMath::Matrix4& orientation, UMath::Matrix4& result) const
 {
@@ -61,7 +56,6 @@ inline void Dynamics::Inertia::Tensor::GetInverseWorldTensor(const UMath::Matrix
     VU0_MATRIX4_mult(result,orientation,product);
     VU0_MATRIX4_mult(transposed,product,result);
 }
-
 
 inline Dynamics::Inertia::ParallelAxis::ParallelAxis(float mass,float width,float height,float length)
 {

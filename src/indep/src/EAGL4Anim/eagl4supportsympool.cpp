@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationFlags.hpp"
 #include "../eagl4anim/eagl4supportsympool.h"
 #include <cstring>
 namespace EAGL4 {
@@ -65,8 +66,8 @@ void SymbolPool::Insert(const char* Name,void* value)
         for (unsigned int i=0;i<mTableLength;++i) mpSymbolTable[i]=0;
         mTableSize=0;
         for (int i=0;i<static_cast<int>(oldLength);++i) {
-            EAGL4Internal::SymbolEntry* p=oldTable[i];
-            Insert(reinterpret_cast<const char*>(p+1),p);
+            EAGL4Internal::SymbolEntry* symbolEntry=oldTable[i];
+            Insert(reinterpret_cast<const char*>(symbolEntry+1),symbolEntry);
         }
         if (oldTable) EAGL4Internal::EAGL4Free(oldTable,oldLength);
     }
@@ -77,12 +78,12 @@ const char* SymbolPool::AddSymbol(const char* Name,void* Address)
 {
     EAGL4Internal::SymbolEntry* p=static_cast<EAGL4Internal::SymbolEntry*>(EAGL4Internal::EAGL4Malloc(static_cast<unsigned int>(std::strlen(Name))+5u,"EAGL4::SymbolEntry"));
     p->Address=Address;
-    char* ptr=reinterpret_cast<char*>(p+1);
+    char* symbolText=reinterpret_cast<char*>(p+1);
     const char* src=Name;
-    char* dst=ptr;
+    char* dst=symbolText;
     do { *dst++=*src; } while (*src++);
     Insert(Name,p);
-    return ptr;
+    return symbolText;
 }
 #pragma optimize("", on)
 
@@ -170,16 +171,16 @@ void SymbolPool::Empty()
     }
     mTableSize=0;
     while (mpFunctions) {
-        EAGL4Internal::FunctionEntry* p=mpFunctions;
-        mpFunctions=p->Next;
-        EAGL4Internal::EAGL4Free(p,12);
+        EAGL4Internal::FunctionEntry* functionEntry=mpFunctions;
+        mpFunctions=functionEntry->Next;
+        EAGL4Internal::EAGL4Free(functionEntry,12);
     }
     mpFunctions=0;
 }
 
 unsigned int SymbolPool::GenerateCRC() const
 {
-    return 0xffffffffu;
+    return EAGL_SYMBOL_POOL_EMPTY_CRC;
 }
 
 bool SymbolPool::IsSymbolTableValid() const

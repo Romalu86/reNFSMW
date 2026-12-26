@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/AnimationValues.hpp"
 #include "AnimMemoryMap.h"
 #include <cstdint>
 namespace EAGL4Anim {
@@ -19,26 +20,26 @@ public:
     DeltaF1();
     ~DeltaF1();
     unsigned short GetNumFrames() const { return mTimes?static_cast<unsigned short>(mTimes[mNumFrames-2]+1):mNumFrames; }
-    void SetNumFrames(unsigned short);
+    void SetNumFrames(unsigned short numFrames);
     unsigned short GetNumBones() const { return mNumBones; }
-    void SetNumBones(unsigned short);
+    void SetNumBones(unsigned short numBones);
     unsigned char GetNumConstBones() const;
-    void SetNumConstBones(int);
+    void SetNumConstBones(int numConstBones);
     unsigned int GetBinLength() const { return 1u << mBinLengthPower; }
     unsigned char GetBinLengthPower() const { return mBinLengthPower; }
-    unsigned int GetBinLengthModMask() const { return 0x7fffffffu >> (31u - mBinLengthPower); }
-    void SetBinLengthPower(int);
+    unsigned int GetBinLengthModMask() const { return EAGL_BIN_LENGTH_VALUE_MASK >> (31u - mBinLengthPower); }
+    void SetBinLengthPower(int binLengthPower);
     unsigned short* GetDofIndices() { return mDofIdxs; }
     int GetFrameDeltaSize() const { return mNumBones*1; }
     int GetBinSize() const { return static_cast<int>(((GetBinLength()+1u)*mNumBones*1u+1u)&~1u); }
-    void GetArrays(DofInfo*&,unsigned char*&);
+    void GetArrays(DofInfo*& dofInfo,unsigned char*& channelData);
     int GetFrameStride() const;
     DofInfo* GetDofInfo() { return reinterpret_cast<DofInfo*>(this+1); }
     unsigned char* GetBin(int binIdx)
     {
         return reinterpret_cast<unsigned char*>(reinterpret_cast<std::uintptr_t>(this)+sizeof(DeltaF1)+mNumBones*sizeof(DofInfo)+static_cast<unsigned int>(binIdx)*static_cast<unsigned int>(GetBinSize()));
     }
-    unsigned short* GetPhysical(unsigned char*);
+    unsigned short* GetPhysical(unsigned char* binData);
     unsigned char* GetDelta(unsigned char* binData,int frameIdx)
     {
         return reinterpret_cast<unsigned char*>(reinterpret_cast<std::uintptr_t>(binData)+(static_cast<unsigned int>(frameIdx)+2u)*mNumBones*1u);
@@ -57,7 +58,7 @@ public:
     {
         return reinterpret_cast<float*>((reinterpret_cast<std::uintptr_t>(GetConstBoneIdx())+mNumConstBones*2u+3u)&~std::uintptr_t(3));
     }
-    static int ComputeSize(int,int,int,int,bool);
+    static int ComputeSize(int frameCount,int boneCount,int constantBoneCount,int binLengthPower,bool includeAttributes);
     float UnQuantizePhysical(const DeltaF1MinRange& dofInfo,unsigned short physFrame) const
     { return physFrame * dofInfo.mPhysRange + dofInfo.mPhysMin; }
     float UnQuantizeDelta(const DeltaF1MinRange& dofInfo,unsigned char deltaFrame) const
@@ -68,6 +69,6 @@ public:
     unsigned short mNumBones;
     unsigned char mBinLengthPower;
     unsigned char mNumConstBones;
-    unsigned char mPadding[2]; // Original named field.
+    unsigned char mPadding[2];
 };
 }

@@ -1,3 +1,6 @@
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include <C99Format.h>
 #include "../../../../../pc/src/Input/PCMouseInput.hpp"
 #include <cstdio>
@@ -16,9 +19,6 @@ static bVector2 WidgetVector(float x, float y)
     const bVector2 result(x, y);
     return result;
 }
-
-
-// PC 005890F8 | PS2 __8FEWidgetP8FEObjectbb
 FEWidget::FEWidget(FEObject* backing, bool enabled, bool hidden)
 {
     vTopLeft.x = 0.0f; vTopLeft.y = 0.0f;
@@ -28,14 +28,14 @@ FEWidget::FEWidget(FEObject* backing, bool enabled, bool hidden)
     bEnabled = enabled; bHidden = hidden; bMovedLastUpdate = false;
 }
 
-// PC 005890F0 | PS2 __14FEButtonWidgetb
+
 FEButtonWidget::FEButtonWidget(bool enabled)
 : FEWidget(0, enabled, false), pTitle(0)
 {
     vMaxTitleSize.x = 0.0f; vMaxTitleSize.y = 0.0f;
 }
 
-// PC 00589150 | PS2 __12FEStatWidgetb
+
 FEStatWidget::FEStatWidget(bool enabled)
 : FEWidget(0, enabled, false), pTitle(0), pData(0) {
     vMaxTitleSize.x = 0.0f;
@@ -46,21 +46,21 @@ FEStatWidget::FEStatWidget(bool enabled)
     vDataPos.y = 0.0f;
 }
 
-// PC 00589300 | PS2 __14FEToggleWidgetb
-FEToggleWidget::FEToggleWidget(bool enabled)
-: FEStatWidget(enabled), pLeftImage(0), pRightImage(0), EnableScript(0x7AB5521Au), DisableScript(0x36819D93u) {}
 
-// PC 00589470 | PS2 __19FEToggleImageWidgetb
+FEToggleWidget::FEToggleWidget(bool enabled)
+: FEStatWidget(enabled), pLeftImage(0), pRightImage(0), EnableScript(FE_KEY_UNHIGHLIGHT), DisableScript(FE_KEY_DISABLE) {}
+
+
 #pragma inline_depth(0)
 FEToggleImageWidget::FEToggleImageWidget(bool enabled)
 : FEToggleWidget(enabled), pDataImage(0) {}
 #pragma inline_depth()
 
-// PC 00574290 | PS2 CheckMouse__14FEButtonWidgetPCcff
-void FEButtonWidget::CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y)
-{ if (FEngTestForIntersection(mouse_x, mouse_y, GetTitleObject())) Act(parent_pkg, 0x0C407210u); }
 
-// PC 005742D0 | PS2 Position__14FEButtonWidget
+void FEButtonWidget::CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y)
+{ if (FEngTestForIntersection(mouse_x, mouse_y, GetTitleObject())) Act(parent_pkg, FE_KEY_BUTTON_PRESSED); }
+
+
 void FEButtonWidget::Position()
 {
     unsigned int alignment = GetTitleObject()->Format;
@@ -74,21 +74,21 @@ void FEButtonWidget::Position()
 }
 
 
-// PC 00574340 | PS2 Show__14FEButtonWidget
+
 void FEButtonWidget::Show()
 {
     FEngSetVisible(GetTitleObject());
     if (GetBacking()) FEngSetVisible(GetBacking());
 }
 
-// PC 00574370 | PS2 Hide__14FEButtonWidget
+
 void FEButtonWidget::Hide()
 {
     FEngSetInvisible(GetTitleObject());
     if (GetBacking()) FEngSetInvisible(GetBacking());
 }
 
-// PC 00574420 | PS2 Show__12FEStatWidget
+
 void FEStatWidget::Show()
 {
     FEngSetVisible(GetTitleObject());
@@ -96,7 +96,7 @@ void FEStatWidget::Show()
     if (GetBacking()) FEngSetVisible(GetBacking());
 }
 
-// PC 00574450 | PS2 Hide__12FEStatWidget
+
 void FEStatWidget::Hide()
 {
     FEngSetInvisible(GetTitleObject());
@@ -104,7 +104,7 @@ void FEStatWidget::Hide()
     if (GetBacking()) FEngSetInvisible(GetBacking());
 }
 
-// PC 005745B0 | PS2 Show__14FEToggleWidget
+
 void FEToggleWidget::Show()
 {
     FEngSetVisible(GetTitleObject());
@@ -114,7 +114,7 @@ void FEToggleWidget::Show()
     if (GetBacking()) FEngSetVisible(GetBacking());
 }
 
-// PC 005745F0 | PS2 Hide__14FEToggleWidget
+
 void FEToggleWidget::Hide()
 {
     FEngSetInvisible(GetTitleObject());
@@ -124,7 +124,7 @@ void FEToggleWidget::Hide()
     if (GetBacking()) FEngSetInvisible(GetBacking());
 }
 
-// PC 00574840 | PS2 Show__19FEToggleImageWidget
+
 void FEToggleImageWidget::Show()
 {
     FEngSetVisible(GetTitleObject());
@@ -135,7 +135,7 @@ void FEToggleImageWidget::Show()
     FEngSetVisible(GetDataImage());
 }
 
-// PC 00574890 | PS2 Hide__19FEToggleImageWidget
+
 void FEToggleImageWidget::Hide()
 {
     FEngSetInvisible(GetTitleObject());
@@ -146,22 +146,22 @@ void FEToggleImageWidget::Hide()
     FEngSetInvisible(GetDataImage());
 }
 
-// PC 005743A0 | PS2 SetFocus__14FEButtonWidgetPCc
+
 void FEButtonWidget::SetFocus(const char* parent_pkg)
 {
     FEngSetCurrentButton(parent_pkg, GetTitleObject());
-    FEngSetScript(GetTitleObject(), 0x249DB7B7u, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x249DB7B7u, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_HIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_HIGHLIGHT, true);
 }
 
-// PC 005743F0 | PS2 UnsetFocus__14FEButtonWidget
+
 void FEButtonWidget::UnsetFocus()
 {
-    FEngSetScript(GetTitleObject(), 0x7AB5521Au, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x7AB5521Au, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_UNHIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_UNHIGHLIGHT, true);
 }
 
-// PC 00574480 | PS2 SetPosX__12FEStatWidgetf
+
 void FEStatWidget::SetPosX(float x)
 {
     float offset = vDataPos.x - GetTopLeftX();
@@ -176,7 +176,7 @@ void FEStatWidget::SetPosX(float x)
     }
 }
 
-// PC 005744E0 | PS2 SetPosY__12FEStatWidgetf
+
 void FEStatWidget::SetPosY(float y)
 {
     float offset = vDataPos.y - GetTopLeftY();
@@ -191,15 +191,15 @@ void FEStatWidget::SetPosY(float y)
     }
 }
 
-// PC 00574540 | PS2 CheckMouse__14FEToggleWidgetPCcff
-void FEToggleWidget::CheckMouse(const char*, float, float)
+
+void FEToggleWidget::CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y)
 {}
 
-// PC 00574670 | PS2 BlinkArrows__14FEToggleWidgetUi
-void FEToggleWidget::BlinkArrows(unsigned int)
+
+void FEToggleWidget::BlinkArrows(unsigned int data)
 {}
 
-// PC 00574550 | PS2 SetScript__14FEToggleWidgetUi
+
 void FEToggleWidget::SetScript(unsigned int script)
 {
     FEngSetScript(GetTitleObject(), script, true);
@@ -209,15 +209,15 @@ void FEToggleWidget::SetScript(unsigned int script)
     if (GetBacking()) FEngSetScript(GetBacking(), script, true);
 }
 
-// PC 00574630 | PS2 SetFocus__14FEToggleWidgetPCc
+
 void FEToggleWidget::SetFocus(const char* parent_pkg)
-{ FEngSetCurrentButton(parent_pkg, GetTitleObject()); SetScript(0x249DB7B7u); }
+{ FEngSetCurrentButton(parent_pkg, GetTitleObject()); SetScript(FE_KEY_HIGHLIGHT); }
 
-// PC 00574660 | PS2 UnsetFocus__14FEToggleWidget
+
 void FEToggleWidget::UnsetFocus()
-{ SetScript(0x7AB5521Au); }
+{ SetScript(FE_KEY_UNHIGHLIGHT); }
 
-// PC 00589390 | PS2 Position__14FEToggleWidget
+
 void FEToggleWidget::Position()
 {
     FEStatWidget::Position();
@@ -233,31 +233,31 @@ void FEToggleWidget::Position()
     FEngSetCenter(GetRightImage(), GetMaxDataWidth()+GetDataPosX(), GetMaxTitleHeight()*0.5f+GetDataPosY());
 }
 
-// PC 00589410 | PS2 Enable__14FEToggleWidget
+
 void FEToggleWidget::Enable()
 { SetDisableScript(FEHashUpper("NORMAL")); FEWidget::Enable(); SetScript(EnableScript); }
 
-// PC 00589440 | PS2 Disable__14FEToggleWidget
+
 void FEToggleWidget::Disable()
 { SetDisableScript(FEHashUpper("GREY")); FEWidget::Disable(); SetScript(DisableScript); }
 
-// PC 005894C0 | PS2 Enable__19FEToggleImageWidget
+
 void FEToggleImageWidget::Enable()
-{ FEToggleWidget::Enable(); FEngSetScript(pDataImage, 0x7AB5521Au, true); }
+{ FEToggleWidget::Enable(); FEngSetScript(pDataImage, FE_KEY_UNHIGHLIGHT, true); }
 
-// PC 00589500 | PS2 Disable__19FEToggleImageWidget
+
 void FEToggleImageWidget::Disable()
-{ FEToggleWidget::Disable(); FEngSetScript(pDataImage, 0x36819D93u, true); }
+{ FEToggleWidget::Disable(); FEngSetScript(pDataImage, FE_KEY_DISABLE, true); }
 
-// PC 005748E0 | PS2 SetFocus__19FEToggleImageWidgetPCc
+
 void FEToggleImageWidget::SetFocus(const char* parent_pkg)
-{ FEngSetCurrentButton(parent_pkg, GetTitleObject()); SetScript(0x249DB7B7u); FEngSetScript(pDataImage, 0x249DB7B7u, true); }
+{ FEngSetCurrentButton(parent_pkg, GetTitleObject()); SetScript(FE_KEY_HIGHLIGHT); FEngSetScript(pDataImage, FE_KEY_HIGHLIGHT, true); }
 
-// PC 00574920 | PS2 UnsetFocus__19FEToggleImageWidget
+
 void FEToggleImageWidget::UnsetFocus()
-{ SetScript(0x7AB5521Au); FEngSetScript(pDataImage, 0x7AB5521Au, true); }
+{ SetScript(FE_KEY_UNHIGHLIGHT); FEngSetScript(pDataImage, FE_KEY_UNHIGHLIGHT, true); }
 
-// PC 00574680 | PS2 Position__19FEToggleImageWidget
+
 void FEToggleImageWidget::Position()
 {
     float imageWidth, imageHeight;
@@ -289,7 +289,7 @@ void FEToggleImageWidget::Position()
     if (GetBacking()) FEngSetTopLeft(GetBacking(), GetTopLeftX()-GetBackingOffsetX(), GetTopLeftY()-GetBackingOffsetY());
 }
 
-// PC 00574950 | PS2 Position__14FESliderWidget
+
 void FESliderWidget::Position()
 {
     unsigned int alignment = GetTitleObject()->Format;
@@ -311,7 +311,7 @@ void FESliderWidget::Position()
     if (GetBacking()) FEngSetTopLeft(GetBacking(), GetTopLeftX()-GetBackingOffsetX(), GetTopLeftY()-GetBackingOffsetY());
 }
 
-// PC 00574AA0 | PS2 Show__14FESliderWidget
+
 void FESliderWidget::Show()
 {
     FEngSetVisible(GetTitleObject());
@@ -321,7 +321,7 @@ void FESliderWidget::Show()
     if (GetBacking()) FEngSetVisible(GetBacking());
 }
 
-// PC 00574AE0 | PS2 Hide__14FESliderWidget
+
 void FESliderWidget::Hide()
 {
     FEngSetInvisible(GetTitleObject());
@@ -331,32 +331,32 @@ void FESliderWidget::Hide()
     if (GetBacking()) FEngSetInvisible(GetBacking());
 }
 
-// PC 00574B20 | PS2 Enable__14FESliderWidget
+
 void FESliderWidget::Enable()
 { FEWidget::Enable(); }
 
-// PC 005895D0 | PS2 Disable__14FESliderWidget
+
 void FESliderWidget::Disable()
 { FEToggleWidget::Disable(); }
 
-// PC 00574B30 | PS2 SetFocus__14FESliderWidgetPCc
+
 void FESliderWidget::SetFocus(const char* parent_pkg)
 {
     FEngSetCurrentButton(parent_pkg, GetTitleObject());
-    FEngSetScript(GetTitleObject(), 0x249DB7B7u, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_HIGHLIGHT, true);
     Slider.Highlight();
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x249DB7B7u, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_HIGHLIGHT, true);
 }
 
-// PC 00574B80 | PS2 UnsetFocus__14FESliderWidget
+
 void FESliderWidget::UnsetFocus()
 {
-    FEngSetScript(GetTitleObject(), 0x7AB5521Au, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_UNHIGHLIGHT, true);
     Slider.UnHighlight();
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x7AB5521Au, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_UNHIGHLIGHT, true);
 }
 
-// PC 00574BC0 | PS2 UpdateSlider__14FESliderWidgetUi
+
 void FESliderWidget::UpdateSlider(unsigned int msg)
 {
     if (Slider.Update(msg)) { BlinkArrows(msg); bMovedLastUpdate = true; }
@@ -373,7 +373,7 @@ enum eLanguages
 };
 extern eLanguages CurrentLanguage;
 
-// PC 00589600 | PS2 __13FEInputWidgetUiPCcUib
+
 FEInputWidget::FEInputWidget(unsigned int max_input_length, const char* init_text, unsigned int edit_mode, bool enabled)
 : FEStatWidget(enabled), MaxInputLength(max_input_length), EditMode(edit_mode)
 {
@@ -382,32 +382,32 @@ FEInputWidget::FEInputWidget(unsigned int max_input_length, const char* init_tex
     if (init_text) bStrNCpy(InputText, init_text, 155);
 }
 
-// PC 00574BF0 | PS2 Act__13FEInputWidgetPCcUi
-void FEInputWidget::Act(const char* parent_pkg, unsigned int data)
-{ if (data == 0x0C407210u) cFEng::Get()->QueueGameMessage(0x81017864u, parent_pkg, 0xFF); }
 
-// PC 00574C20 | PS2 CheckMouse__13FEInputWidgetPCcff
+void FEInputWidget::Act(const char* parent_pkg, unsigned int data)
+{ if (data == FE_KEY_BUTTON_PRESSED) cFEng::Get()->QueueGameMessage(FE_MSG_WIDGET_UPDATE, parent_pkg, FE_MSG_ALL_PLAYERS); }
+
+
 void FEInputWidget::CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y)
 {
     bVector2 topLeft, size;
     GetTopLeft(topLeft);
     GetSize(size);
-    if (FEngTestForIntersection(mouse_x, mouse_y, topLeft, size)) Act(parent_pkg, 0x0C407210u);
+    if (FEngTestForIntersection(mouse_x, mouse_y, topLeft, size)) Act(parent_pkg, FE_KEY_BUTTON_PRESSED);
 }
 
-// PC 00574E20 | PS2 SetInputFocus__13FEInputWidget
+
 void FEInputWidget::SetInputFocus()
 {}
 
-// PC 00574E30 | PS2 SetTitle__13FEInputWidgetPCc
+
 void FEInputWidget::SetTitle(const char* text)
 { bStrNCpy(Title, text, 155); }
 
-// PC 005896F0 | PS2 __12FEDateWidgetb
+
 FEDateWidget::FEDateWidget(bool enabled)
 : FEStatWidget(enabled) {}
 
-// PC 00574E50 | PS2 CheckMouse__12FEDateWidgetPCcff
+
 void FEDateWidget::CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y)
 {
     bVector2 topLeft, bottomRight;
@@ -415,10 +415,10 @@ void FEDateWidget::CheckMouse(const char* parent_pkg, float mouse_x, float mouse
     FEngGetBottomRight(GetDataObject(), bottomRight.x, bottomRight.y);
     bottomRight.x -= topLeft.x;
     bottomRight.y -= topLeft.y;
-    if (FEngTestForIntersection(mouse_x, mouse_y, topLeft, bottomRight)) Act(parent_pkg, 0x0C407210u);
+    if (FEngTestForIntersection(mouse_x, mouse_y, topLeft, bottomRight)) Act(parent_pkg, FE_KEY_BUTTON_PRESSED);
 }
 
-// PC 00574ED0 | PS2 Draw__12FEDateWidget
+
 void FEDateWidget::Draw()
 {
     if (CurrentLanguage == eLANGUAGE_ENGLISH && !BuildRegion::IsEurope())
@@ -427,42 +427,42 @@ void FEDateWidget::Draw()
         FEPrintf(GetDataObject(), "%02d/%02d/%02d", mDay, mMonth, mYear);
 }
 
-// PC 00574C80 | PS2 Enable__13FEInputWidget
+
 void FEInputWidget::Enable()
 {
     FEWidget::Enable();
-    FEngSetScript(GetTitleObject(), 0x7AB5521Au, true);
-    FEngSetScript(GetDataObject(), 0x7AB5521Au, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x7AB5521Au, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_UNHIGHLIGHT, true);
+    FEngSetScript(GetDataObject(), FE_KEY_UNHIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_UNHIGHLIGHT, true);
 }
 
-// PC 00574CD0 | PS2 Disable__13FEInputWidget
+
 void FEInputWidget::Disable()
 {
     FEWidget::Disable();
-    FEngSetScript(GetTitleObject(), 0x36819D93u, true);
-    FEngSetScript(GetDataObject(), 0x36819D93u, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x36819D93u, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_DISABLE, true);
+    FEngSetScript(GetDataObject(), FE_KEY_DISABLE, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_DISABLE, true);
 }
 
-// PC 00574D80 | PS2 SetFocus__13FEInputWidgetPCc
+
 void FEInputWidget::SetFocus(const char* parent_pkg)
 {
     FEngSetCurrentButton(parent_pkg, GetTitleObject());
-    FEngSetScript(GetTitleObject(), 0x249DB7B7u, true);
-    FEngSetScript(GetDataObject(), 0x249DB7B7u, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x249DB7B7u, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_HIGHLIGHT, true);
+    FEngSetScript(GetDataObject(), FE_KEY_HIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_HIGHLIGHT, true);
 }
 
-// PC 00574DE0 | PS2 UnsetFocus__13FEInputWidget
+
 void FEInputWidget::UnsetFocus()
 {
-    FEngSetScript(GetTitleObject(), 0x7AB5521Au, true);
-    FEngSetScript(GetDataObject(), 0x7AB5521Au, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x7AB5521Au, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_UNHIGHLIGHT, true);
+    FEngSetScript(GetDataObject(), FE_KEY_UNHIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_UNHIGHLIGHT, true);
 }
 
-// PC 00574D20 | PS2 Show__13FEInputWidget
+
 void FEInputWidget::Show()
 {
     FEngSetVisible(GetTitleObject());
@@ -470,7 +470,7 @@ void FEInputWidget::Show()
     if (GetBacking()) FEngSetVisible(GetBacking());
 }
 
-// PC 00574D50 | PS2 Hide__13FEInputWidget
+
 void FEInputWidget::Hide()
 {
     FEngSetInvisible(GetTitleObject());
@@ -478,42 +478,42 @@ void FEInputWidget::Hide()
     if (GetBacking()) FEngSetInvisible(GetBacking());
 }
 
-// PC 00574F30 | PS2 Enable__12FEDateWidget
+
 void FEDateWidget::Enable()
 {
     FEWidget::Enable();
-    FEngSetScript(GetTitleObject(), 0x7AB5521Au, true);
-    FEngSetScript(GetDataObject(), 0x7AB5521Au, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x7AB5521Au, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_UNHIGHLIGHT, true);
+    FEngSetScript(GetDataObject(), FE_KEY_UNHIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_UNHIGHLIGHT, true);
 }
 
-// PC 00574F80 | PS2 Disable__12FEDateWidget
+
 void FEDateWidget::Disable()
 {
     FEWidget::Disable();
-    FEngSetScript(GetTitleObject(), 0x36819D93u, true);
-    FEngSetScript(GetDataObject(), 0x36819D93u, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x36819D93u, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_DISABLE, true);
+    FEngSetScript(GetDataObject(), FE_KEY_DISABLE, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_DISABLE, true);
 }
 
-// PC 00575030 | PS2 SetFocus__12FEDateWidgetPCc
+
 void FEDateWidget::SetFocus(const char* parent_pkg)
 {
     FEngSetCurrentButton(parent_pkg, GetTitleObject());
-    FEngSetScript(GetTitleObject(), 0x249DB7B7u, true);
-    FEngSetScript(GetDataObject(), 0x249DB7B7u, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x249DB7B7u, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_HIGHLIGHT, true);
+    FEngSetScript(GetDataObject(), FE_KEY_HIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_HIGHLIGHT, true);
 }
 
-// PC 00575090 | PS2 UnsetFocus__12FEDateWidget
+
 void FEDateWidget::UnsetFocus()
 {
-    FEngSetScript(GetTitleObject(), 0x7AB5521Au, true);
-    FEngSetScript(GetDataObject(), 0x7AB5521Au, true);
-    if (GetBacking()) FEngSetScript(GetBacking(), 0x7AB5521Au, true);
+    FEngSetScript(GetTitleObject(), FE_KEY_UNHIGHLIGHT, true);
+    FEngSetScript(GetDataObject(), FE_KEY_UNHIGHLIGHT, true);
+    if (GetBacking()) FEngSetScript(GetBacking(), FE_KEY_UNHIGHLIGHT, true);
 }
 
-// PC 00574FD0 | PS2 Show__12FEDateWidget
+
 void FEDateWidget::Show()
 {
     FEngSetVisible(GetTitleObject());
@@ -521,7 +521,7 @@ void FEDateWidget::Show()
     if (GetBacking()) FEngSetVisible(GetBacking());
 }
 
-// PC 00575000 | PS2 Hide__12FEDateWidget
+
 void FEDateWidget::Hide()
 {
     FEngSetInvisible(GetTitleObject());
@@ -529,50 +529,50 @@ void FEDateWidget::Hide()
     if (GetBacking()) FEngSetInvisible(GetBacking());
 }
 
-// PC 005750D0 | PS2 __11FEScrollBarPCcT1bbb
-FEScrollBar::FEScrollBar(const char* package, const char* name, bool vertical, bool resize, bool arrows_only)
+
+FEScrollBar::FEScrollBar(const char* parent_pkg, const char* name, bool vertical, bool resize, bool arrows_only)
 : bVertical(vertical), bResizeHandle(resize), bHandleGrabbed(false),
   bArrowsOnly(arrows_only), bVisible(false),
-      ScrollTime(), pBacking(0), pHandle(0), pFirstArrow(0),
+  vGrabbedPos(0.0f,0.0f),
+  vCurPos(0.0f,0.0f),
+  vGrabOffset(0.0f,0.0f),
+  vBackingPos(0.0f,0.0f),
+  vBackingSize(0.0f,0.0f),
+  vHandleMinSize(0.0f,0.0f),
+  ScrollTime(), pBacking(0), pHandle(0), pFirstArrow(0),
   pSecondArrow(0), pFirstBackingEnd(0), pSecondBackingEnd(0)
 {
-    vGrabbedPos.x=0.0f; vGrabbedPos.y=0.0f;
-    vCurPos.x=0.0f; vCurPos.y=0.0f;
-    vGrabOffset.x=0.0f; vGrabOffset.y=0.0f;
-    vBackingPos.x=0.0f; vBackingPos.y=0.0f;
-    vBackingSize.x=0.0f; vBackingSize.y=0.0f;
-    vHandleMinSize.x=0.0f; vHandleMinSize.y=0.0f;
-
     if (!name) return;
     char objectName[32];
     FEngSNPrintf(objectName, 32, "%s%s", name, "_Backing");
-    pBacking = FEngFindObject(package, FEHashUpper(objectName));
+    pBacking = FEngFindObject(parent_pkg, FEHashUpper(objectName));
     FEngSNPrintf(objectName, 32, "%s%s", name, "_Handle");
-    pHandle = FEngFindObject(package, FEHashUpper(objectName));
+    pHandle = FEngFindObject(parent_pkg, FEHashUpper(objectName));
     FEngSNPrintf(objectName, 32, "%s%s", name, "_Arrow_1");
-    pFirstArrow = FEngFindObject(package, FEHashUpper(objectName));
+    pFirstArrow = FEngFindObject(parent_pkg, FEHashUpper(objectName));
     FEngSNPrintf(objectName, 32, "%s%s", name, "_Arrow_2");
-    pSecondArrow = FEngFindObject(package, FEHashUpper(objectName));
+    pSecondArrow = FEngFindObject(parent_pkg, FEHashUpper(objectName));
     FEngSNPrintf(objectName, 32, "%s%s", name, "_Backing_End_1");
-    pFirstBackingEnd = FEngFindObject(package, FEHashUpper(objectName));
+    pFirstBackingEnd = FEngFindObject(parent_pkg, FEHashUpper(objectName));
     FEngSNPrintf(objectName, 32, "%s%s", name, "_Backing_End_2");
-    pSecondBackingEnd = FEngFindObject(package, FEHashUpper(objectName));
+    pSecondBackingEnd = FEngFindObject(parent_pkg, FEHashUpper(objectName));
     FEngGetTopLeft(pBacking, vBackingPos.x, vBackingPos.y);
     FEngGetSize(pBacking, vBackingSize.x, vBackingSize.y);
     if (bResizeHandle)
     {
-        float side = bVertical ? vBackingSize.x : vBackingSize.y;
-        vHandleMinSize.y = side;
-        vHandleMinSize.x = side;
+        if (bVertical)
+            vHandleMinSize.x = vHandleMinSize.y = vBackingSize.x;
+        else
+            vHandleMinSize.x = vHandleMinSize.y = vBackingSize.y;
     }
     else FEngGetSize(pHandle, vHandleMinSize.x, vHandleMinSize.y);
 }
 
-// PC 005752D0 | PS2 SetPosResized__11FEScrollBariii
-void FEScrollBar::SetPosResized(int visible, int total, int current)
+
+void FEScrollBar::SetPosResized(int num_view_items, int num_list_items, int view_head_index)
 {
-    float visibleCount = static_cast<float>(visible);
-    float totalCount = static_cast<float>(total);
+    float visibleCount = static_cast<float>(num_view_items);
+    float totalCount = static_cast<float>(num_list_items);
     FEObject* handle = pHandle;
     if (bVertical)
     {
@@ -583,7 +583,7 @@ void FEScrollBar::SetPosResized(int visible, int total, int current)
         float count = totalCount - visibleCount;
         float step = (vBackingSize.y - height) / (1.0f > count ? 1.0f : count);
         fSegSize = step;
-        float position = (static_cast<float>(current) - 1.0f) * step + vBackingPos.y;
+        float position = (static_cast<float>(view_head_index) - 1.0f) * step + vBackingPos.y;
         vCurPos.y = position;
         if (!bHandleGrabbed)
         {
@@ -602,7 +602,7 @@ void FEScrollBar::SetPosResized(int visible, int total, int current)
         float count = totalCount - visibleCount;
         float step = (vBackingSize.x - width) / (1.0f > count ? 1.0f : count);
         fSegSize = step;
-        float position = (static_cast<float>(current) - 1.0f) * step + vBackingPos.x;
+        float position = (static_cast<float>(view_head_index) - 1.0f) * step + vBackingPos.x;
         vCurPos.x = position;
         if (!bHandleGrabbed)
         {
@@ -614,15 +614,15 @@ void FEScrollBar::SetPosResized(int visible, int total, int current)
     }
 }
 
-// PC 00575450 | PS2 SetPosNonResized__11FEScrollBariii
-void FEScrollBar::SetPosNonResized(int visible, int total, int current)
+
+void FEScrollBar::SetPosNonResized(int num_view_items, int num_list_items, int view_head_index)
 {
     if (bVertical)
     {
-        float count = static_cast<float>(total) - static_cast<float>(visible);
+        float count = static_cast<float>(num_list_items) - static_cast<float>(num_view_items);
         float step = (vBackingSize.y - vHandleMinSize.y) / (1.0f > count ? 1.0f : count);
         fSegSize = step;
-        float position = (static_cast<float>(current) - 1.0f) * step + vBackingPos.y;
+        float position = (static_cast<float>(view_head_index) - 1.0f) * step + vBackingPos.y;
         vCurPos.y = position;
         if (!bHandleGrabbed)
         {
@@ -634,10 +634,10 @@ void FEScrollBar::SetPosNonResized(int visible, int total, int current)
     }
     else
     {
-        float count = static_cast<float>(total) - static_cast<float>(visible);
+        float count = static_cast<float>(num_list_items) - static_cast<float>(num_view_items);
         float step = (vBackingSize.x - vHandleMinSize.x) / (1.0f > count ? 1.0f : count);
         fSegSize = step;
-        float position = (static_cast<float>(current) - 1.0f) * step + vBackingPos.x - vHandleMinSize.x * 0.5f;
+        float position = (static_cast<float>(view_head_index) - 1.0f) * step + vBackingPos.x - vHandleMinSize.x * 0.5f;
         vCurPos.x = position;
         if (!bHandleGrabbed)
         {
@@ -649,57 +649,57 @@ void FEScrollBar::SetPosNonResized(int visible, int total, int current)
     }
 }
 
-// PC 00575810 | PS2 SetVisible__11FEScrollBarP8FEObject
+
 void FEScrollBar::SetVisible(FEObject* object)
-{ FEngSetVisible(object); FEngSetScript(object, 0x001CA7C0u, true); }
+{ FEngSetVisible(object); FEngSetScript(object, FE_KEY_SHOW, true); }
 
-// PC 00575830 | PS2 SetInvisible__11FEScrollBarP8FEObject
+
 void FEScrollBar::SetInvisible(FEObject* object)
-{ FEngSetInvisible(object); FEngSetScript(object, 0x0016A259u, true); }
+{ FEngSetInvisible(object); FEngSetScript(object, FE_KEY_HIDE, true); }
 
-// PC 00575850 | PS2 SetArrow1Dim__11FEScrollBarb
+
 void FEScrollBar::SetArrow1Dim(bool dim)
-{ FEngSetScript(pFirstArrow, dim ? 0x00009E99u : 0x6EBBFB68u, true); }
+{ FEngSetScript(pFirstArrow, dim ? FE_KEY_DIM : FE_KEY_NORMAL, true); }
 
-// PC 00575880 | PS2 SetArrow2Dim__11FEScrollBarb
+
 void FEScrollBar::SetArrow2Dim(bool dim)
-{ FEngSetScript(pSecondArrow, dim ? 0x00009E99u : 0x6EBBFB68u, true); }
+{ FEngSetScript(pSecondArrow, dim ? FE_KEY_DIM : FE_KEY_NORMAL, true); }
 
-// PC 005899F0 | PS2 SetArrowVisibility__11FEScrollBarib
-void FEScrollBar::SetArrowVisibility(int arrow, bool visible)
+
+void FEScrollBar::SetArrowVisibility(int arrow_num, bool visible)
 {
     if (visible)
     {
-        if (arrow == 1) SetVisible(pFirstArrow);
-        else if (arrow == 2) SetVisible(pSecondArrow);
+        if (arrow_num == 1) SetVisible(pFirstArrow);
+        else if (arrow_num == 2) SetVisible(pSecondArrow);
     }
     else
     {
-        if (arrow == 1) SetInvisible(pFirstArrow);
-        else if (arrow == 2) SetInvisible(pSecondArrow);
+        if (arrow_num == 1) SetInvisible(pFirstArrow);
+        else if (arrow_num == 2) SetInvisible(pSecondArrow);
     }
 }
 
-// PC 00589A70 | PS2 SetBackingVisibility__11FEScrollBarb
+
 void FEScrollBar::SetBackingVisibility(bool visible)
 { if (visible) SetVisible(pBacking); else SetInvisible(pBacking); }
 
-// PC 005758B0 | PS2 __13CTextScroller
+
 CTextScroller::CTextScroller()
 : m_pOwner(0), m_pFont(0), m_pScrollBar(0), m_NumAddedLines(0),
   m_pLines(0), m_pRawDataBlock(0), m_TopLine(0),
-  m_ScrollDownMsg(0x911C0A4Bu), m_ScrollUpMsg(0x72619778u) {}
+  m_ScrollDownMsg(FE_KEY_PAD_DOWN), m_ScrollUpMsg(FE_KEY_PAD_UP) {}
 
-// PC 005758E0.
+
 CTextScroller::~CTextScroller()
 {
     if (m_pRawDataBlock) ::delete[] m_pRawDataBlock;
 }
 
-char* GetTranslatedString(int);
-void PackedStringToWideString(unsigned short*, int, const char*);
+char* GetTranslatedString(int label_hash);
+void PackedStringToWideString(unsigned short* wide_string, int wide_string_buffer_size, const char* packed_string);
 
-// PC 005A5FE0. Capacity is the native byte count, twice TextSize.
+
 void CTextScroller::SetTextHash(unsigned int language_hash)
 {
     char* text = GetTranslatedString(static_cast<int>(language_hash));
@@ -713,14 +713,14 @@ void CTextScroller::SetTextHash(unsigned int language_hash)
     }
 }
 
-// Whole original wrapper is inlined in PC 0059C202..0059C212.
+
 void CTextScroller::WordWrapCountLinesAndChars(short* pTextStart, short* pTextEnd,
                                               int& NumLines, int& NumChars)
 {
     NumLines = WordWrapAddLines(pTextStart, pTextEnd, true, &NumChars);
 }
 
-// PC 0059C1A0. Existing preallocated storage is retained and never resized here.
+
 #pragma inline_depth(0)
 void CTextScroller::SetText(short* pText)
 {
@@ -783,19 +783,19 @@ void CTextScroller::SetText(short* pText)
 }
 #pragma inline_depth()
 
-// PC 00575920 | PS2 Initialise__13CTextScrollerP10MenuScreeniiPcP8FEngFont
-void CTextScroller::Initialise(MenuScreen* owner, int width, int visible_lines, char* name, FEngFont* font)
+
+void CTextScroller::Initialise(MenuScreen* pOwner, int ViewWidth, int ViewLines, char* pTextDisplayNameTempl, FEngFont* pFont)
 {
-    m_pOwner = owner;
-    m_ViewVisibleLines = visible_lines;
-    m_ViewWidth = width;
-    bStrNCpy(m_TextBoxNameTemplate, name, 31);
-    m_pFont = font;
+    m_pOwner = pOwner;
+    m_ViewVisibleLines = ViewLines;
+    m_ViewWidth = ViewWidth;
+    bStrNCpy(m_TextBoxNameTemplate, pTextDisplayNameTempl, 31);
+    m_pFont = pFont;
 }
 
-// PC 00575960 | PS2 Display__13CTextScrolleri
+
 #pragma optimize("s", on)
-void CTextScroller::Display(int top_line)
+void CTextScroller::Display(int TopLine)
 {
     if (!m_pOwner) return;
     for (int i = 0; i < m_ViewVisibleLines; ++i)
@@ -803,44 +803,44 @@ void CTextScroller::Display(int top_line)
         char name[32];
         short empty[2] = {0, 0};
         C99Format::Print(name, sizeof(name), m_TextBoxNameTemplate, i + 1);
-        bool hasLine = i + top_line < m_NumAddedLines;
+        bool hasLine = i + TopLine < m_NumAddedLines;
         const char* package = m_pOwner->GetPackageName();
-        FEString* object = FEngFindString(package, FEHashUpper(name));
-        FESetString(object, hasLine ? m_pLines[i + top_line] : empty);
-        object->Flags |= 0x02000000u;
+        FEString* feString = FEngFindString(package, FEHashUpper(name));
+        FESetString(feString, hasLine ? m_pLines[i + TopLine] : empty);
+        feString->Flags |= FF_DIRTY_UINT;
     }
 }
 #pragma optimize("", on)
 
-// PC 00575A20 | PS2 AddLine__13CTextScrollerPsi
-void CTextScroller::AddLine(short* text, int length)
+
+void CTextScroller::AddLine(short* pLine, int Size)
 {
-    if (m_DataBlockCurPos > m_DataBlockSize - (static_cast<unsigned int>(length) + 1u) * 2u) return;
-    unsigned int bytes = static_cast<unsigned int>(length) * 2u;
+    if (m_DataBlockCurPos > m_DataBlockSize - (static_cast<unsigned int>(Size) + 1u) * 2u) return;
+    unsigned int bytes = static_cast<unsigned int>(Size) * 2u;
     m_pLines[m_NumAddedLines] = reinterpret_cast<short*>(m_pRawDataBlock + m_DataBlockCurPos);
-    std::memcpy(m_pLines[m_NumAddedLines], text, bytes);
-    m_pLines[m_NumAddedLines][length] = 0;
+    std::memcpy(m_pLines[m_NumAddedLines], pLine, bytes);
+    m_pLines[m_NumAddedLines][Size] = 0;
     ++m_NumAddedLines;
     m_DataBlockCurPos += bytes + 2u;
 }
 
-// PC 00575AA0 | PS2 FindCR__13CTextScrollerPs
-short* CTextScroller::FindCR(short* text)
+
+short* CTextScroller::FindCR(short* pText)
 {
     short* result = 0;
-    while (*text && !result)
+    while (*pText && !result)
     {
-        if (*text == 10 || *text == '^') result = text;
-        ++text;
+        if (*pText == 10 || *pText == '^') result = pText;
+        ++pText;
     }
     return result;
 }
 
-// PC 00575AE0 | PS2 FindEND__13CTextScrollerPs
-short* CTextScroller::FindEND(short* text)
-{ while (*text) ++text; return text; }
 
-// PC 00589AB0 | PS2 Scroll__13CTextScrolleri
+short* CTextScroller::FindEND(short* pText)
+{ while (*pText) ++pText; return pText; }
+
+
 void CTextScroller::Scroll(int direction)
 {
     if (m_NumAddedLines > m_ViewVisibleLines)
@@ -853,25 +853,25 @@ void CTextScroller::Scroll(int direction)
     }
 }
 
-// PC 00589D40 | PS2 UpdateScrollBar__13CTextScroller
+
 void CTextScroller::UpdateScrollBar()
 {
     if (m_pScrollBar) m_pScrollBar->Update(GetNumVisibleLines(), GetNumLines(), GetTopLine() + 1, GetTopLine() + 1);
 }
 
-// PC 00589B00 | PS2 WordWrapAddLines__13CTextScrollerPsT1bPi
-int CTextScroller::WordWrapAddLines(short* text, short* end, bool count_only, int* characters)
+
+int CTextScroller::WordWrapAddLines(short* pTextStart, short* pTextEnd, bool bCountOnly, int* pNumCharsOut)
 {
     int lines = 0;
-    if (characters) *characters = 0;
-    while (text < end)
+    if (pNumCharsOut) *pNumCharsOut = 0;
+    while (pTextStart < pTextEnd)
     {
-        int remaining = static_cast<int>(end - text);
+        int remaining = static_cast<int>(pTextEnd - pTextStart);
         int count = 0;
         float width = 0.0f;
         short previous = 0;
-        const short* cursor = text;
-        while (width < static_cast<float>(m_ViewWidth - 16) && cursor < end)
+        const short* cursor = pTextStart;
+        while (width < static_cast<float>(m_ViewWidth - 16) && cursor < pTextEnd)
         {
             short character = *cursor;
             if (character == 10 || character == '^') break;
@@ -894,24 +894,24 @@ int CTextScroller::WordWrapAddLines(short* text, short* end, bool count_only, in
         if (count < remaining)
         {
             int space = count - 1;
-            while (space > 0 && text[space] != ' ') --space;
+            while (space > 0 && pTextStart[space] != ' ') --space;
             if (space > 0) count = space + 1;
-            if (!count_only) AddLine(text, count);
-            if (characters) *characters += count + 1;
+            if (!bCountOnly) AddLine(pTextStart, count);
+            if (pNumCharsOut) *pNumCharsOut += count + 1;
             ++lines;
-            text += count;
+            pTextStart += count;
         }
         else
         {
-            if (!count_only) AddLine(text, count);
-            if (characters) *characters += count + 1;
+            if (!bCountOnly) AddLine(pTextStart, count);
+            if (pNumCharsOut) *pNumCharsOut += count + 1;
             return lines + 1;
         }
     }
     return lines;
 }
 
-// R25: native00575550; existing method spelling remains provisionally bound.
+
 void FEScrollBar::UpdateArrowsMouse()
 {
     if (FEngIsPrimaryReleasedOverObjectPC(pFirstArrow))
@@ -920,7 +920,7 @@ void FEScrollBar::UpdateArrowsMouse()
         pcScrollDirection=eSD_NEXT;
 }
 
-// Native00575590. Keep float stores and ordered x87 comparisons explicit.
+
 void FEScrollBar::UpdateHandleMouse()
 {
     float mouse_x,mouse_y;
@@ -958,7 +958,7 @@ void FEScrollBar::UpdateHandleMouse()
         pcScrollDirection=static_cast<int>(static_cast<long long>(displacement/fSegSize));
 }
 
-// Native00575710. Both repeated top-left queries and strict comparisons matter.
+
 void FEScrollBar::UpdateBackingMouse()
 {
     float mouse_x,mouse_y,x,y,width,height;
@@ -985,7 +985,7 @@ void FEScrollBar::UpdateBackingMouse()
     }
 }
 
-// Native00589900, no private access is exported by this body.
+
 void FEScrollBar::UpdateMouse()
 {
     pcScrollDirection=eSD_NONE;
@@ -1014,7 +1014,7 @@ void FEScrollBar::UpdateMouse()
     else UpdateArrowsMouse();
 }
 
-// Native00589770: provisional PC-only visibility boundary.
+
 void FEScrollBar::SetMouseVisibilityPC(bool visible)
 {
     if (visible)
@@ -1037,16 +1037,16 @@ void FEScrollBar::SetMouseVisibilityPC(bool visible)
     }
 }
 
-// Native00589870; original Update__11FEScrollBariiii.
-void FEScrollBar::Update(int visible,int total,int current,int item)
+
+void FEScrollBar::Update(int num_view_items,int num_list_items,int view_head_index,int selected_item)
 {
-    if (item==-1) item=current;
-    if (total>visible && total!=0)
+    if (selected_item==-1) selected_item=view_head_index;
+    if (num_list_items>num_view_items && num_list_items!=0)
     {
         SetMouseVisibilityPC(true);
-        SetPosResized(visible,total,current);
-        if (item==1) SetArrow1Dim(true);
-        else if (item==total) SetArrow2Dim(true);
+        SetPosResized(num_view_items,num_list_items,view_head_index);
+        if (selected_item==1) SetArrow1Dim(true);
+        else if (selected_item==num_list_items) SetArrow2Dim(true);
     }
     else SetMouseVisibilityPC(false);
 }
@@ -1093,7 +1093,7 @@ bool CTextScroller::HandleNotificationMessage(unsigned int message)
         UpdateScrollBar();
         return true;
     }
-    if (message != 0x9803F6E2u || !m_pScrollBar) return false;
+    if (message != FE_KEY_UPDATE_MOUSE_SELECTION || !m_pScrollBar) return false;
     m_pScrollBar->UpdateMouse();
     int direction = m_pScrollBar->pcScrollDirection;
     float wheel;
@@ -1101,12 +1101,12 @@ bool CTextScroller::HandleNotificationMessage(unsigned int message)
     if (wheel > 0.0f)
     {
         direction = -1;
-        cFEng::Get()->QueuePackageMessage(0x704u, m_pOwner->GetPackageName(), 0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_UP, m_pOwner->GetPackageName(), 0);
     }
     else if (wheel < 0.0f)
     {
         direction = 1;
-        cFEng::Get()->QueuePackageMessage(0x148CD7u, m_pOwner->GetPackageName(), 0);
+        cFEng::Get()->QueuePackageMessage(FE_KEY_DOWN, m_pOwner->GetPackageName(), 0);
     }
     else
     {

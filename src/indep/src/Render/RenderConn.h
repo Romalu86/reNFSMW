@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/WorldFlags.hpp"
 #include "../Sim/SimConn.h"
 #include "../Physics/PhysicsTypes.h"
 #include "../world/CarInfo.hpp"
@@ -14,7 +15,7 @@ struct ModelHeirarchy;
 class FECustomizationRecord;
 namespace CollisionGeometry { struct Bounds; }
 namespace VehicleFX { enum ID; }
-// Original alias/type in a consumer; declaring-header placement remains pending.
+
 typedef UTL::Collections::BitArray<unsigned int,76> PartState;
 
 namespace RenderConn {
@@ -82,7 +83,7 @@ public:
     }
     void SetDamage(const DamageZone::Info& value) { mDamageInfo=value; }
     void SetHealth(float value) { mHealth=value; }
-    void HidePart(const UCrc32&);
+    void HidePart(const UCrc32& partname);
     void SetLightState(VehicleFX::ID light,bool value)
     {
         if(value) mLights|=static_cast<unsigned int>(light);
@@ -301,13 +302,13 @@ public:
     float DistanceToView() const { return mDistanceToView; }
 private:
     Pkt_Smackable_Service(bool visible,float distancetoview)
-        : mVisible(visible),mDistanceToView(distancetoview),mChildVisibility(0xFFFFFF) {}
+        : mVisible(visible),mDistanceToView(distancetoview),mChildVisibility(WORLD_MODEL_ALL_CHILDREN_VISIBLE_INT) {}
     bool mVisible;
     float mDistanceToView;
     unsigned int mChildVisibility;
 };
 
-void UpdateServices(float);
+void UpdateServices(float dT);
 void UpdateLoading();
 void InitServices();
 void RestoreServices();

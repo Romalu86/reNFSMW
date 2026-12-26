@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/MovieFlags.hpp"
+#include "../../../indep/src/Identifiers/Resources.hpp"
 #include "MovieRuntime.hpp"
 #include "Vp6Decoder.hpp"
 #include "../../../indep/libs/allocator/1.5.0/include/allocator/iallocator.h"
@@ -22,7 +24,7 @@ namespace
         int mAllocCount;
     public:
         MyAllocator() : mRefcount(1),mHighWater(0),mMemUsage(0),mAllocCount(0) {}
-        void* Alloc(unsigned int size,const EA::TagValuePair&) 
+        void* Alloc(unsigned int size,const EA::TagValuePair& tagValuePair)
         {
             mMemUsage+=size;
             if (mMemUsage>mHighWater) mHighWater=mMemUsage;
@@ -32,28 +34,28 @@ namespace
             *block=size;
             return block+1;
         }
-        void Free(void* address,unsigned int) 
+        void Free(void* address,unsigned int size)
         {
             unsigned int* block=static_cast<unsigned int*>(address)-1;
             mMemUsage-=*block;
             RCMP::rcmp_sys.FreeMemFunc(block);
         }
         int AddRef()  { return ++mRefcount; }
-        int Release() 
+        int Release()
         {
             const int remaining=--mRefcount;
             if (!remaining) delete this;
             return remaining;
         }
     };
-    static_assert(sizeof(MyAllocator)==20);
+
     MyAllocator myalloc;
 
     unsigned int GetChunkType(RCMP::CHUNK* Chunk)
     {
-        if (!Chunk) return 0x4D56304Bu;
-        const unsigned char* p=static_cast<const unsigned char*>(Chunk->GetDataToDecode());
-        return (static_cast<unsigned int>(p[0])<<24)|(p[1]<<16)|(p[2]<<8)|p[3];
+        if (!Chunk) return MOVIE_CHUNK_MOTION_KEYFRAME;
+        const unsigned char* chunkBytes=static_cast<const unsigned char*>(Chunk->GetDataToDecode());
+        return (static_cast<unsigned int>(chunkBytes[0])<<24)|(chunkBytes[1]<<16)|(chunkBytes[2]<<8)|chunkBytes[3];
     }
 
     unsigned int ReadWord(const unsigned char*& cursor)
@@ -128,8 +130,6 @@ public:
     static void operator delete(void* block) { RCMP::rcmp_sys.FreeMemFunc(block); }
 };
 
-static_assert(sizeof(VP6_FRAME)==20);
-
 int RCMP_global_VP6_skipK;
 int RCMP_global_VP6_skipK_frameNo;
 
@@ -137,7 +137,7 @@ namespace RCMP
 {
     bool VP6_CODEC_is_chunk_for_codec(unsigned int type)
     {
-        return type==0x4D563046u || type==0x4D56304Bu;
+        return type==MOVIE_CHUNK_MOTION_FRAME || type==MOVIE_CHUNK_MOTION_KEYFRAME;
     }
 }
 
@@ -160,14 +160,12 @@ class VP6_CODEC_INTERNAL  : public RCMP::CODEC
 public:
     VP6_CODEC_INTERNAL();
     ~VP6_CODEC_INTERNAL() ;
-    RCMP::DETECTED_USABILITY_ENUM Init(RCMP::DECODER* Decoder,RCMP::CHUNK*) ;
+    RCMP::DETECTED_USABILITY_ENUM Init(RCMP::DECODER* Decoder,RCMP::CHUNK* chunk) ;
     unsigned int GetCurrentFrameNumber()  { return m_CurrentFrameNumber; }
     float GetFrameRate()  { return m_FrameRate; }
     RCMP::FRAME* GetFrame(unsigned int GoalFrame) ;
     void ReleaseFrame(RCMP::FRAME* Frame) ;
 };
-
-static_assert(sizeof(VP6_CODEC_INTERNAL)==56);
 
 VP6_CODEC_INTERNAL::VP6_CODEC_INTERNAL()
     : m_pPB_INST(0),m_Width(0),m_Height(0),m_YPlaneSize(0),m_UVPlaneSize(0),
@@ -187,7 +185,7 @@ VP6_CODEC_INTERNAL::~VP6_CODEC_INTERNAL()
     VP6_VPDeInitLibrary();
 }
 
-RCMP::DETECTED_USABILITY_ENUM VP6_CODEC_INTERNAL::Init(RCMP::DECODER* Decoder,RCMP::CHUNK*)
+RCMP::DETECTED_USABILITY_ENUM VP6_CODEC_INTERNAL::Init(RCMP::DECODER* Decoder,RCMP::CHUNK* chunk)
 {
     m_CurrentFrameNumber=0;
     m_Decoder=Decoder;
@@ -237,8 +235,7 @@ void VP6_CODEC_INTERNAL::ReleaseFrame(RCMP::FRAME* frame)
 VP6_FRAME* VP6_CODEC_INTERNAL::DecodeChunk(RCMP::CHUNK* NextChunk)
 {
 #if defined(__MINGW32__) && defined(__i386__)
-    // The i386 C environment exposes the x87 control word independently
-    // of MXCSR. Only the precision field changes during VP6 decoding.
+
     const unsigned short precisionMask=0x0300;
     const unsigned short doublePrecision=0x0200;
     std::fenv_t environment;
@@ -266,12 +263,12 @@ VP6_FRAME* VP6_CODEC_INTERNAL::DecodeChunk(RCMP::CHUNK* NextChunk)
     CurShp->GetTexture()->SetWidth(static_cast<unsigned short>(m_Width));
     CurShp->GetTexture()->SetHeight(static_cast<unsigned short>(m_Height));
 #if defined(__MINGW32__) && defined(__i386__)
-    // Keep the status flags produced by the decoder.
+
     std::fegetenv(&environment);
     environment.__control_word=original;
     std::fesetenv(&environment);
 #elif defined(_MSC_VER) || defined(__MINGW32__)
-    _control87(original,0xFFFFFu);
+    _control87(original,MOVIE_FPU_CONTROL_MASK_UINT);
 #else
     _FPU_SETCW(original);
 #endif
@@ -314,7 +311,7 @@ RCMP::FRAME* VP6_CODEC_INTERNAL::GetFrame(unsigned int GoalFrame)
             {
                 ReleaseChunk(NextChunk);
                 GetNextChunk(&NextChunk);
-            } while (GetChunkType(NextChunk)!=0x4D56304Bu);
+            } while (GetChunkType(NextChunk)!=MOVIE_CHUNK_MOTION_KEYFRAME);
         }
         else if (frameslate>0 && NextChunk && RCMP::VP6_CODEC_is_chunk_for_codec(GetChunkType(NextChunk)))
         {

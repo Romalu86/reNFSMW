@@ -5,13 +5,11 @@
 #include "../../bware/inc/bMath.hpp"
 #include <cmath>
 
-
 cPathLine::cPathLine()
 {
     ClearStages();
     bComplete=true;
 }
-
 
 void cPathLine::Initialize(float start, float finish, int length)
 {
@@ -19,7 +17,6 @@ void cPathLine::Initialize(float start, float finish, int length)
     AddStage(start,finish,length,LINEAR);
     CurValue=start;
 }
-
 
 void cPathLine::ClearStages()
 {
@@ -38,7 +35,6 @@ void cPathLine::ClearStages()
     bComplete=false;
 }
 
-
 int cPathLine::AddStage(float start, float finish, int length, eCURVETYPE curve)
 {
     if (num_stages==5) return -1;
@@ -53,7 +49,6 @@ int cPathLine::AddStage(float start, float finish, int length, eCURVETYPE curve)
     return ++num_stages;
 }
 
-
 int cPathLine::AddLinkedStage(float finish, int length, eCURVETYPE curve)
 {
     if (!num_stages) return -1;
@@ -61,7 +56,6 @@ int cPathLine::AddLinkedStage(float finish, int length, eCURVETYPE curve)
     IsLinked[num_stages-1]=true;
     return num_stages;
 }
-
 
 void cPathLine::Reset()
 {
@@ -71,14 +65,12 @@ void cPathLine::Reset()
     CurValue=Start[0];
 }
 
-
 void cPathLine::Update(float delta_time, float finish)
 {
     Finish[cur_stage]=finish;
     Update(delta_time);
     if (bComplete) CurValue=finish;
 }
-
 
 void cPathLine::Update(float delta_time)
 {
@@ -129,8 +121,6 @@ void cPathLine::Update(float delta_time)
     }
 }
 
-
-
 void cInterpLine::Initialize(float start, float finish, int length, eCURVETYPE curve)
 {
     Length=static_cast<float>(length)*0.001f;
@@ -143,7 +133,6 @@ void cInterpLine::Initialize(float start, float finish, int length, eCURVETYPE c
     ElapsedTime=0.0f;
 }
 
-
 void cInterpLine::Reset()
 {
     ElapsedTime=0.0f;
@@ -151,14 +140,12 @@ void cInterpLine::Reset()
     CurValue=Start;
 }
 
-
 void cInterpLine::Update(float delta_time, float finish)
 {
     Finish=finish;
     Update(delta_time);
     if (bComplete) CurValue=finish;
 }
-
 
 void cInterpLine::Update(float delta_time)
 {
@@ -203,7 +190,6 @@ void cInterpLine::Update(float delta_time)
     }
 }
 
-
 Oscillator::Oscillator()
 {
     Rolloff=0.0f;
@@ -211,12 +197,10 @@ Oscillator::Oscillator()
     Seperation=0;
 }
 
-
-Oscillator::Oscillator(float, float rolloff)
+Oscillator::Oscillator(float separation, float rolloff)
 {
     RotSpeed=rolloff;
 }
-
 
 void Oscillator::Update(float t)
 {
@@ -224,13 +208,11 @@ void Oscillator::Update(float t)
         Circle[i].Theta += t * RotSpeed;
 }
 
-
 PanEffect::PanEffect()
 {
     IsInitialized=false;
     tCurOscillation=0.0f;
 }
-
 
 void PanEffect::Initialize(sCreatePanEffect parameters)
 {
@@ -251,7 +233,6 @@ void PanEffect::Initialize(sCreatePanEffect parameters)
     SndObject[2].FADE_TYPE=FADE_UP;
 }
 
-
 void PanEffect::ReInit(sCreatePanEffect parameters)
 {
     MaxSeperation=parameters.MaxSeperation;
@@ -264,7 +245,6 @@ void PanEffect::ReInit(sCreatePanEffect parameters)
     MaxPitch=parameters.MaxPitch;
     MinPitch=parameters.MinPitch;
 }
-
 
 void PanEffect::FlipSamples()
 {
@@ -286,7 +266,6 @@ void PanEffect::FlipSamples()
     down->IsPanRight=!down->IsPanRight;
 }
 
-
 Slope::Slope()
 {
     Min=0.0f;
@@ -296,12 +275,10 @@ Slope::Slope()
     LastInput=0.0f;
 }
 
-
 Slope::Slope(float minimum, float maximum, float start, float finish)
 {
     Initialize(minimum,maximum,start,finish);
 }
-
 
 void Slope::Initialize(float minimum, float maximum, float start, float finish)
 {
@@ -309,19 +286,17 @@ void Slope::Initialize(float minimum, float maximum, float start, float finish)
     Max=maximum;
     Start=start;
     Finish=finish;
-    // PC 00896ABC: 0x358637BD, the original 1e-6 threshold.
+
     if (std::fabs(finish-start)<0.000001f) Finish=finish+0.000001f;
     LastInput=0.0f;
     LastOutput=minimum;
 }
-
 
 float Slope::GetValue()
 {
     if (bNeedsRegenerate) Regenerate();
     return LastOutput;
 }
-
 
 float Slope::GetValue(float input)
 {
@@ -330,20 +305,17 @@ float Slope::GetValue(float input)
     return LastOutput;
 }
 
-
-float Slope::GetInputScale(float)
+float Slope::GetInputScale(float input)
 {
     float scale=(LastInput-Start)/(Finish-Start);
     return bMath::Clamp(scale,0.0f,1.0f);
 }
-
 
 void Slope::Update(float input)
 {
     LastInput=input;
     Regenerate();
 }
-
 
 void Slope::Regenerate()
 {
@@ -354,7 +326,6 @@ void Slope::Regenerate()
     LastOutput = (Max-Min)*Scale+Min;
 }
 
-
 int CrossFadeVol(int volume, int fade)
 {
     if (fade<=0) fade=0;
@@ -362,14 +333,12 @@ int CrossFadeVol(int volume, int fade)
     return (g_nArrayCosTable[fade/2]*volume)>>15;
 }
 
-
 EAX_CarState* GetClosestPlayerCar(const bVector3* vPosition)
 {
     int CarID;
     return GetClosestPlayerCar(vPosition,false,CarID);
 }
 
-// PC 004B08D0; R24 independent native audit in evidence.
 #pragma optimize("s", on)
 EAXCar* GetPlayerCarInRadius(bVector3& objectpos, float distance)
 {
@@ -387,7 +356,6 @@ EAXCar* GetPlayerCarInRadius(bVector3& objectpos, float distance)
 }
 #pragma optimize("", on)
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 EAX_CarState* GetClosestPlayerCar(const bVector3* vPosition, bool CameraRelative, int& CarID)
 {
     float Dist[2] = {-1.0f, -1.0f};
@@ -406,7 +374,6 @@ EAX_CarState* GetClosestPlayerCar(const bVector3* vPosition, bool CameraRelative
     return SndCamera::GetPlayerCar(0)->GetPhysCar();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 EAX_CarState* GetClosestCopCarToCamera()
 {
     CSTATEMGR_Base* cops = EAXSound::m_pStateMgr[eMM_COPCAR];
@@ -422,18 +389,13 @@ EAX_CarState* GetClosestCopCarToCamera()
     return closest;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 bool IsCarInRadius(EAX_CarState* pCar, const bVector3* vPos, float fRadius)
 {
     if (!pCar) return false;
     return PcDistanceVector3(vPos, pCar->GetPosition()) < fRadius;
 }
 
-// The fully observed local Slope lifetime in both engine mixers has no
-// destructor operations. The separate original destructor name is proven;
-// defaulting its body is a zero-credit declaration/lifetime reconstruction.
 Slope::~Slope() {}
-
 
 cInterpLine::cInterpLine()
 {
@@ -445,5 +407,3 @@ cInterpLine::cInterpLine()
     CurveTypes=LINEAR;
     bComplete=true;
 }
-
-

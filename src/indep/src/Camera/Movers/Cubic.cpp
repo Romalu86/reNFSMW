@@ -1,6 +1,5 @@
 #include "../../camera/CameraMover.hpp"
 
-// PC 0046AE40 | PS2 bClamp__FP8bVector3PC8bVector3T1
 bVector3* bClamp(bVector3* dest,const bVector3* pMin,const bVector3* pMax)
 {
     const float x = bMath::Clamp(dest->x, pMin->x, pMax->x);
@@ -10,30 +9,24 @@ bVector3* bClamp(bVector3* dest,const bVector3* pMin,const bVector3* pMax)
     return dest;
 }
 
-// PC 0046AF00 | PS2 OutsidePovType__Fi
 bool OutsidePovType(int nType)
 { return nType==2 || nType==3 || nType==4 || nType==6 || nType==5; }
 
-// PC 0046AF30 | PS2 RenderCarPovType__Fib
 bool RenderCarPovType(int nType,bool bLookBack)
 {
     return nType == 2 || nType == 3 || nType == 4 ||
            (nType == 1 && !bLookBack) || nType == 6 || nType == 5;
 }
 
-// PC 0046AF90 | PS2 MinDistToWall__16CubicCameraMover
 float CubicCameraMover::MinDistToWall()
 { return 0.7f; }
 
-// PC 0046AFA0 | PS2 OutsidePOV__16CubicCameraMover
 bool CubicCameraMover::OutsidePOV()
 { return OutsidePovType(nPovTypeUsed); }
 
-// PC 0046AFD0 | PS2 RenderCarPOV__16CubicCameraMover
 bool CubicCameraMover::RenderCarPOV()
 { return RenderCarPovType(nPovTypeUsed,bLookBack); }
 
-// PC 0046B050 | PS2 SetPovType__16CubicCameraMoveri
 void CubicCameraMover::SetPovType(int pov_type)
 {
     if (pov_type != nPovTypeUsed)
@@ -44,7 +37,6 @@ void CubicCameraMover::SetPovType(int pov_type)
     }
 }
 
-// PC 0046B0C0 | PS2 ResetState__16CubicCameraMover
 void CubicCameraMover::ResetState()
 {
     pUp->Snap(); pFov->Snap(); pEye->Snap(); pLook->Snap(); pForward->Snap();
@@ -54,14 +46,13 @@ void CubicCameraMover::ResetState()
 }
 
 #include "../../Misc/Table.hpp"
-// Original mutable globals FDR4 00958838/0095882C; PC data008EDE54/008EE0CC.
+
 #pragma data_seg(push, ".data$451")
 float CameraAccelerationCurve[5]={-1.0f,-0.1f,0.0f,0.1f,1.0f};
 #pragma data_seg(pop)
 #pragma data_seg(push, ".data$W62")
 bVector2 CameraSpeedHugData[5]= {bVector2(1.0f, 1.0f),bVector2(1.0f, 1.0f),bVector2(1.02f, 1.0f),bVector2(1.125f, 1.0f),bVector2(1.2f, 1.0f)};
 #pragma data_seg(pop)
-
 
 void CubicCameraMover::CameraAccelCurve(bVector3* pAccel)
 {
@@ -73,7 +64,6 @@ void CubicCameraMover::CameraAccelCurve(bVector3* pAccel)
     pAccel->y=static_cast<float>(static_cast<float>(pAccel->y)*30.0f);
     pAccel->z=static_cast<float>(static_cast<float>(pAccel->z)*30.0f);
 }
-
 
 void CubicCameraMover::CameraSpeedHug(bVector3* pEyeOffset)
 {
@@ -87,8 +77,6 @@ void CubicCameraMover::CameraSpeedHug(bVector3* pEyeOffset)
     pEyeOffset->z=static_cast<float>(static_cast<float>(v_speed_hug.y)*pEyeOffset->z);
 }
 
-// Native PC0046AF70..0046AF8C, the extra PC bool virtual slot+40.
-// Private descriptive spelling; original PS2 class has no corresponding slot.
 bool CubicCameraMover::RenderDashboard()
 {
     return nPovTypeUsed==1 && !bLookBack;
@@ -362,8 +350,8 @@ void CubicCameraMover::SetDesired(bMatrix4* pCarToWorld,POV* pov,CubicPovData* p
 
 #include "../../Misc/GameFlow.hpp"
 #include "../../../../pc/src/ecstasy/eViewPlat.hpp"
-void ApplyCameraShake(int,bMatrix4*);
-int AmIinATunnel(eView*,int);
+void ApplyCameraShake(int nViewID,bMatrix4* pMatrix);
+int AmIinATunnel(eView* view,int CheckOverPass);
 static float CameraImpactAccelerationThreshold=24.0f;
 float PovHandheldNoiseScale[7]={0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
 float PovHandheldChopperScale[7]={1.0f,1.0f,1.0f,1.0f,1.0f,1.0f,1.0f};

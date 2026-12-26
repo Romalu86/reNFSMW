@@ -5,11 +5,11 @@
 class TuningSlider : public FEToggleWidget
 {
 public:
-    TuningSlider(Physics::Tunings::Path,unsigned int,unsigned int,bool); ~TuningSlider() ;
-    void Act(const char*,unsigned int) ; void CheckMouse(const char*,float,float) ;
-    void Draw() ; void Position() ; void SetFocus(const char*) ; void UnsetFocus() ;
-    void InitSliderObjects(const char*,const char*); void SetSliderValues(float,float,float,float);
-    // Temporary original-name-unconfirmed PC member, native+0x5C.
+    TuningSlider(Physics::Tunings::Path path,unsigned int title,unsigned int help_blurb,bool active); ~TuningSlider() ;
+    void Act(const char* parent_pkg,unsigned int data) ; void CheckMouse(const char* parent_pkg,float mouse_x,float mouse_y) ;
+    void Draw() ; void Position() ; void SetFocus(const char* parent_pkg) ; void UnsetFocus() ;
+    void InitSliderObjects(const char* pkg_name,const char* name); void SetSliderValues(float minimum,float maximum,float inc,float cur);
+
     FEObject* sliderGroup_;
     cSlider Negative,Positive; unsigned int Title,HelpBlurb;
     float Min,Max,Current,Increment; bool bActive; Physics::Tunings::Path TuningPath;
@@ -17,14 +17,14 @@ public:
 class CustomTuningScreen : public UIWidgetMenu
 {
 public:
-    CustomTuningScreen(ScreenConstructorData*); ~CustomTuningScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    static bool IsTuningAvailable(FEPlayerCarDB*,FECarRecord*,Physics::Tunings::Path);
+    CustomTuningScreen(ScreenConstructorData* sd); ~CustomTuningScreen() ;
+    void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
+    static bool IsTuningAvailable(FEPlayerCarDB* stable,FECarRecord* record,Physics::Tunings::Path path);
 protected:
-    void ScrollTypes(eScrollDir); void DrawSettingName(unsigned int);
-    unsigned int GetNameForPath(Physics::Tunings::Path,bool);
-    unsigned int GetHelpForPath(Physics::Tunings::Path,bool,bool);
-    unsigned int AddTuningSlider(FEPlayerCarDB*,FECarRecord*,Physics::Tunings::Path,bool);
+    void ScrollTypes(eScrollDir dir); void DrawSettingName(unsigned int tuning_type);
+    unsigned int GetNameForPath(Physics::Tunings::Path path,bool turbo);
+    unsigned int GetHelpForPath(Physics::Tunings::Path path,bool active,bool turbo);
+    unsigned int AddTuningSlider(FEPlayerCarDB* stable,FECarRecord* record,Physics::Tunings::Path path,bool turbo);
     void Setup() ; void SetSlidersForType(); void ShowHelpBlurb(); void HideHelpBlurb();
     void StoreSettings(); bool SettingsDidNotChange();
     CTextScroller* HelpTextScroller; FEScrollBar* HelpScrollBar;

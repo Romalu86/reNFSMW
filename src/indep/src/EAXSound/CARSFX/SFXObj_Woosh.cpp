@@ -1,53 +1,46 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../STICH_Playback.h"
 #include "../States/STATE_DriveBy.hpp"
 #include "../sfxctl/SFXCTL_3DObjPos.hpp"
 #include "../carsfx/SFXObj_Woosh.hpp"
 
-// PC TypeInfo 0x8efb9c; all four original fields traced.
-SndBase::TypeInfo SFXObj_Woosh::s_TypeInfo = {static_cast<int>(0x80000u), const_cast<char*>("SFXObj_Woosh"), &SndBase::s_TypeInfo, &SFXObj_Woosh::CreateObject};
-
+SndBase::TypeInfo SFXObj_Woosh::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_WOOSH), const_cast<char*>("SFXObj_Woosh"), &SndBase::s_TypeInfo, &SFXObj_Woosh::CreateObject};
 
 SndBase::TypeInfo* SFXObj_Woosh::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_Woosh::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efbac; all four original fields traced.
-SndBase::TypeInfo SFXCTL_3DWooshPos::s_TypeInfo = {static_cast<int>(0x80000u), const_cast<char*>("SFXCTL_3DWooshPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DWooshPos::CreateObject};
-#pragma data_seg()
 
+SndBase::TypeInfo SFXCTL_3DWooshPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_WOOSH_POS), const_cast<char*>("SFXCTL_3DWooshPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DWooshPos::CreateObject};
+#pragma data_seg()
 
 SndBase::TypeInfo* SFXCTL_3DWooshPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DWooshPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXObj_Woosh::GetController(int index)
 {
     return index == 0 ? 0 : -1;
 }
 
-
-void SFXObj_Woosh::AttachController(SFXCTL* control)
+void SFXObj_Woosh::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 0: m_p3DPos = static_cast<SFXCTL_3DObjPos*>(control); break;
+    case 0: m_p3DPos = static_cast<SFXCTL_3DObjPos*>(psfxctl); break;
     }
 }
-
 
 void SFXObj_Woosh::SetupSFX(CSTATE_Base* state)
 {
@@ -55,20 +48,17 @@ void SFXObj_Woosh::SetupSFX(CSTATE_Base* state)
     m_pDriveByState = static_cast<CSTATE_DriveBy*>(m_pStateBase);
 }
 
-
 void SFXObj_Woosh::Destroy()
 {
     delete m_pWooshStich;
     m_pWooshStich = 0;
 }
 
-
 void SFXObj_Woosh::Detach()
 {
     delete m_pWooshStich;
     m_pWooshStich = 0;
 }
-
 
 void SFXObj_Woosh::UpdateParams(float t )
 {
@@ -79,12 +69,10 @@ void SFXObj_Woosh::UpdateParams(float t )
     }
 }
 
-
 SFXObj_Woosh::~SFXObj_Woosh()
 {
     Detach();
 }
-
 
 SFXObj_Woosh::SFXObj_Woosh()
 {
@@ -92,7 +80,6 @@ SFXObj_Woosh::SFXObj_Woosh()
     m_pStitchData=0;
     m_pWooshStich=0;
 }
-
 
 void SFXObj_Woosh::ProcessUpdate()
 {
@@ -120,14 +107,12 @@ void SFXObj_Woosh::ProcessUpdate()
     m_pWooshStich->Update(&m_SndParams);
 }
 
-
 SndBase* SFXCTL_3DWooshPos::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
         return new (GetStaticTypeInfo()->typeName, false) SFXCTL_3DWooshPos;
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DWooshPos;
 }
-
 
 SndBase* SFXObj_Woosh::CreateObject(unsigned int allocator)
 {
@@ -138,7 +123,6 @@ SndBase* SFXObj_Woosh::CreateObject(unsigned int allocator)
 
 enum STICH_WHOOSH_TYPE;
 
-// PC 004DD540; R24 independent native audit in evidence.
 void GetWooshBlockSizeParams(eDRIVE_BY_TYPE type, STICH_WHOOSH_TYPE& base, int& numblocks, int& sizeperblock)
 {
     switch (static_cast<int>(type)) {
@@ -156,7 +140,6 @@ void GetWooshBlockSizeParams(eDRIVE_BY_TYPE type, STICH_WHOOSH_TYPE& base, int& 
 
 extern Slope g_WooshVol_vs_Vel;
 
-// PC 004DD6F0; R24 independent native audit in evidence.
 void SFXObj_Woosh::InitSFX()
 {
     SndBase::InitSFX();
@@ -180,38 +163,38 @@ void SFXObj_Woosh::InitSFX()
         static int LastRandom = 0;
         LastRandom = LastRandom % sizeperblock + 1;
     }
-        
+
     case 5: case 7: {
         static int LastRandom = 0;
         LastRandom = LastRandom % sizeperblock + 1;
     }
-        
+
     case 2: {
         static int LastRandom = 0;
         LastRandom = LastRandom % sizeperblock + 1;
     }
-        
+
     case 8: {
         static int LastRandom = 0;
         LastRandom = LastRandom % sizeperblock + 1;
     }
-        
+
     case 3: {
         static int LastRandom = 0;
         LastRandom = LastRandom % sizeperblock + 1;
     }
-        
+
     case 9: {
         static int LastRandom = 0;
         LastRandom = LastRandom % sizeperblock + 1;
     }
-        
+
     case 12: {
         SetDMIX_Input(13, 32767);
         static int nativeType12LastRandom = 0;
         nativeType12LastRandom = nativeType12LastRandom % sizeperblock + 1;
     }
-        
+
     default: {
         static int LastRandom = 0;
         const int nativeRemainder = LastRandom % sizeperblock;

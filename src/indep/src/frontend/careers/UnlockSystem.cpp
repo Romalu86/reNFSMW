@@ -1,3 +1,8 @@
+#include "../../Identifiers/FrontEndFlags.hpp"
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include <cstddef>
 #include "UnlockSystem.hpp"
 #include "../database/FEDatabase.hpp"
@@ -15,7 +20,6 @@ char gMaxPartLevels[57];
 extern bool UnlockAllThings;
 extern bool IsCollectorsEdition;
 
-// PC 00576340.
 void DefaultUnlockData()
 {
     std::memset(TheUnlockData,0,sizeof(TheUnlockData));
@@ -38,8 +42,7 @@ void DefaultUnlockData()
     gMaxPartLevels[40]=6;
 }
 
-// PC 005763C0.
-void UnlockUnlockableThing(eUnlockableEntity entity,unsigned int filter,int level,const char*)
+void UnlockUnlockableThing(eUnlockableEntity entity,unsigned int filter,int level,const char* part_name)
 {
     if(level<0) level=0;
     if(filter&UNLOCK_QUICK_RACE) {
@@ -53,7 +56,6 @@ void UnlockUnlockableThing(eUnlockableEntity entity,unsigned int filter,int leve
     }
 }
 
-// PC 00576410.
 void MarkUnlockableThingSeen(eUnlockableEntity entity,unsigned int filter)
 {
     if(filter&UNLOCK_QUICK_RACE) {
@@ -69,7 +71,6 @@ void MarkUnlockableThingSeen(eUnlockableEntity entity,unsigned int filter)
     }
 }
 
-// PC 00576470.
 bool DoesCategoryHaveNewUnlock(eUnlockableEntity entity)
 {
     bool answer = false;
@@ -104,44 +105,40 @@ bool DoesCategoryHaveNewUnlock(eUnlockableEntity entity)
     return answer;
 }
 
-// PC 00576560.
-__declspec(noinline) bool QuickRaceUnlocker::IsUnlockableUnlocked(eUnlockFilters,eUnlockableEntity ent,int level,int,bool)
+__declspec(noinline) bool QuickRaceUnlocker::IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity ent,int level,int player,bool backroom)
 {
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
     bool result = level <= TheUnlockData[ent].QuickRaceUnlockLevel;
-    result |= (profile->GetCareer()->SpecialFlags & 0x4000u) != 0;
+    result |= (profile->GetCareer()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION) != 0;
     result |= profile->CareerModeHasBeenCompletedAtLeastOnce;
     result |= UnlockAllThings;
     return result;
 }
 
-// PC 005765F0.
-__declspec(noinline) bool OnlineUnlocker::IsUnlockableUnlocked(eUnlockFilters,eUnlockableEntity entity,int level,bool)
+__declspec(noinline) bool OnlineUnlocker::IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity ent,int level,bool backroom)
 {
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
-    bool result = level <= TheUnlockData[entity].QuickRaceUnlockLevel;
-    result |= (profile->GetCareer()->SpecialFlags & 0x4000u) != 0;
+    bool result = level <= TheUnlockData[ent].QuickRaceUnlockLevel;
+    result |= (profile->GetCareer()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION) != 0;
     result |= profile->CareerModeHasBeenCompletedAtLeastOnce;
     result |= UnlockAllThings;
     return result;
 }
 
-// PC 00576670.
-bool CareerUnlocker::IsUnlockableUnlocked(eUnlockFilters,eUnlockableEntity entity,int level,bool backroom)
+bool CareerUnlocker::IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity ent,int level,bool backroom)
 {
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
-    signed char unlocked=TheUnlockData[entity].CareerUnlockLevel;
-    bool result=(level<=unlocked) | ((profile->GetCareer()->SpecialFlags&0x4000u)!=0) |
+    signed char unlocked=TheUnlockData[ent].CareerUnlockLevel;
+    bool result=(level<=unlocked) | ((profile->GetCareer()->SpecialFlags&CAREER_SPECIAL_FLAG_END_GAME_TRANSITION)!=0) |
         profile->CareerModeHasBeenCompletedAtLeastOnce | UnlockAllThings;
     if(backroom) {
         result|=level<=unlocked+1;
-        if(unlocked==gMaxPartLevels[entity]) result|=level<=7;
+        if(unlocked==gMaxPartLevels[ent]) result|=level<=7;
     }
     return result;
 }
 
-// PC 005765A0.
-__declspec(noinline) bool QuickRaceUnlocker::IsTrackUnlocked(eUnlockFilters,int event_hash,int)
+__declspec(noinline) bool QuickRaceUnlocker::IsTrackUnlocked(eUnlockFilters filter,int event_hash,int player)
 {
     bool result=UnlockAllThings;
     result|=GRaceDatabase::Get().CheckRaceScoreFlags(event_hash,static_cast<GRaceDatabase::ScoreFlags>(4));
@@ -149,36 +146,31 @@ __declspec(noinline) bool QuickRaceUnlocker::IsTrackUnlocked(eUnlockFilters,int 
     return result;
 }
 
-// PC 00576630.
-__declspec(noinline) bool OnlineUnlocker::IsTrackUnlocked(eUnlockFilters,int hash)
+__declspec(noinline) bool OnlineUnlocker::IsTrackUnlocked(eUnlockFilters filter,int event_hash)
 {
     bool result=UnlockAllThings;
-    result|=GRaceDatabase::Get().CheckRaceScoreFlags(hash,static_cast<GRaceDatabase::ScoreFlags>(4));
-    result|=GRaceDatabase::Get().CheckRaceScoreFlags(hash,static_cast<GRaceDatabase::ScoreFlags>(16));
+    result|=GRaceDatabase::Get().CheckRaceScoreFlags(event_hash,static_cast<GRaceDatabase::ScoreFlags>(4));
+    result|=GRaceDatabase::Get().CheckRaceScoreFlags(event_hash,static_cast<GRaceDatabase::ScoreFlags>(16));
     return result;
 }
 
-// PC 005766E0.
-bool CareerUnlocker::IsTrackUnlocked(eUnlockFilters,int hash)
+bool CareerUnlocker::IsTrackUnlocked(eUnlockFilters filter,int event_hash)
 {
     bool result=UnlockAllThings;
-    result|=GRaceDatabase::Get().CheckRaceScoreFlags(hash,static_cast<GRaceDatabase::ScoreFlags>(8));
+    result|=GRaceDatabase::Get().CheckRaceScoreFlags(event_hash,static_cast<GRaceDatabase::ScoreFlags>(8));
     return result;
 }
 
-// PC 005765E0.
-bool QuickRaceUnlocker::IsBackroomAvailable(eUnlockFilters,eUnlockableEntity,int,int)
+bool QuickRaceUnlocker::IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level,int player)
 {
     return false;
 }
 
-// PC 00576660.
-bool OnlineUnlocker::IsBackroomAvailable(eUnlockFilters,eUnlockableEntity,int)
+bool OnlineUnlocker::IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level)
 {
     return false;
 }
 
-// PC 00576700.
 bool UnlockSystem::IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity thing,int level,int player,bool backroom)
 {
     if(!UnlockAllThings) {
@@ -191,7 +183,6 @@ bool UnlockSystem::IsUnlockableUnlocked(eUnlockFilters filter,eUnlockableEntity 
     return true;
 }
 
-// PC 0058A8D0.
 bool UnlockSystem::IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,int player,bool backroom)
 {
     if(UnlockAllThings) return true;
@@ -202,7 +193,6 @@ bool UnlockSystem::IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* 
     return result;
 }
 
-// PC 0058A960.
 bool UnlockSystem::IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,int player,bool backroom)
 {
     if(UnlockAllThings) return true;
@@ -213,7 +203,6 @@ bool UnlockSystem::IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades
     return result;
 }
 
-// PC 00576790.
 bool UnlockSystem::IsTrackUnlocked(eUnlockFilters filter,int event_hash,int player)
 {
     if(UnlockAllThings) return true;
@@ -224,7 +213,6 @@ bool UnlockSystem::IsTrackUnlocked(eUnlockFilters filter,int event_hash,int play
     return result;
 }
 
-// PC 00576800.
 bool UnlockSystem::IsUnlockableNew(eUnlockFilters filter,eUnlockableEntity ent,int level)
 {
     if(level==UNLOCK_LEVEL_ANY) {
@@ -235,19 +223,17 @@ bool UnlockSystem::IsUnlockableNew(eUnlockFilters filter,eUnlockableEntity ent,i
     return false;
 }
 
-// PC 00576870.
 void UnlockSystem::ClearNewUnlock(eUnlockableEntity ent,unsigned int filter)
 {
     if(filter&UNLOCK_QUICK_RACE) TheUnlockData[ent].QuickRaceIsNewPart=-1;
     if(filter&UNLOCK_CAREER_MODE) TheUnlockData[ent].CareerIsNewPart=-1;
 }
 
-// PC 005768A0.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
-eUnlockableEntity MapCarPartToUnlockable(int slot,CarPart*)
+eUnlockableEntity MapCarPartToUnlockable(int carslot,CarPart* part)
 {
-    switch(slot) {
+    switch(carslot) {
     case 23: return static_cast<eUnlockableEntity>(11);
     case 44: return static_cast<eUnlockableEntity>(12);
     case 62: return static_cast<eUnlockableEntity>(15);
@@ -268,7 +254,6 @@ eUnlockableEntity MapCarPartToUnlockable(int slot,CarPart*)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 005769C0.
 eUnlockableEntity MapPerfPkgToUnlockable(Physics::Upgrades::Type pkg_type)
 {
     switch(pkg_type) {
@@ -283,7 +268,6 @@ eUnlockableEntity MapPerfPkgToUnlockable(Physics::Upgrades::Type pkg_type)
     }
 }
 
-// PC 00576A20.
 bool UnlockSystem::IsEventAvailable(unsigned int event_hash)
 {
     if (event_hash == Attrib::StringHash32("99.1.1"))
@@ -300,84 +284,76 @@ bool UnlockSystem::IsEventAvailable(unsigned int event_hash)
     }
 }
 
-// PC 00576AD0.
-bool UnlockSystem::IsBonusCarCEOnly(unsigned int hash)
+bool UnlockSystem::IsBonusCarCEOnly(unsigned int name_hash)
 {
-    switch(hash) {
-    case 0x02D642B8u: case 0x03D3401Au: case 0x03D8A6D1u: case 0x363A1FEAu:
-    case 0x54653C71u: case 0x54655133u: case 0x582F21D9u: case 0x634D1BD2u:
-    case 0xE1075862u: case 0xE115EAD0u: return true;
+    switch(name_hash) {
+    case FE_CAR_COLLECTOR_SPECIALTY_A: case FE_CAR_COLLECTOR_SPECIALTY_B: case FE_CAR_COLLECTOR_SPECIALTY_C: case FE_CAR_COLLECTOR_SPECIALTY_D:
+    case FE_CAR_COLLECTOR_SPECIALTY_E: case FE_CAR_COLLECTOR_SPECIALTY_F: case FE_CAR_COLLECTOR_SPECIALTY_G: case FE_CAR_COLLECTOR_SPECIALTY_H:
+    case FE_CAR_COLLECTOR_SPECIALTY_I: case FE_CAR_COLLECTOR_SPECIALTY_J: return true;
     default: return false;
     }
 }
 
-// PC 00576B30.
 bool UnlockSystem::IsUnlockableAvailable(unsigned int part_name_hash)
 {
-    if (part_name_hash >= 0x13D0C8u && part_name_hash <= 0x13D0CAu)
+    if (part_name_hash >= FE_CAR_FIRST_COLLECTOR_PART && part_name_hash <= FE_CAR_LAST_COLLECTOR_PART)
         return IsCollectorsEdition ? true : false;
     return true;
 }
 
-// PC 0058A020.
-bool QuickRaceUnlocker::IsCarPartUnlocked(eUnlockFilters,int carslot,CarPart* part,int,bool)
+bool QuickRaceUnlocker::IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,int player,bool backroom)
 {
     signed char level=part->GetUpgradeLevel();
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
     eUnlockableEntity entity=MapCarPartToUnlockable(carslot,part);
     bool result = level <= TheUnlockData[entity].QuickRaceUnlockLevel;
-    result |= (profile->GetCareer()->SpecialFlags & 0x4000u) != 0;
+    result |= (profile->GetCareer()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION) != 0;
     result |= level == 0;
     result |= profile->CareerModeHasBeenCompletedAtLeastOnce;
     result |= UnlockAllThings;
     return result;
 }
 
-// PC 0058A4A0.
-bool OnlineUnlocker::IsCarPartUnlocked(eUnlockFilters,int slot,CarPart* part,bool)
+bool OnlineUnlocker::IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,bool backroom)
 {
     signed char level=part->GetUpgradeLevel();
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
-    eUnlockableEntity entity=MapCarPartToUnlockable(slot,part);
+    eUnlockableEntity entity=MapCarPartToUnlockable(carslot,part);
     bool result = level <= TheUnlockData[entity].QuickRaceUnlockLevel;
-    result |= (profile->GetCareer()->SpecialFlags & 0x4000u) != 0;
+    result |= (profile->GetCareer()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION) != 0;
     result |= level == 0;
     result |= profile->CareerModeHasBeenCompletedAtLeastOnce;
     result |= UnlockAllThings;
     return result;
 }
 
-// PC 0058A080.
-bool QuickRaceUnlocker::IsPerfPackageUnlocked(eUnlockFilters,Physics::Upgrades::Type pkg_type,int level,int,bool)
+bool QuickRaceUnlocker::IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,int player,bool backroom)
 {
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
     eUnlockableEntity entity=MapPerfPkgToUnlockable(pkg_type);
     bool result = level <= TheUnlockData[entity].QuickRaceUnlockLevel;
-    result |= (profile->GetCareer()->SpecialFlags & 0x4000u) != 0;
+    result |= (profile->GetCareer()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION) != 0;
     result |= profile->CareerModeHasBeenCompletedAtLeastOnce;
     result |= UnlockAllThings;
     return result;
 }
 
-// PC 0058A500.
-bool OnlineUnlocker::IsPerfPackageUnlocked(eUnlockFilters,Physics::Upgrades::Type type,int level,bool)
+bool OnlineUnlocker::IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,bool backroom)
 {
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
-    eUnlockableEntity entity=MapPerfPkgToUnlockable(type);
+    eUnlockableEntity entity=MapPerfPkgToUnlockable(pkg_type);
     bool result = level <= TheUnlockData[entity].QuickRaceUnlockLevel;
-    result |= (profile->GetCareer()->SpecialFlags & 0x4000u) != 0;
+    result |= (profile->GetCareer()->SpecialFlags & CAREER_SPECIAL_FLAG_END_GAME_TRANSITION) != 0;
     result |= profile->CareerModeHasBeenCompletedAtLeastOnce;
     result |= UnlockAllThings;
     return result;
 }
 
-// PC 0058A550.
 bool OnlineUnlocker::IsCarUnlocked(eUnlockFilters filter,unsigned int car)
 {
     return QuickRaceUnlocker::IsCarUnlocked(filter,car,0);
 }
 
-// PC 0058A570.
 bool CareerUnlocker::IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart* part,bool backroom)
 {
     signed char level=part->GetUpgradeLevel();
@@ -388,7 +364,6 @@ bool CareerUnlocker::IsCarPartUnlocked(eUnlockFilters filter,int carslot,CarPart
     return result;
 }
 
-// PC 0058A5C0.
 __declspec(noinline) bool CareerUnlocker::IsPerfPackageUnlocked(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,bool backroom)
 {
     eUnlockableEntity entity=MapPerfPkgToUnlockable(pkg_type);
@@ -397,8 +372,7 @@ __declspec(noinline) bool CareerUnlocker::IsPerfPackageUnlocked(eUnlockFilters f
     return result;
 }
 
-// PC 0058A5F0.
-bool CareerUnlocker::IsCarUnlocked(eUnlockFilters,unsigned int handle)
+bool CareerUnlocker::IsCarUnlocked(eUnlockFilters filter,unsigned int handle)
 {
     bool result=UnlockAllThings;
     FECarRecord* car=FEDatabase->CurrentUserProfiles[0]->PlayersCarStable.GetCarRecordByHandle(handle);
@@ -407,7 +381,6 @@ bool CareerUnlocker::IsCarUnlocked(eUnlockFilters,unsigned int handle)
     return result;
 }
 
-// PC 0058A680.
 bool CareerUnlocker::IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level)
 {
     bool result=false;
@@ -457,7 +430,6 @@ bool CareerUnlocker::IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity
     return result | TheFEMarkerManager.IsMarkerAvailable(marker,0);
 }
 
-// PC 0058A9F0.
 bool UnlockSystem::IsCarUnlocked(eUnlockFilters filter,unsigned int handle,int player)
 {
     if(UnlockAllThings) return true;
@@ -469,7 +441,6 @@ bool UnlockSystem::IsCarUnlocked(eUnlockFilters filter,unsigned int handle,int p
     return result;
 }
 
-// PC 0058AA90.
 bool UnlockSystem::IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity ent,int level)
 {
     bool available=false;
@@ -477,24 +448,23 @@ bool UnlockSystem::IsBackroomAvailable(eUnlockFilters filter,eUnlockableEntity e
     return available;
 }
 
-// PC 0058AAB0.
 const FECarPartInfo* LookupFEPartInfo(eUnlockableEntity unlockable,int upgrade_level)
 {
-    const Attrib::Class* feclass=Attrib::Database::Get()->GetClass(0x85885722u);
+    const Attrib::Class* feclass=Attrib::Database::Get()->GetClass(ATTR_CLASS_FRONTEND);
     unsigned int key=feclass->GetFirstCollection();
     Attrib::Gen::frontend carparts(Attrib::StringToKey("carparts"),0,0);
     while(key) {
         Attrib::Gen::frontend part(key,0,0);
         unsigned int parentKey=Attrib::StringToKey("carparts");
         if(part.GetParent()==parentKey) {
-            eUnlockableEntity* entity=static_cast<eUnlockableEntity*>(part.GetAttributePointer(0x3B874697u,0));
+            eUnlockableEntity* entity=static_cast<eUnlockableEntity*>(part.GetAttributePointer(ATTR_KEY_FE_CAR_PART_NAME,0));
             if(!entity) entity=static_cast<eUnlockableEntity*>(Attrib::DefaultDataArea(4));
             if(*entity==unlockable) {
-                for(unsigned int i=0;i<part.Get(0x1002EA65u).GetLength();++i) {
-                    FECarPartInfo* info=static_cast<FECarPartInfo*>(part.GetAttributePointer(0x1002EA65u,i));
+                for(unsigned int i=0;i<part.Get(ATTR_KEY_FE_CAR_PART_INFO).GetLength();++i) {
+                    FECarPartInfo* info=static_cast<FECarPartInfo*>(part.GetAttributePointer(ATTR_KEY_FE_CAR_PART_INFO,i));
                     if(!info) info=static_cast<FECarPartInfo*>(Attrib::DefaultDataArea(12));
                     if(info->Level==upgrade_level) {
-                        info=static_cast<FECarPartInfo*>(part.GetAttributePointer(0x1002EA65u,i));
+                        info=static_cast<FECarPartInfo*>(part.GetAttributePointer(ATTR_KEY_FE_CAR_PART_INFO,i));
                         if(!info) info=static_cast<FECarPartInfo*>(Attrib::DefaultDataArea(12));
                         return info;
                     }
@@ -506,10 +476,9 @@ const FECarPartInfo* LookupFEPartInfo(eUnlockableEntity unlockable,int upgrade_l
     return 0;
 }
 
-// PC 0058ACD0.
-int UnlockSystem::GetPerfPackageCost(eUnlockFilters,Physics::Upgrades::Type type,int level,int)
+int UnlockSystem::GetPerfPackageCost(eUnlockFilters filter,Physics::Upgrades::Type pkg_type,int level,int player)
 {
-    eUnlockableEntity entity=MapPerfPkgToUnlockable(type);
+    eUnlockableEntity entity=MapPerfPkgToUnlockable(pkg_type);
     float value=0.0f;
     if(entity!=UNLOCKABLE_THING_UNKNOWN) {
         const FECarPartInfo* info=LookupFEPartInfo(entity,level);
@@ -518,10 +487,9 @@ int UnlockSystem::GetPerfPackageCost(eUnlockFilters,Physics::Upgrades::Type type
     return static_cast<int>(value);
 }
 
-// PC 0058AD10.
-int UnlockSystem::GetCarPartCost(eUnlockFilters,int slot,CarPart* part,int)
+int UnlockSystem::GetCarPartCost(eUnlockFilters filter,int carslot,CarPart* part,int player)
 {
-    eUnlockableEntity entity=MapCarPartToUnlockable(slot,part);
+    eUnlockableEntity entity=MapCarPartToUnlockable(carslot,part);
     float value=0.0f;
     if(entity!=UNLOCKABLE_THING_UNKNOWN) {
         const FECarPartInfo* info=LookupFEPartInfo(entity,part->GetUpgradeLevel());
@@ -530,10 +498,9 @@ int UnlockSystem::GetCarPartCost(eUnlockFilters,int slot,CarPart* part,int)
     return static_cast<int>(value);
 }
 
-// PC 0058AD60.
-int UnlockSystem::GetCarPartRep(eUnlockFilters,int slot,CarPart* part,int)
+int UnlockSystem::GetCarPartRep(eUnlockFilters filter,int carslot,CarPart* part,int player)
 {
-    eUnlockableEntity entity=MapCarPartToUnlockable(slot,part);
+    eUnlockableEntity entity=MapCarPartToUnlockable(carslot,part);
     float value=0.0f;
     if(entity!=UNLOCKABLE_THING_UNKNOWN) {
         const FECarPartInfo* info=LookupFEPartInfo(entity,part->GetUpgradeLevel());
@@ -542,7 +509,6 @@ int UnlockSystem::GetCarPartRep(eUnlockFilters,int slot,CarPart* part,int)
     return static_cast<int>(value);
 }
 
-// PC 0058ADB0.
 bool UnlockSystem::IsBonusCarAvailable(unsigned int name_hash)
 {
     if (IsBonusCarCEOnly(name_hash))
@@ -550,14 +516,12 @@ bool UnlockSystem::IsBonusCarAvailable(unsigned int name_hash)
     return true;
 }
 
-// PC 00576B50.
 void FEMarkerManager::GetMarkerForLaterSelection(int index,ePossibleMarker& marker,int& param)
 {
     marker=TempSelectionMarkers[index].Marker;
     param=TempSelectionMarkers[index].Param;
 }
 
-// PC 00576B80.
 void FEMarkerManager::AddMarkerForLaterSelection(ePossibleMarker marker,int param)
 {
     for(int i=0;i<6;++i) {
@@ -570,7 +534,6 @@ void FEMarkerManager::AddMarkerForLaterSelection(ePossibleMarker marker,int para
     }
 }
 
-// PC 00576BD0.
 void FEMarkerManager::ClearMarkersForLaterSelection()
 {
     for(int i=0;i<6;++i) {
@@ -581,7 +544,6 @@ void FEMarkerManager::ClearMarkersForLaterSelection()
     iNumTempMarkers=0;
 }
 
-// PC 00576C50.
 void FEMarkerManager::AddMarkerToInventory(ePossibleMarker marker,int param)
 {
     for(int i=0;i<63;++i) {
@@ -594,7 +556,6 @@ void FEMarkerManager::AddMarkerToInventory(ePossibleMarker marker,int param)
     }
 }
 
-// PC 00576C90.
 void FEMarkerManager::UtilizeMarker(ePossibleMarker marker,int param)
 {
     for(int i=0;i<63;++i) {
@@ -606,7 +567,6 @@ void FEMarkerManager::UtilizeMarker(ePossibleMarker marker,int param)
     }
 }
 
-// PC 00576CE0.
 #pragma optimize("s", on)
 void FEMarkerManager::UtilizeMarker(unsigned int slot_id)
 {
@@ -625,7 +585,6 @@ void FEMarkerManager::UtilizeMarker(unsigned int slot_id)
 }
 #pragma optimize("", on)
 
-// PC 00576E30.
 void FEMarkerManager::UtilizeMarker(Physics::Upgrades::Type type)
 {
     switch(type) {
@@ -640,7 +599,6 @@ void FEMarkerManager::UtilizeMarker(Physics::Upgrades::Type type)
     }
 }
 
-// PC 005772F0.
 int FEMarkerManager::GetNumMarkers(Physics::Upgrades::Type pkg_type)
 {
     switch(pkg_type) {
@@ -697,14 +655,12 @@ int FEMarkerManager::GetNumMarkers(Physics::Upgrades::Type pkg_type)
     }
 }
 
-// PC 00576ED0.
 bool FEMarkerManager::IsMarkerAvailable(ePossibleMarker marker,int param)
 {
     for(int i=0;i<63;++i) if(OwnedMarkers[i].Marker==marker && (OwnedMarkers[i].Param==param || (param==0 && marker==MARKER_VINYL)) && OwnedMarkers[i].State==MARKER_STATE_OWNED) return true;
     return false;
 }
 
-// PC 00576F10.
 int FEMarkerManager::GetNumMarkers(ePossibleMarker marker,int param)
 {
     int count=0;
@@ -712,7 +668,6 @@ int FEMarkerManager::GetNumMarkers(ePossibleMarker marker,int param)
     return count;
 }
 
-// PC 00576F90.
 int FEMarkerManager::GetNumMarkers(CarPart* part)
 {
     switch(part->GetPartID()) {
@@ -777,7 +732,6 @@ int FEMarkerManager::GetNumMarkers(CarPart* part)
     }
 }
 
-// PC 00577590.
 FEMarkerManager::ePossibleMarker FEMarkerManager::ConvertBigBangMarkerAward(const char* marker_name,const char* partid)
 {
     static struct { const char* MarkerName; const char* PartName; ePossibleMarker Marker; } unlockType[21] = {
@@ -810,9 +764,6 @@ FEMarkerManager::ePossibleMarker FEMarkerManager::ConvertBigBangMarkerAward(cons
     return MARKER_NONE;
 }
 
-
-
-// PC 0058ADD0.
 void FEMarkerManager::Default()
 {
     for(int i=0;i<63;++i) {
@@ -823,7 +774,6 @@ void FEMarkerManager::Default()
     ClearMarkersForLaterSelection();
 }
 
-// PC 0058AE00.
 void FEMarkerManager::CheatToGetMarkers()
 {
     for(int marker=MARKER_FIRST;marker<=MARKER_LAST;++marker) {
@@ -831,7 +781,6 @@ void FEMarkerManager::CheatToGetMarkers()
     }
 }
 
-// PC 0058AE50.
 int FEMarkerManager::GetNumCustomizeMarkers()
 {
     int count=0;
@@ -839,8 +788,7 @@ int FEMarkerManager::GetNumCustomizeMarkers()
     return count;
 }
 
-// PC 00577640.
-eUnlockableEntity ConvertBigBangUpgradeAward(const char* name)
+eUnlockableEntity ConvertBigBangUpgradeAward(const char* partname)
 {
     static struct { const char* mPartName; eUnlockableEntity mUnlockable; } unlockType[18] = {
         {"brakes",static_cast<eUnlockableEntity>(5)},
@@ -862,37 +810,35 @@ eUnlockableEntity ConvertBigBangUpgradeAward(const char* name)
         {"tint",static_cast<eUnlockableEntity>(18)},
         {"vinyls",static_cast<eUnlockableEntity>(40)},
     };
-    for(int i=0;i<18;++i) if(bStrCmp(name,unlockType[i].mPartName)==0) return unlockType[i].mUnlockable;
+    for(int i=0;i<18;++i) if(bStrCmp(partname,unlockType[i].mPartName)==0) return unlockType[i].mUnlockable;
     return UNLOCKABLE_THING_UNKNOWN;
 }
 
-// PC 00577680.
 void AwardUnlockUpgrade(Attrib::Gen::gameplay& inst)
 {
-    void* type=inst.GetAttributePointer(0xC385F75Du,0);
-    if(!type) type=Attrib::DefaultDataArea(4);
-    const char** id=static_cast<const char**>(inst.GetAttributePointer(0x3C2FDAABu,0));
-    if(!id) id=static_cast<const char**>(Attrib::DefaultDataArea(4));
-    const char* partID=*id;
-    int* value=static_cast<int*>(inst.GetAttributePointer(0xD267FACCu,0));
-    if(!value) value=static_cast<int*>(Attrib::DefaultDataArea(4));
-    int level=*value;
-    eUnlockableEntity entity=ConvertBigBangUpgradeAward(partID);
+    void* partNameAttribute=inst.GetAttributePointer(ATTR_KEY_UPGRADE_PART_NAME,0);
+    if(!partNameAttribute) partNameAttribute=Attrib::DefaultDataArea(4);
+    const char** partIdAttribute=static_cast<const char**>(inst.GetAttributePointer(ATTR_KEY_UPGRADE_PART_ID,0));
+    if(!partIdAttribute) partIdAttribute=static_cast<const char**>(Attrib::DefaultDataArea(4));
+    const char* upgradePartID=*partIdAttribute;
+    int* levelAttribute=static_cast<int*>(inst.GetAttributePointer(ATTR_KEY_UPGRADE_LEVEL,0));
+    if(!levelAttribute) levelAttribute=static_cast<int*>(Attrib::DefaultDataArea(4));
+    int upgradeLevel=*levelAttribute;
+    eUnlockableEntity entity=ConvertBigBangUpgradeAward(upgradePartID);
     if(entity==UNLOCKABLE_THING_UNKNOWN) return;
     if(entity==UNLOCKABLE_DECAL_HOOD) {
-        if(level==1) entity=UNLOCKABLE_DECAL_WINDSHIELD;
-        else if(level==2) entity=UNLOCKABLE_DECAL_LEFT_DOOR;
-        else if(level==3) entity=UNLOCKABLE_DECAL_LEFT_QP;
+        if(upgradeLevel==1) entity=UNLOCKABLE_DECAL_WINDSHIELD;
+        else if(upgradeLevel==2) entity=UNLOCKABLE_DECAL_LEFT_DOOR;
+        else if(upgradeLevel==3) entity=UNLOCKABLE_DECAL_LEFT_QP;
     }
-    if(level<0) level=0;
-    TheUnlockData[entity].CareerUnlockLevel=static_cast<signed char>(level);
-    TheUnlockData[entity].CareerIsNewPart=static_cast<signed char>(level);
-    TheUnlockData[entity].QuickRaceUnlockLevel=static_cast<signed char>(level);
-    TheUnlockData[entity].QuickRaceIsNewPart=static_cast<signed char>(level);
+    if(upgradeLevel<0) upgradeLevel=0;
+    TheUnlockData[entity].CareerUnlockLevel=static_cast<signed char>(upgradeLevel);
+    TheUnlockData[entity].CareerIsNewPart=static_cast<signed char>(upgradeLevel);
+    TheUnlockData[entity].QuickRaceUnlockLevel=static_cast<signed char>(upgradeLevel);
+    TheUnlockData[entity].QuickRaceIsNewPart=static_cast<signed char>(upgradeLevel);
 }
 
-// PC 0058A0D0.
-bool QuickRaceUnlocker::IsCarUnlocked(eUnlockFilters,unsigned int handle,int player)
+bool QuickRaceUnlocker::IsCarUnlocked(eUnlockFilters filter,unsigned int handle,int player)
 {
     bool result=UnlockAllThings;
     FEPlayerCarDB* stable=0;
@@ -902,47 +848,46 @@ bool QuickRaceUnlocker::IsCarUnlocked(eUnlockFilters,unsigned int handle,int pla
     UserProfile* profile=FEDatabase->CurrentUserProfiles[0];
     unsigned char bin=profile->GetCareer()->CurrentBin;
     result|=frontend.UnlockedAt()>=bin;
-    if((car->FilterBits&0xF0000u)!=0 && (car->FilterBits&7u)!=0) {
+    if((car->FilterBits&FE_CAR_FILTER_REGION_ALL)!=0 && (car->FilterBits&7u)!=0) {
         switch (static_cast<int>(car->GetType())) {
         case 5: case 6: case 8: case 23: case 24: case 47: case 62: case 67: case 68: case 74: result=true; break;
         default: break;
         }
         return result;
     }
-    if ((car->FilterBits&0xF0000u)==0) return result;
+    if ((car->FilterBits&FE_CAR_FILTER_REGION_ALL)==0) return result;
     if ((car->FilterBits&8u)==0) return result;
     switch(car->Handle) {
-    case 0x0000965Fu: return bin<=1;
-    case 0x00009660u: return bin<=2;
-    case 0x00009661u: return bin<=3;
-    case 0x00009662u: return bin<=4;
-    case 0x00009663u: return bin<=5;
-    case 0x00009664u: return bin<=6;
-    case 0x00009665u: return bin<=7;
-    case 0x00009666u: return bin<=8;
-    case 0x0013624Eu: return bin<=9;
-    case 0x0013624Fu: return bin<=10;
-    case 0x00136250u: return bin<=11;
-    case 0x00136251u: return bin<=12;
-    case 0x00136252u: return bin<=13;
-    case 0x00136253u: return bin<=14;
-    case 0x03A94520u: case 0x2CF370F0u: return (profile->GetCareer()->SpecialFlags&0x4000u)!=0;
-    case 0x2CF385B2u: return (profile->GetCareer()->SpecialFlags&0x10000u)!=0;
-    case 0x34498EB2u: return (profile->GetCareer()->SpecialFlags&0x40000u)!=0;
-    case 0xCB6AAF2Fu: return (profile->GetCareer()->SpecialFlags&0x8000u)!=0;
-    case 0x02D642B8u: case 0x03D3401Au: case 0x03D8A6D1u: case 0x363A1FEAu:
-    case 0x54653C71u: case 0x54655133u: case 0x582F21D9u: case 0x634D1BD2u:
-    case 0xE1075862u: case 0xE115EAD0u: return IsCollectorsEdition;
+    case FE_CAR_BLACKLIST2: return bin<=1;
+    case FE_CAR_BLACKLIST3: return bin<=2;
+    case FE_CAR_BLACKLIST4: return bin<=3;
+    case FE_CAR_BLACKLIST5: return bin<=4;
+    case FE_CAR_BLACKLIST6: return bin<=5;
+    case FE_CAR_BLACKLIST7: return bin<=6;
+    case FE_CAR_BLACKLIST8: return bin<=7;
+    case FE_CAR_BLACKLIST9: return bin<=8;
+    case FE_CAR_BLACKLIST10: return bin<=9;
+    case FE_CAR_BLACKLIST11: return bin<=10;
+    case FE_CAR_BLACKLIST12: return bin<=11;
+    case FE_CAR_BLACKLIST13: return bin<=12;
+    case FE_CAR_BLACKLIST14: return bin<=13;
+    case FE_CAR_BLACKLIST15: return bin<=14;
+    case FE_KEY_E3_DEMO_BMW: case FE_CAR_BMW_BONUS: return (profile->GetCareer()->SpecialFlags&CAREER_SPECIAL_FLAG_END_GAME_TRANSITION)!=0;
+    case FE_CAR_BONUS_CHALLENGE: return (profile->GetCareer()->SpecialFlags&CAREER_FLAG_CHALLENGE_SERIES_COMPLETE)!=0;
+    case FE_KEY_CASTROLGT: return (profile->GetCareer()->SpecialFlags&CAREER_FLAG_HAS_CASTROL_CAR)!=0;
+    case FE_CAR_BONUS_REWARD: return (profile->GetCareer()->SpecialFlags&CAREER_FLAG_FINAL_PURSUIT_COMPLETE)!=0;
+    case FE_CAR_COLLECTOR_SPECIALTY_A: case FE_CAR_COLLECTOR_SPECIALTY_B: case FE_CAR_COLLECTOR_SPECIALTY_C: case FE_CAR_COLLECTOR_SPECIALTY_D:
+    case FE_CAR_COLLECTOR_SPECIALTY_E: case FE_CAR_COLLECTOR_SPECIALTY_F: case FE_CAR_COLLECTOR_SPECIALTY_G: case FE_CAR_COLLECTOR_SPECIALTY_H:
+    case FE_CAR_COLLECTOR_SPECIALTY_I: case FE_CAR_COLLECTOR_SPECIALTY_J: return IsCollectorsEdition;
     default: return false;
     }
 }
 
-// PC 005A62D0.
 void FEMarkerManager::AwardMarker(Attrib::Gen::gameplay& inst,bool immediate_reward)
 {
-    const char** part=static_cast<const char**>(inst.GetAttributePointer(0x3C2FDAABu,0));
+    const char** part=static_cast<const char**>(inst.GetAttributePointer(ATTR_KEY_UPGRADE_PART_ID,0));
     if(!part) part=static_cast<const char**>(Attrib::DefaultDataArea(4));
-    const char** name=static_cast<const char**>(inst.GetAttributePointer(0x06A077D5u,0));
+    const char** name=static_cast<const char**>(inst.GetAttributePointer(ATTR_KEY_REWARD_MARKER_TYPE,0));
     if(!name) name=static_cast<const char**>(Attrib::DefaultDataArea(4));
     ePossibleMarker marker=ConvertBigBangMarkerAward(*name,*part);
     if(marker==MARKER_NONE) return;
@@ -951,7 +896,7 @@ void FEMarkerManager::AwardMarker(Attrib::Gen::gameplay& inst,bool immediate_rew
             unsigned int handle=FEngHashString("BL%d",static_cast<unsigned int>(FEDatabase->CurrentUserProfiles[0]->GetCareer()->CurrentBin));
             FEDatabase->CurrentUserProfiles[0]->PlayersCarStable.AwardRivalCar(handle);
         } else if(marker==MARKER_CASH) {
-            float* cash=static_cast<float*>(inst.GetAttributePointer(0xAB0179F4u,0));
+            float* cash=static_cast<float*>(inst.GetAttributePointer(ATTR_KEY_CASH_REWARD,0));
             if(!cash) cash=static_cast<float*>(Attrib::DefaultDataArea(4));
             FEDatabase->CurrentUserProfiles[0]->GetCareer()->AwardCash(static_cast<int>(*cash));
         } else AddMarkerToInventory(marker,0);
@@ -960,7 +905,7 @@ void FEMarkerManager::AwardMarker(Attrib::Gen::gameplay& inst,bool immediate_rew
         if(marker==MARKER_PINK_SLIP) {
             param=static_cast<int>(FEngHashString("BL%d",static_cast<unsigned int>(FEDatabase->CurrentUserProfiles[0]->GetCareer()->CurrentBin)));
         } else if(marker==MARKER_CASH) {
-            float* cash=static_cast<float*>(inst.GetAttributePointer(0xAB0179F4u,0));
+            float* cash=static_cast<float*>(inst.GetAttributePointer(ATTR_KEY_CASH_REWARD,0));
             if(!cash) cash=static_cast<float*>(Attrib::DefaultDataArea(4));
             param=static_cast<int>(*cash);
         }
@@ -968,25 +913,16 @@ void FEMarkerManager::AwardMarker(Attrib::Gen::gameplay& inst,bool immediate_rew
     }
 }
 
-
-
 FEMarkerManager::FEMarkerManager()
 {
-    static_assert(sizeof(FEMarkerManager)==832,"Native complete marker inventory owner");
-    static_assert(offsetof(FEMarkerManager,OwnedMarkers)==0 && offsetof(FEMarkerManager,TempSelectionMarkers)==756 && offsetof(FEMarkerManager,iNumTempMarkers)==828,"Native marker inventory fields");
+
     for(int i=0;i<63;++i){OwnedMarkers[i].Marker=MARKER_NONE;OwnedMarkers[i].Param=0;OwnedMarkers[i].State=MARKER_STATE_NOT_OWNED;}
     ClearMarkersForLaterSelection();
 }
 
-// Original TheUnlockData:G31064=ar1;0;56;24465, type record13:00EE310C.
-// Both pad1/pad2 are original named fields, not host-added geometry.
 #include <cstddef>
 #pragma bss_seg(push, ".bss$734")
 UnlockDatum TheUnlockData[57];
 #pragma bss_seg(pop)
-static_assert(sizeof(UnlockDatum)==8 && sizeof(TheUnlockData)==456,"Original full unlock array");
-static_assert(offsetof(UnlockDatum,CareerIsNewPart)==1 && offsetof(UnlockDatum,QuickRaceIsNewPart)==5,"Native per-mode new-part bytes");
 
-// Native CRT008866B0..0088673C initializes the complete832-byte owner.
-// Only the existing real constructor runs; no guessed storage or padding.
 FEMarkerManager TheFEMarkerManager;

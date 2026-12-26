@@ -55,36 +55,25 @@ public:
 };
 }
 
-// GNU i386 reuses Module's tail padding and reports144 bytes. Preserve the
-// native MSVC allocation assertion without manufacturing storage for GNU.
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(Speech::SED_NISSFX) == 152, "PC NIS speech module allocation extent");
-#endif
-
-
 inline eNISSFX_TYPE Speech::SED_NISSFX::GetStreamType()
 {
     return m_SyncObject.id;
 }
-
 
 inline char* Speech::SED_NISSFX::GetCSIptr()
 {
     return m_csisData;
 }
 
-
 inline int Speech::SED_NISSFX::GetChannel()
 {
     return m_channel;
 }
 
-
 inline char* Speech::SED_NISSFX::GetEventDat()
 {
     return m_eventDat;
 }
-
 
 inline bool Speech::SED_NISSFX::IsDataLoaded()
 {

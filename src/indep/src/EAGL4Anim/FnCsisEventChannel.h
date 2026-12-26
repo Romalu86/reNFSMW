@@ -5,9 +5,9 @@
 namespace EAGL4Anim {
 class FnCsisEventChannel : public FnAnimMemoryMap {
 public:
-    static void* operator new(std::size_t,const char*);
-    static void* operator new(std::size_t);
-    static void* operator new(std::size_t,void* ptr) { return ptr; }
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void* operator new(std::size_t size);
+    static void* operator new(std::size_t size,void* ptr) { return ptr; }
     FnCsisEventChannel() : mCurrentIdx(0),mCurrentTime(0.0f) { mType=AnimTypeId::ANIM_CSISEVENT; }
     virtual ~FnCsisEventChannel() {}
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }

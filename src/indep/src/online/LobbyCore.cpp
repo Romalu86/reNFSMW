@@ -1,30 +1,30 @@
+#include "../Identifiers/Network.hpp"
 #include "LobbyCore.hpp"
 #include "OnlineMutex.hpp"
 #include "../../bware/inc/bware.hpp"
 #pragma bss_seg(push, ".bss$N04")
 OnlineMutex lobbyMutex(0);
 #pragma bss_seg(pop)
-extern "C" void* LobbyApiInfoPtr(LobbyApiRefT*,int);
-extern "C" void LobbyApiDebug(LobbyApiRefT*,LobbyApiMsgT*);
-
+extern "C" void* LobbyApiInfoPtr(LobbyApiRefT* lobby,int kind);
+extern "C" void LobbyApiDebug(LobbyApiRefT* lobbyRef,LobbyApiMsgT* lobbyMessage);
 const char* OLGetProductName() { return "nfs"; }
 
 const char* OLGetProductYear() { return "2006"; }
 
 const char* OLGetPlatform() { return "pc"; }
 
-void LobbyCore::SaveRaceResults(const char* text)
+void LobbyCore::SaveRaceResults(const char* results)
 {
-    if(text) {
+    if(results) {
         lobbyMutex.Lock(0);
-        bStrNCpy(raceResults.results,text,1023);
+        bStrNCpy(raceResults.results,results,1023);
         lobbyMutex.Unlock(0);
     }
 }
 
 LobbyApiServerStatT* LobbyCore::GetServerStats()
 {
-    return static_cast<LobbyApiServerStatT*>(LobbyApiInfoPtr(pLobbyRef,0x73657276));
+    return static_cast<LobbyApiServerStatT*>(LobbyApiInfoPtr(pLobbyRef,NET_TAG_SERVER));
 }
 
 void LobbyCore::SetDisconnectCallback(void (*callback)(LobbyCoreN::OnlineDisconnectReason,LobbyApiMsgT*,void*),void* context)
@@ -36,7 +36,7 @@ void LobbyCore::SetDisconnectCallback(void (*callback)(LobbyCoreN::OnlineDisconn
 const char* LobbyCore::GetServerConfig()
 {
     if (!pLobbyRef) return 0;
-    return static_cast<const char*>(LobbyApiInfoPtr(pLobbyRef,0x636f6e66));
+    return static_cast<const char*>(LobbyApiInfoPtr(pLobbyRef,NET_TAG_CONFIGURATION));
 }
 
 
@@ -59,35 +59,35 @@ LobbyCore::LobbyCommand* LobbyCore::FindCommandByID(int commandID)
     return 0;
 }
 
-void LobbyCore::GlobalResponseCB(LobbyApiRefT* lobby,LobbyApiMsgT* message,void* context)
+void LobbyCore::GlobalResponseCB(LobbyApiRefT* pRef,LobbyApiMsgT* message,void* context)
 {
     LobbyCore* core=static_cast<LobbyCore*>(context);
     GlobalCB* callback=core->globalCBList[LOBBYAPI_CBTYPE_RESP].GetHead();
     GlobalCB* end=core->globalCBList[LOBBYAPI_CBTYPE_RESP].EndOfList();
     while(callback!=end) {
-        callback->cbFunc(lobby,message,callback->context);
+        callback->cbFunc(pRef,message,callback->context);
         callback=callback->GetNext();
     }
-    LobbyApiDebug(lobby,message);
+    LobbyApiDebug(pRef,message);
 }
 
-void LobbyCore::GlobalEventCB(LobbyApiRefT* lobby,LobbyApiMsgT* message,void* context)
+void LobbyCore::GlobalEventCB(LobbyApiRefT* pRef,LobbyApiMsgT* message,void* context)
 {
     LobbyCore* core=static_cast<LobbyCore*>(context);
     GlobalCB* callback=core->globalCBList[LOBBYAPI_CBTYPE_EVNT].GetHead();
     GlobalCB* end=core->globalCBList[LOBBYAPI_CBTYPE_EVNT].EndOfList();
     while(callback!=end) {
-        callback->cbFunc(lobby,message,callback->context);
+        callback->cbFunc(pRef,message,callback->context);
         callback=callback->GetNext();
     }
-    LobbyApiDebug(lobby,message);
+    LobbyApiDebug(pRef,message);
 }
 
 #include <new>
-extern "C" void LobbyApiUpdate(LobbyApiRefT*);
-extern "C" int LobbyApiRequestCB(LobbyApiRefT*,int,char*,
-    void (*)(LobbyApiRefT*,LobbyApiMsgT*,void*),void*);
-extern "C" int LobbyApiCancelCB(LobbyApiRefT*,int);
+extern "C" void LobbyApiUpdate(LobbyApiRefT* lobby);
+extern "C" int LobbyApiRequestCB(LobbyApiRefT* lobby,int kind,char* parameters,
+    void (*callback)(LobbyApiRefT*,LobbyApiMsgT*,void*),void* context);
+extern "C" int LobbyApiCancelCB(LobbyApiRefT* lobby,int id);
 extern LobbyCore* pcLobbyCoreInstance;
 
 LobbyCore::LobbyCore()
@@ -163,46 +163,43 @@ int LobbyCore::RegisterGlobalCallback(LobbyApiCBTypeE type,
 }
 
 #include "NetworkCore.hpp"
-extern unsigned int pcLobbyCommandCounter;
-extern int pcLobbyCommandGroup;
-extern "C" int LobbyApiClearCallback(LobbyApiRefT*,int);
-extern "C" int LobbyApiDisconnect(LobbyApiRefT*,int);
-extern "C" void LobbyApiDestroy(LobbyApiRefT*);
-extern "C" void PingManagerDestroy(LobbyPingManagerRefT*);
+extern "C" int LobbyApiClearCallback(LobbyApiRefT* lobby,int id);
+extern "C" int LobbyApiDisconnect(LobbyApiRefT* lobby,int code);
+extern "C" void LobbyApiDestroy(LobbyApiRefT* lobby);
+extern "C" void PingManagerDestroy(LobbyPingManagerRefT* manager);
 
 LobbyCore::LobbyCommand::LobbyCommand(int kind,const char* req,bool commandGroup,
     void (*lobbyCB)(LobbyApiRefT*,LobbyApiMsgT*,void*),void* lobbyContext,
     void (*commandCB)(LobbyApiMsgT*,void*),void* commandContext)
+    :kind(kind),req(0),lobbyCB(lobbyCB),lobbyContext(lobbyContext),
+     commandCB(commandCB),commandContext(commandContext),lobbyCallbackID(-1)
 {
-    this->kind=kind;
-    this->lobbyContext=lobbyContext;
-    this->commandContext=commandContext;
-    const unsigned int nextCommand=pcLobbyCommandCounter+1u;
-    this->lobbyCB=lobbyCB;
-    this->commandCB=commandCB;
-    this->req=0;
-    lobbyCallbackID=-1;
-    pcLobbyCommandCounter=nextCommand;
-    commandID=static_cast<int>(nextCommand);
+    struct CommandIDs {
+        unsigned int cmdID;
+        int grpID;
+    };
+    static CommandIDs ids={0,0};
+    commandID=static_cast<int>(++ids.cmdID);
     if(commandID<=0)commandID=1;
     if(commandGroup==true) {
-        if(!pcLobbyCommandGroup)pcLobbyCommandGroup=commandID;
-        groupID=pcLobbyCommandGroup;
-    } else if(pcLobbyCommandGroup) {
-        pcLobbyCommandGroup=0;
+        if(!ids.grpID)ids.grpID=commandID;
+        groupID=ids.grpID;
+    } else if(ids.grpID) {
+        ids.grpID=0;
     }
     if(req && *req) {
-        this->req=static_cast<char*>(PcAllocateWithFlags(bStrLen(req)+1,8));
+        const int requestBytes=bStrLen(req)+1;
+        this->req=static_cast<char*>(PcAllocateWithFlags(requestBytes,8));
         bStrCpy(this->req,req);
     }
 }
 
-inline void* operator new(std::size_t size,const char*,int,unsigned int flags) throw()
+inline void* operator new(std::size_t size,const char* allocationName,int sourceLine,unsigned int flags) throw()
 {
     return PcAllocateWithFlags(size,flags);
 }
 
-inline void operator delete(void* memory,const char*,int,unsigned int) throw()
+inline void operator delete(void* memory,const char* allocationName,int sourceLine,unsigned int allocationFlags) throw()
 {
     std::free(memory);
 }
@@ -369,11 +366,11 @@ void LobbyCore::GlobalConnStatusCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* p
         lobbyMutex.Lock(0);
         boMutexLocked=true;
     }
-    if(pMsg->kind==0x64697363) {
+    if(pMsg->kind==NET_TAG_DISCONNECT) {
         LobbyCore* lobbyCore=static_cast<LobbyCore*>(pData);
         lobbyCore->AbortAllCommands_HaveMutex();
         int status=NetworkCore::Instance().GetConnectionStatusPC();
-        int reason=pMsg->code==0x646F776E?1:0;
+        int reason=pMsg->code==NET_TAG_DOWN?1:0;
         if(status==1)reason=5;
         else if(status==3)reason=6;
         lobbyCore->disconnectCB(static_cast<LobbyCoreN::OnlineDisconnectReason>(reason),
@@ -384,11 +381,11 @@ void LobbyCore::GlobalConnStatusCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* p
 
 inline void LobbyCore::RaceResults::Clear()
 {
-    auth[0]=0;
-    when=0;
-    rept[0]=0;
-    for(int index=0;index<4;++index)name[index][0]=0;
-    results[0]=0;
+    raceResults.auth[0]=0;
+    raceResults.when=0;
+    raceResults.rept[0]=0;
+    for(int index=0;index<4;++index) raceResults.name[index][0]=0;
+    raceResults.results[0]=0;
 }
 
 void LobbyCore::RankCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData)
@@ -413,17 +410,38 @@ void LobbyCore::RankCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData)
 #include "BuddyCore.hpp"
 #include "../frontend/database/FEDatabase.hpp"
 
+#include <cstring>
+extern "C" void LobbyApiListFree(LobbyApiRefT* lobby,int kind,DispListRef* list);
+
 void ResetLobbySubsystems()
 {
     lobbyMutex.Lock(0);
     ConnectionCore::Instance().Reset();
     LobbyGameSessions::Instance().Reset();
-    LobbyGames::Instance().Reset();
-    LobbyRooms::Instance().Reset();
+    LobbyGames& games=LobbyGames::Instance();
+    games.Suspend();
+    std::memset(&games.myCurrentGame,0,sizeof(games.myCurrentGame));
+    games.myCurrentGame.iIdent=-1;
+    LobbyRooms& rooms=LobbyRooms::Instance();
+    if (LobbyCore::Instance().pLobbyRef && rooms.roomList) {
+        LobbyApiListFree(LobbyCore::Instance().pLobbyRef,0,rooms.roomList);
+        rooms.roomList=0;
+    }
+    rooms.roomUpdateCB=0;
+    rooms.roomUpdateContext=0;
+    rooms.currentRoomName[0]=0;
     LobbyChat::Instance().Reset();
     LobbyRanks::Instance().Reset();
-    LobbyUsers::Instance().Reset();
-    LobbyAccount::Instance().Reset();
+    LobbyUsers& users=LobbyUsers::Instance();
+    users.ClearUserOnlineRecordCache();
+    users.myStats.persona[0]=0;
+    users.myStats.lastGameTime=0;
+    users.myStats.stats.Clear();
+    users.myStats.lastMonthStats.Clear();
+    users.gotMyStats=false;
+    bFree(users.auxiData);
+    users.auxiData=0;
+    LobbyAccount::Instance().pendingPersona[0]=0;
     if (!FEDatabase->IsLANMode())
         BuddyCore::instance()->disconnect();
     LobbyCore::Instance().Reset();
@@ -433,8 +451,6 @@ void ResetLobbySubsystems()
 #pragma bss_seg(push, ".bss$X04")
 LobbyCore* pcLobbyCoreInstance;
 #pragma bss_seg(pop)
-unsigned int pcLobbyCommandCounter=0;
-int pcLobbyCommandGroup=0;
 LobbyCore::RaceResults::RaceResults()
 {
     for(int i=0;i<4;++i) name[i][0]=0;
@@ -456,18 +472,17 @@ LobbyCore::RaceResults LobbyCore::raceResults;
 #include <cstdint>
 #include <windows.h>
 extern "C" {
-    void LobbyApiSuspend(LobbyApiRefT*);
-    void LobbyApiResume(LobbyApiRefT*);
-    LobbyPingManagerRefT* PingManagerCreate(int);
-    int TagFieldPrintf(char*,int,const char*,...);
-    int TagFieldSetString(char*,int,const char*,const char*);
-    int TagFieldSetEpoch(char*,int,const char*,unsigned int);
+    void LobbyApiSuspend(LobbyApiRefT* lobby);
+    void LobbyApiResume(LobbyApiRefT* lobby);
+    LobbyPingManagerRefT* PingManagerCreate(int capacity);
+    int TagFieldPrintf(char* record,int length,const char* format,...);
+    int TagFieldSetString(char* record,int length,const char* name,const char* value);
+    int TagFieldSetEpoch(char* record,int length,const char* name,unsigned int seconds);
     void NetConnIdle();
 }
 extern void* pcLocalServerModule;
 extern std::uintptr_t pcLocalServerStartProcedure,pcLocalServerStopProcedure,pcLocalServerRunningProcedure;
 
-extern "C" void LobbyApiListFree(LobbyApiRefT*,int,DispListRef*);
 
 void LobbyCore::Suspend()
 {
@@ -492,12 +507,12 @@ void LobbyCore::Suspend()
     lobbyMutex.Unlock(0);
 }
 
-void LobbyCore::Resume(bool restoreLists)
+void LobbyCore::Resume(bool fullResume)
 {
     lobbyMutex.Lock(0);
     if(mIsSuspended) {
         if(pLobbyRef) { LobbyApiResume(pLobbyRef);SetAsyncServerMessages_HaveMutex(); }
-        if(restoreLists==true) {
+        if(fullResume==true) {
             pingManagerRef=PingManagerCreate(1000);
             LobbyGames::Instance().Resume();
             LobbyRooms::Instance().Init();
@@ -510,14 +525,14 @@ void LobbyCore::Resume(bool restoreLists)
     lobbyMutex.Unlock(0);
 }
 
-extern "C" int TagFieldSetFlags(char*,int,const char*,unsigned int);
+extern "C" int TagFieldSetFlags(char* record,int length,const char* name,unsigned int flags);
 
 inline Invite::~Invite() throw()
 {
     if (gameSettings) delete[] gameSettings;
 }
 
-int LobbyChat::SendGameInvite(const char* name)
+int LobbyChat::SendGameInvite(const char* toPlayer)
 {
     lobbyMutex.Lock(0);
     LobbyGames& games=LobbyGames::Instance();
@@ -529,17 +544,17 @@ int LobbyChat::SendGameInvite(const char* name)
     if(sessions.myCurrentSession.iIdent==-1) session=0;
     else session=&sessions.myCurrentSession;
     const char* persona=FEDatabase->GetOnlineSettings()->GetLobbyPersona();
-    if (!name || !*name) { lobbyMutex.Unlock(0); return -20; }
-    if (!bStrICmp(persona,name)) { lobbyMutex.Unlock(0); return -12; }
+    if (!toPlayer || !*toPlayer) { lobbyMutex.Unlock(0); return -20; }
+    if (!bStrICmp(persona,toPlayer)) { lobbyMutex.Unlock(0); return -12; }
     if (game) {
         for (int i=0;i<game->iCount;++i)
-            if (!bStrICmp(name,game->aOpponents[i].strPers)) { lobbyMutex.Unlock(0); return -13; }
+            if (!bStrICmp(toPlayer,game->aOpponents[i].strPers)) { lobbyMutex.Unlock(0); return -13; }
     }
     for (Invite* sent=sentInvites.GetHead();sent!=sentInvites.EndOfList();sent=sent->GetNext())
-        if (!bStrICmp(sent->player,name)) { lobbyMutex.Unlock(0); return -14; }
+        if (!bStrICmp(sent->player,toPlayer)) { lobbyMutex.Unlock(0); return -14; }
     if (sentInvites.CountElements()==5) { lobbyMutex.Unlock(0); return -16; }
     const bool first=sentInvites.IsEmpty();
-    Invite* invite=::new (__FILE__,__LINE__) Invite(name,game,*session,120.0f);
+    Invite* invite=::new (__FILE__,__LINE__) Invite(toPlayer,game,*session,120.0f);
     if (!invite) { lobbyMutex.Unlock(0); return -2; }
     sentInvites.AddTail(invite);
     if (first==true && receivedInvites.IsEmpty() &&
@@ -551,9 +566,9 @@ int LobbyChat::SendGameInvite(const char* name)
     }
     char message[512]={0};
     TagFieldSetString(message,sizeof(message),"TEXT",invite->gameSettings);
-    TagFieldSetString(message,sizeof(message),"PRIV",name);
-    TagFieldSetFlags(message,sizeof(message),"ATTR",0x30020);
-    int result=LobbyCore::Instance().QueueCommand(0x6D657367,message,LobbyCore::DefaultCB,
+    TagFieldSetString(message,sizeof(message),"PRIV",toPlayer);
+    TagFieldSetFlags(message,sizeof(message),"ATTR",LOBBY_CHAT_FLAG_SEND_BROADCAST);
+    int result=LobbyCore::Instance().QueueCommand(NET_TAG_MESSAGE,message,LobbyCore::DefaultCB,
                                                    0,0,0,false);
     lobbyMutex.Unlock(0);
     return result;
@@ -568,7 +583,7 @@ void LobbyCore::SetAsyncServerMessages_HaveMutex()
     if (sessions.myCurrentSession.iIdent==-1) session=0;
     else session=&sessions.myCurrentSession;
     if(session) TagFieldSetString(request,sizeof(request),"USERSET0",session->strName);
-    QueueCommand(0x73656C65,request,0,0,0,0,true);
+    QueueCommand(NET_TAG_SELECT,request,0,0,0,0,true);
 }
 
 int LobbyCore::SendSavedRaceResults(void (*callback)(LobbyApiMsgT*,void*),void* context)
@@ -592,7 +607,7 @@ int LobbyCore::SendSavedRaceResults(void (*callback)(LobbyApiMsgT*,void*),void* 
             bSPrintf(field,"ROOM%d",player);
             TagFieldSetString(request,sizeof(request),field,"");
         }
-        result=QueueCommand(0x72616E6B,request,&RankCB,this,callback,context,false);
+        result=QueueCommand(NET_TAG_RANK,request,&RankCB,this,callback,context,false);
     } else result=0;
     LobbyGames& games=LobbyGames::Instance();
     std::memset(&games.myCurrentGame,0,sizeof(games.myCurrentGame));
@@ -648,19 +663,19 @@ void NetworkCore::LobbyDisconnect()
 
 #include "WebOfferUG2.hpp"
 extern int gPcVersionBuild;
-extern void GetGameVersionNumberString(char*,int);
+extern void GetGameVersionNumberString(char* buffer,int bufsize);
 extern const char* GetNetworkMacText();
 extern "C" {
-    LobbyApiRefT* LobbyApiCreate(const char*,void (*)(void*,const char*),void*);
-    int LobbyApiControl(LobbyApiRefT*,int,int);
-    int LobbyApiGlobalCallback(LobbyApiRefT*,int,void (*)(LobbyApiRefT*,LobbyApiMsgT*,void*),void*);
-    int TagFieldSetNumber(char*,int,const char*,int);
+    LobbyApiRefT* LobbyApiCreate(const char* application,void (*print)(void*,const char*),void* context);
+    int LobbyApiControl(LobbyApiRefT* lobby,int kind,int value);
+    int LobbyApiGlobalCallback(LobbyApiRefT* lobby,int type,void (*callback)(LobbyApiRefT*,LobbyApiMsgT*,void*),void* context);
+    int TagFieldSetNumber(char* record,int length,const char* name,int value);
 }
 
-// PC 00926114. Temporary name for the extended timeout switch.
+
 int pcExtendedLobbyTimeout;
 
-// PC 007948A0
+
 int LobbyCore::Init()
 {
     if (pLobbyRef) return 0;
@@ -686,15 +701,15 @@ int LobbyCore::Init()
         Reset();
         return -1;
     }
-    LobbyApiControl(pLobbyRef,0x7274696d,pcExtendedLobbyTimeout?500000000:40000);
-    if (pcExtendedLobbyTimeout) LobbyApiControl(pLobbyRef,0x7374696d,500000000);
+    LobbyApiControl(pLobbyRef,NET_TAG_REQUEST_TIMEOUT,pcExtendedLobbyTimeout?500000000:40000);
+    if (pcExtendedLobbyTimeout) LobbyApiControl(pLobbyRef,NET_TAG_SERVER_TIME,500000000);
     LobbyApiGlobalCallback(pLobbyRef,LOBBYAPI_CBTYPE_CONN,GlobalConnStatusCB,this);
     LobbyApiGlobalCallback(pLobbyRef,LOBBYAPI_CBTYPE_RESP,GlobalResponseCB,this);
     LobbyApiGlobalCallback(pLobbyRef,LOBBYAPI_CBTYPE_EVNT,GlobalEventCB,this);
     return 0;
 }
 
-// PC 007A01C0
+
 int LobbyCore::InitSubsystems()
 {
     lobbyMutex.Lock(0);
@@ -713,7 +728,7 @@ int LobbyCore::InitSubsystems()
     return result;
 }
 
-// PC 0079C3D0
+
 void LobbyCore::SetAsyncServerMessages()
 {
     lobbyMutex.Lock(0);

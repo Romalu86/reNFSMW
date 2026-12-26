@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "FEMenuScreen.hpp"
 #include "feDialogBox.hpp"
 #include "../../FEPackageManager.hpp"
@@ -11,7 +13,7 @@
 #include "../../../misc/Timer.hpp"
 #include "../../../../bware/inc/bware.hpp"
 #include <cstdarg>
-// Native complete0x240 config. PC-only float countdown tail has a registered temporary name.
+
 struct feDialogConfig {
     char BlurbString[512]; eDialogTitle Title;
     unsigned int Button1TextHash,Button1PressedMessage,Button2TextHash,Button2PressedMessage,
@@ -23,12 +25,12 @@ struct feDialogConfig {
     int DialogHandle;float pcCountdownSeconds;
     feDialogConfig();
 };
-// Complete native0x27C screen; PC creation timestamp is a registered Timer field.
+
 class feDialogScreen : public MenuScreen {
 public:
-    feDialogScreen(ScreenConstructorData*); ~feDialogScreen() ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    feDialogScreen(ScreenConstructorData* sd); ~feDialogScreen() ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
     void BuildFromConfig();
     unsigned int ReturnWithMessage,mLastButtonHash;
@@ -63,12 +65,9 @@ int PcShowTimedChoiceDialog(const char* parent,const char* package,
     return DialogInterface::ShowDialog(&config);
 }
 
-
-// PC 0059852C | PS2 FormatMessage__FPciPCcT0
 static void FormatMessage(char* buffer,int bufsize ,const char* fmt,va_list arglist)
 { bVSPrintf(buffer,fmt,arglist); }
 
-// PC 00598510 | PS2 ShowMessage__15DialogInterfacePCcT112eDialogTitleT1Pc
 int DialogInterface::ShowMessage(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,const char* fmt,va_list arg_list)
 {
     feDialogConfig config; FormatMessage(config.BlurbString,512,fmt,arg_list);
@@ -77,7 +76,6 @@ int DialogInterface::ShowMessage(const char* from_pkg,const char* dlg_pkg,eDialo
     return ShowDialog(&config);
 }
 
-// PC 00598590 | PS2 ShowMessage__15DialogInterfacePCcT112eDialogTitleT1e
 int DialogInterface::ShowMessage(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -85,16 +83,14 @@ int DialogInterface::ShowMessage(const char* from_pkg,const char* dlg_pkg,eDialo
     va_end(arg_list); return handle;
 }
 
-// PC 00598620 | PS2 ShowOk__15DialogInterfacePCcT112eDialogTitleT1Pc
 int DialogInterface::ShowOk(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,const char* fmt,va_list arg_list)
 {
     feDialogConfig config; FormatMessage(config.BlurbString,512,fmt,arg_list);
-    config.Title=title; config.NumButtons=1; config.bIsDismissable=true; config.Button1TextHash=0x417B2601u; config.Button1PressedMessage=0x34DC1BECu; config.DialogCancelledMessage=0xB4EDEB6Du; config.FirstButton=0;
+    config.Title=title; config.NumButtons=1; config.bIsDismissable=true; config.Button1TextHash=text_hash_ok; config.Button1PressedMessage=dialog_message_ok; config.DialogCancelledMessage=dialog_message_cancelled; config.FirstButton=0;
     config.ParentPackage=from_pkg; config.DialogPackage=dlg_pkg;
     return ShowDialog(&config);
 }
 
-// PC 005986D0 | PS2 ShowOk__15DialogInterfacePCcT112eDialogTitleT1e
 int DialogInterface::ShowOk(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -102,16 +98,14 @@ int DialogInterface::ShowOk(const char* from_pkg,const char* dlg_pkg,eDialogTitl
     va_end(arg_list); return handle;
 }
 
-// PC 00598760 | PS2 ShowOkCancel__15DialogInterfacePCcT112eDialogTitleT1Pc
 int DialogInterface::ShowOkCancel(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,const char* fmt,va_list arg_list)
 {
     feDialogConfig config; FormatMessage(config.BlurbString,512,fmt,arg_list);
-    config.Title=title; config.NumButtons=2; config.Button1TextHash=0x417B2601u; config.Button1PressedMessage=0x34DC1BECu; config.Button2TextHash=0x1A294DADu; config.Button2PressedMessage=0x1FAB5998u; config.DialogCancelledMessage=0xB4EDEB6Du; config.FirstButton=1; config.bIsDismissable=true;
+    config.Title=title; config.NumButtons=2; config.Button1TextHash=text_hash_ok; config.Button1PressedMessage=dialog_message_ok; config.Button2TextHash=text_hash_cancel; config.Button2PressedMessage=dialog_message_cancel; config.DialogCancelledMessage=dialog_message_cancelled; config.FirstButton=1; config.bIsDismissable=true;
     config.ParentPackage=from_pkg; config.DialogPackage=dlg_pkg;
     return ShowDialog(&config);
 }
 
-// PC 00598820 | PS2 ShowOkCancel__15DialogInterfacePCcT112eDialogTitleT1e
 int DialogInterface::ShowOkCancel(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -119,7 +113,6 @@ int DialogInterface::ShowOkCancel(const char* from_pkg,const char* dlg_pkg,eDial
     va_end(arg_list); return handle;
 }
 
-// PC 005988B0 | PS2 ShowOneButton__15DialogInterfacePCcT112eDialogTitleUiUiUibT1Pc
 int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int cancel_message,bool dismissable,const char* fmt,va_list arg_list)
 {
     feDialogConfig config; FormatMessage(config.BlurbString,512,fmt,arg_list);
@@ -131,7 +124,6 @@ int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDia
     return ShowDialog(&config);
 }
 
-// PC 00598AE0 | PS2 ShowTwoButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUiUib19eDialogFirstButtonsT1Pc
 int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,unsigned int cancel_message,bool dismissable,eDialogFirstButtons first_button,const char* fmt,va_list arg_list)
 {
     feDialogConfig config; FormatMessage(config.BlurbString,512,fmt,arg_list);
@@ -144,7 +136,6 @@ int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDi
     return ShowDialog(&config);
 }
 
-// PC 00598E60 | PS2 ShowThreeButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUiUiUiUi19eDialogFirstButtonsT1Pc
 int DialogInterface::ShowThreeButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button3_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,unsigned int button3_pressed_message,unsigned int cancel_message,eDialogFirstButtons first_button,const char* fmt,va_list arg_list)
 {
     feDialogConfig config; FormatMessage(config.BlurbString,512,fmt,arg_list);
@@ -158,7 +149,6 @@ int DialogInterface::ShowThreeButtons(const char* from_pkg,const char* dlg_pkg,e
     return ShowDialog(&config);
 }
 
-// PC 00598970 | PS2 ShowOneButton__15DialogInterfacePCcT112eDialogTitleUiUiUiT1e
 int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int cancel_message,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -166,7 +156,6 @@ int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDia
     va_end(arg_list); return handle;
 }
 
-// PC 00598A30 | PS2 ShowOneButton__15DialogInterfacePCcT112eDialogTitleUiUiT1e
 int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -174,7 +163,6 @@ int DialogInterface::ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDia
     va_end(arg_list); return handle;
 }
 
-// PC 00598BB0 | PS2 ShowTwoButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUiUi19eDialogFirstButtonsT1e
 int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,unsigned int cancel_message,eDialogFirstButtons first_button,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -182,7 +170,6 @@ int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDi
     va_end(arg_list); return handle;
 }
 
-// PC 00598D90 | PS2 ShowTwoButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUi19eDialogFirstButtonsT1e
 int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,eDialogFirstButtons first_button,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -190,7 +177,6 @@ int DialogInterface::ShowTwoButtons(const char* from_pkg,const char* dlg_pkg,eDi
     va_end(arg_list); return handle;
 }
 
-// PC 00598F50 | PS2 ShowThreeButtons__15DialogInterfacePCcT112eDialogTitleUiUiUiUiUiUiUi19eDialogFirstButtonsT1e
 int DialogInterface::ShowThreeButtons(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button1_text_hash,unsigned int button2_text_hash,unsigned int button3_text_hash,unsigned int button1_pressed_message,unsigned int button2_pressed_message,unsigned int button3_pressed_message,unsigned int cancel_message,eDialogFirstButtons first_button,const char* fmt,...)
 {
     va_list arg_list; va_start(arg_list,fmt);
@@ -198,23 +184,19 @@ int DialogInterface::ShowThreeButtons(const char* from_pkg,const char* dlg_pkg,e
     va_end(arg_list); return handle;
 }
 
-// PC 0056C750 | PS2 SetBlurbIsUTF8__15DialogInterface
 void DialogInterface::SetBlurbIsUTF8()
 { SecretDialogInfo.bBlurbIsUTF8=true; }
 
-// PC 0056C760 | PS2 SetDismissedByAnotherDialogMsg__15DialogInterfaceUi
 void DialogInterface::SetDismissedByAnotherDialogMsg(unsigned int Msg)
 { SecretDialogInfo.DismissedByOtherDialogMsg=Msg; }
 
-// PC 00598390 | PS2 FindDialogBox__15DialogInterfacei
 feDialogScreen* DialogInterface::FindDialogBox(int handle)
 {
     if (SecretDialogInfo.DialogHandle!=handle) return 0;
-    FEPackageData* data = FEPackageManager::mInstance->FindFEPackageData(SecretDialogInfo.DialogPackage);
-    return static_cast<feDialogScreen*>(data ? data->GetScreen() : 0);
+    FEPackageData* packageData = FEPackageManager::mInstance->FindFEPackageData(SecretDialogInfo.DialogPackage);
+    return static_cast<feDialogScreen*>(packageData ? packageData->GetScreen() : 0);
 }
 
-// PC 0056C6E0 | PS2 DismissDialog__15DialogInterfacei
 void DialogInterface::DismissDialog(int handle)
 {
     if (SecretDialogInfo.DialogHandle!=handle) return;
@@ -223,27 +205,26 @@ void DialogInterface::DismissDialog(int handle)
         else cFEng::Get()->QueuePackagePop(1);
     }
     SecretDialogInfo.DialogHandle=0;
-    cFEng::Get()->QueuePackageMessage(0xD731D75Eu,0,0);
+    cFEng::Get()->QueuePackageMessage(FE_KEY_DIALOG_CLEARED,0,0);
 }
 
-// PC 00599050 | PS2 SetButtonText__15DialogInterfaceiPCcb
 bool DialogInterface::SetButtonText(int ButtonNum,const char* pText,bool bTextIsUTF8)
 {
     bool success = false;
     if (SecretDialogInfo.DialogHandle)
     {
-        FEPackageData* data = FEPackageManager::mInstance->FindFEPackageData(SecretDialogInfo.DialogPackage);
-        if (data)
+        FEPackageData* packageData = FEPackageManager::mInstance->FindFEPackageData(SecretDialogInfo.DialogPackage);
+        if (packageData)
         {
-            MenuScreen* screen = data->GetScreen();
+            MenuScreen* screen = packageData->GetScreen();
             if (screen)
             {
-                unsigned int hashes[3]={0xF9363F30u,0xFB8B67D1u,0xFDE09072u};
+                unsigned int hashes[3]={FE_KEY_PRIMARY_BUTTON_LABEL,FE_KEY_SECONDARY_BUTTON_LABEL,FE_KEY_THIRD_BUTTON_LABEL};
                 FEString* text=FEngFindString(screen->GetPackageName(),hashes[ButtonNum]);
                 if (text)
                 {
                     if (bTextIsUTF8) text->SetStringFromUTF8(pText);
-                    else { text->string=pText; text->Flags|=0x400000u; }
+                    else { text->string=pText; text->Flags|=FF_DIRTY_CODE; }
                     success = true;
                 }
             }
@@ -252,82 +233,79 @@ bool DialogInterface::SetButtonText(int ButtonNum,const char* pText,bool bTextIs
     return success;
 }
 
-// PC 0056C660 | PS2 NotifySoundMessage__14feDialogScreenUi18eMenuSoundTriggers
 #pragma optimize("y", off)
 eMenuSoundTriggers feDialogScreen::NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe)
 {
-    if (msg==0x48122792u || msg==0x4AC5E165u) {
+    if (msg==FE_SOUND_LEFT || msg==FE_SOUND_RIGHT) {
         if (FEngGetCurrentButton(GetPackageName()) && FEngGetCurrentButton(GetPackageName())->NameHash!=mLastButtonHash) {
             mLastButtonHash=FEngGetCurrentButton(GetPackageName())->NameHash; return maybe;
         }
         return static_cast<eMenuSoundTriggers>(-1);
     }
-    if (msg==0x480C9A58u && !Config.bIsDismissable) return static_cast<eMenuSoundTriggers>(-1);
+    if (msg==FE_MSG_DISMISS_DIALOG && !Config.bIsDismissable) return static_cast<eMenuSoundTriggers>(-1);
     return maybe;
 }
 #pragma optimize("", on)
 
-// PC 0057F0D0 | PS2 _$_14feDialogScreen
 feDialogScreen::~feDialogScreen()
 {
-    if (ReturnWithMessage!=0xFFFFFFFFu)
+    if (ReturnWithMessage!=DIALOG_MESSAGE_NOTHING)
         cFEng::Get()->QueueGameMessage(ReturnWithMessage,Config.ParentPackage,ControllerPort);
 }
 
-// PC 0058F720 | PS2 BuildFromConfig__14feDialogScreen
 void feDialogScreen::BuildFromConfig()
 {
     if (Config.bBlurbIsUTF8)
-        FEngFindString(GetPackageName(),0x1E2640FAu)->SetStringFromUTF8(Config.BlurbString);
-    else FEPrintf(GetPackageName(),0x1E2640FAu,Config.BlurbString);
+        FEngFindString(GetPackageName(),FE_KEY_MESSAGE_BLURB)->SetStringFromUTF8(Config.BlurbString);
+    else FEPrintf(GetPackageName(),FE_KEY_MESSAGE_BLURB,Config.BlurbString);
     if (Config.NumButtons==3) {
-        FEngSetLanguageHash(GetPackageName(),0xF9363F30u,Config.Button1TextHash);
-        FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,Config.Button2TextHash);
-        FEngSetLanguageHash(GetPackageName(),0xFDE09072u,Config.Button3TextHash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL,Config.Button1TextHash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,Config.Button2TextHash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_THIRD_BUTTON_LABEL,Config.Button3TextHash);
     } else if (Config.NumButtons==2) {
-        FEngSetButtonState(GetPackageName(),0xB8A7C6CEu,false);
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0xB8A7C6CEu));
-        FEPrintf(GetPackageName(),0xFDE09072u,"");
-        FEngSetLanguageHash(GetPackageName(),0xF9363F30u,Config.Button1TextHash);
-        FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,Config.Button2TextHash);
+        FEngSetButtonState(GetPackageName(),FE_KEY_BUTTON3,false);
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_BUTTON3));
+        FEPrintf(GetPackageName(),FE_KEY_THIRD_BUTTON_LABEL,"");
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL,Config.Button1TextHash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,Config.Button2TextHash);
     } else if (Config.NumButtons==1) {
-        FEngSetButtonState(GetPackageName(),0xB8A7C6CEu,false);
-        FEngSetButtonState(GetPackageName(),0xB8A7C6CDu,false);
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0xB8A7C6CEu));
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0xB8A7C6CDu));
-        FEPrintf(GetPackageName(),0xFDE09072u,""); FEPrintf(GetPackageName(),0xFB8B67D1u,"");
-        FEngSetLanguageHash(GetPackageName(),0xF9363F30u,Config.Button1TextHash);
+        FEngSetButtonState(GetPackageName(),FE_KEY_BUTTON3,false);
+        FEngSetButtonState(GetPackageName(),FE_KEY_BUTTON2,false);
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_BUTTON3));
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_BUTTON2));
+        FEPrintf(GetPackageName(),FE_KEY_THIRD_BUTTON_LABEL,""); FEPrintf(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,"");
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL,Config.Button1TextHash);
     } else {
-        FEngSetButtonState(GetPackageName(),0xB8A7C6CCu,false);
-        FEngSetButtonState(GetPackageName(),0xB8A7C6CDu,false);
-        FEngSetButtonState(GetPackageName(),0xB8A7C6CEu,false);
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0xB8A7C6CCu));
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0xB8A7C6CDu));
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0xB8A7C6CEu));
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0x07F9DCA9u));
-        FEPrintf(GetPackageName(),0xF9363F30u,""); FEPrintf(GetPackageName(),0xFB8B67D1u,"");
-        FEPrintf(GetPackageName(),0xFDE09072u,"");
+        FEngSetButtonState(GetPackageName(),FE_KEY_BUTTON1,false);
+        FEngSetButtonState(GetPackageName(),FE_KEY_BUTTON2,false);
+        FEngSetButtonState(GetPackageName(),FE_KEY_BUTTON3,false);
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_BUTTON1));
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_BUTTON2));
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_BUTTON3));
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_DIALOG_DECORATION));
+        FEPrintf(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL,""); FEPrintf(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,"");
+        FEPrintf(GetPackageName(),FE_KEY_THIRD_BUTTON_LABEL,"");
     }
-    float fontHeight=FindFont(0x545570C6u)->GetHeight();
+    float fontHeight=FindFont(FE_KEY_EUROPEAN_BODY_FONT)->GetHeight();
     float size=static_cast<float>(bStrLen(Config.BlurbString))*fontHeight;
-    if (size<2200.0f) cFEng::Get()->QueuePackageMessage(0x79B0C1C7u,GetPackageName(),0);
-    else if (size<4400.0f) cFEng::Get()->QueuePackageMessage(0xA13ADCAFu,GetPackageName(),0);
-    else cFEng::Get()->QueuePackageMessage(0x792BC959u,GetPackageName(),0);
+    if (size<2200.0f) cFEng::Get()->QueuePackageMessage(FE_KEY_DIALOG_SMALL,GetPackageName(),0);
+    else if (size<4400.0f) cFEng::Get()->QueuePackageMessage(FE_KEY_DIALOG_MEDIUM,GetPackageName(),0);
+    else cFEng::Get()->QueuePackageMessage(FE_KEY_DIALOG_LARGE,GetPackageName(),0);
     switch (static_cast<int>(Config.Title)) {
     case 1: case 4:
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,TheGameFlowManager.GetState()==GAMEFLOW_STATE_RACING ? 0x2BD146D3u : 0x6FD91524u);
-        FEngSetTextureHash(FEngFindImage(GetPackageName(),0x0D4F4069u),0x6948E2B3u);
-        FEngSetTextureHash(FEngFindImage(GetPackageName(),0xFAC88427u),0x6948E2B3u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,TheGameFlowManager.GetState()==GAMEFLOW_STATE_RACING ? FE_TEXT_ATTENTION : FE_KEY_DIALOG_ATTENTION);
+        FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_TITLE_ICON),FE_KEY_DIALOG_ATTENTION_TEXTURE);
+        FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_TITLE_ICON_SHADOW),FE_KEY_DIALOG_ATTENTION_TEXTURE);
         break;
     case 0: case 2: case 5:
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0xDBE419D4u);
-        FEngSetTextureHash(FEngFindImage(GetPackageName(),0x0D4F4069u),0x1A7AFE27u);
-        FEngSetTextureHash(FEngFindImage(GetPackageName(),0xFAC88427u),0x1A7AFE27u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_KEY_DIALOG_INFORMATION);
+        FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_TITLE_ICON),FE_KEY_DIALOG_INFORMATION_TEXTURE);
+        FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_TITLE_ICON_SHADOW),FE_KEY_DIALOG_INFORMATION_TEXTURE);
         break;
     case 3:
-        FEngSetLanguageHash(GetPackageName(),0x42ADB44Cu,0x60249A74u);
-        FEngSetTextureHash(FEngFindImage(GetPackageName(),0x0D4F4069u),0x39949433u);
-        FEngSetTextureHash(FEngFindImage(GetPackageName(),0xFAC88427u),0x39949433u);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT,FE_KEY_DIALOG_SELECTION);
+        FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_TITLE_ICON),FE_KEY_DIALOG_SPECIAL_TEXTURE);
+        FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_TITLE_ICON_SHADOW),FE_KEY_DIALOG_SPECIAL_TEXTURE);
         break;
     }
 }
@@ -336,9 +314,8 @@ void feDialogScreen::BuildFromConfig()
 #include <cstring>
 #include <cstdint>
 static int gDialogHandle=1;
-static MenuScreen* DialogCreater(ScreenConstructorData*);
-void FEngSetCreateCallback(const char*,MenuScreen* (*)(ScreenConstructorData*));
-
+static MenuScreen* DialogCreater(ScreenConstructorData* sd);
+void FEngSetCreateCallback(const char* abstract_pkg_name,MenuScreen* (*function)(ScreenConstructorData*));
 
 feDialogConfig::feDialogConfig()
 {
@@ -350,64 +327,61 @@ feDialogConfig::feDialogConfig()
     DialogHandle=0;pcCountdownSeconds=0.0f;
 }
 
-
 feDialogScreen::feDialogScreen(ScreenConstructorData* sd):MenuScreen(sd),Config(),ControllerPort(255),pcCreationTimer()
 {
     ReturnWithMessage=0;Config=*reinterpret_cast<feDialogConfig*>(sd->Arg);
     BuildFromConfig();pcCreationTimer=RealTimer;
 }
 
-
 void feDialogScreen::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2 )
 {
     switch(msg)
     {
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         if(Config.NumButtons)
         {
-            if(Config.FirstButton==0)FEngSetCurrentButton(GetPackageName(),0xB8A7C6CCu);
-            else if(Config.FirstButton==1)FEngSetCurrentButton(GetPackageName(),0xB8A7C6CDu);
-            else if(Config.FirstButton==2)FEngSetCurrentButton(GetPackageName(),0xB8A7C6CEu);
+            if(Config.FirstButton==0)FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON1);
+            else if(Config.FirstButton==1)FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON2);
+            else if(Config.FirstButton==2)FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON3);
             mLastButtonHash=Config.FirstButton;
         }
         break;
-    case 0x1B91EBF4u:ControllerPort=param1;break;
-    case 0x0C407210u:
+    case FE_KEY_SETCONTROLLERPORT:ControllerPort=param1;break;
+    case FE_KEY_BUTTON_PRESSED:
         switch(obj->NameHash) {
-        case 0xB8A7C6CCu:
+        case FE_KEY_BUTTON1:
             if(Config.NumButtons){ReturnWithMessage=Config.Button1PressedMessage;DialogInterface::DismissDialog(Config.DialogHandle);}
             break;
-        case 0xB8A7C6CDu:
+        case FE_KEY_BUTTON2:
             if(Config.NumButtons){ReturnWithMessage=Config.Button2PressedMessage;DialogInterface::DismissDialog(Config.DialogHandle);}
             break;
-        case 0xB8A7C6CEu:
+        case FE_KEY_BUTTON3:
             if(Config.NumButtons){ReturnWithMessage=Config.Button3PressedMessage;DialogInterface::DismissDialog(Config.DialogHandle);}
             break;
         }
         break;
-    case 0x72619778u:
-        if(obj->NameHash==0xB8A7C6CDu && Config.NumButtons==3)FEngSetCurrentButton(GetPackageName(),0xB8A7C6CCu);
-        else if(obj->NameHash==0xB8A7C6CEu && Config.NumButtons!=1)FEngSetCurrentButton(GetPackageName(),0xB8A7C6CDu);
+    case FE_KEY_PAD_UP:
+        if(obj->NameHash==FE_KEY_BUTTON2 && Config.NumButtons==3)FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON1);
+        else if(obj->NameHash==FE_KEY_BUTTON3 && Config.NumButtons!=1)FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON2);
         break;
-    case 0x911C0A4Bu:
-        if(obj->NameHash==0xB8A7C6CCu)FEngSetCurrentButton(GetPackageName(),0xB8A7C6CDu);
-        else if(obj->NameHash==0xB8A7C6CDu)FEngSetCurrentButton(GetPackageName(),0xB8A7C6CEu);
+    case FE_KEY_PAD_DOWN:
+        if(obj->NameHash==FE_KEY_BUTTON1)FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON2);
+        else if(obj->NameHash==FE_KEY_BUTTON2)FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON3);
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if(Config.bIsDismissable){ReturnWithMessage=Config.DialogCancelledMessage;DialogInterface::DismissDialog(Config.DialogHandle);}
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if(static_cast<int>(Config.Title)==5)
         {
             int elapsed=static_cast<int>(static_cast<std::int64_t>(static_cast<float>(static_cast<int>(static_cast<unsigned int>(RealTimer.GetPackedTime())-static_cast<unsigned int>(pcCreationTimer.GetPackedTime())))*static_cast<float>(0.00025f)));
             int remaining=static_cast<int>(static_cast<unsigned int>(static_cast<std::int64_t>(Config.pcCountdownSeconds))-static_cast<unsigned int>(elapsed));
-            FEPrintf(GetPackageName(),0x1E2640FAu,Config.BlurbString,remaining);
-            if(static_cast<float>(elapsed)>=static_cast<float>(Config.pcCountdownSeconds))NotificationMessage(0x911AB364u,0,0,0);
+            FEPrintf(GetPackageName(),FE_KEY_MESSAGE_BLURB,Config.BlurbString,remaining);
+            if(static_cast<float>(elapsed)>=static_cast<float>(Config.pcCountdownSeconds))NotificationMessage(FE_KEY_PAD_BACK,0,0,0);
         }
         break;
     }
 }
-
 
 #pragma optimize("s", on)
 int DialogInterface::ShowDialog(feDialogConfig* conf)
@@ -435,6 +409,5 @@ int DialogInterface::ShowDialog(feDialogConfig* conf)
 }
 #pragma optimize("", on)
 
-// Complete native0x27C construction chain using the original retail allocation.
 MenuScreen* DialogCreater(ScreenConstructorData* data)
 { return ::new ("feDialogScreen", 0) feDialogScreen(data); }

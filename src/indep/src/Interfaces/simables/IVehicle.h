@@ -17,7 +17,6 @@ enum eVehicleList { VEHICLE_ALL, VEHICLE_PLAYERS, VEHICLE_AI, VEHICLE_AIRACERS,
     VEHICLE_AICOPS, VEHICLE_AITRAFFIC, VEHICLE_RACERS, VEHICLE_REMOTE,
     VEHICLE_INACTIVE, VEHICLE_TRAILERS, VEHICLE_MAX };
 
-// Original virtual method declarations only. No guessed PC vtable slots.
 class IVehicle : public UTL::COM::IUnknown, public UTL::Collections::ListableSet<IVehicle, 20, eVehicleList, VEHICLE_MAX>
 {
 public:
@@ -71,26 +70,23 @@ public:
     virtual bool IsAnimating() const = 0;
     virtual void SetAnimating(bool animate) = 0;
     virtual bool IsOffWorld() const = 0;
-    virtual const class FECustomizationRecord *GetCustomizations() const = 0; // TODO remove "struct"?
+    virtual const class FECustomizationRecord *GetCustomizations() const = 0;
     virtual const Physics::Tunings *GetTunings() const = 0;
     virtual void SetTunings(const Physics::Tunings &tunings) = 0;
     virtual bool GetPerformance(Physics::Info::Performance &performance) const = 0;
-    // Additional PC slot+D8; native PVehicle returns its spawn-cache name.
+
     virtual const char* GetSpawnCacheName() const = 0;
 protected:
     IVehicle(UTL::COM::Object* owner);
     virtual ~IVehicle();
 private:
-    IVehicle(const IVehicle&);
-    IVehicle& operator=(const IVehicle&);
+    IVehicle(const IVehicle& vehicle);
+    IVehicle& operator=(const IVehicle& other);
 };
-
 
 inline void* IVehicle::_IHandle() { return reinterpret_cast<void*>(&IVehicle::_IHandle); }
 
-
 inline IVehicle::IVehicle(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline IVehicle::~IVehicle() {}

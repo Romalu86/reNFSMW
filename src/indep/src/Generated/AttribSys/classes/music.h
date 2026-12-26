@@ -1,15 +1,13 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 
 namespace Attrib { namespace Gen {
 
-// Original20-byte Instance-derived declaration. Only independently recovered
-// authored boundaries are supplied here; no unproved constructors or layout.
 class music : public Instance
 {
 public:
-    // PS2 raw0x00F3C470, native field consumers5AB6D7..5AB742.
-    // The final four bytes are ordinary eight-byte alignment, not a new field.
+
     struct __declspec(align(8)) _LayoutStruct
     { StringKey Artist, SongName, Album; int PathEvent; };
     StringKey& Artist() const;
@@ -24,13 +22,11 @@ public:
 
 } }
 
-// PC 0056D2F0; R24 independent native audit in evidence.
 inline void Attrib::Gen::music::ChangeWithDefault(const RefSpec& refspec)
 {
     Instance::ChangeWithDefault(refspec);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::music::music(const Collection* nativeCollection, unsigned int nativeMsgPort, UTL::COM::IUnknown* nativeOwner)
     : Instance(nativeCollection, nativeMsgPort, nativeOwner)
 {
@@ -38,16 +34,14 @@ inline Attrib::Gen::music::music(const Collection* nativeCollection, unsigned in
         mLayoutPtr = DefaultDataArea(56);
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::Gen::music::~music()
 {
 
 }
 
-// R24 native effect and original own header definition scope.
 inline Attrib::StringKey& Attrib::Gen::music::DefPlay() const
 {
-    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(0x58F80E5Eu, 0));
+    StringKey* nativeValue = static_cast<StringKey*>(GetAttributePointer(ATTR_KEY_DEFAULT_PLAY, 0));
     if (!nativeValue) nativeValue = static_cast<StringKey*>(DefaultDataArea(sizeof(*nativeValue)));
     return *nativeValue;
 }

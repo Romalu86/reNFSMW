@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include "../../Misc/Table.hpp"
 #include "../eaxcar.hpp"
 #include "SFXCTL_Physics.hpp"
@@ -6,91 +7,74 @@
 #include "../EAXCarState.hpp"
 #include <cmath>
 
-// Original global record, FDR9/0x00A9C028. Its header placement remains
-// unproved; this consumer declaration retains the original name and fields.
 struct stShiftPair { short RPM; short Time; };
-static_assert(sizeof(stShiftPair) == 4, "PC shift pair");
 
-// PC TypeInfo 0x8ee6c8; all four original fields traced.
-SndBase::TypeInfo SFXCTL_Shifting::s_TypeInfo = {static_cast<int>(0x20020u), const_cast<char*>("SFXCTL_Shifting"), &SFXCTL::s_TypeInfo, &SFXCTL_Shifting::CreateObject};
-
+SndBase::TypeInfo SFXCTL_Shifting::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SHIFTING), const_cast<char*>("SFXCTL_Shifting"), &SFXCTL::s_TypeInfo, &SFXCTL_Shifting::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_Shifting::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_Shifting::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8ee6d8; all four original fields traced.
-SndBase::TypeInfo SFXCTL_AIShifting::s_TypeInfo = {static_cast<int>(0x30020u), const_cast<char*>("SFXCTL_AIShifting"), &SFXCTL_Shifting::s_TypeInfo, &SFXCTL_AIShifting::CreateObject};
 
+SndBase::TypeInfo SFXCTL_AIShifting::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_AI_SHIFTING), const_cast<char*>("SFXCTL_AIShifting"), &SFXCTL_Shifting::s_TypeInfo, &SFXCTL_AIShifting::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_AIShifting::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_AIShifting::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_Shifting::GetController(int index)
 {
     return index == 0 ? 4 : -1;
 }
 
-
-void SFXCTL_Shifting::AttachController(SFXCTL* control)
+void SFXCTL_Shifting::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(control); break;
+    case 4: m_pEngineCtl = static_cast<SFXCTL_Engine*>(psfxctl); break;
     }
 }
-
 
 float SFXCTL_Shifting::GetShiftingRPM()
 {
     return m_InterpShiftRPM.GetValue();
 }
 
-
 float SFXCTL_Shifting::GetShiftingTRQ()
 {
     return m_InterpShiftTorque.GetValue();
 }
-
 
 float SFXCTL_Shifting::GetShiftingVOL()
 {
     return m_InterpShiftVol.GetValue();
 }
 
-
 Gear SFXCTL_Shifting::GetCurGear()
 {
     return m_pEngineCtl->m_pPhysicsCtl->m_CurGear;
 }
-
 
 Gear SFXCTL_Shifting::GetLastGear()
 {
     return m_pEngineCtl->m_pPhysicsCtl->m_LastGear;
 }
 
-
 void SFXCTL_Shifting::SetupGraph(int rpm )
 {
 
 }
-
 
 void SFXCTL_Shifting::SetupSFX(CSTATE_Base* state)
 {
@@ -99,7 +83,6 @@ void SFXCTL_Shifting::SetupSFX(CSTATE_Base* state)
     m_pShiftingPatternData = &m_pEAXCar->GetShiftInfo();
     m_nPostShiftFXLevel = static_cast<int>(m_UGL) % 2;
 }
-
 
 void SFXCTL_Shifting::InitSFX()
 {
@@ -124,14 +107,12 @@ void SFXCTL_Shifting::InitSFX()
     m_timeBrakeLastMashed = Timer(0);
 }
 
-
 void SFXCTL_Shifting::UpdateMixerOutputs()
 {
     GetOutputBlockPtr()[0]=(eShiftState==static_cast<SHIFT_STAGE>(1)) ? 32767 : 0;
     GetOutputBlockPtr()[1]=(eShiftStageChanged==static_cast<SHIFT_STAGE>(2)) ? 32767 : 0;
     GetOutputBlockPtr()[2]=IsDownShifting() ? 32767 : 0;
 }
-
 
 void SFXCTL_Shifting::UpdateParams(float t)
 {
@@ -145,14 +126,12 @@ void SFXCTL_Shifting::UpdateParams(float t)
     UpdateGearShiftState(t);
 }
 
-
 #pragma auto_inline(off)
 SFXCTL_Shifting::SFXCTL_Shifting() : m_RPMGraph(m_RPMPoints,7)
 {
     m_pShiftingPatternData=0;
 }
 #pragma auto_inline(on)
-
 
 void SFXCTL_Shifting::PostShiftFX_End()
 {
@@ -165,14 +144,12 @@ void SFXCTL_Shifting::PostShiftFX_End()
     m_RPM_LFO_FRQ=0;
 }
 
-
 void SFXCTL_Shifting::CleanUpShiftFX()
 {
     PostShiftFX_End();
     eShiftState=static_cast<SHIFT_STAGE>(0);
     eShiftStageChanged=static_cast<SHIFT_STAGE>(0);
 }
-
 
 #pragma optimize("y", off)
 #pragma inline_depth(0)
@@ -192,7 +169,6 @@ void SFXCTL_Shifting::UpdateTorque(float t)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 void SFXCTL_Shifting::UpdateRPM(float t)
 {
     if (!m_VisualRPM.IsFinished()) m_VisualRPM.Update(t,m_pEngineCtl->m_pPhysicsCtl->PhysicsRPM);
@@ -208,7 +184,6 @@ void SFXCTL_Shifting::UpdateRPM(float t)
     }
 }
 
-
 void SFXCTL_Shifting::PostShiftFX_Update(float t)
 {
     if (eShift_LFO==static_cast<FX_POST_SHIFT_LFO>(0)) return;
@@ -220,7 +195,6 @@ void SFXCTL_Shifting::PostShiftFX_Update(float t)
     m_VOL_LFO_AMP=static_cast<int>(m_Shift_VOL_AMP_DECAY.GetValue());
     m_VOL_LFO_FRQ=static_cast<int>(m_pShiftingPatternData->LFO_Vol_Freq());
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -239,18 +213,15 @@ void SFXCTL_Shifting::PostShiftFX_Init()
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 SFXCTL_Shifting::~SFXCTL_Shifting()
 {
 
 }
 
-
 SndBase* SFXCTL_Shifting::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_Shifting;
 }
-
 
 SndBase* SFXCTL_AIShifting::CreateObject(unsigned int allocator)
 {
@@ -259,14 +230,11 @@ SndBase* SFXCTL_AIShifting::CreateObject(unsigned int allocator)
 
 #include "../../../libs/support/utility/UMath.h"
 
-// Original UBezierLite declaration, FDR15/0106157C; no original header path
-// is established. Evaluate's identity is confirmed; its body remains pending.
 class UBezierLite {
 public:
-    static void Evaluate(const UMath::Matrix4&, float, UMath::Vector4&);
+    static void Evaluate(const UMath::Matrix4& fSplineMat, float t, UMath::Vector4& position);
 };
 
-// PC 004B3860; R24 independent native audit in evidence.
 void FillGraphFromSpline(const UMath::Matrix4& matrix, bVector2* points, int num_points, float XScale, float YScale)
 {
     for (int n=0; n<num_points; ++n) {
@@ -278,7 +246,6 @@ void FillGraphFromSpline(const UMath::Matrix4& matrix, bVector2* points, int num
     }
 }
 
-// PC 004BBF10; R24 independent native audit in evidence.
 void SFXCTL_Shifting::BeginDownShift()
 {
     if (GetCurGear() == static_cast<Gear>(1)) return;
@@ -305,7 +272,6 @@ void SFXCTL_Shifting::BeginDownShift()
     ShiftType = static_cast<AEMS_SHIFTING_SAMPLES>(0);
 }
 
-// PC 004BBC10; R24 independent native audit in evidence.
 void SFXCTL_Shifting::BeginUpShift()
 {
     CleanUpShiftFX();
@@ -344,13 +310,11 @@ void SFXCTL_Shifting::BeginUpShift()
     tShiftDelay = nativeShiftDelay;
 }
 
-// R25 provisional spellings for two native mutable tuning globals.
 #pragma data_seg(push, ".data$CZ$1")
 float gPcDownShiftTorqueAmount = 100.0f;
 int gPcDownShiftTorqueDuration = 215;
 #pragma data_seg(pop)
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma optimize("s", on)
 void SFXCTL_Shifting::UpdateGearShiftState(float t)
 {

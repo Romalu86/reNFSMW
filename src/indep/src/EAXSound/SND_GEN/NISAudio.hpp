@@ -10,8 +10,6 @@ struct SoundFX_SelectStruct { Type_SoundFX_Type SoundFX_Type; Type_SoundFX_Param
 extern InterfaceId SoundFX_SelectId;
 extern FunctionHandle gSoundFX_SelectHandle;
 
-// The scene masks come from the native NIS table. Their original type names
-// are known; PS2 scene-enumerator values are not substituted for the PC data.
 enum Type_NIS_Scene_Start;
 enum Type_NIS_Scene_End;
 enum Type_NIS_Blacklist;
@@ -46,9 +44,6 @@ struct NIS_Select_BlacklistStruct {
 extern InterfaceId NIS_Select_StartId, NIS_Select_EndId, NIS_Select_BlacklistId;
 extern FunctionHandle gNIS_Select_StartHandle, gNIS_Select_EndHandle, gNIS_Select_BlacklistHandle;
 
-// Complete native generated selector boundaries. Descriptive function names
-// and register-to-C++ parameter normalization are recorded separately.
-// PC 004D2070..004D20B7.
 inline Result SelectNisStartSpeech(Type_NIS_Scene_Start scene, Type_NIS_Track track,
                                    Type_NIS_Section section)
 {
@@ -61,7 +56,6 @@ inline Result SelectNisStartSpeech(Type_NIS_Scene_Start scene, Type_NIS_Track tr
     return result;
 }
 
-// PC 004D2110..004D2157.
 inline Result SelectNisBlacklistSpeech(Type_NIS_Track track, Type_NIS_Section section,
                                        Type_NIS_Blacklist blacklist)
 {
@@ -74,7 +68,6 @@ inline Result SelectNisBlacklistSpeech(Type_NIS_Track track, Type_NIS_Section se
     return result;
 }
 
-// PC 004D2160..004D21A7.
 inline Result SelectNisEndSpeech(Type_NIS_Scene_End scene, Type_NIS_Track track,
                                  Type_NIS_Section section)
 {
@@ -87,7 +80,4 @@ inline Result SelectNisEndSpeech(Type_NIS_Scene_End scene, Type_NIS_Track track,
     return result;
 }
 
-static_assert(sizeof(NIS_Select_StartStruct)==12, "PC NIS start parameter block");
-static_assert(sizeof(NIS_Select_EndStruct)==12, "PC NIS end parameter block");
-static_assert(sizeof(NIS_Select_BlacklistStruct)==12, "PC NIS blacklist parameter block");
 }

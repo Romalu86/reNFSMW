@@ -1,7 +1,5 @@
 #pragma once
 
-// Original FDR30 type017BB890. This class has only static data and no bases;
-// the native allocation is one byte.
 class DebugWorld
 {
 public:
@@ -20,7 +18,6 @@ private:
     static bool mOnOff;
 };
 
-// PC 0075AB5E..0075AB64, own DebugWorld.h line16 in World_Service.
 inline DebugWorld& DebugWorld::Get()
 {
     return *mThis;

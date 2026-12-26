@@ -83,8 +83,6 @@ namespace LuaStack
         state->top -= 2;
     }
 
-    // Lua 5.0.1 lapi.c, negindex. Nonpositive stack indices include the
-    // registry, globals and upvalues of the current C closure.
     static __forceinline TObject* NegativeIndex(lua_State* state, int index)
     {
         if (index > LUA_REGISTRYINDEX)

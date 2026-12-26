@@ -13,8 +13,8 @@ class ITransmission : public UTL::COM::IUnknown {
     ITransmission(UTL::COM::Object* object);
     virtual ~ITransmission();
   private:
-    ITransmission(const ITransmission&);
-    ITransmission& operator=(const ITransmission&);
+    ITransmission(const ITransmission& transmission);
+    ITransmission& operator=(const ITransmission& other);
   public:
 
     virtual GearID GetGear() const = 0;
@@ -25,8 +25,7 @@ class ITransmission : public UTL::COM::IUnknown {
     virtual float GetSpeedometer() const = 0;
     virtual float GetMaxSpeedometer() const = 0;
     virtual float GetDriveTorque() const = 0;
-    // GetOptimalShiftRange is present in the PS2 interface only; the original PC
-    // tables place GetShiftPoint/GetShiftStatus/GetShiftPotential at 0x24/0x28/0x2C.
+
     virtual float GetShiftPoint(GearID from_gear, GearID to_gear) const = 0;
     virtual ShiftStatus GetShiftStatus() const = 0;
     virtual ShiftPotential GetShiftPotential() const = 0;
@@ -34,39 +33,34 @@ class ITransmission : public UTL::COM::IUnknown {
 class ITiptronic : public UTL::COM::IUnknown {
 public:
     static void* _IHandle();
-    virtual bool SportShift(GearID)=0;
+    virtual bool SportShift(GearID gear)=0;
 protected:
-    ITiptronic(UTL::COM::Object*);
+    ITiptronic(UTL::COM::Object* object);
     virtual ~ITiptronic();
 private:
-    ITiptronic(const ITiptronic&);
-    ITiptronic& operator=(const ITiptronic&);
+    ITiptronic(const ITiptronic& tiptronic);
+    ITiptronic& operator=(const ITiptronic& other);
 };
 class IDragTransmission : public UTL::COM::IUnknown {
 public:
     static void* _IHandle();
     virtual float GetShiftBoost() const=0;
 protected:
-    IDragTransmission(UTL::COM::Object*);
+    IDragTransmission(UTL::COM::Object* object);
     virtual ~IDragTransmission();
 private:
-    IDragTransmission(const IDragTransmission&);
-    IDragTransmission& operator=(const IDragTransmission&);
+    IDragTransmission(const IDragTransmission& dragTransmission);
+    IDragTransmission& operator=(const IDragTransmission& other);
 };
-
 
 inline void* ITiptronic::_IHandle() { return reinterpret_cast<void*>(&ITiptronic::_IHandle); }
 
-
 inline void* IDragTransmission::_IHandle() { return reinterpret_cast<void*>(&IDragTransmission::_IHandle); }
-
 
 inline void* ITransmission::_IHandle() { return reinterpret_cast<void*>(&ITransmission::_IHandle); }
 
-
 inline ITransmission::ITransmission(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline ITransmission::~ITransmission() {}
 

@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiQRTrackSelect.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../database/OnlineDB.hpp"
@@ -10,13 +11,11 @@
 #include "../../../careers/UnlockSystem.hpp"
 #include <new>
 int GetMikeMannBuild();
-char* GetLocalizedString(unsigned int);bool DoesStringExist(unsigned int);
-unsigned int CalcLanguageHash(const char*,GRaceParameters*);
-
+char* GetLocalizedString(unsigned int string_label);bool DoesStringExist(unsigned int label);
+unsigned int CalcLanguageHash(const char* prefix,GRaceParameters* pRaceParams);
 
 UIQRTrackSelect::UIQRTrackSelect(ScreenConstructorData* data):MenuScreen(data),TrackMapStreamer(),Tracks(),pCurrentNode(0),pCurrentTrack(0) { Setup(); }
 
-// PC 007BA530; the original bTList member destructor owns the track cleanup.
 UIQRTrackSelect::~UIQRTrackSelect() {}
 
 void UIQRTrackSelect::AppendPresetTrack(GRaceParameters* race, int unlockFilter, int bin)
@@ -79,7 +78,6 @@ void UIQRTrackSelect::BuildPresetTrackList()
     TrackMapStreamer.Init(pCurrentTrack, TrackMap, 0, 0);
 }
 
-
 __forceinline void UIQRTrackSelect::ScrollRegions(eScrollDir dir)
 {
     unsigned char region=FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->RegionFilterBits;
@@ -89,26 +87,26 @@ __forceinline void UIQRTrackSelect::ScrollRegions(eScrollDir dir)
     BuildPresetTrackList();RefreshHeader();
 }
 
-void UIQRTrackSelect::NotificationMessage(unsigned int message, FEObject*, unsigned int, unsigned int)
+void UIQRTrackSelect::NotificationMessage(unsigned int message, FEObject* pobj, unsigned int param1, unsigned int param2)
 {
     switch (message)
     {
-    case 0x5073EF13u: ScrollRegions(eSD_PREV); break;
-    case 0xD9FEEC59u: ScrollRegions(eSD_NEXT); break;
-    case 0x9120409Eu: ScrollTracks(eSD_PREV); break;
-    case 0xB5971BF1u: ScrollTracks(eSD_NEXT); break;
-    case 0x9803F6E2u: UpdateMouseSelectionPC(); break;
-    case 0xC98356BAu: TrackMapStreamer.UpdateAnimation(); break;
-    case 0x406415E3u:
+    case FE_KEY_PAD_LTRIGGER: ScrollRegions(eSD_PREV); break;
+    case FE_KEY_PAD_RTRIGGER: ScrollRegions(eSD_NEXT); break;
+    case FE_MSG_PAD_LEFT: ScrollTracks(eSD_PREV); break;
+    case FE_MSG_PAD_RIGHT: ScrollTracks(eSD_NEXT); break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION: UpdateMouseSelectionPC(); break;
+    case FE_KEY_INPUT_NOTIFICATION: TrackMapStreamer.UpdateAnimation(); break;
+    case FE_MSG_PAD_ACCEPT:
         if (pCurrentTrack && !pCurrentNode->bLocked)
         {
             SetSelectedTrack(pCurrentTrack);
             if (static_cast<int>(FEDatabase->RaceMode) == -1)
                 FEDatabase->RaceMode = pCurrentTrack->GetRaceType();
-            cFEng::Get()->QueuePackageMessage(0x2E76EDFBu, GetPackageName(), 0);
+            cFEng::Get()->QueuePackageMessage(FE_CAR_SELECT_QUEUE_RELEASE, GetPackageName(), 0);
         }
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         GRaceDatabase::Get().ClearStartupRace();
         if (!FEDatabase->IsOnlineMode() && !FEDatabase->IsLANMode())
             FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->EventHash = 0;
@@ -119,7 +117,7 @@ void UIQRTrackSelect::NotificationMessage(unsigned int message, FEObject*, unsig
         else
             cFEng::Get()->QueuePackageSwitch("OL_MAIN.fng", 0, 0, false);
         break;
-    case 0xE1FDE1D1u:
+    case FE_KEY_EXIT_COMPLETE:
         if (pCurrentTrack && (FEDatabase->GetGameMode() & eFE_GAME_MODE_QUICK_RACE)
             && FEDatabase->iNumPlayers == 2 && static_cast<int>(pCurrentTrack->GetRaceType()) == 2)
         {
@@ -144,34 +142,34 @@ bool UIQRTrackSelect::UpdateMouseSelectionPC()
 {
     float x, y;
     FEngGetMousePositionPC(x, y);
-    if (FEngTestForIntersection(x, y, FEngFindObject(GetPackageName(), 0x82CF6FADu)))
+    if (FEngTestForIntersection(x, y, FEngFindObject(GetPackageName(), FE_KEY_TRACK_PREVIOUS)))
     {
         float delta;
         FEngGetMouseWheelPC(delta);
         if (delta < 0.0f)
         {
-            cFEng::Get()->QueuePackageMessage(0x039FEFFDu, GetPackageName(), 0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_RIGHT, GetPackageName(), 0);
             ScrollTracks(eSD_NEXT);
         }
         else if (delta > 0.0f)
         {
-            cFEng::Get()->QueuePackageMessage(0x0018C32Au, GetPackageName(), 0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_LEFT, GetPackageName(), 0);
             ScrollTracks(eSD_PREV);
         }
         return true;
     }
-    if (FEngTestForIntersection(x, y, FEngFindObject(GetPackageName(), 0x2C077A9Cu)))
+    if (FEngTestForIntersection(x, y, FEngFindObject(GetPackageName(), FE_KEY_TRACK_NEXT)))
     {
         float delta;
         FEngGetMouseWheelPC(delta);
         if (delta < 0.0f)
         {
-            FEngSetScript(GetPackageName(), 0x2D145BE3u, 0xE647B375u, true);
+            FEngSetScript(GetPackageName(), FE_CUSTOM_HELP_BUTTON_RIGHT, FE_KEY_PRESSED, true);
             ScrollRegions(eSD_NEXT);
         }
         else if (delta > 0.0f)
         {
-            FEngSetScript(GetPackageName(), 0x091C4A50u, 0xE647B375u, true);
+            FEngSetScript(GetPackageName(), FE_CUSTOM_HELP_BUTTON_LEFT, FE_KEY_PRESSED, true);
             ScrollRegions(eSD_PREV);
         }
         return true;
@@ -179,26 +177,24 @@ bool UIQRTrackSelect::UpdateMouseSelectionPC()
     return false;
 }
 
-
 void UIQRTrackSelect::Setup()
 {
     if(cFEng::Get()->IsPackagePushed("UI_OLViewTrack.fng")) return;
     unsigned int hash;
     switch(static_cast<int>(FEDatabase->RaceMode)) {
-    case 1:hash=0x3DE80A85u;break;
-    case 2:hash=0x136C5C90u;break;
-    case 3:hash=0xD6D65640u;break;
-    case 0:hash=0xC2D85652u;break;
-    case 4:hash=0xE3AFADC9u;break;case 5:hash=0x3070453Au;break;
+    case 1:hash=FE_TEXT_CIRCUIT_TRACK_SELECT;break;
+    case 2:hash=FE_TEXT_DRAG_TRACK_SELECT;break;
+    case 3:hash=FE_TEXT_KNOCKOUT_TRACK_SELECT;break;
+    case 0:hash=FE_TEXT_SPRINT_TRACK_SELECT;break;
+    case 4:hash=FE_TEXT_TOLLBOOTH_TRACK_SELECT;break;case 5:hash=FE_TEXT_SPEEDTRAP_TRACK_SELECT;break;
     default:hash=0;break;
     }
-    FEngSetLanguageHash(GetPackageName(),0xB71B576Du,hash);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE_GROUP,hash);
     const char* package=GetPackageName();
     unsigned int mapHash=FEngHashString("TRACK_MAP");
     TrackMap=static_cast<FEMultiImage*>(FEngFindObject(package,mapHash));
     BuildPresetTrackList();RefreshHeader();
 }
-
 
 void UIQRTrackSelect::SetSelectedTrack(GRaceParameters* track)
 {
@@ -212,7 +208,6 @@ void UIQRTrackSelect::SetSelectedTrack(GRaceParameters* track)
         settings->EventHash = track->GetEventHash();
     }
 }
-
 
 bool UIQRTrackSelect::IsRaceValidForMike(GRaceParameters* parms)
 {
@@ -229,7 +224,6 @@ bool UIQRTrackSelect::IsRaceValidForMike(GRaceParameters* parms)
     }
     return false;
 }
-
 
 void UIQRTrackSelect::ScrollTracks(eScrollDir dir)
 {
@@ -255,66 +249,73 @@ void UIQRTrackSelect::ScrollTracks(eScrollDir dir)
     TrackMapStreamer.Init(pCurrentTrack,TrackMap,0,0);RefreshHeader();
 }
 
-
 void UIQRTrackSelect::RefreshHeader()
 {
-    char buf[128];
-    FEngSetButtonTexture(FEngFindImage(GetPackageName(),0x091C4A50u),0x5BCu);
-    FEngSetButtonTexture(FEngFindImage(GetPackageName(),0x2D145BE3u),0x682u);
+    char headerText[128];
+    FEngSetButtonTexture(FEngFindImage(GetPackageName(),FE_CUSTOM_HELP_BUTTON_LEFT),FE_KEY_LEFT_SHOULDER_BUTTON);
+    FEngSetButtonTexture(FEngFindImage(GetPackageName(),FE_CUSTOM_HELP_BUTTON_RIGHT),FE_KEY_RIGHT_SHOULDER_BUTTON);
     unsigned int regionHash;
     switch(FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11))->RegionFilterBits) {
-    case 0:regionHash=0xA6850651u;break;case 1:regionHash=0xA5C20E7Du;break;
-    case 2:regionHash=0x8663FAEFu;break;case 3:regionHash=0x632DD19Bu;break;
+    case 0:regionHash=FE_TEXT_COLLEGE;break;case 1:regionHash=FE_TEXT_COASTAL;break;
+    case 2:regionHash=FE_TEXT_CITY;break;case 3:regionHash=FE_TEXT_ALL_REGIONS;break;
     default:regionHash=0;break;
     }
-    FEngSetLanguageHash(GetPackageName(),0x78008599u,regionHash);
-    FEngSetLanguageHash(GetPackageName(),0x4510987Fu,regionHash);
+    FEngSetLanguageHash(GetPackageName(),FE_REP_SHEET_RACE_EVENT_TITLE,regionHash);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TRACK_REGION,regionHash);
+    bTList<SelectableTrack>& tracks=Tracks;
+    SelectableTrack* current=pCurrentNode;
     const char* package=GetPackageName();
-    int number=Tracks.TraversebList(pCurrentNode);FEPrintf(package,0x6F25A248u,"%d",number);
-    package=GetPackageName();number=Tracks.CountElements();FEPrintf(package,0xB2037BDCu,"%d",number);
-    cFrontendDatabase* database=FEDatabase;GRace::Type type=database->RaceMode;
-    package=GetPackageName();unsigned int raceName=database->GetRaceNameHash(type);
-    FEngSetLanguageHash(package,0xB5154998u,raceName);
-    FEngSetVisible(FEngFindObject(GetPackageName(),0x6B67D70Bu));
+    FEPrintf(package,FE_KEY_NUMBER,"%d",tracks.TraversebList(current));
+    FEPrintf(GetPackageName(),FE_CUSTOM_MAXIMUM,"%d",tracks.CountElements());
+    cFrontendDatabase* database=FEDatabase;
+    package=GetPackageName();
+    FEngSetLanguageHash(package,FE_KEY_OPTION01,database->GetRaceNameHash(database->RaceMode));
+    FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_TRACK_DETAILS));
     if(!pCurrentTrack) {
-        FEPrintf(GetPackageName(),0x6F25A248u,"0");FEPrintf(GetPackageName(),0xB2037BDCu,"0");
-        FEPrintf(GetPackageName(),0x5E7B09C9u,"");FEPrintf(GetPackageName(),0x0DFB7A2Eu,"");
-        FEPrintf(GetPackageName(),0xB5154999u,"--");
-        package=GetPackageName();const char* text=GetLocalizedString(0x472AA00Au);
-        FEPrintf(package,0xB515499Cu,"%s",text);
-        FEngSetLanguageHash(GetPackageName(),0x68215623u,0xF9C0519Au);
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0x73DCB662u));return;
+        FEPrintf(GetPackageName(),FE_KEY_NUMBER,"0");FEPrintf(GetPackageName(),FE_CUSTOM_MAXIMUM,"0");
+        FEPrintf(GetPackageName(),FE_KEY_ICON_TITLE,"");FEPrintf(GetPackageName(),FE_KEY_OPTION_NAME_SHADOW,"");
+        FEPrintf(GetPackageName(),FE_KEY_OPTION02,"--");
+        package=GetPackageName();const char* text=GetLocalizedString(FE_TEXT_CAPTION);
+        FEPrintf(package,FE_KEY_OPTION05,"%s",text);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_CHALLENGE_UNLOCK,FE_TEXT_NO_TRACKS_IN_LIST);
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_RAP_SHEET_PURSUIT_PANEL_RIGHT));return;
     }
     if(!pCurrentNode->bLocked) {
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0x6B67D70Bu));
-        FEngSetVisible(FEngFindObject(GetPackageName(),0x73DCB662u));
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_TRACK_DETAILS));
+        FEngSetVisible(FEngFindObject(GetPackageName(),FE_RAP_SHEET_PURSUIT_PANEL_RIGHT));
     } else {
-        FEngSNPrintf(buf,128,"blacklist_rival_%02d_aka",pCurrentNode->unlockBin_);
+        FEngSNPrintf(headerText,128,"blacklist_rival_%02d_aka",pCurrentNode->unlockBin_);
         package = GetPackageName();
-        FEPrintf(package, 0x68215623u, GetLocalizedString(0xBD563BE5u),
-                 GetLocalizedString(FEHashUpper(buf)), pCurrentNode->unlockBin_);
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0x73DCB662u));
+        FEPrintf(package, FE_KEY_CHALLENGE_UNLOCK, GetLocalizedString(FE_TEXT_UNLOCK_TRACK_BY_DEFEATING_RIVAL),
+                 GetLocalizedString(FEHashUpper(headerText)), pCurrentNode->unlockBin_);
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_RAP_SHEET_PURSUIT_PANEL_RIGHT));
     }
     unsigned int nameHash=CalcLanguageHash("TRACKNAME_",pCurrentTrack);
     if(DoesStringExist(nameHash)) {
-        FEngSetLanguageHash(GetPackageName(),0x5E7B09C9u,nameHash);
-        FEngSetLanguageHash(GetPackageName(),0x0DFB7A2Eu,nameHash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_ICON_TITLE,nameHash);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_OPTION_NAME_SHADOW,nameHash);
     } else {
         GRaceParameters* track=pCurrentTrack;package=GetPackageName();const char* id=track->GetEventID();
-        FEPrintf(package,0x5E7B09C9u,id);
+        FEPrintf(package,FE_KEY_ICON_TITLE,id);
         track=pCurrentTrack;package=GetPackageName();id=track->GetEventID();
-        FEPrintf(package,0x0DFB7A2Eu,id);
+        FEPrintf(package,FE_KEY_OPTION_NAME_SHADOW,id);
     }
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0xBBF970CDu));
-    const char* distanceSuffix;const char* speedSuffix;float divisor;
-    if(FEDatabase->GetGameplaySettings()->SpeedoUnits==1) {
-        distanceSuffix=GetLocalizedString(0x8569A26Au);speedSuffix=GetLocalizedString(0x8569A25Fu);divisor=1000.0f;
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_EVENT_ID));
+    const char* distUnits;
+    const char* speedUnits;
+    bool kph;
+    if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1) {
+        distUnits=GetLocalizedString(FE_KEY_HUD_KMS);
+        speedUnits=GetLocalizedString(FE_KEY_HUD_KMH);
+        kph=true;
     } else {
-        distanceSuffix=GetLocalizedString(0x867DCFD9u);speedSuffix=GetLocalizedString(0x8569AB44u);divisor=1609.3399658203125f;
+        distUnits=GetLocalizedString(FE_KEY_HUD_MILES);
+        speedUnits=GetLocalizedString(FE_KEY_HUD_MPH);
+        kph=false;
     }
+    const float divisor=kph ? 1000.0f : 1609.3399658203125f;
     GRaceParameters* track=pCurrentTrack;package=GetPackageName();
-    double length=track->GetRaceLengthMeters()/static_cast<double>(divisor);
-    FEPrintf(package,0xB5154999u,"%$0.1f %s",length,distanceSuffix);
+    FEPrintf(package,FE_KEY_OPTION02,"%$0.1f %s",track->GetRaceLengthMeters()/divisor,distUnits);
     track=pCurrentTrack;GRaceDatabase& races=GRaceDatabase::Get();
     unsigned int eventHash=track->GetEventHash();GRaceSaveInfo* info=races.GetScoreInfo(eventHash);
     if(pCurrentTrack->GetRaceType()==static_cast<GRace::Type>(0) ||
@@ -322,24 +323,24 @@ void UIQRTrackSelect::RefreshHeader()
        pCurrentTrack->GetRaceType()==static_cast<GRace::Type>(2) ||
        pCurrentTrack->GetRaceType()==static_cast<GRace::Type>(3) ||
        pCurrentTrack->GetRaceType()==static_cast<GRace::Type>(4)) {
-        Timer t(info->mHighScores.mBestTime);t.PrintToString(buf,0);
-        FEPrintf(GetPackageName(),0xB515499Cu,"%s",buf);
+        Timer t(info->mHighScores.mBestTime);t.PrintToString(headerText,0);
+        FEPrintf(GetPackageName(),FE_KEY_OPTION05,"%s",headerText);
     } else if(pCurrentTrack->GetRaceType()==static_cast<GRace::Type>(5)) {
-        float speed;
-        if(FEDatabase->GetGameplaySettings()->SpeedoUnits==1) speed=info->mHighScores.mBestSpeed;
+        float max_speed;
+        if (FEDatabase->GetGameplaySettings()->SpeedoUnits==1)
+            max_speed=info->mHighScores.mBestSpeed;
         else {
-            const double metresPerSecond = static_cast<double>(info->mHighScores.mBestSpeed) * 0.27778f;
-            speed = static_cast<float>(metresPerSecond * 2.23699f);
+            const float _mps_ = info->mHighScores.mBestSpeed * 0.27778f;
+            max_speed = _mps_ * 2.23699f;
         }
-        FEngSetLanguageHash(GetPackageName(),0x28462C64u,0x0512E823u);
-        FEPrintf(GetPackageName(),0xB515499Cu,"%$0.0f %s",static_cast<double>(speed),speedSuffix);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_BEST_SPEED_LABEL,FE_TEXT_BEST_SPEED);
+        FEPrintf(GetPackageName(),FE_KEY_OPTION05,"%$0.0f %s",static_cast<double>(max_speed),speedUnits);
     } else {
-        package=GetPackageName();const char* text=GetLocalizedString(0x472AA00Au);
-        FEPrintf(package,0xB515499Cu,"%s",text);
+        package=GetPackageName();const char* text=GetLocalizedString(FE_TEXT_CAPTION);
+        FEPrintf(package,FE_KEY_OPTION05,"%s",text);
     }
     if(pCurrentTrack->GetRaceType()==static_cast<GRace::Type>(1) || pCurrentTrack->GetRaceType()==static_cast<GRace::Type>(3))
-        FEngSetLanguageHash(GetPackageName(),0x28462C64u,0xC5B5A177u);
-    track=pCurrentTrack;package=GetPackageName();type=track->GetRaceType();
-    unsigned int icon=FEDatabase->GetRaceIconHash(type);
-    FEngSetTextureHash(FEngFindImage(package,0x08007B4Cu),icon);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_BEST_SPEED_LABEL,FE_TEXT_QR_TRACK_SELECT_BEST_LAP);
+    FEngSetTextureHash(FEngFindImage(GetPackageName(),FE_KEY_OPTIONS_TEXTURE),
+                       FEDatabase->GetRaceIconHash(pCurrentTrack->GetRaceType()));
 }

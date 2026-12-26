@@ -20,11 +20,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x0120DE74.
 class ENISDetail : public Event
 {
 public:
-    // Original nested type record 0x0120DE68.
+
     struct StaticData : public Event::StaticData
     {
         int fSceneryDetail;
@@ -36,7 +35,6 @@ private:
     int fSceneryDetail;
 };
 
-// PC 00622D20; original global and enum identity, native switch table.
 #pragma optimize("w", on)
 ENISDetail::~ENISDetail()
 {
@@ -51,25 +49,21 @@ ENISDetail::~ENISDetail()
 }
 #pragma optimize("", on)
 
-// PC 0x00622D00; PS2 procedure 0x0120DEA4.
 ENISDetail::ENISDetail(int pSceneryDetail)
     : Event(16),
       fSceneryDetail(pSceneryDetail)
 {
 }
 
-// PC 0x00622DA0; PS2 procedure 0x0120E0B4.
 const char* ENISDetail::GetEventName() const
 {
     return "ENISDetail";
 }
 
-// PC 0x00622DB0; PS2 procedure 0x0120E240.
-void ENISDetail_ResolveEvent_Callback(void* data , const UGroup* context )
+void ENISDetail_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0062DE10; PS2 procedure 0x0120E12C.
 void ENISDetail_MakeEvent_Callback(const void* staticData)
 {
     const ENISDetail::StaticData* data = static_cast<const ENISDetail::StaticData*>(staticData);
@@ -79,12 +73,11 @@ void ENISDetail_MakeEvent_Callback(const void* staticData)
         ::new (memory) ENISDetail(data->fSceneryDetail);
 }
 
-// PC 0x0062DE40; PS2 procedure 0x0120E1A4.
-int ENISDetail_MakeEvent_LuaBinding(lua_State* L)
+int ENISDetail_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (gCreationPoint) ENISDetail(static_cast<int>(lua_tonumber(L, 1)));
+        new (gCreationPoint) ENISDetail(static_cast<int>(lua_tonumber(luaState, 1)));
     }
     return 0;
 }

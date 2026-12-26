@@ -15,11 +15,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x011F03D8.
 class EAwardUpgrade : public Event
 {
 public:
-    // Original nested type record 0x011F03CC.
+
     struct StaticData : public Event::StaticData
     {
         unsigned int fUpgradeKey;
@@ -31,7 +30,6 @@ private:
     unsigned int fUpgradeKey;
 };
 
-// PC 0062AA90..0062ABA3. The native award occurs during construction.
 #pragma optimize("w", on)
 EAwardUpgrade::EAwardUpgrade(unsigned int pUpgradeKey)
     : Event(16), fUpgradeKey(pUpgradeKey)
@@ -48,19 +46,15 @@ EAwardUpgrade::EAwardUpgrade(unsigned int pUpgradeKey)
 }
 #pragma optimize("", on)
 
-// PC 0x006209B0; PS2 procedure 0x011F051C.
 EAwardUpgrade::~EAwardUpgrade()
 {
 }
 
-// PC 0x006209C0; PS2 procedure 0x011F0AC8.
 const char* EAwardUpgrade::GetEventName() const
 {
     return "EAwardUpgrade";
 }
 
-
-// PC 0x0062ABE0; PS2 procedure 0x011F0B40.
 void EAwardUpgrade_MakeEvent_Callback(const void* staticData)
 {
     const EAwardUpgrade::StaticData* data = static_cast<const EAwardUpgrade::StaticData*>(staticData);

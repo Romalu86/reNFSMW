@@ -1,6 +1,5 @@
 #include "../inc/bware.hpp"
 
-// Literal table bytes from PC VA 00893D58; name from PS2 symbol bCrcTable.
 static const unsigned int bCrcTable[256] = {
     0x00000000u, 0x04C11DB7u, 0x09823B6Eu, 0x0D4326D9u, 0x130476DCu, 0x17C56B6Bu, 0x1A864DB2u, 0x1E475005u,
     0x2608EDB8u, 0x22C9F00Fu, 0x2F8AD6D6u, 0x2B4BCB61u, 0x350C9B64u, 0x31CD86D3u, 0x3C8EA00Au, 0x384FBDBDu,
@@ -36,25 +35,24 @@ static const unsigned int bCrcTable[256] = {
     0xAFB010B1u, 0xAB710D06u, 0xA6322BDFu, 0xA2F33668u, 0xBCB4666Du, 0xB8757BDAu, 0xB5365D03u, 0xB1F740B4u
 };
 
-// PC 0045CA60..0045CAC3. The length bytes are included before complementing.
-unsigned int bCalculateCrc32(const void* data, int length, unsigned int crc)
+unsigned int bCalculateCrc32(const void* data, int size, unsigned int prev_crc32)
 {
-    if (length <= 0)
-        return ~crc;
+    if (size <= 0)
+        return ~prev_crc32;
     const unsigned char* input = static_cast<const unsigned char*>(data);
-    int remaining = length;
+    int remaining = size;
     do {
         const unsigned int next = *input;
-        const unsigned int term = bCrcTable[((crc >> 24) ^ next) & 255u];
-        crc <<= 8;
+        const unsigned int term = bCrcTable[((prev_crc32 >> 24) ^ next) & 255u];
+        prev_crc32 <<= 8;
         ++input;
-        crc ^= term;
+        prev_crc32 ^= term;
     } while (--remaining);
-    while (length > 0) {
-        const unsigned int term = bCrcTable[((crc >> 24) ^ static_cast<unsigned int>(length)) & 255u];
-        crc <<= 8;
-        length >>= 8;
-        crc ^= term;
+    while (size > 0) {
+        const unsigned int term = bCrcTable[((prev_crc32 >> 24) ^ static_cast<unsigned int>(size)) & 255u];
+        prev_crc32 <<= 8;
+        size >>= 8;
+        prev_crc32 ^= term;
     }
-    return ~crc;
+    return ~prev_crc32;
 }

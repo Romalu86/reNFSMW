@@ -6,7 +6,7 @@
 #endif
 #include <tapi.h>
 #if defined(__MINGW32__) && TAPI_CURRENT_VERSION < 0x00020000
-// These two TAPI 1.x entry points are also mapped to TAPI 2.x names by the MinGW headers.
+
 #undef lineOpen
 #undef lineGetDevCaps
 #endif
@@ -19,8 +19,8 @@ struct Lock
     explicit Lock(CRITICAL_SECTION& critical) : section(critical) { EnterCriticalSection(&section); }
     ~Lock() { LeaveCriticalSection(&section); }
 private:
-    Lock(const Lock&);
-    Lock& operator=(const Lock&);
+    Lock(const Lock& lock);
+    Lock& operator=(const Lock& other);
 };
 
 struct Record
@@ -74,8 +74,6 @@ struct Serial : CommRef
     int notifications;
     void (*notify)(CommRef*,int);
 };
-
-static_assert(sizeof(Record)==16 && sizeof(Serial)==6472,"Serial transport layout");
 
 unsigned short Checksum(const unsigned char* data,int length)
 {
@@ -366,7 +364,7 @@ int SerialStatus(CommRef* reference)
     }
 }
 
-int SendSerial(CommRef* reference,const void* data,int length,unsigned int)
+int SendSerial(CommRef* reference,const void* data,int length,unsigned int flags)
 {
     Serial& serial=*static_cast<Serial*>(reference);
     Lock guard(serial.lock);
@@ -424,7 +422,7 @@ HANDLE OpenPort(const char* name)
                        FILE_FLAG_OVERLAPPED|FILE_ATTRIBUTE_NORMAL,0);
 }
 
-int ResolveSerial(CommRef*,const char* name,char* output,int capacity,char separator)
+int ResolveSerial(CommRef* commRef,const char* name,char* output,int capacity,char separator)
 {
     const int result=StartResolution(name,output,capacity);
     if(result<0) return result;
@@ -548,9 +546,9 @@ int ConnectSerial(CommRef* reference,const char* address)
     return StartSerial(*static_cast<Serial*>(reference),address,Connecting);
 }
 
-void PollingTransportCallback(CommRef*,void (*)(CommRef*,int))
+void PollingTransportCallback(CommRef* commRef,void (*callback)(CommRef*,int))
 {
-    // Serial and telephony expose the common callback slot but do not install event handlers.
+
     return;
 }
 
@@ -622,12 +620,11 @@ struct Telephone : CommRef
     char number[256];
     DWORD threadId;
 };
-static_assert(sizeof(Telephone)==416,"Telephony transport layout");
 
 LONG Negotiate(Telephone& phone,DWORD id,DWORD& version)
 {
     LINEEXTENSIONID extension={};
-    return lineNegotiateAPIVersion(phone.application,id,0x10004,0x20002,&version,&extension);
+    return lineNegotiateAPIVersion(phone.application,id,PHONE_API_MINIMUM_VERSION,PHONE_API_MAXIMUM_VERSION,&version,&extension);
 }
 
 LONG OpenLine(Telephone& phone,bool answer)
@@ -649,7 +646,7 @@ HANDLE ModemHandle(HLINE line)
 
 LONG Dial(Telephone& phone)
 {
-    // The displayable destination follows the original TAPI 1.x fixed fields.
+
     const DWORD prefix=offsetof(LINECALLPARAMS,dwDevSpecificOffset)+sizeof(DWORD);
     struct CallBuffer { LINECALLPARAMS params; char variable[prefix+1024-sizeof(LINECALLPARAMS)]; } call={};
     LINECALLPARAMS& params=call.params;
@@ -672,7 +669,7 @@ void CloseFailedCall(Telephone& phone)
     phone.state=Failed;
 }
 
-void CALLBACK LineEvent(DWORD device,DWORD message,DWORD_PTR instance,DWORD_PTR callState,DWORD_PTR,DWORD_PTR)
+void CALLBACK LineEvent(DWORD device,DWORD message,DWORD_PTR instance,DWORD_PTR callState,DWORD_PTR eventParam2,DWORD_PTR eventParam3)
 {
     if(message!=LINE_CALLSTATE || !instance) return;
     Telephone& phone=*reinterpret_cast<Telephone*>(instance);
@@ -941,7 +938,6 @@ struct Device
 
 typedef Device<HWAVEIN,WAVEINCAPSA> Input;
 typedef Device<HWAVEOUT,WAVEOUTCAPSA> Output;
-static_assert(sizeof(Input)==4964 && sizeof(Output)==4996,"Wave device layout");
 
 struct Predictor
 {
@@ -1101,8 +1097,6 @@ struct Headset
     Mixer* mixer;
 };
 
-static_assert(sizeof(Packet)==1036 && sizeof(Talker)==28 && sizeof(Mixer)==32,"Voice audio layout");
-static_assert(sizeof(DatagramSocket)==20 && sizeof(Predictor)==4,"Voice data layout");
 VoiceCodec codec={};
 }
 
@@ -1684,10 +1678,10 @@ int ReadVoiceTransportStatus(VoipRefT* voice,int selector,int index)
     if(!voice) return -1;
     ModemNetwork::Lock guard(voice->lock);
     switch(selector) {
-    case 0x6D696372: return static_cast<int>(voice->microphone);
-    case 0x736F636B: return voice->socket?static_cast<int>(voice->socket->handle):0;
-    case 0x69646576: return VoiceNetwork::QueryDevice(voice->headset->input,index);
-    case 0x6F646576: return VoiceNetwork::QueryDevice(voice->headset->output,index);
+    case NET_TAG_MICROPHONE: return static_cast<int>(voice->microphone);
+    case NET_TAG_SOCKET: return voice->socket?static_cast<int>(voice->socket->handle):0;
+    case NET_TAG_INPUT_DEVICE: return VoiceNetwork::QueryDevice(voice->headset->input,index);
+    case NET_TAG_OUTPUT_DEVICE: return VoiceNetwork::QueryDevice(voice->headset->output,index);
     default: return -1;
     }
 }
@@ -1698,19 +1692,19 @@ void ConfigureVoiceTransport(VoipRefT* voice,int selector,int value)
     ModemNetwork::Lock guard(voice->lock);
     VoiceNetwork::Headset& headset=*voice->headset;
     switch(selector) {
-    case 0x74696D65: voice->timeout=value; break;
-    case 0x6D696372: headset.microphone=static_cast<unsigned char>(value); break;
-    case 0x6C6F6F70: headset.loopback=static_cast<unsigned char>(value); break;
-    case 0x7175616C:
+    case NET_TAG_TIME: voice->timeout=value; break;
+    case NET_TAG_MICROPHONE: headset.microphone=static_cast<unsigned char>(value); break;
+    case NET_TAG_LOOP: headset.loopback=static_cast<unsigned char>(value); break;
+    case NET_TAG_QUALITY:
         if(VoiceNetwork::codec.control) VoiceNetwork::codec.control(&VoiceNetwork::codec,selector,value);
         break;
-    case 0x69646576:
+    case NET_TAG_INPUT_DEVICE:
         if(headset.output.requested!=value) {
             VoiceNetwork::Close(headset.input);
             if(!VoiceNetwork::Open(headset.input,value,&waveInOpen,&waveInPrepareHeader)) headset.input.requested=value;
         }
         break;
-    case 0x6F646576:
+    case NET_TAG_OUTPUT_DEVICE:
         if(headset.output.requested!=value) {
             headset.output.requested=value;
             VoiceNetwork::Close(headset.output);

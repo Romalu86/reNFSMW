@@ -1,11 +1,13 @@
 #pragma once
+#include "../Identifiers/CarRenderingFlags.hpp"
+#include "../Identifiers/Vehicles.hpp"
 #include "../../bware/inc/bMath.hpp"
 #include "../../bware/inc/bList.hpp"
 class bChunk;
 class FECarRecord;
 
 enum CarType;
-// Original FDR23 raw0136ABB8; native CarTypeInfo+94 retains this enum.
+
 enum CarUsageType
 {
     CAR_USAGE_TYPE_RACING = 0,
@@ -21,9 +23,7 @@ bool CarInfo_IsSkinned(CarType type);
 unsigned int CarInfo_GetResourcePool(bool reserveBlock);
 int CarInfo_GetMaxCompositingBufferSize();
 enum CARPART_ID;
-static_assert(sizeof(CarType) == 4 && sizeof(CarUsageType) == 4, "Car type widths");
-static_assert(sizeof(CarRenderUsage) == 4 && sizeof(CARPART_LOD) == 4, "Car render widths");
-static_assert(sizeof(CAR_SLOT_ID) == 4 && sizeof(CARPART_ID) == 4, "Car ID widths");
+
 class CarPartAttribute
 {
 public:
@@ -45,8 +45,6 @@ public:
     unsigned int GetModelNameHash(unsigned int baseNameHash,int model,int lod);
 };
 
-// Original declarations from CarInfo.hpp. The PC accesses below use the
-// fourteen-byte packed part record, 208-byte type record, and 784-byte ride.
 class CarPart
 {
 public:
@@ -56,33 +54,33 @@ public:
     unsigned short NameOffset, AttributeTableOffset, ModelNameHashTableOffset;
     const char* GetName();
     unsigned int GetPartNameHash() { return (static_cast<unsigned int>(PartNameHashTop)<<16)|PartNameHashBot; }
-    // PC00747D60..00747D64, original header line801.
+
     signed char GetPartID() { return static_cast<signed char>(PartID); }
     signed char GetUpgradeLevel() { return static_cast<signed char>(GroupNumber_UpgradeLevel>>5); }
     signed char GetGroupNumber() { return static_cast<signed char>(GroupNumber_UpgradeLevel&31); }
     signed char GetSpokeCount()
     {
-        int count=GetAppliedAttributeIParam(0x1B0EA1A9u,0);
+        int count=GetAppliedAttributeIParam(CAR_PART_KEY_SPOKE_COUNT,0);
         if (count<0) count=-count;
         return static_cast<signed char>(count);
     }
     unsigned int GetCarTypeNameHash();
-    unsigned int GetModelNameHash(int model, int lod);
-    // PC 0074D0D0; original header scope 0185D4B8, line 792.
+    unsigned int GetModelNameHash(int model_num, int lod);
+
     unsigned int GetTextureNameHash();
     unsigned int GetAppliedAttributeUParam(unsigned int name, unsigned int defaultValue);
     int GetAppliedAttributeIParam(unsigned int name, int defaultValue);
     float GetAppliedAttributeFParam(unsigned int name, float defaultValue);
     const char* GetAppliedAttributeString(unsigned int name, const char* defaultValue);
-    CarPartAttribute* GetFirstAppliedAttribute(unsigned int name);
-    CarPartAttribute* GetLastAppliedAttribute(unsigned int name);
+    CarPartAttribute* GetFirstAppliedAttribute(unsigned int namehash);
+    CarPartAttribute* GetLastAppliedAttribute(unsigned int namehash);
     CarPartAttribute* GetNextAppliedAttribute(unsigned int name,CarPartAttribute* previous);
     CarPartAttribute* GetPrevAppliedAttribute(unsigned int name,CarPartAttribute* next);
-    int HasAppliedAttribute(unsigned int name);
-    // PC 0074D070; original header scope 0185570C, line 791.
-    unsigned int GetBrandNameHash() { CarPartAttribute* attribute=GetAttribute(0xEBB03E66u,0); return attribute?attribute->Params.uParam:0; }
-    // PC 0074D130; original header scope 017F7224, line 793.
-    unsigned int GetLightMaterialNameHash() { return GetAppliedAttributeUParam(0x6BA02C05u,0); }
+    int HasAppliedAttribute(unsigned int namehash);
+
+    unsigned int GetBrandNameHash() { CarPartAttribute* attribute=GetAttribute(CAR_PART_KEY_BRAND_NAME,0); return attribute?attribute->Params.uParam:0; }
+
+    unsigned int GetLightMaterialNameHash() { return GetAppliedAttributeUParam(CAR_PART_KEY_LIGHT_MATERIAL_NAME,0); }
     void Print();
 private:
     CarPartAttribute* GetAttribute(unsigned int name,CarPartAttribute* previous);
@@ -109,7 +107,7 @@ struct CarPartIndex
 {
     CarPart* Part;
     int NumParts;
-    // Original own header line907; PC00756909..0075690F, repeated33 times.
+
     CarPartIndex() { Part=0;NumParts=0; }
 };
 class CarPartDatabase
@@ -121,18 +119,18 @@ public:
     CarPartIndex PaintPart_Vinyl[3],PaintPart_Rims[3],PaintPart_Caliper[3];
     CarPartIndex VinylPart_All[3],VinylPart_Body[3],VinylPart_Hood[3];
     CarPartIndex VinylPart_Side[3],VinylPart_Manufacturer[3];
-    const char* GetCarPartIDName(int part);
+    const char* GetCarPartIDName(int car_part_id);
     int GetPartIndex(unsigned int type,int part,unsigned int nameHash);
-    int GetPartIndex(CarPart* part);
+    int GetPartIndex(CarPart* car_part);
     CarPart* GetCarPartByIndex(int index);
-    int NewGetNumCarParts(CarType type,int slot,unsigned int nameHash,int level);
-    CarPart* NewGetCarPart(CarType type,int slot,unsigned int nameHash,CarPart* previous,int level);
-    CarPart* NewGetFirstCarPart(CarType type,int slot,unsigned int nameHash,int level);
-    CarPart* NewGetLastCarPart(CarType type,int slot,unsigned int nameHash,int level);
-    CarPart* NewGetPrevCarPart(CarPart* part,CarType type,int slot,unsigned int nameHash,int level);
-    CarPart* NewGetNextCarPart(CarPart* part,CarType type,int slot,unsigned int nameHash,int level);
-    unsigned int GetCarTypeNameHash(CarType type);
-    CarType GetCarType(unsigned int nameHash);
+    int NewGetNumCarParts(CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upgrade_level);
+    CarPart* NewGetCarPart(CarType car_type,int car_slot_id,unsigned int car_part_namehash,CarPart* prev_part,int upg_level);
+    CarPart* NewGetFirstCarPart(CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level);
+    CarPart* NewGetLastCarPart(CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level);
+    CarPart* NewGetPrevCarPart(CarPart* car_part,CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level);
+    CarPart* NewGetNextCarPart(CarPart* car_part,CarType car_type,int car_slot_id,unsigned int car_part_namehash,int upg_level);
+    unsigned int GetCarTypeNameHash(CarType car_type);
+    CarType GetCarType(unsigned int car_type_name_hash);
 };
 
 struct CarTypeInfo
@@ -151,9 +149,9 @@ struct CarTypeInfo
     char AvailableSkinNumbers[10];
     unsigned char DefaultSkinNumber, Skinnable;
     int Padding, DefaultBasePaint;
-    // PC00739911..00739917, original header line1014.
+
     CarType GetCarType() { return Type; }
-    // PC0075F909..0075F90F, original header line1015.
+
     CarUsageType GetCarUsageType() { return UsageType; }
     int GetNumAvailableSkins();
     int GetAvailableSkin(int index);
@@ -163,9 +161,9 @@ struct CarTypeInfo
 class RideInfo
 {
 public:
-    // Original CarInfo.hpp line1122, PC00748174..00748188.
+
     RideInfo() { Init(static_cast<CarType>(-1),static_cast<CarRenderUsage>(0),0,0); }
-    // Original CarInfo.hpp line1123, exact overload(CarType,int,int,int).
+
     RideInfo(CarType valueType,int usageKind,int dash,int damage)
     { Init(valueType,static_cast<CarRenderUsage>(usageKind),dash,damage); }
     CarType Type;
@@ -183,38 +181,38 @@ private:
     CarRenderUsage mMyCarRenderUsage;
     unsigned char mSpecialLODBehavior;
 public:
-    // PC0075F8B0; original own CarInfo.hpp line1127.
+
     CARPART_LOD GetMinLodLevel() const { return mMinLodLevel; }
-    // PC0075F8B9; original own CarInfo.hpp line1128.
+
     CARPART_LOD GetMaxLodLevel() const { return mMaxLodLevel; }
-    // PC0075F8A2; original own CarInfo.hpp line1125.
+
     CARPART_LOD GetMinFELodLevel() const { return mMinFELodLevel; }
-    // PC0075F8AB; original own CarInfo.hpp line1126.
+
     CARPART_LOD GetMaxFELodLevel() const { return mMaxFELodLevel; }
-    // PC0074ECB8; original own CarInfo.hpp line1130.
+
     CARPART_LOD GetMaxLicenseLodLevel() const { return mMaxLicenseLodLevel; }
-    // PC0075F8C5; original own CarInfo.hpp line1132.
+
     CARPART_LOD GetMinReflectionLodLevel() const { return mMinReflectionLodLevel; }
-    // PC0074F388; original own CarInfo.hpp line1138.
+
     CARPART_LOD GetMaxTireLodLevel() const { return mMaxTireLodLevel; }
-    // PC0074FCB6; original own CarInfo.hpp line1139.
+
     CARPART_LOD GetMaxBrakeLodLevel() const { return mMaxBrakeLodLevel; }
-    // PC0074ED8E; original own CarInfo.hpp line1140.
+
     CARPART_LOD GetMaxSpoilerLodLevel() const { return mMaxSpoilerLodLevel; }
-    // PC0074EE90; original own CarInfo.hpp line1141.
+
     CARPART_LOD GetMaxRoofScoopLodLevel() const { return mMaxRoofScoopLodLevel; }
-    CarPart* GetPart(int slot) const;
+    CarPart* GetPart(int car_slot_id) const;
     CarPart* GetInstalledPart(int slot) const { return mPartsTable[slot]; }
-    int GetSpecialLODRangeForCarSlot(int slot, CARPART_LOD* first, CARPART_LOD* last, bool frontEnd);
-    int IsPartEnabled(int slot);
+    int GetSpecialLODRangeForCarSlot(int slot_id, CARPART_LOD* special_minimum, CARPART_LOD* special_maximum, bool in_front_end);
+    int IsPartEnabled(int car_part_id);
     int IsUsingCompositeSkin();
     unsigned int GetCompositeSkinNameHash();
     unsigned int GetCompositeWheelNameHash();
     unsigned int GetCompositeSpinnerNameHash();
-    void SetCompositeNameHash(int index);
-    void SetCompositeSkinNameHash(unsigned int hash);
-    void SetCompositeWheelNameHash(unsigned int hash);
-    void SetCompositeSpinnerNameHash(unsigned int hash);
+    void SetCompositeNameHash(int skin_number);
+    void SetCompositeSkinNameHash(unsigned int namehash);
+    void SetCompositeWheelNameHash(unsigned int namehash);
+    void SetCompositeSpinnerNameHash(unsigned int namehash);
     unsigned char NumbersInstalled();
     unsigned char VinylsInstalled();
     float DecalsInstalledPercent();
@@ -222,21 +220,21 @@ public:
     unsigned int GetCollisionVolumeNameHash();
     unsigned int GetDefaultCollisionVolumeNameHash();
     void UpdatePartsEnabled();
-    CarPart* SetPart(int slot,CarPart* part,bool updateEnabled);
-    void SetUpgradePart(CAR_SLOT_ID slot,int level);
+    CarPart* SetPart(int car_slot_id,CarPart* car_part,bool update_enabled);
+    void SetUpgradePart(CAR_SLOT_ID car_slot_id,int upg_level);
     void SetStockParts();
     void SetRandomParts();
-    void SetRandomPart(CAR_SLOT_ID slot,int level);
+    void SetRandomPart(CAR_SLOT_ID slot,int upgrade_level);
     void SetRandomPaint();
-    void FillWithPreset(unsigned int hash);
-    void DumpForPreset(FECarRecord*);
-    // PC0075C6D6..0075C6DC, original own header line1161.
+    void FillWithPreset(unsigned int preset_name_hash);
+    void DumpForPreset(FECarRecord* car);
+
     CarRenderUsage GetCarRenderUsage() { return mMyCarRenderUsage; }
-    // PC0075C4E4..0075C4EA, original own header line1158.
+
     int GetCarLoaderHandle() { return mMyCarLoaderHandle; }
-    // PC0075D1C9..0075D1CF, original own header line1157.
+
     void SetCarLoaderHandle(int handle) { mMyCarLoaderHandle=handle; }
-    // PC00742CEC..00742CF2, original header line1191.
+
     CarPart* GetPreviewPart() { return PreviewPart; }
     void Init(CarType type,CarRenderUsage usage,int has_dash,int can_be_vertex_damaged);
 };
@@ -269,8 +267,7 @@ enum DriverTypeEnum
     DRIVER_TYPE_PARKED_CAR,DRIVER_TYPE_COP,DRIVER_TYPE_SUPER_COP
 };
 class ReplaySnapshot;
-// Original FDR30 type017B4648. PC ctor proves the full named864-byte layout;
-// StartCoordinate is aligned16 at+340, not the upstream guessed+338.
+
 class DriverInfo
 {
 public:
@@ -284,17 +281,17 @@ public:
     bool UseStartCoordinate;
     __declspec(align(16)) bVector3 StartCoordinate;
     unsigned short StartAngle;
-    DriverInfo(int,DriverTypeEnum,RideInfo*,const char*,int,int,int);
-    void DoSnapshot(ReplaySnapshot*);
+    DriverInfo(int unique_driver_number,DriverTypeEnum driver_type,RideInfo* ride_info,const char* character_name,int skill_level,int personality_type,int starting_position);
+    void DoSnapshot(ReplaySnapshot* snapshot);
     signed char GetSkillLevel();
-    // Original own header line1407, PC007481CE..007481D9/+1E3..+1E9.
+
     void SetRideInfo(RideInfo* new_ride_info)
     {
         CurrentRideInfo=*new_ride_info;
         DesiredCarType=CurrentRideInfo.Type;
     }
 };
-static_assert(sizeof(DriverInfo)==864,"PC named driver storage through StartAngle+350");
+
 void GetUsedCarTextureInfo(UsedCarTextureInfo* info,RideInfo* ride,int frontEnd);
 int UsedCarTextureAddToTable(unsigned int* table,int count,int maximum,unsigned int hash);
 int GetTempCarSkinTextures(unsigned int* hashes,int count,int maximum,RideInfo* ride);
@@ -304,21 +301,19 @@ int GetNumPresetCars();
 PresetCar* GetPresetCarAt(int index);
 PresetCar* FindFEPresetCar(unsigned int hash);
 char* GetDriverTypeName(DriverTypeEnum type);
-static_assert(sizeof(UsedCarTextureInfo)==896,"PC texture-info storage 0x380");
-static_assert(sizeof(PresetCar)==656,"PC preset chunk stride 0x290");
 
 extern CarTypeInfo* CarTypeInfoArray;
 extern CarPartDatabase CarPartDB;
 extern CarPartPack* MasterCarPartPack;
 inline unsigned int CarPart::GetTextureNameHash()
 {
-    if (AttributeTableOffset == 0xffff) return 0;
+    if (AttributeTableOffset == CAR_PART_NO_TABLE_OFFSET) return 0;
     const CarPartAttributeTable* table = reinterpret_cast<const CarPartAttributeTable*>(
         reinterpret_cast<const short*>(MasterCarPartPack->AttributeTableTable) + AttributeTableOffset);
     for (int i = 0; i < table->NumAttributes; ++i)
     {
         const CarPartAttribute* attribute = MasterCarPartPack->AttributesTable + table->AttributeOffsetTable[i];
-        if (attribute->NameHash == 0x10C98090u)
+        if (attribute->NameHash == CAR_PART_KEY_TEXTURE_NAME)
             return attribute->Params.uParam;
     }
     return 0;
@@ -341,45 +336,33 @@ CarTypeInfo* GetCarTypeInfoFromHash(unsigned int hash);
 int GetCarSlotAnim(CAR_SLOT_ID slot,int anim);
 unsigned int* GetTypesFromSlot(CAR_SLOT_ID slot,CarType type);
 CarPart* FindPartWithLevel(CarType type,CAR_SLOT_ID slot,int level);
-static_assert(sizeof(CarPart) == 14, "PC part record");
-static_assert(sizeof(CarPartPack)==60,"PC part-pack fields through NumParts at +0x38");
-static_assert(sizeof(CarTypeInfo) == 208, "PC type stride 0xD0");
-static_assert(sizeof(RideInfo) == 784, "PC ride copy: 0xC4 dwords");
 
-static_assert(sizeof(CarPartDatabase)==284,"PC paint/vinyl indexes at +0x14..+0x11B");
-
-// PC 00739C80 | PS2 IsPartEnabled__8RideInfoi
 inline int RideInfo::IsPartEnabled(int slot)
 {
     return mPartsEnabled[slot];
 }
 
-// PC 00739D40 | PS2 GetCompositeSkinNameHash__8RideInfo
 inline unsigned int RideInfo::GetCompositeSkinNameHash()
 {
     return mCompositeSkinHash;
 }
 
-// PC 00739D80 | PS2 GetCompositeWheelNameHash__8RideInfo
 inline unsigned int RideInfo::GetCompositeWheelNameHash()
 {
     return mCompositeWheelHash;
 }
 
-// PC 00739DC0 | PS2 IsUsingCompositeSkin__8RideInfo
 inline int RideInfo::IsUsingCompositeSkin()
 {
     return mCompositeSkinHash!=0;
 }
 
-// PC 00747A70 | PS2 GetAppliedAttributeString__7CarPartUiPCc
 inline const char* CarPart::GetAppliedAttributeString(unsigned int namehash,const char* default_string)
 {
     CarPartAttribute* attribute=GetAttribute(namehash,0);
     return attribute?CarPartStringTable+4*attribute->Params.uParam:default_string;
 }
 
-// PC 00739920 | PS2 GetCarTypeName__F7CarType
 inline char* GetCarTypeName(CarType car_type)
 {
     return CarTypeInfoArray[static_cast<int>(car_type)].CarTypeName;

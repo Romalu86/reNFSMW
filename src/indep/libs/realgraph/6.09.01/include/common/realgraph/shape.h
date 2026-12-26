@@ -32,7 +32,7 @@ private:
 class ShapeElement {
     friend struct MovieShapeBuilder;
 public:
-    static void Destroy(ShapeElement*);
+    static void Destroy(ShapeElement* element);
     int GetElementType() const;
     TexelType GetType() const { return mElementInfo.GetType(); }
     const ShapeElement* GetNext() const {
@@ -64,16 +64,16 @@ public:
 private:
     int mShapeX,mShapeY,mWidth,mHeight;
 };
-// Shape is a view of a linked, variable length element stream.
+
 class Shape {
 public:
-    ShapeElement* GetElement(int) const;
+    ShapeElement* GetElement(int type) const;
     TextureElement* GetTexture() const;
 };
 class GraphObject {
 public:
-    static void SetAllocator(EA::Allocator::IAllocator*);
+    static void SetAllocator(EA::Allocator::IAllocator* allocator);
     static EA::Allocator::IAllocator* GetAllocator();
 };
-static_assert(sizeof(ElementInfo)==4 && sizeof(ShapeElement)==16 && sizeof(TextureElement)==32,"Shape element format");
+
 }

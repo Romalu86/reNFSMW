@@ -2,8 +2,6 @@
 #include "../InputDevice.h"
 #include "../../generated/attribsys/classes/controller.h"
 
-// Original record and member names (raw FDR19:011E5E48). This local declaration
-// has provisional source placement; no unobserved allocation extent is claimed.
 struct ControllerDataRecord
 {
     Attrib::StringKey mDeviceID;
@@ -12,14 +10,13 @@ struct ControllerDataRecord
     float mUpperDZ;
 };
 
-// PC 006479D0..00647BD3. Container allocation is the existing original UTL type.
 #pragma inline_depth(1)
 InputMapping::InputMapping(InputDevice* device, const Attrib::Collection* spec)
 {
     if (!spec)
         return;
     Attrib::Gen::controller atr(spec, 0, 0);
-    for (int actionid = 0; actionid < 0x8A; ++actionid) {
+    for (int actionid = 0; actionid < MAX_ACTIONID; ++actionid) {
         const char* actionName = getActionIDString(static_cast<ActionID>(actionid));
         if (!actionName)
             continue;

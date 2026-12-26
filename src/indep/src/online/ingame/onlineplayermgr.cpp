@@ -1,13 +1,11 @@
 #include "onlineplayermgr.hpp"
 
-
 void OnlinePlayerMgr::Init()
 {
     m_OnlinePlayer[0].Reset();
     m_OnlinePlayer[1].Reset();
     m_OnlinePlayer[2].Reset();
 }
-
 
 void OnlinePlayerMgr::Close()
 {
@@ -16,7 +14,6 @@ void OnlinePlayerMgr::Close()
     m_OnlinePlayer[2].Reset();
     m_numPlayers=0;
 }
-
 
 OnlinePlayer* OnlinePlayerMgr::AddOnlinePlayer(int client_id)
 {
@@ -32,7 +29,6 @@ OnlinePlayer* OnlinePlayerMgr::AddOnlinePlayer(int client_id)
     }
     return p_player;
 }
-
 
 void OnlinePlayerMgr::RemoveOnlinePlayer(int client_id)
 {
@@ -51,7 +47,6 @@ void OnlinePlayerMgr::RemoveOnlinePlayer(int client_id)
     }
 }
 
-
 OnlinePlayer* OnlinePlayerMgr::FindPlayerWithDriverNumber(int driver_number)
 {
     OnlinePlayer* p_player=0;
@@ -65,6 +60,5 @@ OnlinePlayer* OnlinePlayerMgr::FindPlayerWithDriverNumber(int driver_number)
     return p_player;
 }
 
-// Complete native array9B4250..9B42A4: three28-byte objects, next singleton at42A4.
 OnlinePlayer OnlinePlayerMgr::m_OnlinePlayer[3];
 int OnlinePlayerMgr::m_numPlayers=0;

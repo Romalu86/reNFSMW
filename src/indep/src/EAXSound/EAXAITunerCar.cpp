@@ -1,3 +1,4 @@
+#include "../Identifiers/Sound.hpp"
 #include <new>
 #include "EAXAITunerCar.hpp"
 #include "EAXCarState.hpp"
@@ -9,49 +10,41 @@
 #include <cmath>
 #include "States/Managers/STATEMGR_CarState.hpp"
 
-// PC StateInfo 0x8ee5f8; all four original fields traced.
-CSTATE_Base::StateInfo EAXAITunerCar::s_StateInfo = {static_cast<int>(0x30000u), "EAXAITunerCar", &EAXCar::s_StateInfo, &EAXAITunerCar::CreateState};
-
+CSTATE_Base::StateInfo EAXAITunerCar::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_EAXAI_TUNER_CAR), "EAXAITunerCar", &EAXCar::s_StateInfo, &EAXAITunerCar::CreateState};
 
 CSTATE_Base::StateInfo* EAXAITunerCar::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* EAXAITunerCar::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
-// PC StateInfo 0x8ee608; all four original fields traced.
-CSTATE_Base::StateInfo EAXCopCar::s_StateInfo = {static_cast<int>(0x40000u), "EAXCopCar", &EAXAITunerCar::s_StateInfo, &EAXCopCar::CreateState};
 
+CSTATE_Base::StateInfo EAXCopCar::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_EAX_COP_CAR), "EAXCopCar", &EAXAITunerCar::s_StateInfo, &EAXCopCar::CreateState};
 
 CSTATE_Base::StateInfo* EAXCopCar::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* EAXCopCar::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
-// PC StateInfo 0x8ee618; all four original fields traced.
-CSTATE_Base::StateInfo EAXTruck::s_StateInfo = {static_cast<int>(0xc0000u), "EAXTruck", &EAXAITunerCar::s_StateInfo, &EAXTruck::CreateState};
 
+CSTATE_Base::StateInfo EAXTruck::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_EAX_TRUCK), "EAXTruck", &EAXAITunerCar::s_StateInfo, &EAXTruck::CreateState};
 
 CSTATE_Base::StateInfo* EAXTruck::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* EAXTruck::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
-
 
 void EAXAITunerCar::ProcessEvent(emEvent* event )
 {
@@ -61,19 +54,16 @@ void EAXAITunerCar::ProcessEvent(emEvent* event )
 int emAddHandler(void (*handler)(emEvent*), unsigned int mask);
 void emRemoveHandler(void (*handler)(emEvent*));
 
-
 EAXAITunerCar::EAXAITunerCar()
 {
-    emAddHandler(ProcessEvent,0x40000u);
+    emAddHandler(ProcessEvent,AUDIO_STATE_KEY_AI_COP_CAR_HANDLER);
     mPhysicsChangedGear=false;
 }
-
 
 EAXAITunerCar::~EAXAITunerCar()
 {
     emRemoveHandler(ProcessEvent);
 }
-
 
 void EAXAITunerCar::UpdateParams(float t)
 {
@@ -83,24 +73,21 @@ void EAXAITunerCar::UpdateParams(float t)
     }
 }
 
-
-int EAXAITunerCar::SFXMessage(eSFXMessageType message, unsigned int param1, unsigned int param2)
+int EAXAITunerCar::SFXMessage(eSFXMessageType SFXMessageType, unsigned int param1, unsigned int param2)
 {
-    switch (static_cast<int>(message)) {
+    switch (static_cast<int>(SFXMessageType)) {
     case 1:
         mPhysicsChangedGear = true;
         return 0;
     default:
-        return EAXCar::SFXMessage(message, param1, param2);
+        return EAXCar::SFXMessage(SFXMessageType, param1, param2);
     }
 }
-
 
 void EAXAITunerCar::UpdateCarPhysics()
 {
 
 }
-
 
 void EAXTruck::UpdateParams(float t)
 {
@@ -108,14 +95,12 @@ void EAXTruck::UpdateParams(float t)
     EAXAITunerCar::UpdateParams(t);
 }
 
-
 void EAXCopCar::UpdateParams(float t)
 {
     UpdatAIDriveBy(t);
     EAXAITunerCar::UpdateParams(t);
 }
 
-// PC 004B9CD0; R24 independent native audit in evidence.
 void EAXCopCar::Attach(void* pAttachment)
 {
     if (CSTATEMGR_CarState::FinalCopV8Engines.size() != 0) {
@@ -125,7 +110,6 @@ void EAXCopCar::Attach(void* pAttachment)
     EAXCar::Attach(pAttachment);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void EAXAITunerCar::UpdatAIDriveBy(float t )
 {
     if (!m_pCar) return;
@@ -161,7 +145,6 @@ void EAXAITunerCar::UpdatAIDriveBy(float t )
     if (ReturnedObj) ReturnedObj->Attach(&TmpDriveByPackage);
 }
 
-// PC 004C3830; native allocation, null result and constructor unwind path.
 CSTATE_Base* EAXAITunerCar::CreateState(unsigned int allocator)
 {
     const char* debug_name = s_StateInfo.stateName;
@@ -175,7 +158,6 @@ CSTATE_Base* EAXAITunerCar::CreateState(unsigned int allocator)
     }
 }
 
-// PC 004C3B20; native allocation, null result and constructor unwind path.
 CSTATE_Base* EAXCopCar::CreateState(unsigned int allocator)
 {
     const char* debug_name = s_StateInfo.stateName;
@@ -189,7 +171,6 @@ CSTATE_Base* EAXCopCar::CreateState(unsigned int allocator)
     }
 }
 
-// PC 004C3C90; native allocation, null result and constructor unwind path.
 CSTATE_Base* EAXTruck::CreateState(unsigned int allocator)
 {
     const char* debug_name = s_StateInfo.stateName;
@@ -203,13 +184,8 @@ CSTATE_Base* EAXTruck::CreateState(unsigned int allocator)
     }
 }
 
-// The native complete constructors perform only EAXAITunerCar construction
-// and their own vtable installation. These generated lifetimes add no credit.
-// PC 004B9C90..004B9CA2 / 004B9CB0..004B9CC2.
 EAXCopCar::EAXCopCar() {}
 EAXTruck::EAXTruck() {}
-// Bound through their actual deleting-destructor vtable entries. Both complete
-// destructors tail-call EAXAITunerCar::~EAXAITunerCar without extra operations.
-// PC 004C3C80..004C3C85 / 004C3DF0..004C3DF5.
+
 EAXCopCar::~EAXCopCar() {}
 EAXTruck::~EAXTruck() {}

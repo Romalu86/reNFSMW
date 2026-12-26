@@ -45,9 +45,9 @@ public:
     int RefCount;
     eSolidListHeader* SolidListHeader;
     TexturePackHeader* pTexturePackHeader;
-    // PC 004FB100..004FB115. PS2 __dl__14eStreamingPackPv.
+
     static void operator delete(void* ptr) { bFree(eStreamingPackSlotPool,ptr); }
-    static void* operator new(unsigned int) { return bOMalloc(eStreamingPackSlotPool); }
+    static void* operator new(unsigned int size) { return bOMalloc(eStreamingPackSlotPool); }
     void RegisterLoadStreamingEntry(eStreamingEntry* entry)
     { ++NumLoadedStreamingEntries; NumLoadedBytes+=entry->ChunkByteSize; }
     void RegisterUnloadStreamingEntry(eStreamingEntry* entry)
@@ -107,7 +107,7 @@ public:
     int NumLoadedStreamingPacks;
     int NumLoadedStreamingEntries;
     int NumLoadedBytes;
-    eStreamPackLoader(int,void (*)(bChunk*,eStreamingEntry*,eStreamingPack*),void (*)(bChunk*,eStreamingEntry*,eStreamingPack*),void (*)(eStreamingPackHeaderLoadingInfoPhase1*),void (*)(eStreamingPackHeaderLoadingInfoPhase2*),void (*)(eStreamingPack*));
+    eStreamPackLoader(int required_chunk_alignment,void (*loaded_streaming_entry_callback)(bChunk*,eStreamingEntry*,eStreamingPack*),void (*unloaded_streaming_entry_callback)(bChunk*,eStreamingEntry*,eStreamingPack*),void (*loading_header_phase1_callback)(eStreamingPackHeaderLoadingInfoPhase1*),void (*loading_header_phase2_callback)(eStreamingPackHeaderLoadingInfoPhase2*),void (*unloading_header_callback)(eStreamingPack*));
     ~eStreamPackLoader();
     void RegisterLoadStreamingEntry(eStreamingEntry* entry)
     { ++NumLoadedStreamingEntries; NumLoadedBytes+=entry->ChunkByteSize; }
@@ -117,36 +117,36 @@ public:
     eStreamingPack* GetLoadedStreamingPack(const char* filename);
     eStreamingPack* GetLoadedStreamingPack(unsigned int hash);
     eStreamingEntry* GetStreamingEntry(unsigned int hash,eStreamingPack* pack);
-    eStreamingEntry* GetStreamingEntry(unsigned int hash);
+    eStreamingEntry* GetStreamingEntry(unsigned int name_hash);
     bChunk* GetAlignedChunkDataPtr(unsigned char* data);
     eStreamingPackLoadTable* GetStreamPackLoadingTable();
     static void InternalLoadedStreamingEntryCallback(int loader,int status,int table);
-    void InternalLoadStreamingEntry(eStreamingPackLoadTable*,eStreamingPack*,eStreamingEntry*);
+    void InternalLoadStreamingEntry(eStreamingPackLoadTable* loading_table,eStreamingPack* streaming_pack,eStreamingEntry* streaming_entry);
     void LoadStreamingEntry(unsigned int* hashes,int number,void (*callback)(unsigned int),unsigned int parameter,int pool);
     void LoadStreamingEntry(unsigned int hash,void (*callback)(unsigned int),unsigned int parameter,int pool);
-    void InternalUnloadStreamingEntry(eStreamingPack*,eStreamingEntry*);
-    int IsLoaded(unsigned int hash);
+    void InternalUnloadStreamingEntry(eStreamingPack* streaming_pack,eStreamingEntry* streaming_entry);
+    int IsLoaded(unsigned int name_hash);
     void UnloadStreamingEntry(unsigned int hash,eStreamingPack* pack);
     void UnloadStreamingEntry(unsigned int* hashes,int number);
     void UnloadAllStreamingEntries(const char* filename);
     int IsLoading(const char* filename);
     int TestLoadStreamingEntry(unsigned int* hashes,int number,int pool,bool assertOnFailure);
-    bool DefragmentAllocation(void* memory);
+    bool DefragmentAllocation(void* allocation);
     void WaitForLoadingToFinish(const char* filename);
-    eStreamingPack* CreateStreamingPack(const char*,void (*)(unsigned int),unsigned int,int);
+    eStreamingPack* CreateStreamingPack(const char* filename,void (*callback_function)(unsigned int),unsigned int callback_param,int memory_pool_num);
     static void InternalLoadingHeaderPhase1Callback(int loader,int status,int pack);
     static void InternalLoadingHeaderPhase2Callback(int loader,int status,int pack);
-    static void InternalLoadingHeaderPhase3Callback(int pack);
-    int DeleteStreamingPack(const char*);
-    void PrintLoadedStreamPacks(int);
+    static void InternalLoadingHeaderPhase3Callback(int callback_param);
+    int DeleteStreamingPack(const char* filename);
+    void PrintLoadedStreamPacks(int force_print);
 };
 extern eStreamingPackLoadTable QueuedLoadingTables[64];
 extern SlotPool* eStreamingPackSlotPool;
 extern int AllowCompressedStreamingTexturesInThisPoolNum;
 void InitStreamingPacks();
 void CloseStreamingPacks();
-void PrintStreamingPackMemoryWarning(const char*,int,int);
-void* ScanHashTableKey32(unsigned int,void*,int,int,int);
-void* ScanHashTableKey16(unsigned short,void*,int,int,int);
-void* ScanHashTableKey8(unsigned char,void*,int,int,int);
-int eStreamPackLoaderSortLoadEntries(eStreamPackLoadEntryInfo*,eStreamPackLoadEntryInfo*);
+void PrintStreamingPackMemoryWarning(const char* malloc_name,int malloc_size,int memory_pool_num);
+void* ScanHashTableKey32(unsigned int key_value,void* table_start,int table_length,int entry_key_offset,int entry_size);
+void* ScanHashTableKey16(unsigned short key_value,void* table_start,int table_length,int entry_key_offset,int entry_size);
+void* ScanHashTableKey8(unsigned char key_value,void* table_start,int table_length,int entry_key_offset,int entry_size);
+int eStreamPackLoaderSortLoadEntries(eStreamPackLoadEntryInfo* first,eStreamPackLoadEntryInfo* second);

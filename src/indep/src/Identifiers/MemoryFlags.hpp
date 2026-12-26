@@ -1,0 +1,23 @@
+#pragma once
+
+const int B_MEMORY_ALIGNMENT_MASK = 0x1FFC;
+const int B_MEMORY_ALIGN_128 = 0x2000;
+const int B_MEMORY_ALIGN_128_FROM_TOP = 0x2040;
+const int B_MEMORY_ALIGN_16 = 0x400;
+const int B_MEMORY_ALIGN_32 = 0x800;
+const int B_MEMORY_ALIGN_64 = 0x1000;
+const int B_MEMORY_ALIGN_64_FROM_TOP = 0x1040;
+const unsigned int B_MEMORY_ALIGN_64_FROM_TOP_UINT = 0x1040u;
+const unsigned int B_MEMORY_ALIGN_64_UINT = 0x1000u;
+const int B_MEMORY_ALLOCATION_PATTERN = 0xAA;
+const int B_MEMORY_BEST_FIT = 0x80;
+const int B_MEMORY_FILL_PATTERN = 0xEE;
+const int B_MEMORY_FROM_TOP = 0x40;
+const unsigned int B_MEMORY_FROM_TOP_UINT = 0x40u;
+const int B_MEMORY_POOL7_ALIGN_128 = 0x2007;
+const int B_MEMORY_POOL7_ALIGN_128_BEST_FIT = 0x2087;
+const int B_MEMORY_POOL7_ALIGN_128_FROM_TOP = 0x2047;
+const int B_MEMORY_POOL7_FROM_TOP = 0x47;
+const int B_MEMORY_POOL_MASK = 0xF;
+
+const unsigned int CHUNK_CONTAINER_BIT = 0x80000000u;

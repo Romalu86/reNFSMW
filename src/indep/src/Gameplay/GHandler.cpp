@@ -1,3 +1,4 @@
+#include "../Identifiers/Attributes.hpp"
 #include "GHandler.h"
 #include "../Lua/LuaPostOffice.h"
 #include <cstring>
@@ -35,13 +36,13 @@ struct MessageFilterHeader
     Query::StaticData mQueryData;
 };
 
-void GHandler::Attach(lua_State* state)
+void GHandler::Attach(lua_State* luaState)
 {
     unsigned char stackBuffer[4096];
     if (!mAttached)
     {
         const Attrib::Blob* blob = static_cast<const Attrib::Blob*>(
-            GetAttributePointer(0x9A4A020Au, 0));
+            GetAttributePointer(GAMEPLAY_ATTRIBUTE_KEY_BYTECODE, 0));
         if (!blob) return;
         unsigned char* data = const_cast<unsigned char*>(
             static_cast<const unsigned char*>(blob->GetData()));
@@ -61,13 +62,13 @@ void GHandler::Attach(lua_State* state)
                     buffer = allocated;
                 }
                 LZDecompress(data, buffer);
-                result = lua_dobuffer(state, reinterpret_cast<const char*>(buffer),
+                result = lua_dobuffer(luaState, reinterpret_cast<const char*>(buffer),
                                      header->UncompressedSize, "Handler");
                 if (allocated)
                     delete[] allocated;
             }
             else
-                result = lua_dobuffer(state, reinterpret_cast<const char*>(data),
+                result = lua_dobuffer(luaState, reinterpret_cast<const char*>(data),
                                      size, "Handler");
             LZByteSwapHeader(header);
             if (result == 0)
@@ -76,13 +77,13 @@ void GHandler::Attach(lua_State* state)
     }
 }
 
-void GHandler::Detach(lua_State* state)
+void GHandler::Detach(lua_State* luaState)
 {
     if (mAttached)
     {
-        lua_pushstring(state, CollectionName());
-        lua_pushnil(state);
-        lua_settable(state, LUA_GLOBALSINDEX);
+        lua_pushstring(luaState, CollectionName());
+        lua_pushnil(luaState);
+        lua_settable(luaState, LUA_GLOBALSINDEX);
         mAttached = false;
     }
 }
@@ -97,7 +98,7 @@ bool GHandler::MessagePassesFilters(LuaMessageDeliveryInfo* deliveryInfo)
     for (unsigned int onFilter = 0; onFilter < Num_FilterBlocks(); ++onFilter)
     {
         const Attrib::Blob* blob = static_cast<const Attrib::Blob*>(
-            GetAttributePointer(0x56E1436Du, onFilter));
+            GetAttributePointer(GAMEPLAY_ATTRIBUTE_KEY_FILTER_BLOCKS, onFilter));
         if (blob)
         {
             MessageFilterHeader* header = static_cast<MessageFilterHeader*>(
@@ -129,18 +130,18 @@ bool GHandler::MessagePassesFilters(LuaMessageDeliveryInfo* deliveryInfo)
 
 void GHandler::ExecuteScriptedHandler(LuaMessageDeliveryInfo* deliveryInfo)
 {
-    lua_State* state = deliveryInfo->GetLuaState();
-    Attach(state);
-    lua_pushstring(state, CollectionName());
-    lua_gettable(state, LUA_GLOBALSINDEX);
-    lua_pushvalue(state, -3);
-    lua_pushvalue(state, -5);
-    lua_pushvalue(state, -4);
-    lua_call(state, 3, 0);
+    lua_State* luaState = deliveryInfo->GetLuaState();
+    Attach(luaState);
+    lua_pushstring(luaState, CollectionName());
+    lua_gettable(luaState, LUA_GLOBALSINDEX);
+    lua_pushvalue(luaState, -3);
+    lua_pushvalue(luaState, -5);
+    lua_pushvalue(luaState, -4);
+    lua_call(luaState, 3, 0);
 }
 
-GHandler::GHandler(const unsigned int& collection)
-    : GRuntimeInstance(collection, kGameplayObjType_Handler), mAttached(false)
+GHandler::GHandler(const unsigned int& handlerKey)
+    : GRuntimeInstance(handlerKey, kGameplayObjType_Handler), mAttached(false)
 {
 }
 
@@ -148,4 +149,3 @@ GHandler::~GHandler()
 {
     Detach(LuaRuntime::Get().GetState());
 }
-

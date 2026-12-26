@@ -13,20 +13,18 @@ extern SlotPool* WorldModelSlotPool;
 struct ModelHeirarchy;
 class SpaceNode;
 
-// Original named layout plus the registered PC-only byte at+0x2D. Its original
-// spelling remains unknown; pcFlag2D records the observed storage without a name claim.
 class WorldModel : public bTNode<WorldModel>
 {
-    friend struct VC71Stage18EmissionAccess;
+    friend struct WorldMemberBindings;
 public:
     WorldModel(unsigned int name_hash,bMatrix4* matrix,bool add_lighting);
     WorldModel(unsigned int* lod_name_hash,bMatrix4* matrix,bool add_lighting);
-    WorldModel(SpaceNode*,unsigned int*,bool);
-    WorldModel(const ModelHeirarchy*,unsigned int,bool);
+    WorldModel(SpaceNode* spacenode,unsigned int* lod_name_hash,bool add_lighting);
+    WorldModel(const ModelHeirarchy* heirarchy,unsigned int heirarchy_index,bool add_lighting);
     ~WorldModel();
-    static void* operator new(size_t) { return bOMalloc(WorldModelSlotPool); }
+    static void* operator new(size_t size) { return bOMalloc(WorldModelSlotPool); }
     static void operator delete(void* memory) { bFree(WorldModelSlotPool,memory); }
-    // PC005E29F0..005E2A3D; original own definition in WorldModel.hpp.
+
     void SetMatrix(bMatrix4* matrix)
     {
         if (matrix)
@@ -53,15 +51,15 @@ public:
     eModel* GetModel();
     unsigned int GetNameHash();
     const char* GetName();
-    void GetLocalBoundingBox(bVector3*,bVector3*);
-    void AttachReplacementTextureTable(eReplacementTextureTable*,int);
-    void RenderNode(const ModelHeirarchy*,unsigned int,eView*,int,bMatrix4*,const bMatrix4*);
-    void RenderModel(eModel*,eView*,int,bMatrix4*,const bMatrix4*);
+    void GetLocalBoundingBox(bVector3* min_ext,bVector3* max_ext);
+    void AttachReplacementTextureTable(eReplacementTextureTable* replacement_texture_table,int num_textures);
+    void RenderNode(const ModelHeirarchy* heirarchy,unsigned int nodeIndex,eView* view,int exc_flag,bMatrix4* blended_matrices,const bMatrix4* matrix);
+    void RenderModel(eModel* render_model,eView* view,int exc_flag,bMatrix4* blended_matrices,const bMatrix4* matrix);
     void Render(eView* view,int exc_flag);
     void SetEnabledFlag(bool enabled) { mEnabled = enabled; }
     void SetAddLighting(bool enabled) { mAddLighting = enabled; }
 private:
-    // PC implementation recovered; exact original name/address binding is provisional.
+
     void Construct(SpaceNode* spacenode,bMatrix4* matrix,const ModelHeirarchy* heirarchy,unsigned int heirarchy_index,bool add_lighting);
     eModel* pModel;
     eModel* pReflectionModel;
@@ -78,8 +76,7 @@ private:
     bool mAddLighting;
     unsigned char mDamageLevel;
 public:
-    // Provisional PC-only field: visibility was an unproved declaration choice.
-    // Native GIcon construction writes this byte at+2D directly.
+
     bool pcFlag2D;
 private:
     SpaceNode* pSpaceNode;

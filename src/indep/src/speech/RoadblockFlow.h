@@ -5,8 +5,6 @@
 class MNotifySpeechStatus; class MReqBackup; class MReqRoadBlock; class MNotifyMusicFlow; class IRoadBlock;
 namespace Speech {
 
-
-
 struct RoadblockFlow : public SpeechFlow {
     enum State {
         kTransition = -1,
@@ -36,23 +34,21 @@ struct RoadblockFlow : public SpeechFlow {
         REQ_SERVICE = 1 << 28,
     };
 
-    RoadblockFlow(); 
+    RoadblockFlow();
 
     ~RoadblockFlow() ;
 
-    
     void Update() ;
     bool IsTransitionable() ;
     void Reset() ;
 
     void NailedSomethingInRB(unsigned int what);
 
-    
     bool HasNailedSpikes();
 
   private:
-    RoadblockFlow(const RoadblockFlow &);
-    RoadblockFlow &operator=(const RoadblockFlow &);
+    RoadblockFlow(const RoadblockFlow & roadblockFlow);
+    RoadblockFlow &operator=(const RoadblockFlow & other);
 
     void Request();
 
@@ -76,27 +72,26 @@ struct RoadblockFlow : public SpeechFlow {
 
     void MessageEventComplete(const MNotifySpeechStatus &message);
 
-    Timer mT_setup;           
-    Timer mT_engaged;         
-    Timer mT_averted;         
-    Timer mT_reset;           
-    float mLoDist2RB;         
-    unsigned int mFlags;      
-    int mSpikeOffset;         
-    IRoadBlock *mPertinentRB; 
-    int mNumBlocks;           
+    Timer mT_setup;
+    Timer mT_engaged;
+    Timer mT_averted;
+    Timer mT_reset;
+    float mLoDist2RB;
+    unsigned int mFlags;
+    int mSpikeOffset;
+    IRoadBlock *mPertinentRB;
+    int mNumBlocks;
 
-    Hermes::HHANDLER mMsgReqHeliJoinRB; 
+    Hermes::HHANDLER mMsgReqHeliJoinRB;
 
-    Hermes::HHANDLER mMsgRoadBlockDodged; 
+    Hermes::HHANDLER mMsgRoadBlockDodged;
 
-    Hermes::HHANDLER mMsgPosition; 
+    Hermes::HHANDLER mMsgPosition;
 
-    Hermes::HHANDLER mMsgNotifyEventCompletion; 
+    Hermes::HHANDLER mMsgNotifyEventCompletion;
 };
 
 };
-
 
 inline bool Speech::RoadblockFlow::HasNailedSpikes()
 {

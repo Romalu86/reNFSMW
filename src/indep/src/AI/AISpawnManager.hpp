@@ -1,21 +1,19 @@
 #pragma once
 #include "../../libs/support/utility/UMath.h"
 
-// Proven class declaration shared by its original CPP owners.
-// The historical declaration include path is unconfirmed.
 class AISpawnManager {
     friend struct SpawnManagerBindings;
     friend struct CopManagerBindings;
 protected:
-    AISpawnManager(float,float);
+    AISpawnManager(float minSpawnDist,float maxSpawnDist);
     virtual ~AISpawnManager();
-    void GetBasePosition(UMath::Vector3&);
-    void GetBaseForwardVector(UMath::Vector3&);
-    bool RespawnAvailable(const UMath::Vector3&,float);
-    bool GetSpawnLocation(short&,char&,float&);
-    bool CheckSpawnPosition(const UMath::Vector3&,bool,int,int,bool);
+    void GetBasePosition(UMath::Vector3& basePos);
+    void GetBaseForwardVector(UMath::Vector3& baseForwardVec);
+    bool RespawnAvailable(const UMath::Vector3& position,float radius);
+    bool GetSpawnLocation(short& segInd,char& laneInd,float& timeStep);
+    bool CheckSpawnPosition(const UMath::Vector3& checkPos,bool checkLane,int laneInd,int nodeInd,bool bCheckDist);
 private:
-    bool GetSpawnPointOnSegment(short&,char&,float&);
+    bool GetSpawnPointOnSegment(short& segInd,char& laneInd,float& timeStep);
     void RefreshSpawnData();
     float mMinSpawnDist;
     float mMaxSpawnDist;
@@ -25,5 +23,4 @@ private:
     static int mNumSpawnSegments;
 };
 
-// Shared actual initialized word, native8EB34C. One owner is retained.
 extern unsigned int SpawnDistanceScale[1];

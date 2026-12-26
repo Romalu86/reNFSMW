@@ -3,8 +3,8 @@
 class RepSheetIcon : public IconOption
 {
 public:
-    RepSheetIcon(unsigned int,unsigned int,unsigned int); ~RepSheetIcon() ;
-    void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ;
+    RepSheetIcon(unsigned int tex_hash,unsigned int name_hash,unsigned int the_id); ~RepSheetIcon() ;
+    void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ;
     unsigned int id;
 };
 
@@ -24,11 +24,11 @@ inline RepSheetIcon::~RepSheetIcon()
 class uiRepSheetMain : public IconScrollerMenu
 {
 public:
-    uiRepSheetMain(ScreenConstructorData*);~uiRepSheetMain() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    uiRepSheetMain(ScreenConstructorData* sd);~uiRepSheetMain() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
 private:
-    void Setup() ;void ScrollRival(eScrollDir);
+    void Setup() ;void ScrollRival(eScrollDir dir);
     void PcRefreshRival();
     bool bIsInGame,bBossAvailable,bBossBeaten;FEImage *pRivalImg,*pTagImg;
     unsigned int defeatedTextureHash_;uiRepSheetRivalStreamer RivalStreamer;

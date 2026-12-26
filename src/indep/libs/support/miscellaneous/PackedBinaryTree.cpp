@@ -1,9 +1,5 @@
 #include "PackedBinaryTree.h"
 
-// R26: complete native operations. The descriptive names are provisional;
-// the original PackedBinaryTree.cpp owner is present in the PS2 source tree.
-// PC 005CD0D0..005CD126. Keep x86's masked shift counts, including the
-// nonterminating behavior for counts exceeding a representable full tree.
 __declspec(noinline) unsigned int PcPackedTreeLeftCount(unsigned int count)
 {
     if (count <= 1u)
@@ -20,8 +16,6 @@ __declspec(noinline) unsigned int PcPackedTreeLeftCount(unsigned int count)
     return LowBitMask(height - 1u) - missing + partial;
 }
 
-// PC 005CD130..005CD1A0. The left subtree is recursive; the native right
-// subtree traversal updates the arguments and repeats without another call.
 void PcGenerateSubTreeOrdering(unsigned int* ordering,
                                        unsigned int count,
                                        unsigned int first,
@@ -45,7 +39,6 @@ void PcGenerateSubTreeOrdering(unsigned int* ordering,
     }
 }
 
-// PC 005CD1A0..005CD1B7. This is the complete standalone entry boundary.
 void PcGeneratePackedBinaryTreeOrdering(unsigned int* ordering,
                                          unsigned int count)
 {

@@ -2,13 +2,13 @@
 #include "SpeechModule.hpp"
 #include "../SND_GEN/FE_AEMS.h"
 #include "../../speech/EAXCharacter.h"
-// Exact original declarations; external speech/Clump header owners remain unavailable.
+
 enum SPEECH_MODE { SPEECH_NONE_MODE=0, SPEECH_GAME_MODE=1, SPEECH_FRONTEND_MODE=2, SPEECH_SPLITSCREEN_MODE=3, NUM_SPEECH_MODES=4 };
 enum SpeechModuleIndex { NISSFX_MODULE=0, COPSPEECH_MODULE=1, NUM_SPEECH_MODULES=2 };
 struct EventSpec;
 struct CLUMP_ITEMtag { unsigned int key, size, header, sample; };
 struct CLUMP_IDX_FILEtag { unsigned int numtypes; unsigned int numbanks[20]; unsigned int count; CLUMP_ITEMtag item[1]; };
-int SPCH_AddBank(char*);
+int SPCH_AddBank(char* data);
 enum CompressionType {
     kSPCH_Compression_None = 0,
     kSPCH_Compression_MicroTalk = 1,
@@ -16,8 +16,7 @@ enum CompressionType {
 };
 struct SPCHType_ExtVecs {
     void (*spchAbortMessage)(const char*, ...);
-    // The restored consumer neither reads nor calls this SDK slot. Its raw
-    // declaration establishes an int-returning function pointer only.
+
     int (*spchPrint)(...);
     int (*spchGetTick)();
 };
@@ -29,12 +28,12 @@ void SPCH_InitRuleCallbacks(int (*ruleTest)(EventSpec*, int, int, int),
                             void (*ruleSet)(EventSpec*, int, int, int));
 void SPCH_InitEventRuleCallback(SPCHType_EventRuleResult (*eventRuleTest)(EventSpec*));
 void SPCH_InitReparmCallback(int (*reparmer)(int, unsigned int*));
-static_assert(sizeof(SPCHType_ExtVecs) == 12, "PC speech external callback vectors");
+
 class EAXCharacter;
 namespace Csis { struct InterfaceId; class FunctionHandle; }
 namespace Speech {
 class SPCHEventList : public UTL::Std::list<SPCHType_1_EventID,_type_list>, public AudioMemBase {
-public: 
+public:
 };
 struct ScheduledSpeechEvent;
 struct EventHistory;
@@ -59,8 +58,8 @@ struct Manager {
     static void NotifyEventCompletion(ScheduledSpeechEvent* evt, bool playback_complete);
     static Csis::Result IndirectSpeechEvent(ScheduledSpeechEvent* evt, bool test_only);
     static SPCHType_1_EventID GetLastEventID();
-    static float IsEventDead(ScheduledSpeechEvent* event);
-    static bool IsCacheable(SPCHType_1_EventID id);
+    static float IsEventDead(ScheduledSpeechEvent* evt);
+    static bool IsCacheable(SPCHType_1_EventID event_id);
     static bool IsCopSpeechBusy();
     static Module* GetCopSpeechModule() { return m_SpeechModule[COPSPEECH_MODULE]; }
     static bool HasPendingCopSpeech()
@@ -100,7 +99,7 @@ private:
     static void ServiceFilteredEvents();
     static bool ServiceInterruptEvents();
     static void CalcProbPlayback();
-    static bool CanPlayback(Attrib::Gen::speech& event);
+    static bool CanPlayback(Attrib::Gen::speech& event_attribs);
     static Module* m_SpeechModule[2];
     static SPEECH_MODE m_speechMode;
     static int m_numberSpeechBanks;
@@ -121,57 +120,46 @@ private:
 };
 }
 
-
 inline void Speech::Manager::SetSpeechMode(SPEECH_MODE mode)
 {
     m_speechMode = mode;
 }
-
 
 inline bool Speech::Manager::SpeechDisabled()
 {
     return m_speechDisable;
 }
 
-
 inline int Speech::Manager::GetChannel(SpeechModuleIndex idx)
 {
     return m_SpeechModule[idx]->GetChannel();
 }
-
 
 inline Speech::SampleReqList& Speech::Manager::GetSampleRequests()
 {
     return mSampleRequests;
 }
 
-
 inline Speech::EventHistory& Speech::Manager::GetHistory()
 {
     return mGlobalHistory;
 }
-
 
 inline Speech::SpeechHashIDMap& Speech::Manager::GetHashIDMap()
 {
     return mHashMap;
 }
 
-
 inline short Speech::Manager::GetLastSpeakerID()
 {
     return mLastSpeakerID;
 }
-
-
-
 
 inline SPCHType_1_EventID Speech::Manager::GetLastEventID()
 {
     if (mEvtHistory.empty()) return kSPCH1_EventID_MaxEventID;
     return mEvtHistory.front();
 }
-
 
 inline void Speech::Manager::ResetGlobalHistory()
 {

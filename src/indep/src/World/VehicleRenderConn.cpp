@@ -1,3 +1,5 @@
+#include "../Identifiers/WorldFlags.hpp"
+#include "../Identifiers/Graphics.hpp"
 #include "CarRenderInfo.hpp"
 #include "VehicleRenderConn.h"
 #include "CarLoader.hpp"
@@ -17,24 +19,16 @@ namespace VehicleFX { enum ID; }
 extern float RealTimeElapsed;
 extern int UsePrecompositeVinyls;
 
-// Original static member0182C3A8; PC903690 initial value is0x0FFF.
-int VehicleRenderConn::mOpenSkinSlots=0x0FFF;
-
-
-
+int VehicleRenderConn::mOpenSkinSlots=VEHICLE_ALL_SKIN_SLOTS_FREE;
 
 void RefreshAllFrontEndCarRenderInfos(CarType type);
 
-// Original own constructor01826DEC; complete PC inlining00750BF8..00750C14
-// copies exactly the local matrix and initializes the two observed fields.
 VehicleRenderConn::Effect::Effect(const bMatrix4* matrix)
 {
     PcCopyMatrix4(&mLocalMatrix,matrix);
     mEmitterGroup=0;mKey=0;
 }
 
-// Original class allocation interface; native OnLoaded calls FastMem::Alloc
-// with the actual96-byte object size and zero allocation parameters.
 void* VehicleRenderConn::Effect::operator new(std::size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size),0);
@@ -55,21 +49,21 @@ void VehicleRenderConn::Effect::Stop()
     if (mEmitterGroup) mEmitterGroup->Disable();
 }
 
-void HandleEmitterGroupDelete(void* parameter, EmitterGroup*)
+void HandleEmitterGroupDelete(void* parameter, EmitterGroup* grp)
 {
     static_cast<VehicleRenderConn::Effect*>(parameter)->ResetEmitterGroup();
 }
 
 void VehicleRenderConn::Effect::Fire(const bMatrix4* worldmatrix,
-    unsigned int emitterkey, float intensity, const bVector3* velocity) const
+    unsigned int emitterkey, float emitter_intensity, const bVector3* inherit_velocity) const
 {
     Attrib::Gen::emittergroup attributes(emitterkey,0,0);
     if (attributes.GetCollection())
     {
-        EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(attributes.GetCollection(),0x10C00000u);
+        EmitterGroup* group=gEmitterSystem.CreateEmitterGroup(attributes.GetCollection(),EMITTER_FLAGS_VEHICLE_EFFECT);
         if (group)
         {
-            group->SetIntensity(intensity);
+            group->SetIntensity(emitter_intensity);
             group->MakeOneShot(true);
             group->SetAutoUpdate(true);
             if (worldmatrix)
@@ -79,14 +73,14 @@ void VehicleRenderConn::Effect::Fire(const bMatrix4* worldmatrix,
                 group->SetLocalWorld(&matrix);
             }
             else group->SetLocalWorld(&mLocalMatrix);
-            if (!(velocity)) return;
-            group->SetInheritVelocity(velocity);
+            if (!(inherit_velocity)) return;
+            group->SetInheritVelocity(inherit_velocity);
         }
     }
 }
 
 void VehicleRenderConn::Effect::Update(const bMatrix4* worldmatrix,
-    unsigned int emitterkey, float dT, float intensity, const bVector3* velocity)
+    unsigned int emitterkey, float dT, float emitter_intensity, const bVector3* inherit_velocity)
 {
     if (emitterkey != mKey)
     {
@@ -100,7 +94,7 @@ void VehicleRenderConn::Effect::Update(const bMatrix4* worldmatrix,
         if (!emitterkey) return;
         Attrib::Gen::emittergroup attributes(emitterkey,0,0);
         if (!attributes.GetCollection()) return;
-        mEmitterGroup=gEmitterSystem.CreateEmitterGroup(attributes.GetCollection(),0x10800000u);
+        mEmitterGroup=gEmitterSystem.CreateEmitterGroup(attributes.GetCollection(),EMITTER_FLAGS_VEHICLE_EMITTER);
         if (mEmitterGroup)
             mEmitterGroup->SubscribeToDeletion(this,HandleEmitterGroupDelete);
     }
@@ -114,9 +108,9 @@ void VehicleRenderConn::Effect::Update(const bMatrix4* worldmatrix,
         }
         else mEmitterGroup->SetLocalWorld(&mLocalMatrix);
         mEmitterGroup->Enable();
-        mEmitterGroup->SetIntensity(intensity);
+        mEmitterGroup->SetIntensity(emitter_intensity);
         mEmitterGroup->MakeOneShot(false);
-        if (velocity) mEmitterGroup->SetInheritVelocity(velocity);
+        if (inherit_velocity) mEmitterGroup->SetInheritVelocity(inherit_velocity);
         mEmitterGroup->Update(dT);
     }
 }
@@ -133,7 +127,6 @@ VehicleRenderConn::VehicleRenderConn(const Sim::ConnectionData& data, CarType ty
 
 void VehicleRenderConn::OnClose() { delete this; }
 
-// PC0075D100..0075D19A; own PS2 destructor0182AADC.
 VehicleRenderConn::~VehicleRenderConn()
 {
     if(mRenderInfo) mRenderInfo->SetCollider(0);
@@ -144,7 +137,6 @@ VehicleRenderConn::~VehicleRenderConn()
     Unload();
 }
 
-// PC0075D220..0075D31F; own PS2 Load0182C3CC.
 bool VehicleRenderConn::Load(unsigned int worldid,CarRenderUsage usage,bool commit,
     const FECustomizationRecord* customizations)
 {
@@ -172,8 +164,6 @@ bool VehicleRenderConn::Load(unsigned int worldid,CarRenderUsage usage,bool comm
     return true;
 }
 
-// PC007605B0..007606C6; own PS2 UpdateLoading0182A7AC. The native caller
-// RenderConn::UpdateLoading tail-jumps here; its loaded test is inlined.
 void VehicleRenderConn::UpdateLoading()
 {
     List& list=GetList();
@@ -181,8 +171,8 @@ void VehicleRenderConn::UpdateLoading()
         VehicleRenderConn* connection=*current;
         if(connection->mState==S_Loading &&
             TheCarLoader.IsLoaded(connection->mRideInfo->GetCarLoaderHandle())) {
-            CarRenderInfo* info=new("CarRenderInfo", 0) CarRenderInfo(connection->mRideInfo);
-            connection->OnLoaded(info);
+            CarRenderInfo* carRenderInfo=new("CarRenderInfo", 0) CarRenderInfo(connection->mRideInfo);
+            connection->OnLoaded(carRenderInfo);
         }
     }
 }
@@ -258,14 +248,13 @@ void VehicleRenderConn::FetchData(float dT)
         (*current)->OnFetch(dT);
 }
 
-
 unsigned int VehicleRenderConn::FindPart(CAR_PART_ID slot)
 {
     unsigned int modelid=0;
     if (slot>=0) {
-        CarRenderInfo* info=mRenderInfo;
-        if (info && slot<=76) {
-            eModel* model=reinterpret_cast<eModel*>(info->mCarPartModels[slot][0][info->mMinLodLevel].mModel & ~3u);
+        CarRenderInfo* carRenderInfo=mRenderInfo;
+        if (carRenderInfo && slot<=76) {
+            eModel* model=reinterpret_cast<eModel*>(carRenderInfo->mCarPartModels[slot][0][carRenderInfo->mMinLodLevel].mModel & ~3u);
             if (model) modelid=model->NameHash;
         }
     }
@@ -283,8 +272,6 @@ void VehicleRenderConn::ShowPart(CAR_PART_ID slot)
 {
     if (mRenderInfo) mRenderInfo->HideCarPart(slot,false);
 }
-
-
 
 void VehicleRenderConn::RefreshRenderInfo() { mRenderInfo->Refresh(); }
 
@@ -332,8 +319,7 @@ void RefreshAllRenderInfo(CarType type)
 }
 
 #include "../Main/Event.h"
-// Original generated event consumer declaration, matching the existing
-// Generated/Events/ECommitRenderAssets.cpp. Declaration-only, zero credit.
+
 class ECommitRenderAssets : public Event {
 public:
     struct StaticData : public Event::StaticData {};
@@ -341,7 +327,6 @@ public:
     virtual ~ECommitRenderAssets();
     virtual const char* GetEventName() const;
 };
-
 
 void VehicleRenderConn::SetupLoading(bool commit)
 {
@@ -354,12 +339,11 @@ void VehicleRenderConn::SetupLoading(bool commit)
 #include "../Physics/Bounds.h"
 #include "../World/WCollider.h"
 
-
 void VehicleRenderConn::OnLoaded(CarRenderInfo* render_info)
 {
     mState=S_Loaded;
     if (render_info) {
-        if (!mWCollider) mWCollider=WCollider::Create(mWorldRef.GetWorldID(),WCollider::kColliderShape_Cylinder,0x1Cu,0);
+        if (!mWCollider) mWCollider=WCollider::Create(mWorldRef.GetWorldID(),WCollider::kColliderShape_Cylinder,WORLD_COLLIDER_ALL_UPDATE_TYPES,0);
         render_info->SetCollider(mWCollider);
     }
     mRenderInfo=render_info;
@@ -381,7 +365,6 @@ void VehicleRenderConn::OnLoaded(CarRenderInfo* render_info)
     }
 }
 
-// PC00738B40..00738BB2; complete operation, original binding provisional.
 void VehicleRenderConn::GetRenderMatrix(bMatrix4* matrix)
 {
     PcCopyMatrix4(matrix, mWorldRef.GetMatrix());
@@ -393,9 +376,8 @@ void VehicleRenderConn::GetRenderMatrix(bMatrix4* matrix)
     matrix->v3.z -= rotOffset.z;
 }
 
-int FlareDiv=8; // Native00903694; original global FDR30 0182CCE4.
+int FlareDiv=8;
 
-// Native00744E20..00745137; original own source scope0182D3EC.
 void VehicleRenderConn::RenderFlares(eView* view,int reflection,int renderFlareFlags)
 {
     List& list=GetList();
@@ -419,17 +401,17 @@ void VehicleRenderConn::RenderFlares(eView* view,int reflection,int renderFlareF
         }
         car_render_info->RenderFlaresOnCar(view,&offset2,&render_matrix,
             0,reflection,renderFlareFlags);
-        CarRenderInfo* info=conn->mRenderInfo;
+        CarRenderInfo* carRenderInfo=conn->mRenderInfo;
         if (reflection) continue;
         if (view->ID==EVIEW_PLAYER1 || view->ID==EVIEW_PLAYER2)
         {
-            if (info->matrixIndex<0) info->matrixIndex=0;
-            ++info->matrixIndex;
-            if (info->matrixIndex>=3) info->matrixIndex=0;
-            PcCopyMatrix4(&info->LastFewMatrices[info->matrixIndex],&render_matrix);
-            info->LastFewPositions[info->matrixIndex].x=offset2.x;
-            info->LastFewPositions[info->matrixIndex].y=offset2.y;
-            info->LastFewPositions[info->matrixIndex].z=offset2.z;
+            if (carRenderInfo->matrixIndex<0) carRenderInfo->matrixIndex=0;
+            ++carRenderInfo->matrixIndex;
+            if (carRenderInfo->matrixIndex>=3) carRenderInfo->matrixIndex=0;
+            PcCopyMatrix4(&carRenderInfo->LastFewMatrices[carRenderInfo->matrixIndex],&render_matrix);
+            carRenderInfo->LastFewPositions[carRenderInfo->matrixIndex].x=offset2.x;
+            carRenderInfo->LastFewPositions[carRenderInfo->matrixIndex].y=offset2.y;
+            carRenderInfo->LastFewPositions[carRenderInfo->matrixIndex].z=offset2.z;
         }
         const bVector3* velocity=conn->GetVelocity();
         const long double speed=std::sqrt(
@@ -439,12 +421,12 @@ void VehicleRenderConn::RenderFlares(eView* view,int reflection,int renderFlareF
         if (!(speed>0.20000000298023224f) || !car_render_info->NOSstate) continue;
         for (int i=3;i>0;--i)
         {
-            const int first=(info->matrixIndex+i+1)%3;
-            const int second=(info->matrixIndex+i+2)%3;
+            const int first=(carRenderInfo->matrixIndex+i+1)%3;
+            const int second=(carRenderInfo->matrixIndex+i+2)%3;
             bVector3 delta;
-            delta.x=info->LastFewPositions[second].x-info->LastFewPositions[first].x;
-            delta.y=info->LastFewPositions[second].y-info->LastFewPositions[first].y;
-            delta.z=info->LastFewPositions[second].z-info->LastFewPositions[first].z;
+            delta.x=carRenderInfo->LastFewPositions[second].x-carRenderInfo->LastFewPositions[first].x;
+            delta.y=carRenderInfo->LastFewPositions[second].y-carRenderInfo->LastFewPositions[first].y;
+            delta.z=carRenderInfo->LastFewPositions[second].z-carRenderInfo->LastFewPositions[first].z;
             for (int j=0;j<FlareDiv;)
             {
                 ++j;
@@ -457,10 +439,10 @@ void VehicleRenderConn::RenderFlares(eView* view,int reflection,int renderFlareF
                 d2->x=static_cast<float>(scaledX);
                 d2->y=static_cast<float>(scaledY);
                 d2->z=scaledZ;
-                d2->x=static_cast<float>(scaledX+info->LastFewPositions[first].x);
-                d2->y=static_cast<float>(scaledY+info->LastFewPositions[first].y);
-                d2->z=scaledZ+info->LastFewPositions[first].z;
-                info->RenderFlaresOnCar(view,d2,&info->LastFewMatrices[first],8,0,2);
+                d2->x=static_cast<float>(scaledX+carRenderInfo->LastFewPositions[first].x);
+                d2->y=static_cast<float>(scaledY+carRenderInfo->LastFewPositions[first].y);
+                d2->z=scaledZ+carRenderInfo->LastFewPositions[first].z;
+                carRenderInfo->RenderFlaresOnCar(view,d2,&carRenderInfo->LastFewMatrices[first],8,0,2);
             }
         }
     }

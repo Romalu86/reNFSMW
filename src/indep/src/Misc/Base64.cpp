@@ -17,54 +17,49 @@ const unsigned long Base64::decode_table[128]={
     41,42,43,44,45,46,47,48,49,50,51,255,255,255,255,255
 };
 
-// Complete PC00653100..00653230. Preserve the native capacity comparison
-// (written+3 although a complete group writes four bytes), and count all
-// groups even if no destination or insufficient destination space is supplied.
-unsigned long Base64::Encode(const void* input,unsigned long inputLength,
-                            void* output,unsigned long outputLength,bool terminate)
+unsigned long Base64::Encode(const void* input,unsigned long source_buflen,
+                            void* output,unsigned long dest_buflen,bool terminate)
 {
     if (!input)
         return 0;
     const unsigned char* source=static_cast<const unsigned char*>(input);
     unsigned char* destination=static_cast<unsigned char*>(output);
     unsigned long consumed=0,written=0;
-    while (consumed<inputLength)
+    while (consumed<source_buflen)
     {
-        const unsigned char first=consumed<inputLength?source[consumed]:0;
-        const unsigned char second=consumed+1<inputLength?source[consumed+1]:0;
-        const unsigned char third=consumed+2<inputLength?source[consumed+2]:0;
+        const unsigned char first=consumed<source_buflen?source[consumed]:0;
+        const unsigned char second=consumed+1<source_buflen?source[consumed+1]:0;
+        const unsigned char third=consumed+2<source_buflen?source[consumed+2]:0;
         consumed+=3;
-        if (destination && outputLength>=written+3)
+        if (destination && dest_buflen>=written+3)
         {
             destination[written]=encode_table[first>>2];
             destination[written+1]=encode_table[((first&3)<<4)|(second>>4)];
-            destination[written+2]=consumed==inputLength+2?'=':
-                encode_table[((second&15)<<2)|(third>>6)];
-            destination[written+3]=consumed>=inputLength+1?'=':
-                encode_table[third&63];
+            destination[written+2]=consumed==source_buflen+2?static_cast<int>('='):
+                static_cast<unsigned char>(encode_table[((second&15)<<2)|(third>>6)]);
+            destination[written+3]=consumed>=source_buflen+1?static_cast<int>('='):
+                static_cast<unsigned char>(encode_table[third&63]);
         }
         written+=4;
     }
-    if (terminate)
+    if (terminate==true)
     {
-        if (destination && outputLength>written)
+        if (destination && dest_buflen>written)
             destination[written]=0;
         ++written;
     }
     return written;
 }
 
-// Complete PC00653230..006533A2. Signed character table indexing and the
-// permissive placement of '=' are retained; this does not add a text validator.
-unsigned long Base64::Decode(const void* input,unsigned long inputLength,
-                            void* output,unsigned long outputLength)
+unsigned long Base64::Decode(const void* input,unsigned long source_buflen,
+                            void* output,unsigned long dest_buflen)
 {
-    if (!input || (inputLength&3))
+    if (!input || (source_buflen&3))
         return 0;
     const signed char* source=static_cast<const signed char*>(input);
     unsigned char* destination=static_cast<unsigned char*>(output);
     unsigned long consumed=0,written=0;
-    while (consumed<inputLength)
+    while (consumed<source_buflen)
     {
         const int first=source[consumed],second=source[consumed+1],
                   third=source[consumed+2],fourth=source[consumed+3];
@@ -75,7 +70,7 @@ unsigned long Base64::Decode(const void* input,unsigned long inputLength,
             (decode_table[fourth]==255 && fourth!='='))
             return 0;
         const unsigned long count=third=='='?1:fourth=='='?2:3;
-        if (destination && outputLength>=written+2)
+        if (destination && dest_buflen>=written+2)
         {
             destination[written]=static_cast<unsigned char>(
                 (decode_table[first]<<2)|(decode_table[second]>>4));

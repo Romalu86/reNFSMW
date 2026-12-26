@@ -5,10 +5,8 @@
 #include <float.h>
 #include <ymath.h>
 
-// The x86 static CRT rounds in the current x87 direction, including ties to
-// even. Its status helper accepts native exception bits, not _SW_* masks.
-extern "C" double __cdecl _frnd(double);
-extern "C" void __cdecl _set_statfp(unsigned int);
+extern "C" double __cdecl _frnd(double value);
+extern "C" void __cdecl _set_statfp(unsigned int statusFlags);
 
 inline unsigned int GinsuSign(float value)
 {
@@ -19,7 +17,7 @@ inline unsigned int GinsuSign(float value)
 
 inline int RoundGinsuSamplePosition(float x)
 {
-    // Binary32 has no fractional values near either signed 32-bit boundary.
+
     if (x >= -2147483648.0f && x < 2147483648.0f)
         return static_cast<int>(_frnd(x));
     _set_statfp(_FE_INVALID);
@@ -42,8 +40,7 @@ inline int FloorGinsuSamplePosition(float x)
 
 inline short QuantizeGinsuPcmSample(float x)
 {
-    // Overflow must raise only invalid. Test the two fractional boundary
-    // intervals before rounding so an invalid conversion cannot set inexact.
+
     if (x >= -32768.0f && x <= 32767.0f)
         return static_cast<short>(_frnd(x));
     if (x > -32769.0f && x < 32768.0f) {

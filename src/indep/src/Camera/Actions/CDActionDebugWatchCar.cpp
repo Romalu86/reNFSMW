@@ -7,21 +7,21 @@
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../interfaces/simactivities/ITrafficMgr.h"
 
-// Original FDR4 class declared in this source. Named fields are retained;
-// complete historical container/base allocation ABI is not asserted.
+
+
 class CDActionDebugWatchCar : public CameraAI::Action, public IDebugWatchCar, public ITrafficCenter
 {
 public:
-    static CameraAI::Action* Construct(CameraAI::Director*);
+    static CameraAI::Action* Construct(CameraAI::Director* director);
     const Attrib::StringKey& GetName() const ;
     Attrib::StringKey GetNext() const ;
     CameraMover* GetMover() ;
-    void SetSpecial(float) ;
-    void Update(float) ;
+    void SetSpecial(float val) ;
+    void Update(float dT) ;
     void Reset() ;
-    CDActionDebugWatchCar(CameraAI::Director*);
+    CDActionDebugWatchCar(CameraAI::Director* director);
     ~CDActionDebugWatchCar() ;
-    bool GetTrafficBasis(UMath::Matrix4&,UMath::Vector3&) ;
+    bool GetTrafficBasis(UMath::Matrix4& matrix,UMath::Vector3& velocity) ;
     ISimable* GetSimable() ;
     void ReleaseTarget(); void AquireTarget();
 private:
@@ -29,37 +29,37 @@ private:
     WorldConn::Reference mTarget; Attrib::StringKey mPrev; HSIMABLE mhSimable;
 };
 
-// PC 00481AC0 | PS2 GetName__C21CDActionDebugWatchCar
+
 const Attrib::StringKey& CDActionDebugWatchCar::GetName() const
 { static Attrib::StringKey name("CDActionDebugWatchCar"); return name; }
 
-// PC 00481B40 | PS2 GetNext__C21CDActionDebugWatchCar
+
 #pragma optimize("y", off)
 Attrib::StringKey CDActionDebugWatchCar::GetNext() const
 { if (CameraDebugWatchCar) return Attrib::StringKey(); return mPrev; }
 #pragma optimize("", on)
 
-// PC 00481B90 | PS2 GetMover__21CDActionDebugWatchCar
+
 CameraMover* CDActionDebugWatchCar::GetMover()
 { return mMover; }
 
-// PC 00481BA0 | PS2 SetSpecial__21CDActionDebugWatchCarf
+
 void CDActionDebugWatchCar::SetSpecial(float value )
 { }
 
-// PC 0046AA90 | PS2 Reset__21CDActionDebugWatchCar
+
 void CDActionDebugWatchCar::Reset()
 { }
 
-// PC 0047A880 | PS2 GetSimable__21CDActionDebugWatchCar
+
 ISimable* CDActionDebugWatchCar::GetSimable()
 { return ISimable::FindInstance(mhSimable); }
 
-// PC 0046AAA0 | PS2 ReleaseTarget__21CDActionDebugWatchCar
+
 void CDActionDebugWatchCar::ReleaseTarget()
 { if (mTarget.IsValid()) { mhSimable=0; mTarget.Set(0); } }
 
-// PC 0047A9C0 | PS2 Update__21CDActionDebugWatchCarf
+
 void CDActionDebugWatchCar::Update(float dT)
 {
     AquireTarget();

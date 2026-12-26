@@ -5,8 +5,7 @@
 namespace Realmc {
 struct CardID;
 struct FileInfo { std::uint32_t objectRepresentation[2]; };
-// The PC provider only zeroes/passes this complete named SDK subobject.
-// Its internal PC field declaration remains unknown; PS2 has a different ABI.
+
 struct StartGameInfo { std::uint32_t objectRepresentation[4]; };
 struct OpenFileDescriptor;
 struct BlockCalculator;
@@ -31,8 +30,7 @@ struct Message
             int mMsgId;const wchar_t* mMsg;unsigned int mNumOptions;
             struct Option { int mMsgId;const wchar_t* mMsg; } mOptions[4];
         } trc;
-        // The entire native DetailInfo is88 bytes. Only this typed TRC view
-        // is read by the PC provider; other views remain unidentified.
+
         std::uint32_t objectRepresentation[22];
     } info;
     Message() : mMsg(LMSG_NONE),mTaskResult(RESULT_UNKNOWN),mCardStatus(STATUS_UNKNOWN) {}
@@ -42,35 +40,35 @@ class BaseInterface
 public:
     virtual int AddRef()=0;
     virtual int Release()=0;
-    virtual void TrcStartGame(const StartGameInfo&)=0;
-    virtual void TrcCardExists(const CardID&)=0;
-    virtual void TrcGetCardInfo(const CardID&)=0;
-    virtual void TrcLoadFile(const CardID&,const FileInfo&)=0;
-    virtual void TrcSaveFile(const CardID&,const FileInfo&,SaveTaskType,unsigned int,unsigned int)=0;
-    virtual void TrcDeleteFile(const CardID&,const FileInfo&)=0;
-    virtual void TrcListFiles(const CardID&,const FileInfo&,ListTaskType)=0;
-    virtual void CardExists(const CardID&)=0;
-    virtual void GetCardInfo(const CardID&)=0;
-    virtual void OpenFile(const CardID&,const FileInfo&,FileOpenMode)=0;
-    virtual void CloseFile(OpenFileDescriptor*)=0;
-    virtual void DeleteFile(const CardID&,const char*,const char*)=0;
-    virtual void Read(OpenFileDescriptor*,void*,int)=0;
-    virtual void Write(OpenFileDescriptor*,void*,int)=0;
-    virtual void Seek(OpenFileDescriptor*,int,SeekFrom)=0;
-    virtual void Flush(OpenFileDescriptor*)=0;
-    virtual void SetFileAttribute(const CardID&,const char*,const char*,FileAttribute)=0;
-    virtual void FindFile(const CardID&,const char*,const char*)=0;
-    virtual Message* GetMessage(int)=0;
-    virtual void SendMessage(UserMessage,int)=0;
+    virtual void TrcStartGame(const StartGameInfo& info)=0;
+    virtual void TrcCardExists(const CardID& cardID)=0;
+    virtual void TrcGetCardInfo(const CardID& cardID)=0;
+    virtual void TrcLoadFile(const CardID& cardID,const FileInfo& fileInfo)=0;
+    virtual void TrcSaveFile(const CardID& cardId,const FileInfo& fileInfo,SaveTaskType saveTaskType,unsigned int firstUnusedSaveOption,unsigned int secondUnusedSaveOption)=0;
+    virtual void TrcDeleteFile(const CardID& cardID,const FileInfo& fileInfo)=0;
+    virtual void TrcListFiles(const CardID& cardID,const FileInfo& fileInfo,ListTaskType listType)=0;
+    virtual void CardExists(const CardID& cardID)=0;
+    virtual void GetCardInfo(const CardID& cardID)=0;
+    virtual void OpenFile(const CardID& cardID,const FileInfo& fileInfo,FileOpenMode mode)=0;
+    virtual void CloseFile(OpenFileDescriptor* fileHandle)=0;
+    virtual void DeleteFile(const CardID& cardID,const char* directoryName,const char* fileName)=0;
+    virtual void Read(OpenFileDescriptor* fileHandle,void* buffer,int bufferSize)=0;
+    virtual void Write(OpenFileDescriptor* fileHandle,void* buffer,int bufferSize)=0;
+    virtual void Seek(OpenFileDescriptor* fileHandle,int offset,SeekFrom seekFrom)=0;
+    virtual void Flush(OpenFileDescriptor* openFileDescriptor)=0;
+    virtual void SetFileAttribute(const CardID& cardID,const char* directoryName,const char* fileName,FileAttribute attribute)=0;
+    virtual void FindFile(const CardID& cardID,const char* directoryName,const char* fileName)=0;
+    virtual Message* GetMessage(int elapsedTime)=0;
+    virtual void SendMessage(UserMessage msg,int value)=0;
     virtual bool IsBusy()=0;
-    virtual const wchar_t* GetCardName(const CardID&)=0;
-    virtual int GetBlockSize(const CardID&)=0;
+    virtual const wchar_t* GetCardName(const CardID& cardId)=0;
+    virtual int GetBlockSize(const CardID& cardId)=0;
     virtual BlockCalculator* GetBlockCalculator()=0;
     virtual ~BaseInterface() {}
 };
 class Interface : public BaseInterface
 {
 public:
-    static Interface* CreateInstance(const SystemInterface&);
+    static Interface* CreateInstance(const SystemInterface& system);
 };
 }

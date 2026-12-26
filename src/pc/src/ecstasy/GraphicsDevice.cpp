@@ -1,3 +1,6 @@
+#include "../../../indep/src/Identifiers/MediaLimits.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0501
 #endif
@@ -42,13 +45,12 @@ SlotPool* textureHeaderPool;
 #pragma bss_seg(pop)
 SlotPool* vertexBufferHeaderPool;
 extern SlotPool* StripSlotPool;
-// Original PrecullerMode storage is shared through the owning Scenery header.
+
 extern bool synthesizeMouseMove;
 
 namespace { void PositionGameWindow(); }
 
-// The supplied refresh rate is unused in this PC body.
-void ConfigureGraphicsPresentation(int width, int height, unsigned int)
+void ConfigureGraphicsPresentation(int width, int height, unsigned int refreshRate)
 {
     std::memset(&graphicsPresentation, 0, sizeof(graphicsPresentation));
     if (windowedMode)
@@ -83,8 +85,6 @@ void ConfigureGraphicsPresentation(int width, int height, unsigned int)
     }
 }
 
-// Failure falls back to the configured adapter/HAL,
-// including after a matching NVPerfHUD reference adapter was selected.
 HRESULT CreateGraphicsDevice()
 {
     unsigned int adapter = selectedGraphicsAdapter;
@@ -100,7 +100,6 @@ HRESULT CreateGraphicsDevice()
             break;
         }
     }
-
 
     HRESULT result = direct3D->CreateDevice(adapter, type, gameWindow,
         D3DCREATE_HARDWARE_VERTEXPROCESSING, &graphicsPresentation, &graphicsDevice);
@@ -120,16 +119,12 @@ HRESULT CreateGraphicsDevice()
             D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, 0, 1.0f, 0);
         graphicsDevice->EndScene();
 
-
-
         graphicsDevice->Present(0, 0, 0, 0);
 
     }
     return result;
 }
 
-// Every element byte, including each end marker,
-// is supplied by the native stack construction.
 void CreateImmediateVertexDeclarations()
 {
     const D3DVERTEXELEMENT9 geometry[] = {
@@ -164,15 +159,13 @@ void FinishGraphicsDeviceSetup()
             ApplyHardwareGraphicsDefaults();
             SaveGraphicsSettings();
         }
-        if (graphicsCapabilities.MaxActiveLights != 0xFFFFFFFFu)
+        if (graphicsCapabilities.MaxActiveLights != GRAPHICS_NO_LIGHT_LIMIT)
             for (unsigned int i = 0; i < graphicsCapabilities.MaxActiveLights; ++i)
                 graphicsDevice->LightEnable(i, FALSE);
     }
     graphicsDeviceConfigured = 1;
 }
 
-// PC006E69F0..006E6E37; original eInitEnginePlat__Fv returns int. The two
-// mutation registrations retain their separate descriptor/allocation stores.
 int eInitEnginePlat()
 {
 #if defined(_MSC_VER) && _MSC_VER == 1310
@@ -186,19 +179,18 @@ int eInitEnginePlat()
     PrecullerMode = PRECULLER_MODE_ON;
     const unsigned int deviceRegistrationAddress = static_cast<unsigned int>(
         reinterpret_cast<std::uintptr_t>(&deviceRegistration));
-    ApplyGraphicsDeviceCommand(0x87FA2BECu,
+    ApplyGraphicsDeviceCommand(GRAPHICS_DEVICE_CMD_REGISTER_DEVICE,
         EncodeGraphicsDeviceInteger(deviceRegistrationAddress, deviceRegistrationAddress));
 
     direct3D = Direct3DCreate9(D3D_SDK_VERSION);
 
-    ApplyGraphicsDeviceCommand(0xA4BB2EE0u, EncodeGraphicsDeviceInteger(43,43));
+    ApplyGraphicsDeviceCommand(GRAPHICS_DEVICE_CMD_INITIALIZE_DEVICE, EncodeGraphicsDeviceInteger(43,43));
 
     EnumerateGraphicsCapabilities();
 
-
     if (!pcVideoSettingsWords[28])
         LoadGraphicsSettings();
-    _controlfp(3, 0x8001F);
+    _controlfp(3, GRAPHICS_FLOAT_CONTROL_MASK);
     textureHeaderPool = bNewSlotPool(4,1024,"g_textureHeaderPool",0);
     textureHeaderPool->Flags &= ~2u;
     vertexBufferHeaderPool = bNewSlotPool(4,1024,"g_vertexBufferHeaderPool",0);
@@ -230,7 +222,7 @@ backBufferFormat = D3DFMT_A8R8G8B8;
                 RateGraphicsCard(graphicsAdapterIdentifier.VendorId, graphicsAdapterIdentifier.DeviceId)));
             const unsigned int encoded = EncodeGraphicsShort(
                 static_cast<unsigned int>(rating), static_cast<unsigned int>(rating));
-            if (GreaterEncodedGraphicsShorts(encoded, 0xF4E41267u) != 0x75A5125Bu)
+            if (GreaterEncodedGraphicsShorts(encoded, GRAPHICS_DEVICE_VALUE_ADAPTER_RATING_THRESHOLD) != GRAPHICS_DEVICE_VALUE_COMPARISON_FALSE)
                 pcVideoSettingsWords[27] = 1;
         }
     }
@@ -245,14 +237,11 @@ backBufferFormat = D3DFMT_A8R8G8B8;
     };
     const unsigned int integerRegistrationAddress = static_cast<unsigned int>(
         reinterpret_cast<std::uintptr_t>(&integerRegistration));
-    ApplyGraphicsIntegerCommand(0x899CC300u,
+    ApplyGraphicsIntegerCommand(GRAPHICS_WINDOW_COMMAND_ID_REGISTER_WINDOW,
         EncodeGraphicsInteger(integerRegistrationAddress, integerRegistrationAddress));
-    AdjustWindowRect(&rectangle, DecodeGraphicsInteger(0x54052D06u,0x54052D06u), FALSE);
-    ApplyGraphicsIntegerCommand(0x08DD6704u, EncodeGraphicsInteger(13,13));
-    const unsigned int style = DecodeGraphicsInteger(0x54052D06u,0x54052D06u);
-
-
-
+    AdjustWindowRect(&rectangle, DecodeGraphicsInteger(GRAPHICS_WINDOW_VALUE_WINDOW_STYLE,GRAPHICS_WINDOW_VALUE_WINDOW_STYLE), FALSE);
+    ApplyGraphicsIntegerCommand(GRAPHICS_WINDOW_COMMAND_ID_PREPARE_WINDOW_STYLE, EncodeGraphicsInteger(13,13));
+    const unsigned int style = DecodeGraphicsInteger(GRAPHICS_WINDOW_VALUE_WINDOW_STYLE,GRAPHICS_WINDOW_VALUE_WINDOW_STYLE);
 
     gameWindow = CreateWindowExA(0, "GameFrame", "Need for Speed\x99 Most Wanted", style,
         rectangle.left, rectangle.top, rectangle.right-rectangle.left, rectangle.bottom-rectangle.top,
@@ -278,11 +267,11 @@ backBufferFormat = D3DFMT_A8R8G8B8;
         ConfigureGraphicsPresentation(width,height,refresh);
         CreateGraphicsDevice();
     }
-    MultiplyEncodedGraphicsIntegers(0x54052D06u,0x76470817u);
-    ApplyGraphicsIntegerCommand(0x7514A902u, EncodeGraphicsInteger(1,1));
+    MultiplyEncodedGraphicsIntegers(GRAPHICS_WINDOW_VALUE_WINDOW_STYLE,GRAPHICS_WINDOW_VALUE_WINDOW_STYLE_FACTOR);
+    ApplyGraphicsIntegerCommand(GRAPHICS_WINDOW_COMMAND_ID_COMPLETE_WINDOW_SETUP, EncodeGraphicsInteger(1,1));
     graphicsDevice->GetAvailableTextureMem();
     ShowWindow(gameWindow,1);
-    SetWindowLongA(gameWindow,GWL_STYLE,0x10000000);
+    SetWindowLongA(gameWindow,GWL_STYLE,GRAPHICS_WINDOW_STYLE_VISIBLE);
 #if defined(_MSC_VER) && _MSC_VER == 1310
     PositionGameWindow();
 #endif
@@ -292,7 +281,6 @@ backBufferFormat = D3DFMT_A8R8G8B8;
     InitializeGraphicsEffects();
 
     FinishGraphicsDeviceSetup();
-
 
     ClampGraphicsSettings();
 
@@ -308,10 +296,10 @@ backBufferFormat = D3DFMT_A8R8G8B8;
     unsigned int format = 0, quads = 1024;
     graphicsQuadStream.Allocate(&format,&quads);
 
-    StripSlotPool = bNewSlotPool(0x604,32,"eStripSlotPool",0);
+    StripSlotPool = bNewSlotPool(GRAPHICS_STRIP_SLOT_BYTES,32,"eStripSlotPool",0);
     StripSlotPool->Flags &= ~2u;
-    AddEncodedGraphicsDeviceIntegers(0x6F876682u,0x51E6395Bu);
-    ApplyGraphicsDeviceCommand(0x50B6B96Eu, EncodeGraphicsDeviceInteger(4,4));
+    AddEncodedGraphicsDeviceIntegers(GRAPHICS_DEVICE_VALUE_DEVICE_SETUP_BASE,GRAPHICS_DEVICE_VALUE_DEVICE_SETUP_OFFSET);
+    ApplyGraphicsDeviceCommand(GRAPHICS_DEVICE_CMD_COMPLETE_DEVICE_SETUP, EncodeGraphicsDeviceInteger(4,4));
 
     InitializeShadowMapMeshManager();
 
@@ -321,7 +309,6 @@ backBufferFormat = D3DFMT_A8R8G8B8;
 int multisampleStateEnabled = 1;
 void eInitFEEnvMapPlat();
 
-// Effect and flags caches are deliberately untouched.
 void ClearBoundGraphicsTextures()
 {
     boundGraphicsTextures[0] = 0;
@@ -345,12 +332,12 @@ void InitializeGraphicsRenderStates()
     for (unsigned int i = 0; i < graphicsCapabilities.MaxTextureBlendStages; ++i)
     {
         unsigned int filter = 2;
-        if (pcVideoSettingsWords[26] == 2 && (graphicsCapabilities.TextureFilterCaps & 0x400u))
-            filter = graphicsAdapterIdentifier.VendorId != 0x102Bu ? 3 : 2;
+        if (pcVideoSettingsWords[26] == 2 && (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MINIFICATION_ANISOTROPIC))
+            filter = graphicsAdapterIdentifier.VendorId != GPU_VENDOR_MATROX ? 3 : 2;
         graphicsDevice->SetSamplerState(i, D3DSAMP_MINFILTER, filter);
         filter = 2;
-        if (pcVideoSettingsWords[26] == 2 && (graphicsCapabilities.TextureFilterCaps & 0x4000000u))
-            filter = graphicsAdapterIdentifier.VendorId != 0x102Bu ? 3 : 2;
+        if (pcVideoSettingsWords[26] == 2 && (graphicsCapabilities.TextureFilterCaps & GRAPHICS_FILTER_CAPABILITY_MAGNIFICATION_ANISOTROPIC))
+            filter = graphicsAdapterIdentifier.VendorId != GPU_VENDOR_MATROX ? 3 : 2;
         graphicsDevice->SetSamplerState(i, D3DSAMP_MAGFILTER, filter);
         graphicsDevice->SetSamplerState(i, D3DSAMP_MIPFILTER, pcVideoSettingsWords[26] ? 2 : 1);
         graphicsDevice->SetSamplerState(i, D3DSAMP_MAXANISOTROPY,
@@ -374,7 +361,7 @@ static void ReleaseGraphicsForReset()
     ConfigureMaximumGraphicsSettings();
     for (int i = 0; i < 31; ++i)
         graphicsEffects[i]->Effect->OnLostDevice();
-    // The depth view and the acquired back-buffer depth share the same interface.
+
     if (RenderTargets[0].DepthSurface==backBufferDepthSurface && backBufferDepthSurface)
         backBufferDepthSurface->AddRef();
     ReleaseRenderTargetResources();
@@ -497,8 +484,6 @@ void PositionGameWindow()
     GetClientRect(gameWindow,&graphicsClientRect);
 }
 
-// Reset takes an in/out parameter. Preserve the requested client size for
-// retries and subsequent device recovery even if the driver clears it.
 HRESULT ResetPresentation()
 {
     if (!windowedMode)
@@ -508,7 +493,6 @@ HRESULT ResetPresentation()
 }
 }
 
-// Fullscreen retries start with two resets. A lost windowed device waits for recovery.
 HRESULT ResetGraphicsDevice()
 {
     if (windowedMode)

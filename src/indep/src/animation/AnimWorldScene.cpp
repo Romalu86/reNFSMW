@@ -1,3 +1,4 @@
+#include "../Identifiers/AnimationFlags.hpp"
 #include "AnimPlayer.hpp"
 #include "WorldAnimInstanceDirectory.hpp"
 #include "../world/SpaceNode.hpp"
@@ -9,22 +10,19 @@ class ReplaySnapshot;
 class CAnimWorldScene : public bTNode<CAnimWorldScene> {
 public:
     CAnimWorldScene(); virtual ~CAnimWorldScene();
-    void ClearAllAnimations(); CWorldAnimEntityTree* GetAnimTree(int);
-    CWorldAnimEntityTree* GetAnimTreeFromHash(unsigned int); void UpdateTime(float);
-    bMatrix4* GetAnimLocation(int); CWorldAnimEntityTree* InstantiateAnimTree(WorldAnimInstance*);
-    void DoSnapshot(ReplaySnapshot*);
+    void ClearAllAnimations(); CWorldAnimEntityTree* GetAnimTree(int instance_id);
+    CWorldAnimEntityTree* GetAnimTreeFromHash(unsigned int instanceHash); void UpdateTime(float time_step);
+    bMatrix4* GetAnimLocation(int SceneID); CWorldAnimEntityTree* InstantiateAnimTree(WorldAnimInstance* instance);
+    void DoSnapshot(ReplaySnapshot* snapshot);
 private:
     AnimHandle mHandle;
     bTList<CWorldAnimEntityTree> mInstancedAnimTreeList;
 };
 
-
-
 CAnimWorldScene::CAnimWorldScene() : mHandle(0)
 {
     mHandle=bStringHash("WorldAnimations");
 }
-
 
 void CAnimWorldScene::ClearAllAnimations()
 {
@@ -35,62 +33,55 @@ void CAnimWorldScene::ClearAllAnimations()
     }
 }
 
-
-CWorldAnimEntityTree* CAnimWorldScene::GetAnimTree(int id)
+CWorldAnimEntityTree* CAnimWorldScene::GetAnimTree(int instance_id)
 {
     for(CWorldAnimEntityTree* tree=mInstancedAnimTreeList.GetHead();tree!=mInstancedAnimTreeList.EndOfList();tree=tree->GetNext())
-        if(tree->mInstanceData->unique_instance_id==static_cast<unsigned int>(id)) return tree;
+        if(tree->mInstanceData->unique_instance_id==static_cast<unsigned int>(instance_id)) return tree;
     return 0;
 }
 
-
-CWorldAnimEntityTree* CAnimWorldScene::GetAnimTreeFromHash(unsigned int hash)
+CWorldAnimEntityTree* CAnimWorldScene::GetAnimTreeFromHash(unsigned int instanceHash)
 {
     for(CWorldAnimEntityTree* tree=mInstancedAnimTreeList.GetHead();tree!=mInstancedAnimTreeList.EndOfList();tree=tree->GetNext())
-        if(tree->tree_name_hash==hash) return tree;
+        if(tree->tree_name_hash==instanceHash) return tree;
     return 0;
 }
-
 
 CAnimWorldScene::~CAnimWorldScene()
 {
     ClearAllAnimations();
 }
 
-
-void CAnimWorldScene::UpdateTime(float step)
+void CAnimWorldScene::UpdateTime(float time_step)
 {
     if(AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return;
     for(CWorldAnimEntityTree* tree=mInstancedAnimTreeList.GetHead();tree!=mInstancedAnimTreeList.EndOfList();tree=tree->GetNext())
         for(bPNode* node=tree->instantiated_world_anim_entities.GetHead();node!=tree->instantiated_world_anim_entities.EndOfList();node=node->GetNext())
-            static_cast<CWorldAnimEntity*>(node->GetObject())->UpdateTimeStep(step);
+            static_cast<CWorldAnimEntity*>(node->GetObject())->UpdateTimeStep(time_step);
 }
 
-
-bMatrix4* CAnimWorldScene::GetAnimLocation(int id)
+bMatrix4* CAnimWorldScene::GetAnimLocation(int SceneID)
 {
     for(CWorldAnimEntityTree* tree=mInstancedAnimTreeList.GetHead();tree!=mInstancedAnimTreeList.EndOfList();tree=tree->GetNext()) {
         for(bPNode* node=tree->instantiated_world_anim_entities.GetHead();node!=tree->instantiated_world_anim_entities.EndOfList();node=node->GetNext()) {
             CWorldAnimEntity* entity=static_cast<CWorldAnimEntity*>(node->GetObject());
-            if(entity->GetInstanceNameHash()==static_cast<unsigned int>(id)) return entity->GetSpaceNode()->GetLocalMatrix();
+            if(entity->GetInstanceNameHash()==static_cast<unsigned int>(SceneID)) return entity->GetSpaceNode()->GetLocalMatrix();
         }
     }
     return 0;
 }
 
-
-void ControlWorldAnim(unsigned int hash,float time,bool pause,bool hide)
+void ControlWorldAnim(unsigned int fAnimTreeNameHash,float fTimeSet,bool fAnimPause,bool fAnimHide)
 {
     CAnimWorldScene* world=TheAnimPlayer.GetWorldAnimScene();
     if(!world) return;
-    CWorldAnimEntityTree* tree=world->GetAnimTreeFromHash(hash);
+    CWorldAnimEntityTree* tree=world->GetAnimTreeFromHash(fAnimTreeNameHash);
     if(!tree) return;
-    if(time>=0.0f) tree->SetTime(time);
-    if(hide) tree->Stop();
-    else if(pause) tree->Pause();
+    if(fTimeSet>=0.0f) tree->SetTime(fTimeSet);
+    if(fAnimHide) tree->Stop();
+    else if(fAnimPause) tree->Pause();
     else tree->Play();
 }
-
 
 void ResetWorldAnimations()
 {
@@ -127,7 +118,6 @@ void ResetWorldAnimations()
         }
     }
 }
-
 
 void CloseAllGarageDoors()
 {
@@ -253,7 +243,6 @@ void CloseAllGarageDoors()
     }
 }
 
-
 void StartWorldAnimations()
 {
     if(DisableWorldAnimations || AnimCfg_DisableWorldAnimations) return;
@@ -298,15 +287,12 @@ void StartWorldAnimations()
     }
 }
 
-
-// Complete native scene and character providers
 #include "AnimationSceneBindings.hpp"
 #include "../world/TrackStreamer.hpp"
 #include "../world/VisibleSection.hpp"
 #include "../ecstasy/eMath.hpp"
 #include "AnimPlayer.hpp"
 using namespace EAGL4Internal;
-
 
 extern unsigned int bDefaultSeed;
 #pragma optimize("s", on)
@@ -327,8 +313,8 @@ CWorldAnimEntityTree* CAnimWorldScene::InstantiateAnimTree(WorldAnimInstance* in
     tree->tree_name_hash=info->tree_name_hash;tree->mInstanceData=instance;tree->mControlScenarioType=eCST_ERROR;
     const int count=info->loaded_world_anim_entity_chunks.CountElements();
     CWorldAnimEntity** entities=new CWorldAnimEntity*[count]();
-    if(instance->play_flags&0x400) bRandom(1.0f);
-    if(instance->play_flags&0x200) bRandom(1.0f);
+    if(instance->play_flags&WAC_START_FLAG_RANDOM_START_FRAME) bRandom(1.0f);
+    if(instance->play_flags&WAC_START_FLAG_RANDOM_DELAY) bRandom(1.0f);
     CWorldAnimEntity* rootEntity=0;int index=0;
     for(bPNode* node=info->loaded_world_anim_entity_chunks.GetHead();node!=info->loaded_world_anim_entity_chunks.EndOfList();node=node->GetNext(),++index) {
         WorldAnimEntityInfo* entityInfo=static_cast<WorldAnimEntityInfo*>(node->GetObject());
@@ -336,7 +322,7 @@ CWorldAnimEntityTree* CAnimWorldScene::InstantiateAnimTree(WorldAnimInstance* in
         CWorldAnimEntity* entity=new ("CWorldAnimEntity") CWorldAnimEntity;
         entities[index]=entity;entity->mAnimTree=tree;
         __declspec(align(16)) WorldAnimEntityInfo local=*entityInfo;
-        if(instance->named_range_hash) instance->play_flags|=0x40;
+        if(instance->named_range_hash) instance->play_flags|=WAC_PLAY_FLAG_RANGE;
         local.mLODB=instance->lodb_hash;local.mLODZ=instance->lodz_hash;local.instance_data=instance;
         tree->start_trigger_hash=instance->start_trigger_hash;tree->stop_trigger_hash=instance->stop_trigger_hash;
         if(instance->start_trigger_hash) tree->mControlScenarioType=eCST_TriggerZone;

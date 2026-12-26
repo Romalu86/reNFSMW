@@ -73,7 +73,7 @@ const char* EAccelerate::GetEventName() const
     return "EAccelerate";
 }
 
-void EAccelerate_ResolveEvent_Callback(void* data , const UGroup* context )
+void EAccelerate_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -94,8 +94,6 @@ int EAccelerate_MakeEvent_LuaBinding(lua_State* luaState)
     }
     return 0;
 }
-
-
 
 EAccelerate::~EAccelerate()
 {

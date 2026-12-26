@@ -1,3 +1,6 @@
+#include "../Identifiers/MemoryFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "GSpeedTrap.h"
 #include "GMilestone.h"
 #include "../frontend/hud/FeMinimap.hpp"
@@ -27,8 +30,6 @@ const char GRaceDatabase::sDDayRaces[5][8] = {
     "16.1.0", "16.2.2", "16.2.3", "16.1.1", "16.2.1"
 };
 
-// Original GVault declaration. There is no separate GVault header in the
-// debug source inventory; the same declaration is retained in its callers.
 class GVault
 {
     friend class GRaceParameters;
@@ -38,10 +39,10 @@ class GVault
     friend class GRaceBin;
     friend class GRaceStatus;
 public:
-    GVault(AttribVaultPackEntry* entry, const char* name);
+    GVault(AttribVaultPackEntry* packEntry, const char* vaultName);
     ~GVault();
-    void LoadResident(AttribVaultPackImage* image);
-    void PreloadTransient(AttribVaultPackImage* image, int pool);
+    void LoadResident(AttribVaultPackImage* packImage);
+    void PreloadTransient(AttribVaultPackImage* packImage, int pool_num);
     void LoadSyncTransient();
     void LoadAsyncTransient();
     void Unload();
@@ -147,7 +148,7 @@ float GRaceParameters::GetChallengeGoal() const
 bool GRaceParameters::GetInitiallyUnlockedQuickRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000001u) != 0;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_QUICK_RACE_UNLOCKED) != 0;
     EnsureLoaded();
     return mRaceRecord->AvailableQR();
 }
@@ -155,7 +156,7 @@ bool GRaceParameters::GetInitiallyUnlockedQuickRace() const
 bool GRaceParameters::GetInitiallyUnlockedOnline() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000002u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_ONLINE_UNLOCKED) ? true : false;
     EnsureLoaded();
     return mRaceRecord->AvailableOnline();
 }
@@ -163,7 +164,7 @@ bool GRaceParameters::GetInitiallyUnlockedOnline() const
 bool GRaceParameters::GetInitiallyUnlockedChallenge() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000004u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_CHALLENGE_UNLOCKED) ? true : false;
     EnsureLoaded();
     return mRaceRecord->InitiallyUnlocked();
 }
@@ -171,7 +172,7 @@ bool GRaceParameters::GetInitiallyUnlockedChallenge() const
 bool GRaceParameters::GetIsDDayRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000010u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_D_DAY) ? true : false;
     EnsureLoaded();
     return mRaceRecord->DDayRace();
 }
@@ -179,7 +180,7 @@ bool GRaceParameters::GetIsDDayRace() const
 bool GRaceParameters::GetIsBossRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000020u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_BOSS) ? true : false;
     EnsureLoaded();
     return mRaceRecord->BossRace();
 }
@@ -187,7 +188,7 @@ bool GRaceParameters::GetIsBossRace() const
 bool GRaceParameters::GetIsMarkerRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000040u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_MARKER) ? true : false;
     EnsureLoaded();
     return mRaceRecord->IsMarkerRace();
 }
@@ -195,7 +196,7 @@ bool GRaceParameters::GetIsMarkerRace() const
 bool GRaceParameters::GetIsPursuitRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000080u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_PURSUIT) ? true : false;
     EnsureLoaded();
     return mRaceRecord->PursuitRace();
 }
@@ -203,7 +204,7 @@ bool GRaceParameters::GetIsPursuitRace() const
 bool GRaceParameters::GetIsLoopingRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000100u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_LOOPING) ? true : false;
     EnsureLoaded();
     return mRaceRecord->IsLoopingRace();
 }
@@ -211,7 +212,7 @@ bool GRaceParameters::GetIsLoopingRace() const
 bool GRaceParameters::GetRankPlayersByPoints() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000200u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_RANK_BY_POINTS) ? true : false;
     EnsureLoaded();
     return mRaceRecord->RankPlayersByPoints();
 }
@@ -219,7 +220,7 @@ bool GRaceParameters::GetRankPlayersByPoints() const
 bool GRaceParameters::GetRankPlayersByDistance() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000400u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_RANK_BY_DISTANCE) ? true : false;
     EnsureLoaded();
     return mRaceRecord->RankPlayersByDistance();
 }
@@ -227,7 +228,7 @@ bool GRaceParameters::GetRankPlayersByDistance() const
 bool GRaceParameters::GetCopsEnabled() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000800u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_COPS_ENABLED) ? true : false;
     EnsureLoaded();
     return mRaceRecord->CopsInRace();
 }
@@ -235,7 +236,7 @@ bool GRaceParameters::GetCopsEnabled() const
 bool GRaceParameters::GetScriptedCopsInRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00001000u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_SCRIPTED_COPS) ? true : false;
     EnsureLoaded();
     return mRaceRecord->ScriptedCopsInRace();
 }
@@ -243,7 +244,7 @@ bool GRaceParameters::GetScriptedCopsInRace() const
 bool GRaceParameters::GetNeverInQuickRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00004000u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_NEVER_IN_QUICK_RACE) ? true : false;
     EnsureLoaded();
     return mRaceRecord->NeverInQuickRace();
 }
@@ -251,7 +252,7 @@ bool GRaceParameters::GetNeverInQuickRace() const
 bool GRaceParameters::GetIsChallengeSeriesRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00008000u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_CHALLENGE_SERIES) ? true : false;
     EnsureLoaded();
     return mRaceRecord->ChallengeSeriesRace();
 }
@@ -476,12 +477,10 @@ unsigned int GRaceParameters::GetEventHash() const
     return Attrib::StringHash32(mRaceRecord->EventID());
 }
 
-
 Attrib::Gen::gameplay* GRaceBin::GetGameplayObj() const
 {
     return const_cast<Attrib::Gen::gameplay*>(&mBinRecord);
 }
-
 
 int GRaceBin::GetBinNumber() const
 {
@@ -624,8 +623,6 @@ Attrib::Gen::gameplay* GRaceParameters::GetGameplayObj() const
     return mRaceRecord;
 }
 
-
-
 void GRaceParameters::BlockUntilLoaded()
 {
     EnsureLoaded();
@@ -634,7 +631,7 @@ void GRaceParameters::BlockUntilLoaded()
 bool GRaceParameters::GetCanBeReversed() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00000008u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_REVERSIBLE) ? true : false;
     EnsureLoaded();
     return false;
 }
@@ -699,8 +696,6 @@ GActivity* GRaceParameters::GetActivity() const
 {
     return GRuntimeInstance::FindObject<GActivity>(GetCollectionKey());
 }
-
-
 
 void GRaceParameters::GetStartPosition(UMath::Vector3& pos) const
 {
@@ -846,8 +841,6 @@ void GRaceParameters::NotifyParentVaultUnloading()
     }
 }
 
-
-// R09 GRaceDatabase connected source definitions.
 void SetTimeOfDay(float time);
 extern bool UnlockAllThings;
 
@@ -868,7 +861,6 @@ unsigned int GRaceDatabase::GetBinCount()
     return mBinCount;
 }
 
-
 GRaceCustom* GRaceDatabase::GetStartupRace()
 {
     return mStartupRace;
@@ -887,35 +879,35 @@ void GRaceDatabase::ReleaseScoreList()
     }
 }
 
-GRaceSaveInfo* GRaceDatabase::GetScoreInfo(unsigned int hash)
+GRaceSaveInfo* GRaceDatabase::GetScoreInfo(unsigned int eventHash)
 {
     GRaceSaveInfo* score = mRaceScoreInfo;
     for (unsigned int index = 0; index < mRaceCountStatic; ++score, ++index) {
         if (!score->mRaceHash)
             break;
-        if (score->mRaceHash == hash)
+        if (score->mRaceHash == eventHash)
             return score;
     }
-    score->mRaceHash = hash;
+    score->mRaceHash = eventHash;
     return score;
 }
 
-bool GRaceDatabase::CheckRaceScoreFlags(unsigned int hash, ScoreFlags flags)
+bool GRaceDatabase::CheckRaceScoreFlags(unsigned int eventHash, ScoreFlags mask)
 {
     GRaceSaveInfo* score = mRaceScoreInfo;
     for (unsigned int index = 0; index < mRaceCountStatic; ++score, ++index) {
         if (!score->mRaceHash)
             break;
-        if (score->mRaceHash == hash)
-            return (score->mFlags & flags) != 0;
+        if (score->mRaceHash == eventHash)
+            return (score->mFlags & mask) != 0;
     }
-    score->mRaceHash = hash;
-    return (score->mFlags & flags) != 0;
+    score->mRaceHash = eventHash;
+    return (score->mFlags & mask) != 0;
 }
 
-void GRaceDatabase::ResetCareerCompleteFlag(unsigned int hash)
+void GRaceDatabase::ResetCareerCompleteFlag(unsigned int eventHash)
 {
-    GetScoreInfo(hash)->mFlags &= ~static_cast<unsigned int>(kCompleted_ContextCareer);
+    GetScoreInfo(eventHash)->mFlags &= ~static_cast<unsigned int>(kCompleted_ContextCareer);
 }
 
 GRaceBin* GRaceDatabase::GetBinNumber(int number)
@@ -1096,7 +1088,7 @@ void GRaceDatabase::SetStartupRace(GRaceCustom* custom, GRace::Context context)
 
 bool GRaceDatabase::CollectionIsRaceActivity(Attrib::Gen::gameplay& instanceObj)
 {
-    Attrib::Gen::gameplay raceTemplate(0xD1E66B67u, 0, 0);
+    Attrib::Gen::gameplay raceTemplate(GAMEPLAY_ATTRIBUTE_KEY_RACE, 0, 0);
     if (!instanceObj.Template()) {
         unsigned int parentKey = instanceObj.GetParent();
         while (parentKey) {
@@ -1112,7 +1104,7 @@ bool GRaceDatabase::CollectionIsRaceActivity(Attrib::Gen::gameplay& instanceObj)
 bool GRaceDatabase::CollectionIsRaceBin(Attrib::Gen::gameplay& instanceObj)
 {
     unsigned int parentKey = instanceObj.GetParent();
-    Attrib::Gen::gameplay binTemplate(0x022EB0EEu, 0, 0);
+    Attrib::Gen::gameplay binTemplate(GAMEPLAY_ATTRIBUTE_KEY_RACE_BIN, 0, 0);
     Attrib::Gen::gameplay parent(parentKey, 0, 0);
     if (parent.GetCollection() == binTemplate.GetCollection())
         return true;
@@ -1173,7 +1165,7 @@ void GRaceDatabase::BuildBinList()
 
 void GRaceDatabase::BuildScoreList()
 {
-    mRaceScoreInfo = static_cast<GRaceSaveInfo*>(bMalloc(mRaceCountStatic * sizeof(GRaceSaveInfo), 0x800));
+    mRaceScoreInfo = static_cast<GRaceSaveInfo*>(bMalloc(mRaceCountStatic * sizeof(GRaceSaveInfo), B_MEMORY_ALIGN_32));
     ClearRaceScores();
 }
 
@@ -1270,7 +1262,7 @@ unsigned int GRaceBin::GetJumpRaceHash(unsigned int index) const
 
 bool GRaceParameters::GetIsAvailable(GRace::Context context) const
 {
-    // PC 005FD160 calls the four individual database queries.
+
     typedef bool (GRaceDatabase::*RaceQuery)(unsigned int);
     const RaceQuery IsQuickRaceUnlocked = &GRaceDatabase::IsQuickRaceUnlocked;
     const RaceQuery IsOnlineRaceUnlocked = &GRaceDatabase::IsOnlineRaceUnlocked;
@@ -1294,14 +1286,14 @@ bool GRaceParameters::GetIsAvailable(GRace::Context context) const
     }
 }
 
-void GRaceCustom::SetReversed(bool reversed)
+void GRaceCustom::SetReversed(bool isReverseDir)
 {
-    mReversed = reversed;
+    mReversed = isReverseDir;
 }
 
-void GRaceCustom::SetNumOpponents(int count)
+void GRaceCustom::SetNumOpponents(int numOpponents)
 {
-    mNumOpponents = count;
+    mNumOpponents = numOpponents;
 }
 
 GRaceCustom::~GRaceCustom()
@@ -1312,44 +1304,43 @@ GRaceCustom::~GRaceCustom()
     }
 }
 
-// R09 final connected source definitions.
 void GRaceCustom::SetPositionalKnockout(bool enabled, int knockoutsPerLap)
 {
     if (!enabled) knockoutsPerLap = 0;
-    SetAttribute(0x181462DAu, knockoutsPerLap, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_KNOCKOUTS_PER_LAP, knockoutsPerLap, 0);
 }
 
 void GRaceCustom::SetTimedKnockout(bool enabled, float secondsBehindLeader)
 {
     if (!enabled) secondsBehindLeader = 0.0f;
-    SetAttribute(0x777ECE27u, secondsBehindLeader, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_KNOCKOUT_TIME, secondsBehindLeader, 0);
 }
 
 void GRaceCustom::SetNumLaps(int numLaps)
 {
-    SetAttribute(0x0EBDC165u, numLaps, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_NUM_LAPS, numLaps, 0);
 }
 
 void GRaceCustom::SetBustedLives(int bustedLives)
 {
-    SetAttribute(0x462F2E36u, bustedLives, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_BUSTED_LIVES, bustedLives, 0);
 }
 
 void GRaceCustom::SetCatchUp(bool catchUpEnabled)
 {
-    SetAttribute(0x10DB04E6u, catchUpEnabled, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_CATCH_UP, catchUpEnabled, 0);
 }
 
 void GRaceCustom::SetCopsEnabled(bool copsEnabled)
 {
-    SetAttribute(0x3918E889u, copsEnabled, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_COPS_IN_RACE, copsEnabled, 0);
 }
 
 void GRaceCustom::SetTrafficDensity(int density)
 {
     if (density < 0) density = 0;
     else if (density > 100) density = 100;
-    SetAttribute(0xC64BC341u, density, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_TRAFFIC_LEVEL, density, 0);
 }
 
 void GRaceCustom::SetDifficulty(GRace::Difficulty difficulty)
@@ -1362,7 +1353,7 @@ void GRaceCustom::SetDifficulty(GRace::Difficulty difficulty)
     case 2: value = 100; break;
     default: value = 0; break;
     }
-    SetAttribute(0x88A7E3BEu, value, 0);
+    SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_DIFFICULTY_LEVEL, value, 0);
 }
 
 GActivity* GRaceCustom::GetRaceActivity() const
@@ -1398,7 +1389,6 @@ GRaceCustom* GRaceDatabase::AllocCustomRace(GRaceParameters* parms)
     return mRaceCustom[index];
 }
 
-
 float GRaceDatabase::GetBestTime(unsigned int eventHash)
 {
     GRaceSaveInfo* score = GetScoreInfo(eventHash);
@@ -1406,7 +1396,6 @@ float GRaceDatabase::GetBestTime(unsigned int eventHash)
         return score->mHighScores.mBestTime;
     return 0.0f;
 }
-
 
 float GRaceDatabase::GetBestSpeed(unsigned int eventHash)
 {
@@ -1416,7 +1405,6 @@ float GRaceDatabase::GetBestSpeed(unsigned int eventHash)
     return 0.0f;
 }
 
-
 unsigned int GRaceDatabase::GetBestCheckPoints(unsigned int eventHash)
 {
     GRaceSaveInfo* score = GetScoreInfo(eventHash);
@@ -1424,7 +1412,6 @@ unsigned int GRaceDatabase::GetBestCheckPoints(unsigned int eventHash)
         return score->mHighScores.mBestPoints;
     return 0u;
 }
-
 
 float GRaceDatabase::GetBestCash(unsigned int eventHash)
 {
@@ -1434,20 +1421,17 @@ float GRaceDatabase::GetBestCash(unsigned int eventHash)
     return 0.0f;
 }
 
-
 float GRaceParameters::GetMaxHeatLevel() const
 {
     EnsureLoaded();
     return mRaceRecord->MaxHeatLevel();
 }
 
-
 float GRaceParameters::GetMaxRaceHeatLevel() const
 {
     EnsureLoaded();
     return mRaceRecord->MaxHeatLevel();
 }
-
 
 const char* GRaceDatabase::GetNextDDayRace()
 {
@@ -1460,7 +1444,6 @@ const char* GRaceDatabase::GetNextDDayRace()
     }
     return 0;
 }
-
 
 template<class T>
 void GRaceCustom::SetAttribute(unsigned int key, const T& value, unsigned int index)
@@ -1478,7 +1461,6 @@ void GRaceCustom::SetAttribute(unsigned int key, const T& value, unsigned int in
         *static_cast<T*>(pointer) = value;
 }
 
-
 void GRaceBin::EnableBarriers()
 {
     for (unsigned int onBarrier=0;onBarrier<GetBarrierCount();++onBarrier)
@@ -1489,7 +1471,6 @@ void GRaceBin::EnableBarriers()
     WCollisionAssets::Get().SetExclusionFlags();
     WRoadNetwork::Get().ResolveBarriers();
 }
-
 
 void GRaceParameters::GetBoundingBox(UMath::Vector2& topLeft,UMath::Vector2& botRight) const
 {
@@ -1534,7 +1515,6 @@ void GRaceParameters::GetBoundingBox(UMath::Vector2& topLeft,UMath::Vector2& bot
     botRight.y=botRightMap.y;
 }
 
-
 void GRaceBin::DisableBarriers()
 {
     RedoTopologyAndSceneryGroups();
@@ -1542,7 +1522,6 @@ void GRaceBin::DisableBarriers()
     WRoadNetwork::Get().ResetRaceSegments();
 }
 
-// PC 006010E0; R24 independent native audit in evidence.
 #pragma optimize("y", off)
 void GRaceBin::RefreshProgress()
 {
@@ -1570,7 +1549,6 @@ void GRaceBin::RefreshProgress()
 }
 #pragma optimize("", on)
 
-// PC 00602320; R24 independent native audit in evidence.
 void GRaceDatabase::UpdateRaceScore(bool setComplete)
 {
     GRaceParameters* nativeRaceParameters = GRaceStatus::Get().GetRaceParameters();
@@ -1626,7 +1604,6 @@ void GRaceDatabase::UpdateRaceScore(bool setComplete)
     }
 }
 
-// PC 00602680; R24 independent native audit in evidence.
 GRaceCustom::GRaceCustom(const GRaceParameters& other)
     : GRaceParameters(other.GetCollectionKey(), 0), mRaceActivity(0),
       mNumOpponents(0), mReversed(false), mFreedByOwner(false),
@@ -1639,26 +1616,23 @@ GRaceCustom::GRaceCustom(const GRaceParameters& other)
     mNumOpponents = mRaceRecord->Num_Opponents();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 bool GRaceParameters::PcUsesArrestSpeechCellCallRule() const
 {
     EnsureLoaded();
     return mRaceRecord->PcReadArrestSpeechFlag();
 }
 
-
-// PC005FC1F0: index flag or loaded attribute, provisional PC name.
 bool GRaceParameters::PcIsCollectorsEditionRace() const
 {
     if (mIndex)
-        return (mIndex->mFlags & 0x00010000u) ? true : false;
+        return (mIndex->mFlags & RACE_INDEX_FLAG_COLLECTORS_EDITION) ? true : false;
     EnsureLoaded();
-    const void* value=mRaceRecord->GetAttributePointer(0x637584FEu,0);
+    const void* value=mRaceRecord->GetAttributePointer(GAMEPLAY_SYMBOL_COLLECTORS_EDITION_ONLY,0);
     if (!value) value=Attrib::DefaultDataArea(1);
     return *static_cast<const bool*>(value);
 }
 
-extern "C" void MATRIX4_multyrot(const UMath::Matrix4*, float, UMath::Matrix4*);
+extern "C" void MATRIX4_multyrot(const UMath::Matrix4* m4, float angle, UMath::Matrix4* resultm);
 
 void GRaceParameters::ExtractDirection(Attrib::Gen::gameplay& collection, UMath::Vector3& dir, float rotate) const
 {
@@ -1673,7 +1647,6 @@ void GRaceParameters::ExtractDirection(Attrib::Gen::gameplay& collection, UMath:
     dir = direction;
 }
 
-
 struct GObjectBlock
 {
     GVault* mVault;
@@ -1683,10 +1656,10 @@ struct GObjectBlock
     GRuntimeInstance* mObjectList[6];
     GObjectBlock(GVault* vault, unsigned char* buffer);
     ~GObjectBlock();
-    void Initialize(unsigned int size);
-    static unsigned int CalcSpaceRequired(GVault* vault, unsigned int* count);
-    static bool CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& object, Attrib::Gen::gameplay& objectTemplate);
-    static unsigned int CalcNumConnections(unsigned int key);
+    void Initialize(unsigned int bufferSize);
+    static unsigned int CalcSpaceRequired(GVault* vault, unsigned int* outObjCount);
+    static bool CollectionIsInstanceOfTemplate(Attrib::Gen::gameplay& instanceObj, Attrib::Gen::gameplay& templateObj);
+    static unsigned int CalcNumConnections(unsigned int collectionKey);
     template<class T> unsigned int CreateObjects(GVault* vault, unsigned char* buffer);
     template<class T> void DeleteObjects();
 };
@@ -1734,7 +1707,7 @@ void GRaceCustom::CreateRaceActivity()
             if (copiedCount == 0)
             {
                 for (unsigned int index = 0; index < wantedCount; ++index)
-                    opponents[index] = 0x9F3B88C5u;
+                    opponents[index] = GAMEPLAY_ATTRIBUTE_KEY_CHARACTER_SMART;
             }
             else
             {
@@ -1742,8 +1715,8 @@ void GRaceCustom::CreateRaceActivity()
                     opponents[index] = opponents[index % copiedCount];
             }
         }
-        mRaceRecord->Add(0x5839FA1Au, wantedCount);
-        Attrib::Attribute attribute = mRaceRecord->Get(0x5839FA1Au);
+        mRaceRecord->Add(GAMEPLAY_ATTRIBUTE_KEY_OPPONENTS, wantedCount);
+        Attrib::Attribute attribute = mRaceRecord->Get(GAMEPLAY_ATTRIBUTE_KEY_OPPONENTS);
         for (unsigned int index = 0; index < mNumOpponents; ++index)
         {
             const unsigned int opponent = opponents[index];
@@ -1765,9 +1738,9 @@ void GRaceCustom::CreateRaceActivity()
     if (forceHeat != -1)
     {
         if (forceHeat == 0)
-            SetAttribute(0x3918E889u, false, 0);
+            SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_COPS_IN_RACE, false, 0);
         else
-            SetAttribute(0xE4211F4Fu, forceHeat, 0);
+            SetAttribute(GAMEPLAY_ATTRIBUTE_KEY_FORCE_HEAT_LEVEL, forceHeat, 0);
     }
     mRaceActivity = new GActivity(mRaceRecord->GetCollection());
     const unsigned int connections = GObjectBlock::CalcNumConnections(mRaceRecord->GetCollection());
@@ -1795,27 +1768,27 @@ void GRaceParameters::GenerateIndex(GRaceIndexData* index)
     index->mRaceType = static_cast<signed char>(GetRaceType());
     index->mRegion = static_cast<unsigned char>(GetRegion());
     index->mFlags = 0;
-    index->mFlags |= GetInitiallyUnlockedQuickRace() ? 0x00001u : 0u;
-    index->mFlags |= GetInitiallyUnlockedOnline() ? 0x00002u : 0u;
-    index->mFlags |= GetInitiallyUnlockedChallenge() ? 0x00004u : 0u;
-    index->mFlags |= GetCanBeReversed() ? 0x00008u : 0u;
-    index->mFlags |= GetIsDDayRace() ? 0x00010u : 0u;
-    index->mFlags |= GetIsBossRace() ? 0x00020u : 0u;
-    index->mFlags |= GetIsMarkerRace() ? 0x00040u : 0u;
-    index->mFlags |= GetIsPursuitRace() ? 0x00080u : 0u;
-    index->mFlags |= GetIsLoopingRace() ? 0x00100u : 0u;
-    index->mFlags |= GetRankPlayersByPoints() ? 0x00200u : 0u;
-    index->mFlags |= GetRankPlayersByDistance() ? 0x00400u : 0u;
-    index->mFlags |= GetCopsEnabled() ? 0x00800u : 0u;
-    index->mFlags |= GetScriptedCopsInRace() ? 0x01000u : 0u;
-    index->mFlags |= GetTimeOfDay() > 0.8f ? 0x02000u : 0u;
-    index->mFlags |= GetNeverInQuickRace() ? 0x04000u : 0u;
-    index->mFlags |= GetIsChallengeSeriesRace() ? 0x08000u : 0u;
-    index->mFlags |= PcIsCollectorsEditionRace() ? 0x10000u : 0u;
+    index->mFlags |= GetInitiallyUnlockedQuickRace() ? RACE_INDEX_FLAG_QUICK_RACE_UNLOCKED : 0u;
+    index->mFlags |= GetInitiallyUnlockedOnline() ? RACE_INDEX_FLAG_ONLINE_UNLOCKED : 0u;
+    index->mFlags |= GetInitiallyUnlockedChallenge() ? RACE_INDEX_FLAG_CHALLENGE_UNLOCKED : 0u;
+    index->mFlags |= GetCanBeReversed() ? RACE_INDEX_FLAG_REVERSIBLE : 0u;
+    index->mFlags |= GetIsDDayRace() ? RACE_INDEX_FLAG_D_DAY : 0u;
+    index->mFlags |= GetIsBossRace() ? RACE_INDEX_FLAG_BOSS : 0u;
+    index->mFlags |= GetIsMarkerRace() ? RACE_INDEX_FLAG_MARKER : 0u;
+    index->mFlags |= GetIsPursuitRace() ? RACE_INDEX_FLAG_PURSUIT : 0u;
+    index->mFlags |= GetIsLoopingRace() ? RACE_INDEX_FLAG_LOOPING : 0u;
+    index->mFlags |= GetRankPlayersByPoints() ? RACE_INDEX_FLAG_RANK_BY_POINTS : 0u;
+    index->mFlags |= GetRankPlayersByDistance() ? RACE_INDEX_FLAG_RANK_BY_DISTANCE : 0u;
+    index->mFlags |= GetCopsEnabled() ? RACE_INDEX_FLAG_COPS_ENABLED : 0u;
+    index->mFlags |= GetScriptedCopsInRace() ? RACE_INDEX_FLAG_SCRIPTED_COPS : 0u;
+    index->mFlags |= GetTimeOfDay() > 0.8f ? RACE_INDEX_FLAG_NIGHT : 0u;
+    index->mFlags |= GetNeverInQuickRace() ? RACE_INDEX_FLAG_NEVER_IN_QUICK_RACE : 0u;
+    index->mFlags |= GetIsChallengeSeriesRace() ? RACE_INDEX_FLAG_CHALLENGE_SERIES : 0u;
+    index->mFlags |= PcIsCollectorsEditionRace() ? RACE_INDEX_FLAG_COLLECTORS_EDITION : 0u;
     if (GetTimeOfDay() >= 0.8f)
-        index->mFlags |= 0x02000u;
+        index->mFlags |= RACE_INDEX_FLAG_NIGHT;
     else if (GetTimeOfDay() >= 0.0f)
-        index->mFlags |= 0x20000u;
+        index->mFlags |= RACE_INDEX_FLAG_DAY;
     std::memset(index->mEventID, 0, sizeof(index->mEventID));
     bSafeStrCpy(index->mEventID, GetEventID(), sizeof(index->mEventID));
     UMath::Vector2 topLeft;

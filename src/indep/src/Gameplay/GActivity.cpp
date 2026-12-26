@@ -1,3 +1,4 @@
+#include "../Identifiers/Attributes.hpp"
 #define UTL_COM_OUT_OF_LINE_DESTRUCTOR
 #include "GActivity.h"
 #include "../Lua/LuaPostOffice.h"
@@ -12,7 +13,6 @@
 #include "../../bware/inc/bware.hpp"
 #include "../../libs/support/miscellaneous/stringhash.h"
 
-// Original declaration shared with Generated/Events/EChangeState.cpp.
 class EChangeState : public Event
 {
 public:
@@ -95,7 +95,7 @@ GState* GActivity::GetStateByName(const char* name)
     {
         GState* current = state->first;
         const char* const* stateName = static_cast<const char* const*>(
-            current->GetAttributePointer(0x3E225EC1u, 0));
+            current->GetAttributePointer(ATTR_KEY_NAME, 0));
         if (!stateName)
             stateName = static_cast<const char* const*>(Attrib::DefaultDataArea(4));
         if (bStrCmp(*stateName, name) == 0)
@@ -130,10 +130,10 @@ void GActivity::UnregisterMessageHandlers()
     }
 }
 
-int GActivity::ChangeStateFromScript(lua_State* state)
+int GActivity::ChangeStateFromScript(lua_State* luaState)
 {
-    GActivity* activity = static_cast<GActivity*>(lua_touserdata(state, lua_upvalueindex(1)));
-    GState* target = activity->GetStateByName(lua_tostring(state, 1));
+    GActivity* activity = static_cast<GActivity*>(lua_touserdata(luaState, lua_upvalueindex(1)));
+    GState* target = activity->GetStateByName(lua_tostring(luaState, 1));
     new EChangeState(activity->GetCollection(), target->GetCollection());
     return 0;
 }
@@ -145,50 +145,50 @@ void GActivity::HandleLocalMessage(UCrc32 kind)
     HandleMessage(&deliveryInfo);
 }
 
-void GActivity::PushActivityVars(lua_State* state)
+void GActivity::PushActivityVars(lua_State* luaState)
 {
     if (!mVarsInLuaVM)
         DeserializeVars();
     const char* name = CollectionName();
-    lua_pushstring(state, name);
-    lua_gettable(state, LUA_REGISTRYINDEX);
-    if (lua_isnil(state, -1))
+    lua_pushstring(luaState, name);
+    lua_gettable(luaState, LUA_REGISTRYINDEX);
+    if (lua_isnil(luaState, -1))
     {
-        lua_pop(state, 1);
-        lua_newtable(state);
-        lua_pushstring(state, name);
-        lua_pushvalue(state, -2);
-        lua_settable(state, LUA_REGISTRYINDEX);
+        lua_pop(luaState, 1);
+        lua_newtable(luaState);
+        lua_pushstring(luaState, name);
+        lua_pushvalue(luaState, -2);
+        lua_settable(luaState, LUA_REGISTRYINDEX);
     }
     mVarsInLuaVM = true;
 }
 
-void GActivity::ClearActivityVars(lua_State* state)
+void GActivity::ClearActivityVars(lua_State* luaState)
 {
-    lua_pushstring(state, CollectionName());
-    lua_pushnil(state);
-    lua_settable(state, LUA_REGISTRYINDEX);
+    lua_pushstring(luaState, CollectionName());
+    lua_pushnil(luaState);
+    lua_settable(luaState, LUA_REGISTRYINDEX);
     mVarsInLuaVM = false;
 }
 
-int GActivity::BuildActivityTables(lua_State* state)
+int GActivity::BuildActivityTables(lua_State* luaState)
 {
-    int top = lua_gettop(state);
+    int top = lua_gettop(luaState);
     GRuntimeInstance** storage = static_cast<GRuntimeInstance**>(
-        lua_newuserdata(state, sizeof(GRuntimeInstance*)));
+        lua_newuserdata(luaState, sizeof(GRuntimeInstance*)));
     *storage = this;
-    LuaBindery::AttachMetatable(state, "GRuntimeInstance");
-    PushActivityVars(state);
-    lua_pushstring(state, "ChangeState");
-    lua_pushlightuserdata(state, this);
-    lua_pushcclosure(state, ChangeStateFromScript, 1);
-    lua_settable(state, LUA_GLOBALSINDEX);
+    LuaBindery::AttachMetatable(luaState, "GRuntimeInstance");
+    PushActivityVars(luaState);
+    lua_pushstring(luaState, "ChangeState");
+    lua_pushlightuserdata(luaState, this);
+    lua_pushcclosure(luaState, ChangeStateFromScript, 1);
+    lua_settable(luaState, LUA_GLOBALSINDEX);
     return top;
 }
 
 void GActivity::HandleMessage(LuaMessageDeliveryInfo* deliveryInfo)
 {
-    lua_State* state = deliveryInfo->GetLuaState();
+    lua_State* luaState = deliveryInfo->GetLuaState();
     int top = 0;
     bool tablesBuilt = false;
     GHandlerVector& handlers = mStateHandlers.find(mCurrentState)->second;
@@ -204,7 +204,7 @@ void GActivity::HandleMessage(LuaMessageDeliveryInfo* deliveryInfo)
                 deliveryInfo->BuildMessageTable();
                 if (!tablesBuilt)
                 {
-                    top = BuildActivityTables(state);
+                    top = BuildActivityTables(luaState);
                     tablesBuilt = true;
                 }
                 (*handler)->HandleMessage(deliveryInfo);
@@ -212,10 +212,10 @@ void GActivity::HandleMessage(LuaMessageDeliveryInfo* deliveryInfo)
         }
     }
     if (tablesBuilt)
-        lua_settop(state, top);
+        lua_settop(luaState, top);
 }
 
-void GActivity::SerializeVars(bool clear)
+void GActivity::SerializeVars(bool abandonLuaTable)
 {
     if (!mVarsInLuaVM)
         return;
@@ -230,15 +230,15 @@ void GActivity::SerializeVars(bool clear)
         header.mFlags |= 1;
     if (terminal)
         header.mFlags |= 2;
-    lua_State* state = LuaRuntime::Get().GetState();
-    int top = lua_gettop(state);
+    lua_State* luaState = LuaRuntime::Get().GetState();
+    int top = lua_gettop(luaState);
     if (!terminal)
     {
-        lua_pushstring(state, CollectionName());
-        lua_gettable(state, LUA_REGISTRYINDEX);
-        if (lua_istable(state, -1))
+        lua_pushstring(luaState, CollectionName());
+        lua_gettable(luaState, LUA_REGISTRYINDEX);
+        if (lua_istable(luaState, -1))
             header.mTableBytes = static_cast<unsigned short>(
-                LuaRuntime::SerializeTable(state, 0, !Persistent()));
+                LuaRuntime::SerializeTable(luaState, 0, !Persistent()));
     }
     SerializedHeader* block = static_cast<SerializedHeader*>(
         GManager::Get().AllocObjectStateBlock(GetCollection(),
@@ -247,12 +247,12 @@ void GActivity::SerializeVars(bool clear)
     {
         *block = header;
         if (header.mTableBytes > 0)
-            LuaRuntime::SerializeTable(state, reinterpret_cast<unsigned char*>(block + 1),
+            LuaRuntime::SerializeTable(luaState, reinterpret_cast<unsigned char*>(block + 1),
                                        !Persistent());
     }
-    lua_settop(state, top);
-    if (clear)
-        ClearActivityVars(state);
+    lua_settop(luaState, top);
+    if (abandonLuaTable)
+        ClearActivityVars(luaState);
 }
 
 void GActivity::DeserializeVars()
@@ -319,7 +319,7 @@ GActivity::~GActivity()
 }
 
 #pragma inline_depth(0)
-unsigned int GActivity::StoreHandlers(GState* state, GHandlerVector* handlers)
+unsigned int GActivity::StoreHandlers(GState* state, GHandlerVector* handlerVec)
 {
     unsigned int count = 0;
     for (GObjectIterator<GHandler> iterator(~0u); iterator.IsValid(); iterator.Advance())
@@ -327,8 +327,8 @@ unsigned int GActivity::StoreHandlers(GState* state, GHandlerVector* handlers)
         GHandler* handler = iterator.GetInstance();
         if (CollectionIsHandlerForState(state, handler))
         {
-            if (handlers)
-                handlers->push_back(handler);
+            if (handlerVec)
+                handlerVec->push_back(handler);
             ++count;
         }
     }
@@ -370,35 +370,33 @@ bool GActivity::CollectionIsHandlerForState(GState* state, GHandler* handler)
     return false;
 }
 
-void GActivity::EnterState(GState* state)
+void GActivity::EnterState(GState* newState)
 {
     if (!mVarsInLuaVM)
         DeserializeVars();
-    if (state != mCurrentState)
+    if (newState != mCurrentState)
     {
         if (mCurrentState)
             HandleLocalMessage(MStateExit::_GetKind());
         UnregisterMessageHandlers();
         if (!mVarsInLuaVM)
             DeserializeVars();
-        mCurrentState = state;
-        if (state)
+        mCurrentState = newState;
+        if (newState)
         {
-            RegisterMessageHandlers(state);
+            RegisterMessageHandlers(newState);
             HandleLocalMessage(MStateEnter::_GetKind());
         }
     }
 }
 
-void GActivity::EnterStateByName(const char* name)
+void GActivity::EnterStateByName(const char* stateName)
 {
-    EnterState(GetStateByName(name));
+    EnterState(GetStateByName(stateName));
 }
-
 
 #include <new>
 
-// Native005F9270..005F93C7, including the two-pass handler allocation.
 void GActivity::GatherStatesAndHandlers()
 {
     mStateHandlers.clear();
@@ -408,7 +406,7 @@ void GActivity::GatherStatesAndHandlers()
         if(CollectionIsStateForActivity(state))
         {
             GHandlerVector& handlerVec=mStateHandlers[state];
-            // The native legacy clear releases the buffer and zeros all pointers.
+
             handlerVec.~GHandlerVector();
             ::new (static_cast<void*>(&handlerVec)) GHandlerVector;
         }

@@ -1,3 +1,6 @@
+#include "../../../Identifiers/Attributes.hpp"
+#include "../../../Identifiers/Gameplay.hpp"
+#include "../../../Identifiers/Sound.hpp"
 #include "STATEMGR_DriveBy.hpp"
 #include "../STATE_DriveBy.hpp"
 #include "../../../EAXSound/SndCamera.hpp"
@@ -10,39 +13,34 @@
 #include "../../../world/EventManager.hpp"
 
 extern int IsSoundEnabled;
-// PC008EFA24; native forward camera probe distance, initialized to2.0.
-float gSmackableWooshCameraLookAhead = 2.0f;
 
+float gSmackableWooshCameraLookAhead = 2.0f;
 
 CSTATEMGR_DriveBy::CSTATEMGR_DriveBy()
 {
     WooshCheckFrameCntr=4;
 }
 
-
 CSTATEMGR_DriveBy::~CSTATEMGR_DriveBy()
 {
 
 }
 
-
-void CSTATEMGR_DriveBy::EnterWorld(eSndGameMode mode)
+void CSTATEMGR_DriveBy::EnterWorld(eSndGameMode esgm)
 {
     for (int n=0; n<6; ++n)
     {
         CSTATE_Base* state=CreateState(0,1);
         state->Setup(1);
     }
-    CSTATEMGR_Base::EnterWorld(mode);
+    CSTATEMGR_Base::EnterWorld(esgm);
 }
-
 
 void CSTATEMGR_DriveBy::UpdateSmackables(float dt )
 {
 
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 CSTATE_Base* CSTATEMGR_DriveBy::GetFreeState(void* ObjectPtr)
 {
     if (g_EAXIsPaused()) return 0;
@@ -69,12 +67,10 @@ CSTATE_Base* CSTATEMGR_DriveBy::GetFreeState(void* ObjectPtr)
     return 0;
 }
 
-// PC004E5DA0..004E604F. World-model coordinates and audio coordinates
-// deliberately use different component orders in the native path.
 void TestSmackableForWoosh(IModel* model, int carid)
 {
     if (!IsSoundEnabled || model->IsHidden()) return;
-    if (model->GetAttributes().GetClass() != 0xCE70D7DBu) return;
+    if (model->GetAttributes().GetClass() != WORLD_ATTRIBUTE_KEY_SMACKABLE) return;
     Attrib::Gen::smackable smackattribs(model->GetAttributes());
     if (!smackattribs.IsWooshable()) return;
     UMath::Matrix4 transform;
@@ -119,8 +115,6 @@ void TestSmackableForWoosh(IModel* model, int carid)
     if (ReturnedObj) ReturnedObj->Attach(&tmpdrivebypackage);
 }
 
-// PC004FA1A0..004FA329. The player count is captured once; trigger-vector
-// end is reloaded after each model callback, as in the native traversal.
 void TestAllSmackablesForWhoosh()
 {
     const int numcars = SndCamera::NumPlayers;
@@ -133,7 +127,7 @@ void TestAllSmackablesForWhoosh()
         WTriggerManager::Get().GetIntersectingTriggers(pt, 20.0f, &tList);
         for (WTriggerList::iterator tIter = tList.begin(); tIter != tList.end(); ++tIter) {
             const CARP::EventStaticData* event_data;
-            if ((*tIter)->HasEvent(0xEB626F77u, &event_data)) {
+            if ((*tIter)->HasEvent(WORLD_EVENT_KEY_E_SPAWN_SMACKABLE, &event_data)) {
                 HMODEL handle = reinterpret_cast<const ESpawnSmackable::StaticData*>(
                     event_data->StaticData())->fScenery;
                 IModel* model = IModel::FindInstance(handle);
@@ -143,8 +137,6 @@ void TestAllSmackablesForWhoosh()
     }
 }
 
-// PC004FA330..004FA509. The section LOD read precedes the null-section
-// branch in the EXE, and the player count is live on each iteration.
 void CSTATEMGR_DriveBy::UpdateParams(float t)
 {
     TestAllSmackablesForWhoosh();
@@ -172,10 +164,10 @@ void CSTATEMGR_DriveBy::UpdateParams(float t)
             tmpdrivebypackage.vLocation.z = 0.0f;
             tmpdrivebypackage.UniqueID = 0;
             const unsigned int uhash = event_trigger->NameHash;
-            if (uhash == 0xF40A48EFu || uhash == 0x72F66B23u ||
-                uhash == 0xB6BD9C95u || uhash == 0xF3ABE1C2u)
+            if (uhash == DRIVE_BY_TRIGGER_KEY_LAMP_POST_A || uhash == DRIVE_BY_TRIGGER_KEY_LAMP_POST_B ||
+                uhash == DRIVE_BY_TRIGGER_KEY_LAMP_POST_C || uhash == DRIVE_BY_TRIGGER_KEY_LAMP_POST_D)
                 tmpdrivebypackage.eDriveByType = static_cast<eDRIVE_BY_TYPE>(2);
-            else if (uhash == 0x001D5D4Fu)
+            else if (uhash == DRIVE_BY_TRIGGER_KEY_TREE)
                 tmpdrivebypackage.eDriveByType = static_cast<eDRIVE_BY_TYPE>(1);
             tmpdrivebypackage.pEAXCar = SndCamera::GetPlayerCar(n);
             tmpdrivebypackage.ClosingVelocity = SndCamera::GetWorldCarVel(n);

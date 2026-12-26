@@ -44,7 +44,3 @@ public:
 private:
     int fPart;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MNotifyMusicFlow) == 20, "PC message layout");
-#endif

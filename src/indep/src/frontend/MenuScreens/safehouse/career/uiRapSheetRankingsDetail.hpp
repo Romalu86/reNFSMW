@@ -3,20 +3,20 @@
 #include "../../../../feng/FEString.h"
 #include "../../../database/RaceDB.hpp"
 class RapSheetRankingsDatum : public ArrayDatum {
-public: RapSheetRankingsDatum(unsigned int,unsigned int,unsigned int,float); ~RapSheetRankingsDatum() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+public: RapSheetRankingsDatum(unsigned int item_num,unsigned int player_hash,unsigned int car_hash,float val); ~RapSheetRankingsDatum() ;
+    void NotificationMessage(unsigned int msg,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     unsigned int getItemNum(); unsigned int getPlayerName(); unsigned int getCarName(); float getValue();
 private: unsigned int itemNum,nameHash,carHash; float value;
 };
 class RapSheetRankingsArraySlot : public ArraySlot {
-public: RapSheetRankingsArraySlot(FEString*,FEString*,FEString*,FEString*); ~RapSheetRankingsArraySlot() ; void Update(ArrayDatum*,bool) ;
+public: RapSheetRankingsArraySlot(FEString* item_num,FEString* player_name,FEString* car_name,FEString* value); ~RapSheetRankingsArraySlot() ; void Update(ArrayDatum* datum,bool isSelected) ;
 protected: FEString *pItemNum,*pPlayerName,*pCarName,*pValue;
 };
 class RapSheetRankingsTimerArraySlot : public RapSheetRankingsArraySlot {
-public: RapSheetRankingsTimerArraySlot(FEString*,FEString*,FEString*,FEString*); ~RapSheetRankingsTimerArraySlot() ; void Update(ArrayDatum*,bool) ;
+public: RapSheetRankingsTimerArraySlot(FEString* item_num,FEString* player_name,FEString* car_name,FEString* value); ~RapSheetRankingsTimerArraySlot() ; void Update(ArrayDatum* datum,bool isSelected) ;
 };
 class uiRapSheetRankingsDetail : public ArrayScrollerMenu {
-public: uiRapSheetRankingsDetail(ScreenConstructorData*); ~uiRapSheetRankingsDetail() ; void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ; void RefreshHeader() ; static bool career_view;
+public: uiRapSheetRankingsDetail(ScreenConstructorData* sd); ~uiRapSheetRankingsDetail() ; void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ; void RefreshHeader() ; static bool career_view;
 private: void Setup(); void SetupCostToState(); void UpdateHighlight(); ePursuitDetailTypes rank_type; int player_rank;
 };
 

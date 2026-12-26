@@ -1,3 +1,5 @@
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "../../libs/support/utility/UMath.h"
 #include "../generated/messages/MGamePlayMoment.h"
 #include "../generated/messages/MMiscSound.h"
@@ -11,19 +13,15 @@
 #include "../Sim/Simulation.h"
 #include "../Sim/SimSubSystem.h"
 
-// Original global raw00932E40, native storage008EE018.
 Sim::SubSystem _Physics_System_CameraAI("CameraAI",CameraAI::Init,CameraAI::Shutdown);
 
-// Original variable00926FA8; native pointer storage00911050.
 CameraAI::Avoidables* TheAvoidables = 0;
 
-// Native00485B00..00485B75; original Init__8CameraAIv.
 void CameraAI::Init()
 {
     TheAvoidables = new Avoidables;
 }
 
-// Native00486060..0048612F; destruction traverses a copy of the Director list.
 void CameraAI::Shutdown()
 {
     delete TheAvoidables;
@@ -33,7 +31,6 @@ void CameraAI::Shutdown()
         delete *iter;
 }
 
-// Native00486130..00486180; one occurrence is retained for each body.
 void CameraAI::AddAvoidable(IBody* body)
 {
     Avoidables::iterator iter = std::find(TheAvoidables->begin(), TheAvoidables->end(), body);
@@ -41,7 +38,6 @@ void CameraAI::AddAvoidable(IBody* body)
         TheAvoidables->push_back(body);
 }
 
-// Native00480F90..00480FDD; remove only the first matching list node.
 void CameraAI::RemoveAvoidable(IBody* body)
 {
     Avoidables::iterator iter = std::find(TheAvoidables->begin(), TheAvoidables->end(), body);
@@ -49,23 +45,19 @@ void CameraAI::RemoveAvoidable(IBody* body)
         TheAvoidables->erase(iter);
 }
 
-// PC 00480D20 | PS2 __Q28CameraAI8Director8EVIEW_ID
 CameraAI::Director::Director(EVIEW_ID viewID)
 : mViewID(viewID),mDesiredMode("CDActionDrive"),mAction(0),
-    mInputQ(0,0x98c7a2f5,"CameraAI",false),mPrepareToEnableIce(false),
+    mInputQ(0,WORLD_SERVICE_KEY_DEBUG_ACTION_QUEUE_NATIVE,"CameraAI",false),mPrepareToEnableIce(false),
     mPursuitStartTime(0.0f),mJumpTime(0.0f),mIsCinematicMomement(false),mCinematicSlowdownSeconds(0.0f)
 {
 }
 
-// PC 00480DD0 | PS2 _$_Q28CameraAI8Director
 CameraAI::Director::~Director()
 { ReleaseAction(); }
 
-// PC 00469E10 | PS2 ReleaseAction__Q28CameraAI8Director
 void CameraAI::Director::ReleaseAction()
 { if (mAction) { delete mAction; mAction=0; } }
 
-// PC 0047CBE0 | PS2 Reset__Q28CameraAI8Director
 void CameraAI::Director::Reset()
 {
     mJumpTime=0.0f;
@@ -76,41 +68,33 @@ void CameraAI::Director::Reset()
     if (mAction) mAction->Reset();
 }
 
-// PC 00469FC0 | PS2 GetMover__Q28CameraAI8Director
 CameraMover* CameraAI::Director::GetMover()
 { return mAction?mAction->GetMover():0; }
 
-// PC 00479D80 | PS2 TotaledStart__Q28CameraAI8Director
 void CameraAI::Director::TotaledStart()
 { mDesiredMode=Attrib::StringKey("CDActionTrackCar"); mJumpTime=2.0f; SetAction(mDesiredMode); }
 
-// PC 00469E80 | PS2 JumpStart__Q28CameraAI8Directorf
 void CameraAI::Director::JumpStart(float time)
 { mJumpTime=time*1.3333333730697632f; }
 
-// PC 00469EA0 | PS2 EndJumping__Q28CameraAI8Director
 void CameraAI::Director::EndJumping()
 { if (mJumpTime<1.0f) mJumpTime=-1.0f; }
 
-// PC 00469FA0 | PS2 EndPursuitStart__Q28CameraAI8Director
 void CameraAI::Director::EndPursuitStart()
 { if (mPursuitStartTime<2.0f) mPursuitStartTime=-1.0f; }
 
-// PC 0047CC50 | PS2 Reset__8CameraAIv
 void CameraAI::Reset()
 {
     for (Director** director=Director::GetList().begin();director!=Director::GetList().end();++director)
         (*director)->Reset();
 }
 
-// PC 00479EB0 | PS2 SetAction__8CameraAI8EVIEW_IDPCc
 void CameraAI::SetAction(EVIEW_ID viewID,const char* desiredMode)
 {
     for (Director** director=Director::GetList().begin();director!=Director::GetList().end();++director)
         if ((*director)->GetViewID()==viewID) (*director)->SetAction(Attrib::StringKey(desiredMode));
 }
 
-// PC 00471B20 | PS2 GetMover__8CameraAI8EVIEW_ID
 CameraMover* CameraAI::GetMover(EVIEW_ID viewID)
 {
     for (Director** director=Director::GetList().begin();director!=Director::GetList().end();++director)
@@ -118,11 +102,6 @@ CameraMover* CameraAI::GetMover(EVIEW_ID viewID)
     return 0;
 }
 
-// PC 00471B60 | PS2 StartCinematicSlowdown__8CameraAI8EVIEW_IDf
-// Definition compiled in pc/src/CameraAliasDefinitions.cpp with its isolated alias mode.
-
-
-// PC 00471A00 | PS2 FindPlayer__F8EVIEW_ID
 static IPlayer* FindPlayer(EVIEW_ID id)
 {
     for (IPlayer** iter=IPlayer::GetList(PLAYER_LOCAL).begin(); iter!=IPlayer::GetList(PLAYER_LOCAL).end(); ++iter) {
@@ -132,7 +111,6 @@ static IPlayer* FindPlayer(EVIEW_ID id)
     return 0;
 }
 
-// PC 00471A70 | PS2 FindDirector__FUi
 CameraAI::Director* FindDirector(unsigned int worldid)
 {
     for (CameraAI::Director** director=CameraAI::Director::GetList().begin();director!=CameraAI::Director::GetList().end();++director) {
@@ -145,7 +123,6 @@ CameraAI::Director* FindDirector(unsigned int worldid)
     return 0;
 }
 
-// Original overload; complete native inline body at00480E99..00480EC2.
 static CameraAI::Director* FindDirector(EVIEW_ID id)
 {
     for (CameraAI::Director** iter=CameraAI::Director::GetList().begin();
@@ -157,7 +134,6 @@ static CameraAI::Director* FindDirector(EVIEW_ID id)
     return 0;
 }
 
-// PC00480E40; this build checks exactly the two player views.
 void CameraAI::Update(float dT)
 {
     for (unsigned int player=0;player<2;++player)
@@ -176,11 +152,9 @@ void CameraAI::Update(float dT)
         (*iter)->Update(dT);
 }
 
-// PC 00471C90 | PS2 MaybeKillPursuitCam__8CameraAIUi
 void CameraAI::MaybeKillPursuitCam(unsigned int id)
 { Director* director=FindDirector(id); if (director) director->EndPursuitStart(); }
 
-// PC 004722E0 | PS2 MaybeKillJumpCam__8CameraAIUi
 void CameraAI::MaybeKillJumpCam(unsigned int id)
 { Director* director=FindDirector(id); if (director) director->EndJumping(); }
 
@@ -188,7 +162,7 @@ void CameraAI::Director::PursuitStart()
 {
     if(mPursuitStartTime<=0.0f) {
         const UCrc32 moment_port("MomentStrm");
-        MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,0x88BFF834u).Send(moment_port);
+        MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,GAMEPLAY_MOMENT_PURSUIT_START).Send(moment_port);
         const UCrc32 sound_port("Snd");
         MMiscSound(1).Send(sound_port);
         mPursuitStartTime=2.5f;
@@ -237,11 +211,11 @@ void CameraAI::Director::SetAction(Attrib::StringKey desiredMode)
     }
 }
 
-void CameraAI::MaybeDoTotaledCam(IPlayer* player)
+void CameraAI::MaybeDoTotaledCam(IPlayer* iplayer)
 {
     if (Sim::GetUserMode()!=Sim::USER_SINGLE) return;
     for (Director** director=Director::GetList().begin();director!=Director::GetList().end();++director)
-        if ((*director)->GetViewID()==player->GetRenderPort()) (*director)->TotaledStart();
+        if ((*director)->GetViewID()==iplayer->GetRenderPort()) (*director)->TotaledStart();
 }
 
 #include "ICE/ICEManager.hpp"
@@ -294,7 +268,7 @@ void CameraAI::Director::SelectAction()
                 {
                     mDesiredMode=Attrib::StringKey("CDActionTrackCar");
                     mJumpTime=2.0f;
-                    MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,0x2D8ACB81u)
+                    MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,GAMEPLAY_MOMENT_ROADBLOCK_CAMERA)
                         .Send(UCrc32("MomentStrm"));
                 }
             }
@@ -321,7 +295,7 @@ void CameraAI::Director::SelectAction()
             TheICEManager.SetUseRealTime(false);
             mDesiredMode=Attrib::StringKey("CDActionDrive");
             if (INIS* current=INIS::Get()) current->FireEventTag("ICEEnd");
-            MICECameraFinished().Post(UCrc32(0x20D60DBFu));
+            MICECameraFinished().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         }
     }
     if (mAction)
@@ -428,13 +402,13 @@ static float AverageAir(ISimable* isimable,float fSeconds,float* pHighest,float*
 #include "../Gameplay/GRaceStatus.h"
 #include "../Gameplay/GRaceDatabase.h"
 
-void CameraAI::MaybeDoPursuitCam(IVehicle* vehicle)
+void CameraAI::MaybeDoPursuitCam(IVehicle* ivehicle)
 {
     if (TheICEManager.IsEditorOn() || !IsJumpCameraEnabled() || INIS::Get()) return;
     GRaceParameters* race = GRaceStatus::Get().GetRaceParameters();
     if (race && (race->GetIsPursuitRace() || GRaceStatus::Get().GetRaceTimeElapsed() < 1.0f)) return;
-    if (vehicle->GetDriverStyle() == STYLE_DRAG) return;
-    ISimable* simable = vehicle->GetSimable();
+    if (ivehicle->GetDriverStyle() == STYLE_DRAG) return;
+    ISimable* simable = ivehicle->GetSimable();
     if (!simable) return;
     Director* director = FindDirector(simable->GetWorldID());
     if (director && !gGameBreakerCamera) director->PursuitStart();
@@ -467,18 +441,16 @@ void CameraAI::MaybeDoJumpCam(ISimable* isimable)
         if (seconds<1.0f) seconds=1.0f;
         else if (seconds>4.0f) seconds=4.0f;
         director->JumpStart(seconds);
-        MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,0xA3447E3Fu)
+        MGamePlayMoment(UMath::Vector4::kZero,UMath::Vector4::kZero,UMath::Vector4::kZero,0,GAMEPLAY_MOMENT_JUMP_CAM)
             .Send(UCrc32("MomentStrm"));
     }
     SoundAI* sound=SoundAI::Get();
     if (sound && sound->GetObserver()) sound->GetObserver()->ReportAirborneMotion(highestAir,duration);
 }
 
-// Uncalled typed emission adapter keeps the original inline method provider.
-// This helper has zero source/F restoration credit and creates no storage.
-namespace VC71AliasEmission {
+namespace CameraBindings {
 typedef void (CameraAI::Director::*SlowdownMethod)(float);
-SlowdownMethod EmitDirectorSetCinematicSlowdown()
+SlowdownMethod GetCinematicSlowdownSetter()
 {
     return &CameraAI::Director::SetCinematicSlowdown;
 }

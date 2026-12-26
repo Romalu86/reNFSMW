@@ -11,7 +11,7 @@ private:
 public:
     FERefList() { head=0; tail=0; bIsReference=false; }
     virtual ~FERefList() { if (!bIsReference) Purge(); }
-    void ReferenceList(FERefList* list);
+    void ReferenceList(FERefList* pList);
     bool IsReference() const { return bIsReference; }
     FERefList* GetRefSource() { if (!bIsReference) return 0;
     return pRef; }
@@ -24,8 +24,8 @@ public:
     FEMinNode* GetTail() const;
     void AddHead(FEMinNode* node) { AddNode(0,node); }
     void AddTail(FEMinNode* node) { AddNode(tail, node); }
-    void AddNode(FEMinNode* previous, FEMinNode* node);
-    FEMinNode* FindNode(unsigned int index) const;
+    void AddNode(FEMinNode* insertpoint, FEMinNode* node);
+    FEMinNode* FindNode(unsigned int ordinalnumber) const;
     void Purge()
     {
         FEMinNode* node = RemHead();

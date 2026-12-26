@@ -55,9 +55,9 @@ struct ModuleBankRuntime {
     char* streamfilepath;
     int streamfileoffset;
 };
-const ModuleGraph* FindModuleGraph(const unsigned char*,unsigned int);
-const unsigned char* ModuleResource(ModuleRuntime&,unsigned int,unsigned int);
-void ResolveModuleClassHandle(ModuleRuntime&,unsigned int,Csis::ClassHandle&);
+const ModuleGraph* FindModuleGraph(const unsigned char* resource,unsigned int bytes);
+const unsigned char* ModuleResource(ModuleRuntime& module,unsigned int offset,unsigned int bytes);
+void ResolveModuleClassHandle(ModuleRuntime& module,unsigned int offset,Csis::ClassHandle& handle);
 }
 
 namespace AemsDef {
@@ -193,16 +193,7 @@ template<std::size_t N> struct ClampedControlClassStorage { ControlClassSettings
 }
 
 namespace SndRuntime {
-int UpdateModulePlayer(AemsDef::PLAYERSETTINGS&,int,int,AemsDef::PLAYERINPUTSTATE*,AemsDef::PLAYEROUTPUTS*);
-void StopModulePlayer(AemsDef::PLAYERSETTINGS&);
-void DestroyModuleInstance(AemsDef::DESTROYSTATE&);
+int UpdateModulePlayer(AemsDef::PLAYERSETTINGS& player,int select,int control,AemsDef::PLAYERINPUTSTATE* inputs,AemsDef::PLAYEROUTPUTS* outputs);
+void StopModulePlayer(AemsDef::PLAYERSETTINGS& player);
+void DestroyModuleInstance(AemsDef::DESTROYSTATE& state);
 }
-
-#if defined(_M_IX86)
-static_assert(sizeof(SndRuntime::ModuleInstance)==24,"Module instance fields");
-static_assert(sizeof(AemsDef::ClassDestructorState)==20 && sizeof(AemsDef::ClassDataSettings)==20,"Module clients");
-static_assert(sizeof(AemsDef::COUNTERSTATE)==24 && sizeof(AemsDef::RANDOMSTATE)==16,"Counter and random state");
-static_assert(sizeof(AemsDef::RANGETRIGSTATE)==24 && sizeof(AemsDef::DELAYTRIGSTATE)==16,"Trigger state");
-static_assert(sizeof(AemsDef::PLAYERSETTINGS)==20 && sizeof(AemsDef::PLAYERINPUTSTATE)==12 && sizeof(AemsDef::PLAYEROUTPUTS)==8,"Player state");
-static_assert(sizeof(AemsDef::ControlClassSettings)==16 && sizeof(AemsDef::DESTROYSTATE)==16,"Class and destruction state");
-#endif

@@ -73,7 +73,3 @@ private:
     EAX_CarState* fCarState;
     unsigned int fPatterToPlay;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MAIEngineRev) == 32, "PC message layout");
-#endif

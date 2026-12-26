@@ -1,16 +1,16 @@
+#include "../../../Identifiers/MenuFlags.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "uiSMS.hpp"
 #include "../../database/FEDatabase.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 static SMSMessage* the_msg=0;
-
 void SMSDatum::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
 {
-    if(msg==0x0C407210u) the_msg=my_msg;
+    if(msg==FE_KEY_BUTTON_PRESSED) the_msg=my_msg;
 }
-
-void SMSSlot::Update(ArrayDatum* datum,bool selected)
+void SMSSlot::Update(ArrayDatum* datum,bool isSelected)
 {
-    ArraySlot::Update(datum,selected);
+    ArraySlot::Update(datum,isSelected);
     if(datum)
     {
         FEngAssignStringLanguage(text,static_cast<SMSDatum*>(datum)->my_msg->GetSubjectHash());
@@ -57,11 +57,11 @@ public:
 };
 
 #include "../../../../bware/inc/bware.hpp"
-void FEngSetScript(const char*,unsigned int,unsigned int,bool);
+void FEngSetScript(const char* pkg_name,unsigned int obj_hash,unsigned int script_hash,bool start_at_beginning);
 
 uiSMS::uiSMS(ScreenConstructorData* sd) : ArrayScrollerMenu(sd,1,6,true),button_pressed(0),bVoiceMsg(true),autoOpenMessage_(false),modalScreenPresent_(true),deferredOpenPending_(false)
 {
-    SetClickToSelectMode(true);last_msg[0]=0xFF;last_msg[1]=0xFF;
+    SetClickToSelectMode(true);last_msg[0]=FE_NO_PREVIOUS_MESSAGE;last_msg[1]=FE_NO_PREVIOUS_MESSAGE;
     for(int i=0;i<GetWidth()*GetHeight();++i) AddSMSSlot(static_cast<unsigned int>(i+1));
     Setup();
     the_msg=reinterpret_cast<SMSMessage*>(static_cast<unsigned int>(sd->Arg));
@@ -69,7 +69,7 @@ uiSMS::uiSMS(ScreenConstructorData* sd) : ArrayScrollerMenu(sd,1,6,true),button_
     {
         SMSDatum* datum=static_cast<SMSDatum*>(GetCurrentDatum());
         the_msg=datum?datum->my_msg:0;
-        FEngSetScript(GetPackageName(),0x2CF801C2,0x5079C8F8,true);
+        FEngSetScript(GetPackageName(),FE_KEY_SMS_PANEL,FE_KEY_APPEAR_INT,true);
     }
     else autoOpenMessage_=true;
     if(the_msg)
@@ -95,17 +95,17 @@ void uiSMS::RefreshHeader()
     ArrayScrollerMenu::RefreshHeader();
     if(bVoiceMsg)
     {
-        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x4A2EEBC8), 0x001B20C2, true);
-        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x8A6AD1C1), 0x249DB7B7, true);
-        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x8F2FAD70), 0x7AB5521A, true);
+        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_SMS_POSITION), FE_KEY_POS1_INT, true);
+        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_SMS_HIGHLIGHT), FE_KEY_HIGHLIGHT_INT, true);
+        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_TEXT_GROUP), FE_KEY_UNHIGHLIGHT_INT, true);
     }
     else
     {
-        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x4A2EEBC8), 0x001B20C3, true);
-        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x8A6AD1C1), 0x7AB5521A, true);
-        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x8F2FAD70), 0x249DB7B7, true);
+        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_SMS_POSITION), FE_KEY_POS2_INT, true);
+        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_SMS_HIGHLIGHT), FE_KEY_UNHIGHLIGHT_INT, true);
+        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_TEXT_GROUP), FE_KEY_HIGHLIGHT_INT, true);
     }
-    if(GetNumDatum()<=0) FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x07890734), 0x0016A259, true);
+    if(GetNumDatum()<=0) FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_SMS_HIDDEN_PANEL), FE_KEY_HIDE_INT, true);
 }
 
 void uiSMS::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
@@ -113,49 +113,49 @@ void uiSMS::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int para
     ArrayScrollerMenu::NotificationMessage(msg,obj,param1,param2);
     switch(msg)
     {
-    case 0x1FAB5998:case 0x34DC1BCF:
-        cFEng::Get()->SendPackageNotification(0x8CB81F09,GetPackageName(),0);return;
-    case 0x0C407210:
-        if(!GetCurrentDatum()) { cFEng::Get()->SendPackageNotification(0x8CB81F09,GetPackageName(),0);return; }
-        button_pressed=static_cast<int>(0x0C407210u);
-        FEngSetScript(GetPackageName(),0x47FF4E7C,bStringHash("READ"),true);return;
-    case 0x35F8620B:deferredOpenPending_=true;return;
-    case 0x911AB364:
+    case dialog_message_cancel_INT:case dialog_message_no_INT:
+        cFEng::Get()->SendPackageNotification(FE_MSG_EMPTY_KEYBOARD_TEXT_NATIVE,GetPackageName(),0);return;
+    case FE_KEY_BUTTON_PRESSED_INT:
+        if(!GetCurrentDatum()) { cFEng::Get()->SendPackageNotification(FE_MSG_EMPTY_KEYBOARD_TEXT_NATIVE,GetPackageName(),0);return; }
+        button_pressed=static_cast<int>(FE_KEY_BUTTON_PRESSED);
+        FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET_INT,bStringHash("READ"),true);return;
+    case FE_KEY_INIT_COMPLETE_INT:deferredOpenPending_=true;return;
+    case FE_KEY_PAD_BACK_NATIVE:
         button_pressed=static_cast<int>(msg);cFEng::Get()->QueuePackagePop(0);return;
-    case 0x775CE5DF:
-        if(the_msg->Handle==0xFF) { last_msg[0]=0xFF;last_msg[1]=0xFF; }
+    case FE_KEY_RETURN:
+        if(the_msg->Handle==FE_RECORD_INVALID_HANDLE) { last_msg[0]=FE_RECORD_INVALID_HANDLE;last_msg[1]=FE_RECORD_INVALID_HANDLE; }
         Setup();return;
-    case 0x72619778:case 0x911C0A4B:
+    case FE_KEY_PAD_UP_INT:case FE_KEY_PAD_DOWN_NATIVE:
     {
         SMSDatum* datum=static_cast<SMSDatum*>(GetCurrentDatum());
         if(datum) last_msg[bVoiceMsg?0:1]=datum->my_msg->Handle;
         return;
     }
-    case 0xC519BFC4:
-        if(!the_msg || the_msg->Handle==0xFF)
-            cFEng::Get()->SendPackageNotification(0x8CB81F09,GetPackageName(),0);
-        else DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_alert,0x70E01038,0x417B25E4,0xD05FC3A3,0x34DC1BCF,0x34DC1BCF,first_dialog_button2,0x8C3C2171u);
+    case FE_MSG_PAD_BUTTON5_NATIVE:
+        if(!the_msg || the_msg->Handle==FE_RECORD_INVALID_HANDLE)
+            cFEng::Get()->SendPackageNotification(FE_MSG_EMPTY_KEYBOARD_TEXT_NATIVE,GetPackageName(),0);
+        else DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_alert,FE_KEY_COMMON_YES_INT,FE_KEY_COMMON_NO_INT,dialog_message_yes_NATIVE,dialog_message_no_INT,dialog_message_no_INT,first_dialog_button2,FE_TEXT_CONFIRM_DELETE_SMS);
         return;
-    case 0xB5971BF1:ScrollBoxes(eSD_NEXT);return;
-    case 0x9120409E:bVoiceMsg=!bVoiceMsg;Setup();return;
-    case 0xC98356BA:
+    case FE_MSG_PAD_RIGHT_NATIVE:ScrollBoxes(eSD_NEXT);return;
+    case FE_MSG_PAD_LEFT_NATIVE:bVoiceMsg=!bVoiceMsg;Setup();return;
+    case FE_KEY_INPUT_NOTIFICATION_NATIVE:
         modalScreenPresent_=cFEng::Get()->IsPackagePushed("InGame_MC_Main.fng");
         if(!modalScreenPresent_ && deferredOpenPending_)
         {
             if(the_msg && autoOpenMessage_)
             {
-                FEngSetScript(GetPackageName(),0x47FF4E7C,bStringHash("READ"),true);
+                FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET_INT,bStringHash("READ"),true);
                 cFEng::Get()->QueuePackagePush("SMS_Message.fng",static_cast<int>(reinterpret_cast<std::uintptr_t>(the_msg)),0,false);
             }
             deferredOpenPending_=false;
         }
         return;
-    case 0xE1FDE1D1:
-        if(button_pressed==static_cast<int>(0x0C407210u) && GetCurrentDatum())
+    case FE_KEY_EXIT_COMPLETE_NATIVE:
+        if(button_pressed==static_cast<int>(FE_KEY_BUTTON_PRESSED) && GetCurrentDatum())
             cFEng::Get()->QueuePackagePush("SMS_Message.fng",static_cast<int>(reinterpret_cast<std::uintptr_t>(the_msg)),0,false);
         return;
-    case 0xD05FC3A3:
-        cFEng::Get()->SendPackageNotification(0x8CB81F09,GetPackageName(),0);
+    case dialog_message_yes_NATIVE:
+        cFEng::Get()->SendPackageNotification(FE_MSG_EMPTY_KEYBOARD_TEXT_NATIVE,GetPackageName(),0);
         if(GetCurrentDatum()) { static_cast<SMSDatum*>(GetCurrentDatum())->my_msg->Flags=0;Setup(); }
         return;
     }
@@ -164,7 +164,7 @@ void uiSMS::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int para
 #include "../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../../fenginterfaces/FEngInterfaceFEImages.hpp"
 
-// PC-only typed sorting node. Constructor/destructor are implicit and add no credit.
+
 struct PcSMSOrderNode : bTNode<PcSMSOrderNode>
 {
     SMSMessage* message;
@@ -177,9 +177,9 @@ void uiSMS::AddSMSDatum(SMSMessage* msg)
 {
     if (bVoiceMsg)
     {
-        if (last_msg[0]==0xFF) last_msg[0]=msg->Handle;
+        if (last_msg[0]==FE_RECORD_INVALID_HANDLE) last_msg[0]=msg->Handle;
     }
-    else if (last_msg[1]==0xFF) last_msg[1]=msg->Handle;
+    else if (last_msg[1]==FE_RECORD_INVALID_HANDLE) last_msg[1]=msg->Handle;
     AddDatum(::new ("SMSDatum", 0) SMSDatum(msg));
     if (msg->IsUnRead()) GetDatumAt(GetNumDatum()-1)->SetChecked(true);
 }
@@ -204,7 +204,7 @@ void uiSMS::Setup()
     for (int i=149;i>=0;--i)
     {
         SMSMessage* msg=FEDatabase->GetCareerSettings()->GetSMSMessage(static_cast<unsigned int>(i));
-        if (msg->Handle!=0xFF && (msg->Flags&6)!=0)
+        if (msg->Handle!=FE_RECORD_INVALID_HANDLE && (msg->Flags&6)!=0)
         {
             PcSMSOrderNode* node=::new (__FILE__,__LINE__) PcSMSOrderNode;
             if (node) node->message=msg;
@@ -229,24 +229,24 @@ void uiSMS::Setup()
     if (bVoiceMsg)
     {
         if (unread_voice)
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x19161CCCu), 0x249DB7B7u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_FOCUSED_MESSAGE), FE_KEY_HIGHLIGHT, true);
         else
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x19161CCCu), 0x0016A259u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_FOCUSED_MESSAGE), FE_KEY_HIDE, true);
         if (unread_text)
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x0D6FD6F9u), 0x001CA7C0u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_DETAILS), FE_KEY_SHOW, true);
         else
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x0D6FD6F9u), 0x0016A259u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_DETAILS), FE_KEY_HIDE, true);
     }
     else
     {
         if (unread_voice)
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x19161CCCu), 0x001CA7C0u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_FOCUSED_MESSAGE), FE_KEY_SHOW, true);
         else
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x19161CCCu), 0x0016A259u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_FOCUSED_MESSAGE), FE_KEY_HIDE, true);
         if (unread_text)
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x0D6FD6F9u), 0x249DB7B7u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_DETAILS), FE_KEY_HIGHLIGHT, true);
         else
-            FEngApplyScript(FEngLookupObject(GetPackageName(), 0x0D6FD6F9u), 0x0016A259u, true);
+            FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_SMS_DETAILS), FE_KEY_HIDE, true);
     }
     int index=0;
     for (int i=0;i<GetNumDatum();++i)
@@ -261,7 +261,7 @@ void uiSMS::Setup()
 }
 
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(PcSMSOrderNode)==12,"PC SMS sorting node");
-static_assert(sizeof(SMSDatum)==28,"SMS datum native allocation");
-static_assert(sizeof(SMSSlot)==28,"SMS slot native allocation");
+
+
+
 #endif

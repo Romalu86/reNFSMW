@@ -2,7 +2,7 @@
 #include "FeHudElement.hpp"
 #include "../../misc/Timer.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original named members; PC layout and operations govern platform differences.
+
 class MenuZoneTrigger : public HudElement, public IMenuZoneTrigger {
     FEGroup* pcMechanicGroup;
     FEImage* mEventIcon;
@@ -11,23 +11,22 @@ class MenuZoneTrigger : public HudElement, public IMenuZoneTrigger {
     GRuntimeInstance* mpRaceActivity;
     bool mbShowingForAutoSave,mbInsideTrigger;
     Timer pcAutoSaveTimestamp;
-    // Native complete object88 bytes: HudElement48, interface8, fields+38..50.
+
     void HideDPadButtonPC();
-    void PulseDPadButtonPC(int,FEObject*);
+    void PulseDPadButtonPC(int direction,FEObject* icon);
 
 public:
-    MenuZoneTrigger(UTL::COM::Object*, const char*, int);
+    MenuZoneTrigger(UTL::COM::Object* pOuter, const char* pkg_name, int player_number);
     virtual ~MenuZoneTrigger();
-    void Update(IPlayer*) ;
+    void Update(IPlayer* player) ;
     bool ShouldSeeMenuZoneCluster() ; bool IsPlayerInsideTrigger() ;
-    bool IsType(const char*) ; void EnterTriggerForAutoSave() ;
-    // Original PS2-only method has no PC virtual slot.
-    void ExitTriggerForAutoSave(); void EnterTrigger(GRuntimeInstance*) ;
-    void EnterTrigger(const char*) ; void ExitTrigger() ;
-    void RequestEventInfoDialog(int) ; void RequestZoneInfoDialog(int) ;
+    bool IsType(const char* t) ; void EnterTriggerForAutoSave() ;
+
+    void ExitTriggerForAutoSave(); void EnterTrigger(GRuntimeInstance* pRaceActivity) ;
+    void EnterTrigger(const char* zoneType) ; void ExitTrigger() ;
+    void RequestEventInfoDialog(int port) ; void RequestZoneInfoDialog(int port) ;
     void RequestDoAction() ;
 };
 
-// PC 005A0680 | PS2 _$_15MenuZoneTrigger
 inline MenuZoneTrigger::~MenuZoneTrigger()
 {}

@@ -65,11 +65,11 @@ void ETriggerMomentNIS_MakeEvent_Callback(const void* staticData)
         ::new (memory) ETriggerMomentNIS(data->fSceneName, gEventDynamicData.fhModel);
 }
 
-int ETriggerMomentNIS_MakeEvent_LuaBinding(lua_State* L)
+int ETriggerMomentNIS_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (gCreationPoint) ETriggerMomentNIS(lua_tostring(L, 1), gEventDynamicData.fhModel);
+        new (gCreationPoint) ETriggerMomentNIS(lua_tostring(luaState, 1), gEventDynamicData.fhModel);
     }
     return 0;
 }
@@ -79,8 +79,6 @@ void ETriggerMomentNIS_ResolveEvent_Callback(void* staticData, const UGroup* con
     ETriggerMomentNIS::StaticData* data = static_cast<ETriggerMomentNIS::StaticData*>(staticData);
     new (&data->fSceneName) CARP::TagReference(context);
 }
-
-
 
 ETriggerMomentNIS::~ETriggerMomentNIS()
 {

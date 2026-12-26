@@ -1,3 +1,6 @@
+#include "../../../Identifiers/Events.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
+#include "../../../Identifiers/MenuText.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../safehouse/quickrace/uiTrackMapStreamer.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
@@ -11,8 +14,8 @@
 #include "../../../Generated/Messages/MDeclineEnterCareerEvent.h"
 #include "../../../../bware/inc/bware.hpp"
 
-unsigned int CalcLanguageHash(const char*,GRaceParameters*);
-char* GetLocalizedString(unsigned int);
+unsigned int CalcLanguageHash(const char* prefix,GRaceParameters* pRaceParams);
+char* GetLocalizedString(unsigned int string_label);
 
 class GRuntimeInstance;
 class GRaceParameters;
@@ -21,11 +24,11 @@ namespace nsEngageEventDialog
 class EngageEventDialog : public MenuScreen
 {
 public:
-    EngageEventDialog(ScreenConstructorData*);
+    EngageEventDialog(ScreenConstructorData* sd);
     ~EngageEventDialog() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
 private:
-    const char* GetEventTypeName(GRaceParameters*);
+    const char* GetEventTypeName(GRaceParameters* gRaceParameters);
     void NotifyTheGameAcceptEvent();
     void NotifyTheGameDeclineEvent();
     void NotifyTheGameButton3();
@@ -41,26 +44,26 @@ EngageEventDialog::EngageEventDialog(ScreenConstructorData* sd)
     const char* currentPackageName = GetPackageName();
     GRace::Type raceType = parms->GetRaceType();
     unsigned int hash = FEDatabase->GetRaceIconHash(raceType);
-    FEngSetTextureHash(FEngFindImage(currentPackageName,0xAD9E232Au),hash);
+    FEngSetTextureHash(FEngFindImage(currentPackageName,FE_KEY_ENGAGE_EVENT_ICON),hash);
     currentPackageName = GetPackageName();
     raceType = parms->GetRaceType();
     hash = FEDatabase->GetRaceNameHash(raceType);
-    FEngSetLanguageHash(currentPackageName,0xA01B9361u,hash);
+    FEngSetLanguageHash(currentPackageName,FE_KEY_EVENT_NAME,hash);
     currentPackageName = GetPackageName();
     hash = CalcLanguageHash("TRACKNAME_",parms);
-    FEngSetLanguageHash(currentPackageName,0xF601F2D4u,hash);
+    FEngSetLanguageHash(currentPackageName,FE_KEY_TRACK_NAME,hash);
     currentPackageName = GetPackageName();
-    FEPrintf(currentPackageName,0x644AB208u,"%d",parms->GetNumLaps());
+    FEPrintf(currentPackageName,FE_KEY_ENGAGE_EVENT_LAPS,"%d",parms->GetNumLaps());
 
     const char* distUnits;
     bool kph = FEDatabase->GetGameplaySettings()->SpeedoUnits == 1;
-    if (kph) distUnits = GetLocalizedString(0x8569A26Au);
-    else distUnits = GetLocalizedString(0x867DCFD9u);
+    if (kph) distUnits = GetLocalizedString(FE_KEY_HUD_KMS);
+    else distUnits = GetLocalizedString(FE_KEY_HUD_MILES);
     currentPackageName = GetPackageName();
-    FEPrintf(currentPackageName,0xBCE13923u,"%$0.1f %s",
+    FEPrintf(currentPackageName,FE_KEY_ENGAGE_EVENT_DISTANCE,"%$0.1f %s",
              static_cast<double>(parms->GetRaceLengthMeters()) / (kph ? 1000.0f : 1609.3399658203125f),distUnits);
-    hash = parms->GetCopsEnabled() ? 0x61D1C5A5u : 0x73C615A3u;
-    FEngSetLanguageHash(GetPackageName(),0x762F1D7Au,hash);
+    hash = parms->GetCopsEnabled() ? FE_KEY_COMMON_MAXIMUM : FE_KEY_COMMON_MINIMUM;
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_ENGAGE_EVENT_TITLE,hash);
 
     GRaceDatabase* database = &GRaceDatabase::Get();
     unsigned int eventHash = parms->GetEventHash();
@@ -72,34 +75,34 @@ EngageEventDialog::EngageEventDialog(ScreenConstructorData* sd)
         parms->GetRaceType() == static_cast<GRace::Type>(4))
     {
         Timer t(info->mHighScores.mBestTime);
-        char buf[64];
-        t.PrintToString(buf,0);
-        FEPrintf(GetPackageName(),0x8FD41BB4u,"%s",buf);
+        char dialogText[64];
+        t.PrintToString(dialogText,0);
+        FEPrintf(GetPackageName(),FE_KEY_ENGAGE_EVENT_VALUE,"%s",dialogText);
     }
     else
     {
         currentPackageName = GetPackageName();
-        FEPrintf(currentPackageName,0x8FD41BB4u,"%s",GetLocalizedString(0x472AA00Au));
+        FEPrintf(currentPackageName,FE_KEY_ENGAGE_EVENT_VALUE,"%s",GetLocalizedString(FE_TEXT_CAPTION));
     }
 
     const char* speedUnits;
     float avg_speed,top_speed;
     if (FEDatabase->GetGameplaySettings()->SpeedoUnits == 1)
     {
-        speedUnits = GetLocalizedString(0x8569A25Fu);
+        speedUnits = GetLocalizedString(FE_KEY_HUD_KMH);
         avg_speed = static_cast<float>(info->mAverageSpeed) * 3.5999999046325684f;
         top_speed = static_cast<float>(info->mTopSpeed) * 3.5999999046325684f;
     }
     else
     {
-        speedUnits = GetLocalizedString(0x8569AB44u);
+        speedUnits = GetLocalizedString(FE_KEY_HUD_MPH);
         avg_speed = static_cast<float>(info->mAverageSpeed) * 2.236989974975586f;
         top_speed = static_cast<float>(info->mTopSpeed) * 2.236989974975586f;
     }
-    FEPrintf(GetPackageName(),0x35D1AB83u,"%$0.0f %s",avg_speed,speedUnits);
-    FEPrintf(GetPackageName(),0xDE9145FBu,"%$0.0f %s",top_speed,speedUnits);
+    FEPrintf(GetPackageName(),FE_KEY_ENGAGE_AVERAGE_SPEED,"%$0.0f %s",avg_speed,speedUnits);
+    FEPrintf(GetPackageName(),FE_KEY_ENGAGE_TOP_SPEED,"%$0.0f %s",top_speed,speedUnits);
     currentPackageName = GetPackageName();
-    FEPrintf(currentPackageName,0x45276F1Fu,"%$0.0f",parms->GetCashValue());
+    FEPrintf(currentPackageName,FE_KEY_ENGAGE_CASH_REWARD,"%$0.0f",parms->GetCashValue());
     currentPackageName = GetPackageName();
     TrackMap = static_cast<FEMultiImage*>(FEngFindObject(currentPackageName,FEngHashString("TRACK_MAP")));
     MapStreamer = ::new ("MapStreamer", 0) UITrackMapStreamer();
@@ -114,30 +117,30 @@ EngageEventDialog::~EngageEventDialog()
 
 void EngageEventDialog::NotifyTheGameAcceptEvent()
 {
-    MAcceptEnterCareerEvent().Post(UCrc32(0x20D60DBFu));
+    MAcceptEnterCareerEvent().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 }
 
 void EngageEventDialog::NotifyTheGameDeclineEvent()
 {
-    MDeclineEnterCareerEvent().Post(UCrc32(0x20D60DBFu));
+    MDeclineEnterCareerEvent().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 }
 
 void EngageEventDialog::NotificationMessage(unsigned int msg, FEObject* obj, unsigned int param1 , unsigned int param2 )
 {
-    if (msg == 0xC98356BAu) MapStreamer->UpdateAnimation();
-    else if (msg == 0x911AB364u)
+    if (msg == FE_KEY_INPUT_NOTIFICATION) MapStreamer->UpdateAnimation();
+    else if (msg == FE_KEY_PAD_BACK)
     {
         NotifyTheGameDeclineEvent();
         cFEng::Get()->QueuePackagePop(0);
     }
-    else if (msg == 0x0C407210u)
+    else if (msg == FE_KEY_BUTTON_PRESSED)
     {
-        if (obj->NameHash == 0xD72F002Au)
+        if (obj->NameHash == FE_KEY_ACCEPT_EVENT)
         {
             NotifyTheGameAcceptEvent();
             cFEng::Get()->QueuePackagePop(0);
         }
-        else if (obj->NameHash == 0x694B896Eu)
+        else if (obj->NameHash == FE_KEY_DECLINE_EVENT)
         {
             NotifyTheGameDeclineEvent();
             cFEng::Get()->QueuePackagePop(0);

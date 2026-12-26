@@ -50,7 +50,7 @@ const char* ELoadLost::GetEventName() const
     return "ELoadLost";
 }
 
-void ELoadLost_ResolveEvent_Callback(void* data , const UGroup* context )
+void ELoadLost_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -73,8 +73,6 @@ int ELoadLost_MakeEvent_LuaBinding(lua_State* luaState)
     }
     return 0;
 }
-
-
 
 ELoadLost::~ELoadLost()
 {

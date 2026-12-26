@@ -21,11 +21,11 @@ void MemcardInterfaceImpl::MessageDone(MessageChoices choice)
     switch(choice) { case CHOICE_OPTION1:code=10;break;case CHOICE_OPTION2:code=11;break;case CHOICE_OPTION3:code=12;break;case CHOICE_OPTION4:code=13;break;default:break; }
     mIMemcard->SendMessage(static_cast<Realmc::UserMessage>(code),0);
 }
-MemcardTask MemcardInterfaceImpl::Update(unsigned int ticks)
+MemcardTask MemcardInterfaceImpl::Update(unsigned int elapsedTime)
 {
     if(mAutosaveEnabled)_CheckForCardRemoval();
     if(mActiveTask==TASK_NONE)return TASK_NONE;
-    Realmc::Message* message=mIMemcard->GetMessage(static_cast<int>(ticks));
+    Realmc::Message* message=mIMemcard->GetMessage(static_cast<int>(elapsedTime));
     if(message)
     {
         switch(mActiveTask)
@@ -42,11 +42,11 @@ MemcardTask MemcardInterfaceImpl::Update(unsigned int ticks)
     }
     return mMonitorState==MONITOR_ON && mActiveTask==TASK_CHECKCARD ? TASK_MONITOR : mActiveTask;
 }
-void MemcardInterfaceImpl::SetMessage(MessageState state,unsigned int mask)
+void MemcardInterfaceImpl::SetMessage(MessageState state,unsigned int message)
 {
-    if(state==MESSAGE_HIDE) { mHiddenMessages|=mask;mForceMessages&=~mask; }
-    else if(state==MESSAGE_FORCE) { mForceMessages|=mask;mHiddenMessages&=~mask; }
-    else { mHiddenMessages&=~mask;mForceMessages&=~mask; }
+    if(state==MESSAGE_HIDE) { mHiddenMessages|=message;mForceMessages&=~message; }
+    else if(state==MESSAGE_FORCE) { mForceMessages|=message;mHiddenMessages&=~message; }
+    else { mHiddenMessages&=~message;mForceMessages&=~message; }
 }
 void MemcardInterfaceImpl::_ClearMessage()
 { if(mMessageShowing) { mIGame->ClearMessage();mMessageShowing=false; } }
@@ -58,21 +58,21 @@ CardStatus MemcardInterfaceImpl::_TranslateCardStatus(Realmc::CardStatus status)
     return static_cast<unsigned int>(status)<24 ? values[status] : STATUS_UNKNOWN;
 }
 void MemcardInterfaceImpl::ClearTask() { mIMemcard->ClearTask();mActiveTask=TASK_NONE;mActiveSubtask=SUBTASK_NONE; }
-void MemcardInterfaceImpl::_ShowGuidelinesMessage(const Realmc::Message::DetailInfo::Trc* info)
+void MemcardInterfaceImpl::_ShowGuidelinesMessage(const Realmc::Message::DetailInfo::Trc* message)
 {
     mUserChoice=CHOICE_NONE;const wchar_t* options[4];
-    for(unsigned int i=0;i<info->mNumOptions;++i)options[i]=info->mOptions[i].mMsg;
-    _ClearMessage();mIGame->ShowMessage(info->mMsg,info->mNumOptions,options);mMessageShowing=true;
+    for(unsigned int i=0;i<message->mNumOptions;++i)options[i]=message->mOptions[i].mMsg;
+    _ClearMessage();mIGame->ShowMessage(message->mMsg,message->mNumOptions,options);mMessageShowing=true;
 }
-void MemcardInterfaceImpl::TaskManagerBootupCheck(const BootupCheckParams* p,unsigned int n,const char** a,wchar_t* c) { mTaskManager->BootupCheck(p,n,a,c); }
-void MemcardInterfaceImpl::TaskManagerBootupCheck(const BootupCheckParams* p,unsigned int n,const AutoloadEntry* a) { mTaskManager->BootupCheck(p,n,a); }
-void MemcardInterfaceImpl::TaskManagerFindEntries(const char* n,const TitleInfo* t) { mTaskManager->FindEntries(n,t); }
-void MemcardInterfaceImpl::TaskManagerLoad(const char* n,char* h,char* b,const wchar_t* c,const TitleInfo* t) { mTaskManager->Load(n,h,b,c,t); }
-void MemcardInterfaceImpl::TaskManagerSaveCheck(const char* n,const SaveInfo* s,const TitleInfo* t) { mTaskManager->SaveCheck(n,s,t); }
-void MemcardInterfaceImpl::TaskManagerSave(const char* n,const char* h,const char* b,const SaveInfo* s,const TitleInfo* t) { mTaskManager->Save(n,h,b,s,t); }
-void MemcardInterfaceImpl::TaskManagerDelete(const char* n,const wchar_t* c) { mEntryList=&n;mTaskManager->Delete(1,&n,c); }
-void MemcardInterfaceImpl::TaskManagerDeleteMultiple(unsigned int n,const char** a,const wchar_t* c) { mTaskManager->Delete(n,a,c); }
-void MemcardInterfaceImpl::TaskManagerCheckCard(CardId c) { mTaskManager->CheckCard(c); }
-void MemcardInterfaceImpl::TaskManagerSetAutosave(AutosaveState s,unsigned int n,SaveReq** r,const char* e,CardId c) { mTaskManager->SetAutosave(s,n,r,e,c); }
-void MemcardInterfaceImpl::TaskManagerSetMonitor(MonitorState s) { mMonitorState=s;mTaskManager->SetMonitor(s); }
+void MemcardInterfaceImpl::TaskManagerBootupCheck(const BootupCheckParams* params,unsigned int nEntries,const char** entryNames,wchar_t* content) { mTaskManager->BootupCheck(params,nEntries,entryNames,content); }
+void MemcardInterfaceImpl::TaskManagerBootupCheck(const BootupCheckParams* params,unsigned int nEntries,const AutoloadEntry* autoloadEntries) { mTaskManager->BootupCheck(params,nEntries,autoloadEntries); }
+void MemcardInterfaceImpl::TaskManagerFindEntries(const char* entryNamePattern,const TitleInfo* titleInfo) { mTaskManager->FindEntries(entryNamePattern,titleInfo); }
+void MemcardInterfaceImpl::TaskManagerLoad(const char* entryName,char* header,char* body,const wchar_t* contentName,const TitleInfo* titleInfo) { mTaskManager->Load(entryName,header,body,contentName,titleInfo); }
+void MemcardInterfaceImpl::TaskManagerSaveCheck(const char* entryName,const SaveInfo* saveInfo,const TitleInfo* titleInfo) { mTaskManager->SaveCheck(entryName,saveInfo,titleInfo); }
+void MemcardInterfaceImpl::TaskManagerSave(const char* entryName,const char* header,const char* body,const SaveInfo* saveInfo,const TitleInfo* titleInfo) { mTaskManager->Save(entryName,header,body,saveInfo,titleInfo); }
+void MemcardInterfaceImpl::TaskManagerDelete(const char* entryName,const wchar_t* contentName) { mEntryList=&entryName;mTaskManager->Delete(1,&entryName,contentName); }
+void MemcardInterfaceImpl::TaskManagerDeleteMultiple(unsigned int nEntryNames,const char** entryNames,const wchar_t* contentName) { mTaskManager->Delete(nEntryNames,entryNames,contentName); }
+void MemcardInterfaceImpl::TaskManagerCheckCard(CardId cardId) { mTaskManager->CheckCard(cardId); }
+void MemcardInterfaceImpl::TaskManagerSetAutosave(AutosaveState state,unsigned int nSaveReqs,SaveReq** saveReqs,const char* entryName,CardId cardId) { mTaskManager->SetAutosave(state,nSaveReqs,saveReqs,entryName,cardId); }
+void MemcardInterfaceImpl::TaskManagerSetMonitor(MonitorState state) { mMonitorState=state;mTaskManager->SetMonitor(state); }
 }

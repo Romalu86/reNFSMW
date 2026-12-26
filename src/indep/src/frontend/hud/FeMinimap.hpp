@@ -8,30 +8,29 @@ class ISimable; class IVehicle; class GTrigger;
 class MiniMapItem : public bTNode<MiniMapItem>
 {
 public:
-    MiniMapItem(FEImage*,bVector2&,unsigned int,bool); void UpdatePos(float,float);
-    static void operator delete(void*,size_t);
+    MiniMapItem(FEImage* feImage,bVector2& position,unsigned int iconHash,bool enabled); void UpdatePos(float newPos,float triggerInd);
+    static void operator delete(void* memory,size_t size);
     FEImage* pIcon; bVector2 ItemPosition; unsigned int ItemType; bool bHidden;
 };
-// Native PC map-icon arrays contain17 categories, including two PC-specific
-// values not named by the supplied PS2 GIcon enum. No new enum spellings assumed.
+
 class Minimap : public HudElement
 {
 public:
-    Minimap(const char*,int); ~Minimap() ; void SetupMinimap(IPlayer*);
-    void RefreshMapItems(); void Update(IPlayer*) ;
-    static void ConvertPos(bVector2&,bVector2&,TrackInfo*); void AdjustForWidescreen(bool);
+    Minimap(const char* pkg_name,int player_number); ~Minimap() ; void SetupMinimap(IPlayer* player);
+    void RefreshMapItems(); void Update(IPlayer* player) ;
+    static void ConvertPos(bVector2& worldPos,bVector2& minimapPos,TrackInfo* track); void AdjustForWidescreen(bool moveOutwards);
     struct GameplayIconInfo
     {
         GIcon::Type mIconType; eWorldMapItemType mItemType; const char* mElementString;
         unsigned int mWorldMapTitle,mworldIconTexHash;
     };
-    static GameplayIconInfo& GetGameplayIconInfo(GIcon::Type);
-    static GameplayIconInfo& GetGameplayIconInfo(eWorldMapItemType);
+    static GameplayIconInfo& GetGameplayIconInfo(GIcon::Type iconType);
+    static GameplayIconInfo& GetGameplayIconInfo(eWorldMapItemType itemType);
 private:
-    void UpdateMiniMapItems(); void InitStaticMiniMapItems(); void UpdateGameplayIcons(IPlayer*);
-    void UpdateTrackMapArt(); void UpdateElementArt(bVector2*,bVector2*,FEObject*,bool);
-    void UpdateCopElements(IVehicle*); void UpdateAiRacerElements(); void UpdatePlayer2Element(); void UpdateRaceElements();
-    void UpdateTriggerElement(FEImage*,GTrigger*); void UpdateIconElement(FEImage*,GIcon*);
+    void UpdateMiniMapItems(); void InitStaticMiniMapItems(); void UpdateGameplayIcons(IPlayer* player);
+    void UpdateTrackMapArt(); void UpdateElementArt(bVector2* elementPos,bVector2* elementDir,FEObject* elementArt,bool pulse);
+    void UpdateCopElements(IVehicle* ivehicle); void UpdateAiRacerElements(); void UpdatePlayer2Element(); void UpdateRaceElements();
+    void UpdateTriggerElement(FEImage* image,GTrigger* trigger); void UpdateIconElement(FEImage* image,GIcon* icon);
     bTList<MiniMapItem> StaticMiniMapItems;
     static const unsigned int mMapPieces=4;
     FEObject* TrackmapLayout; FEMultiImage* TrackmapArt[mMapPieces]; FEVector2 TrackmapArtUVs[mMapPieces][2];
@@ -45,7 +44,7 @@ private:
     FEImage* mGameplayIcons[17][mMaxElements];
     static GameplayIconInfo kGameplayIconInfo[17];
 };
-void GetVehicleVectors(bVector2*,bVector2*,const ISimable*);
+void GetVehicleVectors(bVector2* pos,bVector2* dir,const ISimable* isimable);
 
 inline Minimap::GameplayIconInfo& Minimap::GetGameplayIconInfo(GIcon::Type iconType)
 {

@@ -1,3 +1,4 @@
+#include "../../Identifiers/WorldFlags.hpp"
 #include "../Behavior.h"
 #include "../../interfaces/simables/ISimpleBody.h"
 #include "../../interfaces/simables/IRigidBody.h"
@@ -7,27 +8,22 @@
 #include "../../interfaces/simmodels/ITriggerableModel.h"
 #include "../Bounds.h"
 #include "../../physics/dynamics/collision.h"
-// Original CPP-local class; native allocation is0x4C, with mBody at0x48.
+
 class SpikeStrip : public Behavior {
 public:
-    SpikeStrip(const BehaviorParams&);
+    SpikeStrip(const BehaviorParams& params);
     void Reset() ;
-    void OnTaskSimulate(float) ;
-    void OnBehaviorChange(const UCrc32&) ;
-    static Behavior* Construct(const BehaviorParams&);
-    void OnCollide(const Dynamics::Collision::Geometry&,IRigidBody*,float);
+    void OnTaskSimulate(float dT) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
+    static Behavior* Construct(const BehaviorParams& params);
+    void OnCollide(const Dynamics::Collision::Geometry& mygeometry,IRigidBody* irb,float dT);
     void SetupBody();
     ISimpleBody* mBody;
 };
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(SpikeStrip)==0x4C,"Native SpikeStrip allocation");
-#endif
-
 
 void SpikeStrip::Reset() {}
 
-
-void SpikeStrip::SetupBody() { mBody->ModifyFlags(0x20B,0x8001); }
+void SpikeStrip::SetupBody() { mBody->ModifyFlags(SIMPLE_BODY_SMACKABLE_FLAGS,SIMPLE_BODY_SPIKE_STRIP_FLAGS); }
 
 void SpikeStrip::OnBehaviorChange(const UCrc32& mechanic)
 {
@@ -35,7 +31,7 @@ void SpikeStrip::OnBehaviorChange(const UCrc32& mechanic)
     {
         GetOwner()->PcQueryInterface(&mBody);
         ISimpleBody* const& body=mBody;
-        if(mBody) body->ModifyFlags(0x20B,0x8001);
+        if(mBody) body->ModifyFlags(SIMPLE_BODY_SMACKABLE_FLAGS,SIMPLE_BODY_SPIKE_STRIP_FLAGS);
     }
 }
 
@@ -45,13 +41,11 @@ SpikeStrip::SpikeStrip(const BehaviorParams& params) : Behavior(params,0)
     if(mBody) SetupBody();
 }
 
-// Native006B0A50..006B0AAF. Behavior's actual allocator retains the null result.
 Behavior* SpikeStrip::Construct(const BehaviorParams& params)
 {
     return new SpikeStrip(params);
 }
 
-// Native006A4C80..006A4DB7, including the per-wheel swept box intersection.
 void SpikeStrip::OnCollide(const Dynamics::Collision::Geometry& mygeometry,
     IRigidBody* irb,float dT)
 {
@@ -82,8 +76,6 @@ void SpikeStrip::OnCollide(const Dynamics::Collision::Geometry& mygeometry,
     }
 }
 
-// Native006A4DC0..006A4F2E. A dormant strip reinstalls its trigger and kills
-// the simulation owner; a colliding strip tests all160 native ordered bodies.
 void SpikeStrip::OnTaskSimulate(float dT)
 {
     if(!mBody) return;

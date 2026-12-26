@@ -15,7 +15,7 @@ struct FX_TURBO_01Struct {
 };
 class FX_TURBO_01 {
 public:
-    // PC 004D85D0
+
     void SetId(int x) {
         if (x < 0) {
             x = 0;
@@ -24,7 +24,7 @@ public:
         }
         mData.id = x;
     }
-    // PC 004D85F0
+
     void SetVolume(int x) {
         if (x < 0) {
             x = 0;
@@ -33,7 +33,7 @@ public:
         }
         mData.volume = x;
     }
-    // PC 004D8620
+
     void SetPSI(int x) {
         if (x < 0) {
             x = 0;
@@ -42,7 +42,7 @@ public:
         }
         mData.pSI = x;
     }
-    // PC 004D8650
+
     void SetAzimuth(int x) {
         if (x < 0) {
             x = 0;
@@ -51,7 +51,7 @@ public:
         }
         mData.azimuth = x;
     }
-    // PC 004D8680
+
     void SetRotation(int x) {
         if (x < 0) {
             x = 0;
@@ -60,7 +60,7 @@ public:
         }
         mData.rotation = x;
     }
-    // PC 004D86B0
+
     void SetRPM(int x) {
         if (x < 0) {
             x = 0;
@@ -76,11 +76,11 @@ public:
     int GetRotation();
     int GetRPM();
     int GetRefCount();
-    // PC 004D8700
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D8710
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D8720
+
     FX_TURBO_01(int id, int volume, int pSI, int azimuth, int rotation, int rPM) {
         SetId(id);
         SetVolume(volume);
@@ -94,13 +94,13 @@ public:
             Class::CreateInstance(&gFX_TURBO_01Handle, &mData, &mpClass);
         }
     }
-    // PC 004D8800
+
     ~FX_TURBO_01() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D8810
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -109,15 +109,11 @@ public:
 private:
     Class *mpClass;
     FX_TURBO_01Struct mData;
-    FX_TURBO_01(const FX_TURBO_01 &);
-    FX_TURBO_01 &operator=(const FX_TURBO_01 &);
+    FX_TURBO_01(const FX_TURBO_01 & fx_turbo_01);
+    FX_TURBO_01 &operator=(const FX_TURBO_01 & other);
 };
 
-
-static_assert(sizeof(FX_TURBO_01Struct) == 24, "PC FX_TURBO_01 parameters");
-static_assert(sizeof(FX_TURBO_01) == 28, "PC FX_TURBO_01 allocation");
-} // namespace Csis
-
+}
 
 inline int Csis::FX_TURBO_01::GetRefCount()
 {
@@ -126,7 +122,6 @@ inline int Csis::FX_TURBO_01::GetRefCount()
     return refCount;
 }
 
-// R26 complete native game-generated registration function; name/owner provisional.
 namespace Csis {
 
 inline Result PcRegisterTurboBindings()

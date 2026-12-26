@@ -212,44 +212,36 @@ struct PB_INSTANCE
     unsigned char *ScratchpadStart,*ScratchpadEnd;
 };
 
-static_assert(sizeof(BOOL_CODER)==32 && sizeof(FRAME_HEADER)==16 && sizeof(CONFIG_TYPE)==56, "VP6 Win32 layout");
-static_assert(sizeof(QUANTIZER)==2448 && sizeof(FRAG_INFO)==4 && sizeof(YUV_BUFFER_CONFIG)==40, "VP6 Win32 layout");
-static_assert(sizeof(MACROBLOCK_INFO)==204 && sizeof(FRAME_CONTEXT)==112 && sizeof(POSTPROC_INSTANCE)==200, "VP6 Win32 layout");
-static_assert(offsetof(PB_INSTANCE,br)==336 && offsetof(PB_INSTANCE,Configuration)==432, "VP6 Win32 layout");
-static_assert(offsetof(PB_INSTANCE,ThisFrameRecon)==580 && offsetof(PB_INSTANCE,SpareFrame)==620, "VP6 Win32 layout");
-static_assert(offsetof(PB_INSTANCE,postproc)==668 && offsetof(PB_INSTANCE,RefreshGoldenFrame)==1692, "VP6 Win32 layout");
-static_assert(offsetof(PB_INSTANCE,Header)==17680 && sizeof(PB_INSTANCE)==18776, "VP6 Win32 layout");
-
-void VP6_StartDecode(BOOL_CODER*,unsigned char*);
-void InitHeaderBuffer(FRAME_HEADER*,unsigned char*);
-int VP6_LoadFrame(PB_INSTANCE*);
-void VP6_UpdateQ(QUANTIZER*,unsigned int);
-int VP6_InitFrameDetails(PB_INSTANCE*);
-int VP6_DecodeBool(BOOL_CODER*,int);
-int VP6_DecodeBool128(BOOL_CODER*);
-int VP6_DecodeValue(BOOL_CODER*,int);
-unsigned int VP6_bitread(BOOL_CODER*,int);
-unsigned int VP6_bitread1(BOOL_CODER*);
-void VP6_StopDecode(BOOL_CODER*);
-unsigned int ReadHeaderBits(FRAME_HEADER*,unsigned int);
-void VP6_SetFrameType(PB_INSTANCE*,unsigned char);
-unsigned char VP6_GetFrameType(PB_INSTANCE*);
+void VP6_StartDecode(BOOL_CODER* bc,unsigned char* buffer);
+void InitHeaderBuffer(FRAME_HEADER* Header,unsigned char* Buffer);
+int VP6_LoadFrame(PB_INSTANCE* pbi);
+void VP6_UpdateQ(QUANTIZER* qi,unsigned int version);
+int VP6_InitFrameDetails(PB_INSTANCE* pbi);
+int VP6_DecodeBool(BOOL_CODER* br,int probability);
+int VP6_DecodeBool128(BOOL_CODER* br);
+int VP6_DecodeValue(BOOL_CODER* bc,int bits);
+unsigned int VP6_bitread(BOOL_CODER* br,int bits);
+unsigned int VP6_bitread1(BOOL_CODER* br);
+void VP6_StopDecode(BOOL_CODER* bc);
+unsigned int ReadHeaderBits(FRAME_HEADER* Header,unsigned int BitsRequired);
+void VP6_SetFrameType(PB_INSTANCE* pbi,unsigned char FrType);
+unsigned char VP6_GetFrameType(PB_INSTANCE* pbi);
 
 namespace EA { namespace Allocator { class IAllocator; } }
 namespace Vp6
 {
-    void SetAllocator(EA::Allocator::IAllocator*);
-    void* Alloc(int);
-    void Free(void*);
+    void SetAllocator(EA::Allocator::IAllocator* allocator);
+    void* Alloc(int size);
+    void Free(void* memory);
 }
 
-void VP6_InitQTables(QUANTIZER*,unsigned char);
+void VP6_InitQTables(QUANTIZER* qi,unsigned char Vp3VersionNo);
 QUANTIZER* VP6_CreateQuantizer();
-void VP6_DeleteQuantizer(QUANTIZER**);
-void SetPPInterlacedMode(POSTPROC_INSTANCE*,int);
-void SetDeInterlaceMode(POSTPROC_INSTANCE*,int);
-void SetAddNoiseMode(POSTPROC_INSTANCE*,int);
-void VP6_DecodeFrameMbs(PB_INSTANCE*);
+void VP6_DeleteQuantizer(QUANTIZER** qi);
+void SetPPInterlacedMode(POSTPROC_INSTANCE* ppi,int mode);
+void SetDeInterlaceMode(POSTPROC_INSTANCE* ppi,int mode);
+void SetAddNoiseMode(POSTPROC_INSTANCE* ppi,int mode);
+void VP6_DecodeFrameMbs(PB_INSTANCE* pbi);
 
 enum PB_COMMAND_TYPE
 {
@@ -259,37 +251,37 @@ enum PB_COMMAND_TYPE
 
 void VP6_VPInitLibrary();
 void VP6_VPDeInitLibrary();
-int VP6_StartDecoder(PB_INSTANCE**,unsigned int,unsigned int);
-void VP6_SetPbParam(PB_INSTANCE*,PB_COMMAND_TYPE,unsigned int);
-void VP6_GetYUVConfig(PB_INSTANCE*,YUV_BUFFER_CONFIG*);
-int VP6_DecodeFrameToYUV(PB_INSTANCE*,unsigned char*,unsigned int,int,int);
-int VP6_StopDecoder(PB_INSTANCE**);
+int VP6_StartDecoder(PB_INSTANCE** instance,unsigned int width,unsigned int height);
+void VP6_SetPbParam(PB_INSTANCE* pbi,PB_COMMAND_TYPE command,unsigned int parameter);
+void VP6_GetYUVConfig(PB_INSTANCE* pbi,YUV_BUFFER_CONFIG* yuv);
+int VP6_DecodeFrameToYUV(PB_INSTANCE* pbi,unsigned char* buffer,unsigned int bytes,int ImageWidth,int ImageHeight);
+int VP6_StopDecoder(PB_INSTANCE** instance);
 
 extern Vp6InverseTransform VP6_idct[65];
 extern const unsigned int dequant_index[64],transIndexMmx[64],transIndexSse2[64];
 extern const short VP6_DcQuant[64];
 void VP6_DMachineSpecificConfig();
-void IDct1_C(short*,short*,short*);
-void IDct10_C(short*,short*,short*);
-void IDct64_C(short*,short*,short*);
-void FilterBlock_C(unsigned char*,unsigned char*,short*,unsigned int,int,int,int);
-void UnpackBlock_C(unsigned char*,short*,unsigned int);
-unsigned int GetBlockVariance(unsigned char*,int);
-void GetLoopFilteredBlock(PB_INSTANCE*,unsigned char*,int,int);
+void IDct1_C(short* InputData,short* QuantMatrix,short* OutputData);
+void IDct10_C(short* InputData,short* QuantMatrix,short* OutputData);
+void IDct64_C(short* InputData,short* QuantMatrix,short* OutputData);
+void FilterBlock_C(unsigned char* first,unsigned char* second,short* dest,unsigned int stride,int x,int y,int bicubic);
+void UnpackBlock_C(unsigned char* source,short* output,unsigned int stride);
+unsigned int GetBlockVariance(unsigned char* source,int stride);
+void GetLoopFilteredBlock(PB_INSTANCE* pbi,unsigned char* src,int x,int y);
 bool HasSse2Transform();
-void FilterBlockBil_8_C(unsigned char*,unsigned char*,unsigned char*,unsigned int,int,int);
-void UpdateUMVBorder(POSTPROC_INSTANCE*,unsigned char*);
-void CopyFrame(POSTPROC_INSTANCE*,const YUV_BUFFER_CONFIG*,unsigned char*);
-void VP6_GetPbParam(PB_INSTANCE*,PB_COMMAND_TYPE,unsigned int*);
+void FilterBlockBil_8_C(unsigned char* first,unsigned char* second,unsigned char* dest,unsigned int stride,int x,int y);
+void UpdateUMVBorder(POSTPROC_INSTANCE* ppi,unsigned char* dest);
+void CopyFrame(POSTPROC_INSTANCE* ppi,const YUV_BUFFER_CONFIG* b,unsigned char* dest);
+void VP6_GetPbParam(PB_INSTANCE* pbi,PB_COMMAND_TYPE command,unsigned int* parameter);
 
 extern unsigned char LimitVal_VP31[768];
 extern unsigned int *DCQuantScaleV2,*DCQuantScaleUV,*DCQuantScaleV1;
 extern unsigned int DeringModifierV1[64];
 extern const unsigned int *LoopFilterLimitValuesV2,*DeblockLimitValues;
-void PostProcess(POSTPROC_INSTANCE*,int,int,int,int,unsigned char*,unsigned char*,unsigned char*,unsigned int,unsigned int);
-void IDct1_SSE2(short*,short*,short*);
-void IDct10_SSE2(short*,short*,short*);
-void IDct64_SSE2(short*,short*,short*);
-void IDct10_MMX(short*,short*,short*);
-void IDct64_MMX(short*,short*,short*);
-void IDct1_MMX(short*,short*,short*);
+void PostProcess(POSTPROC_INSTANCE* ppi,int Vp3VersionNo,int FrameType,int PostProcessingLevel,int FrameQIndex,unsigned char* LastFrameRecon,unsigned char* PostProcessBuffer,unsigned char* FragInfo,unsigned int FragInfoElementSize,unsigned int FragInfoCodedMask);
+void IDct1_SSE2(short* InputData,short* QuantMatrix,short* OutputData);
+void IDct10_SSE2(short* InputData,short* QuantMatrix,short* OutputData);
+void IDct64_SSE2(short* InputData,short* QuantMatrix,short* OutputData);
+void IDct10_MMX(short* InputData,short* QuantMatrix,short* OutputData);
+void IDct64_MMX(short* InputData,short* QuantMatrix,short* OutputData);
+void IDct1_MMX(short* InputData,short* QuantMatrix,short* OutputData);

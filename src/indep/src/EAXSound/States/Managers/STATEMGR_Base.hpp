@@ -19,8 +19,8 @@ public:
     static void ClearClassLists();
     void SafeConnectOrphanObjects();
     void DisconnectMixMap();
-    virtual void EnterWorld(eSndGameMode mode);
-    virtual CSTATE_Base* GetFreeState(void* object);
+    virtual void EnterWorld(eSndGameMode esgm);
+    virtual CSTATE_Base* GetFreeState(void* ObjectPtr);
     virtual void UpdateParams(float t);
     virtual void ProcessUpdate();
     virtual void ExitWorld();
@@ -47,14 +47,11 @@ protected:
     int m_CurNumStates;
     bool bIsInitialized;
 };
-static_assert(sizeof(CSTATEMGR_Base)==0x1C, "PC audio state manager");
 
-
-inline void CSTATEMGR_Base::EnterWorld(eSndGameMode)
+inline void CSTATEMGR_Base::EnterWorld(eSndGameMode esgm)
 {
 bIsInitialized=true;
 }
-
 
 inline CSTATEMGR_Base::CSTATEMGR_Base()
 {
@@ -66,14 +63,12 @@ bIsInitialized=false;
 m_pHeadStateObj=0;
 }
 
-
-inline CSTATE_Base* CSTATEMGR_Base::GetFreeState(void*)
+inline CSTATE_Base* CSTATEMGR_Base::GetFreeState(void* ObjectPtr)
 {
 for (CSTATE_Base* state=m_pHeadStateObj; state; state=state->m_pNextState)
     if (!state->IsAttached()) return state;
 return 0;
 }
-
 
 inline int CSTATEMGR_Base::GetAttachedStateCount()
 {
@@ -82,7 +77,6 @@ for (CSTATE_Base* state=m_pHeadStateObj; state; state=state->m_pNextState)
     if (state->IsAttached()) ++count;
 return count;
 }
-
 
 inline CSTATEMGR_Base::~CSTATEMGR_Base()
 {

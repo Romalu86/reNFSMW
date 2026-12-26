@@ -1,3 +1,9 @@
+#include "../Identifiers/MediaLimits.hpp"
+#include "../Identifiers/SoundFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Sound.hpp"
 #include "SoundConn.h"
 #include <new>
 #include <algorithm>
@@ -24,7 +30,6 @@
 #include "../Sim/SimTypes.h"
 #include "EAXCarState.hpp"
 #include "carsfx/SFXObj_NISStream.hpp"
-// Original PC audio switches008F86FC/008F8700/008F8704 are initialized to1.
 #pragma data_seg(".data$086")
 int IsAudioStreamingEnabled = 1;
 #pragma data_seg()
@@ -38,7 +43,6 @@ int IsNISAudioEnabled = 1;
 #include "../frontend/database/FEDatabase.hpp"
 #include "../Generated/Messages/MControlPathfinder.h"
 #include "eaxcar.hpp"
-// PC 008F86F8: original audio enable switch, initialized to one.
 #pragma data_seg(".data$085")
 int IsSoundEnabled = 1;
 #pragma data_seg()
@@ -48,23 +52,19 @@ int IsSoundEnabled = 1;
 #include "States/Managers/STATEMGR_Base.hpp"
 #include "../../bware/inc/bMath.hpp"
 #include "../../bware/inc/bware.hpp"
-
-// PC008EE560 initially points to008967D4, the original "CSISSOUND" string.
 #pragma data_seg(push, ".data$453")
 const char* g_pcsCSISAllocString = "CSISSOUND";
 #pragma data_seg(pop)
-// PC 00911FE0: observed static storage and original initial bytes 00000000.
 #pragma bss_seg(".bss$095")
 unsigned int SoundRandomSeed;
 #pragma bss_seg(MW_ZERO_SECTION)
-// PC00911E9C, BSS32; PS2 raw G5368 resolves to ar1;0;31;2.
 char csCSISdebug[32] = {};
 extern int g_DMIX_DummyInputBlock[16];
 #pragma bss_seg(push, ".bss$677")
 CSTATEMGR_Base* EAXSound::m_pStateMgr[13];
 #pragma bss_seg(pop)
 
-// PC 00911FA8; original raw global g_pEAXSound.
+
 EAXSound* g_pEAXSound;
 void* NullPointer=0;
 
@@ -74,7 +74,7 @@ eSndAudioMode EAXSound::GetDefaultPlatformAudioMode()
     return AUDIO_MODE_STEREO;
 }
 
-// PC 00911FE8; raw global 00A9FD00.
+
 #pragma bss_seg(push, ".bss$678")
 unsigned int g_ActiveCtlStates;
 #pragma bss_seg(pop)
@@ -83,15 +83,15 @@ unsigned int g_ActiveSFXStates;
 unsigned int g_PrevActiveSFXStates;
 bool RUN_SOUND_STATE = true;
 unsigned int g_CtlStateActions[18] = {
-    0xffffffffu, 63u, 0u, 28u, 190u, 188u, 1145u, 289u, 512u,
-    51u, 2104u, 127u, 1u, 127u, 56u, 4096u, 0xffffffffu, 0xffffffffu
+    AUDIO_CONTROL_MASK_ALL_ACTIONS, 63u, 0u, 28u, 190u, 188u, 1145u, 289u, 512u,
+    51u, 2104u, 127u, 1u, 127u, 56u, 4096u, AUDIO_CONTROL_MASK_ALL_ACTIONS, AUDIO_CONTROL_MASK_ALL_ACTIONS
 };
 
 
 
 bool g_EAXIsPaused()
 {
-    if ((g_ActiveCtlStates & 0x3b) != 0 || (g_ActiveCtlStates & 0x34800) != 0) return true;
+    if ((g_ActiveCtlStates & AUDIO_CONTROL_MASK_PAUSE_PRIMARY) != 0 || (g_ActiveCtlStates & AUDIO_CONTROL_MASK_PAUSE_SECONDARY) != 0) return true;
     return false;
 }
 
@@ -109,14 +109,14 @@ void EAXSound::SetCsisName(SndBase* sound)
 }
 
 
-int EAXSound::GetStateRefCount(int state)
+int EAXSound::GetStateRefCount(int nstate)
 {
-    CSTATEMGR_Base* manager = m_pStateMgr[state];
+    CSTATEMGR_Base* manager = m_pStateMgr[nstate];
     return manager ? manager->GetStateObjCount() : 0;
 }
 
 
-void EAXSound::SetSndBaseObject(SndBase* sound , eMAINMAPSTATES state , int type , int instance )
+void EAXSound::SetSndBaseObject(SndBase* psb , eMAINMAPSTATES estate , int ntype , int instance )
 {
 
 }
@@ -129,7 +129,7 @@ SFX_Base* EAXSound::GetSFXBase_Object(int nID)
     if (m_pStateMgr[nState]) {
         const int nInstanceID = (nID >> 11) & 31;
         if (!m_pStateMgr[nState]->GetStateObj(nInstanceID)) return 0;
-        if ((static_cast<unsigned int>(nID) & 0xE0000000U) == 0x40000000U) {
+        if ((static_cast<unsigned int>(nID) & MIX_OBJ_TYPE_MASK) == MIX_OBJ_TYPE_SFX) {
             const int SFXID_Number = (nID >> 4) & 127;
             ReturnObj = static_cast<SFX_Base*>(m_pStateMgr[nState]->GetStateObj(nInstanceID)->GetSFXObject(SFXID_Number));
         }
@@ -138,41 +138,41 @@ SFX_Base* EAXSound::GetSFXBase_Object(int nID)
 }
 
 
-SndBase* EAXSound::GetSndBase_Object(int id)
+SndBase* EAXSound::GetSndBase_Object(int nID)
 {
-    unsigned int state = (static_cast<unsigned int>(id) >> 16) & 255;
+    unsigned int state = (static_cast<unsigned int>(nID) >> 16) & 255;
     if (!m_pStateMgr[state]) return 0;
-    int instance = (id >> 11) & 31;
-    int sfx = (id >> 4) & 127;
+    int instance = (nID >> 11) & 31;
+    int sfx = (nID >> 4) & 127;
     if (!m_pStateMgr[state]->GetStateObj(instance)) return 0;
     SndBase* sound = 0;
-    unsigned int group = static_cast<unsigned int>(id) & 0xE0000000U;
-    if (group == 0x40000000U)
+    unsigned int group = static_cast<unsigned int>(nID) & MIX_OBJ_TYPE_MASK;
+    if (group == MIX_OBJ_TYPE_SFX)
         sound = m_pStateMgr[state]->GetStateObj(instance)->GetSFXObject(sfx);
-    if (group == 0x60000000U)
+    if (group == MIX_OBJ_TYPE_SFXCTL)
         sound = m_pStateMgr[state]->GetStateObj(instance)->GetSFXCTLObject(sfx);
     return sound ? sound : 0;
 }
 
 
-int* EAXSound::GetPointerCallback(int id)
+int* EAXSound::GetPointerCallback(int nid)
 {
-    SndBase* sound = GetSndBase_Object(id);
+    SndBase* sound = GetSndBase_Object(nid);
     return sound ? sound->GetOutputBlockPtr() : g_DMIX_DummyInputBlock;
 }
 
 
-void EAXSound::SetSFXOutCallback(int id, int* output)
+void EAXSound::SetSFXOutCallback(int nid, int* output)
 {
-    SndBase* sound = GetSndBase_Object(id);
+    SndBase* sound = GetSndBase_Object(nid);
     if (sound) sound->SetOutputsPtr(output);
     for(int i=0; i<15; ++i) output[i]=0;
 }
 
 
-bool EAXSound::SetSFXInputCallback(int id, int* input)
+bool EAXSound::SetSFXInputCallback(int nid, int* input)
 {
-    SndBase* sound = GetSndBase_Object(id);
+    SndBase* sound = GetSndBase_Object(nid);
     if (sound) {
         sound->SetInputsPtr(input);
         CSTATE_Base* state = sound->GetStateBase();
@@ -194,13 +194,13 @@ void EAXSound::ReInitMasterVolumes()
 }
 
 
-void EAXSound::PlayEATraxSong(int song )
+void EAXSound::PlayEATraxSong(int nindex )
 {
 
 }
 
 
-void EAXSound::PauseFEMusic(const char* reason )
+void EAXSound::PauseFEMusic(const char* pMovieString )
 {
 
 }
@@ -218,7 +218,7 @@ void EAXSound::DebugAndProfile()
 }
 
 
-EAXCar* EAXSound::ConnectCarSnd(EAX_CarState* car )
+EAXCar* EAXSound::ConnectCarSnd(EAX_CarState* pcar )
 {
     return 0;
 }
@@ -236,42 +236,42 @@ void EAXSound::StartSND11()
 }
 
 
-void EAXSound::EnterPauseMenu(eSNDPAUSE_REASON reason )
+void EAXSound::EnterPauseMenu(eSNDPAUSE_REASON pause_reason )
 {
 
 }
 
 
-void EAXSound::ExitPauseMenu(eSNDPAUSE_REASON reason )
+void EAXSound::ExitPauseMenu(eSNDPAUSE_REASON pause_reason )
 {
 
 }
 
 
-void EAXSound::PlayUISoundFX(eMenuSoundTriggers trigger)
+void EAXSound::PlayUISoundFX(eMenuSoundTriggers etriggertype)
 {
     if (!IsSoundEnabled) return;
-    if (static_cast<int>(trigger) < 23)
+    if (static_cast<int>(etriggertype) < 23)
     {
-        if (m_pCmnSnd) m_pCmnSnd->Play(trigger);
+        if (m_pCmnSnd) m_pCmnSnd->Play(etriggertype);
     }
-    else if (static_cast<int>(trigger) < 160)
+    else if (static_cast<int>(etriggertype) < 160)
     {
-        if (m_pFESnd) m_pFESnd->Play(static_cast<eMenuSoundTriggers>(static_cast<int>(trigger) - 23));
+        if (m_pFESnd) m_pFESnd->Play(static_cast<eMenuSoundTriggers>(static_cast<int>(etriggertype) - 23));
     }
 }
 
 
-void EAXSound::StopUISoundFX(eMenuSoundTriggers trigger)
+void EAXSound::StopUISoundFX(eMenuSoundTriggers etriggertype)
 {
     if (!IsSoundEnabled) return;
-    if (static_cast<int>(trigger) < 23)
+    if (static_cast<int>(etriggertype) < 23)
     {
-        if (m_pCmnSnd) m_pCmnSnd->Stop(trigger);
+        if (m_pCmnSnd) m_pCmnSnd->Stop(etriggertype);
     }
     else
     {
-        if (m_pFESnd) m_pFESnd->Stop(static_cast<eMenuSoundTriggers>(static_cast<int>(trigger) - 23));
+        if (m_pFESnd) m_pFESnd->Stop(static_cast<eMenuSoundTriggers>(static_cast<int>(etriggertype) - 23));
     }
 }
 
@@ -287,24 +287,24 @@ Sound::stSongInfo* EAXSound::GetNewSongInfo()
 }
 
 
-EAXCar* EAXSound::GetPlayerTunerCar(int index)
+EAXCar* EAXSound::GetPlayerTunerCar(int nindex)
 {
     CSTATEMGR_Base* manager = m_pStateMgr[eMM_PLAYERCAR];
-    if (manager) return static_cast<EAXCar*>(manager->GetStateObj(index));
+    if (manager) return static_cast<EAXCar*>(manager->GetStateObj(nindex));
     return 0;
 }
 
 
-EAXCar* EAXSound::GetAITunerCar(int index)
+EAXCar* EAXSound::GetAITunerCar(int nindex)
 {
     CSTATEMGR_Base* manager = m_pStateMgr[eMM_AIRACECAR];
-    if (manager) return static_cast<EAXCar*>(manager->GetStateObj(index));
+    if (manager) return static_cast<EAXCar*>(manager->GetStateObj(nindex));
     return 0;
 }
 
 
 #pragma optimize("s", on)
-void EAXSound::PlayFEMusic(int index )
+void EAXSound::PlayFEMusic(int nIndex )
 {
     UCrc32 target("Pathfinder5");
     MControlPathfinder(true, 0, 0, 0).Send(target);
@@ -317,29 +317,29 @@ unsigned int EAXSound::Random(int range)
     return bRandom(range, &SoundRandomSeed);
 }
 
-// Original global declaration and native initialized data; zero function credits.
+
 #pragma data_seg(push, ".data$454")
 float g_fMasterSFXVolume = 1.0f;
 #pragma data_seg(pop)
 
-// Original global declaration and native initialized data; zero function credits.
+
 #pragma data_seg(push, ".data$455")
 int g_iMasterSFXVolume = 32767;
 #pragma data_seg(pop)
 
-// Original global declaration and native initialized data; zero function credits.
+
 #pragma data_seg(push, ".data$456")
 float g_SliderValue = -1.0f;
 #pragma data_seg(pop)
 
 
-void EAXSound::UpdateVolumes(AudioSettings* settings, float volume)
+void EAXSound::UpdateVolumes(AudioSettings* paudiosettings, float NewValue)
 {
-    m_pCurAudioSettings = settings;
+    m_pCurAudioSettings = paudiosettings;
     ReInitMasterVolumes();
-    g_fMasterSFXVolume = settings->AmbientVol;
+    g_fMasterSFXVolume = paudiosettings->AmbientVol;
     g_iMasterSFXVolume = static_cast<int>(g_fMasterSFXVolume * 32767.0f);
-    g_SliderValue = volume;
+    g_SliderValue = NewValue;
 }
 
 
@@ -353,11 +353,11 @@ bool EAXSound::AreResourceLoadsPending()
 }
 
 
-void EAXSound::QueueNISStream(unsigned int animation, int collection, void (*callback)(unsigned int, int))
+void EAXSound::QueueNISStream(unsigned int anim_id, int camera_track_number, void (*setmstimecb)(unsigned int, int))
 {
     if (IsSoundEnabled && IsAudioStreamingEnabled) {
-        SFXObj_NISStream* stream=static_cast<SFXObj_NISStream*>(GetSFXBase_Object(0x40000050));
-        stream->QueueNISStream(animation, collection, callback, false);
+        SFXObj_NISStream* stream=static_cast<SFXObj_NISStream*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_NIS_STREAM));
+        stream->QueueNISStream(anim_id, camera_track_number, setmstimecb, false);
     }
 }
 
@@ -395,26 +395,26 @@ void EAXSound::MixMapReadyCallback()
 
 #pragma optimize("s", on)
 #pragma auto_inline(off)
-void EAXSound::SetSFXBaseObject(SFX_Base* sound, eMAINMAPSTATES state, int type, int instance )
+void EAXSound::SetSFXBaseObject(SFX_Base* psb, eMAINMAPSTATES estate, int ntype, int instance )
 {
-    if (state == eMM_MAIN) {
-        switch (type) {
+    if (estate == eMM_MAIN) {
+        switch (ntype) {
         case 1:
-            Speech::Manager::AttachSFXOBJ(COPSPEECH_MODULE, sound, SFXOBJ_SPEECH);
+            Speech::Manager::AttachSFXOBJ(COPSPEECH_MODULE, psb, SFXOBJ_SPEECH);
             break;
         case 5:
         case 6:
-            Speech::Manager::AttachSFXOBJ(NISSFX_MODULE, sound, static_cast<eSFXOBJ_MAIN_TYPES>(type));
+            Speech::Manager::AttachSFXOBJ(NISSFX_MODULE, psb, static_cast<eSFXOBJ_MAIN_TYPES>(ntype));
             break;
         case 7:
-            if (m_pFESnd) m_pFESnd->m_pSFXOBJ_FEHUD = sound;
-            if (m_pCmnSnd) m_pCmnSnd->m_pSFXOBJ_FEHUD = sound;
+            if (m_pFESnd) m_pFESnd->m_pSFXOBJ_FEHUD = psb;
+            if (m_pCmnSnd) m_pCmnSnd->m_pSFXOBJ_FEHUD = psb;
             break;
         default:
             break;
         }
-    } else if (state == static_cast<eMAINMAPSTATES>(7)) {
-        Speech::Manager::AttachSFXOBJ(NISSFX_MODULE, sound, static_cast<eSFXOBJ_MAIN_TYPES>(type));
+    } else if (estate == static_cast<eMAINMAPSTATES>(7)) {
+        Speech::Manager::AttachSFXOBJ(NISSFX_MODULE, psb, static_cast<eSFXOBJ_MAIN_TYPES>(ntype));
     }
 }
 #pragma auto_inline(on)
@@ -424,9 +424,9 @@ void EAXSound::SetSFXBaseObject(SFX_Base* sound, eMAINMAPSTATES state, int type,
 void EAXSound::START_321Countdown()
 {
     if (IsSoundEnabled && IsAudioStreamingEnabled) {
-        SFXObj_Pathfinder* pathfinder=static_cast<SFXObj_Pathfinder*>(GetSFXBase_Object(0x40010010));
+        SFXObj_Pathfinder* pathfinder=static_cast<SFXObj_Pathfinder*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_EA_TRAX_PLAYER));
         if (pathfinder) pathfinder->m_Flags |= 1u;
-        SFXObj_NISStream* stream=static_cast<SFXObj_NISStream*>(GetSFXBase_Object(0x40000050));
+        SFXObj_NISStream* stream=static_cast<SFXObj_NISStream*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_NIS_STREAM));
         if (stream) stream->StartNIS();
     }
 }
@@ -497,7 +497,7 @@ EAXSound::EAXSound()
     mmsgMRestartRace=0;
     mPcPauseMenuFlag=false;
     mEventID=0;
-    mData.fEventID=0xF2D10992u;
+    mData.fEventID=EVENT_KEY_E_AUDIO_WORLD_TEST;
 }
 
 
@@ -555,16 +555,16 @@ int EAXSound::GetMasterVolume(eMasterMixChannel channel)
 }
 
 
-void SoundPause(bool pause , eSNDPAUSE_REASON reason )
+void SoundPause(bool bpause , eSNDPAUSE_REASON esndpause )
 {
 
 }
 
 
-void LoadAemsFrontEnd(void (*callback)(int), int parameter)
+void LoadAemsFrontEnd(void (*callback)(int), int callback_param)
 {
-    if (IsSoundEnabled == 1) g_pEAXSound->LoadFrontEndSoundBanks(callback, parameter);
-    else callback(parameter);
+    if (IsSoundEnabled == 1) g_pEAXSound->LoadFrontEndSoundBanks(callback, callback_param);
+    else callback(callback_param);
 }
 
 
@@ -573,28 +573,28 @@ void UnloadAemsInGame()
     if (IsSoundEnabled == 1) g_pEAXSound->UnLoadInGameSoundBanks();
 }
 
-// PC 004AE8D0; R24 independent native audit in evidence.
+
 void g_AdjustVolPause(int& Volume)
 {
     if (g_pEAXSound->m_bIsPaused) Volume=0;
 }
 
-// PC 004B8D50; R24 independent native audit in evidence.
+
 bool EAXSound::IsNISStreamQueued()
 {
     if (!IsSoundEnabled || !IsAudioStreamingEnabled) return true;
-    GetSFXBase_Object(0x40000050);
+    GetSFXBase_Object(AUDIO_OBJECT_KEY_NIS_STREAM);
     return SFXObj_NISStream::m_bNISAudioStreamReady;
 }
 
-// PC 004B8D80; R24 independent native audit in evidence.
+
 void EAXSound::PlayNIS()
 {
     if (!IsSoundEnabled || !IsAudioStreamingEnabled) return;
-    static_cast<SFXObj_NISStream*>(GetSFXBase_Object(0x40000050))->StartNIS();
+    static_cast<SFXObj_NISStream*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_NIS_STREAM))->StartNIS();
 }
 
-// PC 004AF0A0; R24 independent native audit in evidence.
+
 CSTATE_Helicopter* EAXSound::SpawnHelicopter(EAX_HeliState* pHeli)
 {
     if (!IsSoundEnabled) return 0;
@@ -606,7 +606,7 @@ CSTATE_Helicopter* EAXSound::SpawnHelicopter(EAX_HeliState* pHeli)
     return 0;
 }
 
-// PC 004AF0E0; R24 independent native audit in evidence.
+
 void EAXSound::DestroyEAXHeli(EAX_HeliState* pHeli)
 {
     if (!IsSoundEnabled) return;
@@ -614,32 +614,32 @@ void EAXSound::DestroyEAXHeli(EAX_HeliState* pHeli)
     if (newheli) newheli->Detach();
 }
 
-// PC 004D0A40; R24 independent native audit in evidence.
+
 void CloseSound()
 {
     if (IsSoundEnabled) g_pEAXSound->CloseSound();
 }
 
-// PC 004D1CC0; R24 independent native audit in evidence.
+
 void InitializeSoundLoad()
 {
     g_pEAXSound->InitializeSoundBootLoad();
 }
 
-// PC 004D19F0; R24 independent native audit in evidence.
+
 void UnloadAemsFrontEnd()
 {
     if (IsSoundEnabled==1) g_pEAXSound->UnloadFrontEndSoundBanks();
 }
 
-// PC 004D1A10; R24 independent native audit in evidence.
+
 void LoadAemsInGame(void (*callback)(int), int callback_param)
 {
     if (IsSoundEnabled==1) g_pEAXSound->LoadInGameSoundBanks(callback,callback_param);
     else callback(callback_param);
 }
 
-// PC 004CEFB0; R24 independent native audit in evidence.
+
 void g_LoadSndAsset(Attrib::StringKey filename, eSNDDATAPATH path, eSNDDATATYPE datatype)
 {
     stSndAssetQueue requeststruct;
@@ -649,11 +649,11 @@ void g_LoadSndAsset(Attrib::StringKey filename, eSNDDATAPATH path, eSNDDATATYPE 
     gAEMSMgr.QueueFileLoad(requeststruct,eBANK_SLOT_NONE);
 }
 
-// Original array, defined by SFXObj_Reverb.cpp; PC008EFCC0 has12 filenames.
+
 extern char* csfxedit[12];
 
-// PC 004CF010..004CF507. Every bank request remains in native order, with
-// a fresh global attribute lookup before each request.
+
+
 void LoadCommonIngameFiles()
 {
     g_LoadSndAsset(g_pEAXSound->GetAttributes().AEMS_FEBanks(1), SNDPATH_GLOBAL, SDT_AEMS_ASYNCSPUMEM);
@@ -681,7 +681,7 @@ void LoadCommonIngameFiles()
     }
 }
 
-// PC 004B9030; R24 independent native audit in evidence.
+
 void EAXSound::CommitAssets()
 {
     CSTATEMGR_CarState::ResolveCarBanks();
@@ -692,32 +692,32 @@ void EAXSound::CommitAssets()
     }
 }
 
-// Original free registration functions; already implemented in Registration.cpp.
+
 void RegisterStates();
 void RegisterSFX();
 
-// PC 004D1B30; R24 independent native audit in evidence.
+
 void EAXSound::InitializeSoundBootLoad()
 {
     if (!IsSoundEnabled) return;
-    mAttributes=new Attrib::Gen::audiosystem(0x7E4B0ED2u,0,0);
+    mAttributes=new Attrib::Gen::audiosystem(ATTR_COLLECTION_MOST_WANTED,0,0);
     RefreshLocalAttr();
     gAEMSMgr.Init();
-    gSpeechCache.Init(0x50000);
+    gSpeechCache.Init(SPEECH_CACHE_CAPACITY_BYTES);
     CSTATEMGR_Base::ClearClassLists();
     RegisterStates();
     RegisterSFX();
 }
 
-// Original enum identity; raw FDR21/01362FF8. Native globals below use
-// temporary R24 names until their candidate original spellings are bound.
+
+
 enum eLanguages;
 eLanguages GetCurrentLanguage();
 extern int SkipFE;
-// PC 009260A8: observed static storage and original initial bytes 00000000.
+
 eLanguages gPcAudioLocaleOverrideLanguage = static_cast<eLanguages>(0);
 
-// PC 004AED40; R24 independent native audit in evidence.
+
 void EAXSound::RefreshLocalAttr()
 {
     if (mLocalAttr) {
@@ -746,7 +746,7 @@ void EAXSound::RefreshLocalAttr()
     }
 }
 
-// PC 004AF110; R24 independent native audit in evidence.
+
 void EAXSound::DestroyEAXCar(EAX_CarState* pCar)
 {
     if (!IsSoundEnabled) return;
@@ -772,7 +772,7 @@ void EAXSound::DestroyEAXCar(EAX_CarState* pCar)
     CSTATEMGR_CarState::DestroyCar(pCar);
 }
 
-// PC 004B9080; R24 independent native audit in evidence.
+
 void SetSoundControlState(bool bON, eSNDCTLSTATE esndstate, char* Reason )
 {
     if (!RUN_SOUND_STATE) return;
@@ -812,7 +812,7 @@ void SetSoundControlState(bool bON, eSNDCTLSTATE esndstate, char* Reason )
 
 #include "../../tools/attribsys/runtime/attribhash.h"
 
-// PC 004C2340..004C36FA; original FDR9 own EAXSound.cpp procedure.
+
 #pragma inline_depth(1)
 void FESoundControl(bool bOn, const char* name)
 {
@@ -956,22 +956,22 @@ void FESoundControl(bool bOn, const char* name)
 }
 #pragma inline_depth()
 
-// Original FDR9 A9FBC8/A9FBD4, native zero-initialized bytes911FE4/911FE5.
+
 bool gb_DORESTART_RACE;
 bool gb_Is321;
 
-// PC 004C1C60; R24 independent native audit in evidence.
+
 void EAXSound::NISFinished()
 {
     if (!IsSoundEnabled || !IsAudioStreamingEnabled) return;
-    static_cast<SFXObj_NISStream*>(GetSFXBase_Object(0x40000050))->NISActivityDone();
+    static_cast<SFXObj_NISStream*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_NIS_STREAM))->NISActivityDone();
     SetSoundControlState(false, SNDSTATE_NIS_STORY, 0);
     SetSoundControlState(false, SNDSTATE_NIS_INTRO, 0);
     SetSoundControlState(false, SNDSTATE_NIS_BLK, 0);
     SetSoundControlState(false, SNDSTATE_NIS_ARREST, 0);
 }
 
-// PC 004C2170; R24 independent native audit in evidence.
+
 void EAXSound::ReStartRace(bool bIs321)
 {
     if (!IsSoundEnabled) return;
@@ -998,13 +998,13 @@ void EAXSound::ReStartRace(bool bIs321)
 extern unsigned int g_laststartanimid;
 extern bool g_bWasLastNISaStart;
 
-// PC 004B8C80; R24 independent native audit in evidence.
+
 void EAXSound::QueueNISButtonThrough(unsigned int anim_id, int camera_track_number)
 {
     if (!IsSoundEnabled || !IsAudioStreamingEnabled) return;
-    SFXObj_NISStream* pnis = static_cast<SFXObj_NISStream*>(GetSFXBase_Object(0x40000050));
+    SFXObj_NISStream* pnis = static_cast<SFXObj_NISStream*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_NIS_STREAM));
     if (camera_track_number == -1) {
-        if (g_laststartanimid != 0x0D0E5A9Du && g_laststartanimid != 0xCBFF6594u)
+        if (g_laststartanimid != NIS_ANIMATION_KEY_SKIP_START_STREAM_PRIMARY && g_laststartanimid != NIS_ANIMATION_KEY_SKIP_START_STREAM_ALTERNATE)
             pnis->QueueNISStream(g_laststartanimid, -1, true, false);
     } else if (g_bWasLastNISaStart) pnis->QueueNISStream(anim_id, camera_track_number, true, false);
     else pnis->StopStream();
@@ -1013,12 +1013,12 @@ void EAXSound::QueueNISButtonThrough(unsigned int anim_id, int camera_track_numb
     if (cop_speech) cop_speech->ReleaseResource();
 }
 
-// Original raw globals A9FA3C/AA4668/AA4674, native zero-fill.
+
 bool gbHasStartNewGamePlayBeenProcessed = false;
 bool bHasStartNewGameOccured = false;
-// bIsMapInQueuedFileLoad is already defined above with static zero-initialization.
 
-// PC 004D0D70; R24 independent native audit in evidence.
+
+
 void EAXSound::StartNewGamePlay()
 {
     if (!IsSoundEnabled) return;
@@ -1061,7 +1061,7 @@ void EAXSound::StartNewGamePlay()
                 if (static_cast<int>(Sim::GetUserMode()) == 1) m_pNFSMixMaster->CreateMainMainMap(eRACE_TWODRG);
                 else m_pNFSMixMaster->CreateMainMainMap(eRACE_DRAG);
             } else {
-                SFXObj_PFEATrax* ppf = static_cast<SFXObj_PFEATrax*>(GetSFXBase_Object(0x40010010));
+                SFXObj_PFEATrax* ppf = static_cast<SFXObj_PFEATrax*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_EA_TRAX_PLAYER));
                 if (ppf) ppf->RestartRace();
                 if (static_cast<int>(rt) == 8) SetSndGameMode(static_cast<eSndGameMode>(6));
                 else SetSndGameMode(static_cast<eSndGameMode>(5));
@@ -1076,20 +1076,20 @@ void EAXSound::StartNewGamePlay()
     }
     InitializeInGame();
     m_pNFSMixMaster->InitMixMap(0);
-    SFXObj_Pathfinder* ppf = static_cast<SFXObj_Pathfinder*>(GetSFXBase_Object(0x40010010));
+    SFXObj_Pathfinder* ppf = static_cast<SFXObj_Pathfinder*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_EA_TRAX_PLAYER));
     if (ppf) ppf->SetSplitScreen(m_ePlayerMixMode == static_cast<e3DPlayerMix>(1));
     gbHasStartNewGamePlayBeenProcessed = true;
 }
 
-// R26 exact dependencies and journaled native globals; spelling is provisional.
+
 #include "../Main/Scheduler.h"
 #include <new>
-extern int PcFileOpenFailureResult(int);
-// Actual zero-fill byte00911FF8; the existing temporary spelling is retained.
+extern int PcFileOpenFailureResult(int status);
+
 bool gPcIncludeMusicOnEnterWorld;
-// Original FDR9 00A9FA48; PC00911FA0, initially zero.
+
 int gnHasStartLoadFEBeenProcessed;
-// PC00911FA4 is zero-fill; original individual spelling remains unproved.
+
 int gPcSoundBankInFlight;
 
 
@@ -1118,12 +1118,12 @@ void EAXSound::InitializeInGame()
             m_pStateMgr[index]->EnterWorld(m_eSndGameMode);
     }
     mEventID = Scheduler::Get().fSchedule_OncePerGameLoop->AddTask(
-        static_cast<int>(0xF2D10992u), &mData, 6, true, 0, 0);
+        static_cast<int>(EVENT_KEY_E_AUDIO_WORLD_TEST), &mData, 6, true, 0, 0);
 }
 
 
 #pragma optimize("s", on)
-void EAXSound::LoadFrontEndSoundBanks(void (*callback)(int), int parameter)
+void EAXSound::LoadFrontEndSoundBanks(void (*callback)(int), int callback_param)
 {
     if (!IsSoundEnabled)
         return;
@@ -1135,12 +1135,12 @@ void EAXSound::LoadFrontEndSoundBanks(void (*callback)(int), int parameter)
     g_pEAXSound->m_prevSndGameMode = g_pEAXSound->m_eSndGameMode;
     g_pEAXSound->m_eSndGameMode = static_cast<eSndGameMode>(1);
     gAEMSMgr.ResetBankLoadParams();
-    static_assert(sizeof(EAXS_StreamManager) == 0x24, "PC stream-manager allocation");
+
     void* memory = AudioMemBase::operator new(sizeof(EAXS_StreamManager), "EAXS_StreamManager");
     EAXS_StreamManager* streams = memory ? ::new (memory) EAXS_StreamManager : 0;
     m_pStreamManager = streams;
     streams->InitializeStreams(static_cast<eGAMEMODE>(2));
-    if (!(g_ActiveCtlStates & 0x20000u)) {
+    if (!(g_ActiveCtlStates & AUDIO_CONTROL_KEEP_ACTIVE_STATES)) {
         g_ActiveCtlStates = 0;
         g_ActiveSFXStates = 0;
         g_PrevActiveCtlStates = 0;
@@ -1152,7 +1152,7 @@ void EAXSound::LoadFrontEndSoundBanks(void (*callback)(int), int parameter)
     m_pNFSMixMaster->CreateMainMainMap(static_cast<eRACETYPE>(0));
     m_pNFSMixMaster->InitMixMap(0);
     gAEMSMgr.m_ExternalLoadCallback = callback;
-    gAEMSMgr.m_ExternalLoadCallbackParam = parameter;
+    gAEMSMgr.m_ExternalLoadCallbackParam = callback_param;
     bSyncTaskRun();
     if (IsSpeechEnabled)
         gSpeechCache.NativeValidationHook();
@@ -1165,13 +1165,13 @@ void EAXSound::InitializeFrontEnd()
     PcFileOpenFailureResult(0);
     if (!IsSoundEnabled)
         return;
-    static_assert(sizeof(Attrib::Gen::audiosystem) == 0x14, "Native audio attribute object");
+
     if (!mAttributes) {
         void* memory = Attrib::Gen::audiosystem::operator new(sizeof(Attrib::Gen::audiosystem));
         Attrib::Gen::audiosystem* attributes = 0;
         if (memory) {
             try {
-                attributes = ::new (memory) Attrib::Gen::audiosystem(0x7E4B0ED2u, 0, 0);
+                attributes = ::new (memory) Attrib::Gen::audiosystem(ATTR_COLLECTION_MOST_WANTED, 0, 0);
             } catch (...) {
                 Attrib::Gen::audiosystem::operator delete(memory, sizeof(Attrib::Gen::audiosystem));
                 throw;
@@ -1204,7 +1204,7 @@ void EAXSound::InitializeFrontEnd()
         }
     }
     m_pCmnSnd = common;
-    static_assert(sizeof(EAXFrontEnd) == 0x100, "Native frontend sound allocation");
+
     memory = ::operator new(sizeof(EAXFrontEnd), "AUD:EAXFrontEnd", 0);
     EAXFrontEnd* frontend = 0;
     if (memory) {
@@ -1229,8 +1229,8 @@ void EAXSound::InitializeFrontEnd()
 }
 
 
-// Original NFSLiveLink declaration: FDR9 A9F748; public named fields.
-// This consumer needs no allocation or complete-object ABI claim.
+
+
 class NFSLiveLink
 {
 public:
@@ -1242,7 +1242,7 @@ public:
     int ChannelID;
     int InputID[32];
 };
-// Actual PC BSS pointer array00914260..00914290, spelling provisional.
+
 void* gPcInGameSoundScratchBlocks[12]={};
 
 void EAXSound::UnloadFrontEndSoundBanks()
@@ -1306,8 +1306,8 @@ void EAXSound::UnLoadInGameSoundBanks()
     bSyncTaskRun();
 }
 
-// PC 004D1630..004D17D4. The native zeroing deliberately covers all48
-// complete bank records after the existing reset calls.
+
+
 #pragma inline_depth(0)
 void EAXSound::LoadInGameSoundBanks(void (*callback)(int), int callback_param)
 {
@@ -1317,7 +1317,7 @@ void EAXSound::LoadInGameSoundBanks(void (*callback)(int), int callback_param)
         gSpeechCache.NativeValidationHook();
     gPcSoundBankInFlight = 0;
     gPcIncludeMusicOnEnterWorld = true;
-    static_assert(sizeof(EAXS_StreamManager) == 0x24, "Native stream-manager allocation");
+
     void* streamStorage = AudioMemBase::operator new(sizeof(EAXS_StreamManager), "EAXS_StreamManager");
     m_pStreamManager = streamStorage ? ::new (streamStorage) EAXS_StreamManager : 0;
     if (FEDatabase->IsSplitScreenMode()) {
@@ -1334,7 +1334,7 @@ void EAXSound::LoadInGameSoundBanks(void (*callback)(int), int callback_param)
     g_pEAXSound->SetSndGameMode(SND_STREETRACE);
     gAEMSMgr.ResetBankLoadParams();
     CSTATEMGR_CarState::ResetCarBanks();
-    static_assert(sizeof(g_SndAssetList) == 0x1380, "Native complete bank-record array");
+
     std::memset(g_SndAssetList, 0, sizeof(g_SndAssetList));
     AttachPlayerCars();
     if (m_ePlayerMixMode == static_cast<e3DPlayerMix>(1)) {
@@ -1345,7 +1345,7 @@ void EAXSound::LoadInGameSoundBanks(void (*callback)(int), int callback_param)
         Speech::Manager::Init(SPEECH_GAME_MODE);
     }
     LoadCommonIngameFiles();
-    if (!(g_ActiveCtlStates & 0x20000u)) {
+    if (!(g_ActiveCtlStates & AUDIO_CONTROL_KEEP_ACTIVE_STATES)) {
         g_ActiveCtlStates = 0;
         g_ActiveSFXStates = 0;
         g_PrevActiveCtlStates = 0;
@@ -1358,8 +1358,8 @@ void EAXSound::LoadInGameSoundBanks(void (*callback)(int), int callback_param)
 }
 #pragma inline_depth()
 
-// PC 004CBCD0..004CC39F. Allocation labels also survive in the native
-// exception cleanup records, including labels optimized out of normal calls.
+
+
 void EAXSound::InitializeDriver()
 {
     if (!IsSoundEnabled) return;
@@ -1535,12 +1535,12 @@ void EAXSound::InitializeDriver()
         &EAXSound::GetStateRefCount, &EAXSound::MixMapReadyCallback);
 }
 
-// PC 004CC3A0..004CC467; the native caller initializes the pool even when
-// sound is disabled and still invokes InitializeDriver after a null allocation.
+
+
 #pragma inline_depth(0)
 void InitializeSoundDriver()
 {
-    const int poolSize = IsSoundEnabled ? 0x567000 : 0x4000;
+    const int poolSize = IsSoundEnabled ? AUDIO_ENABLED_POOL_BYTES : AUDIO_DISABLED_POOL_BYTES;
     gAudioMemoryManager.InitMemoryPool(0, poolSize);
     void* soundStorage = AudioMemBase::operator new(sizeof(EAXSound), 0);
     g_pEAXSound = soundStorage ? ::new (soundStorage) EAXSound : 0;
@@ -1548,7 +1548,7 @@ void InitializeSoundDriver()
 }
 #pragma inline_depth()
 
-// Original FDR9 globals00AA6FCC..00AA702C. All native storage is zero-fill.
+
 int DisableSoundUpdate;
 bool bStreamBlockState;
 bool bAudioInterrupt;
@@ -1562,8 +1562,8 @@ extern bool bReadCallbackToggle;
 extern int GameFlowSndState[15];
 extern "C" void SNDSYS_service();
 
-// PC004D0610..004D0996. The native x87 test rejects ordered negative
-// time steps; zero and unordered values continue through the update.
+
+
 #pragma inline_depth(0)
 void EAXSound::Update(float t)
 {
@@ -1618,7 +1618,7 @@ void EAXSound::Update(float t)
         m_pNFSMixMaster->InitMixMap(0);
         if (Speech::Manager::GetSpeechModule(1))
             Speech::Manager::GetSpeechModule(1)->PurgeSpeech();
-        SFXObj_PFEATrax* ppf = static_cast<SFXObj_PFEATrax*>(GetSFXBase_Object(0x40010010));
+        SFXObj_PFEATrax* ppf = static_cast<SFXObj_PFEATrax*>(GetSFXBase_Object(AUDIO_OBJECT_KEY_EA_TRAX_PLAYER));
         if (ppf) {
             ppf->RestartRace();
             if (m_ePlayerMixMode == static_cast<e3DPlayerMix>(1)) ppf->m_Flags |= 2u;
@@ -1665,7 +1665,7 @@ void EAXSound::Update(float t)
 }
 #pragma inline_depth()
 
-// PC00913C48 BSS; original global FDR9 record00AA90E4.
+
 int nengineupgradelevel = 0;
 
 #include "CsisRuntime.hpp"

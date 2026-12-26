@@ -6,40 +6,32 @@ extern "C" {
 class IPlayer;
 namespace CARP { struct EventList; }
 
-// Original declaration record 0x0122D89C.
-
-
-// PC 0x006252B0; PS2 procedure 0x0122E004.
 const char* EShowSMS::GetEventName() const
 {
     return "EShowSMS";
 }
 
-// PC 0x006252A0; PS2 procedure 0x0122DF8C.
 #pragma optimize("w", on)
 EShowSMS::~EShowSMS()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x006252C0; PS2 procedure 0x0122E190.
-void EShowSMS_ResolveEvent_Callback(void* data , const UGroup* context )
+void EShowSMS_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00631580; PS2 procedure 0x0122E07C.
 void EShowSMS_MakeEvent_Callback(const void* staticData)
 {
     const EShowSMS::StaticData* data = static_cast<const EShowSMS::StaticData*>(staticData);
     new (static_cast<int>(sizeof(EShowSMS))) EShowSMS(data->fShowMsg);
 }
 
-// PC 0x006315D0; PS2 procedure 0x0122E0F4.
-int EShowSMS_MakeEvent_LuaBinding(lua_State* L)
+int EShowSMS_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (static_cast<int>(sizeof(EShowSMS))) EShowSMS(static_cast<int>(lua_tonumber(L, 1)));
+        new (static_cast<int>(sizeof(EShowSMS))) EShowSMS(static_cast<int>(lua_tonumber(luaState, 1)));
     }
     return 0;
 }
@@ -49,7 +41,7 @@ int EShowSMS_MakeEvent_LuaBinding(lua_State* L)
 #include "../../frontend/fenginterfaces/FEngInterface.hpp"
 #include <cstdint>
 int FEngMapJoyportToJoyParam(int joyport);
-// Exact original declaration; definition already lives in ESndGameState.cpp.
+
 class ESndGameState : public Event
 {
 public:
@@ -61,7 +53,7 @@ private:
     int fState;
     bool fTurningOn;
 };
-// PC00631420..00631549; no PS2-only SetSoundControlState call is transplanted.
+
 EShowSMS::EShowSMS(int pShowMsg) : Event(16),fShowMsg(pShowMsg)
 {
     if(!FEManager::IsOkayToRequestPauseSimulation(0,true,false)) return;

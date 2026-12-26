@@ -1,3 +1,4 @@
+#include "../../Identifiers/MathValues.hpp"
 #include "../../world/WTrigger.h"
 #include <new>
 #include "../../../libs/support/miscellaneous/CARP.h"
@@ -21,11 +22,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x012005CC.
 class EFireRandomTrigger : public Event
 {
 public:
-    // Original nested type record 0x012005C0.
+
     struct StaticData : public Event::StaticData
     {
         CARP::Trigger* fTrigger1;
@@ -52,7 +52,6 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 0x00622010; PS2 procedure 0x012005FC.
 #pragma optimize("w", on)
 EFireRandomTrigger::EFireRandomTrigger(CARP::Trigger* pTrigger1, float pChance1, CARP::Trigger* pTrigger2, float pChance2, CARP::Trigger* pTrigger3, float pChance3, CARP::Trigger* pTrigger4, float pChance4, unsigned int phSimable)
     : Event(48),
@@ -69,14 +68,11 @@ EFireRandomTrigger::EFireRandomTrigger(CARP::Trigger* pTrigger1, float pChance1,
 }
 #pragma optimize("", on)
 
-// PC 0x00622160; PS2 procedure 0x01200AB8.
 const char* EFireRandomTrigger::GetEventName() const
 {
     return "EFireRandomTrigger";
 }
 
-
-// PC 0x0062CB90; PS2 procedure 0x01200B30.
 void EFireRandomTrigger_MakeEvent_Callback(const void* staticData)
 {
     const EFireRandomTrigger::StaticData* data = static_cast<const EFireRandomTrigger::StaticData*>(staticData);
@@ -86,7 +82,6 @@ void EFireRandomTrigger_MakeEvent_Callback(const void* staticData)
         ::new (memory) EFireRandomTrigger(data->fTrigger1, data->fChance1, data->fTrigger2, data->fChance2, data->fTrigger3, data->fChance3, data->fTrigger4, data->fChance4, gEventDynamicData.fhSimable);
 }
 
-// PC 0x0062CC00; PS2 procedure 0x01200BA8.
 int EFireRandomTrigger_MakeEvent_LuaBinding(lua_State* luaState)
 {
     if (lua_gettop(luaState) == 8)
@@ -96,7 +91,6 @@ int EFireRandomTrigger_MakeEvent_LuaBinding(lua_State* luaState)
     return 0;
 }
 
-// PC 0x00622170; PS2 procedure 0x01200C50.
 void EFireRandomTrigger_ResolveEvent_Callback(void* staticData, const UGroup* context)
 {
     EFireRandomTrigger::StaticData* data = static_cast<EFireRandomTrigger::StaticData*>(staticData);
@@ -106,15 +100,13 @@ void EFireRandomTrigger_ResolveEvent_Callback(void* staticData, const UGroup* co
     new (&data->fTrigger4) CARP::TagReference(context);
 }
 
-// Existing native call boundaries; declarations add no definition credit.
 #include "../../Render/Common/RRandom.h"
 
-// R26 complete event executor; native 00622070..0062215E.
 EFireRandomTrigger::~EFireRandomTrigger()
 {
     const unsigned int randtemp = RRandom::fastRandom * RRandom::randSeed;
-    const int sample = ((static_cast<int>(randtemp) >> 8) & 0xFFFF);
-    RRandom::fastRandom = randtemp & 0xFFFFu;
+    const int sample = ((static_cast<int>(randtemp) >> 8) & SIM_RANDOM_SAMPLE_MASK);
+    RRandom::fastRandom = randtemp & SIM_RANDOM_STATE_MASK;
     const float amount = (static_cast<float>(sample) * 100.0f) * (1.0f / 65536.0f);
     const float cum1 = fChance1;
     const float sum2 = static_cast<float>(cum1) + fChance2;

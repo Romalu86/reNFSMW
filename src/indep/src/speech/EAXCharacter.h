@@ -17,7 +17,7 @@ struct Battalion {
 }
 class EAXCharacter : public AudioMemBase {
 public:
-    EAXCharacter(int speaker, HSIMABLE__* handle, int callsign, int unit);
+    EAXCharacter(int speaker, HSIMABLE__* wID, int callsign, int cID);
     static void* operator new(std::size_t size);
     static void operator delete(void* memory);
     ~EAXCharacter() ;
@@ -29,15 +29,15 @@ public:
     virtual void InterruptComposedLow();
     virtual void InterruptComposedHigh();
     virtual void DriverHistory();
-    virtual void HeatJump(Csis::Type_heat_level level);
+    virtual void HeatJump(Csis::Type_heat_level heat);
     virtual HSIMABLE__* GetHandle();
     virtual void SetHandle(HSIMABLE__* handle);
     virtual int GetSpeakerID();
     virtual int GetCallsign();
     virtual int GetUnitNumber();
     virtual void SetCallsign(int callsign);
-    virtual void SetUnitNumber(int unit);
-    virtual void SetSpeakerID(int speaker);
+    virtual void SetUnitNumber(int unitnum);
+    virtual void SetSpeakerID(int spkrID);
     virtual void SetPosition(const UMath::Vector3& pos);
     virtual UMath::Vector3 GetPosition();
     virtual void SetSpeed(float speed);
@@ -49,7 +49,7 @@ public:
     virtual float GetSpeed();
     virtual bool IsDead();
     virtual bool HasLOS();
-    virtual void SetLOS(bool los);
+    virtual void SetLOS(bool yes);
     virtual Csis::Type_code GetRandomizedCode();
     virtual void Reset();
 protected:
@@ -60,131 +60,110 @@ protected:
     float mSpeed, mDistance, mHealth;
     bool mDestroyed, mActive, mSuspectLOS;
 private:
-    EAXCharacter(const EAXCharacter&);
-    EAXCharacter& operator=(const EAXCharacter&);
+    EAXCharacter(const EAXCharacter& eaxCharacter);
+    EAXCharacter& operator=(const EAXCharacter& other);
 };
-
 
 inline HSIMABLE__* EAXCharacter::GetHandle()
 {
     return mHandle;
 }
 
-
 inline void EAXCharacter::SetHandle(HSIMABLE__* handle)
 {
     mHandle = handle;
 }
-
 
 inline int EAXCharacter::GetSpeakerID()
 {
     return mSpeakerID;
 }
 
-
 inline int EAXCharacter::GetCallsign()
 {
     return mCallsign.name;
 }
-
 
 inline int EAXCharacter::GetUnitNumber()
 {
     return mCallsign.number;
 }
 
-
 inline void EAXCharacter::SetCallsign(int callsign)
 {
     mCallsign.name = callsign;
 }
 
-
-inline void EAXCharacter::SetUnitNumber(int unit)
+inline void EAXCharacter::SetUnitNumber(int unitnum)
 {
-    mCallsign.number = unit;
+    mCallsign.number = unitnum;
 }
 
-
-inline void EAXCharacter::SetSpeakerID(int speaker)
+inline void EAXCharacter::SetSpeakerID(int spkrID)
 {
-    mSpeakerID = speaker;
+    mSpeakerID = spkrID;
 }
-
 
 inline void EAXCharacter::SetPosition(const UMath::Vector3& pos)
 {
     mPos = pos;
 }
 
-
 inline UMath::Vector3 EAXCharacter::GetPosition()
 {
     return mPos;
 }
-
 
 inline void EAXCharacter::SetSpeed(float speed)
 {
     mSpeed = speed;
 }
 
-
 inline float EAXCharacter::GetDistance()
 {
     return mDistance;
 }
-
 
 inline float EAXCharacter::GetHealth()
 {
     return mHealth;
 }
 
-
 inline bool EAXCharacter::IsActive()
 {
     return mActive;
 }
-
 
 inline void EAXCharacter::SetActive(bool active)
 {
     mActive = active;
 }
 
-
 inline float EAXCharacter::GetSpeed()
 {
     return mSpeed;
 }
-
 
 inline bool EAXCharacter::IsDead()
 {
     return mDestroyed;
 }
 
-
 inline bool EAXCharacter::HasLOS()
 {
     return mSuspectLOS;
 }
 
-
-inline void EAXCharacter::SetLOS(bool los)
+inline void EAXCharacter::SetLOS(bool yes)
 {
-    mSuspectLOS = los;
+    mSuspectLOS = yes;
 }
-
 
 inline Csis::Type_code EAXCharacter::GetRandomizedCode()
 {
     return Csis::Type_code_dont_use_10_code;
 }
 
-// Original Csis declarations used by these event consumers; package owner placement pending.
 namespace Csis {
 struct InterfaceId;
 class FunctionHandle;
@@ -300,7 +279,6 @@ class EAXCop : public EAXCharacter {
 
     virtual bool GetRank() ;
 
-    
     void Update() ;
     void Reset() ;
     void SetActive(bool activity) ;
@@ -317,7 +295,6 @@ class EAXCop : public EAXCharacter {
 
     virtual float GetTimeLastClosing() ;
 
-    
     virtual float IsAhead() ;
 
     virtual void SetAhead(bool ahead) ;
@@ -333,83 +310,72 @@ class EAXCop : public EAXCharacter {
 
     int GetBackupTypeFromDispatch(int type);
 
-    int mRank;                 
-    bool mInFormation;         
-    bool mInPosition;          
-    bool mAhead;               
-    float mPctTractiveTires;   
-    Timer mTimeAirborne;       
-    int mTrafficHitCount;      
-    Timer mTimeNoLOS;          
-    int mNumRammed;            
-    Timer mLastRammedTime;     
-    Timer mT_lastactivity;     
-    Timer mT_closingDist;      
-    RoadNames mOrigin;         
-    RoadNames mCurrRoad;       
-    UMath::Vector3 mTgtOffset; 
+    int mRank;
+    bool mInFormation;
+    bool mInPosition;
+    bool mAhead;
+    float mPctTractiveTires;
+    Timer mTimeAirborne;
+    int mTrafficHitCount;
+    Timer mTimeNoLOS;
+    int mNumRammed;
+    Timer mLastRammedTime;
+    Timer mT_lastactivity;
+    Timer mT_closingDist;
+    RoadNames mOrigin;
+    RoadNames mCurrRoad;
+    UMath::Vector3 mTgtOffset;
 };
-
 
 inline bool EAXCop::IsHeli()
 {
     return false;
 }
 
-
 inline bool EAXCop::IsCross()
 {
     return static_cast<bool>(mSpeakerID == Speech::Cross);
 }
-
 
 inline void EAXCop::SetInFormation(bool yes)
 {
     mInFormation = yes;
 }
 
-
 inline bool EAXCop::GetInFormation()
 {
     return mInFormation;
 }
-
 
 inline void EAXCop::SetInPosition(bool yes)
 {
     mInPosition = yes;
 }
 
-
 inline bool EAXCop::GetInPosition()
 {
     return mInPosition;
 }
-
 
 inline void EAXCop::SetTgtOffset(const UMath::Vector3& off)
 {
     mTgtOffset = off;
 }
 
-
 inline UMath::Vector3 EAXCop::GetTgtOffset()
 {
     return mTgtOffset;
 }
-
 
 inline bool EAXCop::GetRank()
 {
     return static_cast<bool>(mRank);
 }
 
-
 inline void EAXCop::JustHitTraffic()
 {
     ++mTrafficHitCount;
 }
-
 
 inline void EAXCop::WasRammed()
 {
@@ -417,42 +383,35 @@ inline void EAXCop::WasRammed()
     mLastRammedTime = WorldTimer;
 }
 
-
 inline int EAXCop::GetTimesRammed()
 {
     return mNumRammed;
 }
-
 
 inline float EAXCop::GetTimeLastSeen()
 {
     return (WorldTimer - mTimeNoLOS).GetSeconds();
 }
 
-
 inline float EAXCop::GetTimeAirborne()
 {
     return (WorldTimer - mTimeAirborne).GetSeconds();
 }
-
 
 inline float EAXCop::GetTimeLastRammed()
 {
     return (WorldTimer - mLastRammedTime).GetSeconds();
 }
 
-
 inline float EAXCop::GetTimeLastClosing()
 {
     return (WorldTimer - mT_closingDist).GetSeconds();
 }
 
-
 inline float EAXCop::IsAhead()
 {
     return static_cast<float>(mAhead);
 }
-
 
 inline void EAXCop::SetAhead(bool ahead)
 {
@@ -550,11 +509,6 @@ namespace Csis { struct Setup_PrimaryEngageStruct { int speaker_id; Type_speaker
 extern InterfaceId Setup_PrimaryEngageId; extern FunctionHandle gSetup_PrimaryEngageHandle; }
 
 namespace Csis { enum Type_car_color { Type_car_color_Red=1, Type_car_color_Black=2, Type_car_color_White=4, Type_car_color_Blue=8, Type_car_color_Green=16, Type_car_color_Orange=32, Type_car_color_Silver=64, Type_car_color_Gold=128, Type_car_color_Purple=256, Type_car_color_Brown=512, Type_car_color_Yellow=1024, Type_car_color_Pink=2048, Type_car_color_Beige=4096 }; }
-
-
-
-// SPCHType_1_EventID is shared from the existing generated speech header.
-
 
 namespace Csis { enum Type_backup_type { Type_backup_type_all_available_units=1, Type_backup_type_Air_support=2, Type_backup_type_Rhino_Unit=4, Type_backup_type_generic_more_backup=8 }; }
 
@@ -710,8 +664,8 @@ public:
     void Update() ;
     bool IsHeli() ;
 private:
-    EAXAirSupport(const EAXAirSupport&);
-    const EAXAirSupport& operator=(const EAXAirSupport&);
+    EAXAirSupport(const EAXAirSupport& eaxAirSupport);
+    const EAXAirSupport& operator=(const EAXAirSupport& other);
     Csis::Type_heli_bailout_type GetCauseOfBailout();
 };
 
@@ -748,7 +702,6 @@ extern InterfaceId HeliSpecific_HeliQuadrentId; extern FunctionHandle gHeliSpeci
 
 namespace Csis { struct HeliSpecific_HeliQuadrentMovingStruct { int speaker_id; };
 extern InterfaceId HeliSpecific_HeliQuadrentMovingId; extern FunctionHandle gHeliSpecific_HeliQuadrentMovingHandle; }
-
 
 inline bool EAXAirSupport::IsHeli()
 {
@@ -789,8 +742,8 @@ public:
     void RBUpdate(EAXCop* cop, signed char true_false);
     void SubRBReply();
 private:
-    EAXDispatch(const EAXDispatch&);
-    EAXDispatch& operator=(const EAXDispatch&);
+    EAXDispatch(const EAXDispatch& eaxDispatch);
+    EAXDispatch& operator=(const EAXDispatch& other);
 };
 
 namespace Csis { enum Type_disp_backup_type { Type_disp_backup_type_No_available_units=1, Type_disp_backup_type_1_unit=2, Type_disp_backup_type_all_available_units=4, Type_disp_backup_type_Air_Support=8, Type_disp_backup_type_Rhino_Unit=16, Type_disp_backup_type_Generic_ground_units=32, Type_disp_backup_type_Super_Pursuit=64 }; }
@@ -978,14 +931,12 @@ public:
     static bool IsVehicleTypeOK();
 };
 
-// Original Csis declarations; external generated owner placement remains open.
 namespace Csis {
 struct AnytimeEvents_HeatJumpStruct { int speaker_id; Type_heat_level heat_level; };
 extern InterfaceId AnytimeEvents_HeatJumpId;
 extern FunctionHandle gAnytimeEvents_HeatJumpHandle;
 }
 
-// Original Csis declarations, FDR28 type0165E360/0165E720; no new definition credit.
 namespace Csis {
 enum Type_position { Type_position_Right_Side=1, Type_position_Left_Side=2,
     Type_position_Ahead=4, Type_position_Behind=8 };
@@ -1000,9 +951,7 @@ extern InterfaceId RollingStrategy_CallToPositionId;
 extern FunctionHandle gRollingStrategy_CallToPositionHandle;
 }
 
-// Complete PC bailout-event function; original name and source scope unknown.
 int ScheduleForcedPursuitBailout(int speakerId);
-
 
 inline EAXCharacter::EAXCharacter(int speaker, HSIMABLE__* handle, int callsign, int unit) : mSpeakerID(speaker), mHandle(handle), mCallsign(callsign, unit), mPos(UMath::Vector3::kZero), mSpeed(0.0f), mDistance(0.0f), mHealth(1.0f), mDestroyed(false), mActive(false), mSuspectLOS(false)
 {

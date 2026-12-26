@@ -1,3 +1,4 @@
+#include "../Identifiers/Sound.hpp"
 #include "EAXCharacter.h"
 #include "SoundAI.h"
 #include "Observer.h"
@@ -12,7 +13,6 @@
 #include "../interfaces/simables/ISuspension.h"
 #include "../eaxsound/Stream/SpeechManager.hpp"
 
-
 void EAXCop::SwapVoices(EAXCop *cop)
 {
     int callsign = cop->GetCallsign();
@@ -26,7 +26,6 @@ void EAXCop::SwapVoices(EAXCop *cop)
     this->mCallsign.number = unitnum;
 }
 
-
 bool EAXCop::IsPrimary()
 {
     if (this->mSpeakerID == Speech::Primary1 || this->mSpeakerID == Speech::Primary2 || this->mSpeakerID == Speech::Primary3 ||
@@ -36,7 +35,6 @@ bool EAXCop::IsPrimary()
 
     return false;
 }
-
 
 void EAXCop::Reset()
 {
@@ -53,14 +51,12 @@ void EAXCop::Reset()
     this->EAXCharacter::Reset();
 }
 
-
 void EAXCop::UnitBackupReply()
 {
     Csis::Backup_UnitBUReplyStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Backup_UnitBUReplyId, Csis::gBackup_UnitBUReplyHandle, this);
 }
-
 
 void EAXCop::AnticipateSuccess()
 {
@@ -69,7 +65,6 @@ void EAXCop::AnticipateSuccess()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Outcome_AnticipateSuccessId, Csis::gOutcome_AnticipateSuccessHandle, this);
 }
 
-
 void EAXCop::AnticipateFail()
 {
     Csis::Outcome_AnticipateFailStruct data;
@@ -77,13 +72,11 @@ void EAXCop::AnticipateFail()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Outcome_AnticipateFailId, Csis::gOutcome_AnticipateFailHandle, this);
 }
 
-
 void EAXCop::SwarmingReply()
 {
     Csis::ExtraCops_SwarmingReplyStruct data;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::ExtraCops_SwarmingReplyId, Csis::gExtraCops_SwarmingReplyHandle, this);
 }
-
 
 void EAXCop::PursuitUpdateReply()
 {
@@ -92,14 +85,12 @@ void EAXCop::PursuitUpdateReply()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_PursuitUpdateRepId, Csis::gAnytimeEvents_PursuitUpdateRepHandle, this);
 }
 
-
 void EAXCop::NegativeBackupReply()
 {
     Csis::Backup_NegativeBUReplyStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Backup_NegativeBUReplyId, Csis::gBackup_NegativeBUReplyHandle, this);
 }
-
 
 void EAXCop::Reply911()
 {
@@ -108,14 +99,12 @@ void EAXCop::Reply911()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_Unit911ReplyId, Csis::gAnytimeEvents_Unit911ReplyHandle, this);
 }
 
-
 void EAXCop::DenyBailout()
 {
     Csis::AnytimeEvents_BailoutDenyStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_BailoutDenyId, Csis::gAnytimeEvents_BailoutDenyHandle, this);
 }
-
 
 void EAXCop::PreBullhorn()
 {
@@ -124,14 +113,12 @@ void EAXCop::PreBullhorn()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_BullhornPrefixId, Csis::gSetup_BullhornPrefixHandle, this);
 }
 
-
 void EAXCop::CallForSwarming()
 {
     Csis::Backup_CallForSwarmingStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Backup_CallForSwarmingId, Csis::gBackup_CallForSwarmingHandle, this);
 }
-
 
 void EAXCop::SpotterWanted()
 {
@@ -140,7 +127,6 @@ void EAXCop::SpotterWanted()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_SpotterWantedId, Csis::gSetup_SpotterWantedHandle, this);
 }
 
-
 void EAXCop::WeatherReport()
 {
     Csis::AnytimeEvents_WeatherReportStruct data;
@@ -148,14 +134,12 @@ void EAXCop::WeatherReport()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_WeatherReportId, Csis::gAnytimeEvents_WeatherReportHandle, this);
 }
 
-
 void EAXCop::RBAverted()
 {
     Csis::StaticRoadblock_RBAvertedStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_RBAvertedId, Csis::gStaticRoadblock_RBAvertedHandle, this);
 }
-
 
 void EAXCop::RearEnded(Csis::Type_intensity intensity)
 {
@@ -165,7 +149,6 @@ void EAXCop::RearEnded(Csis::Type_intensity intensity)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptRam_REId, Csis::gInterrupts_InterruptRam_REHandle, this);
 }
 
-
 void EAXCop::HeadOn(Csis::Type_intensity intensity)
 {
     Csis::Interrupts_InterruptRam_HOStruct data;
@@ -173,7 +156,6 @@ void EAXCop::HeadOn(Csis::Type_intensity intensity)
     data.intensity = intensity;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptRam_HOId, Csis::gInterrupts_InterruptRam_HOHandle, this);
 }
-
 
 void EAXCop::SideSwiped(Csis::Type_intensity intensity)
 {
@@ -183,7 +165,6 @@ void EAXCop::SideSwiped(Csis::Type_intensity intensity)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptRam_SSId, Csis::gInterrupts_InterruptRam_SSHandle, this);
 }
 
-
 void EAXCop::TBoned(Csis::Type_intensity intensity)
 {
     Csis::Interrupts_InterruptRam_TBStruct data;
@@ -191,7 +172,6 @@ void EAXCop::TBoned(Csis::Type_intensity intensity)
     data.intensity = intensity;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Interrupts_InterruptRam_TBId, Csis::gInterrupts_InterruptRam_TBHandle, this);
 }
-
 
 void EAXCop::SuspectRollover(Csis::Type_intensity intensity)
 {
@@ -201,7 +181,6 @@ void EAXCop::SuspectRollover(Csis::Type_intensity intensity)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollWorld_FlipId, Csis::gAnytimeEvents_CollWorld_FlipHandle, this);
 }
 
-
 void EAXCop::SuspectAirborne(Csis::Type_intensity intensity)
 {
     Csis::AnytimeEvents_CollWorld_AirStruct data;
@@ -209,7 +188,6 @@ void EAXCop::SuspectAirborne(Csis::Type_intensity intensity)
     data.intensity = intensity;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollWorld_AirId, Csis::gAnytimeEvents_CollWorld_AirHandle, this);
 }
-
 
 void EAXCop::SuspectSpunout(Csis::Type_intensity intensity)
 {
@@ -219,14 +197,12 @@ void EAXCop::SuspectSpunout(Csis::Type_intensity intensity)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollWorld_SpinId, Csis::gAnytimeEvents_CollWorld_SpinHandle, this);
 }
 
-
 void EAXCop::SuspectBrake()
 {
     Csis::AnytimeEvents_SuspectBrakeStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_SuspectBrakeId, Csis::gAnytimeEvents_SuspectBrakeHandle, this);
 }
-
 
 void EAXCop::Impact_Suspect_Traffic(Csis::Type_intensity intensity)
 {
@@ -236,7 +212,6 @@ void EAXCop::Impact_Suspect_Traffic(Csis::Type_intensity intensity)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollWorld_CiviId, Csis::gAnytimeEvents_CollWorld_CiviHandle, this);
 }
 
-
 void EAXCop::RBReminder()
 {
     Csis::StaticRoadblock_RBReminderStruct data;
@@ -244,7 +219,6 @@ void EAXCop::RBReminder()
     data.code = this->GetRandomizedCode();
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_RBReminderId, Csis::gStaticRoadblock_RBReminderHandle, this);
 }
-
 
 void EAXCop::NegRBReply()
 {
@@ -255,7 +229,6 @@ void EAXCop::NegRBReply()
     }
 }
 
-
 void EAXCop::Offroad(unsigned int id, bool subsequent)
 {
     Csis::AnytimeEvents_OffroadMomentStruct data;
@@ -264,7 +237,6 @@ void EAXCop::Offroad(unsigned int id, bool subsequent)
     data.first_subsequent = subsequent ? Csis::Type_first_subsequent_subsequent_time : Csis::Type_first_subsequent_first_time;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_OffroadMomentId, Csis::gAnytimeEvents_OffroadMomentHandle, this);
 }
-
 
 bool EAXCop::SetRank(int newrank)
 {
@@ -280,13 +252,12 @@ bool EAXCop::SetRank(int newrank)
     return rval;
 }
 
-
 int EAXCop::GetBackupTypeFromDispatch(int type)
 {
     switch (type) {
         case 8:
             return Csis::Type_backup_type_Air_support;
-        case 0x10:
+        case SPEECH_VEHICLE_KEY_RHINO_UNIT:
             return Csis::Type_backup_type_Rhino_Unit;
         case 1:
         case 2:
@@ -298,7 +269,6 @@ int EAXCop::GetBackupTypeFromDispatch(int type)
             return 0;
     }
 }
-
 
 void EAXCop::InitiatePursuit()
 {
@@ -312,7 +282,6 @@ void EAXCop::InitiatePursuit()
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_InitPursuitId, Csis::gSetup_InitPursuitHandle, this);
 }
-
 
 void EAXCop::InitialCallForBackup()
 {
@@ -332,7 +301,6 @@ void EAXCop::InitialCallForBackup()
     }
 }
 
-
 void EAXCop::CallForBackup(int type)
 {
     Csis::Backup_CallForBUStruct data;
@@ -341,7 +309,6 @@ void EAXCop::CallForBackup(int type)
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Backup_CallForBUId, Csis::gBackup_CallForBUHandle, this);
 }
-
 
 void EAXCop::InitiateStrategy(int type)
 {
@@ -368,7 +335,6 @@ void EAXCop::InitiateStrategy(int type)
     Speech::Manager::ScheduleSpeechPartII(sizeof(init), &init, Csis::RollingStrategy_InitStrategyId, Csis::gRollingStrategy_InitStrategyHandle, this);
 }
 
-
 void EAXCop::CallToPositionReminder()
 {
     SoundAI *ai = SoundAI::Get();
@@ -378,7 +344,6 @@ void EAXCop::CallToPositionReminder()
     Speech::Manager::ScheduleSpeechPartII(sizeof(reminder), &reminder, Csis::RollingStrategy_CallToPositionRemId, Csis::gRollingStrategy_CallToPositionRemHandle, this);
 }
 
-
 void EAXCop::StrategyExecute()
 {
     SoundAI *ai = SoundAI::Get();
@@ -387,7 +352,6 @@ void EAXCop::StrategyExecute()
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::RollingStrategy_StrategyExecuteId, Csis::gRollingStrategy_StrategyExecuteHandle, this);
 }
-
 
 void EAXCop::OutcomeFail(short intensity)
 {
@@ -401,7 +365,6 @@ void EAXCop::OutcomeFail(short intensity)
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Outcome_OutcomeFailId, Csis::gOutcome_OutcomeFailHandle, this);
 }
-
 
 void EAXCop::StrategyReset(bool new_strategy)
 {
@@ -417,7 +380,6 @@ void EAXCop::StrategyReset(bool new_strategy)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Outcome_StrategyResetId, Csis::gOutcome_StrategyResetHandle, this);
 }
 
-
 void EAXCop::SuspectBehavior()
 {
     SoundAI *ai = SoundAI::Get();
@@ -426,7 +388,6 @@ void EAXCop::SuspectBehavior()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_SuspectBehaviourId, Csis::gAnytimeEvents_SuspectBehaviourHandle, this);
     }
 }
-
 
 void EAXCop::SuspectOutrun()
 {
@@ -438,7 +399,6 @@ void EAXCop::SuspectOutrun()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_SuspectOutrunId, Csis::gAnytimeEvents_SuspectOutrunHandle, this);
 }
 
-
 void EAXCop::SuspectUTurn()
 {
     SoundAI *ai = SoundAI::Get();
@@ -449,7 +409,6 @@ void EAXCop::SuspectUTurn()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_SuspectUTurnId, Csis::gAnytimeEvents_SuspectUTurnHandle, this);
 }
 
-
 void EAXCop::LostSuspect()
 {
     SoundAI *ai = SoundAI::Get();
@@ -458,7 +417,6 @@ void EAXCop::LostSuspect()
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_LostSuspectId, Csis::gAnytimeEvents_LostSuspectHandle, this);
 }
-
 
 void EAXCop::LostVisual()
 {
@@ -469,7 +427,6 @@ void EAXCop::LostVisual()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_LostVisualId, Csis::gAnytimeEvents_LostVisualHandle, this);
 }
 
-
 void EAXCop::RegainVisual()
 {
     SoundAI *ai = SoundAI::Get();
@@ -478,7 +435,6 @@ void EAXCop::RegainVisual()
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_RegainVisualId, Csis::gAnytimeEvents_RegainVisualHandle, this);
 }
-
 
 void EAXCop::Arrest()
 {
@@ -489,7 +445,6 @@ void EAXCop::Arrest()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Arrest_ArrestId, Csis::gArrest_ArrestHandle, this);
 }
 
-
 void EAXCop::BackupReminder(int type)
 {
     Csis::Backup_BUReminderStruct data;
@@ -498,7 +453,6 @@ void EAXCop::BackupReminder(int type)
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Backup_BUReminderId, Csis::gBackup_BUReminderHandle, this);
 }
-
 
 void EAXCop::BackupArrives()
 {
@@ -509,7 +463,6 @@ void EAXCop::BackupArrives()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Backup_BUArrivesId, Csis::gBackup_BUArrivesHandle, this);
 }
 
-
 void EAXCop::IntentToRam()
 {
     SoundAI *ai = SoundAI::Get();
@@ -518,7 +471,6 @@ void EAXCop::IntentToRam()
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_IntentToRamId, Csis::gAnytimeEvents_IntentToRamHandle, this);
 }
-
 
 void EAXCop::CallforEV(unsigned int type)
 {
@@ -542,7 +494,6 @@ void EAXCop::CallforEV(unsigned int type)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CallForEVId, Csis::gAnytimeEvents_CallForEVHandle, this);
 }
 
-
 void EAXCop::UnitDisabled(int other)
 {
     SoundAI *ai = SoundAI::Get();
@@ -553,7 +504,6 @@ void EAXCop::UnitDisabled(int other)
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_UnitDisabledId, Csis::gAnytimeEvents_UnitDisabledHandle, this);
 }
-
 
 void EAXCop::Bailout()
 {
@@ -570,7 +520,6 @@ void EAXCop::Bailout()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_BailoutId, Csis::gAnytimeEvents_BailoutHandle, this);
 }
 
-
 void EAXCop::LoBailout()
 {
     SoundAI *ai = SoundAI::Get();
@@ -585,7 +534,6 @@ void EAXCop::LoBailout()
     data.bailout_type = Csis::Type_bailout_type_Generic_low_intensity;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_BailoutId, Csis::gAnytimeEvents_BailoutHandle, this);
 }
-
 
 void EAXCop::HiBailout()
 {
@@ -602,7 +550,6 @@ void EAXCop::HiBailout()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_BailoutId, Csis::gAnytimeEvents_BailoutHandle, this);
 }
 
-
 void EAXCop::BailoutTraffic()
 {
     SoundAI *ai = SoundAI::Get();
@@ -617,7 +564,6 @@ void EAXCop::BailoutTraffic()
     data.bailout_type = Csis::Type_bailout_type_Heavy_traffic;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_BailoutId, Csis::gAnytimeEvents_BailoutHandle, this);
 }
-
 
 void EAXCop::BailoutBadRoad()
 {
@@ -634,7 +580,6 @@ void EAXCop::BailoutBadRoad()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_BailoutId, Csis::gAnytimeEvents_BailoutHandle, this);
 }
 
-
 void EAXCop::Spotter()
 {
     SoundAI *ai = SoundAI::Get();
@@ -643,7 +588,6 @@ void EAXCop::Spotter()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_SpotterId, Csis::gSetup_SpotterHandle, this);
     }
 }
-
 
 void EAXCop::SpotterReply()
 {
@@ -654,7 +598,6 @@ void EAXCop::SpotterReply()
     }
 }
 
-
 void EAXCop::PrimaryEngage()
 {
     Csis::Setup_PrimaryEngageStruct data;
@@ -664,7 +607,6 @@ void EAXCop::PrimaryEngage()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_PrimaryEngageId, Csis::gSetup_PrimaryEngageHandle, this);
 }
 
-
 void EAXCop::Bullhorn()
 {
     if (MiscSpeech::IsVehicleTypeOK()) {
@@ -673,7 +615,6 @@ void EAXCop::Bullhorn()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_BullhornId, Csis::gSetup_BullhornHandle, this);
     }
 }
-
 
 void EAXCop::BullhornArrest()
 {
@@ -689,7 +630,6 @@ void EAXCop::BullhornArrest()
     }
 }
 
-
 void EAXCop::SuspectConfirmed()
 {
     SoundAI *ai = SoundAI::Get();
@@ -698,7 +638,6 @@ void EAXCop::SuspectConfirmed()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_SuspectConfirmedId, Csis::gSetup_SuspectConfirmedHandle, this);
     }
 }
-
 
 void EAXCop::FocusChange()
 {
@@ -710,7 +649,6 @@ void EAXCop::FocusChange()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_FocusChangeId, Csis::gAnytimeEvents_FocusChangeHandle, this);
 }
 
-
 void EAXCop::Spotted()
 {
     Csis::AnytimeEvents_SpottedStruct data;
@@ -718,7 +656,6 @@ void EAXCop::Spotted()
     data.intensity = this->GetSpeed() > 80.0f ? Csis::Type_intensity_High : Csis::Type_intensity_Normal;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_SpottedId, Csis::gAnytimeEvents_SpottedHandle, this);
 }
-
 
 void EAXCop::DirectionChange()
 {
@@ -736,7 +673,6 @@ void EAXCop::DirectionChange()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_DirectionHighId, Csis::gAnytimeEvents_DirectionHighHandle, this);
 }
 
-
 void EAXCop::CallForRB()
 {
     SoundAI *ai = SoundAI::Get();
@@ -750,7 +686,6 @@ void EAXCop::CallForRB()
     data.roadblock_type = ai->SpikesEnabled() ? Csis::Type_roadblock_type_Spikes : Csis::Type_roadblock_type_Roadblock_Generic_;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_CallForRBId, Csis::gStaticRoadblock_CallForRBHandle, this);
 }
-
 
 void EAXCop::RBApproach()
 {
@@ -767,7 +702,6 @@ void EAXCop::RBApproach()
     }
     return;
 }
-
 
 void EAXCop::RBEngage(bool spikes_hit)
 {
@@ -786,7 +720,6 @@ void EAXCop::RBEngage(bool spikes_hit)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_RBEngageId, Csis::gStaticRoadblock_RBEngageHandle, this);
 }
 
-
 void EAXCop::PursuitApproaching()
 {
     SoundAI *ai = SoundAI::Get();
@@ -795,7 +728,6 @@ void EAXCop::PursuitApproaching()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_PursuitApproachingId, Csis::gStaticRoadblock_PursuitApproachingHandle, this);
     }
 }
-
 
 void EAXCop::CallForSubRB()
 {
@@ -808,7 +740,6 @@ void EAXCop::CallForSubRB()
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::StaticRoadblock_CallForRB_subId, Csis::gStaticRoadblock_CallForRB_subHandle, this);
 }
-
 
 void EAXCop::Impact_Suspect_World()
 {
@@ -826,7 +757,6 @@ void EAXCop::Impact_Suspect_World()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollisionWorldId, Csis::gAnytimeEvents_CollisionWorldHandle, this);
 }
 
-
 void EAXCop::Impact_Suspect_Semi()
 {
     SoundAI *ai = SoundAI::Get();
@@ -840,7 +770,6 @@ void EAXCop::Impact_Suspect_Semi()
     }
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollisionWorldId, Csis::gAnytimeEvents_CollisionWorldHandle, this);
 }
-
 
 void EAXCop::Impact_Suspect_Train()
 {
@@ -856,7 +785,6 @@ void EAXCop::Impact_Suspect_Train()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollisionWorldId, Csis::gAnytimeEvents_CollisionWorldHandle, this);
 }
 
-
 void EAXCop::Impact_Suspect_Guardrail()
 {
     SoundAI *ai = SoundAI::Get();
@@ -871,7 +799,6 @@ void EAXCop::Impact_Suspect_Guardrail()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollisionWorldId, Csis::gAnytimeEvents_CollisionWorldHandle, this);
 }
 
-
 void EAXCop::Impact_Suspect_GasStation()
 {
     SoundAI *ai = SoundAI::Get();
@@ -885,7 +812,6 @@ void EAXCop::Impact_Suspect_GasStation()
     data.num_units = Csis::Type_num_units_one_unit_in_pursuit;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollisionWorldId, Csis::gAnytimeEvents_CollisionWorldHandle, this);
 }
-
 
 void EAXCop::Impact_Suspect_Spikebelt()
 {
@@ -907,7 +833,6 @@ void EAXCop::Impact_Suspect_Spikebelt()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::AnytimeEvents_CollisionWorldId, Csis::gAnytimeEvents_CollisionWorldHandle, this);
 }
 
-
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 EAXCop::~EAXCop()
@@ -916,7 +841,6 @@ EAXCop::~EAXCop()
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 void EAXCop::SetActive(bool activity)
 {
@@ -1001,7 +925,6 @@ void EAXCop::SetActive(bool activity)
     }
 }
 
-
 void EAXCop::Collision(int collisionType, float force, EAXCop *spkr )
 {
     Csis::Type_intensity intensity;
@@ -1047,7 +970,6 @@ void EAXCop::Collision(int collisionType, float force, EAXCop *spkr )
             break;
     }
 }
-
 
 void EAXCop::AttemptVehicleStop()
 {
@@ -1117,7 +1039,6 @@ void EAXCop::AttemptVehicleStop()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_AttmptVehStpId, Csis::gSetup_AttmptVehStpHandle, this);
 }
 
-
 void EAXCop::ReinitiatePursuit()
 {
     SoundAI *ai = SoundAI::Get();
@@ -1142,7 +1063,6 @@ void EAXCop::ReinitiatePursuit()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_ReInitPursuitId, Csis::gSetup_ReInitPursuitHandle, this);
     }
 }
-
 
 void EAXCop::VehicleReport()
 {
@@ -1191,7 +1111,6 @@ void EAXCop::VehicleReport()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_VehicleReportId, Csis::gSetup_VehicleReportHandle, this);
 }
 
-
 void EAXCop::LocationReport()
 {
     SoundAI *ai = SoundAI::Get();
@@ -1215,7 +1134,6 @@ void EAXCop::LocationReport()
         Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_LocationReportId, Csis::gSetup_LocationReportHandle, this);
     }
 }
-
 
 void EAXCop::SelfStrategy(int type)
 {
@@ -1263,7 +1181,6 @@ void EAXCop::SelfStrategy(int type)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::Setup_SelfStrategyId, Csis::gSetup_SelfStrategyHandle, this);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void EAXCop::Update()
 {
     EAXCharacter::Update();
@@ -1330,7 +1247,6 @@ void EAXCop::Update()
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void EAXCop::CallToPosition(EAXCop* cop)
 {
     const bool nativeHighIntensity = SoundAI::Get()->IsHighIntensity();
@@ -1351,7 +1267,6 @@ void EAXCop::CallToPosition(EAXCop* cop)
         Csis::RollingStrategy_CallToPositionId, Csis::gRollingStrategy_CallToPositionHandle, this);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 EAXCop::EAXCop(int speakerID, HSIMABLE__* handle, int bID, int cID) : EAXCharacter(speakerID, handle, bID, cID), mRank(0), mInFormation(false), mInPosition(false), mAhead(false), mPctTractiveTires(0.0f), mTimeAirborne(WorldTimer), mTrafficHitCount(0), mTimeNoLOS(WorldTimer), mNumRammed(0), mLastRammedTime(0), mT_lastactivity(0), mT_closingDist(0), mOrigin(MAX_ROADNAMES), mCurrRoad(MAX_ROADNAMES), mTgtOffset(UMath::Vector3::kZero)
 {
     ISimable* simable = ISimable::FindInstance(handle);

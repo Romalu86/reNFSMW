@@ -1,71 +1,69 @@
 #include "bitstream.hpp"
 #include <cstring>
 
-// PC 0078F8A0 | PS2 __9BitStream
 BitStream::BitStream()
 {
     Clear();
 }
-// PC 0078A310 | PS2 AddBits__9BitStreamUii
-void BitStream::AddBits(unsigned int value,int bits)
+
+void BitStream::AddBits(unsigned int value,int num_bits)
 {
-    int byte=m_bitWritePosition>>3;
-    int offset=m_bitWritePosition&7;
-    m_bitWritePosition+=bits;
-    value<<=32-bits;
-    if(offset)
+    int byte_num=m_bitWritePosition>>3;
+    int bit_offset=m_bitWritePosition&7;
+    m_bitWritePosition+=num_bits;
+    value<<=32-num_bits;
+    if(bit_offset)
     {
-        int count=8-offset;
-        if(count>bits)count=bits;
-        bits-=count;
+        int bit_count=8-bit_offset;
+        if(bit_count>num_bits)bit_count=num_bits;
+        num_bits-=bit_count;
         const volatile unsigned int current=value;
-        value<<=count;
-        m_buffer[byte++]|=static_cast<unsigned char>(current>>(24+offset));
+        value<<=bit_count;
+        m_buffer[byte_num++]|=static_cast<unsigned char>(current>>(24+bit_offset));
     }
-    if(bits>8)
+    if(num_bits>8)
     {
-        while(bits>0)
+        while(num_bits>0)
         {
-            m_buffer[byte++]=static_cast<unsigned char>(value>>24);
+            m_buffer[byte_num++]=static_cast<unsigned char>(value>>24);
             value<<=8;
-            bits-=8;
+            num_bits-=8;
         }
     }
-    else m_buffer[byte]=static_cast<unsigned char>(value>>24);
+    else m_buffer[byte_num]=static_cast<unsigned char>(value>>24);
 }
-// PC 0078A3A0 | PS2 GetBits__9BitStreamRUii
-void BitStream::GetBits(unsigned int& value,int bits)
+
+void BitStream::GetBits(unsigned int& value,int num_bits)
 {
-    const int requested=bits;
-    int byte=m_bitReadPosition/8;
-    int offset=m_bitReadPosition%8;
-    m_bitReadPosition+=bits;
-    int count=8-offset;
-    if(count>bits)count=bits;
-    value=static_cast<unsigned int>(m_buffer[byte++])<<(24+offset);
-    bits-=count;
-    int shift=24-count;
+    const int read_len=num_bits;
+    int byte_num=m_bitReadPosition/8;
+    int bit_offset=m_bitReadPosition%8;
+    m_bitReadPosition+=num_bits;
+    int bit_count=8-bit_offset;
+    if(bit_count>num_bits)bit_count=num_bits;
+    value=static_cast<unsigned int>(m_buffer[byte_num++])<<(24+bit_offset);
+    num_bits-=bit_count;
+    int shift=24-bit_count;
     while(shift>0)
     {
-        value|=static_cast<unsigned int>(m_buffer[byte++])<<shift;
+        value|=static_cast<unsigned int>(m_buffer[byte_num++])<<shift;
         shift-=8;
-        bits-=8;
+        num_bits-=8;
     }
-    if(bits>0)value|=static_cast<unsigned int>(m_buffer[byte])>>(-shift);
-    value>>=32-requested;
+    if(num_bits>0)value|=static_cast<unsigned int>(m_buffer[byte_num])>>(-shift);
+    value>>=32-read_len;
 }
-// PC 0078A450 | PS2 PokeBytes__9BitStreamPCci
-void BitStream::PokeBytes(const char* buffer,int count)
+
+void BitStream::PokeBytes(const char* buffer,int num_bytes)
 {
-    std::memcpy(m_buffer,buffer,count);
-    m_bitWritePosition=count*8;
+    std::memcpy(m_buffer,buffer,num_bytes);
+    m_bitWritePosition=num_bytes*8;
     m_isWritePositionPrecise=false;
 }
-// PC 0078A490 | PS2 Clear__9BitStream
+
 void BitStream::Clear()
 {
     Reset(true);
 }
 
-// Native 008B5E88: separate integer divisor, also used by header methods.
 __declspec(selectany) const int BitStream::BIT_DEPTH=8;

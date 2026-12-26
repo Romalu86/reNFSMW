@@ -1,3 +1,5 @@
+#include "../Identifiers/Events.hpp"
+#include "../Identifiers/Sound.hpp"
 #include "../interfaces/simables/IRigidBody.h"
 #include "../interfaces/simables/ISimable.h"
 #include "../interfaces/simables/IINput.h"
@@ -34,20 +36,16 @@ namespace Speech {
 IVehicle* PcFindVehicleForCOM(eVehicleList list, const UTL::COM::IUnknown* object);
 }
 
-
-
 void Speech::Observer::Update()
 {
     if (mState != kCullCheck) ChangeStateTo(kCullCheck);
     else CullCheck();
 }
 
-
 bool Speech::Observer::IsTransitionable()
 {
     return true;
 }
-
 
 void Speech::Observer::CullCheck()
 {
@@ -57,14 +55,13 @@ void Speech::Observer::CullCheck()
     }
 }
 
-
-void Speech::Observer::Observe(int current, int speaker, float strength)
+void Speech::Observer::Observe(int currobsrvation, int speaker, float strength)
 {
     SoundAI* ai = SoundAI::Get();
     if (!ai->GetPursuit() || ai->GetFocus() == SoundAI::kPursuitFlow || ai->GetFocus() == SoundAI::kTerminal) return;
     bool found = false;
     for (observations::iterator item=mObservations.begin(); item!=mObservations.end(); ++item) {
-        if (item->observation == current) {
+        if (item->observation == currobsrvation) {
             item->time = WorldTimer;
             item->speakerID = speaker;
             item->force = strength > item->force ? strength : item->force;
@@ -72,12 +69,11 @@ void Speech::Observer::Observe(int current, int speaker, float strength)
         }
     }
     if (!found) {
-        SpeechObservation observation(static_cast<SpeechObservations>(current), speaker, strength);
+        SpeechObservation observation(static_cast<SpeechObservations>(currobsrvation), speaker, strength);
         mObservations.push_back(observation);
     }
-    mLastEvent = static_cast<SpeechObservations>(current);
+    mLastEvent = static_cast<SpeechObservations>(currobsrvation);
 }
-
 
 Speech::Observer::~Observer()
 {
@@ -87,7 +83,6 @@ Speech::Observer::~Observer()
     if (mMsgGamePlayMoment) Hermes::Handler::Destroy(mMsgGamePlayMoment);
     if (mMsgTunnelUpdate) Hermes::Handler::Destroy(mMsgTunnelUpdate);
 }
-
 
 void Speech::Observer::Reset()
 {
@@ -113,7 +108,6 @@ void Speech::Observer::Reset()
     mFwRoad = UMath::Vector3::kZero;
 }
 
-
 void Speech::Observer::MessageTunnelUpdate(const MMiscSound& message)
 {
     mTunnel = message.GetSoundID() > 0;
@@ -121,7 +115,6 @@ void Speech::Observer::MessageTunnelUpdate(const MMiscSound& message)
     if (ai && mTunnel && ai->GetHeli() && ai->GetHeli()->IsActive() && ai->GetHeli()->HasLOS())
         ai->GetHeli()->HazardAlert(Csis::Type_heli_hazard_alert_type_approaching_tunnel);
 }
-
 
 void Speech::Observer::GasStationAftermath()
 {
@@ -138,7 +131,6 @@ void Speech::Observer::GasStationAftermath()
     }
 }
 
-
 void Speech::Observer::AssessOffroad()
 {
     SoundAI* ai = SoundAI::Get();
@@ -153,7 +145,6 @@ void Speech::Observer::AssessOffroad()
             cop->Offroad(static_cast<unsigned int>(id), (mOffroadHistory & static_cast<unsigned int>(id)) != 0);
     }
 }
-
 
 #pragma optimize("s", on)
 #pragma inline_depth(0)
@@ -178,7 +169,6 @@ void Speech::Observer::AssessLOS()
 }
 #pragma inline_depth()
 #pragma optimize("", on)
-
 
 #pragma optimize("y", off)
 void Speech::Observer::AssessOutcome()
@@ -223,7 +213,6 @@ void Speech::Observer::AssessOutcome()
 }
 #pragma optimize("", on)
 
-
 void Speech::Observer::AssessOutrun()
 {
     SoundAI* ai = SoundAI::Get();
@@ -244,7 +233,6 @@ void Speech::Observer::AssessOutrun()
     }
 }
 
-
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void Speech::Observer::MessageEventComplete(const MNotifySpeechStatus& message)
@@ -263,7 +251,7 @@ void Speech::Observer::MessageEventComplete(const MNotifySpeechStatus& message)
         case kSPCH1_EventID_CollisionWorld: {
             Csis::AnytimeEvents_CollisionWorldStruct* data = static_cast<Csis::AnytimeEvents_CollisionWorldStruct*>(speech->GetData(0));
             outcome_req = true;
-            if (data && static_cast<unsigned int>(data->world_object_type) == 0x40) mOutcomeIntensity = Csis::Type_intensity_Normal;
+            if (data && static_cast<unsigned int>(data->world_object_type) == MW_Type_world_object_type_low_heat_collision) mOutcomeIntensity = Csis::Type_intensity_Normal;
             break;
         }
         case kSPCH1_EventID_CollWorld_Flip: {
@@ -350,7 +338,6 @@ void Speech::Observer::MessageEventComplete(const MNotifySpeechStatus& message)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-
 void Speech::Observer::Process()
 {
     SoundAI* ai = SoundAI::Get();
@@ -382,7 +369,6 @@ void Speech::Observer::Process()
     mNumCopsWithLOS = ai->NumCopsWithLOS();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 float Speech::Observer::CalcFWVec_Road_Car()
 {
     IPlayer* player = IPlayer::First(PLAYER_LOCAL);
@@ -400,7 +386,6 @@ float Speech::Observer::CalcFWVec_Road_Car()
             (fwRoad.x) * fwCar.x);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 IVehicle* Speech::PcFindVehicleForCOM(eVehicleList list, const UTL::COM::IUnknown* object)
 {
     IVehicle::List& nativeList = IVehicle::GetList(list);
@@ -411,10 +396,9 @@ IVehicle* Speech::PcFindVehicleForCOM(eVehicleList list, const UTL::COM::IUnknow
     return 0;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::Observer::MessageGamePlayMoment(const MGamePlayMoment& message)
 {
-    if (message.GetAttribKey() != 0xA1794C23u) return;
+    if (message.GetAttribKey() != AUDIO_MOMENT_KEY_PLAYER_CAUSED_COLLISION) return;
     SoundAI* ai = SoundAI::Get();
     if (ai->GetFocus() != SoundAI::kStrategyFlow) return;
     ISimable* simable = ISimable::FindInstance(reinterpret_cast<HSIMABLE>(message.GethSimable()));
@@ -432,7 +416,6 @@ void Speech::Observer::MessageGamePlayMoment(const MGamePlayMoment& message)
     mGasStationPos.z = nativePosition.z;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::Observer::MessageBlewPastCop(const MGamePlayMoment& message)
 {
     SoundAI* ai = SoundAI::Get();
@@ -455,7 +438,6 @@ void Speech::Observer::MessageBlewPastCop(const MGamePlayMoment& message)
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::Observer::AssessArrest()
 {
     SoundAI* ai = SoundAI::Get();
@@ -504,12 +486,10 @@ UpdateArrestVolume:
     }
 }
 
-// Native zero-filled lazy-static storage. Original names remain unconfirmed.
 unsigned int gPcObserverBrakeStaticInit = 0;
 float gPcObserverBrakeInitialSpeed = 0.0f;
 long gPcObserverBrakeStartTick = 0;
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void Speech::Observer::AssessBraking()
 {
     SoundAI* ai = SoundAI::Get();
@@ -567,8 +547,6 @@ void Speech::Observer::AssessBraking()
     }
 }
 
-// Full native0071FEC0..0072008D. Preserve repeated WorldTimer snapshots and
-// the native uninitialized outcome/reset-state fields.
 Speech::Observer::Observer()
     : SpeechFlow(), mObserveMask(12), mLastEvent(None),
       mNumCopsWithLOS(0), mT_bullhorn(WorldTimer), mT_unstable(WorldTimer),
@@ -582,15 +560,13 @@ Speech::Observer::Observer()
       mMsgGamePlayMoment(Hermes::Handler::PcCreateMember<MGamePlayMoment>(this,
           &Observer::MessageGamePlayMoment, UCrc32("MomentStrm"), 0)),
       mMsgNotifyEventCompletion(Hermes::Handler::PcCreateMember<MNotifySpeechStatus>(this,
-          &Observer::MessageEventComplete, UCrc32(0x20D60DBFu), 0)),
+          &Observer::MessageEventComplete, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0)),
       mMsgTunnelUpdate(Hermes::Handler::PcCreateMember<MMiscSound>(this,
           &Observer::MessageTunnelUpdate, UCrc32("TunnelUpdate"), 0))
 {
     mObservations.clear();
 }
 
-// PC0070A6E0..0070A754, actual Observer receiver from0047A1DE..0047A1F7.
-// Original PC-only method spelling is not present in the PS2 declaration.
 void Speech::Observer::ReportAirborneMotion(float altitude, float duration)
 {
     SoundAI* ai = SoundAI::Get();
@@ -607,7 +583,6 @@ void Speech::Observer::ReportAirborneMotion(float altitude, float duration)
     }
 }
 
-// PC0070A760..0070A837, direct callee of Observer::Process.
 void Speech::Observer::AssessVehicleRollover()
 {
     SoundAI* ai = SoundAI::Get();
@@ -633,14 +608,11 @@ void Speech::Observer::AssessVehicleRollover()
     }
 }
 
-// Native zero-filled static storage, with the two original lazy-init bits
-// preserved explicitly. Original PC-only variable spellings are unavailable.
 unsigned int speechTurnStaticInit = 0;
 UMath::Vector3 speechTurnRoadDirection = {0.0f, 0.0f, 0.0f};
 UMath::Vector3 speechTurnStartPosition = {0.0f, 0.0f, 0.0f};
 unsigned char speechTurnContiguousFrames = 0;
 
-// Full native0070A840..0070AB29, including all comparison/NaN branches.
 void Speech::Observer::Assess180()
 {
     SoundAI* ai = SoundAI::Get();

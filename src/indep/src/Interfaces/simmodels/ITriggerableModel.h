@@ -12,6 +12,6 @@ protected:
         : UTL::COM::IUnknown(object, _IHandle()) {}
     virtual ~ITriggerableModel() {}
 private:
-    ITriggerableModel(const ITriggerableModel&);
-    ITriggerableModel& operator=(const ITriggerableModel&);
+    ITriggerableModel(const ITriggerableModel& triggerableModel);
+    ITriggerableModel& operator=(const ITriggerableModel& other);
 };

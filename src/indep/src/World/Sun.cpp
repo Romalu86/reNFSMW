@@ -1,3 +1,6 @@
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Gameplay.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 #include "../ecstasy/Texture.hpp"
 #include "../camera/Camera.hpp"
@@ -11,36 +14,32 @@
 #include "SunTypes.hpp"
 
 #pragma bss_seg(push, ".bss$715")
-SunChunkInfo* SunInfoTable; // PC0091604C
+SunChunkInfo* SunInfoTable;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$716")
-int NumSunInfo; // PC00916050
+int NumSunInfo;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$717")
-SunChunkInfo* SunInfo; // PC00916054
+SunChunkInfo* SunInfo;
 #pragma bss_seg(pop)
-TextureInfo* SunTextures[5]; // PC00915A18
+TextureInfo* SunTextures[5];
 #pragma bss_seg(push, ".bss$721")
-bVector3 SunPosition; // PC009175A0
+bVector3 SunPosition;
 #pragma bss_seg(pop)
-// Original enum from TimeOfDay.cpp, PS2 FDR31 0198D628.
+
 enum eTimeOfDay { eTOD_ERROR=-1,eTOD_MIDDAY=0,eTOD_SUNSET=1,eTOD_NUM_TIMES_OF_DAY=2 };
 eTimeOfDay GetCurrentTimeOfDay();
-void SetCurrentSunInfo(unsigned int);
+void SetCurrentSunInfo(unsigned int name_hash);
 extern eView eViews[];
-// Registered temporary identity of the PC-only runtime-state pointer9B392C.
-// Its class and original name are unproved; no synthetic object layout is used.
+
 extern unsigned char* pcTimeOfDayState;
 
-// PC004FD370..004FD42F; original own procedure00C6D91C.
-// Last matching entry wins. A missing match returns before updating the
-// world light direction, while a bad version normalizes the cleared vector.
-void SetCurrentSunInfo(unsigned int hash)
+void SetCurrentSunInfo(unsigned int name_hash)
 {
     SunInfo=0;
-    if (hash)
+    if (name_hash)
         for (int index=0;index<NumSunInfo;++index)
-            if (SunInfoTable[index].NameHash==hash) SunInfo=&SunInfoTable[index];
+            if (SunInfoTable[index].NameHash==name_hash) SunInfo=&SunInfoTable[index];
     if (!SunInfo)
     {
         SunPosition.x=0.0f;
@@ -65,14 +64,12 @@ void SetCurrentSunInfo(unsigned int hash)
     WorldLightDirectionVector[3]=0.0f;
 }
 
-// PC00503830. The PC adds two flares and keeps different x87 rounding stages
-// for X, Y and Z. The original source locals retain their verified names.
 void RenderSunAsFlare()
 {
     SunChunkInfo* pc_sun_info=SunInfo;
     if (!pc_sun_info) return;
     bVector3 ToSun;
-    std::memcpy(&ToSun,pcTimeOfDayState+0x170,12);
+    std::memcpy(&ToSun,pcTimeOfDayState+TIME_OF_DAY_OFFSET_SUN_STATE,12);
     bVector3 CamPos;
     std::memcpy(&CamPos,eViews[1].GetCamera()->GetPosition(),12);
     float pc_recipdistance2sun_extended=1.0f/std::sqrt(
@@ -87,7 +84,7 @@ void RenderSunAsFlare()
     bVector3 position3d;
     position3d.x=static_cast<float>(static_cast<float>(ToSun.x)+CamPos.x);
     position3d.y=static_cast<float>(static_cast<float>(ToSun.y)+CamPos.y);
-    eLightFlare* light_flare=eGetNextLightFlareInPool(0x000000feu);
+    eLightFlare* light_flare=eGetNextLightFlareInPool(WORLD_VISUAL_KEY_SUN_FLARE);
     if (light_flare)
     {
         light_flare->PositionZ=static_cast<float>(pc_position_z);
@@ -106,7 +103,7 @@ void RenderSunAsFlare()
     pc_position_z=(static_cast<float>(ToSun.z)*recipdistance2sun)*60.0f+CamPos.z;
     position3d.x=static_cast<float>(static_cast<float>(ToSun.x)+CamPos.x);
     position3d.y=static_cast<float>(static_cast<float>(ToSun.y)+CamPos.y);
-    light_flare=eGetNextLightFlareInPool(0x00fc00f6u);
+    light_flare=eGetNextLightFlareInPool(WORLD_VISUAL_KEY_SUN_SECONDARY_FLARE);
     if (light_flare)
     {
         light_flare->PositionZ=static_cast<float>(pc_position_z);
@@ -117,17 +114,15 @@ void RenderSunAsFlare()
     }
 }
 
-// PC004FD330..004FD36F; PS2 LoaderSun__FP6bChunk.
 int LoaderSun(bChunk* chunk)
 {
-    if (chunk->ID!=0x34202u) return 0;
+    if (chunk->ID!=WORLD_CHUNK_SUN_INFO) return 0;
     SunInfoTable=reinterpret_cast<SunChunkInfo*>(chunk->GetAlignedData(16));
     const unsigned int bytes=static_cast<unsigned int>(chunk->GetAlignedSize(16));
     NumSunInfo=static_cast<int>(bytes/sizeof(SunChunkInfo));
     return 1;
 }
 
-// PC004FD430..004FD464; PS2 SetCurrentSunInfo__Fv.
 void SetCurrentSunInfo()
 {
     unsigned int hash=bStringHash("MIDDAY");
@@ -135,35 +130,30 @@ void SetCurrentSunInfo()
     SetCurrentSunInfo(hash);
 }
 
-// PC004FD470..004FD490; PS2 UnloaderSun__FP6bChunk.
 int UnloaderSun(bChunk* chunk)
 {
-    if (chunk->ID!=0x34202u) return 0;
+    if (chunk->ID!=WORLD_CHUNK_SUN_INFO) return 0;
     SunInfoTable=0;
     NumSunInfo=0;
     return 1;
 }
 
-// PC00503790..00503823; PS2 SunTrackLoader__Fv.
 void SunTrackLoader()
 {
     SetCurrentSunInfo();
-    SunTextures[0]=GetTextureInfo(0x47BEB4B6u,1,0);
-    SunTextures[1]=GetTextureInfo(0xD4D26C59u,1,0);
-    SunTextures[2]=GetTextureInfo(0x1744B82Du,1,0);
-    SunTextures[3]=GetTextureInfo(0xAD3C5239u,1,0);
-    SunTextures[4]=GetTextureInfo(0xD4D80A65u,1,0);
+    SunTextures[0]=GetTextureInfo(WORLD_VISUAL_KEY_SUN_CENTER,1,0);
+    SunTextures[1]=GetTextureInfo(WORLD_VISUAL_KEY_SUN_HALO,1,0);
+    SunTextures[2]=GetTextureInfo(WORLD_VISUAL_KEY_SUN_MAJOR_RAYS,1,0);
+    SunTextures[3]=GetTextureInfo(WORLD_VISUAL_KEY_SUN_MINOR_RAYS,1,0);
+    SunTextures[4]=GetTextureInfo(WORLD_VISUAL_KEY_SUN_RING,1,0);
 }
 
-// PC004FD490..004FD4AC; PS2 SunTrackUnloader__Fv.
 void SunTrackUnloader()
 {
     SunTextures[0]=0;SunTextures[1]=0;SunTextures[2]=0;
     SunTextures[3]=0;SunTextures[4]=0;
 }
 
-// PC004FD4B0..004FD4EE; PS2 GetSunIntensity__FP5eView.
-// eView tail ABI is still explicitly partial; all named operations are present.
 float GetSunIntensity(eView* view)
 {
     float amount=1.0f;
@@ -172,7 +162,6 @@ float GetSunIntensity(eView* view)
     return amount;
 }
 
-// PC004FD4F0..004FD573; PS2 GetSunPos__FP5eViewPfT1T1.
 void GetSunPos(eView* view,float* x,float* y,float* z)
 {
     if (!SunInfo) return;

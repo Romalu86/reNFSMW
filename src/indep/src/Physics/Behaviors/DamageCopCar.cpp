@@ -1,21 +1,21 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../Behaviors/DamageVehicle.h"
 #include "../../interfaces/simables/IVehicle.h"
 #include "../../interfaces/simactivities/INIS.h"
 class DamageCopCar : public DamageVehicle {
 public:
-    static Behavior* Construct(const BehaviorParams&);
-    bool OnTask(HSIMTASK,float) ;
+    static Behavior* Construct(const BehaviorParams& params);
+    bool OnTask(HSIMTASK htask,float dT) ;
     void ResetDamage() ;
 protected:
-    DamageCopCar(const BehaviorParams&,const DamageParams&);
+    DamageCopCar(const BehaviorParams& bp,const DamageParams& dp);
     ~DamageCopCar() ;
-    void OnImpact(const UMath::Vector3&,const UMath::Vector3&,float,float,const SimSurface&,ISimable*) ;
+    void OnImpact(const UMath::Vector3& arm,const UMath::Vector3& normal,float force,float speed,const SimSurface& mysurface,ISimable* iother) ;
 private:
-    void CheckUpright(float);
+    void CheckUpright(float dT);
     float mFlippedOver;
     HSIMTASK mThinkTask;
 };
-
 
 void DamageCopCar::ResetDamage()
 {
@@ -23,16 +23,13 @@ void DamageCopCar::ResetDamage()
     mFlippedOver=0.0f;
 }
 
-
 DamageCopCar::DamageCopCar(const BehaviorParams& bp,const DamageParams& dp) : DamageVehicle(bp,dp)
 {
     mFlippedOver=0.0f;
     mThinkTask=AddTask(UCrc32("Physics"),0.100000001490116119384765625f,0.0f,Sim::TASK_FRAME_VARIABLE);
 }
 
-
 DamageCopCar::~DamageCopCar() { RemoveTask(mThinkTask); }
-
 
 bool DamageCopCar::OnTask(HSIMTASK htask,float dT)
 {
@@ -46,24 +43,23 @@ bool DamageCopCar::OnTask(HSIMTASK htask,float dT)
 
 #include "RigidBody.h"
 
-void DamageCopCar::OnImpact(const UMath::Vector3& position,const UMath::Vector3& velocity,
-    float force,float impulse,const SimSurface& surface,ISimable* other)
+void DamageCopCar::OnImpact(const UMath::Vector3& position,const UMath::Vector3& normal,
+    float force,float speed,const SimSurface& mysurface,ISimable* iother)
 {
-    if(other&&static_cast<int>(other->GetSimableType())==2)
+    if(iother&&static_cast<int>(iother->GetSimableType())==2)
     {
-        IDynamicsEntity* entity=other->PcQueryInterface<IDynamicsEntity>();
+        IDynamicsEntity* entity=iother->PcQueryInterface<IDynamicsEntity>();
         if(entity&&(entity->IsImmobile()||entity->GetMass()>2000.0f))
-            DamageVehicle::OnImpact(position,velocity,force,impulse,surface,other);
+            DamageVehicle::OnImpact(position,normal,force,speed,mysurface,iother);
         return;
     }
-    DamageVehicle::OnImpact(position,velocity,force,impulse,surface,other);
+    DamageVehicle::OnImpact(position,normal,force,speed,mysurface,iother);
 }
 
 #include "../../interfaces/simables/ISuspension.h"
 #include "../../interfaces/simables/ICause.h"
 #include "../../interfaces/simmodels/IModel.h"
 
-// Native006B18E0..006B1A15; original own scope01495088.
 void DamageCopCar::CheckUpright(float dT)
 {
     bool flippedover=false;
@@ -98,20 +94,18 @@ void DamageCopCar::CheckUpright(float dT)
 
 void bBreak();
 
-// Native006BAF40..006BAFD6; all constructors in this chain ignore dp.
 Behavior* DamageCopCar::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = DamageParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const DamageParams dp=*static_cast<const DamageParams*>(p->GetData());
+    const DamageParams dp=*static_cast<const DamageParams*>(simulationParams->GetData());
     return new DamageCopCar(params,dp);
 }
 
-// Original global0149444C; native CRT00888360..00888391.
 Behavior::Prototype __DamageCopCar(UCrc32("DamageCopCar"),&DamageCopCar::Construct);

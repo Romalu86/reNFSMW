@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "../../FECarViewer.hpp"
 #include "FESplashScreen.hpp"
 #include "../../../misc/EasterEggs.hpp"
@@ -12,10 +14,8 @@
 #include "../../../world/TrackStreamer.hpp"
 
 bool eIsWidescreen();
-void GetGameVersionNumberString(char*,int);
+void GetGameVersionNumberString(char* buffer,int bufsize);
 
-
-// PC005A3030. The PC version text is additional to the original PS2 screen.
 SplashScreen::SplashScreen(ScreenConstructorData* sd)
     : MenuScreen(sd),bAllowContinue(false),CopyrightNotice(),SplashStartedTimer()
 {
@@ -25,19 +25,19 @@ SplashScreen::SplashScreen(ScreenConstructorData* sd)
         cFEng* engine=cFEng::Get();
         engine->QueuePackageMessage(bStringHash("CURRENT_GEN_WIDESCREEN"),currentPackageName,0);
     }
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x534CC377u));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_SPLASH_PRIMARY_LABEL));
     if (GetVideoMode()==MODE_PAL)
-        FEngSetInvisible(FEngFindObject(GetPackageName(),0x43D41F73u));
-    FEngSetVisible(FEngFindObject(GetPackageName(),0xC6CC55A4u));
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x13CF446Du));
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x8C0BD743u));
-    FEObject* pObject=FEngFindObject(GetPackageName(),0x8C0BD743u);
-    FEngSetInvisible(FEngFindObject(GetPackageName(),0x4B98C4B9u));
-    FEngSetLanguageHash(GetPackageName(),0xC6CC55A4u,0x9B580B7Eu);
+        FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_SPLASH_SECONDARY_LABEL));
+    FEngSetVisible(FEngFindObject(GetPackageName(),FE_KEY_SPLASH_PROMPT));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_SPLASH_ALTERNATIVE));
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_SPLASH_HIDDEN_LABEL));
+    FEObject* pObject=FEngFindObject(GetPackageName(),FE_KEY_SPLASH_HIDDEN_LABEL);
+    FEngSetInvisible(FEngFindObject(GetPackageName(),FE_KEY_SPLASH_CONTROLLER_LABEL));
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_SPLASH_PROMPT,FE_TEXT_CLICK_CONTINUE);
     if (pObject)
     {
-        if (pObject->Flags&0x10000000u) pObject->Flags&=~0x10000000u;
-        pObject->Flags|=0x00400000u;
+        if (pObject->Flags&FF_IS_BUTTON) pObject->Flags&=~FF_IS_BUTTON;
+        pObject->Flags|=FF_DIRTY_CODE;
     }
     SplashStartedTimer=RealTimer;
     CopyrightNotice=RealTimer;
@@ -54,13 +54,11 @@ SplashScreen::SplashScreen(ScreenConstructorData* sd)
     }
     char version[32];
     GetGameVersionNumberString(version,32);
-    FEPrintf(GetPackageName(),0x69EF31D7u,"%s",version);
+    FEPrintf(GetPackageName(),FE_KEY_PC_VERSION,"%s",version);
 }
-
 
 SplashScreen::~SplashScreen()
 { gEasterEggs.UnActivate();MControlPathfinder(false,9,0,0).Send("Event"); }
-
 
 Timer SplashScreen::CalculateLastJoyEventTime()
 {
@@ -79,35 +77,34 @@ Timer SplashScreen::CalculateLastJoyEventTime()
 #include <cstdint>
 float SplashScreenMovieTimeout=30.0f;
 float SplashScreenTotalTimeout;
-// Existing TrackStreamer+0xB1 storage is shared with the native boot gate.
-static_assert(offsetof(TrackStreamer,PermFileLoading)==0xB1,"Native splash loading gate");
+
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 class DialogInterface
 {
 public:
-    static int ShowOneButton(const char*,const char*,eDialogTitle,unsigned int,unsigned int,unsigned int,...);
+    static int ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int blurb_fmt,...);
 };
 
 void SplashScreen::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
 {
     switch (msg) {
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         bAllowContinue=true;
         break;
-    case 0x98257537u:
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x1FAB5998u,0x53F13FD1u);
+    case FE_MSG_SPLASH_NOTIFICATION:
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,dialog_message_cancel,FE_TEXT_SPECIAL_EVENT_UNLOCKED);
         break;
-    case 0x6521E5C2u:
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x1FAB5998u,0x6521E5C2u);
+    case FE_KEY_TEXT_CASTROL_FORD_GT_UNLOCKED:
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,dialog_message_cancel,FE_KEY_TEXT_CASTROL_FORD_GT_UNLOCKED);
         break;
-    case 0xA6813B08u:
-        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,0x1FAB5998u,0xA1161AAFu);
+    case FE_MSG_SPLASH_ERROR:
+        DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,dialog_message_cancel,FE_TEXT_DEMO_COMPLETE);
         break;
-    case 0x406415E3u:
-    case 0xB5AF2461u:
+    case FE_MSG_PAD_ACCEPT:
+    case FE_MSG_PAD_START:
         if (bAllowContinue) BootFlowManager::Get()->ChangeToNextBootFlowScreen(255);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
     {
         Timer lastTimer=CalculateLastJoyEventTime();
         std::uint32_t realPacked=static_cast<std::uint32_t>(RealTimer.GetPackedTime());

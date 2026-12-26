@@ -1,9 +1,10 @@
 #pragma once
+#include "../Identifiers/AnimationValues.hpp"
 #include "AnimMemoryMap.h"
 #include "../../libs/support/utility/UMath.h"
 #include <cstdint>
 namespace EAGL4Anim {
-// Provisional original spelling; native mutable float dependency at009117FC. No invented initializer.
+
 extern float DeltaSingleQAnglePeriod;
 struct DeltaSingleQMinRangef {
     float mConst0;
@@ -63,7 +64,7 @@ public:
     ~DeltaSingleQ();
     unsigned int GetBinLength() const { return 1u << mBinLengthPower; }
     unsigned int GetBinLengthPower() const { return mBinLengthPower; }
-    unsigned int GetBinLengthModMask() const { return 0x7fffffffu >> (31u - mBinLengthPower); }
+    unsigned int GetBinLengthModMask() const { return EAGL_BIN_LENGTH_VALUE_MASK >> (31u - mBinLengthPower); }
     void GetArrays(DeltaSingleQMinRange*& minRanges,unsigned char*& bins)
     {
         minRanges=reinterpret_cast<DeltaSingleQMinRange*>(this+1);
@@ -73,10 +74,10 @@ public:
     int GetNumFrames() const { if (!mTimes) return mNumKeys; return static_cast<int>(mTimes[mNumKeys-2])+1; }
     DeltaSingleQMinRange* GetMinRange();
     unsigned char* GetBoneIdx();
-    unsigned char* GetBin(int);
-    DeltaSingleQPhysical* GetPhysical(unsigned char*);
-    DeltaSingleQDelta* GetDelta(unsigned char*,int);
-    static int ComputeSize(int,int,int,bool);
+    unsigned char* GetBin(int binIdx);
+    DeltaSingleQPhysical* GetPhysical(unsigned char* binData);
+    DeltaSingleQDelta* GetDelta(unsigned char* binData,int frameIdx);
+    static int ComputeSize(int keyCount,int boneCount,int constantBoneCount,bool includeAttributes);
     unsigned short mNumKeys;
     unsigned char mNumBones;
     unsigned char mBinLengthPower;

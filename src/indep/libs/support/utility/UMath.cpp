@@ -1,3 +1,4 @@
+#include "../../../src/Identifiers/MathValues.hpp"
 #pragma data_seg(push, ".data$W38")
 unsigned int pcFixedPointMask = 0xFFFFFFFFu;
 #pragma data_seg(pop)
@@ -16,20 +17,16 @@ float pcFixedPointReciprocal;
 #include <cmath>
 
 #if !defined(__MINGW32__)
-extern "C" int _isnan(double);
+extern "C" int _isnan(double value);
 #endif
 
-// The native variable named Infinity contains this quiet-NaN payload.
-// Use the Win32 compiler's union representation for the payload.
 static const union {
     unsigned int bits;
     float value;
 } infinityRepresentation = { 0x7FF00000u };
-static_assert(sizeof(float) == sizeof(unsigned int), "Win32 float storage");
+
 float UMath::Infinity = infinityRepresentation.value;
 
-// Original static data read directly from the native image and its callers.
-// Vector2 copy in0074648B/96 reads the two zero DWORDs008A2FAC/008A2FB0.
 __declspec(selectany) const UMath::Vector2 UMath::Vector2::kZero = {0.0f, 0.0f};
 __declspec(selectany) const UMath::Vector3 UMath::Vector3::kZero = {0.0f, 0.0f, 0.0f};
 __declspec(selectany) const UMath::Vector4 UMath::Vector4::kZero = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -42,7 +39,6 @@ __declspec(selectany) const UMath::Matrix4 UMath::Matrix4::kIdentity = {
     {0.0f, 0.0f, 0.0f, 1.0f}
 };
 
-// PC 005C8150..005C8173
 float UMath::Ceil(float x)
 {
     float result = static_cast<float>(static_cast<int>(x));
@@ -50,7 +46,6 @@ float UMath::Ceil(float x)
     return result;
 }
 
-// PC 005C8180..005C81A3
 float UMath::Floor(float x)
 {
     float result = static_cast<float>(static_cast<int>(x));
@@ -58,19 +53,16 @@ float UMath::Floor(float x)
     return result;
 }
 
-// PC 005C81B0..005C81B5
 float UMath::Mod(float x, float e)
 {
     return bFMod(x, e);
 }
 
-// PC 005C81C0..005C81D8
 bool UMath::IsNaN(float f)
 {
     if (_isnan(static_cast<double>(f))) return true; return false;
 }
 
-// PC 005C81E0..005C8215
 bool UMath::IsNaN(const Vector3& value)
 {
     for (int i = 0; i < 3; ++i)
@@ -78,7 +70,6 @@ bool UMath::IsNaN(const Vector3& value)
     return false;
 }
 
-// PC 005C8220..005C8255
 bool UMath::IsNaN(const Vector4& value)
 {
     for (int i = 0; i < 4; ++i)
@@ -86,7 +77,6 @@ bool UMath::IsNaN(const Vector4& value)
     return false;
 }
 
-// PC 005C8260..005C8295
 bool UMath::IsNaN(const Matrix3& value)
 {
     const float* elements = value.GetElements();
@@ -95,7 +85,6 @@ bool UMath::IsNaN(const Matrix3& value)
     return false;
 }
 
-// PC 005C82A0..005C82D5
 bool UMath::IsNaN(const Matrix4& value)
 {
     const float* elements = value.GetElements();
@@ -104,7 +93,6 @@ bool UMath::IsNaN(const Matrix4& value)
     return false;
 }
 
-// PC 005C82E0..005C83C2
 void BytesToCoord(unsigned int input, const UMath::Vector3* offset, const UMath::Vector3* scale, const UMath::Vector3* adder, UMath::Vector3& output)
 {
     output.x = static_cast<float>((input >> 16) & 255u) * 0.003921568859368563f;
@@ -130,7 +118,6 @@ void BytesToCoord(unsigned int input, const UMath::Vector3* offset, const UMath:
     }
 }
 
-// PC 005C83D0..005C84F1
 void BytesToCoord(unsigned int input, const UMath::Vector4* offset, const UMath::Vector4* scale, const UMath::Vector4* adder, UMath::Vector4& output)
 {
     output.x = static_cast<float>((input >> 24) & 255u) * 0.003921568859368563f;
@@ -160,7 +147,6 @@ void BytesToCoord(unsigned int input, const UMath::Vector4* offset, const UMath:
     }
 }
 
-// PC 005C85D0..005C873F
 void BuildSRT(UMath::Matrix4& m, float sx, float sy, float sz, float rx, float ry, float rz, float tx, float ty, float tz)
 {
     rx *= 0.0027777778450399637f;
@@ -195,7 +181,6 @@ void BuildSRT(UMath::Matrix4& m, float sx, float sy, float sz, float rx, float r
     m.v2.z = (cosy * cosx) * sz;
 }
 
-// PC 005C8740..005C8784
 void BuildScale(UMath::Matrix4& m, float s)
 {
     m.v0.x = s;
@@ -214,7 +199,6 @@ void BuildScale(UMath::Matrix4& m, float s)
     m.v0.y = 0.0f;
 }
 
-// PC 005C8790..005C87D6
 void BuildScale(UMath::Matrix4& m, float sx, float sy, float sz)
 {
     m.v0.x = sx;
@@ -233,7 +217,6 @@ void BuildScale(UMath::Matrix4& m, float sx, float sy, float sz)
     m.v0.y = 0.0f;
 }
 
-// PC 005C87E0..005C8830
 void BuildTranslate(UMath::Matrix4& m, float tx, float ty, float tz)
 {
     m.v3.w = 1.0f;
@@ -258,7 +241,6 @@ void BuildTranslate(UMath::Matrix4& m, float tx, float ty, float tz)
     m.v3.z = tz;
 }
 
-// PC 005C8830..005C8888
 void BuildRotTrans(UMath::Matrix4& quatTrans, const UMath::Matrix3& orientation, const UMath::Vector3& t)
 {
     for (int mx = 0; mx < 3; ++mx)
@@ -273,13 +255,11 @@ void BuildRotTrans(UMath::Matrix4& quatTrans, const UMath::Matrix3& orientation,
     quatTrans.v3.w = 1.0f;
 }
 
-// PC 005C8890..005C8895
 void BuildRotTrans(UMath::Matrix4& quatTrans, const UMath::Matrix3& orientation, const UMath::Vector4& t)
 {
     BuildRotTrans(quatTrans, orientation, reinterpret_cast<const UMath::Vector3&>(t));
 }
 
-// PC 005C89D0..005C8A16
 void ExtractRotTrans(const UMath::Matrix4& quatTrans, UMath::Matrix3& orientation, UMath::Vector3& t)
 {
     for (int mx = 0; mx < 3; ++mx)
@@ -290,13 +270,11 @@ void ExtractRotTrans(const UMath::Matrix4& quatTrans, UMath::Matrix3& orientatio
     t.z = quatTrans.v3.z;
 }
 
-// PC 005C8A20..005C8A25
 void ExtractRotTrans(const UMath::Matrix4& quatTrans, UMath::Matrix3& orientation, UMath::Vector4& t)
 {
     ExtractRotTrans(quatTrans, orientation, reinterpret_cast<UMath::Vector3&>(t));
 }
 
-// PC 005C8A30..005C8BB2
 static void Matrix3ToQuat(const UMath::Matrix3* mat, UMath::Vector4* result)
 {
     float diagonal = static_cast<const volatile float&>(mat->v2.z) + mat->v1.y;
@@ -343,7 +321,6 @@ static void Matrix3ToQuat(const UMath::Matrix3* mat, UMath::Vector4* result)
     }
 }
 
-// PC 005C8BC0..005C8BE8
 void ExtractQuatTrans(const UMath::Matrix4& quatTrans, UMath::Vector4& orientation, UMath::Vector3& t)
 {
     UMath::Matrix3 r;
@@ -351,7 +328,6 @@ void ExtractQuatTrans(const UMath::Matrix4& quatTrans, UMath::Vector4& orientati
     Matrix3ToQuat(&r, &orientation);
 }
 
-// PC 005C8BF0..005C8C24
 void ExtractQuatTrans(const UMath::Matrix4& quatTrans, UMath::Vector4& orientation, UMath::Vector4& t)
 {
     UMath::Matrix3 r;
@@ -360,7 +336,6 @@ void ExtractQuatTrans(const UMath::Matrix4& quatTrans, UMath::Vector4& orientati
     t.w = 1.0f;
 }
 
-// PC 005C8CC0..005C8D3A
 void OrthoInverse(UMath::Matrix4& m)
 {
     float temporary = m.v0.y;
@@ -377,9 +352,7 @@ void OrthoInverse(UMath::Matrix4& m)
     m.v3.y = (-(tx * m.v0.y) - ty * m.v1.y) - tz * m.v2.y;
     m.v3.z = (-(tx * m.v0.z) - ty * m.v1.z) - tz * m.v2.z;
 }
-// R07 original geometry definitions.
 
-// PC 005C9CE0..005C9D85
 float PointToLineDistanceSqr(const UMath::Vector4& pt, const UMath::Vector4& line1,
                            const UMath::Vector4& line2)
 {
@@ -397,7 +370,6 @@ float PointToLineDistanceSqr(const UMath::Vector4& pt, const UMath::Vector4& lin
     return (dz * dz + dy * dy) + dx * dx;
 }
 
-// PC 005C9D90..005C9E46
 float SegmentToPointXZDistSqr(const UMath::Vector3& pt, const UMath::Vector3& p0,
                             const UMath::Vector3& p1)
 {
@@ -421,7 +393,6 @@ float SegmentToPointXZDistSqr(const UMath::Vector3& pt, const UMath::Vector3& p0
     return result;
 }
 
-// PC 005CA400..005CA436
 float CalcPlaneY(UMath::Vector4* normal, UMath::Vector4* ptOnPlane, UMath::Vector4* inPoint)
 {
     double distance = (ptOnPlane->y * normal->y + ptOnPlane->z * normal->z) + normal->x * ptOnPlane->x;
@@ -432,7 +403,6 @@ float CalcPlaneY(UMath::Vector4* normal, UMath::Vector4* ptOnPlane, UMath::Vecto
     return static_cast<float>(distance / normal->y);
 }
 
-// PC 005C92C0..005C9655
 USphere::USphere(unsigned int numVerts, const UMath::Vector4* verts, const int* vertIndices)
 {
     fPosition = UMath::Vector3::kZero;
@@ -461,7 +431,6 @@ USphere::USphere(unsigned int numVerts, const UMath::Vector4* verts, const int* 
     fRadius = static_cast<float>(sqrt(static_cast<double>(r)));
 }
 
-// PC 005C8D40..005C8E1D
 float Determinant4x4(const float* p)
 {
     const volatile float* matrix = p;
@@ -487,9 +456,7 @@ float Determinant4x4(const float* p)
           (minor12) * p[4]) +
           (minor01) * p[6]) * p[3];
 }
-// R07 inverse and hull definitions.
 
-// PC 005C8E70..005C92B8 | PS2 Inverse__FRQ25UMath7Matrix4
 float Inverse(UMath::Matrix4& m)
 {
     const float det = Determinant4x4(reinterpret_cast<const float*>(&m));
@@ -498,65 +465,62 @@ float Inverse(UMath::Matrix4& m)
         return det;
     const float invdet = 1.0f / det;
     const UMath::Matrix4 original = m;
-    const float* p = reinterpret_cast<const float*>(&original);
+    const float* matrixElements = reinterpret_cast<const float*>(&original);
     float* elements = reinterpret_cast<float*>(&m);
-    elements[0] = ((((((p[11] * p[6]) - (p[7] * p[10])) * p[13]) +
-        (((p[7] * p[14]) - (p[15] * p[6])) * p[9])) +
-        (((p[15] * p[10]) - (p[11] * p[14])) * p[5])) * invdet);
-    elements[1] = ((-(((((p[11] * p[2]) - (p[3] * p[10])) * p[13]) +
-        (((p[3] * p[14]) - (p[15] * p[2])) * p[9])) +
-        (((p[15] * p[10]) - (p[11] * p[14])) * p[1]))) * invdet);
-    elements[2] = ((((((p[7] * p[2]) - (p[3] * p[6])) * p[13]) +
-        (((p[15] * p[6]) - (p[7] * p[14])) * p[1])) +
-        (((p[3] * p[14]) - (p[15] * p[2])) * p[5])) * invdet);
-    elements[3] = ((-(((((p[3] * p[10]) - (p[11] * p[2])) * p[5]) +
-        (((p[7] * p[2]) - (p[3] * p[6])) * p[9])) +
-        (((p[11] * p[6]) - (p[7] * p[10])) * p[1]))) * invdet);
-    elements[4] = ((-(((((p[11] * p[6]) - (p[7] * p[10])) * p[12]) +
-        (((p[7] * p[14]) - (p[15] * p[6])) * p[8])) +
-        (((p[15] * p[10]) - (p[11] * p[14])) * p[4]))) * invdet);
-    elements[5] = ((((((p[11] * p[2]) - (p[3] * p[10])) * p[12]) +
-        (((p[3] * p[14]) - (p[15] * p[2])) * p[8])) +
-        (((p[15] * p[10]) - (p[11] * p[14])) * p[0])) * invdet);
-    elements[6] = ((-(((((p[7] * p[2]) - (p[3] * p[6])) * p[12]) +
-        (((p[15] * p[6]) - (p[7] * p[14])) * p[0])) +
-        (((p[3] * p[14]) - (p[15] * p[2])) * p[4]))) * invdet);
-    elements[7] = ((((((p[3] * p[10]) - (p[11] * p[2])) * p[4]) +
-        (((p[7] * p[2]) - (p[3] * p[6])) * p[8])) +
-        (((p[11] * p[6]) - (p[7] * p[10])) * p[0])) * invdet);
-    elements[8] = ((((((p[7] * p[13]) - (p[15] * p[5])) * p[8]) +
-        (((p[11] * p[5]) - (p[7] * p[9])) * p[12])) +
-        (((p[15] * p[9]) - (p[11] * p[13])) * p[4])) * invdet);
-    elements[9] = ((-(((((p[11] * p[1]) - (p[3] * p[9])) * p[12]) +
-        (((p[3] * p[13]) - (p[15] * p[1])) * p[8])) +
-        (((p[15] * p[9]) - (p[11] * p[13])) * p[0]))) * invdet);
-    elements[10] = ((((((p[15] * p[5]) - (p[7] * p[13])) * p[0]) +
-        (((p[7] * p[1]) - (p[3] * p[5])) * p[12])) +
-        (((p[3] * p[13]) - (p[15] * p[1])) * p[4])) * invdet);
-    elements[11] = ((-(((((p[3] * p[9]) - (p[11] * p[1])) * p[4]) +
-        (((p[7] * p[1]) - (p[3] * p[5])) * p[8])) +
-        (((p[11] * p[5]) - (p[7] * p[9])) * p[0]))) * invdet);
-    elements[12] = ((-(((((p[6] * p[13]) - (p[14] * p[5])) * p[8]) +
-        (((p[10] * p[5]) - (p[6] * p[9])) * p[12])) +
-        (((p[14] * p[9]) - (p[10] * p[13])) * p[4]))) * invdet);
-    elements[13] = ((((((p[10] * p[1]) - (p[2] * p[9])) * p[12]) +
-        (((p[2] * p[13]) - (p[14] * p[1])) * p[8])) +
-        (((p[14] * p[9]) - (p[10] * p[13])) * p[0])) * invdet);
-    elements[14] = ((-(((((p[14] * p[5]) - (p[6] * p[13])) * p[0]) +
-        (((p[6] * p[1]) - (p[2] * p[5])) * p[12])) +
-        (((p[2] * p[13]) - (p[14] * p[1])) * p[4]))) * invdet);
-    elements[15] = ((((((p[2] * p[9]) - (p[10] * p[1])) * p[4]) +
-        (((p[6] * p[1]) - (p[2] * p[5])) * p[8])) +
-        (((p[10] * p[5]) - (p[6] * p[9])) * p[0])) * invdet);
+    elements[0] = ((((((matrixElements[11] * matrixElements[6]) - (matrixElements[7] * matrixElements[10])) * matrixElements[13]) +
+        (((matrixElements[7] * matrixElements[14]) - (matrixElements[15] * matrixElements[6])) * matrixElements[9])) +
+        (((matrixElements[15] * matrixElements[10]) - (matrixElements[11] * matrixElements[14])) * matrixElements[5])) * invdet);
+    elements[1] = ((-(((((matrixElements[11] * matrixElements[2]) - (matrixElements[3] * matrixElements[10])) * matrixElements[13]) +
+        (((matrixElements[3] * matrixElements[14]) - (matrixElements[15] * matrixElements[2])) * matrixElements[9])) +
+        (((matrixElements[15] * matrixElements[10]) - (matrixElements[11] * matrixElements[14])) * matrixElements[1]))) * invdet);
+    elements[2] = ((((((matrixElements[7] * matrixElements[2]) - (matrixElements[3] * matrixElements[6])) * matrixElements[13]) +
+        (((matrixElements[15] * matrixElements[6]) - (matrixElements[7] * matrixElements[14])) * matrixElements[1])) +
+        (((matrixElements[3] * matrixElements[14]) - (matrixElements[15] * matrixElements[2])) * matrixElements[5])) * invdet);
+    elements[3] = ((-(((((matrixElements[3] * matrixElements[10]) - (matrixElements[11] * matrixElements[2])) * matrixElements[5]) +
+        (((matrixElements[7] * matrixElements[2]) - (matrixElements[3] * matrixElements[6])) * matrixElements[9])) +
+        (((matrixElements[11] * matrixElements[6]) - (matrixElements[7] * matrixElements[10])) * matrixElements[1]))) * invdet);
+    elements[4] = ((-(((((matrixElements[11] * matrixElements[6]) - (matrixElements[7] * matrixElements[10])) * matrixElements[12]) +
+        (((matrixElements[7] * matrixElements[14]) - (matrixElements[15] * matrixElements[6])) * matrixElements[8])) +
+        (((matrixElements[15] * matrixElements[10]) - (matrixElements[11] * matrixElements[14])) * matrixElements[4]))) * invdet);
+    elements[5] = ((((((matrixElements[11] * matrixElements[2]) - (matrixElements[3] * matrixElements[10])) * matrixElements[12]) +
+        (((matrixElements[3] * matrixElements[14]) - (matrixElements[15] * matrixElements[2])) * matrixElements[8])) +
+        (((matrixElements[15] * matrixElements[10]) - (matrixElements[11] * matrixElements[14])) * matrixElements[0])) * invdet);
+    elements[6] = ((-(((((matrixElements[7] * matrixElements[2]) - (matrixElements[3] * matrixElements[6])) * matrixElements[12]) +
+        (((matrixElements[15] * matrixElements[6]) - (matrixElements[7] * matrixElements[14])) * matrixElements[0])) +
+        (((matrixElements[3] * matrixElements[14]) - (matrixElements[15] * matrixElements[2])) * matrixElements[4]))) * invdet);
+    elements[7] = ((((((matrixElements[3] * matrixElements[10]) - (matrixElements[11] * matrixElements[2])) * matrixElements[4]) +
+        (((matrixElements[7] * matrixElements[2]) - (matrixElements[3] * matrixElements[6])) * matrixElements[8])) +
+        (((matrixElements[11] * matrixElements[6]) - (matrixElements[7] * matrixElements[10])) * matrixElements[0])) * invdet);
+    elements[8] = ((((((matrixElements[7] * matrixElements[13]) - (matrixElements[15] * matrixElements[5])) * matrixElements[8]) +
+        (((matrixElements[11] * matrixElements[5]) - (matrixElements[7] * matrixElements[9])) * matrixElements[12])) +
+        (((matrixElements[15] * matrixElements[9]) - (matrixElements[11] * matrixElements[13])) * matrixElements[4])) * invdet);
+    elements[9] = ((-(((((matrixElements[11] * matrixElements[1]) - (matrixElements[3] * matrixElements[9])) * matrixElements[12]) +
+        (((matrixElements[3] * matrixElements[13]) - (matrixElements[15] * matrixElements[1])) * matrixElements[8])) +
+        (((matrixElements[15] * matrixElements[9]) - (matrixElements[11] * matrixElements[13])) * matrixElements[0]))) * invdet);
+    elements[10] = ((((((matrixElements[15] * matrixElements[5]) - (matrixElements[7] * matrixElements[13])) * matrixElements[0]) +
+        (((matrixElements[7] * matrixElements[1]) - (matrixElements[3] * matrixElements[5])) * matrixElements[12])) +
+        (((matrixElements[3] * matrixElements[13]) - (matrixElements[15] * matrixElements[1])) * matrixElements[4])) * invdet);
+    elements[11] = ((-(((((matrixElements[3] * matrixElements[9]) - (matrixElements[11] * matrixElements[1])) * matrixElements[4]) +
+        (((matrixElements[7] * matrixElements[1]) - (matrixElements[3] * matrixElements[5])) * matrixElements[8])) +
+        (((matrixElements[11] * matrixElements[5]) - (matrixElements[7] * matrixElements[9])) * matrixElements[0]))) * invdet);
+    elements[12] = ((-(((((matrixElements[6] * matrixElements[13]) - (matrixElements[14] * matrixElements[5])) * matrixElements[8]) +
+        (((matrixElements[10] * matrixElements[5]) - (matrixElements[6] * matrixElements[9])) * matrixElements[12])) +
+        (((matrixElements[14] * matrixElements[9]) - (matrixElements[10] * matrixElements[13])) * matrixElements[4]))) * invdet);
+    elements[13] = ((((((matrixElements[10] * matrixElements[1]) - (matrixElements[2] * matrixElements[9])) * matrixElements[12]) +
+        (((matrixElements[2] * matrixElements[13]) - (matrixElements[14] * matrixElements[1])) * matrixElements[8])) +
+        (((matrixElements[14] * matrixElements[9]) - (matrixElements[10] * matrixElements[13])) * matrixElements[0])) * invdet);
+    elements[14] = ((-(((((matrixElements[14] * matrixElements[5]) - (matrixElements[6] * matrixElements[13])) * matrixElements[0]) +
+        (((matrixElements[6] * matrixElements[1]) - (matrixElements[2] * matrixElements[5])) * matrixElements[12])) +
+        (((matrixElements[2] * matrixElements[13]) - (matrixElements[14] * matrixElements[1])) * matrixElements[4]))) * invdet);
+    elements[15] = ((((((matrixElements[2] * matrixElements[9]) - (matrixElements[10] * matrixElements[1])) * matrixElements[4]) +
+        (((matrixElements[6] * matrixElements[1]) - (matrixElements[2] * matrixElements[5])) * matrixElements[8])) +
+        (((matrixElements[10] * matrixElements[5]) - (matrixElements[6] * matrixElements[9])) * matrixElements[0])) * invdet);
     return det;
 }
 
-// Original UMath data identities: FDR15 010AAFEC,010AAFF8.
-// Typed declarations retain the unresolved original storage/linkage boundary.
 extern const unsigned int* endpointSelector[7];
 extern float divisors[6];
 
-// PC 005CA150..005CA3F4 | PS2 CircleHullIntersectXZ__FUiPCQ25UMath7Vector4RCQ25UMath7Vector3f
 bool CircleHullIntersectXZ(unsigned int numSides, const UMath::Vector4* hull,
                            const UMath::Vector3& center, float radius)
 {
@@ -603,8 +567,7 @@ bool CircleHullIntersectXZ(unsigned int numSides, const UMath::Vector4* hull,
 
 #include <cmath>
 
-
-extern "C" const float _mwpc_real_40c90fdb_at_008a2f94;
+extern "C" const float uMathFullTurnRadians;
 void BuildRotate(UMath::Matrix4& m,float r,float x,float y,float z)
 {
     float angle=(r)*0.0027777778450399637f;
@@ -615,7 +578,7 @@ void BuildRotate(UMath::Matrix4& m,float r,float x,float y,float z)
         m.v1.x=0.0f; m.v0.w=0.0f; m.v0.z=0.0f; m.v0.y=0.0f;
         return;
     }
-    angle*=_mwpc_real_40c90fdb_at_008a2f94;
+    angle*=uMathFullTurnRadians;
     volatile float fSin=static_cast<float>(std::sin(angle));
     float fCos=std::cos(angle);
     float magnitude=std::sqrt(((x)*x+(y)*y)+(z)*z);
@@ -642,7 +605,6 @@ void BuildRotate(UMath::Matrix4& m,float r,float x,float y,float z)
     m.v2.z=static_cast<float>((fTZ)*z+fCos);
 }
 
-// PC 00401670..004016E5; provisional identity R25_RENDER_T0021.
 void PcRotateVector3ByMatrix4(const UMath::Vector3& source, const UMath::Matrix4& matrix, UMath::Vector3& destination)
 {
     const UMath::Vector3 snapshot = source;
@@ -651,7 +613,6 @@ void PcRotateVector3ByMatrix4(const UMath::Vector3& source, const UMath::Matrix4
     destination.z = static_cast<float>(snapshot.x * matrix.v0.z + snapshot.y * matrix.v1.z + snapshot.z * matrix.v2.z);
 }
 
-// PC004665B0..00466694; provisional original identity.
 #pragma optimize("y", off)
 void PcTransposeMatrix4(const UMath::Matrix4& source, UMath::Matrix4& destination)
 {
@@ -697,9 +658,8 @@ void PcTransposeMatrix4(const UMath::Matrix4& source, UMath::Matrix4& destinatio
 }
 #pragma optimize("", on)
 
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// PC00486610..0048668E; provisional original identity.
 void PcTransformPoint3ByMatrix4(const UMath::Vector3& source, const UMath::Matrix4& matrix, UMath::Vector3& destination)
 {
     const UMath::Vector3 snapshot = source;
@@ -708,7 +668,6 @@ void PcTransformPoint3ByMatrix4(const UMath::Vector3& source, const UMath::Matri
     destination.z = static_cast<float>(snapshot.x * matrix.v0.z + snapshot.y * matrix.v1.z + snapshot.z * matrix.v2.z + matrix.v3.z);
 }
 
-// PC004FA510..004FA5CB; provisional original identity.
 void PcTransformVector4ByMatrix4(const UMath::Vector4& source, const UMath::Matrix4& matrix, UMath::Vector4& destination)
 {
     const UMath::Vector4 snapshot = source;
@@ -718,7 +677,6 @@ void PcTransformVector4ByMatrix4(const UMath::Vector4& source, const UMath::Matr
     destination.w = static_cast<float>(snapshot.x * matrix.v0.w + snapshot.y * matrix.v1.w + snapshot.z * matrix.v2.w + snapshot.w * matrix.v3.w);
 }
 
-// PC0040FEB0..0040FF1F; provisional original identity.
 void PcNormalizeUMathVector3(const UMath::Vector3& source, UMath::Vector3& destination)
 {
     const float z = source.z;
@@ -736,7 +694,6 @@ void PcNormalizeUMathVector3(const UMath::Vector3& source, UMath::Vector3& desti
     destination.z = static_cast<float>(reciprocal * source.z);
 }
 
-// PC00444DC0..00444E25; provisional original identity.
 void PcCrossUMathVector4XYZ(const UMath::Vector4& first, const UMath::Vector4& second, UMath::Vector4& destination)
 {
     const double xForZ = first.x;
@@ -751,12 +708,11 @@ void PcCrossUMathVector4XYZ(const UMath::Vector4& first, const UMath::Vector4& s
     result.x = x;
     result.y = y;
     result.z = z;
-    // VC7.1 copies w through integer loads/stores, preserving its bit pattern.
+
     result.w = destination.w;
     destination = result;
 }
 
-// PC0040FE20..0040FEA8; provisional identity.
 void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source, UMath::Vector3& destination)
 {
     const float z = source.z;
@@ -774,8 +730,7 @@ void PcNormalizeUMathVector3Threshold(const UMath::Vector3& source, UMath::Vecto
     destination.z = static_cast<float>(reciprocal * source.z);
 }
 
-// PC00762300..00762354; provisional identity.
-extern "C" const float _mwpc_real_358637bd_at_008b5a0c;
+extern "C" const float uMathMinimumLength;
 float PcNormalizeUMathVector2InPlace(UMath::Vector2& vector)
 {
     const float y=vector.y,x=vector.x;
@@ -785,14 +740,13 @@ float PcNormalizeUMathVector2InPlace(UMath::Vector2& vector)
     float rounded;
     std::memcpy(&rounded, &bits, sizeof(rounded));
     float length=rsqrt(rounded);
-    if(length<_mwpc_real_358637bd_at_008b5a0c) length=_mwpc_real_358637bd_at_008b5a0c;
+    if(length<uMathMinimumLength) length=uMathMinimumLength;
     const float reciprocal=1.0f/length;
     vector.x=static_cast<float>(reciprocal*vector.x);
     vector.y=static_cast<float>(reciprocal*vector.y);
     return static_cast<float>(length);
 }
 
-// PC00410220..00410283; provisional identity.
 float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector)
 {
     const float z = vector.z;
@@ -814,7 +768,6 @@ float PcNormalizeUMathVector3InPlace(UMath::Vector3& vector)
     return static_cast<float>(length);
 }
 
-// PC004100A0..004100D9; provisional identity.
 float PcDistanceUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second)
 {
     const float x = first.x - second.x;
@@ -826,7 +779,6 @@ float PcDistanceUMathVector3(const UMath::Vector3& first, const UMath::Vector3& 
     return rsqrt(static_cast<float>(sum));
 }
 
-// R25 native 0x410180.
 float PcMagnitudeUMathVector3(const UMath::Vector3& vector)
 {
     const float z=vector.z;
@@ -835,7 +787,6 @@ float PcMagnitudeUMathVector3(const UMath::Vector3& vector)
     return rsqrt(static_cast<const float&>((x*x+y*y)+z*z));
 }
 
-// R25 native 0x4101c0.
 float PcMagnitudeUMathVector3XZ(const UMath::Vector3& vector)
 {
     const float& z=vector.z;
@@ -843,14 +794,12 @@ float PcMagnitudeUMathVector3XZ(const UMath::Vector3& vector)
     return rsqrt(static_cast<const float&>(x*x+z*z));
 }
 
-
 float PcDotUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second)
 {
     return static_cast<float>((static_cast<long double>(first.z)*second.z+
                                static_cast<long double>(first.y)*second.y)+
                                static_cast<long double>(first.x)*second.x);
 }
-
 
 void PcCrossUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second, UMath::Vector3& destination)
 {
@@ -869,7 +818,6 @@ void PcCrossUMathVector3(const UMath::Vector3& first, const UMath::Vector3& seco
     destination = result;
 }
 
-// Matrix rows carry a width or length in w. The normal uses only xyz.
 void PcCrossUMathVector3(const UMath::Vector4& first, const UMath::Vector4& second, UMath::Vector3& destination)
 {
     const double xForZ = first.x;
@@ -887,14 +835,12 @@ void PcCrossUMathVector3(const UMath::Vector4& first, const UMath::Vector4& seco
     destination = result;
 }
 
-
 void PcAddUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second, UMath::Vector3& destination)
 {
     destination.x=first.x+second.x;
     destination.y=first.y+second.y;
     destination.z=first.z+second.z;
 }
-
 
 void PcSubtractUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second, UMath::Vector3& destination)
 {
@@ -903,14 +849,12 @@ void PcSubtractUMathVector3(const UMath::Vector3& first, const UMath::Vector3& s
     destination.z=first.z-second.z;
 }
 
-
 void PcScaleUMathVector3(const UMath::Vector3& source, float scale, UMath::Vector3& destination)
 {
     destination.x=scale*source.x;
     destination.y=scale*source.y;
     destination.z=scale*source.z;
 }
-
 
 void PcScaleUMathVector4(const UMath::Vector4& source, float scale, UMath::Vector4& destination)
 {
@@ -920,14 +864,12 @@ void PcScaleUMathVector4(const UMath::Vector4& source, float scale, UMath::Vecto
     destination.w=scale*source.w;
 }
 
-
 void PcAddThenScaleUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second, float scale, UMath::Vector3& destination)
 {
     destination.x=static_cast<float>((static_cast<long double>(first.x)+second.x)*scale);
     destination.y=static_cast<float>((static_cast<long double>(first.y)+second.y)*scale);
     destination.z=static_cast<float>((static_cast<long double>(first.z)+second.z)*scale);
 }
-
 
 void PcMultiplyAddUMathVector3(const UMath::Vector3& first, float scale, const UMath::Vector3& second, UMath::Vector3& destination)
 {
@@ -936,14 +878,12 @@ void PcMultiplyAddUMathVector3(const UMath::Vector3& first, float scale, const U
     destination.z=static_cast<float>(static_cast<long double>(scale)*first.z+second.z);
 }
 
-
 void PcNegateUMathVector3(UMath::Vector3& vector)
 {
     vector.x=-vector.x;
     vector.y=-vector.y;
     vector.z=-vector.z;
 }
-
 
 float PcDistanceSquaredUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second)
 {
@@ -953,7 +893,6 @@ float PcDistanceSquaredUMathVector3(const UMath::Vector3& first, const UMath::Ve
     return static_cast<float>((x*x+y*y)+z*z);
 }
 
-
 float PcDistanceSquaredUMathVector3XZ(const UMath::Vector3& first, const UMath::Vector3& second)
 {
     const long double z=static_cast<long double>(first.z)-second.z;
@@ -961,20 +900,17 @@ float PcDistanceSquaredUMathVector3XZ(const UMath::Vector3& first, const UMath::
     return static_cast<float>(x*x+z*z);
 }
 
-
 float PcMagnitudeSquaredUMathVector3(const UMath::Vector3& vector)
 {
     const long double z=vector.z, y=vector.y, x=vector.x;
     return static_cast<float>((x*x+y*y)+z*z);
 }
 
-
 float PcMagnitudeSquaredUMathVector4(const UMath::Vector4& vector)
 {
     const long double w=vector.w, z=vector.z, y=vector.y, x=vector.x;
     return static_cast<float>(((x*x+y*y)+z*z)+w*w);
 }
-
 
 float PcReciprocalSquareRootZeroSafe(float value)
 {
@@ -983,14 +919,12 @@ float PcReciprocalSquareRootZeroSafe(float value)
     return 0.0f;
 }
 
-
 void PcScaleUMathVector3InPlace(UMath::Vector3& vector, float scale)
 {
     vector.x=scale*vector.x;
     vector.y=scale*vector.y;
     vector.z=scale*vector.z;
 }
-
 
 void PcScaleUMathVector4InPlace(UMath::Vector4& vector, float scale)
 {
@@ -1000,24 +934,19 @@ void PcScaleUMathVector4InPlace(UMath::Vector4& vector, float scale)
     vector.w=scale*vector.w;
 }
 
-
 float PcRadiansToDegrees(float value)
 { return static_cast<float>(static_cast<float>(value)*57.2957763671875f); }
-
 
 bool PcScalarWithinTolerance(float first, float second, float tolerance)
 { return std::fabs((first)-second)<=(tolerance); }
 
-
 float VU0_Atan2(float opposite,float adjacent);
-
 
 UMath::Vector4* PcSetIdentityUMathVector4(UMath::Vector4& vector)
 {
     vector.z=0.0f; vector.y=0.0f; vector.x=0.0f; vector.w=1.0f;
     return &vector;
 }
-
 
 UMath::Matrix4* PcSetIdentityUMathMatrix4(UMath::Matrix4& matrix)
 {
@@ -1028,14 +957,12 @@ UMath::Matrix4* PcSetIdentityUMathMatrix4(UMath::Matrix4& matrix)
     return &matrix;
 }
 
-
 void PcInterpolateUMathVector3(const UMath::Vector3& first, const UMath::Vector3& second, float fraction, UMath::Vector3& destination)
 {
     destination.x=static_cast<float>((static_cast<long double>(second.x)-first.x)*fraction+first.x);
     destination.y=static_cast<float>((static_cast<long double>(second.y)-first.y)*fraction+first.y);
     destination.z=static_cast<float>((static_cast<long double>(second.z)-first.z)*fraction+first.z);
 }
-
 
 void PcAddUMathVector3InPlace(UMath::Vector3& destination, const UMath::Vector3& source)
 {
@@ -1044,30 +971,24 @@ void PcAddUMathVector3InPlace(UMath::Vector3& destination, const UMath::Vector3&
     destination.z=source.z+destination.z;
 }
 
-
 float PcAtan2Radians(float opposite, float adjacent)
 { return static_cast<float>(static_cast<float>(VU0_Atan2(opposite,adjacent))*6.2831854820251465f); }
-
 
 void PcCopyUMathMatrix4Forward(const UMath::Matrix4& source, UMath::Matrix4& destination)
 {
     std::memcpy(&destination, &source, sizeof(destination));
 }
 
-
 float PcDotUMathVector2(const UMath::Vector2& first, const UMath::Vector2& second)
 { return static_cast<float>(static_cast<long double>(first.y)*second.y+static_cast<long double>(first.x)*second.x); }
 
-
 float PcInterpolateScalar(float first, float second, float fraction)
 { return static_cast<float>(((second)-first)*fraction+first); }
-
 
 float PcTriangleCrossXZ(const UMath::Vector3& anchor,const UMath::Vector3& first,const UMath::Vector3& second)
 {
     return static_cast<float>((static_cast<long double>(first.z)-anchor.z)*(static_cast<long double>(second.x)-anchor.x)-(static_cast<long double>(second.z)-anchor.z)*(static_cast<long double>(first.x)-anchor.x));
 }
-
 
 float PcDistanceSquaredXY(float firstX,float firstY,float secondX,float secondY)
 {
@@ -1075,20 +996,17 @@ float PcDistanceSquaredXY(float firstX,float firstY,float secondX,float secondY)
     return static_cast<float>(y*y+x*x);
 }
 
-
 void PcAddUMathVector4(const UMath::Vector4& first,const UMath::Vector4& second,UMath::Vector4& destination)
 {
     destination.x=first.x+second.x;destination.y=first.y+second.y;
     destination.z=first.z+second.z;destination.w=first.w+second.w;
 }
 
-
 void PcMultiplyUMathVector4Components(const UMath::Vector4& first,const UMath::Vector4& second,UMath::Vector4& destination)
 {
     destination.x=first.x*second.x;destination.y=first.y*second.y;
     destination.z=first.z*second.z;destination.w=first.w*second.w;
 }
-
 
 void PcInterpolateUMathVector4(const UMath::Vector4& first,const UMath::Vector4& second,float fraction,UMath::Vector4& destination)
 {
@@ -1098,12 +1016,10 @@ void PcInterpolateUMathVector4(const UMath::Vector4& first,const UMath::Vector4&
     destination.w=static_cast<float>((static_cast<long double>(second.w)-first.w)*fraction+first.w);
 }
 
-
 void PcSubtractUMathVector3InPlace(UMath::Vector3& destination,const UMath::Vector3& source)
 {
     destination.x-=source.x;destination.y-=source.y;destination.z-=source.z;
 }
-
 
 void PcSetFixedPointBitScale(unsigned int bits)
 {
@@ -1113,7 +1029,6 @@ void PcSetFixedPointBitScale(unsigned int bits)
     pcFixedPointScale=static_cast<float>(static_cast<int>(scale));
     pcFixedPointReciprocal=1.0f/pcFixedPointScale;
 }
-
 
 void PcTransformVector3SubtractTranslation(const UMath::Vector3& source,const UMath::Matrix4& matrix,UMath::Vector4& destination)
 {
@@ -1125,7 +1040,6 @@ void PcTransformVector3SubtractTranslation(const UMath::Vector3& source,const UM
     destination.w=static_cast<float>((((matrix.v0.w)*source.x+(matrix.v2.w)*source.z)+(matrix.v1.w)*source.y)-matrix.v3.w);
 }
 
-
 void PcTransformVectorXZSubtractTranslation(const UMath::Vector3& source,const UMath::Matrix4& matrix,UMath::Vector4& destination)
 {
     destination.x=static_cast<float>(((matrix.v2.x)*source.z+(source.x)*matrix.v0.x)-matrix.v3.x);
@@ -1134,12 +1048,10 @@ void PcTransformVectorXZSubtractTranslation(const UMath::Vector3& source,const U
     destination.w=static_cast<float>(((matrix.v0.w)*source.x+(matrix.v2.w)*source.z)-matrix.v3.w);
 }
 
-
 float PcCrossXZDeterminant(const UMath::Vector3& first,const UMath::Vector3& second)
 {
     return static_cast<float>((second.z)*first.x-(first.z)*second.x);
 }
-
 
 unsigned int PcFloatLogicalAndBits(float first,float second)
 {
@@ -1151,7 +1063,6 @@ unsigned int PcFloatLogicalAndBits(float first,float second)
     return bits;
 }
 
-
 unsigned int PcFloatLogicalOrBits(float first,float second)
 {
     bool firstNonzero = first != 0.0f;
@@ -1161,7 +1072,6 @@ unsigned int PcFloatLogicalOrBits(float first,float second)
     std::memcpy(&bits, &first, sizeof(bits));
     return bits;
 }
-
 
 bool PcPointInsideTriangleXZ(const UMath::Vector3& point,const UMath::Vector3& first,const UMath::Vector3& second,const UMath::Vector3& third)
 {
@@ -1178,7 +1088,6 @@ bool PcPointInsideTriangleXZ(const UMath::Vector3& point,const UMath::Vector3& f
     }
     return false;
 }
-
 
 bool PcPointInsideQuadXZ(const UMath::Vector3& point,const UMath::Vector3& first,const UMath::Vector3& second,const UMath::Vector3& third,const UMath::Vector3& fourth)
 {
@@ -1200,7 +1109,6 @@ bool PcPointInsideQuadXZ(const UMath::Vector3& point,const UMath::Vector3& first
     return false;
 }
 
-
 void PcScaleSumUMathVector4(const UMath::Vector4& first,const UMath::Vector4& second,float scale,UMath::Vector4& destination)
 {
     destination.x=static_cast<float>((static_cast<long double>(first.x)+second.x)*scale);
@@ -1209,7 +1117,6 @@ void PcScaleSumUMathVector4(const UMath::Vector4& first,const UMath::Vector4& se
     destination.w=static_cast<float>((static_cast<long double>(first.w)+second.w)*scale);
 }
 
-
 void PcMultiplyAddUMathVector4(const UMath::Vector4& first,float scale,const UMath::Vector4& second,UMath::Vector4& destination)
 {
     destination.x=static_cast<float>((scale)*first.x+second.x);
@@ -1217,7 +1124,6 @@ void PcMultiplyAddUMathVector4(const UMath::Vector4& first,float scale,const UMa
     destination.z=static_cast<float>((scale)*first.z+second.z);
     destination.w=static_cast<float>((scale)*first.w+second.w);
 }
-
 
 void PcScaleMatrix3Rows(UMath::Matrix4& matrix,const UMath::Vector3& scales)
 {
@@ -1228,7 +1134,6 @@ void PcScaleMatrix3Rows(UMath::Matrix4& matrix,const UMath::Vector3& scales)
     const float z=scales.z;
     matrix.v2.x*=z;matrix.v2.y*=z;matrix.v2.z*=z;
 }
-
 
 void PcPerpendicularVector3(const UMath::Vector3& source,UMath::Vector3& destination)
 {
@@ -1249,7 +1154,6 @@ void PcPerpendicularVector3(const UMath::Vector3& source,UMath::Vector3& destina
     }
 }
 
-
 void PcQuaternionFromAxisAngleRadians(const UMath::Vector3& axis,float radians,UMath::Vector4& destination)
 {
     const float z=axis.z,y=axis.y,x=axis.x;
@@ -1259,7 +1163,6 @@ void PcQuaternionFromAxisAngleRadians(const UMath::Vector3& axis,float radians,U
     destination.x=static_cast<float>(scale*axis.x);destination.y=static_cast<float>(scale*axis.y);destination.z=static_cast<float>(scale*axis.z);
     destination.w=static_cast<float>(std::cos(static_cast<float>(storedHalf)));
 }
-
 
 void PcMultiplyUMathQuaternionsReversedSequential(const UMath::Vector4& first,const UMath::Vector4& second,UMath::Vector4& destination)
 {
@@ -1349,7 +1252,6 @@ void PcPrepareSegmentProjectionUnchecked(const UMath::Vector3& first,const UMath
     inverseLengthSquared=static_cast<float>(1.0f/((x*x+y*y)+z*z));
 }
 
-// Existing accepted native hull predicate, with its original own-scope names.
 bool PtInPoly(const UMath::Vector4& pt, unsigned int numPt, const int* vertInd,
               const UMath::Vector4* vert)
 {
@@ -1384,7 +1286,6 @@ void PcNormalizedCrossUMathVector3(const UMath::Vector3& first,const UMath::Vect
     PcNormalizeUMathVector3Threshold(destination, destination);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 UMath::Vector4* PcNormalizeUMathVector4(const UMath::Vector4& source, UMath::Vector4& destination)
 {
     const float w = source.w;
@@ -1405,7 +1306,6 @@ UMath::Vector4* PcNormalizeUMathVector4(const UMath::Vector4& source, UMath::Vec
     return &destination;
 }
 
-// R26 native 005C8500..005C85C6.
 extern "C" {
     __declspec(selectany) extern const UMath::Vector4 test1 = {1.0f, 1.0f, 1.0f, 0.0f};
 }
@@ -1426,7 +1326,6 @@ bool ValidateMatrix(const UMath::Matrix4& matrix)
     return false;
 }
 
-// PC 005C88A0..005C8968. Both BuildQuatTrans overloads call this vector implementation.
 void PcQuaternionToMatrix3(const UMath::Vector4* quaternion, UMath::Matrix3* destination)
 {
     const float twiceX=static_cast<float>(quaternion->x)+quaternion->x,twiceY=static_cast<float>(quaternion->y)+quaternion->y;
@@ -1445,48 +1344,41 @@ void PcQuaternionToMatrix3(const UMath::Vector4* quaternion, UMath::Matrix3* des
     destination->v2.z=static_cast<float>(1.0f-(yy+xx));
 }
 
-// R26 native 005C8970..005C8999.
 void BuildQuatTrans(UMath::Matrix4& quatTrans, const UMath::Vector4& orientation, const UMath::Vector3& t)
 {
-    UMath::Matrix3 temp;
-    PcQuaternionToMatrix3(&orientation, &temp);
-    BuildRotTrans(quatTrans, temp, t);
+    UMath::Matrix3 rotationMatrix;
+    PcQuaternionToMatrix3(&orientation, &rotationMatrix);
+    BuildRotTrans(quatTrans, rotationMatrix, t);
 }
 
-// R26 native 005C89A0..005C89C9.
 void BuildQuatTrans(UMath::Matrix4& quatTrans, const UMath::Vector4& orientation, const UMath::Vector4& t)
 {
-    UMath::Matrix3 temp;
-    PcQuaternionToMatrix3(&orientation, &temp);
-    BuildRotTrans(quatTrans, temp, reinterpret_cast<const UMath::Vector3&>(t));
+    UMath::Matrix3 rotationMatrix;
+    PcQuaternionToMatrix3(&orientation, &rotationMatrix);
+    BuildRotTrans(quatTrans, rotationMatrix, reinterpret_cast<const UMath::Vector3&>(t));
 }
 
-// R26 native 005C8C30..005C8C48.
 void TransformPoint(const UMath::Matrix4& m, const UMath::Vector3& pin, UMath::Vector3& pout)
 {
     PcTransformPoint3ByMatrix4(pin, m, pout);
 }
 
-// R26 native 005C8C50..005C8C68.
 void TransformPoint(const UMath::Matrix4& m, const UMath::Vector4& pin, UMath::Vector4& pout)
 {
     PcTransformVector4ByMatrix4(pin, m, pout);
 }
 
-// R26 native 005C8C70..005C8C88.
 void TransformVector(const UMath::Matrix4& m, const UMath::Vector3& pin, UMath::Vector3& pout)
 {
     PcRotateVector3ByMatrix4(pin, m, pout);
 }
 
-// R26 native 005C8C90..005C8CB1.
 void TransformVector(const UMath::Matrix4& m, const UMath::Vector4& pin, UMath::Vector4& pout)
 {
     PcRotateVector3ByMatrix4(reinterpret_cast<const UMath::Vector3&>(pin), m, reinterpret_cast<UMath::Vector3&>(pout));
     pout.w = 0.0f;
 }
 
-// R26 native 005C58B0..005C5A63.
 int PcIntersectSegmentsXZ(float x0, float z0, float dx0, float dz0, float x1, float z1, float dx1, float dz1)
 {
     const float z = z0 - z1;
@@ -1512,7 +1404,6 @@ int PcIntersectSegmentsXZ(float x0, float z0, float dx0, float dz0, float x1, fl
     return end >= z0 && end <= (z0) + dz0;
 }
 
-// R26 native 005C9E50..005CA14C.
 bool BoxHullIntersectXZ(unsigned int numSides, const UMath::Vector4* hull, const UMath::Vector3& boxMin, const UMath::Vector3& boxMax)
 {
 const unsigned int* endpoints = endpointSelector[numSides - 2];
@@ -1557,7 +1448,6 @@ const unsigned int* endpoints = endpointSelector[numSides - 2];
     return false;
 }
 
-// R26 native 005C9660..005C9CDA.
 USphere* PcCalculateVertexBoundsAndSphere(USphere* destination, unsigned int numVerts, const UMath::Vector4* verts, const UTransform& t , UMath::Vector3& boxMin, UMath::Vector3& boxMax)
 {
 boxMin.z = boxMin.y = boxMin.x = 1000000000.0f;
@@ -1572,7 +1462,7 @@ boxMin.z = boxMin.y = boxMin.x = 1000000000.0f;
         if (verts[i].y > boxMax.y) { boxMax.y = verts[i].y; limits[4] = i; }
         if (verts[i].z > boxMax.z) { boxMax.z = verts[i].z; limits[5] = i; }
     }
-    // These are the observed per-component spill points, before the final 1/6 scale.
+
     volatile float x = static_cast<float>((0.0f + verts[limits[0]].x) + verts[limits[1]].x);
     x = static_cast<float>((x) + verts[limits[2]].x);
     x = static_cast<float>((((x) + verts[limits[3]].x) + verts[limits[4]].x) + verts[limits[5]].x);
@@ -1603,7 +1493,6 @@ boxMin.z = boxMin.y = boxMin.x = 1000000000.0f;
     return destination;
 }
 
-// R26 data recovered from native8A30AC..8A316C; source-definition credit0.
 static const unsigned int pcHullEndpointCycle2[2] = {1, 0};
 static const unsigned int pcHullEndpointCycle3[3] = {1, 2, 0};
 static const unsigned int pcHullEndpointCycle4[4] = {1, 2, 3, 0};
@@ -1624,12 +1513,11 @@ float divisors[6] = {0.3333333432674407958984375f, 0.25f, 0.20000000298023223876
 #define UMATH_PC_STACK_ALLOC_ __builtin_alloca
 #endif
 
-// R26 native005CFCA0..005D020A; original UMath.cpp own procedure.
 unsigned int CalculateXZConvexHull(unsigned int numVerts, const UMath::Vector4* inputPt, UMath::Vector4* outputPt)
 {
-    void* pointStorage = UMATH_PC_STACK_ALLOC_((numVerts * 16u + 0x22u) & ~3u);
+    void* pointStorage = UMATH_PC_STACK_ALLOC_((numVerts * 16u + CONVEX_HULL_STACK_ALIGNMENT_BIAS) & ~3u);
     UMath::Vector4* tempPt = reinterpret_cast<UMath::Vector4*>((reinterpret_cast<std::uintptr_t>(pointStorage) + 31u) & ~std::uintptr_t(31u));
-    void* flagStorage = UMATH_PC_STACK_ALLOC_((numVerts + 0x22u) & ~3u);
+    void* flagStorage = UMATH_PC_STACK_ALLOC_((numVerts + CONVEX_HULL_STACK_ALIGNMENT_BIAS) & ~3u);
     bool* inside = reinterpret_cast<bool*>((reinterpret_cast<std::uintptr_t>(flagStorage) + 31u) & ~std::uintptr_t(31u));
     outputPt[0] = *inputPt++;
     unsigned int inVerts = numVerts - 1;
@@ -1705,15 +1593,13 @@ unsigned int CalculateXZConvexHull(unsigned int numVerts, const UMath::Vector4* 
 }
 #undef UMATH_PC_STACK_ALLOC_
 
-// Native004011C0..00401206. The first native argument is the compiler return-object pointer.
 UMath::Vector4 PcVector4FromVector3AndW(const UMath::Vector3& vector,float w)
 {
     UMath::Vector4 result;
     result.x=vector.x;result.y=vector.y;result.z=vector.z;result.w=w;
     return result;
 }
-// Original UMath.cpp names and own variables are retained. The native body
-// tests at most three box planes and leaves the last attempted point on failure.
+
 bool FindOBBIntersect(const UMath::Vector3& obb, const UMath::Vector3& start,
                       const UMath::Vector3& end, UMath::Vector3& impactPt)
 {
@@ -1811,8 +1697,6 @@ inline void CalculatePlaneNormal(const UMath::Vector4& first, const UMath::Vecto
     destination.w = 0.0f;
 }
 
-// Keep the native search over consecutive vertex triples, its default upward
-// plane for a fully degenerate input, and the final signed plane distance.
 void CalcPlaneEquation(unsigned int numVerts, const UMath::Vector4* verts,
                        UMath::Vector4* plane)
 {
@@ -1895,8 +1779,7 @@ bool QuadIntersect(const UMath::Vector4& pt, const UMath::Vector4& p0,
                              reinterpret_cast<const UMath::Vector3&>(p3)))
         return false;
     UMath::Vector3 v1, v2, n;
-    // The native subtractions and their single-precision stores are retained;
-    // algebraically cancelling p1 would change the observed computation.
+
     v1.x = static_cast<float>(((p1.x) - p0.x) - p2.x);
     const float firstY = ((p1.y) - p0.y) - p2.y;
     v1.z = p1.z - p0.z;

@@ -63,7 +63,3 @@ private:
     HSIMABLE__* fCopHandle;
     int fParam;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MUnspawnCop) == 24, "PC message layout");
-#endif

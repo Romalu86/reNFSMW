@@ -1,7 +1,7 @@
 #pragma once
 #include "FeHudElement.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original named members; PC layout and operations govern platform differences.
+
 class GenericMessage : public HudElement, public IGenericMessage {
     FEObject* mpMessageFirstLine;
     FEObject* mpMessageSecondLine;
@@ -12,19 +12,17 @@ class GenericMessage : public HudElement, public IGenericMessage {
     unsigned int mFengHash;
     bool mPlayOneFrame;
 public:
-    GenericMessage(UTL::COM::Object*, const char*, int);
+    GenericMessage(UTL::COM::Object* pOutter, const char* pkg_name, int player_number);
     virtual ~GenericMessage();
-    void Update(IPlayer*) ;
-    bool RequestGenericMessage(const char*,bool,unsigned int,unsigned int,unsigned int,GenericMessage_Priority) ;
-    void RequestGenericMessageZoomOut(unsigned int) ;
+    void Update(IPlayer* player) ;
+    bool RequestGenericMessage(const char* text,bool singleFrame,unsigned int fengHash,unsigned int iconTextureHash,unsigned int iconFengHash,GenericMessage_Priority priority) ;
+    void RequestGenericMessageZoomOut(unsigned int fengHash) ;
     bool IsGenericMessageShowing() ;
     GenericMessage_Priority GetCurrentGenericMessagePriority() ;
 };
 
-// PC 0059E060 | PS2 _$_14GenericMessage
 inline GenericMessage::~GenericMessage()
 {}
 
-// PC 0059E020 | PS2 GetCurrentGenericMessagePriority__14GenericMessage
 inline GenericMessage_Priority GenericMessage::GetCurrentGenericMessagePriority()
 { return mPriority; }

@@ -1,11 +1,12 @@
+#include "../Identifiers/MenuFlags.hpp"
 #include "FEKeyTrack.h"
 #include "ObjectPool.h"
 
 int FEKeyInterpDefault[7] = {0, 1, 1, 1, 1, 1, 1};
 
-void FEKeyInterp(FEKeyTrack*,int,void*);
+void FEKeyInterp(FEKeyTrack* pTrack,int tTime,void* pOutDataPtr);
 ObjectPool<FEKeyNode,256> FEKeyNode::NodePool;
-void* FEKeyNode::operator new(std::size_t) { return NodePool.AllocSingle(); }
+void* FEKeyNode::operator new(std::size_t size) { return NodePool.AllocSingle(); }
 void FEKeyNode::operator delete(void* pointer)
 {
     static_cast<FEKeyNode*>(pointer)->~FEKeyNode();
@@ -54,17 +55,17 @@ FEKeyNode* FEKeyTrack::GetDeltaKeyAt(int time)
     while (key->GetNext() && key->GetKeyData()->tTime<time) key=key->GetNext();
     return key;
 }
-void FEKeyTrack::InsertKey(FEKeyNode* key)
+void FEKeyTrack::InsertKey(FEKeyNode* pNewKey)
 {
     FEKeyNode* previous=GetFirstDeltaKey();
-    if (previous && key->tTime<previous->tTime)
+    if (previous && pNewKey->tTime<previous->tTime)
     {
-        DeltaKeys.AddHead(key);
+        DeltaKeys.AddHead(pNewKey);
         return;
     }
-    while (previous && previous->GetNext() && previous->GetNext()->tTime<=key->tTime)
+    while (previous && previous->GetNext() && previous->GetNext()->tTime<=pNewKey->tTime)
         previous=previous->GetNext();
-    DeltaKeys.AddNode(previous,key);
+    DeltaKeys.AddNode(previous,pNewKey);
 }
 FEKeyNode* FEKeyTrack::CreateKeyAt(int time)
 {
@@ -101,7 +102,7 @@ bool FEKeyTrack::SetKeyValueAt(int time,int& value)
         int delta=static_cast<int>(static_cast<unsigned int>(value)-BaseKey.Val.Data[0]);
         key->Val=delta;
     }
-    InterpAction&=0x7f;
+    InterpAction&=FE_TRACK_INTERPOLATION_ACTION_MASK;
     return created;
 }
 bool FEKeyTrack::SetKeyValueAt(int time,FEVector2& value)
@@ -114,7 +115,7 @@ bool FEKeyTrack::SetKeyValueAt(int time,FEVector2& value)
         if (key->tTime!=time) { created=true; key=CreateKeyAt(time); }
         key->Val=value-*reinterpret_cast<FEVector2*>(BaseKey.Val.Data);
     }
-    InterpAction&=0x7f;
+    InterpAction&=FE_TRACK_INTERPOLATION_ACTION_MASK;
     return created;
 }
 bool FEKeyTrack::SetKeyValueAt(int time,FEVector3& value)
@@ -127,7 +128,7 @@ bool FEKeyTrack::SetKeyValueAt(int time,FEVector3& value)
         if (key->tTime!=time) { created=true; key=CreateKeyAt(time); }
         key->Val=value-*reinterpret_cast<FEVector3*>(BaseKey.Val.Data);
     }
-    InterpAction&=0x7f;
+    InterpAction&=FE_TRACK_INTERPOLATION_ACTION_MASK;
     return created;
 }
 bool FEKeyTrack::SetKeyValueAt(int time,FEColor& value)
@@ -140,7 +141,7 @@ bool FEKeyTrack::SetKeyValueAt(int time,FEColor& value)
         if (key->tTime!=time) { key=CreateKeyAt(time); created=true; }
         key->Val=value-*reinterpret_cast<FEColor*>(BaseKey.Val.Data);
     }
-    InterpAction&=0x7f;
+    InterpAction&=FE_TRACK_INTERPOLATION_ACTION_MASK;
     return created;
 }
 bool FEKeyTrack::SetKeyValueAt(int time,FEQuaternion& value)
@@ -155,7 +156,7 @@ bool FEKeyTrack::SetKeyValueAt(int time,FEQuaternion& value)
         base.Conjugate();
         key->Val=value*base;
     }
-    InterpAction&=0x7f;
+    InterpAction&=FE_TRACK_INTERPOLATION_ACTION_MASK;
     return created;
 }
 bool FEKeyTrack::GenerateNewKeyAt(int time)

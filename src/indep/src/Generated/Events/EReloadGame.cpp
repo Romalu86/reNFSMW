@@ -7,7 +7,6 @@
 class GActivity;
 void DismissChyron();
 
-// PC name from installed vtable/literal; its source ownership is provisional.
 class EReloadGame : public Event
 {
 public:
@@ -18,7 +17,6 @@ private:
     GActivity* pcActivity;
 };
 
-// Native 006245A0..0062461F.
 #pragma optimize("w", on)
 EReloadGame::EReloadGame(GActivity* activity)
     : Event(16), pcActivity(activity)
@@ -32,7 +30,6 @@ EReloadGame::EReloadGame(GActivity* activity)
 }
 #pragma optimize("", on)
 
-
 EReloadGame::~EReloadGame()
 {
     if(TheGameFlowManager.GetState()==GAMEFLOW_STATE_RACING)
@@ -44,7 +41,6 @@ EReloadGame::~EReloadGame()
     }
 }
 
-
 const char* EReloadGame::GetEventName() const
 { return "EReloadGame"; }
 
@@ -53,7 +49,6 @@ extern "C" {
 #include <lua.h>
 }
 
-// Whole native callbacks630230/630280/6246B0; preserve native tostring-to-activity conversion.
 void EReloadGame_MakeEvent_Callback(const void* staticData)
 {
     GActivity* activity=*reinterpret_cast<GActivity* const*>(static_cast<const char*>(staticData)+4);

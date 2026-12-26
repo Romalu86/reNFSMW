@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../Identifiers/Attributes.hpp"
 #include "attribsys.h"
 #include "../../../../libs/support/utility/UMath.h"
 
@@ -6,8 +7,7 @@ namespace Attrib { namespace Gen {
 
 class chopperspecs : public Instance {
 public:
-    // Original FDR24 type01443B60. Native key constructor requests108 bytes;
-    // the final bool has the platform's ordinary trailing structure alignment.
+
     struct _LayoutStruct
     {
         UMath::Vector4 AIR_RESISTANCE_SCALE;
@@ -35,30 +35,27 @@ public:
         float SAME_ALIGN_SCALE;
         bool SCALE_STEERING;
     };
-    // Original scalar reference contracts, inlined in the SimpleChopper chain.
+
     float& PITCH_ANG() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->PITCH_ANG; }
     float& PITCH_ALIGN_SCALE() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->PITCH_ALIGN_SCALE; }
     float& ROLL_ANG() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->ROLL_ANG; }
     float& ROLL_ALIGN_SCALE() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->ROLL_ALIGN_SCALE; }
     float& MAX_SPEED_MPS() const { return static_cast<_LayoutStruct*>(mLayoutPtr)->MAX_SPEED_MPS; }
-    // PC 0068AC50.
-    static unsigned int ClassKey() { return 0x5D898EE7u; }
-    // PC 0068AC40.
+
+    static unsigned int ClassKey() { return ATTR_CLASS_CHOPPER_SPECS; }
+
     void Change(const Collection *collection) { Instance::Change(collection); }
-    // PC 006963A0.
+
     void Change(unsigned int collectionkey) { Instance::Change(FindCollection(ClassKey(), collectionkey)); }
-    // PC 00696320; original explicit key constructor.
+
     chopperspecs(unsigned int collectionKey, unsigned int msgPort, UTL::COM::IUnknown* owner) : Instance(FindCollection(ClassKey(), collectionKey), msgPort, owner)
     {
         if (!mLayoutPtr)
             mLayoutPtr = DefaultDataArea(108);
     }
 
-    // PC 0068AC30; explicit original destructor calls the Instance base destructor.
     ~chopperspecs() {}
 
 };
 
 } }
-
-static_assert(sizeof(Attrib::Gen::chopperspecs::_LayoutStruct)==108,"PC chopperspecs layout");

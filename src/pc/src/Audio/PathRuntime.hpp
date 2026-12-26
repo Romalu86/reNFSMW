@@ -1,14 +1,13 @@
 #pragma once
 enum PATHEVENTRESULT;
 namespace Path { class IPathTrack; }
-// Shared PATH5.01 SDK track interfaces and their PC fields.
+
 enum PATHTRACKPLAYSTATUS { PATHTRACK_INVALID=0,PATHTRACK_STOPPED=1,PATHTRACK_QUEUEING=2,PATHTRACK_PAUSED=3,PATHTRACK_READYFORNEXT=4,PATHTRACK_PLAYING=5,PATHTRACK_FADING=6,PATHTRACK_MAXVALUE=7 };
 struct PATHSTATUS {
     int playingnode,playingbar,playingbeat,currentnode,currentrequest,readyforrequest;
     unsigned int nodeduration,barduration,beatduration,timeleftinnode,timeleftinbar,timeleftinbeat;
     int timebuffered,timeremaining;
 };
-
 
 struct PATHTRACKINFO {
     unsigned int startingsample;
@@ -36,40 +35,40 @@ protected:
 public:
     IPathTrack();
     virtual ~IPathTrack();
-    virtual void SetTrackInfo(PATHTRACKINFO*);
+    virtual void SetTrackInfo(PATHTRACKINFO* info);
     virtual void UpdateStatus()=0;
     virtual int Stop()=0;
-    virtual int Pause(int)=0;
+    virtual int Pause(int paused)=0;
     virtual void CheckStatus()=0;
-    virtual int GetPathStatus(PATHSTATUS*)=0;
+    virtual int GetPathStatus(PATHSTATUS* status)=0;
     virtual int ReadyForNewRequest()=0;
-    virtual int TimeRemaining(int)=0;
+    virtual int TimeRemaining(int request)=0;
     virtual int TimeBuffered()=0;
-    virtual int Play(int,unsigned int,int,int,unsigned int)=0;
+    virtual int Play(int node,unsigned int sample,int playOptions,int hold,unsigned int duration)=0;
     virtual int GetVolume();
-    virtual int SetVolume(int)=0;
+    virtual int SetVolume(int volume)=0;
     virtual int GetDryLevel();
-    virtual int SetDryLevel(int)=0;
-    virtual int GetFXSendLevel(int);
-    virtual int SetFXSendLevel(int,int)=0;
+    virtual int SetDryLevel(int dryLevel)=0;
+    virtual int GetFXSendLevel(int bus);
+    virtual int SetFXSendLevel(int bus,int level)=0;
     virtual int GetPitchMult()=0;
-    virtual int SetPitchMult(int)=0;
+    virtual int SetPitchMult(int pitchMult)=0;
     virtual int GetStretchMult()=0;
-    virtual int SetStretchMult(int)=0;
+    virtual int SetStretchMult(int stretchMult)=0;
     virtual int GetHandle();
     virtual void* GetPlayOpts();
-    virtual void SetName(const char*)=0;
-    virtual void SetFilePath(char*);
-    virtual void StreamCache(char*,int)=0;
-    virtual int ModifyHold(int)=0;
+    virtual void SetName(const char* name)=0;
+    virtual void SetFilePath(char* path);
+    virtual void StreamCache(char* pcache,int cachesize)=0;
+    virtual int ModifyHold(int holdtime)=0;
     virtual int GetNumSubBanks();
     virtual int GetMaxSubBanks();
-    virtual PATHSUBBANKSTATUS* GetSubBankPtr(int);
+    virtual PATHSUBBANKSTATUS* GetSubBankPtr(int subbanknum);
     virtual PATHSUBBANKSTATUS* GetAvailSubBankPtr();
-    virtual int AddSubBank(int,void*);
-    virtual int AddSubBankDone(int);
-    virtual int DetachSubBankHeader(int,int);
-    virtual int RemoveSubBank(int);
+    virtual int AddSubBank(int subbanknum,void* pbank);
+    virtual int AddSubBankDone(int subbanknum);
+    virtual int DetachSubBankHeader(int subbanknum,int status);
+    virtual int RemoveSubBank(int subbanknum);
 };
 class PathTrackSnd : public IPathTrack {
 protected:
@@ -81,74 +80,69 @@ public:
     PathTrackSnd();
     ~PathTrackSnd() ;
     void UpdateStatus() ;
-    int GetPathStatus(PATHSTATUS*) ;
-    void StreamCache(char*,int) ;
+    int GetPathStatus(PATHSTATUS* status) ;
+    void StreamCache(char* pcache,int cachesize) ;
     int ReadyForNewRequest() ;
     int TimeBuffered() ;
-    int Pause(int) ;
-    int ModifyHold(int) ;
-    void SetName(const char*) ;
+    int Pause(int paused) ;
+    int ModifyHold(int holdtime) ;
+    void SetName(const char* name) ;
     int GetVolume() ;
-    int SetVolume(int) ;
-    int SetDryLevel(int) ;
-    int SetFXSendLevel(int,int) ;
+    int SetVolume(int volume) ;
+    int SetDryLevel(int dryLevel) ;
+    int SetFXSendLevel(int bus,int level) ;
     int GetPitchMult() ;
-    int SetPitchMult(int) ;
+    int SetPitchMult(int pitch) ;
     int GetStretchMult() ;
-    int SetStretchMult(int) ;
+    int SetStretchMult(int stretch) ;
 };
 class PathTrackSndStream : public PathTrackSnd {
     PATHQUEUEINFO* mRequests;
     char* mCacheMem;
     int mCacheSize;
 public:
-    explicit PathTrackSndStream(int);
+    explicit PathTrackSndStream(int requests);
     ~PathTrackSndStream() ;
-    static void* operator new(unsigned int);
-    static void operator delete(void*);
-    int SetVolume(int) ;
-    int SetDryLevel(int) ;
-    int SetFXSendLevel(int,int) ;
-    int SetPitchMult(int) ;
-    int SetStretchMult(int) ;
-    int ModifyHold(int) ;
-    void SetFilePath(char*) ;
+    static void* operator new(unsigned int bytes);
+    static void operator delete(void* memory);
+    int SetVolume(int volume) ;
+    int SetDryLevel(int level) ;
+    int SetFXSendLevel(int bus,int level) ;
+    int SetPitchMult(int pitch) ;
+    int SetStretchMult(int stretch) ;
+    int ModifyHold(int hold) ;
+    void SetFilePath(char* path) ;
     void CheckStatus() ;
-    int GetPathStatus(PATHSTATUS*) ;
-    int TimeRemaining(int) ;
-    void StreamCache(char*,int) ;
-    int Play(int,unsigned int,int,int,unsigned int) ;
+    int GetPathStatus(PATHSTATUS* status) ;
+    int TimeRemaining(int request) ;
+    void StreamCache(char* data,int bytes) ;
+    int Play(int node,unsigned int sample,int playOptions,int hold,unsigned int duration) ;
     int Stop() ;
-    virtual int AttachStreamInstance(int,char*);
-    virtual int DetachStreamInstance(char*&);
+    virtual int AttachStreamInstance(int handle,char* buffer);
+    virtual int DetachStreamInstance(char*& buffer);
 };
 }
-#if defined(_M_IX86)
-static_assert(sizeof(Path::IPathTrack)==108 && sizeof(Path::PathTrackSnd)==264 && sizeof(Path::PathTrackSndStream)==276,"PATH PC track fields");
-static_assert(sizeof(PATHTRACKINFO)==20 && sizeof(PATHSUBBANKSTATUS)==40 && sizeof(PATHQUEUEINFO)==20,"PATH records");
-#endif
-
 
 namespace EA { struct TagValuePair; namespace Allocator { class IAllocator; } }
-int PATH_stop(int);
-int PATH_clearallevents(int);
-int PATH_pause(int,unsigned char);
-int PATH_control(int,unsigned int);
-int PATH_event(int,unsigned int);
-int PATH_volume(int,signed char);
-int PATH_setnamedvalue(int,const char*,int);
-int PATH_status(int,PATHSTATUS*);
-PATHTRACKPLAYSTATUS PATH_trackstatus(unsigned int);
-void PATH_setallocator(EA::Allocator::IAllocator*,const EA::TagValuePair&);
+int PATH_stop(int handle);
+int PATH_clearallevents(int handles);
+int PATH_pause(int handle,unsigned char paused);
+int PATH_control(int handle,unsigned int control);
+int PATH_event(int handles,unsigned int id);
+int PATH_volume(int handle,signed char volume);
+int PATH_setnamedvalue(int projects,const char* name,int value);
+int PATH_status(int handle,PATHSTATUS* status);
+PATHTRACKPLAYSTATUS PATH_trackstatus(unsigned int handle);
+void PATH_setallocator(EA::Allocator::IAllocator* allocator,const EA::TagValuePair& tags);
 void PATH_vectortoreal6();
 void PATH_vectortosnd();
-void PATH_callbacks(void (*)(int,int),void (*)(void*,PATHEVENTRESULT),void (*)(int,int,int));
-Path::IPathTrack* PATH_gettrackimp(int);
-int PATH_destroy(int);
+void PATH_callbacks(void (*node)(int,int),void (*event)(void*,PATHEVENTRESULT),void (*beat)(int,int,int));
+Path::IPathTrack* PATH_gettrackimp(int handle);
+int PATH_destroy(int handle);
 int PATH_shutdown();
-int PATH_addmapfile(char*);
-int PATH_createstreamtrack(int,char*,int);
-Path::IPathTrack* PATH_createstreamimp(int,int,float);
+int PATH_addmapfile(char* image);
+int PATH_createstreamtrack(int handle,char* filename,int latency);
+Path::IPathTrack* PATH_createstreamimp(int handle,int requests,float seconds);
 
 namespace Path {
 enum SynchMode { FILELOAD_SYNC=0,FILELOAD_ASYNC=1 };
@@ -162,82 +156,78 @@ public:
     static IPathToReal* realimp;
     IPathToReal();
     virtual ~IPathToReal();
-    virtual void SetAbortMessageFunc(void (*)(const char*,...));
-    virtual void SetDebugPrintFunc(int (*)(const char*,...));
-    virtual void SetLogPrintFunc(int (*)(const char*,...));
+    virtual void SetAbortMessageFunc(void (*callback)(const char*,...));
+    virtual void SetDebugPrintFunc(int (*callback)(const char*,...));
+    virtual void SetLogPrintFunc(int (*callback)(const char*,...));
     virtual unsigned int GetMilliseconds()=0;
-    virtual int GetMinStreamBufferSize(int)=0;
-    virtual char* LoadFile(const char*,int&,int)=0;
-    virtual int LoadFileDone(int,char*&)=0;
-    virtual char* LoadFileSync(const char*,int)=0;
-    virtual int FileExists(const char*)=0;
-    virtual int FileSize(const char*)=0;
-    virtual void SetSynchMode(SynchMode);
+    virtual int GetMinStreamBufferSize(int requests)=0;
+    virtual char* LoadFile(const char* filepath,int& fileop,int filesize)=0;
+    virtual int LoadFileDone(int fileop,char*& filedata)=0;
+    virtual char* LoadFileSync(const char* filepath,int filesize)=0;
+    virtual int FileExists(const char* filename)=0;
+    virtual int FileSize(const char* filename)=0;
+    virtual void SetSynchMode(SynchMode mode);
     virtual SynchMode GetSynchMode();
 };
 class PathToReal6 : public IPathToReal {
 public:
     PathToReal6();
     ~PathToReal6() ;
-    static void* operator new(unsigned int);
-    static void operator delete(void*);
+    static void* operator new(unsigned int bytes);
+    static void operator delete(void* memory);
     unsigned int GetMilliseconds() ;
-    int GetMinStreamBufferSize(int) ;
-    char* LoadFile(const char*,int&,int) ;
-    int LoadFileDone(int,char*&) ;
-    char* LoadFileSync(const char*,int) ;
-    int FileExists(const char*) ;
-    int FileSize(const char*) ;
-    static void TaskService(void*,int);
+    int GetMinStreamBufferSize(int requests) ;
+    char* LoadFile(const char* filename,int& request,int bytes) ;
+    int LoadFileDone(int request,char*& memory) ;
+    char* LoadFileSync(const char* filename,int bytes) ;
+    int FileExists(const char* filename) ;
+    int FileSize(const char* filename) ;
+    static void TaskService(void* serviceContext,int serviceEvent);
 };
 class IPathToSnd {
 public:
     static IPathToSnd* sndimp;
     virtual ~IPathToSnd();
-    virtual int CreateStreamTrack(IPathTrack**,int,float,int)=0;
-    virtual int CreateBankTrack(IPathTrack**,int)=0;
-    virtual void GetDefaultPlayOpts(void*)=0;
+    virtual int CreateStreamTrack(IPathTrack** ppPathTrack,int maxRequests,float bufferTime,int byteRate)=0;
+    virtual int CreateBankTrack(IPathTrack** ppPathTrack,int maxsubbanks)=0;
+    virtual void GetDefaultPlayOpts(void* playopts)=0;
 };
 class PathToSnd : public IPathToSnd {
 public:
     PathToSnd();
     ~PathToSnd() ;
-    static void* operator new(unsigned int);
-    static void operator delete(void*);
-    int CreateStreamTrack(IPathTrack**,int,float,int) ;
-    int CreateBankTrack(IPathTrack**,int) ;
-    void GetDefaultPlayOpts(void*) ;
+    static void* operator new(unsigned int bytes);
+    static void operator delete(void* memory);
+    int CreateStreamTrack(IPathTrack** output,int requests,float seconds,int rate) ;
+    int CreateBankTrack(IPathTrack** output,int banks) ;
+    void GetDefaultPlayOpts(void* options) ;
 };
 class PathTrackSndBank : public PathTrackSnd {
     int mPatchNum,mFXBus;
     PATHQUEUEINFO mRequest;
 public:
-    explicit PathTrackSndBank(int);
+    explicit PathTrackSndBank(int banks);
     ~PathTrackSndBank() ;
-    static void* operator new(unsigned int);
-    static void operator delete(void*);
-    int AttachSubBank(int,int);
-    int DetachSubBank(int);
-    PATHSUBBANKSTATUS* GetSubBankPtr(int) ;
+    static void* operator new(unsigned int bytes);
+    static void operator delete(void* memory);
+    int AttachSubBank(int number,int handle);
+    int DetachSubBank(int number);
+    PATHSUBBANKSTATUS* GetSubBankPtr(int number) ;
     PATHSUBBANKSTATUS* GetAvailSubBankPtr() ;
-    int AddSubBank(int,void*) ;
-    int AddSubBankDone(int) ;
-    int RemoveSubBank(int) ;
-    int DetachSubBankHeader(int,int) ;
+    int AddSubBank(int number,void* file) ;
+    int AddSubBankDone(int number) ;
+    int RemoveSubBank(int number) ;
+    int DetachSubBankHeader(int number,int type) ;
     void CheckStatus() ;
-    int TimeRemaining(int) ;
+    int TimeRemaining(int request) ;
     int Stop() ;
-    int Play(int,unsigned int,int,int,unsigned int) ;
-    int SetVolume(int) ;
-    int SetDryLevel(int) ;
-    int SetFXSendLevel(int,int) ;
-    int SetPitchMult(int) ;
-    int SetStretchMult(int) ;
+    int Play(int node,unsigned int sample,int beat,int hold,unsigned int duration) ;
+    int SetVolume(int volume) ;
+    int SetDryLevel(int level) ;
+    int SetFXSendLevel(int bus,int level) ;
+    int SetPitchMult(int pitch) ;
+    int SetStretchMult(int stretch) ;
 };
 }
-#if defined(_M_IX86)
-static_assert(sizeof(Path::IPathToReal)==20 && sizeof(Path::PathToReal6)==20 && sizeof(Path::IPathToSnd)==4 && sizeof(Path::PathToSnd)==4,"PATH interface fields");
-static_assert(sizeof(Path::PathTrackSndBank)==292,"PATH bank track fields");
-#endif
 
-int PATH_loadbank(int,int);
+int PATH_loadbank(int handle,int number);

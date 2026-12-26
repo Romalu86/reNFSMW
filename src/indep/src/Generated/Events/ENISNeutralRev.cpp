@@ -18,11 +18,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01210058.
 class ENISNeutralRev : public Event
 {
 public:
-    // Original nested type record 0x0121004C.
+
     struct StaticData : public Event::StaticData
     {
         unsigned int fOn;
@@ -39,42 +38,36 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 0x00622F40; PS2 procedure 0x012104FC.
 #pragma optimize("w", on)
 ENISNeutralRev::~ENISNeutralRev()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x00622F50; PS2 procedure 0x01210574.
 const char* ENISNeutralRev::GetEventName() const
 {
     return "ENISNeutralRev";
 }
 
-// PC 0x00622F60; PS2 procedure 0x0121070C.
-void ENISNeutralRev_ResolveEvent_Callback(void* data , const UGroup* context )
+void ENISNeutralRev_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x0063A030; PS2 procedure 0x012105EC.
 void ENISNeutralRev_MakeEvent_Callback(const void* staticData)
 {
     const ENISNeutralRev::StaticData* data = static_cast<const ENISNeutralRev::StaticData*>(staticData);
     new (static_cast<int>(sizeof(ENISNeutralRev))) ENISNeutralRev(data->fOn, data->fThrottle, data->fSpeed, gEventDynamicData.fhSimable);
 }
 
-// PC 0x0063A090; PS2 procedure 0x01210664.
-int ENISNeutralRev_MakeEvent_LuaBinding(lua_State* L)
+int ENISNeutralRev_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 3)
+    if (lua_gettop(luaState) == 3)
     {
-        new (static_cast<int>(sizeof(ENISNeutralRev))) ENISNeutralRev(static_cast<unsigned int>(lua_tonumber(L, 1)), static_cast<float>(lua_tonumber(L, 2)), static_cast<float>(lua_tonumber(L, 3)), gEventDynamicData.fhSimable);
+        new (static_cast<int>(sizeof(ENISNeutralRev))) ENISNeutralRev(static_cast<unsigned int>(lua_tonumber(luaState, 1)), static_cast<float>(lua_tonumber(luaState, 2)), static_cast<float>(lua_tonumber(luaState, 3)), gEventDynamicData.fhSimable);
     }
     return 0;
 }
 
-// Complete original PC operation 0x639f20; typed C++ control/data/lifetime.
 ENISNeutralRev::ENISNeutralRev(unsigned int pOn, float pThrottle, float pSpeed, unsigned int phSimable)
     : Event(32), fOn(pOn), fThrottle(pThrottle), fSpeed(pSpeed), fhSimable(phSimable)
 {

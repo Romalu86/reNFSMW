@@ -16,11 +16,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x012389E4.
 class EVehicleReset : public Event
 {
 public:
-    // Original nested type record 0x012389D8.
+
     struct StaticData : public Event::StaticData
     {
         unsigned int fhSimable;
@@ -36,7 +35,6 @@ private:
     UMath::Vector3 fTo;
 };
 
-// PC 0x006259A0; PS2 procedure 0x01238A14.
 #pragma optimize("w", on)
 EVehicleReset::EVehicleReset(unsigned int phSimable, UMath::Vector3 pFrom, UMath::Vector3 pTo)
     : Event(48),
@@ -47,21 +45,17 @@ EVehicleReset::EVehicleReset(unsigned int phSimable, UMath::Vector3 pFrom, UMath
 }
 #pragma optimize("", on)
 
-// PC 0x006259F0; PS2 procedure 0x01238F54.
 const char* EVehicleReset::GetEventName() const
 {
     return "EVehicleReset";
 }
 
-
-// PC 0x006321F0; PS2 procedure 0x01238FCC.
 void EVehicleReset_MakeEvent_Callback(const void* staticData)
 {
     const EVehicleReset::StaticData* data = static_cast<const EVehicleReset::StaticData*>(staticData);
     new (gCreationPoint) EVehicleReset(data->fhSimable, data->fFrom, data->fTo);
 }
 
-// R26 complete event executor; native 0063C150..0063C204.
 EVehicleReset::~EVehicleReset()
 {
     ISimable* isimable = ISimable::FindInstance(reinterpret_cast<HSIMABLE>(fhSimable));

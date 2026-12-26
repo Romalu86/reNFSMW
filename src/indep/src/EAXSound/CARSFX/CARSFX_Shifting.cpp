@@ -1,3 +1,5 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../../generated/attribsys/classes/shiftpattern.h"
 #include "../../generated/attribsys/classes/engineaudio.h"
@@ -12,21 +14,17 @@ extern int IsSoundEnabled;
 #include "../SFXCTL/SFXCTL_Shifting.hpp"
 #include "../carsfx/CARSFX_Shifting.hpp"
 
-// PC TypeInfo 0x8efa54; all four original fields traced.
-SndBase::TypeInfo CARSFX_Shift::s_TypeInfo = {static_cast<int>(0x20030u), const_cast<char*>("CARSFX_Shift"), &SndBase::s_TypeInfo, &CARSFX_Shift::CreateObject};
-
+SndBase::TypeInfo CARSFX_Shift::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_SHIFT), const_cast<char*>("CARSFX_Shift"), &SndBase::s_TypeInfo, &CARSFX_Shift::CreateObject};
 
 SndBase::TypeInfo* CARSFX_Shift::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_Shift::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_Shift::GetController(int index)
 {
@@ -39,30 +37,26 @@ int CARSFX_Shift::GetController(int index)
     }
 }
 
-
 void CARSFX_Shift::InitSFX()
 {
     SndBase::InitSFX();
 }
 
-
-void CARSFX_Shift::AttachController(SFXCTL* control)
+void CARSFX_Shift::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(control); break;
-    case 3: m_pAccelTransCtl = static_cast<SFXCTL_AccelTrans*>(control); break;
-    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 3: m_pAccelTransCtl = static_cast<SFXCTL_AccelTrans*>(psfxctl); break;
+    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
 
-
 void CARSFX_Shift::UpdateMixerOutputs()
 {
-    if (m_pShiftCtl->eShiftState == static_cast<SHIFT_STAGE>(1)) SetDMIX_Input(7, 0x7fff);
+    if (m_pShiftCtl->eShiftState == static_cast<SHIFT_STAGE>(1)) SetDMIX_Input(7, AUDIO_Q15_FULL_LEVEL);
     else SetDMIX_Input(7, 0);
 }
-
 
 CARSFX_Shift::CARSFX_Shift()
 {
@@ -77,7 +71,6 @@ CARSFX_Shift::CARSFX_Shift()
     m_pShiftingPatternData = 0;
     m_pSweetnersData = 0;
 }
-
 
 void CARSFX_Shift::Destroy()
 {
@@ -111,12 +104,10 @@ void CARSFX_Shift::Destroy()
     }
 }
 
-
 CARSFX_Shift::~CARSFX_Shift()
 {
     Destroy();
 }
-
 
 void CARSFX_Shift::SetupSFX(CSTATE_Base* state)
 {
@@ -126,10 +117,8 @@ void CARSFX_Shift::SetupSFX(CSTATE_Base* state)
     m_pSweetnersData=&m_pEAXCar->m_FEEngineAttribs;
 }
 
-// Native CRT initializer00885AB0 supplies these exact float32 bits.
 Slope ShiftingAttackVolSlope(26000.0f,32767.0f,4000.0f,7000.0f);
 extern int g_nArrayCosTable[513];
-
 
 #pragma optimize("y", off)
 void CARSFX_Shift::PlayDisengageSnd()
@@ -145,7 +134,6 @@ void CARSFX_Shift::PlayDisengageSnd()
 }
 #pragma optimize("", on)
 
-
 #pragma optimize("y", off)
 void CARSFX_Shift::PlayEngageSnd()
 {
@@ -160,7 +148,6 @@ void CARSFX_Shift::PlayEngageSnd()
 }
 #pragma optimize("", on)
 
-
 void CARSFX_Shift::PlayAccelSnd()
 {
     if (!IsSoundEnabled) return;
@@ -170,7 +157,6 @@ void CARSFX_Shift::PlayAccelSnd()
     nVol=(nVol*GetDMixLevelOutput(5))>>15;
     m_AccelSnd=new Csis::CAR_SWTN(1,m_pEAXCar->GetAttributes().CarID(),static_cast<int>(GetPhysRPM()),nVol,GetDMixAzimuthOutput(0),0,0);
 }
-
 
 #pragma inline_depth(0)
 void CARSFX_Shift::PlayDecelSnd()
@@ -183,7 +169,6 @@ void CARSFX_Shift::PlayDecelSnd()
     m_DeccelSnd=new Csis::CAR_SWTN(0,m_pEAXCar->GetAttributes().CarID(),static_cast<int>(GetPhysRPM()),nVol,GetDMixAzimuthOutput(0),0,0);
 }
 #pragma inline_depth()
-
 
 void CARSFX_Shift::PlayGearWhine()
 {
@@ -205,7 +190,6 @@ void CARSFX_Shift::PlayGearWhine()
     m_Whine->CommitMemberData();
 }
 
-
 void CARSFX_Shift::PlayShiftSnd()
 {
     int tempVol=m_pShiftCtl->IsUpshifting()?m_pShiftingPatternData->Up_Vol_Shift():m_pShiftingPatternData->Down_Vol_Shift();
@@ -225,7 +209,6 @@ void CARSFX_Shift::PlayShiftSnd()
     m_ShiftGear=new Csis::FX_SHIFTING_01(SampleID,tempVol,4096,GetDMixAzimuthOutput(0),static_cast<Csis::FXSHIFTING01TypeType>(0),CameraView);
 }
 
-
 void CARSFX_Shift::PlayBrakesMashed()
 {
     if (!IsSoundEnabled || m_BrakePedal) return;
@@ -235,7 +218,6 @@ void CARSFX_Shift::PlayBrakesMashed()
     m_BrakePedal=new Csis::FX_SHIFTING_01(2,nDMixOut,4096,GetDMixAzimuthOutput(0),static_cast<Csis::FXSHIFTING01TypeType>(0),CameraView);
     if (m_BrakePedal) m_BrakePedal->GetRefCount();
 }
-
 
 void CARSFX_Shift::UpdateParams(float t)
 {
@@ -255,7 +237,6 @@ void CARSFX_Shift::UpdateParams(float t)
     else if (m_BrakePedal) { delete m_BrakePedal; m_BrakePedal=0; }
 }
 
-
 void CARSFX_Shift::ProcessUpdate()
 {
     if (!g_EAXIsPaused()) return;
@@ -267,7 +248,6 @@ void CARSFX_Shift::ProcessUpdate()
     if (m_Engage) { m_Engage->SetVOL(0); m_Engage->CommitMemberData(); }
     if (m_Whine) { m_Whine->SetVOL(0); m_Whine->CommitMemberData(); }
 }
-
 
 SndBase* CARSFX_Shift::CreateObject(unsigned int allocator)
 {

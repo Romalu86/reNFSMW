@@ -10,8 +10,8 @@ public:
     GHandler(const unsigned int& collection);
     virtual ~GHandler();
     virtual GameplayObjType GetType() const { return kGameplayObjType_Handler; }
-    void Attach(lua_State* state);
-    void Detach(lua_State* state);
+    void Attach(lua_State* luaState);
+    void Detach(lua_State* luaState);
     void NotifyBytecodeFlushed();
     bool MessagePassesFilters(LuaMessageDeliveryInfo* deliveryInfo);
     void HandleMessage(LuaMessageDeliveryInfo* deliveryInfo);

@@ -1,3 +1,4 @@
+#include "../Identifiers/FrontEnd.hpp"
 #include "FEScript.h"
 #include <cstring>
 
@@ -12,18 +13,18 @@ void FEScript::Init()
     pTracks = 0;
 }
 
-void FEScript::SetName(const char* name)
+void FEScript::SetName(const char* pNewName)
 {
     if (pName)
     {
         delete[] pName;
         pName = 0;
     }
-    ID = 0xffffffffU;
-    if (name)
+    ID = DIALOG_MESSAGE_NOTHING;
+    if (pNewName)
     {
-        pName = new char[std::strlen(name) + 1];
-        std::strcpy(pName, name);
+        pName = new char[std::strlen(pNewName) + 1];
+        std::strcpy(pName, pNewName);
         ID = FEHashUpper(pName);
     }
 }
@@ -39,7 +40,7 @@ FEScript::~FEScript()
     if (pName) delete[] pName;
     pName=0;
 }
-FEScript::FEScript(FEScript& source,bool copyData)
+FEScript::FEScript(FEScript& source,bool bReference)
 {
     Init();
     SetName(source.GetName());
@@ -48,7 +49,7 @@ FEScript::FEScript(FEScript& source,bool copyData)
     CurTime=source.CurTime;
     Flags=source.Flags;
     SetTrackCount(source.TrackCount);
-    if (copyData)
+    if (bReference)
     {
         for (unsigned int i=0;i<TrackCount;++i)
         {
@@ -66,7 +67,7 @@ FEScript::FEScript(FEScript& source,bool copyData)
         for (unsigned int i=0;i<TrackCount;++i) pTracks[i]=source.pTracks[i];
     Events=source.Events;
 }
-void* FEScript::operator new(std::size_t)
+void* FEScript::operator new(std::size_t size)
 {
     FEScript* script=NodePool.AllocSingle();
     script->Init();
@@ -85,9 +86,9 @@ void FEScript::SetTrackCount(int count)
     if (count) pTracks=new FEKeyTrack[count];
 }
 const unsigned int FETrackOffsets[11]={0,4,7,10,14,17,19,21,25,29,33};
-FEKeyTrack* FEScript::FindTrack(FEKeyTrack_Indices track) const
+FEKeyTrack* FEScript::FindTrack(FEKeyTrack_Indices TrackIndex) const
 {
-    unsigned int offset=FETrackOffsets[track];
+    unsigned int offset=FETrackOffsets[TrackIndex];
     for (unsigned int i=0;i<TrackCount;++i)
         if (static_cast<unsigned>(pTracks[i].LongOffset)==offset) return &pTracks[i];
     return 0;

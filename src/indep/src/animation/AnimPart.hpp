@@ -7,9 +7,9 @@ class CAnimPart {
 public:
     CAnimPart();
     ~CAnimPart();
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*);
-    int Init(CAnimSkeleton*);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* ptr);
+    int Init(CAnimSkeleton* skeleton);
     void Purge();
     CAnimSkeleton* GetSkeleton() { return m_pSkeleton; }
     float* GetSQTptr() { return m_pSQTs; }
@@ -25,8 +25,8 @@ private:
 };
 void InitAnimPartSlotPool();
 void CloseAnimPartSlotPool();
-EAGL4::Transform* AnimBridgeNewTransform(char*,int);
-void AnimBridgeDeleteTransform(EAGL4::Transform*);
+EAGL4::Transform* AnimBridgeNewTransform(char* name,int size);
+void AnimBridgeDeleteTransform(EAGL4::Transform* pTransform);
 
 namespace EAGL4Internal {
     extern void (*EAGL4Free)(void*,unsigned int);

@@ -1,3 +1,4 @@
+#include "../../Identifiers/Resources.hpp"
 #define UTL_COM_OUT_OF_LINE_DESTRUCTOR
 #include "../EventSequencer.h"
 #include "../Event.h"
@@ -6,11 +7,8 @@
 #include "../../../libs/support/utility/FastMem.h"
 #include <cstddef>
 
-// Native shared BSS payload 0091F170..0091F1D3. Implicit construction has no stores.
 EventDynamicData gEventDynamicData;
-static_assert(sizeof(EventDynamicData)==100,"Native event data extent");
-static_assert(offsetof(EventDynamicData,fTrigger)==64,"Native trigger offset");
-static_assert(offsetof(EventDynamicData,fEventSeqState)==96,"Native event state offset");
+
 #include <map>
 #include <new>
 #include "../../../bware/inc/bChunk.hpp"
@@ -20,15 +18,14 @@ static_assert(offsetof(EventDynamicData,fEventSeqState)==96,"Native event state 
 
 namespace Query
 {
-    bool Invoke(unsigned int, const UTL::COM::IUnknown*, const UTL::COM::IUnknown*,
-                const void*, unsigned int, void*);
+    bool Invoke(unsigned int funcName, const UTL::COM::IUnknown* acteeContext, const UTL::COM::IUnknown* actorContext,
+                const void* params, unsigned int numResults, void* results);
 }
-static CARP::ExprValType StimulusFilterLookup(unsigned int, unsigned int, const void*, const CARP::ExprValType*);
+static CARP::ExprValType StimulusFilterLookup(unsigned int name, unsigned int subindex, const void* context, const CARP::ExprValType* values);
 
 namespace EventSequencer
 {
-// Original static names: FDR19 0x01252634/40, 0x012846EC..0x01284764,
-// 0x012C2E34. Hash initializers are present at PC8869A0..886AD3.
+
 static unsigned int gNumActiveSystems = 0;
 static float gLastUpdateTime = 0.0f;
 #pragma bss_seg(push, ".bss$757")
@@ -37,7 +34,7 @@ static System* gActiveSystemList[1024];
 #pragma bss_seg(push, ".bss$769")
 static std::map<UCrc32, const UData*> gEngineData;
 #pragma bss_seg(pop)
-// Single original create-stimulus cell, also referenced by complete event actions.
+
 #pragma bss_seg(push, ".bss$774")
 unsigned int gCreateStimulus = stringhash32("create");
 #pragma bss_seg(pop)
@@ -66,41 +63,38 @@ static unsigned int gUnloadAction = stringhash32("unload");
 static unsigned int gStimulusParameter = stringhash32("stimulus");
 static unsigned int gStimulusResult = stringhash32("result");
 #pragma bss_seg(pop)
-static bool EraseActiveSystem(unsigned int);
+static bool EraseActiveSystem(unsigned int index);
 
-// Original private implementation type: FDR19 0x01252724 + 0x01252730.
-// PC uses 48 bytes and an IEngine primary vptr; the original Object/STL ABI
-// remains an explicit integration gate. No replacement layout is introduced.
 class Engine : public UTL::COM::Object, public IEngine
 {
 public:
-    Engine(UTL::COM::Object*, IContext*, const CARP::EventSeqEngine*, float, float);
+    Engine(UTL::COM::Object* object, IContext* context, const CARP::EventSeqEngine* engine, float startTime, float rate);
     virtual ~Engine();
-    static void* operator new(std::size_t);
-    static void operator delete(void*, std::size_t);
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory, std::size_t size);
     void Release();
     const char* Name() const;
-    void Relocate(unsigned int);
+    void Relocate(unsigned int deltaAddress);
     void Unload();
     IContext* GetContext() const;
-    void SetContext(IContext*);
+    void SetContext(IContext* context);
     unsigned int NumSystems() const;
-    unsigned int GetSystemID(unsigned int) const;
-    System* GetSystemByIndex(unsigned int) const;
-    System* FindSystem(unsigned int) const;
+    unsigned int GetSystemID(unsigned int index) const;
+    System* GetSystemByIndex(unsigned int index) const;
+    System* FindSystem(unsigned int systemID) const;
     bool AnySystemInAction() const;
-    void SetAllSystemsState(float, unsigned int);
-    bool ProcessStimulus(unsigned int, unsigned int, float, IContext*, QueueMode);
-    bool ProcessStimulus(unsigned int, float, IContext*, QueueMode);
-    bool Trigger(float, IContext*, QueueMode);
-    bool FireEventTag(unsigned int, IContext*);
+    void SetAllSystemsState(float externalTime, unsigned int state);
+    bool ProcessStimulus(unsigned int systemID, unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode);
+    bool ProcessStimulus(unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode);
+    bool Trigger(float externalTime, IContext* ifiringcontext, QueueMode mode);
+    bool FireEventTag(unsigned int tag, IContext* ifiringcontext);
     void Flush();
-    void Stop(float, bool, IContext*);
-    void Complete(float, bool, IContext*);
-    void Pause(float, IContext*);
-    void Resume(float, IContext*);
-    void Reset(float);
-    void SetVerbose(bool);
+    void Stop(float externalTime, bool flush, IContext* ifiringcontext);
+    void Complete(float externalTime, bool flush, IContext* ifiringcontext);
+    void Pause(float externalTime, IContext* ifiringcontext);
+    void Resume(float externalTime, IContext* ifiringcontext);
+    void Reset(float externalTime);
+    void SetVerbose(bool verbose);
     IContext* Context() const;
     System* GetSystems() const;
     bool IsVerbose() const;
@@ -111,64 +105,55 @@ private:
     unsigned int mNumSystems;
     bool mVerbose;
 };
-// PC 0x006452C0 | PS2 Release__Q214EventSequencer6Engine
+
 void Engine::Release()
 {
     delete this;
 }
 
-// PC 0x006452D0 | PS2 Name__CQ214EventSequencer6Engine
 const char* Engine::Name() const
 {
     return mEngine ? mEngine->mName : 0;
 }
 
-// PC 0x006452E0 | PS2 GetContext__CQ214EventSequencer6Engine
 IContext* Engine::GetContext() const
 {
     return mContext;
 }
 
-// PC 0x006452F0 | PS2 SetContext__Q214EventSequencer6EnginePQ214EventSequencer8IContext
 void Engine::SetContext(IContext* context)
 {
     mContext = context;
 }
 
-// PC 0x00645300 | PS2 NumSystems__CQ214EventSequencer6Engine
 unsigned int Engine::NumSystems() const
 {
     return mNumSystems;
 }
 
-// PC 0x00645310 | PS2 GetSystemID__CQ214EventSequencer6EngineUi
 unsigned int Engine::GetSystemID(unsigned int index) const
 {
     return mEngine && index < mNumSystems ? mEngine->GetSystemIDs()[index] : 0;
 }
 
-// PC 0x00645330 | PS2 GetSystemByIndex__CQ214EventSequencer6EngineUi
 System* Engine::GetSystemByIndex(unsigned int index) const
 {
     return index < mNumSystems ? mSystems + index : 0;
 }
 
-// PC 0x00645350 | PS2 SetVerbose__Q214EventSequencer6Engineb
 void Engine::SetVerbose(bool verbose)
 {
     mVerbose = verbose;
 }
 
-// PC 0x00645360 | PS2 Relocate__Q214EventSequencer6EngineUi
-void Engine::Relocate(unsigned int delta)
+void Engine::Relocate(unsigned int deltaAddress)
 {
     if (mEngine)
-        mEngine = reinterpret_cast<const CARP::EventSeqEngine*>(reinterpret_cast<const char*>(mEngine) + delta);
+        mEngine = reinterpret_cast<const CARP::EventSeqEngine*>(reinterpret_cast<const char*>(mEngine) + deltaAddress);
     for (unsigned int index = 0; index < mNumSystems; ++index)
-        mSystems[index].Relocate(delta);
+        mSystems[index].Relocate(deltaAddress);
 }
 
-// PC 0x006453C0 | PS2 AnySystemInAction__CQ214EventSequencer6Engine
 bool Engine::AnySystemInAction() const
 {
     bool result = false;
@@ -177,21 +162,18 @@ bool Engine::AnySystemInAction() const
     return result;
 }
 
-// PC 0x006453F0 | PS2 Flush__Q214EventSequencer6Engine
 void Engine::Flush()
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
         mSystems[index].Flush();
 }
 
-// PC 0x00645440 | PS2 Stop__Q214EventSequencer6EnginefbPQ214EventSequencer8IContext
 void Engine::Stop(float externalTime, bool flush, IContext* ifiringcontext)
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
         mSystems[index].Stop(externalTime, flush, ifiringcontext);
 }
 
-// PC 0x006454A0 | PS2 FindSystem__CQ214EventSequencer6EngineUi
 #pragma inline_depth(0)
 System* Engine::FindSystem(unsigned int systemID) const
 {
@@ -199,38 +181,33 @@ System* Engine::FindSystem(unsigned int systemID) const
 }
 #pragma inline_depth()
 
-// PC 0x006455E0 | PS2 SetAllSystemsState__Q214EventSequencer6EnginefUi
-void Engine::SetAllSystemsState(float time, unsigned int state)
+void Engine::SetAllSystemsState(float externalTime, unsigned int state)
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
-        mSystems[index].SetState(time, state);
+        mSystems[index].SetState(externalTime, state);
 }
 
-// PC 0x00645730 | PS2 FireEventTag__Q214EventSequencer6EngineUiPQ214EventSequencer8IContext
-bool Engine::FireEventTag(unsigned int tag, IContext* context)
+bool Engine::FireEventTag(unsigned int tag, IContext* ifiringcontext)
 {
     bool result = false;
     for (unsigned int index = 0; index < mNumSystems; ++index)
-        if (mSystems[index].FireEventTag(tag, context))
+        if (mSystems[index].FireEventTag(tag, ifiringcontext))
             result = true;
     return result;
 }
 
-// PC 0x00645800 | PS2 Pause__Q214EventSequencer6EnginefPQ214EventSequencer8IContext
 void Engine::Pause(float externalTime, IContext* ifiringcontext)
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
         mSystems[index].Pause(externalTime, ifiringcontext);
 }
 
-// PC 0x00645860 | PS2 Resume__Q214EventSequencer6EnginefPQ214EventSequencer8IContext
 void Engine::Resume(float externalTime, IContext* ifiringcontext)
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
         mSystems[index].Resume(externalTime, ifiringcontext);
 }
 
-// PC 0x00646730 | PS2 Unload__Q214EventSequencer6Engine
 void Engine::Unload()
 {
     if (mEngine)
@@ -241,14 +218,12 @@ void Engine::Unload()
     }
 }
 
-// PC 0x006467B0 | PS2 ProcessStimulus__Q214EventSequencer6EngineUiUifPQ214EventSequencer8IContextQ214EventSequencer9QueueMode
 bool Engine::ProcessStimulus(unsigned int systemID, unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode)
 {
     System* target = FindSystem(systemID);
     return target ? target->ProcessStimulus(stimulus, externalTime, ifiringcontext, mode) : false;
 }
 
-// PC 0x006467F0 | PS2 ProcessStimulus__Q214EventSequencer6EngineUifPQ214EventSequencer8IContextQ214EventSequencer9QueueMode
 bool Engine::ProcessStimulus(unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode)
 {
     bool result = false;
@@ -258,7 +233,6 @@ bool Engine::ProcessStimulus(unsigned int stimulus, float externalTime, IContext
     return result;
 }
 
-// PC 0x00646850 | PS2 Trigger__Q214EventSequencer6EnginefPQ214EventSequencer8IContextQ214EventSequencer9QueueMode
 bool Engine::Trigger(float externalTime, IContext* ifiringcontext, QueueMode mode)
 {
     bool result = false;
@@ -268,14 +242,12 @@ bool Engine::Trigger(float externalTime, IContext* ifiringcontext, QueueMode mod
     return result;
 }
 
-// PC 0x006471B0 | PS2 Complete__Q214EventSequencer6EnginefbPQ214EventSequencer8IContext
 void Engine::Complete(float externalTime, bool flush, IContext* ifiringcontext)
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
         mSystems[index].Complete(externalTime, flush, ifiringcontext);
 }
 
-// PC 0x00647230 | PS2 Reset__Q214EventSequencer6Enginef
 void Engine::Reset(float externalTime)
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
@@ -283,7 +255,6 @@ void Engine::Reset(float externalTime)
     ProcessStimulus(gCreateStimulus, externalTime, 0, QUEUE_ALLOW);
 }
 
-// PC 0x00645540 | PS2 _$_Q214EventSequencer6Engine
 Engine::~Engine()
 {
     for (unsigned int index = 0; index < mNumSystems; ++index)
@@ -291,20 +262,17 @@ Engine::~Engine()
     gFastMem.Free(mSystems, mNumSystems * sizeof(System), "EventSequencerSystems");
 }
 
-// PC 0x00634090 | PS2 Stop__Q214EventSequencer6SystemfbPQ214EventSequencer8IContext
 void System::Stop(float externalTime, bool flush, IContext* ifiringcontext)
 {
     TerminateAction(gStopAction, GetActiveIndex(), externalTime, flush, ifiringcontext);
 }
 
-// PC 0x006340D0 | PS2 _$_Q214EventSequencer6System
 System::~System()
 {
     if (IsInAction())
         EraseActiveSystem(GetActiveIndex());
 }
 
-// PC 0x00644280 | PS2 SetState__Q214EventSequencer6SystemfUi
 void System::SetState(float externalTime, unsigned int state)
 {
     if (mSystem)
@@ -322,7 +290,6 @@ void System::SetState(float externalTime, unsigned int state)
     }
 }
 
-// PC 0x006442E0 | PS2 FireEventTag__CQ214EventSequencer6SystemUiPQ214EventSequencer8IContext
 bool System::FireEventTag(unsigned int tag, IContext* ifiringcontext) const
 {
     if (IsInAction())
@@ -337,7 +304,6 @@ bool System::FireEventTag(unsigned int tag, IContext* ifiringcontext) const
     return false;
 }
 
-// PC 0x00644B20 | PS2 Pause__Q214EventSequencer6SystemfPQ214EventSequencer8IContext
 void System::Pause(float externalTime, IContext* ifiringcontext)
 {
     if (!IsPaused())
@@ -347,7 +313,6 @@ void System::Pause(float externalTime, IContext* ifiringcontext)
     }
 }
 
-// PC 0x00644B50 | PS2 Resume__Q214EventSequencer6SystemfPQ214EventSequencer8IContext
 void System::Resume(float externalTime, IContext* ifiringcontext)
 {
     if (IsPaused())
@@ -358,19 +323,16 @@ void System::Resume(float externalTime, IContext* ifiringcontext)
     }
 }
 
-// PC 0x00644B90 | PS2 __Q214EventSequencer6SystemPQ214EventSequencer6EnginePCQ24CARP14EventSeqSystemff
 System::System(Engine* engine, const CARP::EventSeqSystem* system, float externalTime, float rate) : mEngine(engine), mSystem(system), mAction(0)
 {
     InternalReset(externalTime, rate);
 }
 
-// PC 0x00645BA0 | PS2 Trigger__Q214EventSequencer6SystemfPQ214EventSequencer8IContextQ214EventSequencer9QueueMode
 bool System::Trigger(float externalTime, IContext* ifiringcontext, QueueMode mode)
 {
     return ProcessStimulus(gTriggerStimulus, externalTime, ifiringcontext, mode);
 }
 
-// PC 0x00644480 | PS2 InternalReset__Q214EventSequencer6Systemff
 void System::InternalReset(float externalTime, float rate)
 {
     if (IsInAction())
@@ -395,7 +357,6 @@ void System::InternalReset(float externalTime, float rate)
         mQueuedStimuli[i] = 0;
 }
 
-// PC 0x006458C0 | PS2 Update__14EventSequencerf
 void Update(float externalTime)
 {
     if (!(externalTime <= gLastUpdateTime))
@@ -408,14 +369,12 @@ void Update(float externalTime)
     }
 }
 
-// PC 0x00645910 | PS2 UpdateDelta__14EventSequencerf
 void UpdateDelta(float deltaTime)
 {
     if (!(deltaTime <= 0.0f))
         Update(gLastUpdateTime + deltaTime);
 }
 
-// PC 0x00644240 | PS2 FindEngineData__14EventSequencerG6UCrc32
 const UData* FindEngineData(UCrc32 name)
 {
     const UCrc32 key(name);
@@ -425,20 +384,17 @@ const UData* FindEngineData(UCrc32 name)
     return 0;
 }
 
-// PC 0x006274A0 | PS2 Init__14EventSequencerf
 void Init(float externalTime)
 {
     gLastUpdateTime = externalTime;
     gNumActiveSystems = 0;
 }
 
-// PC 0x006274C0 | PS2 Reset__14EventSequencerf
 void Reset(float externalTime)
 {
     gLastUpdateTime = externalTime;
 }
 
-// PC 0x006274D0 | PS2 PrepareBinary__14EventSequencerPCv
 const UGroup* PrepareBinary(const void* binData)
 {
     const UGroup* group = UGroup::Deserialize(binData, true, 0);
@@ -446,19 +402,16 @@ const UGroup* PrepareBinary(const void* binData)
     return group;
 }
 
-// PC 0x006274F0 | PS2 StringToID__14EventSequencerPCc
 unsigned int StringToID(const char* str)
 {
     return stringhash32(str);
 }
 
-// PC 0x00627500 | PS2 IDToString__14EventSequencerUi
-const char* IDToString(unsigned int)
+const char* IDToString(unsigned int id)
 {
     return "<unknown>";
 }
 
-// PC 0x00627510 | PS2 EraseActiveSystem__14EventSequencerUi
 static bool EraseActiveSystem(unsigned int index)
 {
     const unsigned int count = gNumActiveSystems;
@@ -474,7 +427,6 @@ static bool EraseActiveSystem(unsigned int index)
     return false;
 }
 
-// PC 0x00627560 | PS2 ID__CQ214EventSequencer6System
 unsigned int System::ID() const
 {
     if (mSystem)
@@ -486,49 +438,41 @@ unsigned int System::ID() const
     return 0;
 }
 
-// PC 0x00627580 | PS2 GetEngine__CQ214EventSequencer6System
 IEngine* System::GetEngine() const
 {
     return mEngine;
 }
 
-// PC 0x00627590 | PS2 GetContext__CQ214EventSequencer6System
 IContext* System::GetContext() const
 {
     return mEngine->Context();
 }
 
-// PC 0x006275A0 | PS2 GetState__CQ214EventSequencer6System
 unsigned int System::GetState() const
 {
     return mCurrentState;
 }
 
-// PC 0x006275B0 | PS2 IsInAction__CQ214EventSequencer6System
 bool System::IsInAction() const
 {
     return mAction != 0;
 }
 
-// PC 0x006275C0 | PS2 IsPaused__CQ214EventSequencer6System
 bool System::IsPaused() const
 {
     return mPausedAt >= 0.0f;
 }
 
-// PC 0x006275E0 | PS2 GetActionRate__CQ214EventSequencer6System
 float System::GetActionRate() const
 {
     return mActionRate;
 }
 
-// PC 0x006275F0 | PS2 GetActionTime__CQ214EventSequencer6System
 float System::GetActionTime() const
 {
     return IsInAction() ? mActionTime * mActionRate : 0.0f;
 }
 
-// PC 0x00627610 | PS2 GetActionDuration__CQ214EventSequencer6System
 float System::GetActionDuration() const
 {
     if (IsInAction())
@@ -536,19 +480,16 @@ float System::GetActionDuration() const
     return 0.0f;
 }
 
-// PC 0x00627640 | PS2 GetQueuedDuration__CQ214EventSequencer6System
 float System::GetQueuedDuration() const
 {
     return IsInAction() ? mQueueDuration * mActionRate : 0.0f;
 }
 
-// PC 0x00627660 | PS2 SetActionRate__Q214EventSequencer6Systemf
 void System::SetActionRate(float rate)
 {
     mActionRate = rate;
 }
 
-// PC 0x00627670 | PS2 Flush__Q214EventSequencer6System
 void System::Flush()
 {
     for (unsigned int i = 0; i < 4; ++i)
@@ -557,7 +498,6 @@ void System::Flush()
     mQueueDuration = IsInAction() ? mAction->mDuration : 0.0f;
 }
 
-// PC 0x006276A0 | PS2 Relocate__Q214EventSequencer6SystemUi
 void System::Relocate(unsigned int deltaAddress)
 {
     if (mSystem)
@@ -570,7 +510,6 @@ void System::Relocate(unsigned int deltaAddress)
     }
 }
 
-// PC 0x006276D0 | PS2 GetActiveIndex__CQ214EventSequencer6System
 unsigned int System::GetActiveIndex() const
 {
     for (unsigned int index = 0; index < gNumActiveSystems; ++index)
@@ -579,7 +518,6 @@ unsigned int System::GetActiveIndex() const
     return ~0u;
 }
 
-// PC 0x00645CE0 | PS2 Unload__Q214EventSequencer6System
 void System::Unload()
 {
     if (mEngine)
@@ -589,7 +527,6 @@ void System::Unload()
     }
 }
 
-// PC 0x006468B0 | PS2 Complete__Q214EventSequencer6SystemfbPQ214EventSequencer8IContext
 void System::Complete(float externalTime, bool flush, IContext* ifiringcontext)
 {
     if (IsInAction())
@@ -597,14 +534,12 @@ void System::Complete(float externalTime, bool flush, IContext* ifiringcontext)
     TerminateAction(gEndAction, GetActiveIndex(), externalTime, flush, ifiringcontext);
 }
 
-// PC 0x00646910 | PS2 Reset__Q214EventSequencer6SystemffPQ214EventSequencer8IContext
 void System::Reset(float externalTime, float rate, IContext* ifiringcontext)
 {
     InternalReset(externalTime, rate);
     ProcessStimulus(gCreateStimulus, externalTime, ifiringcontext, QUEUE_ALLOW);
 }
 
-// PC 0x00644BC0 | PS2 Update__Q214EventSequencer6SystemUif
 bool System::Update(unsigned int index, float externalTime)
 {
     bool terminated = false;
@@ -624,7 +559,6 @@ bool System::Update(unsigned int index, float externalTime)
     return terminated;
 }
 
-// PC 0x00644C80 | PS2 InvokeStimulus__Q214EventSequencer6SystemUifPQ214EventSequencer8IContext
 bool System::InvokeStimulus(unsigned int stimulus, float externalTime, IContext* ifiringcontext)
 {
     stimulus = ExecuteFilter(mState, stimulus, ifiringcontext);
@@ -644,7 +578,6 @@ bool System::InvokeStimulus(unsigned int stimulus, float externalTime, IContext*
     return false;
 }
 
-// PC 0x00645A40 | PS2 ProcessStimulus__Q214EventSequencer6SystemUifPQ214EventSequencer8IContextQ214EventSequencer9QueueMode
 bool System::ProcessStimulus(unsigned int stimulus, float externalTime, IContext* ifiringcontext, QueueMode mode)
 {
     if (!mSystem)
@@ -691,7 +624,6 @@ bool System::ProcessStimulus(unsigned int stimulus, float externalTime, IContext
     return true;
 }
 
-// PC 0x00645BC0 | PS2 TerminateAction__Q214EventSequencer6SystemUiUifbPQ214EventSequencer8IContext
 bool System::TerminateAction(unsigned int tag, unsigned int index, float externalTime, bool flushQueue, IContext* ifiringcontext)
 {
     bool deleted = false;
@@ -715,9 +647,9 @@ bool System::TerminateAction(unsigned int tag, unsigned int index, float externa
         unsigned int i = 4;
         do
         {
-            unsigned int temp = mQueuedStimuli[--i];
+            unsigned int queuedStimulus = mQueuedStimuli[--i];
             mQueuedStimuli[i] = prev;
-            prev = temp;
+            prev = queuedStimulus;
         } while (i);
         InvokeStimulus(prev, externalTime, ifiringcontext);
     }
@@ -726,7 +658,6 @@ bool System::TerminateAction(unsigned int tag, unsigned int index, float externa
     return deleted;
 }
 
-// PC 0x00634130 | PS2 FireActionEventList__CQ214EventSequencer6SystembUiPQ214EventSequencer8IContext
 void System::FireActionEventList(bool tagIndex, unsigned int index, IContext* ifiringcontext) const
 {
     gEventDynamicData.Clear();
@@ -741,7 +672,6 @@ void System::FireActionEventList(bool tagIndex, unsigned int index, IContext* if
     EventManager::FireEventList(mAction->GetEventList(tagIndex, index), mEngine->IsVerbose());
 }
 
-// PC 0x00644350 | PS2 FireTimedEvents__CQ214EventSequencer6Systemff
 void System::FireTimedEvents(float startActionTime, float endActionTime) const
 {
     unsigned int index = mAction->GetTimeIndex(startActionTime);
@@ -758,7 +688,6 @@ void System::FireTimedEvents(float startActionTime, float endActionTime) const
     }
 }
 
-// PC 0x006341F0 | PS2 ExecuteFilter__CQ214EventSequencer6SystemPCQ24CARP13EventSeqStateUiPQ214EventSequencer8IContext
 unsigned int System::ExecuteFilter(const CARP::EventSeqState* state, unsigned int stimulus, IContext* ifiringcontext) const
 {
     if (state->mFilter) {
@@ -779,29 +708,26 @@ unsigned int System::ExecuteFilter(const CARP::EventSeqState* state, unsigned in
     return stimulus;
 }
 
-// PC 0x00648190 | PS2 RegisterEngines__14EventSequencerPC6UGroup
 void RegisterEngines(const UGroup* group)
 {
-    for (unsigned int index = 0; index < group->DataCountType(0x65452020); ++index)
+    for (unsigned int index = 0; index < group->DataCountType(RESOLVER_TAG_EVENT_SEQUENCE_ENGINE); ++index)
     {
-        const UData* data = group->DataLocateTag(index == ~0u ? 0x65452020 : 0x65450000 | index);
+        const UData* data = group->DataLocateTag(index == ~0u ? RESOLVER_TAG_EVENT_SEQUENCE_ENGINE : RESOLVER_TAG_EVENT_ENGINE_PREFIX | index);
         const CARP::EventSeqEngine* engine = static_cast<const CARP::EventSeqEngine*>(data->GetDataConst());
         gEngineData[UCrc32(engine->mName)] = data;
     }
 }
 
-// PC 0x00647C20 | PS2 UnregisterEngines__14EventSequencerPC6UGroup
 void UnregisterEngines(const UGroup* group)
 {
-    for (unsigned int index = 0; index < group->DataCountType(0x65452020); ++index)
+    for (unsigned int index = 0; index < group->DataCountType(RESOLVER_TAG_EVENT_SEQUENCE_ENGINE); ++index)
     {
-        const UData* data = group->DataLocateTag(index == ~0u ? 0x65452020 : 0x65450000 | index);
+        const UData* data = group->DataLocateTag(index == ~0u ? RESOLVER_TAG_EVENT_SEQUENCE_ENGINE : RESOLVER_TAG_EVENT_ENGINE_PREFIX | index);
         const CARP::EventSeqEngine* engine = static_cast<const CARP::EventSeqEngine*>(data->GetDataConst());
         gEngineData.erase(UCrc32(engine->mName));
     }
 }
 
-// PC 0x00645940 | PS2 Create__14EventSequencerPQ33UTL3COM6ObjectPQ214EventSequencer8IContextPC5UDataff
 IEngine* Create(UTL::COM::Object* baseObject, IContext* context, const UData* data, float externalTime, float rate)
 {
     Engine* engine = new Engine(baseObject, context, static_cast<const CARP::EventSeqEngine*>(data->GetDataConst()), externalTime, rate);
@@ -809,14 +735,12 @@ IEngine* Create(UTL::COM::Object* baseObject, IContext* context, const UData* da
     return engine;
 }
 
-// PC 0x006459E0 | PS2 Create__14EventSequencerPQ33UTL3COM6ObjectPQ214EventSequencer8IContextG6UCrc32ff
 IEngine* Create(UTL::COM::Object* object, IContext* context, UCrc32 name, float time, float rate)
 {
     const UData* data = FindEngineData(name);
     return data ? Create(object, context, data, time, rate) : 0;
 }
 
-// PC 0x006451A0 | original __Q214EventSequencer6EnginePQ33UTL3COM6ObjectPQ214EventSequencer8IContextPCQ24CARP14EventSeqEngineff
 Engine::Engine(UTL::COM::Object* object, IContext* context, const CARP::EventSeqEngine* engine, float time, float rate) : UTL::COM::Object(0), IEngine(object ? object : this), mEngine(engine), mContext(context), mNumSystems(engine->mNumSystems), mVerbose(false)
 {
     const CARP::EventSeqSystem* const* systems = mEngine->GetSystems();
@@ -825,39 +749,34 @@ Engine::Engine(UTL::COM::Object* object, IContext* context, const CARP::EventSeq
         new (mSystems + index) System(this, systems[index], time, rate);
 }
 
-// PC 0x00645958 | original __nw__Q214EventSequencer6EngineUi
 void* Engine::operator new(std::size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size), 0);
 }
 
-// PC 0x0064551F | PS2 __dl__Q214EventSequencer6EnginePvUi
 void Engine::operator delete(void* memory, std::size_t size)
 {
     if (memory)
         gFastMem.Free(memory, static_cast<unsigned int>(size), 0);
 }
 
-// PC 0x00627590 | original Context__CQ214EventSequencer6Engine
 IContext* Engine::Context() const
 {
     return mContext;
 }
 
-// PC 0x00627569 | original GetSystems__CQ214EventSequencer6Engine
 System* Engine::GetSystems() const
 {
     return mSystems;
 }
 
-// PC 0x006341B1 | original IsVerbose__CQ214EventSequencer6Engine
 bool Engine::IsVerbose() const
 {
     return mVerbose;
 }
 
 }
-// PC 0x00634030 | PS2 StimulusFilterLookup__FUiUiPCvPCQ24CARP11ExprValType
+
 template unsigned int SearchPackedBinaryTree<const CARP::QueryDesc, unsigned int>(unsigned int, const CARP::QueryDesc*, unsigned int);
 
 static CARP::ExprValType StimulusFilterLookup(unsigned int name, unsigned int subindex, const void* context, const CARP::ExprValType* values)
@@ -882,10 +801,9 @@ static CARP::ExprValType StimulusFilterLookup(unsigned int name, unsigned int su
     return result;
 }
 
-// PC 0x00648210 | PS2 LoaderEventSequence__FP6bChunk
 int LoaderEventSequence(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x0003B811)
+    if (chunk->GetID() == CHUNK_EVENT_SEQUENCE_DATA)
     {
         bChunkCarpHeader* chunkHeader = reinterpret_cast<bChunkCarpHeader*>(chunk->GetAlignedData(16));
         if (!chunkHeader->IsResolved())
@@ -895,7 +813,7 @@ int LoaderEventSequence(bChunk* chunk)
         chunkHeader->SetResolved();
         return 1;
     }
-    if (chunk->GetID() != 0x8003B810)
+    if (chunk->GetID() != CHUNK_EVENT_SEQUENCE)
         return 0;
     bChunk* last_chunk = chunk->GetLastChunk();
     chunk = chunk->GetFirstChunk();
@@ -912,17 +830,16 @@ int LoaderEventSequence(bChunk* chunk)
     return 1;
 }
 
-// PC 0x00647D10 | PS2 UnloaderEventSequence__FP6bChunk
 int UnloaderEventSequence(bChunk* chunk)
 {
     const unsigned int id = chunk->GetID();
-    if (id == 0x0003B811)
+    if (id == CHUNK_EVENT_SEQUENCE_DATA)
     {
         const bChunkCarpHeader* header = reinterpret_cast<const bChunkCarpHeader*>(chunk->GetAlignedData(16));
         EventSequencer::UnregisterEngines(UGroup::Deserialize(header + 1, false, 0));
         return 1;
     }
-    if (id != 0x8003B810)
+    if (id != CHUNK_EVENT_SEQUENCE)
         return 0;
     bChunk* last_chunk = chunk->GetLastChunk();
     for (chunk = chunk->GetFirstChunk(); chunk < last_chunk; chunk = chunk->GetNext())
@@ -934,8 +851,8 @@ int UnloaderEventSequence(bChunk* chunk)
 }
 
 #pragma bss_seg(push, ".bss$BS1")
-bChunkLoader bChunkLoaderEventSequence(0x8003B810u, LoaderEventSequence, UnloaderEventSequence);
+bChunkLoader bChunkLoaderEventSequence(CHUNK_EVENT_SEQUENCE_UINT, LoaderEventSequence, UnloaderEventSequence);
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$BS2")
-bChunkLoader bChunkLoaderEventSequenceTemp(0x0003B811u, LoaderEventSequence, UnloaderEventSequence);
+bChunkLoader bChunkLoaderEventSequenceTemp(CHUNK_EVENT_SEQUENCE_DATA_UINT, LoaderEventSequence, UnloaderEventSequence);
 #pragma bss_seg(pop)

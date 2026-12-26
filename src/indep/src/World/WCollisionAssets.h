@@ -7,20 +7,20 @@ class CollisionInstanceMap;class CollisionObjectMap;class UGroup;class UData;
 class WCollisionAssets
 {
 public:
-    static void Init(const UGroup*,const UData*);static void Shutdown();static void Restart();
+    static void Init(const UGroup* mapGroup,const UData* triggerUData);static void Shutdown();static void Restart();
     WCollisionAssets();~WCollisionAssets();
     static WCollisionAssets& Get();
-    void SetExclusionFlags(WCollisionPack*);void SetExclusionFlags();
-    bool FindElemIndex(WGridNode_ElemType,const void*,unsigned int&);
-    void AddPackLoadCallback(void(*)(int,bool));void RemovePackLoadCallback(void(*)(int,bool));
-    void LoadCollisionPack(bChunk*);void UnLoadCollisionPack(bChunk*);
-    const WCollisionInstance* GetStaticInstance(unsigned int);
-    const WCollisionInstance* Instance(unsigned int) const;
-    const WCollisionObject* Object(unsigned int) const;
-    unsigned int AddObject(WCollisionObject*);
-    WCollisionObject* CreateObject(const UMath::Vector3&,const UMath::Matrix4&,bool);
-    WTrigger& Trigger(unsigned int) const;
-    void AddTrigger(WTrigger*);void RemoveTrigger(WTrigger*);
+    void SetExclusionFlags(WCollisionPack* collisionPack);void SetExclusionFlags();
+    bool FindElemIndex(WGridNode_ElemType type,const void* ptr,unsigned int& ind);
+    void AddPackLoadCallback(void(*callback)(int,bool));void RemovePackLoadCallback(void(*callback)(int,bool));
+    void LoadCollisionPack(bChunk* chunk);void UnLoadCollisionPack(bChunk* chunk);
+    const WCollisionInstance* GetStaticInstance(unsigned int ind);
+    const WCollisionInstance* Instance(unsigned int ind) const;
+    const WCollisionObject* Object(unsigned int ind) const;
+    unsigned int AddObject(WCollisionObject* obj);
+    WCollisionObject* CreateObject(const UMath::Vector3& dimensions,const UMath::Matrix4& mat,bool dynamicFlag);
+    WTrigger& Trigger(unsigned int tag) const;
+    void AddTrigger(WTrigger* trig);void RemoveTrigger(WTrigger* trigger);
     unsigned int NumTriggers() const;
 private:
     static WCollisionAssets* sWCollisionAssets;

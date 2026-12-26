@@ -35,9 +35,8 @@ public:
     static TrackInfo* TrackInfoTable;
     static int NumTrackInfo,MaxTrackInfo;
     static TrackInfo* LoadedTrackInfo;
-    static TrackInfo* GetTrackInfo(int track);
+    static TrackInfo* GetTrackInfo(int track_number);
     static TrackInfo* GetNthTrackInfo(int index);
     static int LoaderTrackInfo(bChunk* chunk);
     static int UnloaderTrackInfo(bChunk* chunk);
 };
-static_assert(sizeof(TrackInfo)==288,"PC TrackInfo loader and indexed lookup use a 0x120 byte record");

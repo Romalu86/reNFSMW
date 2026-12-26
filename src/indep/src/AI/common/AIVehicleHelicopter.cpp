@@ -2,19 +2,16 @@
 #include "../../Physics/PhysicsObject.h"
 #include "../../world/WRoadNetwork.h"
 
-// Original global declaration FDR0 00797B58; PC90D61C.
 #pragma bss_seg(".bss$098")
 AIVehicleHelicopter* gHeliVehicle;
 #pragma bss_seg(MW_ZERO_SECTION)
-// Own original bool declaration0079ACB4; native storage90D621 is shared with pursuit.
+
 bool bIgnoreHeliSheet;
 
-// PC 004098D0 | PS2 HeliVehicleActive__Fv
 bool HeliVehicleActive()
 {
     return gHeliVehicle!=0;
 }
-
 
 void AIVehicleHelicopter::SetDestinationVelocity(const UMath::Vector3& v)
 {
@@ -27,14 +24,12 @@ void AIVehicleHelicopter::SetDestinationVelocity(const UMath::Vector3& v)
     mDestinationVelocity.z = (mDestinationVelocity.z + v.z) * 0.1f;
 }
 
-
 bool AIVehicleHelicopter::StartPathToPoint(UMath::Vector3& point)
 {
     ResetDriveToNav(SELECT_CENTER_LANE);
     WRoadNav* road=GetDriveToNav();
     return road->FindPath(&point, 0, 0);
 }
-
 
 bool AIVehicleHelicopter::FilterHeliAltitude(UMath::Vector3& point)
 {
@@ -99,13 +94,10 @@ void AIVehicleHelicopter::SetFuelFull()
     if(level) mHeliFuelTimeRemaining=level->HeliFuelTime();
 }
 
-// Complete native vehicle behavior chain; current typed code/data owners only.
 #include "../VehicleBehaviorBindings.hpp"
 
-// Original scalar declaration identity00797BE8, with identical PS2/PC75.0f value.
 float kHeliVisualSphere=75.0f;
-// Only the two original ctor operations access this zero-filled live scalar.
-// Its source identifier is unproved; no other semantic role is asserted.
+
 static float HelicopterConstructionAccumulator;
 AIVehicleHelicopter::AIVehicleHelicopter(const BehaviorParams& bp)
     : AIVehiclePursuit(bp),IAIHelicopter(bp.fowner),

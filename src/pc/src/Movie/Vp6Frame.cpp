@@ -1,9 +1,9 @@
 #include "Vp6Decoder.hpp"
 #include <cstring>
 
-void ConvertBoolTrees(PB_INSTANCE*);
-void VP6_DecodeBlock(PB_INSTANCE*,int);
-void VP6_decodeModeAndMotionVector(PB_INSTANCE*,unsigned int,unsigned int);
+void ConvertBoolTrees(PB_INSTANCE* pbi);
+void VP6_DecodeBlock(PB_INSTANCE* pbi,int block);
+void VP6_decodeModeAndMotionVector(PB_INSTANCE* pbi,unsigned int MBrow,unsigned int MBcol);
 
 namespace {
 const unsigned char VP6_BaselineXmittedProbs[80] = {
@@ -232,7 +232,7 @@ void VP6_ConfigureEntropyDecoder(PB_INSTANCE* pbi,unsigned char frameType)
     VP6_ConfigureContexts(pbi);
 }
 
-void VP6_ConfigureMvEntropyDecoder(PB_INSTANCE* pbi,unsigned char)
+void VP6_ConfigureMvEntropyDecoder(PB_INSTANCE* pbi,unsigned char FrameType)
 {
     struct Update { static void Apply(PB_INSTANCE* pbi,unsigned char& prob,int axis,int node) {
         if(VP6_DecodeBool(&pbi->br,VP6_MvUpdateProbs[axis*17+node]))

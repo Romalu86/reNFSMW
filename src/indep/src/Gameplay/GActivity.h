@@ -23,12 +23,12 @@ public:
     void Suspend();
     void Reset();
     void HandleMessage(LuaMessageDeliveryInfo* deliveryInfo);
-    void PushActivityVars(lua_State* state);
-    void ClearActivityVars(lua_State* state);
+    void PushActivityVars(lua_State* luaState);
+    void ClearActivityVars(lua_State* luaState);
     GState* GetStateByName(const char* name);
-    void EnterState(GState* state);
-    void SerializeVars(bool clear);
-    static int ChangeStateFromScript(lua_State* state);
+    void EnterState(GState* newState);
+    void SerializeVars(bool abandonLuaTable);
+    static int ChangeStateFromScript(lua_State* luaState);
 private:
     struct SerializedHeader
     {
@@ -37,10 +37,10 @@ private:
         unsigned short mTableBytes;
     };
     void HandleLocalMessage(UCrc32 kind);
-    int BuildActivityTables(lua_State* state);
+    int BuildActivityTables(lua_State* luaState);
     void DeserializeVars();
     void GatherStatesAndHandlers();
-    unsigned int StoreHandlers(GState* state, GHandlerVector* handlers);
+    unsigned int StoreHandlers(GState* state, GHandlerVector* handlerVec);
     bool CollectionIsStateForActivity(GState* state);
     bool CollectionIsHandlerForState(GState* state, GHandler* handler);
     void EnterStateByName(const char* name);
@@ -54,7 +54,6 @@ private:
     bool mVarsInLuaVM;
 };
 
-// Original public inline declaration, native005F7847..005F784A.
 inline bool GActivity::GetIsRunning() const
 {
     return mRunning;

@@ -1,10 +1,9 @@
 #pragma once
+#include "../../../src/Identifiers/Attributes.hpp"
 #include <new>
 #include <algorithm>
 #include "../../../src/misc/AttribAlloc.h"
 
-// Original global policy functions named by the Hermes map specialization.
-// PC 0065CAD8..0065CAEA and00665786..0066579C; guards belong to callers.
 inline void* DefaultTableAllocFunc(unsigned int bytes) {
     return AttribAlloc::Allocate(bytes, 0);
 }
@@ -12,8 +11,6 @@ inline void DefaultTableFreeFunc(void* memory, unsigned int bytes) {
     AttribAlloc::Free(memory, bytes, 0);
 }
 
-// Original fixed-capacity policy template. These binding operations add no
-// per-specialization credit; full/collision requests retain the same capacity.
 template<void* (*AllocateFunction)(unsigned int), void (*FreeFunction)(void*, unsigned int)>
 struct TablePolicy_Fixed {
     static void* Alloc(unsigned int bytes) { return AllocateFunction(bytes); }
@@ -21,8 +18,6 @@ struct TablePolicy_Fixed {
     static unsigned int GrowRequest(unsigned int entries, bool collisionOverflow ) { return entries; }
 };
 
-// Original VecHashMap declaration, with PC data members observed in its x86
-// specializations. No replacement container implementation is supplied here.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 class VecHashMap {
 public:
@@ -72,7 +67,6 @@ private:
     unsigned int UpdateSearchLength(unsigned int start, unsigned int removed);
 };
 
-// PC 00454E70 is the Class specialization; Collection specializes at 00456390.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::RebuildTable(unsigned int capacity) {
     if (!capacity)
@@ -89,14 +83,11 @@ void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::RebuildTable(un
     } while (mWorstCollision > MaxCollision);
 }
 
-// PC 0045AC50 is the Collection specialization; Class specializes at 0045B2B0.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::~VecHashMap() {
     Clear();
 }
 
-// PC 00710051..00710077 supplies the nonowning case; the Collection
-// specialization at0045AC50 supplies the owned-value destruction loop.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Clear() {
     if (DeleteValues) {
@@ -117,33 +108,28 @@ void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Clear() {
     mWorstCollision = 0;
 }
 
-// Original64-bit-key wrapper, with the native forwarding constructor.
 template<class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 class VecHashMap64 : public VecHashMap<unsigned __int64, Value, Policy, DeleteValues, MaxCollision> {
 public:
     VecHashMap64(unsigned int reserve);
 };
 
-// PC 0070C444..0070C461; the explicit reserve is forwarded to the base.
 template<class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 VecHashMap64<Value, Policy, DeleteValues, MaxCollision>::VecHashMap64(unsigned int reserve)
     : VecHashMap<unsigned __int64, Value, Policy, DeleteValues, MaxCollision>(reserve) {
 }
 
-// PC 0070E89C..0070E8A2 reads the table capacity before calculating highwater.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Capacity() const {
     return mTableSize;
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 bool VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::ValidIndex(unsigned int index) const
 {
     return index < mTableSize && mTable[index].IsValid();
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::FindIndex(Key key) const
 {
@@ -165,7 +151,6 @@ unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::FindInd
     return found == key ? index : mTableSize;
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 Value* VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Find(Key key) const
 {
@@ -178,7 +163,6 @@ Value* VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Find(Key key)
     return 0;
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::UpdateSearchLength(unsigned int start, unsigned int removed)
 {
@@ -196,7 +180,7 @@ unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::UpdateS
                 --distance;
             }
             if (!distance)
-                return 0xFFFFFFFFu;
+                return ATTRIBUTE_INDEX_INVALID;
         }
     }
     const unsigned int oldLength = mTable[start].MaxSearch();
@@ -223,7 +207,6 @@ unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::UpdateS
     return last;
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 Value* VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::RemoveIndex(unsigned int index)
 {
@@ -240,7 +223,6 @@ Value* VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::RemoveIndex(u
     return result;
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 bool VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::InternalAdd(Key key, Value* value)
 {
@@ -261,7 +243,7 @@ bool VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::InternalAdd(Key
     Node* node = mTable + index;
     if (node)
     {
-        // Search length belongs to the bucket and survives replacement of its entry.
+
         const unsigned int length = node->MaxSearch();
         ::new (static_cast<void*>(node)) Node(key, value);
         node->ResetSearchLength(length);
@@ -273,7 +255,6 @@ bool VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::InternalAdd(Key
     return true;
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::CopyFromOldTable(Node* oldTable, unsigned int oldSize, bool freeOld)
 {
@@ -298,7 +279,6 @@ void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::CopyFromOldTabl
     }
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 bool VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Add(Key key, Value* value)
 {
@@ -308,7 +288,6 @@ bool VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Add(Key key, Va
     return added;
 }
 
-// R26 complete native VecHashMap boundary, one authored template body.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::SetTableBuffer(void* buffer, unsigned int size)
 {
@@ -332,7 +311,6 @@ void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::SetTableBuffer(
     CopyFromOldTable(oldTable, oldSize, freeOld);
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Node()
 {
@@ -341,7 +319,6 @@ VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Node()
     mMax = 0;
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Node(TKey key, Value* value)
 {
@@ -349,28 +326,24 @@ VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Node(TKey key
     mPtr = value;
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 bool VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::IsValid() const
 {
     return static_cast<const void*>(mPtr) != this;
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 Value* VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Get() const
 {
     return static_cast<const void*>(mPtr) != this ? mPtr : 0;
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 TKey VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Key() const
 {
     return static_cast<const void*>(mPtr) != this ? mKey : TKey(0);
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Invalidate()
 {
@@ -378,7 +351,6 @@ void VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Invalida
     mPtr = reinterpret_cast<Value*>(this);
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Move(Node& source)
 {
@@ -388,21 +360,18 @@ void VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::Move(Nod
     source.mPtr = reinterpret_cast<Value*>(&source);
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 unsigned int VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::MaxSearch() const
 {
     return mMax;
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::ResetSearchLength(unsigned int length)
 {
     mMax = length;
 }
 
-// R26 original public Node operation; one generic source definition.
 template<class TKey, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<TKey, Value, Policy, DeleteValues, MaxCollision>::Node::SetSearchLength(unsigned int length)
 {
@@ -421,7 +390,6 @@ VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::VecHashMap(unsigned 
         RebuildTable(capacity);
 }
 
-// R26 original declared public operation; one generic definition.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::GetNextValidIndex(unsigned int index) const
 {
@@ -431,35 +399,30 @@ unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::GetNext
     return index;
 }
 
-// R26 original declared public operation; one generic definition.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 Key VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::GetKeyAtIndex(unsigned int index) const
 {
     return ValidIndex(index) ? mTable[index].Key() : Key(0);
 }
 
-// R26 original declared public operation; one generic definition.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 Value* VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::GetPtrAtIndex(unsigned int index) const
 {
     return ValidIndex(index) ? mTable[index].Get() : 0;
 }
 
-// R26 original declared public operation; one generic definition.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Size() const
 {
     return mNumEntries;
 }
 
-// R26 original declared public operation; one generic definition.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 void VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::Reserve(unsigned int capacity)
 {
     RebuildTable(mNumEntries + capacity);
 }
 
-// R26 original declared public operation; one generic definition.
 template<class Key, class Value, class Policy, bool DeleteValues, unsigned int MaxCollision>
 unsigned int VecHashMap<Key, Value, Policy, DeleteValues, MaxCollision>::GetTableNodeSize() const
 {

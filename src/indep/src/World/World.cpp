@@ -1,6 +1,6 @@
+#include "../Identifiers/GraphicsValues.hpp"
 #include "World.hpp"
 
-// Original009B0858, BSS0; constructor0074D21E installs this and the destructor clears it.
 World* pCurrentWorld = 0;
 #pragma bss_seg(push, ".bss$W60")
 int TweakerPauseWorld;
@@ -31,11 +31,10 @@ void InitVisibleZones();
 void CloseVisibleZones();
 void ResetCameraShakers();
 
-// PC 0074D1F0 | PS2 __5World
 World::World()
 {
     pCurrentWorld=this;
-    WorldRandomSeed=bRandom(0x7fffffff);
+    WorldRandomSeed=bRandom(WORLD_RANDOM_SEED_LIMIT);
     TotalNumCars=0;AICarPos=0;TrafficCarPos=0;ParkedCarPos=0;
     OnlinePauseWorld=0;
     ResetTimeScale();
@@ -45,7 +44,7 @@ World::World()
     std::memset(PlayerPositions,0,sizeof(PlayerPositions));
     std::memset(PlayerDATs,0,sizeof(PlayerDATs));
 }
-// PC 0074D2C0 | PS2 _$_5World
+
 World::~World()
 {
     while(CarList.HeadNode.Next!=&CarList.HeadNode)
@@ -56,7 +55,7 @@ World::~World()
     }
     pCurrentWorld=0;
 }
-// PC 00733350 | PS2 SetTimeScale__5WorldffPFi_vi
+
 void World::SetTimeScale(float scale,float duration,void (*callback)(int),int parameter)
 {
     fTimeScale=scale;
@@ -64,7 +63,7 @@ void World::SetTimeScale(float scale,float duration,void (*callback)(int),int pa
     TimeScaleCallback=callback;
     TimeScaleCallbackParam=parameter;
 }
-// PC 00733380 | PS2 ResetTimeScale__5World
+
 void World::ResetTimeScale()
 {
     fTimeScale=1.0f;
@@ -73,14 +72,14 @@ void World::ResetTimeScale()
     TimeScaleCallback=0;
     TimeScaleCallbackParam=0;
 }
-// PC 007333B0 | PS2 SetWorldPaused__5WorldfPFi_vi
+
 void World::SetWorldPaused(float duration,void (*callback)(int),int parameter)
 {
     fTimeToRemainPaused=duration;
     TimeScaleCallback=callback;
     TimeScaleCallbackParam=parameter;
 }
-// PC 00733420 | PS2 UpdateWorldPaused__5World
+
 void World::UpdateWorldPaused()
 {
     if(fTimeToRemainPaused>0.0f)
@@ -98,12 +97,12 @@ void World::UpdateWorldPaused()
         }
     }
 }
-// PC 00733490 | PS2 IsWorldPaused__5World
+
 int World::IsWorldPaused()
 {
     return fTimeToRemainPaused>0.0f||TweakerPauseWorld||OnlinePauseWorld;
 }
-// PC 007334C0 | PS2 GetTimestep__5World
+
 float World::GetTimestep()
 {
     float timestep=GetRealTimeElapsedFromQuantized(RealTimeElapsedQuantized);
@@ -124,47 +123,46 @@ float World::GetTimestep()
     }
     return timestep*fTimeScale;
 }
-// PC 007335C0 | PS2 Random__5Worldi
+
 unsigned int World::Random(int range)
 {
     return bRandom(range,&WorldRandomSeed);
 }
-// PC 007335E0 | PS2 Random__5Worldf
+
 float World::Random(float range)
 {
     return bRandom(range,&WorldRandomSeed);
 }
-// PC 00733600 | PS2 ConstantRandom__5WorldiUi
+
 unsigned int World::ConstantRandom(int range,unsigned int seed)
 {
     unsigned int new_seed;
     bSetRandomSeed(WorldRandomSeed+static_cast<unsigned int>(WorldLoopCounter)+seed,&new_seed);
     return bRandom(range,&new_seed);
 }
-// PC 00733640 | PS2 ConstantRandom__5WorldfUi
+
 float World::ConstantRandom(float range,unsigned int seed)
 {
     unsigned int new_seed;
     bSetRandomSeed(WorldRandomSeed+static_cast<unsigned int>(WorldLoopCounter)+seed,&new_seed);
     return bRandom(range,&new_seed);
 }
-// PC 00733680 | PS2 IncrementCollisionPredictionID__5World
+
 void World::IncrementCollisionPredictionID()
 {
     ++CollisionPredictionID;
 }
-// PC 00740490 | PS2 GetCarByDriverNumber__Fi
+
 Car* GetCarByDriverNumber(int unique_driver_number)
 {
-    for(bNode* node=pCurrentWorld->CarList.HeadNode.Next;node!=&pCurrentWorld->CarList.HeadNode;node=node->Next)
+    for(bNode* listNode=pCurrentWorld->CarList.HeadNode.Next;listNode!=&pCurrentWorld->CarList.HeadNode;listNode=listNode->Next)
     {
-        Car* car=static_cast<Car*>(node);
+        Car* car=static_cast<Car*>(listNode);
         if(car->GetDriverNumber()==unique_driver_number)return car;
     }
     return 0;
 }
 
-// PC 00733A20 | PS2 World_Init__Fv
 static void World_Init()
 {
     ResetWorldTime();
@@ -183,7 +181,6 @@ static void World_Init()
     SetRainBase();
 }
 
-// PC 00733A90 | PS2 World_Shutdown__Fv
 static void World_Shutdown()
 {
     bVerifyPoolIntegrity(0);
@@ -196,9 +193,8 @@ static void World_Shutdown()
 }
 
 #include "../Sim/SimSubSystem.h"
-// Original global017C34B0; native initialized storage904FA4 and CRT88B390.
-Sim::SubSystem _Physics_System_World("World", &World_Init, &World_Shutdown);
 
+Sim::SubSystem _Physics_System_World("World", &World_Init, &World_Shutdown);
 
 #include "../interfaces/simmodels/IModel.h"
 #include "../interfaces/simmodels/ISceneryModel.h"
@@ -209,8 +205,6 @@ Sim::SubSystem _Physics_System_World("World", &World_Init, &World_Shutdown);
 void ResetWorldAnimations();
 void ResetPropTimers();
 
-// Native0074D320..0074D428. The first two traversals re-read their end after calls;
-// the final model traversal captures the end, as the native routine does.
 void World_RestoreProps()
 {
     for(IModel** m=IModel::GetList().begin();m!=IModel::GetList().end();++m)
@@ -238,12 +232,8 @@ void World_RestoreProps()
     ResetPropTimers();
 }
 
-// Original global017BC6A0, PS2 symbol00643C80, native00903290. The full
-// World_Service source correspondence establishes both zero stores.
 float UglyTimestepHack = 0.0f;
 
-// PC0075AAD0..0075AB73. Original PS2 World_Service00422C90..00422D14.
-// The two existing Debug Service methods are emitted inline in the PC body.
 void World_Service()
 {
     UglyTimestepHack = 0.0f;
@@ -258,7 +248,6 @@ void World_Service()
     DebugWorld::Get().Service();
 }
 
-// PC00740420..0074043F; original own World.cpp procedure017BDF00.
 Car* World::GetCarByNumber(int driver_number)
 {
     for (Car* car=CarList.GetHead();car!=CarList.EndOfList();car=car->GetNext())
@@ -273,18 +262,15 @@ Car* World::GetCarByNumber(int driver_number)
 #include "Track.hpp"
 #include <cmath>
 #if !defined(__MINGW32__)
-extern "C" int _stricmp(const char*,const char*);
+extern "C" int _stricmp(const char* firstString,const char* secondString);
 #endif
-extern "C" void MATRIX4_multyrot(const UMath::Matrix4*,float,UMath::Matrix4*);
+extern "C" void MATRIX4_multyrot(const UMath::Matrix4* m4,float angle,UMath::Matrix4* resultm);
 extern int SkipFE;
 extern UMath::Vector3 worldStartPositionOverride;
 
-// Complete PC00733400/00733410: the PC routines forward to the animation
-// player. They do not write the legacy World OnlinePauseWorld member.
 void World::BeginOnlinePause() { TheAnimPlayer.BeginOnlinePause(); }
 void World::EndOnlinePause() { TheAnimPlayer.EndOnlinePause(); }
 
-// Complete PC00733710..00733A15; original own World.cpp scope017C1B9C.
 #pragma inline_depth(0)
 void World_DEBUGStartLocation(UMath::Vector3& startLoc,UMath::Vector3& initialVec)
 {
@@ -358,9 +344,6 @@ void World_DEBUGStartLocation(UMath::Vector3& startLoc,UMath::Vector3& initialVe
 
 #include "OnlineManager.hpp"
 
-// Complete PC007404B0..0074064B. Both first-player distances are evaluated
-// even when fewer players are present. The six-player branch and ordered
-// comparisons retain the original NaN and tie selection.
 float World::GetDistanceToClosestPlayer(const bVector2* point)
 {
     const float dx0=static_cast<float>(point->x)-PlayerPositions[0].x;
@@ -397,8 +380,6 @@ float World::GetDistanceToClosestPlayer(const bVector2* point)
     return static_cast<float>(result);
 }
 
-// Complete PC00740650..00740782. Each distance is the real native
-// PcDistanceVector3 boundary; no replacement normalization or norm is used.
 float World::GetDistanceToClosestPlayer(const bVector3* point)
 {
     const float d0=PcDistanceVector3(point,&PlayerPositions[0]);

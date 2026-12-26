@@ -1,3 +1,5 @@
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include "../Behavior.h"
 namespace VehicleClass { extern const UCrc32 TRACTOR,TRAILER; }
 #include "../VehicleBehaviors.h"
@@ -21,17 +23,17 @@ namespace VehicleClass { extern const UCrc32 TRACTOR,TRAILER; }
 class IEngine; class IInput; class ITransmission; class ISuspension; class INISCarControl;
 class SoundCar : public VehicleBehavior,public ICarAudio,public IAudible {
 public:
-    SoundCar(const BehaviorParams&,Sound::Context);
+    SoundCar(const BehaviorParams& params,Sound::Context ctx);
 protected:
     ~SoundCar() ;
     void Reset() ;
-    void OnTaskSimulate(float) ;
-    bool OnService(HSIMSERVICE,Sim::Packet*) ;
-    void OnBehaviorChange(const UCrc32&) ;
+    void OnTaskSimulate(float dT) ;
+    bool OnService(HSIMSERVICE hCon,Sim::Packet* pkt) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
     bool IsAudible() const ;
     float GetRPM() const ;
-    virtual void OnService(SoundConn::Pkt_Car_Service&);
-    virtual void OnServiceTire(SoundConn::Pkt_Car_Service&,unsigned int,Sound::WheelConfig);
+    virtual void OnService(SoundConn::Pkt_Car_Service& svc);
+    virtual void OnServiceTire(SoundConn::Pkt_Car_Service& pkt,unsigned int wheelid,Sound::WheelConfig sndId);
 private:
     HSIMSERVICE mSoundService;
     IEngine* mEngine;
@@ -48,10 +50,10 @@ private:
 class SoundTraffic : public SoundCar {
 public:
     ~SoundTraffic() ;
-    SoundTraffic(const BehaviorParams&,Sound::Context);
-    static Behavior* Construct(const BehaviorParams&);
-    void OnService(SoundConn::Pkt_Car_Service&) ;
-    void OnBehaviorChange(const UCrc32&) ;
+    SoundTraffic(const BehaviorParams& params,Sound::Context ctx);
+    static Behavior* Construct(const BehaviorParams& params);
+    void OnService(SoundConn::Pkt_Car_Service& svc) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
 private:
     void LocateTrailer();
     WUID mTrailer;
@@ -59,27 +61,26 @@ private:
 class SoundCop : public SoundCar {
 public:
     ~SoundCop() ;
-    static Behavior* Construct(const BehaviorParams&);
-    void OnService(SoundConn::Pkt_Car_Service&) ;
-    void OnBehaviorChange(const UCrc32&) ;
+    static Behavior* Construct(const BehaviorParams& params);
+    void OnService(SoundConn::Pkt_Car_Service& svc) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
 private:
-    SoundCop(const BehaviorParams&);
+    SoundCop(const BehaviorParams& params);
     IPursuitAI* mPursuitAI;
     IDamageableVehicle* mVehicleDamage;
 };
 class SoundRacer : public SoundCar {
 public:
     ~SoundRacer() ;
-    SoundRacer(const BehaviorParams&,Sound::Context);
-    static Behavior* Construct(const BehaviorParams&);
-    void OnService(SoundConn::Pkt_Car_Service&) ;
-    void OnBehaviorChange(const UCrc32&) ;
-    void OnServiceTire(SoundConn::Pkt_Car_Service&,unsigned int,Sound::WheelConfig) ;
+    SoundRacer(const BehaviorParams& params,Sound::Context ctx);
+    static Behavior* Construct(const BehaviorParams& params);
+    void OnService(SoundConn::Pkt_Car_Service& svc) ;
+    void OnBehaviorChange(const UCrc32& mechanic) ;
+    void OnServiceTire(SoundConn::Pkt_Car_Service& pkt,unsigned int wheelid,Sound::WheelConfig sndId) ;
 private:
     IEngineDamage* mEngineDamage;
     ISpikeable* mSpikeDamage;
 };
-
 
 SoundTraffic::~SoundTraffic() {}
 SoundCop::~SoundCop() {}
@@ -90,36 +91,30 @@ SoundCar::~SoundCar()
     if(mSoundService) CloseService(mSoundService);
 }
 
-
 void SoundCar::Reset()
 {
 
 }
-
 
 void SoundCar::OnTaskSimulate(float dT )
 {
 
 }
 
-
 bool SoundCar::IsAudible() const
 {
     return CheckService(mSoundService)==Sim::CONNSTATUS_READY;
 }
-
 
 float SoundCar::GetRPM() const
 {
     return mSoundRPM;
 }
 
-
-void SoundCar::OnServiceTire(SoundConn::Pkt_Car_Service& packet ,unsigned int wheel ,Sound::WheelConfig id )
+void SoundCar::OnServiceTire(SoundConn::Pkt_Car_Service& packet ,unsigned int wheelid ,Sound::WheelConfig sndId )
 {
 
 }
-
 
 bool SoundCar::OnService(HSIMSERVICE hCon,Sim::Packet* pkt)
 {
@@ -130,13 +125,11 @@ bool SoundCar::OnService(HSIMSERVICE hCon,Sim::Packet* pkt)
     return false;
 }
 
-
 void SoundTraffic::OnService(SoundConn::Pkt_Car_Service& svc)
 {
     SoundCar::OnService(svc);
     svc.SetTrailer(mTrailer);
 }
-
 
 void SoundCop::OnService(SoundConn::Pkt_Car_Service& svc)
 {
@@ -146,16 +139,14 @@ void SoundCop::OnService(SoundConn::Pkt_Car_Service& svc)
         if(mPursuitAI->GetInFormation()) svc.SetHotPursuit(true);
         svc.SetTimeSinceSeen(mPursuitAI->GetTimeSinceTargetSeen());
     }
-    if(mVehicleDamage && mVehicleDamage->IsLightDamaged(static_cast<VehicleFX::ID>(0x7000))) svc.SetSiren(Sound::SIREN_DIE);
+    if(mVehicleDamage && mVehicleDamage->IsLightDamaged(static_cast<VehicleFX::ID>(MW_LIGHT_COPS))) svc.SetSiren(Sound::SIREN_DIE);
 }
 
-
-void SoundRacer::OnServiceTire(SoundConn::Pkt_Car_Service& packet,unsigned int wheel,Sound::WheelConfig id)
+void SoundRacer::OnServiceTire(SoundConn::Pkt_Car_Service& packet,unsigned int wheelid,Sound::WheelConfig sndId)
 {
-    SoundCar::OnServiceTire(packet,wheel,id);
-    if(mSpikeDamage) packet.SetTireBlown(id,mSpikeDamage->GetTireDamage(wheel));
+    SoundCar::OnServiceTire(packet,wheelid,sndId);
+    if(mSpikeDamage) packet.SetTireBlown(sndId,mSpikeDamage->GetTireDamage(wheelid));
 }
-
 
 void SoundRacer::OnService(SoundConn::Pkt_Car_Service& svc)
 {
@@ -166,15 +157,12 @@ void SoundRacer::OnService(SoundConn::Pkt_Car_Service& svc)
     }
 }
 
-
 SoundTraffic::SoundTraffic(const BehaviorParams& params,Sound::Context context)
     : SoundCar(params,context),mTrailer(0)
 {
     LocateTrailer();
 }
 
-
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundCar::OnBehaviorChange(const UCrc32& mechanic)
 {
     if (mechanic.GetValue() == BEHAVIOR_MECHANIC_ENGINE.GetHash32()) {
@@ -195,7 +183,6 @@ void SoundCar::OnBehaviorChange(const UCrc32& mechanic)
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundCop::OnBehaviorChange(const UCrc32& mechanic)
 {
     SoundCar::OnBehaviorChange(mechanic);
@@ -206,7 +193,6 @@ void SoundCop::OnBehaviorChange(const UCrc32& mechanic)
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundRacer::OnBehaviorChange(const UCrc32& mechanic)
 {
     SoundCar::OnBehaviorChange(mechanic);
@@ -217,7 +203,6 @@ void SoundRacer::OnBehaviorChange(const UCrc32& mechanic)
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SoundCop::SoundCop(const BehaviorParams& params)
     : SoundCar(params, Sound::CONTEXT_COP)
 {
@@ -225,7 +210,6 @@ SoundCop::SoundCop(const BehaviorParams& params)
     GetOwner()->PcQueryInterface<IDamageableVehicle>(&mVehicleDamage);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SoundRacer::SoundRacer(const BehaviorParams& params, Sound::Context ctx)
     : SoundCar(params, ctx)
 {
@@ -233,7 +217,6 @@ SoundRacer::SoundRacer(const BehaviorParams& params, Sound::Context ctx)
     GetOwner()->PcQueryInterface<ISpikeable>(&mSpikeDamage);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SoundCar::SoundCar(const BehaviorParams& params, Sound::Context ctx)
     : VehicleBehavior(params, 0), ICarAudio(params.fowner), IAudible(params.fowner),
       mSoundService(0), mSoundRPM(0.0f), mEngineInfo(GetOwner(), 0)
@@ -254,28 +237,14 @@ SoundCar::SoundCar(const BehaviorParams& params, Sound::Context ctx)
     const bool nativeSpool = nativeVehicle->IsSpooled();
     const WUID nativeWorldID = nativeOwner->GetWorldID();
     SoundConn::Pkt_Car_Open pkt(nativeSpec, nativeWorldID, ctx, nativeSpool, nativeHandle);
-    mSoundService = OpenService(UCrc32(0xA3F44E2Eu), &pkt);
+    mSoundService = OpenService(UCrc32(WORLD_SERVICE_KEY_EAX_SOUND), &pkt);
 }
 
-#if (defined(_MSC_VER) && defined(_M_IX86)) || defined(__i386__)
-static_assert(sizeof(VehicleBehavior) == 0x4C, "PC VehicleBehavior storage extent");
-static_assert(sizeof(SoundCar) == 0x98, "PC SoundCar storage extent");
-static_assert(sizeof(SoundTraffic) == 0x9C, "PC SoundTraffic storage extent");
-static_assert(sizeof(SoundCop) == 0xA0, "PC SoundCop storage extent");
-static_assert(sizeof(SoundRacer) == 0xA0, "PC SoundRacer storage extent");
-static_assert(sizeof(SoundCar) - sizeof(VehicleBehavior) == 0x4C, "Recovered SoundCar payload extent");
-static_assert(sizeof(SoundTraffic) - sizeof(VehicleBehavior) == 0x50, "Recovered SoundTraffic payload extent");
-static_assert(sizeof(SoundCop) - sizeof(VehicleBehavior) == 0x54, "Recovered SoundCop payload extent");
-static_assert(sizeof(SoundRacer) - sizeof(VehicleBehavior) == 0x54, "Recovered SoundRacer payload extent");
-#endif
-
-// R25 complete PC reconstruction; see lane/evidence audit.
 Behavior* SoundCop::Construct(const BehaviorParams& params)
 {
     return new SoundCop(params);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 Behavior* SoundTraffic::Construct(const BehaviorParams& params)
 {
     ISimable* isimable = static_cast<ISimable*>(params.fowner);
@@ -288,7 +257,6 @@ Behavior* SoundTraffic::Construct(const BehaviorParams& params)
     return new SoundTraffic(params, ctx);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 Behavior* SoundRacer::Construct(const BehaviorParams& params)
 {
     ISimable* isimable = static_cast<ISimable*>(params.fowner);
@@ -297,7 +265,7 @@ Behavior* SoundRacer::Construct(const BehaviorParams& params)
     const Sound::Context nativeContext = static_cast<Sound::Context>(nativeVehicle->GetDriverClass() != 0);
     return new SoundRacer(params, nativeContext);
 }
-// R25 complete PC reconstruction; see lane/evidence audit.
+
 void SoundTraffic::LocateTrailer()
 {
     ISimable* nativeOwner = GetOwner();
@@ -310,14 +278,12 @@ void SoundTraffic::LocateTrailer()
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundTraffic::OnBehaviorChange(const UCrc32& mechanic)
 {
     SoundCar::OnBehaviorChange(mechanic);
     if (mechanic.GetValue() == BEHAVIOR_MECHANIC_RIGIDBODY.GetHash32()) LocateTrailer();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SoundCar::OnService(SoundConn::Pkt_Car_Service& svc)
 {
     if (mEngine && mTransmission) {

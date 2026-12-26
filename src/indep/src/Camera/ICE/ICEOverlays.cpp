@@ -1,10 +1,11 @@
+#include "../../Identifiers/AnimationFlags.hpp"
 #include "../../frontend/fenginterfaces/FEngInterface.hpp"
 #include "../../Main/Event.h"
 
 class ELoadingScreenOff : public Event
 {
 public:
-    // Original nested type record 0x01206BE4.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -13,8 +14,6 @@ public:
     virtual const char* GetEventName() const;
 };
 
-// Original IceOverlay type00994FAC, globals009B45FC/009B4608.
-// Declaration placed in its original consumer; exact type header placement is open.
 namespace ICE { struct IceOverlay { unsigned char nOverlay; char* sName; }; }
 ICE::IceOverlay gIceOverlays[5]={
     {0,const_cast<char*>("<NONE>")},{1,const_cast<char*>("FLASHERS.fng")},{2,const_cast<char*>("BLACK_FADE_OUT.fng")},
@@ -23,11 +22,10 @@ ICE::IceOverlay gIceOverlays[5]={
 static unsigned char gOverlay;
 namespace ICE
 {
-    char* GetOverlayName(unsigned char);
-    unsigned char GetRelativeOverlay(unsigned char,int);
-    void ShowOverlay(unsigned char); void HideOverlay();
+    char* GetOverlayName(unsigned char overlay);
+    unsigned char GetRelativeOverlay(unsigned char overlay,int inc);
+    void ShowOverlay(unsigned char overlay); void HideOverlay();
 }
-
 
 static int GetOverlayIndex(unsigned char overlay)
 {
@@ -41,12 +39,10 @@ static int GetOverlayIndex(unsigned char overlay)
     return index;
 }
 
-
 char* ICE::GetOverlayName(unsigned char overlay)
 {
     return gIceOverlays[GetOverlayIndex(overlay)].sName;
 }
-
 
 unsigned char ICE::GetRelativeOverlay(unsigned char overlay,int increment)
 {
@@ -55,10 +51,9 @@ unsigned char ICE::GetRelativeOverlay(unsigned char overlay,int increment)
     return gIceOverlays[index%5].nOverlay;
 }
 
-
 void ICE::ShowOverlay(unsigned char overlay)
 {
-    if (overlay!=0 && ((gOverlay&0x7f)==0 || (gOverlay&0x80)!=0))
+    if (overlay!=0 && ((gOverlay&CAMERA_OVERLAY_ID_MASK)==0 || (gOverlay&CAMERA_OVERLAY_PENDING_POP)!=0))
     {
         new ELoadingScreenOff();
         gOverlay=overlay;
@@ -66,16 +61,15 @@ void ICE::ShowOverlay(unsigned char overlay)
     }
 }
 
-
 void ICE::HideOverlay()
 {
-    if ((gOverlay&0x7f)!=0)
+    if ((gOverlay&CAMERA_OVERLAY_ID_MASK)!=0)
     {
-        if (cFEng::Get()->IsPackagePushed(GetOverlayName(static_cast<unsigned char>(gOverlay&0x7f))))
+        if (cFEng::Get()->IsPackagePushed(GetOverlayName(static_cast<unsigned char>(gOverlay&CAMERA_OVERLAY_ID_MASK))))
         {
-            cFEng::Get()->PopNoControlPackage(GetOverlayName(static_cast<unsigned char>(gOverlay&0x7f)));
+            cFEng::Get()->PopNoControlPackage(GetOverlayName(static_cast<unsigned char>(gOverlay&CAMERA_OVERLAY_ID_MASK)));
             gOverlay=0;
         }
-        else gOverlay|=0x80;
+        else gOverlay|=CAMERA_OVERLAY_PENDING_POP;
     }
 }

@@ -7,7 +7,6 @@ public:
     static void DoDebugDraws();
     static bool GetDebugState(eDebugableClass value);
 protected:
-    // The release-image base is empty; native construction has no state stores.
-    
+
     void MakeDebugable(eDebugableClass value);
 };

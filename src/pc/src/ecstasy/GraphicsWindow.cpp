@@ -10,24 +10,23 @@
 #include <cstring>
 #include <new>
 
-PAINTSTRUCT graphicsPaintState;          //00988578
-bool windowSoundPaused;                 //00982C50
-int controlKeyPressed;                  //00982C48
-int requestScreenCapture;               //00982BF8
-char* windowTextBuffer;                  //00982C18
-unsigned int windowTextLength;          //00982C1C
-unsigned int windowTextCursor;          //00982C20
-int windowTextCaptureEnabled;           //00982C24
-unsigned int windowTextCapacity;        //00982C28
-bool skipNextTextReturn;                //00982C2C
-unsigned char lastWindowTextCharacter;  //00982C2D
-unsigned char allowExtendedWindowText;  //00982C2F
-unsigned char acceptedWindowTextCharacter = 1; //008F9459
-bool restrictWindowTextPunctuation = true;     //008F945A
+PAINTSTRUCT graphicsPaintState;
+bool windowSoundPaused;
+int controlKeyPressed;
+int requestScreenCapture;
+char* windowTextBuffer;
+unsigned int windowTextLength;
+unsigned int windowTextCursor;
+int windowTextCaptureEnabled;
+unsigned int windowTextCapacity;
+bool skipNextTextReturn;
+unsigned char lastWindowTextCharacter;
+unsigned char allowExtendedWindowText;
+unsigned char acceptedWindowTextCharacter = 1;
+bool restrictWindowTextPunctuation = true;
 extern int windowIsActive;
 extern int ExitTheGameFlag;
 
-// PC006DB6C0..006DB979, including all three native jump tables.
 LRESULT CALLBACK GameWindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 {
     switch (message)
@@ -82,7 +81,7 @@ LRESULT CALLBACK GameWindowProcedure(HWND window, UINT message, WPARAM wParam, L
         if (!ExitTheGameFlag)
         {
             ExitTheGameFlag = 1;
-            // A sent close can run inside GetMessage while minimized.
+
             if (windowedMode && window == gameWindow)
                 PostQuitMessage(0);
         }
@@ -148,7 +147,6 @@ LRESULT CALLBACK GameWindowProcedure(HWND window, UINT message, WPARAM wParam, L
     return DefWindowProcA(window,message,wParam,lParam);
 }
 
-// PC006C2470..006C24A0: DWORD addition, followed by signed clamping.
 void MoveTextCursor(int distance)
 {
     if (!windowTextCaptureEnabled)
@@ -161,7 +159,6 @@ void MoveTextCursor(int distance)
     windowTextCursor = static_cast<unsigned int>(position);
 }
 
-// PC006C2290..006C23C7: all55 observed bytes, in their original order.
 bool IsAllowedTextCharacter(int key)
 {
     const unsigned char characters[55] = {
@@ -177,9 +174,6 @@ bool IsAllowedTextCharacter(int key)
     return false;
 }
 
-// PC006D24E0..006D2798. The native control-character table maps TAB and
-// RETURN to newline, LF to no operation, and ESCAPE to an inserted NUL.
-// The scalar/array deallocator distinction below is also present in EXE.
 void HandleTextInputCharacter(int key)
 {
     if (!windowTextCaptureEnabled)

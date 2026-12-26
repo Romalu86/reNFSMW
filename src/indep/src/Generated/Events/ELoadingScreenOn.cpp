@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../Main/Event.h"
 #include "../../frontend/FEManager.hpp"
 #include "../../frontend/database/FEDatabase.hpp"
@@ -5,14 +6,13 @@
 #include "../../frontend/menuscreens/loading/FELoadingTips.hpp"
 
 bool eIsWidescreen();
-void SetLoadingScreenPackageName(const char*);
+void SetLoadingScreenPackageName(const char* name);
 int FEngMapJoyportToJoyParam(int joyport);
 extern const char* const LoadingBootName;
 extern bool gLoadingScreenActivity;
-extern unsigned char frontendLoadingPhaseDone; // Existing registered PC byte0091CF58.
+extern unsigned char frontendLoadingPhaseDone;
 class FadeScreen { public: static bool IsFadeScreenOn(); };
 
-// Original complete12-byte event dependency; its constructor body is pending.
 class EFadeScreenOff : public Event
 {
 public:
@@ -24,7 +24,6 @@ private:
     int fDurationScript;
 };
 
-// Original generated declaration, FDR19 01207160/0120716C.
 class ELoadingScreenOn : public Event
 {
 public:
@@ -39,7 +38,6 @@ private:
     LoadingScreen::LoadingScreenTypes fLoadingType;
 };
 
-// PC0062D570..0062D6B9. The PC tip table has distinct values27 and28.
 #pragma optimize("w", on)
 ELoadingScreenOn::ELoadingScreenOn(LoadingScreen::LoadingScreenTypes pLoadingType)
     : Event(16),fLoadingType(pLoadingType)
@@ -71,22 +69,19 @@ ELoadingScreenOn::ELoadingScreenOn(LoadingScreen::LoadingScreenTypes pLoadingTyp
             static_cast<unsigned int>(FEngMapJoyportToJoyParam(JoyPort)),false);
     }
     gLoadingScreenActivity=false;
-    if(FadeScreen::IsFadeScreenOn()) new (static_cast<int>(sizeof(EFadeScreenOff))) EFadeScreenOff(0x014035FB);
+    if(FadeScreen::IsFadeScreenOn()) new (static_cast<int>(sizeof(EFadeScreenOff))) EFadeScreenOff(FADE_SCREEN_SCRIPT_LOADING_TRANSITION);
 }
 #pragma optimize("", on)
 
-// PC00622690..00622697. Ordinary Event base destruction supplies the vptr write.
 ELoadingScreenOn::~ELoadingScreenOn()
 {
 }
 
-// PC006226A0..006226A6; installed event table008A7B00.
 const char* ELoadingScreenOn::GetEventName() const
 {
     return "ELoadingScreenOn";
 }
 
-// PC0062D6F0..0062D740; complete StaticData8 and Event-derived object12.
 void ELoadingScreenOn_MakeEvent_Callback(const void* staticData)
 {
     new (static_cast<int>(sizeof(ELoadingScreenOn))) ELoadingScreenOn(static_cast<const ELoadingScreenOn::StaticData*>(staticData)->fLoadingType);

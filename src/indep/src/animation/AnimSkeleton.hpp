@@ -4,10 +4,10 @@ class CAnimSkeleton : public bTNode<CAnimSkeleton> {
 public:
     CAnimSkeleton();
     ~CAnimSkeleton();
-    static void* operator new(std::size_t,const char*);
-    static void operator delete(void*);
-    static void operator delete(void* memory, const char*) noexcept { operator delete(memory); }
-    int Initialize(char*,int);
+    static void* operator new(std::size_t size,const char* allocationName);
+    static void operator delete(void* memory);
+    static void operator delete(void* memory, const char* allocationName) noexcept { operator delete(memory); }
+    int Initialize(char* data,int size);
     void Cleanup();
     void PrintfSkeletonBoneData();
     void SetAssociatedChunk(bChunk* chunk) { mAssocChunk = chunk; }
@@ -26,4 +26,4 @@ private:
     int m_DynLoaderSize;
     EAGL4Anim::Skeleton* m_pSkeleton;
 };
-CAnimSkeleton* GetSkeletonFromList(unsigned int);
+CAnimSkeleton* GetSkeletonFromList(unsigned int nameHash);

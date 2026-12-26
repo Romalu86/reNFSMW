@@ -1,36 +1,31 @@
+#include "../Identifiers/Sound.hpp"
 #include <new>
 #include "../camera/CameraMover.hpp"
 #include "../ecstasy/Ecstasy.hpp"
 #include <cstring>
 #include "EAXTunerCar.hpp"
 
-// PC StateInfo 0x8ee638; all four original fields traced.
-CSTATE_Base::StateInfo EAXTunerCar::s_StateInfo = {static_cast<int>(0x20000u), "EAXTunerCar", &EAXCar::s_StateInfo, &EAXTunerCar::CreateState};
-
+CSTATE_Base::StateInfo EAXTunerCar::s_StateInfo = {static_cast<int>(AUDIO_STATE_KEY_EAX_TUNER_CAR), "EAXTunerCar", &EAXCar::s_StateInfo, &EAXTunerCar::CreateState};
 
 CSTATE_Base::StateInfo* EAXTunerCar::GetStateInfo() const
 {
     return &s_StateInfo;
 }
 
-
 const char* EAXTunerCar::GetStateName() const
 {
     return s_StateInfo.stateName;
 }
-
 
 void EAXTunerCar::PreLoadAssets()
 {
 
 }
 
-
-void EAXTunerCar::ProcessSoundSphere(unsigned int id , int mode , bVector3* position , float radius )
+void EAXTunerCar::ProcessSoundSphere(unsigned int unamehash , int nparamid , bVector3* pv3pos , float fradius )
 {
 
 }
-
 
 void EAXTunerCar::UpdateParams(float t)
 {
@@ -42,22 +37,20 @@ void EAXTunerCar::UpdateParams(float t)
     }
 }
 
-
 #pragma optimize("y", off)
-int EAXTunerCar::SFXMessage(eSFXMessageType message, unsigned int param1, unsigned int param2)
+int EAXTunerCar::SFXMessage(eSFXMessageType SFXMessageType, unsigned int param1, unsigned int param2)
 {
-    if (static_cast<int>(message) == 1) return 0;
-    if (static_cast<int>(message) == 5) {
+    if (static_cast<int>(SFXMessageType) == 1) return 0;
+    if (static_cast<int>(SFXMessageType) == 5) {
         BottomOutPlay = true;
         BottomOutIntensity = static_cast<int>(param1 >> 8);
-    } else if (static_cast<int>(message) == 6) {
+    } else if (static_cast<int>(SFXMessageType) == 6) {
         std::memcpy(&TrunkBounceInstensity, &param1, sizeof(param1));
         TrunkBouncePlay = true;
     }
-    return EAXCar::SFXMessage(message, param1, param2);
+    return EAXCar::SFXMessage(SFXMessageType, param1, param2);
 }
 #pragma optimize("", on)
-
 
 int EAXTunerCar::UpdateRotation()
 {
@@ -65,12 +58,10 @@ int EAXTunerCar::UpdateRotation()
     return 0;
 }
 
-
 void EAXTunerCar::FirstUpdate(float t )
 {
     bFirstUpdate = false;
 }
-
 
 EAXTunerCar::EAXTunerCar()
 {
@@ -81,13 +72,11 @@ EAXTunerCar::EAXTunerCar()
     bFirstUpdate = true;
 }
 
-
 EAXTunerCar::~EAXTunerCar()
 {
 
 }
 
-// PC 004B9FE0; R24 independent native audit in evidence.
 void EAXTunerCar::UpdatePov()
 {
     CameraMover* cm=eGetView(1,false)->GetCameraMover();
@@ -100,7 +89,6 @@ void EAXTunerCar::UpdatePov()
     }
 }
 
-// PC 004B9E60; native allocation, null result and constructor unwind path.
 CSTATE_Base* EAXTunerCar::CreateState(unsigned int allocator)
 {
     const char* debug_name = s_StateInfo.stateName;

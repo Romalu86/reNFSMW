@@ -1,3 +1,5 @@
+#include "../../Identifiers/MenuFlags.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "../../feng/FEGameInterface.h"
 #include "FEngInterfaceFEObjects.hpp"
 #include "../FEPackageManager.hpp"
@@ -9,42 +11,38 @@
 #include "../../feng/FEMouse.h"
 #include "../../../bware/inc/bware.hpp"
 
-// Original complete named receiver fields: PC vptr+0, bool+4, game mode+8.
-// Inherited virtual contracts and connected renderer/joy ABI remain partial.
 class cFEngGameInterface : public FEGameInterface
 {
 public:
     static cFEngGameInterface* pInstance;
     cFEngGameInterface();
     virtual ~cFEngGameInterface();
-    bool LoadResources(FEPackage*,int,FEResourceRequest*) ;
-    bool UnloadResources(FEPackage*,int,FEResourceRequest*) ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    void NotifySoundMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    void GenerateRenderContext(unsigned short,FEObject*) ;
-    bool GetContextTransform(unsigned short,FEMatrix4&) ;
-    void RenderObject(FEObject*) ;
-    void GetViewTransformation(FEMatrix4*) ;
-    void BeginPackageRendering(FEPackage*) ;
-    void EndPackageRendering(FEPackage*) ;
-    unsigned char* GetPackageData(const char*,unsigned char**,bool&) ;
-    void PackageWasLoaded(FEPackage*) ;
-    bool PackageWillUnload(FEPackage*) ;
-    unsigned int GetJoyPadMask(unsigned char) ;
-    void GetMouseInfo(FEMouseInfo&) ;
-    bool DoesPointTouchObject(float,float,FEObject*) ;
-    void OutputWarning(const char*,FEng_WarningLevel) ;
+    bool LoadResources(FEPackage* pPackage,int Count,FEResourceRequest* pList) ;
+    bool UnloadResources(FEPackage* pPackage,int Count,FEResourceRequest* pList) ;
+    void NotificationMessage(unsigned int Message,FEObject* pObject,unsigned int Param1,unsigned int Param2) ;
+    void NotifySoundMessage(unsigned int Message,FEObject* pObject,unsigned int ControlMask,unsigned int pPackagePtr) ;
+    void GenerateRenderContext(unsigned short uContext,FEObject* pObject) ;
+    bool GetContextTransform(unsigned short uContext,FEMatrix4& Matrix) ;
+    void RenderObject(FEObject* pObject) ;
+    void GetViewTransformation(FEMatrix4* pView) ;
+    void BeginPackageRendering(FEPackage* pPackage) ;
+    void EndPackageRendering(FEPackage* pPackage) ;
+    unsigned char* GetPackageData(const char* pPackageName,unsigned char** pBlockStart,bool& bDeleteBlock) ;
+    void PackageWasLoaded(FEPackage* pPackage) ;
+    bool PackageWillUnload(FEPackage* pPackage) ;
+    unsigned int GetJoyPadMask(unsigned char feng_pad_index) ;
+    void GetMouseInfo(FEMouseInfo& Info) ;
+    bool DoesPointTouchObject(float xPos,float yPos,FEObject* pButton) ;
+    void OutputWarning(const char* pString,FEng_WarningLevel WarningLevel) ;
 private:
     bool RenderThisPackage;
     int iGameMode;
 };
 
-// Original singleton; native zero-filled pointer0091CAD4.
 #pragma bss_seg(push, ".bss$W67")
 cFEngGameInterface* cFEngGameInterface::pInstance;
 #pragma bss_seg(pop)
 
-// PC 00516300; GetBaseName__FPcPCc.
 static char* GetBaseName(char* destination, const char* filename)
 {
     int position=0, first=0;
@@ -65,21 +63,18 @@ static char* GetBaseName(char* destination, const char* filename)
     return destination;
 }
 
-// PC 005254E0; __18cFEngGameInterface.
 cFEngGameInterface::cFEngGameInterface()
 {
     RenderThisPackage=true;
     iGameMode=0;
 }
 
-// PC 00516440; _$_18cFEngGameInterface.
 cFEngGameInterface::~cFEngGameInterface()
 {
 
 }
 
-// PC 00516450; LoadResources__18cFEngGameInterfaceP9FEPackageiP17FEResourceRequest.
-bool cFEngGameInterface::LoadResources(FEPackage* package , int count, FEResourceRequest* requests)
+bool cFEngGameInterface::LoadResources(FEPackage* pPackage , int count, FEResourceRequest* requests)
 {
     char filename[256];
     for (int i=0;i<count;++i)
@@ -97,40 +92,35 @@ bool cFEngGameInterface::LoadResources(FEPackage* package , int count, FEResourc
     return true;
 }
 
-// PC 005164F0; UnloadResources__18cFEngGameInterfaceP9FEPackageiP17FEResourceRequest.
-bool cFEngGameInterface::UnloadResources(FEPackage* package , int count, FEResourceRequest* requests)
+bool cFEngGameInterface::UnloadResources(FEPackage* pPackage , int count, FEResourceRequest* requests)
 {
     for (int i=0;i<count;++i)
         if (requests[i].Type==4) bFree(reinterpret_cast<void*>(requests[i].Handle));
     return true;
 }
 
-// PC 00516520; NotificationMessage__18cFEngGameInterfaceUiP8FEObjectUiUi.
 void cFEngGameInterface::NotificationMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2)
 {
-    if (message==0x05922615u || message==0x7E4D1288u) return;
+    if (message==FE_KEY_DISABLE_INPUTS || message==FE_KEY_ENABLE_INPUTS) return;
     FEPackageManager::Get()->NotificationMessage(message,object,param1,param2);
 }
 
-// PC 00516560; NotifySoundMessage__18cFEngGameInterfaceUiP8FEObjectUiUi.
-void cFEngGameInterface::NotifySoundMessage(unsigned int message, FEObject* object, unsigned int param1, unsigned int param2)
+void cFEngGameInterface::NotifySoundMessage(unsigned int message, FEObject* object, unsigned int ControlMask, unsigned int pPackagePtr)
 {
-    FEPackageManager::Get()->NotifySoundMessage(message,object,param1,param2);
+    FEPackageManager::Get()->NotifySoundMessage(message,object,ControlMask,pPackagePtr);
 }
 
-// PC 00516590; GenerateRenderContext__18cFEngGameInterfaceUsP8FEObject.
-void cFEngGameInterface::GenerateRenderContext(unsigned short context, FEObject* object)
+void cFEngGameInterface::GenerateRenderContext(unsigned short uContext, FEObject* object)
 {
-    cFEngRender::mInstance->GenerateRenderContext(context,object);
+    cFEngRender::mInstance->GenerateRenderContext(uContext,object);
 }
 
-// PC 005165A0; GetContextTransform__18cFEngGameInterfaceUsR9FEMatrix4.
-bool cFEngGameInterface::GetContextTransform(unsigned short context, FEMatrix4& matrix)
+bool cFEngGameInterface::GetContextTransform(unsigned short uContext, FEMatrix4& matrix)
 {
     matrix.Identify();
-    if (context)
+    if (uContext)
     {
-        RenderContext* current=cFEngRender::mInstance->GetRenderContext(context);
+        RenderContext* current=cFEngRender::mInstance->GetRenderContext(uContext);
         if (current)
         {
             matrix.m11=current->matrix.v0.x;
@@ -154,60 +144,51 @@ bool cFEngGameInterface::GetContextTransform(unsigned short context, FEMatrix4& 
     return true;
 }
 
-// PC 00516690; GetViewTransformation__18cFEngGameInterfaceP9FEMatrix4.
-void cFEngGameInterface::GetViewTransformation(FEMatrix4* matrix)
+void cFEngGameInterface::GetViewTransformation(FEMatrix4* pView)
 {
-    matrix->Identify();
+    pView->Identify();
 }
 
-// PC 00516710; EndPackageRendering__18cFEngGameInterfaceP9FEPackage.
-void cFEngGameInterface::EndPackageRendering(FEPackage* package)
+void cFEngGameInterface::EndPackageRendering(FEPackage* pPackage)
 {
-    cFEngRender::mInstance->PackageFinished(package);
+    cFEngRender::mInstance->PackageFinished(pPackage);
 }
 
-// PC 00516840; GetPackageData__18cFEngGameInterfacePCcPPUcRb.
-unsigned char* cFEngGameInterface::GetPackageData(const char* name, unsigned char** data , bool& allocated)
+unsigned char* cFEngGameInterface::GetPackageData(const char* pPackageName, unsigned char** pBlockStart , bool& bDeleteBlock)
 {
-    allocated=false;
-    return static_cast<unsigned char*>(FEPackageManager::Get()->GetPackageData(name));
+    bDeleteBlock=false;
+    return static_cast<unsigned char*>(FEPackageManager::Get()->GetPackageData(pPackageName));
 }
 
-// PC 00516860; GetJoyPadMask__18cFEngGameInterfaceUc.
-unsigned int cFEngGameInterface::GetJoyPadMask(unsigned char index)
+unsigned int cFEngGameInterface::GetJoyPadMask(unsigned char feng_pad_index)
 {
-    return cFEngJoyInput::mInstance->GetJoyPadMask(index);
+    return cFEngJoyInput::mInstance->GetJoyPadMask(feng_pad_index);
 }
 
-// PC 005168C0; OutputWarning__18cFEngGameInterfacePCc17FEng_WarningLevel.
-void cFEngGameInterface::OutputWarning(const char* text , FEng_WarningLevel level )
+void cFEngGameInterface::OutputWarning(const char* pString , FEng_WarningLevel WarningLevel )
 {
 
 }
 
-// PC 0054EA20; DoesPointTouchObject__18cFEngGameInterfaceffP8FEObject.
-bool cFEngGameInterface::DoesPointTouchObject(float x, float y, FEObject* object)
+bool cFEngGameInterface::DoesPointTouchObject(float xPos, float yPos, FEObject* pButton)
 {
-    return FEngTestForIntersection(x,y,object);
+    return FEngTestForIntersection(xPos,yPos,pButton);
 }
 
 RenderObjectDisconnect::RenderObjectDisconnect() {}
 
-// PC 00525640; PackageWillUnload__18cFEngGameInterfaceP9FEPackage.
-bool cFEngGameInterface::PackageWillUnload(FEPackage* package)
+bool cFEngGameInterface::PackageWillUnload(FEPackage* pPackage)
 {
     FEngMovieStopper movieStop;
-    package->ForAllObjects(movieStop);
+    pPackage->ForAllObjects(movieStop);
     RenderObjectDisconnect disconnect;
     disconnect.pFEngRenderer=cFEngRender::mInstance;
-    disconnect.PkgRenderInfo=HACK_FEPkgMgr_GetPackageRenderInfo(package);
-    package->ForAllObjects(disconnect);
-    FEPackageManager::Get()->PackageWillBeUnloaded(package);
+    disconnect.PkgRenderInfo=HACK_FEPkgMgr_GetPackageRenderInfo(pPackage);
+    pPackage->ForAllObjects(disconnect);
+    FEPackageManager::Get()->PackageWillBeUnloaded(pPackage);
     return true;
 }
 
-
-// Original static colors; native CRT initializers 008863F0/00886400/00886410.
 #pragma bss_seg(push, ".bss$731")
 static FEColor gNormal(0xFFE6E6C8u);
 #pragma bss_seg(pop)
@@ -221,11 +202,10 @@ const char* FEngPleaseRenderSinglePackage=0;
 extern int g_discErrorOccured;
 #include "../../../../pc/src/Input/PCMouseInput.hpp"
 
-
 void cFEngGameInterface::RenderObject(FEObject* pObject)
 {
     bool visible=!(pObject->Flags&1)&&RenderThisPackage;
-    if(pObject->Flags&0x10)
+    if(pObject->Flags&FE_APPLY_GAME_MODE_TINT)
     {
         if(iGameMode==0)pObject->GetObjData()->Col=gNormal;
         else if(iGameMode==1)pObject->GetObjData()->Col=gTint;
@@ -234,16 +214,14 @@ void cFEngGameInterface::RenderObject(FEObject* pObject)
     if(visible)cFEngRender::mInstance->AddToRenderList(pObject);
 }
 
-
 void cFEngGameInterface::BeginPackageRendering(FEPackage* pPackage)
 {
     RenderThisPackage=true;
-    if(g_discErrorOccured&&pPackage->GetNameHash()!=0x942C98B5u)RenderThisPackage=false;
+    if(g_discErrorOccured&&pPackage->GetNameHash()!=FE_KEY_DISCERROR_FNG)RenderThisPackage=false;
     if(FEngPleaseRenderSinglePackage&&FEHashUpper(FEngPleaseRenderSinglePackage)!=pPackage->GetNameHash())RenderThisPackage=false;
     if(!FEPackageManager::Get()->GetVisibility(pPackage->GetName()))RenderThisPackage=false;
     cFEngRender::mInstance->PrepForPackage(pPackage);
 }
-
 
 void HackClearCache(FEPackage* pkg)
 {
@@ -252,7 +230,6 @@ void HackClearCache(FEPackage* pkg)
     disconnect.PkgRenderInfo=HACK_FEPkgMgr_GetPackageRenderInfo(pkg);
     pkg->ForAllObjects(disconnect);
 }
-
 
 void cFEngGameInterface::GetMouseInfo(FEMouseInfo& Info)
 {

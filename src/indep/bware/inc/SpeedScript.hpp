@@ -1,7 +1,6 @@
 #pragma once
 #include "bMath.hpp"
 
-// Original type/member names. Sizes and offsets independently established by PC.
 struct SpeedScriptFile
 {
     char Filename[80];
@@ -21,14 +20,14 @@ struct SpeedScriptEntry
 class SpeedScript
 {
 public:
-    int NumFiles;                    // PC +000
-    SpeedScriptFile FileTable[4];     // +004, stride 0x54
-    int NumEntries;                  // +154
-    int MaxEntries;                  // +158
-    SpeedScriptEntry* EntryTable;     // +15C, stride 12
-    int NextEntryNum;                // +160
-    char ErrorText[256];             // +164
-    void (*ErrorFunction)(const char*); // +264
+    int NumFiles;
+    SpeedScriptFile FileTable[4];
+    int NumEntries;
+    int MaxEntries;
+    SpeedScriptEntry* EntryTable;
+    int NextEntryNum;
+    char ErrorText[256];
+    void (*ErrorFunction)(const char*);
 
     SpeedScript(const char* filename, int reportErrors);
     SpeedScript(const char* name, const char* text, int reportErrors);
@@ -46,7 +45,7 @@ public:
     SpeedScriptEntry* GetCurrentEntry();
     SpeedScriptEntry* GetNextEntry();
     char* GetPositionName();
-    void ResizeEntryTable(int maxEntries);
+    void ResizeEntryTable(int new_size);
     SpeedScriptEntry* AddEntry();
     bool ParseNextWord(char* output, const char* text, int size, int* position, int* line);
     void Init(const char* name, const char* text, int size);

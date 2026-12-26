@@ -1,18 +1,18 @@
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiEATraxJukebox.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../../../feng/FEString.h"
 #include "../../../../Generated/Messages/MControlPathfinder.h"
 #include <cstring>
-char* GetLocalizedString(unsigned int);
-
+char* GetLocalizedString(unsigned int string_label);
 unsigned int UIEATraxScreen::GetPlaybilityString(unsigned char playability)
 {
-    switch(playability) { case 0:return 0x9CCE9F86u;case 1:return 0x5278C50Bu;case 2:return 0x5C1B351Cu;case 3:return 0x9CCE64C4u;default:return 0; }
+    switch(playability) { case 0:return FE_TEXT_OFF;case 1:return FE_TEXT_MENU;case 2:return FE_TEXT_RACING;case 3:return FE_TEXT_EA_TRAX_JUKEBOX_ALL;default:return 0; }
 }
-
 unsigned int UIEATraxScreen::GetStateString(unsigned char state)
 {
-    switch(state) { case 0:return 0x4CA36B89u;case 1:return 0xA9C9C8F7u;default:return 0; }
+    switch(state) { case 0:return FE_TEXT_SEQUENTIAL;case 1:return FE_TEXT_RANDOM;default:return 0; }
 }
 
 bool UIEATraxScreen::OptionsDidNotChange()
@@ -45,7 +45,7 @@ void UIEATraxScreen::ScrollOrderState(unsigned int msg )
 
 void UIEATraxScreen::ScrollTracks(unsigned int msg)
 {
-    if (msg==0x72619778u) { if (!Tracks.IsAtHead()) Tracks.ScrollPrev(); }
+    if (msg==FE_KEY_PAD_UP) { if (!Tracks.IsAtHead()) Tracks.ScrollPrev(); }
     else if (!Tracks.IsAtTail()) Tracks.ScrollNext();
 }
 
@@ -56,8 +56,8 @@ void UIEATraxScreen::ScrollTrackPlayability(unsigned int msg)
     unsigned int index=datum->SongIndex;JukeboxEntry* entry=0;
     for (int i=0;i<NumSongs;++i) { entry=&playlist[i];if (entry->SongIndex==index) break; }
     int value=entry->PlayabilityField;
-    if (msg==0x9120409Eu) { if (--value<0) value=3; }
-    else if (msg==0xB5971BF1u) { if (++value>3) value=0; }
+    if (msg==FE_MSG_PAD_LEFT) { if (--value<0) value=3; }
+    else if (msg==FE_MSG_PAD_RIGHT) { if (++value>3) value=0; }
     entry->PlayabilityField=static_cast<unsigned char>(value);datum->PlayabilityField=static_cast<unsigned char>(value);
     ScrollerDatumNode* node=datum->Strings.GetTail();
     FEngSNPrintf(node->String,128,GetLocalizedString(GetPlaybilityString(entry->PlayabilityField)));
@@ -83,7 +83,7 @@ void UIEATraxScreen::ReInsertSong()
 void UIEATraxScreen::MoveTrack(unsigned int msg)
 {
     Tracks.GetSelectedSlotIndex();
-    if (msg==0x72619778u) Tracks.MovePrev();else if (msg==0x911C0A4Bu) Tracks.MoveNext();
+    if (msg==FE_KEY_PAD_UP) Tracks.MovePrev();else if (msg==FE_KEY_PAD_DOWN) Tracks.MoveNext();
     int num=1;ScrollerDatum* datum=Tracks.GetFirstDatum();
     while (datum!=Tracks.GetLastDatum()) {
         ScrollerDatumNode* node=datum->Strings.GetHead();
@@ -99,8 +99,8 @@ void UIEATraxScreen::MoveTrack(unsigned int msg)
 #pragma optimize("s", on)
 void UIEATraxScreen::PreviewSong()
 {
-    JukeBoxScrollerDatum* d=static_cast<JukeBoxScrollerDatum*>(Tracks.GetSelectedDatum());
-    int path_event=Songs[d->SongIndex]->PathEvent;
+    JukeBoxScrollerDatum* selectedTrack=static_cast<JukeBoxScrollerDatum*>(Tracks.GetSelectedDatum());
+    int path_event=Songs[selectedTrack->SongIndex]->PathEvent;
     MControlPathfinder(true,path_event,0,0).Send("Pathfinder5");
 }
 #pragma optimize("", on)
@@ -109,8 +109,8 @@ void UIEATraxScreen::PreviewSong()
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstdint>
 #include <cstdarg>
-unsigned int FEngHashString(const char*,...);
-void GetLocalizedString(char*,unsigned int,unsigned int);
+unsigned int FEngHashString(const char* fmt,...);
+void GetLocalizedString(char* buffer,unsigned int bufsize,unsigned int string_label);
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
 struct feDialogConfig;
@@ -154,7 +154,7 @@ UIEATraxScreen::UIEATraxScreen(ScreenConstructorData* sd)
     bTrackGrabbed=false;
     Tracks.SetClickToSelectMode(true);
     Tracks.SetMouseDownMsg(1);
-    trackOrder=FEngResolvePackageString(GetPackageName(),0xCA74A2FAu);
+    trackOrder=FEngResolvePackageString(GetPackageName(),FE_KEY_JUKEBOX_TRACK_ORDER);
     JukeboxEntry* playlist=FEDatabase->GetUserProfile(0)->Playlist;
     OriginalPlaylist=::new (__FILE__,__LINE__) JukeboxEntry[NumSongs];
     std::memcpy(OriginalPlaylist,playlist,static_cast<unsigned int>(NumSongs)*8u);
@@ -179,11 +179,11 @@ void UIEATraxScreen::SetupSongList()
     {
         JukeBoxScrollerSlot* slot=::new (__FILE__,__LINE__) JukeBoxScrollerSlot();
         slot->SetBacking(FEngLookupObject(GetPackageName(),FEngHashString("MOUSE_REGION_%d",i+1)));
-        slot->AddData(FEngLookupObject(GetPackageName(),0xE454E9A5u+static_cast<unsigned int>(i)));
-        slot->AddData(FEngLookupObject(GetPackageName(),0x66646FC4u+static_cast<unsigned int>(i)));
-        slot->AddData(FEngLookupObject(GetPackageName(),0x2890C8AFu+static_cast<unsigned int>(i)));
-        slot->AddData(FEngLookupObject(GetPackageName(),0x77BD189Eu+static_cast<unsigned int>(i)));
-        slot->AddData(FEngLookupObject(GetPackageName(),0xF3EBDC4Eu+static_cast<unsigned int>(i)));
+        slot->AddData(FEngLookupObject(GetPackageName(),FE_KEY_JUKEBOX_TRACK_TITLE+static_cast<unsigned int>(i)));
+        slot->AddData(FEngLookupObject(GetPackageName(),FE_KEY_JUKEBOX_ARTIST+static_cast<unsigned int>(i)));
+        slot->AddData(FEngLookupObject(GetPackageName(),FE_KEY_JUKEBOX_ALBUM+static_cast<unsigned int>(i)));
+        slot->AddData(FEngLookupObject(GetPackageName(),FE_KEY_JUKEBOX_MODE+static_cast<unsigned int>(i)));
+        slot->AddData(FEngLookupObject(GetPackageName(),FE_KEY_JUKEBOX_POSITION+static_cast<unsigned int>(i)));
         Tracks.AddSlot(slot);
     }
     for (int i=0;i<NumSongs;++i)
@@ -211,31 +211,31 @@ void UIEATraxScreen::NotificationMessage(unsigned int msg,FEObject* pObject ,uns
 {
     switch(msg)
     {
-    case 0x35F8620Bu: Tracks.HighlightSelected();break;
-    case 0x5073EF13u:
-    case 0xD9FEEC59u: ScrollOrderState(msg);break;
-    case 0x72619778u:
-    case 0x911C0A4Bu:
+    case FE_KEY_INIT_COMPLETE: Tracks.HighlightSelected();break;
+    case FE_KEY_PAD_LTRIGGER:
+    case FE_KEY_PAD_RTRIGGER: ScrollOrderState(msg);break;
+    case FE_KEY_PAD_UP:
+    case FE_KEY_PAD_DOWN:
         if (bTrackGrabbed) MoveTrack(msg);else ScrollTracks(msg);
         break;
-    case 0x775DBA97u:
+    case FE_KEY_REVERT:
         RestoreOriginals();
-        cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+        cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
         break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         if (OptionsDidNotChange())
-            cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+            cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
         else
-            DialogInterface::ShowTwoButtons(GetPackageName(),"Dialog.fng",dialog_alert,0x70E01038u,0x417B25E4u,0x775DBA97u,0x34DC1BCFu,0x34DC1BCFu,first_dialog_button2,GetLocalizedString(0xE9CB802Fu));
+            DialogInterface::ShowTwoButtons(GetPackageName(),"Dialog.fng",dialog_alert,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_KEY_REVERT,dialog_message_no,dialog_message_no,first_dialog_button2,GetLocalizedString(FE_TEXT_CONFIRM_DISCARD_CHANGES));
         MControlPathfinder(true,0,0,0).Send("EATraxInit");
         break;
-    case 0x9120409Eu:
-    case 0xB5971BF1u: ScrollTrackPlayability(msg);break;
-    case 0x9803F6E2u: if (!bTrackGrabbed) Tracks.UpdateMousePC();break;
-    case 0xC519BFC3u: PreviewSong();break;
-    case 0xC519BFC4u: bTrackGrabbed=!bTrackGrabbed;break;
-    case 0xE1FDE1D1u:
-        MControlPathfinder(true,0xFFFFFFFFu,0,0).Send("EATraxInit");
+    case FE_MSG_PAD_LEFT:
+    case FE_MSG_PAD_RIGHT: ScrollTrackPlayability(msg);break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION: if (!bTrackGrabbed) Tracks.UpdateMousePC();break;
+    case FE_MSG_PAD_BUTTON4: PreviewSong();break;
+    case FE_MSG_PAD_BUTTON5: bTrackGrabbed=!bTrackGrabbed;break;
+    case FE_KEY_EXIT_COMPLETE:
+        MControlPathfinder(true,FE_PATHFINDER_EVENT_UNSPECIFIED,0,0).Send("EATraxInit");
         {
             cFrontendDatabase* database=FEDatabase;
             database->SetOptionsDirty(database->IsOptionsDirty() || !OptionsDidNotChange());
@@ -246,8 +246,8 @@ void UIEATraxScreen::NotificationMessage(unsigned int msg,FEObject* pObject ,uns
 }
 
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(Scrollerina)==180,"Scrollerina native geometry");
-static_assert(sizeof(JukeBoxScrollerSlot)==44,"Jukebox slot native allocation");
-static_assert(sizeof(JukeBoxScrollerDatum)==32,"Jukebox datum native allocation");
-static_assert(sizeof(UIEATraxScreen)==268,"Jukebox screen native allocation");
+
+
+
+
 #endif

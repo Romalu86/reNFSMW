@@ -1,4 +1,6 @@
-extern "C" float rsqrt(float);
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Sound.hpp"
+extern "C" float rsqrt(float x);
 #include <cmath>
 #include "../EAXSound.hpp"
 #include "../EAXCarState.hpp"
@@ -21,66 +23,56 @@ extern int IsSpeechEnabled;
 extern int IsNISAudioEnabled;
 bool IsWorldDataStreaming(unsigned int strmhandle);
 
-// PC TypeInfo 0x8efd94; all four original fields traced.
 #pragma data_seg(push, ".data$W07")
-SndBase::TypeInfo SFXObj_MomentStrm::s_TypeInfo = {static_cast<int>(0x60u), const_cast<char*>("SFXObj_MomentStrm"), &SndBase::s_TypeInfo, &SFXObj_MomentStrm::CreateObject};
+SndBase::TypeInfo SFXObj_MomentStrm::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_MOMENT_STRM), const_cast<char*>("SFXObj_MomentStrm"), &SndBase::s_TypeInfo, &SFXObj_MomentStrm::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXObj_MomentStrm::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXObj_MomentStrm::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8efda4; all four original fields traced.
-#pragma data_seg(push, ".data$W06")
-SndBase::TypeInfo SFXCTL_3DMomentPos::s_TypeInfo = {static_cast<int>(0x20u), const_cast<char*>("SFXCTL_3DMomentPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DMomentPos::CreateObject};
-#pragma data_seg(pop)
 
+#pragma data_seg(push, ".data$W06")
+SndBase::TypeInfo SFXCTL_3DMomentPos::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_SPATIAL_MOMENT_POS), const_cast<char*>("SFXCTL_3DMomentPos"), &SFXCTL_3DObjPos::s_TypeInfo, &SFXCTL_3DMomentPos::CreateObject};
+#pragma data_seg(pop)
 
 SndBase::TypeInfo* SFXCTL_3DMomentPos::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_3DMomentPos::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXObj_MomentStrm::GetController(int index)
 {
     return index == 0 ? 2 : -1;
 }
 
-
 void SFXObj_MomentStrm::Destroy()
 {
 
 }
-
 
 void SFXObj_MomentStrm::SetupSFX(CSTATE_Base* state)
 {
     BindSoundState(state);
 }
 
-
-void SFXObj_MomentStrm::AttachController(SFXCTL* control)
+void SFXObj_MomentStrm::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_p3DPos = static_cast<SFXCTL_3DObjPos*>(control); break;
+    case 2: m_p3DPos = static_cast<SFXCTL_3DObjPos*>(psfxctl); break;
     }
 }
-
 
 void SFXObj_MomentStrm::ProcessUpdate()
 {
@@ -89,13 +81,12 @@ void SFXObj_MomentStrm::ProcessUpdate()
 
 bool SFXObj_MomentStrm::bHoldStream=false;
 float SFXObj_MomentStrm::m_TimeBeforeRetrigger=0.0f;
-// Provisional original spelling; registered in TEMPORARY_NAMES.
-SFXObj_MomentStrm* pcMomentStream=0;
 
+SFXObj_MomentStrm* pcMomentStream=0;
 
 bool SFXObj_MomentStrm::ShouldStreamPlay(unsigned int key, bool IsQueueing, float dist_sqrd)
 {
-    if (m_CurMoment==key && m_TimeBeforeRetrigger>0.0f && m_CurMoment!=0x5AEFC6A8u && m_CurMoment!=0xA80F0E08u) return false;
+    if (m_CurMoment==key && m_TimeBeforeRetrigger>0.0f && m_CurMoment!=ATTR_COLLECTION_TOLL_BOOTH && m_CurMoment!=ATTR_COLLECTION_WINDOW) return false;
     if (m_CurMoment && bHoldStream && mHeldMoment && IsQueueing) {
         int count=SndCamera::NumPlayers;
         for (int n=0;n<count;++n) {
@@ -118,19 +109,17 @@ bool SFXObj_MomentStrm::ShouldStreamPlay(unsigned int key, bool IsQueueing, floa
     return true;
 }
 
-
 void SFXObj_MomentStrm::CBPlayMomentStream()
 {
     if (bHoldStream) return;
     if (pcMomentStream) {
         Attrib::Gen::aud_moment_strm momentstrm(pcMomentStream->m_CurMoment,0,0);
-        if (momentstrm.GetParent()==0x5A3E90B0u) pcMomentStream->SetDMIX_Input(5,32767);
+        if (momentstrm.GetParent()==AUDIO_MOMENT_KEY_MIXER_BOOST_PARENT) pcMomentStream->SetDMIX_Input(5,32767);
     }
     Speech::Manager::GetSpeechModule(NISSFX_MODULE)->PlayStream(2);
     Speech::Manager::GetSpeechModule(NISSFX_MODULE)->UnPause();
     m_TimeBeforeRetrigger=2.0f;
 }
-
 
 void SFXObj_MomentStrm::CommitStreamReq(UMath::Vector4 pos4, unsigned int collectionkey)
 {
@@ -167,7 +156,6 @@ void SFXObj_MomentStrm::CommitStreamReq(UMath::Vector4 pos4, unsigned int collec
     nismgr->QueStream(STRM_SFX_MOMENT,CBPlayMomentStream,false);
 }
 
-
 SndBase* SFXCTL_3DMomentPos::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)
@@ -175,7 +163,6 @@ SndBase* SFXCTL_3DMomentPos::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) SFXCTL_3DMomentPos;
 }
 
-// PC 004F0BA0; R24 independent native audit in evidence.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void SFXObj_MomentStrm::ReceiveMoment(const MGamePlayMoment& message)
@@ -201,7 +188,7 @@ void SFXObj_MomentStrm::ReceiveMoment(const MGamePlayMoment& message)
     }
     if (ShouldStreamPlay(collectionkey, false, 0.0f)) {
         CommitStreamReq(message.GetPosition(), collectionkey);
-        if (collectionkey == 0x0d6d4198u || collectionkey == 0xa6e3ef3eu)
+        if (collectionkey == AUDIO_MOMENT_KEY_CAR_WORLD_COLLISION || collectionkey == ATTR_COLLECTION_COLLISION)
             mPcCarWorldID = message.GethSimable();
         else mPcCarWorldID = 0;
         bHoldStream = false;
@@ -211,22 +198,21 @@ void SFXObj_MomentStrm::ReceiveMoment(const MGamePlayMoment& message)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 004F0FB0; R24 independent native audit in evidence.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void SFXObj_MomentStrm::ReceivePursuitBreaker(const MPursuitBreaker& message)
 {
-    eMUSIC_TYPE etype = static_cast<SFXObj_PFEATrax*>(g_pEAXSound->GetSFXBase_Object(0x40010010))->GenMusicType();
+    eMUSIC_TYPE etype = static_cast<SFXObj_PFEATrax*>(g_pEAXSound->GetSFXBase_Object(AUDIO_OBJECT_KEY_EA_TRAX_PLAYER))->GenMusicType();
     if (message.GetStartBreaker()) {
         if (!IsWorldDataStreaming(0)) {
             const UCrc32 kind("MomentStrm");
             MGamePlayMoment(UMath::Vector4::kZero, UMath::Vector4::kZero, UMath::Vector4::kZero,
-                            0, etype == static_cast<eMUSIC_TYPE>(1) ? 0x2df96f7du : 0x14d32c41u).Send(kind);
+                            0, etype == static_cast<eMUSIC_TYPE>(1) ? AUDIO_MOMENT_KEY_SPEEDBREAKER_INTERACTIVE : AUDIO_MOMENT_KEY_SPEEDBREAKER_STANDARD).Send(kind);
         }
         const UCrc32 kind("Snd");
         MMiscSound(3).Send(kind);
     } else {
-        if (m_CurMoment == 0x14d32c41u || m_CurMoment == 0x2df96f7du)
+        if (m_CurMoment == AUDIO_MOMENT_KEY_SPEEDBREAKER_STANDARD || m_CurMoment == AUDIO_MOMENT_KEY_SPEEDBREAKER_INTERACTIVE)
             Speech::Manager::GetSpeechModule(0)->GetStreamChannel()->Stop();
         const UCrc32 kind("Snd");
         MMiscSound(4).Send(kind);
@@ -235,16 +221,13 @@ void SFXObj_MomentStrm::ReceivePursuitBreaker(const MPursuitBreaker& message)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// Original FDR10 declarations B6EB08 / BEA888. The constructor and static
-// initialization remain separate dependencies; this table declaration adds no body.
 struct stMomentMapping
 {
     int MarkerType;
     unsigned int MomentType;
-    // The complete native table is already initialized DATA, with no runtime
-    // constructor side effects; constant field initialization receives0credit.
+
 };
-// Native008F20B0..008F2128:15 records,8-byte stride in004F4070/004F40D3.
+
 stMomentMapping g_MomentMappings[15] = {
     {1,2709081123u},{2,3301057294u},{15,3301057294u},{4,3969369658u},
     {5,928015827u},{6,3257093385u},{7,1116845314u},{8,2365063836u},
@@ -252,7 +235,6 @@ stMomentMapping g_MomentMappings[15] = {
     {20,1419589924u},{16,1191356318u},{18,776258275u}
 };
 
-// PC 004F73E0; R24 independent native audit in evidence.
 SFXObj_MomentStrm::~SFXObj_MomentStrm()
 {
     pcMomentStream = 0;
@@ -262,7 +244,6 @@ SFXObj_MomentStrm::~SFXObj_MomentStrm()
     g_pEAXSound->SetSFXBaseObject(0, static_cast<eMAINMAPSTATES>(0), 6, 0);
 }
 
-// PC 004F3FD0; R24 independent native audit in evidence.
 void SFXObj_MomentStrm::InitSFX()
 {
     SndBase::InitSFX();
@@ -292,7 +273,6 @@ void SFXObj_MomentStrm::InitSFX()
     }
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SFXObj_MomentStrm::SFXObj_MomentStrm()
     : mMsgReceiveMoment(Hermes::Handler::PcCreateMember<MGamePlayMoment>(this, &SFXObj_MomentStrm::ReceiveMoment, UCrc32("MomentStrm"), 0)),
       mMsgPursuitBreaker(Hermes::Handler::PcCreateMember<MPursuitBreaker>(this, &SFXObj_MomentStrm::ReceivePursuitBreaker, UCrc32("PursuitBreaker"), 0))
@@ -311,7 +291,6 @@ SFXObj_MomentStrm::SFXObj_MomentStrm()
     mPcExtraMomentFlag = false;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SndBase* SFXObj_MomentStrm::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)

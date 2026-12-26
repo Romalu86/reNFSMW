@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../camera/CameraAI.hpp"
 #include "../../Sim/SimAttachable.h"
 #include "../../World/WorldConn.h"
@@ -14,28 +15,27 @@
 #include "../../interfaces/simables/ISuspension.h"
 class ICETrack;
 
-// Original FDR4 class declared in this source. Named fields are retained;
-// complete historical container/base allocation ABI is not asserted.
+
 class CDActionIce : public CameraAI::Action, public IAttachable
 {
 public:
-    static CameraAI::Action* Construct(CameraAI::Director*);
+    static CameraAI::Action* Construct(CameraAI::Director* director);
     const Attrib::StringKey& GetName() const ;
     Attrib::StringKey GetNext() const ;
     CameraMover* GetMover() ;
-    void SetSpecial(float) ;
-    void Update(float) ;
+    void SetSpecial(float val) ;
+    void Update(float dT) ;
     void Reset() ;
-    CDActionIce(CameraAI::Director*,IPlayer*);
+    CDActionIce(CameraAI::Director* director,IPlayer* player);
     ~CDActionIce() ;
-    bool Attach(UTL::COM::IUnknown*) ;
-    bool Detach(UTL::COM::IUnknown*) ;
-    bool IsAttached(const UTL::COM::IUnknown*) const ;
-    void OnAttached(IAttachable*) ;
-    void OnDetached(IAttachable*) ;
+    bool Attach(UTL::COM::IUnknown* pOther) ;
+    bool Detach(UTL::COM::IUnknown* pOther) ;
+    bool IsAttached(const UTL::COM::IUnknown* pOther) const ;
+    void OnAttached(IAttachable* pOther) ;
+    void OnDetached(IAttachable* pOther) ;
     const IAttachable::List* GetAttachments() const ;
     void AquireCar();
-    void ReleaseCar(bool);
+    void ReleaseCar(bool detach);
 private:
     ActionQueue mActionQ;
     Attrib::StringKey mPrev;
@@ -44,57 +44,57 @@ private:
     IPlayer* mPlayer; Sim::Attachments* mAttachments; IVehicle* mVehicle;
     ICETrack* mTrack; bool mDone;
     ICE::Matrix4 GetAnchorMatrix();
-    void UpdateAnchor(float,const ICE::Matrix4&);
+    void UpdateAnchor(float elapsed,const ICE::Matrix4& matrix);
 };
 
-// PC 00473E00 | PS2 GetName__C11CDActionIce
+
 const Attrib::StringKey& CDActionIce::GetName() const
 { static Attrib::StringKey name("CDActionIce"); return name; }
 
-// PC 00473E80 | PS2 GetNext__C11CDActionIce
+
 Attrib::StringKey CDActionIce::GetNext() const
 { if (mDone) return mPrev; return Attrib::StringKey(""); }
 
-// PC 00473EF0 | PS2 GetMover__11CDActionIce
+
 CameraMover* CDActionIce::GetMover()
 { return mMover; }
 
-// PC 00473F00 | PS2 SetSpecial__11CDActionIcef
+
 void CDActionIce::SetSpecial(float value )
 { }
 
-// PC 0046AA40 | PS2 Reset__11CDActionIce
+
 void CDActionIce::Reset()
 { }
 
-// PC 0046AA20 | PS2 Attach__11CDActionIcePQ33UTL3COM8IUnknown
+
 bool CDActionIce::Attach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Attach(pOther); }
 
-// PC 0046AA30 | PS2 Detach__11CDActionIcePQ33UTL3COM8IUnknown
+
 bool CDActionIce::Detach(UTL::COM::IUnknown* pOther)
 { return mAttachments->Detach(pOther); }
 
-// PC 00473F10 | PS2 IsAttached__C11CDActionIcePCQ33UTL3COM8IUnknown
+
 bool CDActionIce::IsAttached(const UTL::COM::IUnknown* pOther) const
 { return mAttachments->IsAttached(pOther); }
 
-// PC 00473F20 | PS2 OnAttached__11CDActionIceP11IAttachable
-void CDActionIce::OnAttached(IAttachable*)
+
+void CDActionIce::OnAttached(IAttachable* pOther)
 { }
 
-// PC 00473F30 | PS2 GetAttachments__C11CDActionIce
+
 const IAttachable::List* CDActionIce::GetAttachments() const
 { return &mAttachments->GetList(); }
 
-// PC 00473F50 | PS2 OnDetached__11CDActionIceP11IAttachable
+
 void CDActionIce::OnDetached(IAttachable* pOther)
 {
     if (UTL::COM::Comparator(mPlayer)(pOther)) mPlayer=0;
     if (UTL::COM::Comparator(mVehicle)(pOther)) ReleaseCar(false);
 }
 
-// PC 0046AA50 | PS2 ReleaseCar__11CDActionIceb
+
 void CDActionIce::ReleaseCar(bool detach)
 {
     if (mVehicle) {
@@ -108,7 +108,7 @@ bool Tweak_EnableICEAuthoring;
 bool Tweak_ForceICEReplay;
 
 CDActionIce::CDActionIce(CameraAI::Director* director,IPlayer* player)
-    : IAttachable(this),mActionQ(0,0x98C7A2F5u,"CDActionIce",false),mPrev(),mTarget(0),
+    : IAttachable(this),mActionQ(0,WORLD_SERVICE_KEY_DEBUG_ACTION_QUEUE,"CDActionIce",false),mPrev(),mTarget(0),
       mPlayer(player),mVehicle(0),mTrack(0),mDone(false)
 {
     mAttachments=new Sim::Attachments(this);

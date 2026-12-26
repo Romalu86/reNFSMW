@@ -2,9 +2,8 @@
 #include "OnlineMutex.hpp"
 #include "../../bware/inc/bware.hpp"
 extern OnlineMutex lobbyMutex;
-extern "C" int DispListShown(DispListRef*);
-extern "C" void* DispListIndex(DispListRef*,int);
-
+extern "C" int DispListShown(DispListRef* list);
+extern "C" void* DispListIndex(DispListRef* list,int index);
 
 LobbyRooms::LobbyRooms()
 {
@@ -13,7 +12,6 @@ LobbyRooms::LobbyRooms()
     roomUpdateContext=0;
     currentRoomName[0]=0;
 }
-
 
 CreateRoomParamsT::CreateRoomParamsT(char* room_name,bool fail_if_exists,char* room_password,unsigned int room_capacity,unsigned int room_flags)
 {
@@ -24,7 +22,6 @@ CreateRoomParamsT::CreateRoomParamsT(char* room_name,bool fail_if_exists,char* r
     bStrNCpy(password,room_password?room_password:"",19);
 }
 
-
 void LobbyRooms::SetRoomUpdateCB(void (*callback)(void*),void* context)
 {
     lobbyMutex.Lock(0);
@@ -32,7 +29,6 @@ void LobbyRooms::SetRoomUpdateCB(void (*callback)(void*),void* context)
     roomUpdateContext=context;
     lobbyMutex.Unlock(0);
 }
-
 
 int LobbyRooms::GetNumRooms()
 {
@@ -42,7 +38,6 @@ int LobbyRooms::GetNumRooms()
     return count;
 }
 
-
 LobbyApiRoomT* LobbyRooms::GetRoom(int index)
 {
     lobbyMutex.Lock(0);
@@ -50,7 +45,6 @@ LobbyApiRoomT* LobbyRooms::GetRoom(int index)
     lobbyMutex.Unlock(0);
     return room;
 }
-
 
 const char* LobbyRooms::MyRoomName()
 {
@@ -60,17 +54,16 @@ const char* LobbyRooms::MyRoomName()
     return name;
 }
 
-
-void LobbyRooms::RoomsDispListCB(LobbyApiRefT* lobby ,LobbyApiMsgT* message ,void* context)
+void LobbyRooms::RoomsDispListCB(LobbyApiRefT* pRef ,LobbyApiMsgT* message ,void* context)
 {
     LobbyRooms* rooms=static_cast<LobbyRooms*>(context);
     if(rooms->roomUpdateCB)rooms->roomUpdateCB(rooms->roomUpdateContext);
 }
 
 #include "LobbyCore.hpp"
-extern "C" void LobbyApiListFree(LobbyApiRefT*,int,DispListRef*);
-extern "C" DispListRef* LobbyApiListAlloc(LobbyApiRefT*,int,
-    void (*)(LobbyApiRefT*,LobbyApiMsgT*,void*),void*);
+extern "C" void LobbyApiListFree(LobbyApiRefT* lobby,int kind,DispListRef* list);
+extern "C" DispListRef* LobbyApiListAlloc(LobbyApiRefT* lobby,int kind,
+    void (*callback)(LobbyApiRefT*,LobbyApiMsgT*,void*),void* context);
 
 LobbyRooms& LobbyRooms::Instance()
 {

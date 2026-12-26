@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../../FEManager.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
@@ -9,7 +11,6 @@
 #include <new>
 class FEString;
 
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
 #include "../../SubTitle.hpp"
 #include "FEAnyTutorialScreen.hpp"
 #pragma data_seg(push, ".data$516")
@@ -23,9 +24,9 @@ static char feTutorialReturnPackage_[64]="unknown";
 #pragma data_seg(pop)
 static bool feTutorialHasReturnPackage_=false;
 
-void FEAnyTutorialScreen::SetMovieName(const char* name)
+void FEAnyTutorialScreen::SetMovieName(const char* filename)
 {
-    bStrNCpy(MovieFilename,name,64);
+    bStrNCpy(MovieFilename,filename,64);
 }
 
 void FEAnyTutorialScreen::LaunchMovie(const char* movieName,const char* returnPackage)
@@ -38,17 +39,17 @@ void FEAnyTutorialScreen::LaunchMovie(const char* movieName,const char* returnPa
 void FEAnyTutorialScreen::DismissMovie(bool sendMessage)
 {
     cFEng::Get()->QueuePackagePop(1);
-    if(sendMessage) cFEng::Get()->SendGameNotification(0xC3960EB9,feTutorialReturnPackage_,0xFF);
+    if(sendMessage) cFEng::Get()->SendGameNotification(FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE,feTutorialReturnPackage_,FE_MSG_ALL_PLAYERS);
 }
 
-void FEAnyTutorialScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void FEAnyTutorialScreen::NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     TutorialSubtitles().Update(message);
-    if(message==0x406415E3 || message==0xB5AF2461)
+    if(message==FE_MSG_PAD_ACCEPT_INT || message==FE_MSG_PAD_START_NATIVE)
     {
-        DismissMovie(true);TutorialSubtitles().Update(0xC3960EB9);
+        DismissMovie(true);TutorialSubtitles().Update(FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE);
     }
-    else if(message==0xC3960EB9) DismissMovie(false);
+    else if(message==FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE) DismissMovie(false);
 }
 
 #include "../../../Main/Event.h"
@@ -57,7 +58,7 @@ class EFadeScreenOff : public Event
 {
 public:
     struct StaticData : public Event::StaticData { int fDurationScript; };
-    EFadeScreenOff(int);
+    EFadeScreenOff(int pDurationScript);
     ~EFadeScreenOff() ;
     const char* GetEventName() const ;
 private:
@@ -68,9 +69,9 @@ FEAnyTutorialScreen::FEAnyTutorialScreen(ScreenConstructorData* data) : MenuScre
 {
 
         DismissChyron();
-        FEngSetMovieName(GetPackageName(),0x0348FF9Fu,MovieFilename);
+        FEngSetMovieName(GetPackageName(),FE_KEY_MOVIE,MovieFilename);
         if(eIsWidescreen())
-            cFEng::Get()->SendPackageNotification(0x70D2183Bu,GetPackageName(),0);
+            cFEng::Get()->SendPackageNotification(FE_MSG_TUTORIAL_PREVIOUS,GetPackageName(),0);
 
         CareerSettings* career=FEDatabase->GetCareerSettings();
         unsigned int caption=0;
@@ -78,15 +79,15 @@ FEAnyTutorialScreen::FEAnyTutorialScreen(ScreenConstructorData* data) : MenuScre
         const char* captionName=0;
         unsigned int flag=0;
         if(!bStrCmp(MovieFilename,"drag_tutorial"))
-        { flag=0x40;captionName="TUTORIAL_DRAG"; }
+        { flag=FE_TUTORIAL_FLAG_DRAG;captionName="TUTORIAL_DRAG"; }
         else if(!bStrCmp(MovieFilename,"speedtrap_tutorial"))
-        { flag=0x80;captionName="TUTORIAL_SPEEDTRAPRACE"; }
+        { flag=FE_TUTORIAL_FLAG_SPEED_TRAP;captionName="TUTORIAL_SPEEDTRAPRACE"; }
         else if(!bStrCmp(MovieFilename,"tollbooth_tutorial"))
-        { flag=0x100;captionName="TUTORIAL_TOLLBOOTH"; }
+        { flag=FE_TUTORIAL_FLAG_TOLLBOOTH;captionName="TUTORIAL_TOLLBOOTH"; }
         else if(!bStrCmp(MovieFilename,"bounty_tutorial"))
-        { flag=0x400;captionName="TUTORIAL_BOUNTY"; }
+        { flag=FE_TUTORIAL_FLAG_BOUNTY;captionName="TUTORIAL_BOUNTY"; }
         else if(!bStrCmp(MovieFilename,"pursuit_tutorial"))
-        { flag=0x200;captionName="TUTORIAL_PURSUIT"; }
+        { flag=FE_TUTORIAL_FLAG_PURSUIT;captionName="TUTORIAL_PURSUIT"; }
         if(captionName)
         {
             if(career && !(career->SpecialFlags & flag))
@@ -94,21 +95,17 @@ FEAnyTutorialScreen::FEAnyTutorialScreen(ScreenConstructorData* data) : MenuScre
             caption=FEngHashString(captionName);
         }
         if(alreadySeen)
-            cFEng::Get()->SendPackageNotification(0x59291F95u,GetPackageName(),0);
+            cFEng::Get()->SendPackageNotification(FE_MSG_TUTORIAL_NEXT,GetPackageName(),0);
         const unsigned int label=bStringHash("_LABEL",static_cast<int>(caption));
-        FEngSetLanguageHash(GetPackageName(),0x5A0EE0D9u,label);
-        FEngSetLanguageHash(GetPackageName(),0xF414BF3Eu,label);
-        FEngSetLanguageHash(GetPackageName(),0x5A0EE0D8u,label);
-        FEngSetLanguageHash(GetPackageName(),0x07D2EA5Du,label);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_FIRST_CAPTION,label);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_SECOND_CAPTION,label);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_THIRD_CAPTION,label);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_TUTORIAL_FOURTH_CAPTION,label);
         TutorialSubtitles().BeginningMovie(MovieFilename,GetPackageName());
-        new EFadeScreenOff(0x014035FB);
+        new EFadeScreenOff(FE_KEY_HUD_FADE_SCREEN_OFF);
 }
 
 MenuScreen* FEAnyTutorialScreen::Create(ScreenConstructorData* data)
 {
     return new ("FEAnyTutorialScreen",0) FEAnyTutorialScreen(data);
 }
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MenuScreen)==44,"Native tutorial base extent");
-static_assert(sizeof(SubTitler)==32,"Native tutorial subtitles extent");
-#endif

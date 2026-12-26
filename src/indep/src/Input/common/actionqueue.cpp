@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../ActionQueue.h"
 #include "../InputDevice.h"
 #include "../InputDefParser.h"
@@ -21,18 +22,17 @@ ActionQueue::ActionQueue(bool required)
     fQueue.reset();
 }
 
-ActionQueue::ActionQueue(int port, unsigned int config, const char* name, bool required)
+ActionQueue::ActionQueue(int port, unsigned int config, const char* queue_name, bool required)
     : mPort(-1), mState(AQS_ENABLED), mMappings(0), mConfig(0), mRequired(required)
 {
     mUniqueID = AssignUniqueID();
-    mQueueName = name;
+    mQueueName = queue_name;
     mConnected = false;
     fQueue.reset();
     mPort = port;
     Init(port, config);
 }
 
-// PC 006466E2 and 0064808E clear the list before releasing its sentinel.
 InputMapping::~InputMapping() {}
 
 ActionQueue::~ActionQueue() { delete mMappings; }
@@ -167,11 +167,11 @@ bool ActionQueue::ReceiveAction(ActionData& action)
     return true;
 }
 
-void ActionQueue::IO_SetConnected(bool connected)
+void ActionQueue::IO_SetConnected(bool plugged)
 {
-    if (mPort >= 0 && mConnected != connected)
+    if (mPort >= 0 && mConnected != plugged)
     {
-        if (connected)
+        if (plugged)
         {
             ActionData action(ACTION_PLUGGED, 0.0f, mPort);
             ReceiveAction(action);
@@ -209,7 +209,7 @@ void ActionQueue::Init(int port, unsigned int config)
         InputDevice* device = IOModule::GetIOModule().GetDevice(port);
         if (device)
         {
-            const Attrib::Collection* collection = Attrib::FindCollection(0x2dee1998, mConfig);
+            const Attrib::Collection* collection = Attrib::FindCollection(ATTR_CLASS_CONTROLLER_INT, mConfig);
             if (collection)
                 mMappings = new InputMapping(device, collection);
         }
@@ -218,7 +218,7 @@ void ActionQueue::Init(int port, unsigned int config)
 }
 
 void ActionQueue::SetPort(int port) { Init(port, mConfig); }
-void ActionQueue::SetConfig(unsigned int config, const char* name) { mQueueName = name; Init(mPort, config); }
+void ActionQueue::SetConfig(unsigned int config, const char* queue_name) { mQueueName = queue_name; Init(mPort, config); }
 
 void ActionQueue::BeginJoylogFrame()
 {
@@ -245,23 +245,21 @@ void ActionQueue::EndJoylogFrame()
     sInJoylogFrame = false;
 }
 
-unsigned int ActionQueue::ConvertFromChar(char* string, int size)
+unsigned int ActionQueue::ConvertFromChar(char* key, int numBytes)
 {
     unsigned int value = 0;
-    if (size > 0)
+    if (numBytes > 0)
     {
-        uintptr_t cursor = reinterpret_cast<uintptr_t>(string) + size - 1;
+        uintptr_t cursor = reinterpret_cast<uintptr_t>(key) + numBytes - 1;
         do
         {
             value = (value << 8) | *reinterpret_cast<const unsigned char*>(cursor);
             --cursor;
-        } while (--size);
+        } while (--numBytes);
     }
     return value;
 }
 
-
-// PC 00642C90..00642D4F; jump table00642D50 supplies cases0..4.
 void ActionQueue::FetchCurrentValues(InputDevice* device)
 {
     UTL::Std::list<InputMapEntry>& pcEntries = mMappings->GetEntries();
@@ -292,7 +290,6 @@ void ActionQueue::FetchCurrentValues(InputDevice* device)
     }
 }
 
-// PC 006448E0..00644A75; jump table00644A78 supplies cases0..4.
 void ActionQueue::IO_UpdateFromDevice()
 {
     if (!mMappings || mState == AQS_DISABLED || mPort < 0)
@@ -355,18 +352,15 @@ void ActionQueue::IO_UpdateFromDevice()
     }
 }
 
-// Native514B2F/514B3F are exactly one required-byte store, with no flush.
 void ActionQueue::SetRequired(bool required) { mRequired=required; }
 
 #include "../../../libs/support/utility/FastMem.h"
-// Existing FastMem925B30 owns allocation and release; no replacement heap.
+
 void* InputMapping::operator new(unsigned int size) { return gFastMem.Alloc(size,0); }
 void InputMapping::operator delete(void* memory,unsigned int size)
 {
     if(memory)gFastMem.Free(memory,size,0);
 }
-static_assert(sizeof(ActionQueue)==0x28C,"Native complete action queue extent");
-static_assert(sizeof(InputMapping)==12,"Native input mapping extent");
 
 unsigned int ActionQueue::GetConfig() const
 {

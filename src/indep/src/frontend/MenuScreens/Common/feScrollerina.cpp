@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../../../../../pc/src/Input/PCMouseInput.hpp"
 #include "../../../eaxsound/EAXSound.hpp"
 #include <cmath>
@@ -74,7 +76,7 @@ void Scrollerina::CountListIndices()
 unsigned int Scrollerina::GetNodeIndex(ScrollerDatum* target)
 {
     unsigned int index=1;
-    for (ScrollerDatum* node=Data.GetHead(); node!=Data.EndOfList(); node=node->GetNext(),++index)
+    for (ScrollerDatum* node=Data.GetHead(); node!=Data.EndOfList(); ++index,node=node->GetNext())
         if (target==node) return index;
     return 0;
 }
@@ -123,7 +125,6 @@ void Scrollerina::SetDisabledScripts()
     }
 }
 
-
 void Scrollerina::Update(bool print)
 {
     if (print) Print();
@@ -158,11 +159,11 @@ Scrollerina::Scrollerina(const char* parent_pkg, const char* backing, const char
     pParentPkg(parent_pkg), Slots(), Data(), iNumSlots(0), iNumData(0), iViewHeadDataIndex(0),
     SelectedDatum(0), TopDatum(0), SelectedSlot(0), pBacking(0),
     ScrollBar(parent_pkg,scrollbar,vert,resize,false),
+    vTopLeft(0.0f,0.0f), vSize(0.0f,0.0f),
     bHasScrollBar(true), bViewNeedsSync(false), bWrapped(wrapped),
-    bAlwaysShowBacking(alwaysShowBacking), bVertical(vert), mouseDownMsg(0x406415E3u),
+    bAlwaysShowBacking(alwaysShowBacking), bVertical(vert), mouseDownMsg(FE_MSG_PAD_ACCEPT),
     bInClickToSelectMode(false), pScrollRegion(0)
 {
-    vTopLeft.x=vTopLeft.y=0.0f; vSize.x=vSize.y=0.0f;
     if (backing) {
         pBacking=FEngFindImage(parent_pkg,FEHashUpper(backing));
         FEngGetTopLeft(pBacking,vTopLeft.x,vTopLeft.y);
@@ -376,7 +377,7 @@ bool Scrollerina::ScrollView(int dir)
         if (!SelectedSlot) { SelectedSlot=FindSlotWithDatum(SelectedDatum); HighlightSelected(); }
     } else {
         bViewNeedsSync=true;
-        FEngSetScript(pParentPkg,0x06745352u,0x0016A259u,true);
+        FEngSetScript(pParentPkg,FE_KEY_SCROLLER_PARENT_ITEM,FE_KEY_HIDE,true);
     }
     SetDisabledScripts(); Print();
     if (bHasScrollBar) ScrollBar.Update(iNumSlots,iNumData,iViewHeadDataIndex,GetNodeIndex(SelectedDatum));
@@ -430,8 +431,8 @@ bool Scrollerina::MoveSelected(eScrollDir dir, bool bprint)
         if (SelectedDatum==static_cast<ScrollerDatum*>(Data.HeadNode.Prev)) return false;
         ScrollerDatum* next=SelectedDatum->GetNext();
         SelectedDatum->Remove();
-        bNode* node=SelectedDatum; bNode* previous=next; bNode* following=previous->Next;
-        previous->Next=node; following->Prev=node; node->Prev=previous; node->Next=following;
+        bNode* listNode=SelectedDatum; bNode* previous=next; bNode* following=previous->Next;
+        previous->Next=listNode; following->Prev=listNode; listNode->Prev=previous; listNode->Next=following;
         ScrollerDatum* top=TopDatum;
         if (top==SelectedDatum) TopDatum=static_cast<ScrollerDatum*>(SelectedDatum->Prev);
         else {
@@ -453,10 +454,23 @@ bool Scrollerina::MoveSelected(eScrollDir dir, bool bprint)
 
 void Scrollerina::SetSelectedDatum(unsigned int index)
 {
-    Reset(false);
-    for (unsigned int i=0;i<index;++i) ScrollNext();
+    if (!Slots.IsEmpty()) {
+        SelectedSlot=Slots.GetHead();
+        SelectedDatum=Data.GetHead();
+        TopDatum=SelectedDatum;
+    }
+    for (unsigned int i=0; i<index; ++i) {
+        if (bWrapped) {
+            g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(0));
+            ScrollWrapped(eSD_NEXT);
+        } else {
+            ScrollerDatum* current=SelectedDatum;
+            g_pEAXSound->PlayUISoundFX(static_cast<eMenuSoundTriggers>(
+                current==static_cast<ScrollerDatum*>(Data.HeadNode.Prev) ? 7 : 0));
+            Scroll(eSD_NEXT);
+        }
+    }
 }
-
 void Scrollerina::UpdateMousePC()
 {
     float mouse_x,mouse_y;
@@ -468,12 +482,12 @@ void Scrollerina::UpdateMousePC()
         if (wheel>0.0f)
         {
             ScrollView(-1);
-            cFEng::Get()->QueuePackageMessage(0x704u,pParentPkg,0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_UP,pParentPkg,0);
         }
         else if (wheel<0.0f)
         {
             ScrollView(1);
-            cFEng::Get()->QueuePackageMessage(0x148CD7u,pParentPkg,0);
+            cFEng::Get()->QueuePackageMessage(FE_KEY_DOWN,pParentPkg,0);
         }
         if (!Data.IsEmpty())
         {
@@ -481,7 +495,7 @@ void Scrollerina::UpdateMousePC()
             ScrollerSlot* selected=SelectedSlot;
             for (ScrollerSlot* slot=Slots.GetHead();
                  slot!=Slots.EndOfList() && datum!=Data.EndOfList();
-                 slot=slot->GetNext(),datum=datum->GetNext())
+                 datum=datum->GetNext(),slot=slot->GetNext())
             {
                 if (!datum->IsEnabled()) continue;
                 bVector2 top_left,size;
@@ -510,10 +524,13 @@ void Scrollerina::UpdateMousePC()
     }
     ScrollBar.UpdateMouse();
     int direction=ScrollBar.pcScrollDirection;
-    if (direction==eSD_NONE) DrawScrollBar();
-    else if (direction==eSD_PAGE_NEXT) PageDown();
-    else if (direction==eSD_PAGE_PREV) PageUp();
-    else ScrollView(direction);
+    if (direction!=eSD_NONE)
+    {
+        if (direction==eSD_PAGE_NEXT) PageDown();
+        else if (direction==eSD_PAGE_PREV) PageUp();
+        else ScrollView(direction);
+    }
+    else DrawScrollBar();
 }
 
 void Scrollerina::SetScrollRegionPC(FEObject* region)
@@ -541,10 +558,10 @@ ScrollerDatumNode* ScrollerDatum::Find(const char* name)
     return 0;
 }
 
-ScrollerDatum* Scrollerina::FindDatum(const char* name)
+ScrollerDatum* Scrollerina::FindDatum(const char* to_find)
 {
     for (ScrollerDatum* datum = Data.GetHead(); datum != Data.EndOfList(); datum = datum->GetNext())
-        if (datum->Find(name))
+        if (datum->Find(to_find))
             return datum;
     return 0;
 }

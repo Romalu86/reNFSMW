@@ -1,22 +1,23 @@
+#include "../../../Identifiers/InterfaceValues.hpp"
+#include "../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "../Ingame/uiWorldMap.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 #include "../../../eaxsound/EAXSound.hpp"
 #include "../../../../bware/inc/bMath.hpp"
 #include <math.h>
-
 void CopItem::Draw()
 {
     if (!bHidden)
     {
-        unsigned int color = 0xFFCCCCCCu;
-        if (FlashTimer <= 2) color = 0xFF0000FFu;
-        else if (FlashTimer > 4 && FlashTimer <= 6) color = 0xFFA00000u;
+        unsigned int color = FE_MAP_POLICE_IDLE_COLOR;
+        if (FlashTimer <= 2) color = FE_MAP_POLICE_FLASH_BLUE;
+        else if (FlashTimer > 4 && FlashTimer <= 6) color = FE_MAP_POLICE_FLASH_RED;
         FEObject* icon=pIcon;
         if (icon) icon->SetColor(FEColor(color), false);
         ++FlashTimer; if (FlashTimer > 8) FlashTimer = 1;
     }
 }
-
 void HeliItem::Draw()
 {
     if (!bHidden)
@@ -24,16 +25,15 @@ void HeliItem::Draw()
         float width = 32.0f * bSin(RealTimer.GetSeconds());
         width += 32.0f;
         float x, y;
-        FEObject* obj=pViewCone;
-        FEngGetSize(obj, x, y);
-        FEngSetSize(obj, width, y);
+        FEObject* feObject=pViewCone;
+        FEngGetSize(feObject, x, y);
+        FEngSetSize(feObject, width, y);
         ++FlashTimer; if (FlashTimer > 32) FlashTimer = 1;
     }
 }
-
 void ItemTypeToggle::Act(const char* parent_pkg , unsigned int data)
 {
-    if (data == 0x0C407210u)
+    if (data == FE_KEY_BUTTON_PRESSED)
     {
         bVisibility = !bVisibility;
         FEDatabase->GetGameplaySettings()->SetMapItem(GetType(), bVisibility);
@@ -45,7 +45,7 @@ void ItemTypeToggle::Act(const char* parent_pkg , unsigned int data)
 void ItemTypeToggle::CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y)
 {
     if (FEngTestForIntersection(mouse_x, mouse_y, GetTitleObject()))
-        cFEng::Get()->QueueGameMessage(0x0C407210u, parent_pkg, 0xFF);
+        cFEng::Get()->QueueGameMessage(FE_KEY_BUTTON_PRESSED, parent_pkg, FE_MSG_ALL_PLAYERS);
 }
 
 void ItemTypeToggle::Draw()
@@ -53,13 +53,13 @@ void ItemTypeToggle::Draw()
     FEngAssignStringLanguage(GetTitleObject(), NameHash);
     if (bVisibility)
     {
-        FEngSetScript(pIconGroup, 0x6EBBFB68u, true);
-        if (!FEngIsScriptSet(GetTitleObject(), 0x249DB7B7u)) FEngSetScript(GetTitleObject(), 0x6EBBFB68u, true);
+        FEngSetScript(pIconGroup, FE_KEY_NORMAL, true);
+        if (!FEngIsScriptSet(GetTitleObject(), FE_KEY_HIGHLIGHT)) FEngSetScript(GetTitleObject(), FE_KEY_NORMAL, true);
     }
     else
     {
-        FEngSetScript(pIconGroup, 0x00163C76u, true);
-        if (!FEngIsScriptSet(GetTitleObject(), 0x249DB7B7u)) FEngSetScript(GetTitleObject(), 0x00163C76u, true);
+        FEngSetScript(pIconGroup, FE_KEY_GREY, true);
+        if (!FEngIsScriptSet(GetTitleObject(), FE_KEY_HIGHLIGHT)) FEngSetScript(GetTitleObject(), FE_KEY_GREY, true);
     }
 }
 
@@ -72,13 +72,13 @@ void ItemTypeToggle::UnsetFocus()
 {
     if (!bVisibility && !bExiting)
     {
-        FEngApplyScript(GetTitleObject(), 0x00163C76u, true);
-        FEngApplyScript(pIconGroup, 0x00163C76u, true);
-        if (GetBacking()) FEngApplyScript(GetBacking(), 0x00163C76u, true);
+        FEngApplyScript(GetTitleObject(), FE_KEY_GREY, true);
+        FEngApplyScript(pIconGroup, FE_KEY_GREY, true);
+        if (GetBacking()) FEngApplyScript(GetBacking(), FE_KEY_GREY, true);
     }
     else
     {
-        FEButtonWidget::UnsetFocus(); FEngApplyScript(pIconGroup, 0x6EBBFB68u, true);
+        FEButtonWidget::UnsetFocus(); FEngApplyScript(pIconGroup, FE_KEY_NORMAL, true);
     }
 }
 
@@ -88,9 +88,9 @@ void ItemTypeToggle::SetIcon(FEImage* icon, unsigned int texHash, unsigned int t
     pIcon = icon;
     switch (ItemType)
     {
-    case WMIT_PLAYER_CAR: color = 0xFFABDA4Du; tex_hash = 0xADA85247u; break;
-    case WMIT_COP_CAR: color = 0xFFFFFFFFu; tex_hash = 0xDAC364E9u; break;
-    case WMIT_ROADBLOCK: color = 0xFFFFED00u; tex_hash = 0x123F07E2u; break;
+    case WMIT_PLAYER_CAR: color = FE_MAP_PLAYER_CAR_COLOR; tex_hash = FE_TEXTURE_MINIMAP_ICON_CAR; break;
+    case WMIT_COP_CAR: color = DIALOG_MESSAGE_NOTHING; tex_hash = FE_KEY_COP_CAR_TEXTURE; break;
+    case WMIT_ROADBLOCK: color = FE_MAP_ROADBLOCK_COLOR; tex_hash = FE_KEY_ROADBLOCK_TEXTURE; break;
     default: break;
     }
     FEngSetColor(pIcon, color); FEngSetTextureHash(pIcon, tex_hash);
@@ -223,7 +223,7 @@ void WorldMap::SetupEvent()
 
 void WorldMap::SetupPursuit()
 {
-    FEngSetInvisible(GetPackageName(),0xA808E057u); FEngSetInvisible(GetPackageName(),0x95FDFC4Eu);
+    FEngSetInvisible(GetPackageName(),FE_KEY_WORLD_MAP_PRIMARY); FEngSetInvisible(GetPackageName(),FE_KEY_WORLD_MAP_SECONDARY);
     AddIcons(GIcon::kType_GateSafehouse); AddIcons(GIcon::kType_PursuitBreaker); AddIcons(GIcon::kType_HidingSpot);
     AddCops(); AddRoadBlocks();
 }
@@ -232,7 +232,7 @@ void WorldMap::SetupPursuit()
 #include "../../../Gameplay/GManager.h"
 #include "../../../interfaces/simables/ISimable.h"
 #include <cmath>
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 
 
 void WorldMap::AddIcons(GIcon::Type desiredIconType)
@@ -260,9 +260,9 @@ void WorldMap::AddIcons(GIcon::Type desiredIconType)
 void WorldMap::DrawItemType()
 {
     Minimap::GameplayIconInfo& desiredIconInfo=Minimap::GetGameplayIconInfo(SelectedItem->GetType());
-    FEngSetLanguageHash(GetPackageName(),0x9331FD4Fu,desiredIconInfo.mWorldMapTitle);
-    if (desiredIconInfo.mWorldMapTitle) FEngSetVisible(GetPackageName(),0x9331FD4Fu);
-    else FEngSetInvisible(GetPackageName(),0x9331FD4Fu);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_MAP_TITLE,desiredIconInfo.mWorldMapTitle);
+    if (desiredIconInfo.mWorldMapTitle) FEngSetVisible(GetPackageName(),FE_KEY_MAP_TITLE);
+    else FEngSetInvisible(GetPackageName(),FE_KEY_MAP_TITLE);
 }
 
 void WorldMap::DrawItemStats()
@@ -272,55 +272,55 @@ void WorldMap::DrawItemStats()
     float dx=selected.x-position.z,dy=selected.y-(-position.x);
     float distance=std::sqrt(dx*dx+dy*dy);
     bool metric=FEDatabase->GetGameplaySettings()->SpeedoUnits==1;
-    char* units=GetLocalizedString(metric?0x8569A26Au:0x867DCFD9u);
+    char* units=GetLocalizedString(metric?FE_KEY_HUD_KMS:FE_KEY_HUD_MILES);
     if (SelectedItem->GetType()!=WMIT_PLAYER_CAR)
     {
         float divisor=metric?1000.0f:1600.0f;
-        FEPrintf(GetPackageName(),0xFEEEB39Bu,"%$.1f %s",distance/divisor,units);
-        FEngSetVisible(GetPackageName(),0xFEEEB39Bu);
+        FEPrintf(GetPackageName(),FE_KEY_RACE_LENGTH,"%$.1f %s",distance/divisor,units);
+        FEngSetVisible(GetPackageName(),FE_KEY_RACE_LENGTH);
     }
-    else FEngSetInvisible(GetPackageName(),0xFEEEB39Bu);
+    else FEngSetInvisible(GetPackageName(),FE_KEY_RACE_LENGTH);
     Minimap::GameplayIconInfo& desiredIconInfo=Minimap::GetGameplayIconInfo(SelectedItem->GetType());
     if (desiredIconInfo.mworldIconTexHash)
     {
-        FEngSetTextureHash(GetPackageName(),0x9A5AB124u,desiredIconInfo.mworldIconTexHash);
-        FEngSetVisible(GetPackageName(),0x9A5AB124u);
+        FEngSetTextureHash(GetPackageName(),FE_KEY_ICON_INDICATOR,desiredIconInfo.mworldIconTexHash);
+        FEngSetVisible(GetPackageName(),FE_KEY_ICON_INDICATOR);
     }
-    else FEngSetInvisible(GetPackageName(),0x9A5AB124u);
+    else FEngSetInvisible(GetPackageName(),FE_KEY_ICON_INDICATOR);
 }
 
 void WorldMap::RefreshHeader()
 {
     switch (CurrentView)
     {
-    case 0:FEngSetLanguageHash(GetPackageName(),0xD259525Fu,0xBF55E8B2u);break;
-    case 1:FEngSetLanguageHash(GetPackageName(),0xD259525Fu,0xDFD23484u);break;
-    case 2:FEngSetLanguageHash(GetPackageName(),0xD259525Fu,0xF74B357Du);break;
-    case 3:FEngSetLanguageHash(GetPackageName(),0xD259525Fu,0xFEA872D4u);break;
+    case 0:FEngSetLanguageHash(GetPackageName(),FE_KEY_MENU_SUBTITLE,FE_TEXT_LOCATIONS);break;
+    case 1:FEngSetLanguageHash(GetPackageName(),FE_KEY_MENU_SUBTITLE,FE_TEXT_EVENT);break;
+    case 2:FEngSetLanguageHash(GetPackageName(),FE_KEY_MENU_SUBTITLE,FE_TEXT_RACE_UPPER);break;
+    case 3:FEngSetLanguageHash(GetPackageName(),FE_KEY_MENU_SUBTITLE,FE_TEXT_PURSUIT_UPPER);break;
     }
-    unsigned int zoomHash=0x213587BFu;
-    if (CurrentZoom==1) zoomHash=0x0A9BE7D7u;
-    else if(CurrentZoom==2) zoomHash=0x0A9BE7D8u;
-    else if(CurrentZoom==3) zoomHash=0x0A9BE7DAu;
-    FEngSetLanguageHash(GetPackageName(),0xCB76CE5Bu,zoomHash);
+    unsigned int zoomHash=FE_TEXT_ZOOM_ALL;
+    if (CurrentZoom==1) zoomHash=FE_TEXT_ZOOM15_X;
+    else if(CurrentZoom==2) zoomHash=FE_TEXT_ZOOM20_X;
+    else if(CurrentZoom==3) zoomHash=FE_TEXT_ZOOM30_X;
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_ZOOM_LABEL,zoomHash);
     if (SelectedItem) { DrawItemType(); DrawItemStats(); }
-    else { FEPrintf(GetPackageName(),0x9331FD4Fu,""); FEPrintf(GetPackageName(),0xFEEEB39Bu,""); }
+    else { FEPrintf(GetPackageName(),FE_KEY_MAP_TITLE,""); FEPrintf(GetPackageName(),FE_KEY_RACE_LENGTH,""); }
     if (pCurrentOption && bInToggleMode)
     {
-        FEngSetScript(GetPackageName(),0x5EE23227u,0x6EBBFB68u,true);
-        FEngSetLanguageHash(GetPackageName(),0x9ACD367Au,static_cast<ItemTypeToggle*>(pCurrentOption)->GetVisibility()?0x2C35EC64u:0xBA0A6A2Bu);
-        FEngSetLanguageHash(GetPackageName(),0x51F0064Fu,0x58B828EDu); return;
+        FEngSetScript(GetPackageName(),FE_KEY_MAP_ITEM_PANEL,FE_KEY_NORMAL,true);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_ITEM_TYPE_LABEL,static_cast<ItemTypeToggle*>(pCurrentOption)->GetVisibility()?FE_TEXT_HIDE_ICONS:FE_TEXT_SHOW_ICONS);
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_MAP_DONE_LABEL,FE_TEXT_DONE); return;
     }
     IPlayer* player=IPlayer::First(PLAYER_LOCAL);
     if (player && player->GetSimable())
     {
         if (SelectedItem && SelectedItem->GetIcon())
-        { FEngSetLanguageHash(GetPackageName(),0x9ACD367Au,0x43512519u); FEngSetScript(GetPackageName(),0x5EE23227u,0x6EBBFB68u,true); }
+        { FEngSetLanguageHash(GetPackageName(),FE_KEY_ITEM_TYPE_LABEL,FE_KEY_ACTIVATE_GPS); FEngSetScript(GetPackageName(),FE_KEY_MAP_ITEM_PANEL,FE_KEY_NORMAL,true); }
         else if (mGPSingIcon)
-        { FEngSetLanguageHash(GetPackageName(),0x9ACD367Au,0xF1D0D8A5u); FEngSetScript(GetPackageName(),0x5EE23227u,0x6EBBFB68u,true); }
+        { FEngSetLanguageHash(GetPackageName(),FE_KEY_ITEM_TYPE_LABEL,FE_TEXT_DEACTIVATE_GPS); FEngSetScript(GetPackageName(),FE_KEY_MAP_ITEM_PANEL,FE_KEY_NORMAL,true); }
         else
-        { FEngSetLanguageHash(GetPackageName(),0x9ACD367Au,0x43512519u); FEngSetScript(GetPackageName(),0x5EE23227u,0x00163C76u,true); }
-        FEngSetLanguageHash(GetPackageName(),0x51F0064Fu,0x001335F0u);
+        { FEngSetLanguageHash(GetPackageName(),FE_KEY_ITEM_TYPE_LABEL,FE_KEY_ACTIVATE_GPS); FEngSetScript(GetPackageName(),FE_KEY_MAP_ITEM_PANEL,FE_KEY_GREY,true); }
+        FEngSetLanguageHash(GetPackageName(),FE_KEY_MAP_DONE_LABEL,FE_KEY_BACK);
     }
 }
 
@@ -353,10 +353,10 @@ void WorldMap::PanToPlayer()
     MapStreamer->SetPan(target_pos);
 }
 
-// Existing R23 temporary globals; native mouse coordinates at00987F54/00987F58.
+
 #include "../../../../../pc/src/Input/PCMouseInput.hpp"
 
-// PC 00530A60; native mouse position is the origin of the snap-distance test.
+
 bool WorldMap::SnapCursor()
 {
     bVector2 cursor(static_cast<float>((pcFrontendMouse.GetXPosition()) - 320.0f), static_cast<float>((pcFrontendMouse.GetYPosition()) - 240.0f))
@@ -386,19 +386,19 @@ bool WorldMap::SnapCursor()
         if (snap_to == SelectedItem)
             return false;
         SelectedItem = snap_to;
-        FEngApplyScript(Cursor, 0x001CBF71, true);
+        FEngApplyScript(Cursor, FE_KEY_SNAP, true);
     }
     else
     {
         if (!SelectedItem)
             return false;
-        FEngApplyScript(Cursor, 0x7EFE8FF4, true);
+        FEngApplyScript(Cursor, FE_KEY_MAP_CURSOR_ANIMATION_INT, true);
         SelectedItem = 0;
     }
     return true;
 }
 
-// PC 00530C10; pre-clamp cursor movement and native comparison ordering.
+
 void WorldMap::PanToCursor(float to_zoom)
 {
     bVector2 cursor;
@@ -428,7 +428,7 @@ void WorldMap::PanToCursor(float to_zoom)
     MapStreamer->PanTo(pan_to);
 }
 
-// PC 00530660; two separate native center reads and ordered edge handling.
+
 void WorldMap::MoveCursor(float x, float y)
 {
     float dx;
@@ -504,7 +504,7 @@ void WorldMap::AddMapItemOption(unsigned int name_hash,eWorldMapItemType type)
 {
     ItemTypeToggle* option=::new ("ItemTypeToggle", 0) ItemTypeToggle(name_hash,type,FEDatabase->GetGameplaySettings()->IsMapItemEnabled(type));
     Minimap::GameplayIconInfo& iconInfo=Minimap::GetGameplayIconInfo(type);
-    unsigned int colour=0xFFFFFFFFu;
+    unsigned int colour=FE_MAP_DEFAULT_ICON_COLOR;
     unsigned int tex_hash=0;
     FEObject* iconObj=FEngResolvePackageObject(GetPackageName(),FEngHashString(iconInfo.mElementString,0));
     if (iconObj)
@@ -519,7 +519,7 @@ void WorldMap::AddMapItemOption(unsigned int name_hash,eWorldMapItemType type)
 
 void WorldMap::AddPlayerCar()
 {
-    FEImage* icon=FEngResolvePackageImage(GetPackageName(),0xDD9EF5FFu);
+    FEImage* icon=FEngResolvePackageImage(GetPackageName(),FE_KEY_PLAYERCARINDICATOR);
     IPlayer* player=IPlayer::GetList(PLAYER_LOCAL).begin()[0];
     bVector2 target_pos,target_dir;
     GetVehicleVectors(&target_pos,&target_dir,player->GetSimable());
@@ -551,7 +551,7 @@ void WorldMap::AddRoadBlocks()
         ++img_num;
         TheMapItems.AddTail(::new ("MapItem", 0) MapItem(WMIT_ROADBLOCK,icon,target_pos,world_pos,rot,0));
     }
-    if (img_num>0) AddMapItemOption(0x411F1F86u,WMIT_ROADBLOCK);
+    if (img_num>0) AddMapItemOption(FE_TEXT_ROADBLOCKS,WMIT_ROADBLOCK);
 }
 
 void WorldMap::AddIcon(eWorldMapItemType type,unsigned int icon_hash,GIcon* icon)
@@ -568,8 +568,8 @@ void WorldMap::AddIcon(eWorldMapItemType type,unsigned int icon_hash,GIcon* icon
 }
 
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(MapItem)==56,"MapItem native allocation");
-static_assert(sizeof(ItemTypeToggle)==76,"ItemTypeToggle native allocation");
+
+
 #endif
 
 #include "../../../Gameplay/GRaceStatus.h"
@@ -619,7 +619,7 @@ public:
 class EWorldMapOff : public Event
 {
 public:
-    // Original nested type record 0x01239830.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -648,9 +648,9 @@ void WorldMap::AddCops()
         MapItem* item;
         if ((*iter)->GetVehicleClass().GetValue()==VehicleClass::CHOPPER.GetValue())
         {
-            AddMapItemOption(0xEAD9BD85u,WMIT_COP_HELI);
-            FEObject* icon=FEngResolvePackageObject(GetPackageName(),0xE26BE422u);
-            FEImage* view=FEngResolvePackageImage(GetPackageName(),0x21390E47u);
+            AddMapItemOption(FE_TEXT_HELICOPTER,WMIT_COP_HELI);
+            FEObject* icon=FEngResolvePackageObject(GetPackageName(),FE_KEY_HELICOPTER_ICON_GROUP);
+            FEImage* view=FEngResolvePackageImage(GetPackageName(),FE_KEY_HELICOPTER_LINE_OF_SIGHT);
             item=::new (__FILE__,__LINE__) HeliItem(view,icon,target_pos,world_pos,rot);
         }
         else
@@ -661,19 +661,19 @@ void WorldMap::AddCops()
         }
         TheMapItems.AddTail(item);
     }
-    if (img_num>0) AddMapItemOption(0xEAD6EF6Cu,WMIT_COP_CAR);
+    if (img_num>0) AddMapItemOption(FE_TEXT_COP_CARS,WMIT_COP_CAR);
 }
 
 void WorldMap::Setup()
 {
     SetInitialPositions();
-    FEngSetTextureHash(GetPackageName(),0x000005BCu,0x000005BCu);
-    FEngSetTextureHash(GetPackageName(),0x00000682u,0x00000682u);
-    FEngSetTextureHash(GetPackageName(),0xFBB0B78Eu,0xFBB0B78Eu);
-    TrackMap=static_cast<FEMultiImage*>(FEngResolvePackageObject(GetPackageName(),0x0F365871u));
+    FEngSetTextureHash(GetPackageName(),FE_KEY_LEFT_SHOULDER_BUTTON,FE_KEY_LEFT_SHOULDER_BUTTON);
+    FEngSetTextureHash(GetPackageName(),FE_KEY_RIGHT_SHOULDER_BUTTON,FE_KEY_RIGHT_SHOULDER_BUTTON);
+    FEngSetTextureHash(GetPackageName(),FE_KEY_RIGHT_ANALOG,FE_KEY_RIGHT_ANALOG);
+    TrackMap=static_cast<FEMultiImage*>(FEngResolvePackageObject(GetPackageName(),FE_KEY_TRACK_MAP));
     FEngGetTopLeft(TrackMap,MapTopLeft.x,MapTopLeft.y);
     FEngGetSize(TrackMap,MapSize.x,MapSize.y);
-    Cursor=FEngResolvePackageObject(GetPackageName(),0xF156F6C5u);
+    Cursor=FEngResolvePackageObject(GetPackageName(),FE_KEY_WORLD_MAP_CURSOR);
     int region_unlock=0;
     unsigned char bin=FEDatabase->GetCareerSettings()->CurrentBin;
     if (bin>12) region_unlock=1;
@@ -771,7 +771,7 @@ void WorldMap::PcUpdateMouse()
                 if (pcFrontendMouse.GetPrimaryButton()) leftMouseHeld_=true;
             }
             if (SelectedItem && FEngIsPrimaryReleasedOverRectPC(top_left,size))
-                cFEng::Get()->QueueMessage(0x0C407210u,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFFu)),0xFFu);
+                cFEng::Get()->QueueMessage(FE_KEY_BUTTON_PRESSED,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(DIALOG_MESSAGE_NOTHING)),FE_MSG_ALL_PLAYERS_UINT);
         }
         else
         {
@@ -806,7 +806,7 @@ void WorldMap::UpdateCursor(bool zoom_thing)
     {
         if (!bCursorMoving)
         {
-            cFEng::Get()->SendPackageNotification(0x9F710838u,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+            cFEng::Get()->SendPackageNotification(FE_MSG_MAP_CURSOR_MOVING,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
             bCursorMoving=true;
         }
         MoveCursor(CurrentVelocity.x,CurrentVelocity.y);
@@ -819,7 +819,7 @@ void WorldMap::UpdateCursor(bool zoom_thing)
             float dy=(pos.y)-cursor.y;
             if (std::sqrt(dx*dx+dy*dy)>=(fSnapDist))
             {
-                FEngApplyScript(Cursor,0x7EFE8FF4u,true);
+                FEngApplyScript(Cursor,FE_KEY_MAP_CURSOR_ANIMATION,true);
                 SelectedItem=0;
                 RefreshHeader();
             }
@@ -829,7 +829,7 @@ void WorldMap::UpdateCursor(bool zoom_thing)
     {
         if (bCursorMoving)
         {
-            cFEng::Get()->SendPackageNotification(0x7E6687DAu,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+            cFEng::Get()->SendPackageNotification(FE_MSG_MAP_CURSOR_STOPPED,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
             bCursorMoving=false;
         }
         if (SnapCursor()) RefreshHeader();
@@ -838,19 +838,19 @@ void WorldMap::UpdateCursor(bool zoom_thing)
 
 void WorldMap::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
 {
-    if (msg!=0x0C407210u && (bInToggleMode || (msg!=0x72619778u && msg!=0x911C0A4Bu && msg!=0x9803F6E2u)))
+    if (msg!=FE_KEY_BUTTON_PRESSED && (bInToggleMode || (msg!=FE_KEY_PAD_UP && msg!=FE_KEY_PAD_DOWN && msg!=FE_KEY_UPDATE_MOUSE_SELECTION)))
         UIWidgetMenu::NotificationMessage(msg,obj,param1,param2);
     switch (msg)
     {
-    case 0x5073EF13u:if (!bInToggleMode) ScrollZoom(eSD_PREV);return;
-    case 0xD9FEEC59u:if (!bInToggleMode) ScrollZoom(eSD_NEXT);return;
-    case 0x35F8620Bu:if (pCurrentOption) pCurrentOption->UnsetFocus();return;
-    case 0x0C407210u:
+    case FE_KEY_PAD_LTRIGGER:if (!bInToggleMode) ScrollZoom(eSD_PREV);return;
+    case FE_KEY_PAD_RTRIGGER:if (!bInToggleMode) ScrollZoom(eSD_NEXT);return;
+    case FE_KEY_INIT_COMPLETE:if (pCurrentOption) pCurrentOption->UnsetFocus();return;
+    case FE_KEY_BUTTON_PRESSED:
         if (bInToggleMode)
         {
             if (pCurrentOption)
             {
-                pCurrentOption->Act(GetPackageName(),0x0C407210u);
+                pCurrentOption->Act(GetPackageName(),FE_KEY_BUTTON_PRESSED);
                 ItemTypeToggle* tog=static_cast<ItemTypeToggle*>(pCurrentOption);
                 UpdateIconVisibility(tog->GetType(),tog->GetVisibility());
                 RefreshHeader();
@@ -862,15 +862,15 @@ void WorldMap::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int p
             if (!iplayer || !iplayer->GetSimable()) return;
             if (gWorldMapCursorDisabled) gWorldMapCursorDisabled=false;
             if (SelectedItem && SelectedItem->GetIcon())
-                DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_confirmation,0x70E01038u,0x417B25E4u,0xA16CA7BDu,0xB4EDEB6Du,0xB4EDEB6Du,first_dialog_button2,0x96AC0A32u);
+                DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_confirmation,FE_KEY_COMMON_YES,FE_KEY_COMMON_NO,FE_MSG_CONFIRM_MAP_DESTINATION,dialog_message_cancelled,dialog_message_cancelled,first_dialog_button2,FE_TEXT_CONFIRM_GPS_DESTINATION);
             else if (mGPSingIcon)
-                DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_confirmation,0x417B2601u,0x1A294DADu,0xA16CA7BDu,0xB4EDEB6Du,0xB4EDEB6Du,first_dialog_button2,0xA6BE2EBBu);
+                DialogInterface::ShowTwoButtons(GetPackageName(),"InGameDialog.fng",dialog_confirmation,text_hash_ok,text_hash_cancel,FE_MSG_CONFIRM_MAP_DESTINATION,dialog_message_cancelled,dialog_message_cancelled,first_dialog_button2,FE_TEXT_LIKE_DE_ACTIVATE_GPS);
         }
         return;
-    case 0x9120409Eu:
-    case 0xB5971BF1u:
+    case FE_MSG_PAD_LEFT:
+    case FE_MSG_PAD_RIGHT:
         if (bInToggleMode || CurrentView==3) return;
-        FEngApplyScript(Cursor,0x7EFE8FF4u,true);
+        FEngApplyScript(Cursor,FE_KEY_MAP_CURSOR_ANIMATION,true);
         SelectedItem=0;
         ClearItems();AddPlayerCar();
         if (CurrentView==0) { CurrentView=1;SetupEvent();SetInitialOption(0); }
@@ -878,24 +878,24 @@ void WorldMap::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int p
         FEDatabase->GetGameplaySettings()->LastMapView=static_cast<unsigned char>(CurrentView);
         if (pCurrentOption) pCurrentOption->UnsetFocus();
         RefreshHeader();return;
-    case 0x9803F6E2u:
+    case FE_KEY_UPDATE_MOUSE_SELECTION:
         if (pcFrontendMouse.GetWheelDelta()>0) ScrollZoom(eSD_PREV);
         else if (pcFrontendMouse.GetWheelDelta()<0) ScrollZoom(eSD_NEXT);
         PcDragMap();return;
-    case 0xB5AF2461u:
+    case FE_MSG_PAD_START:
         FEngSetLastButton(GetPackageName(),0);
-        
-    case 0x911AB364u:
+
+    case FE_KEY_PAD_BACK:
         if (bInToggleMode)
         {
             bInToggleMode=false;
-            cFEng::Get()->SendPackageNotification(0x947E6205u,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+            cFEng::Get()->SendPackageNotification(FE_MSG_END_ITEM_TOGGLE,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
             if (pCurrentOption) pCurrentOption->UnsetFocus();
             RefreshHeader();
         }
-        else cFEng::Get()->SendPackageNotification(0x587C018Bu,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+        else cFEng::Get()->SendPackageNotification(FE_KEY_LEAVE_SCREEN,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
         return;
-    case 0xA16CA7BDu:
+    case FE_MSG_CONFIRM_MAP_DESTINATION:
         if (!bCursorOn) gWorldMapCursorDisabled=true;
         if (GPS_IsEngaged()) { GPS_Disengage();ClearGPSing(); }
         if (SelectedItem && SelectedItem->GetIcon())
@@ -905,32 +905,32 @@ void WorldMap::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int p
             pos.x=-source.y;pos.y=source.z;pos.z=source.x;
             if (!GPS_Engage(pos,0.0f))
             {
-                DialogInterface::ShowOneButton(GetPackageName(),"Dialog.fng",dialog_alert,0x417B2601u,0x34DC1BECu,0x7AFDF4CCu);
+                DialogInterface::ShowOneButton(GetPackageName(),"Dialog.fng",dialog_alert,text_hash_ok,dialog_message_ok,FE_TEXT_ESTABLISH_GPS_CONNECTION);
                 RefreshHeader();return;
             }
             SetGPSing(SelectedItem->GetIcon());
             FEngSetLastButton(GetPackageName(),0);
-            cFEng::Get()->SendPackageNotification(0x911AB364u,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+            cFEng::Get()->SendPackageNotification(FE_KEY_PAD_BACK,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
         }
         RefreshHeader();return;
-    case 0xC519BFC3u:
+    case FE_MSG_PAD_BUTTON4:
         if (!bInToggleMode)
         {
             bInToggleMode=true;
-            cFEng::Get()->SendPackageNotification(0x5C28136Du,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+            cFEng::Get()->SendPackageNotification(FE_MSG_BEGIN_ITEM_TOGGLE,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
             if (pCurrentOption) pCurrentOption->SetFocus(GetPackageName());
         }
         else
         {
             bInToggleMode=false;
-            cFEng::Get()->SendPackageNotification(0x947E6205u,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(0xFFFFFFFCu)));
+            cFEng::Get()->SendPackageNotification(FE_MSG_END_ITEM_TOGGLE,GetPackageName(),reinterpret_cast<FEObject*>(static_cast<std::uintptr_t>(FE_TARGET_CURRENT_AND_OBJECTS)));
             if (pCurrentOption) pCurrentOption->UnsetFocus();
         }
         RefreshHeader();return;
-    case 0x72619778u:
-    case 0x911C0A4Bu:RefreshHeader();return;
-    case 0xE1FDE1D1u:new EWorldMapOff();return;
-    case 0xC98356BAu:
+    case FE_KEY_PAD_UP:
+    case FE_KEY_PAD_DOWN:RefreshHeader();return;
+    case FE_KEY_EXIT_COMPLETE:new EWorldMapOff();return;
+    case FE_KEY_INPUT_NOTIFICATION:
         if (!cFEng::Get()->IsPackageInControl(GetPackageName())) return;
         MapStreamer->UpdateAnimation();
         PcUpdateMouse();
@@ -961,8 +961,8 @@ void WorldMap::NotificationMessage(unsigned int msg,FEObject* obj,unsigned int p
 }
 
 #if UINTPTR_MAX == 0xffffffffu
-static_assert(sizeof(CopItem)==60,"CopItem native allocation");
-static_assert(sizeof(HeliItem)==64,"HeliItem native allocation");
-static_assert(sizeof(UITrackMapStreamer)==208,"UITrackMapStreamer native allocation");
-static_assert(sizeof(EWorldMapOff)==8,"World-map-off event native allocation");
+
+
+
+
 #endif

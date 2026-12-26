@@ -1,3 +1,4 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../IOModule.h"
 #include "../InputDevice.h"
 #include "../ActionQueue.h"
@@ -9,18 +10,14 @@ IOModule& IOModule::GetIOModule()
     return instance;
 }
 
-bool IOModule::EnableUpdating(bool enabled) { fUpdateEnabled = enabled; return enabled; }
+bool IOModule::EnableUpdating(bool enable) { fUpdateEnabled = enable; return enable; }
 IOModule::IOModule() : fUpdateEnabled(false), fNumDevices(0), fDisconnected(0)
 {
     LastTimeDeviceChanged = RealTimer;
 }
 
-// Native00628D30 initializes the PC controller backend. Its real dependency
-// remains declared while the backend object and hardware methods are recovered.
 void InitializePcInputControllers();
 
-// PC0063CBF0..0063CCFA. The game slot is counted even when its factory fails;
-// mouse and keyboard slots are counted only when their factory succeeds.
 void IOModule::CreateDevices()
 {
     fDisconnected = 0;
@@ -52,7 +49,6 @@ void IOModule::CreateDevices()
     }
 }
 
-// PC0063CD00..0063CD05 is the original Initialize tail-call boundary.
 void IOModule::Initialize()
 {
     CreateDevices();
@@ -120,21 +116,17 @@ void IOModule::Update()
     }
 }
 
-
 #include "../../../tools/attribsys/runtime/attribsys.h"
 #include "../../frontend/FEJoyInput.hpp"
 
-// Native9B3918 is the existing WWorld::fgWorld; its first member is fAttributes.
 #include "../../World/WWorld.h"
 
-// PC 00627A70..00627A78.
 void IOModule::Release()
 {
     fUpdateEnabled = false;
     ReleaseDevices();
 }
 
-// PC 00627A80..00627AA2.
 bool IOModule::IsActiveDevice(int port)
 {
     if (port < 0 || port >= fNumDevices)
@@ -143,12 +135,11 @@ bool IOModule::IsActiveDevice(int port)
     return device ? device->IsConnected() : false;
 }
 
-// PC 006343C0..0063441F. Unordered curve values pass the native nonpositive test.
 void IOModule::SetAttributeData()
 {
-    // VC7.1 Win32: fAttributes is the first member of WWorld.
+
     const float* pcCurvePointer = static_cast<const float*>(
-        reinterpret_cast<const Attrib::Gen::world&>(WWorld::Get()).GetAttributePointer(0x98B567DCu, 0));
+        reinterpret_cast<const Attrib::Gen::world&>(WWorld::Get()).GetAttributePointer(ATTR_KEY_CONTROLLER_CURVE, 0));
     if (!pcCurvePointer)
         pcCurvePointer = reinterpret_cast<const float*>(Attrib::gDefaultDataArea);
     float controllerCurve = *pcCurvePointer;
@@ -159,7 +150,6 @@ void IOModule::SetAttributeData()
             fDevices[i]->SetControllerCurve(controllerCurve);
 }
 
-// PC 00634420..00634452. Both singleton calls are preserved.
 bool IsJoystickTypeWheel(JoystickPort port)
 {
     if (port > JOYSTICK_PORT_NONE && port < IOModule::GetIOModule().GetNumDevices())
@@ -171,7 +161,6 @@ bool IsJoystickTypeWheel(JoystickPort port)
     return false;
 }
 
-// PC 00644E40..006450BA; original IOModule friendship permits queue access.
 bool IOModule::CheckUnplugged()
 {
     unsigned int requiredports = 0;
@@ -218,7 +207,7 @@ bool IOModule::CheckUnplugged()
             if (!device)
                 continue;
             for (int j = 0; j < device->GetNumDeviceScalar(); ++j) {
-                // The native repeatedly uses outer device index i here, not j.
+
                 DeviceScalar* pcScalar = device->GetDeviceScalar(i);
                 if (pcScalar)
                     pcScalar->OverwriteValue(0.0f);

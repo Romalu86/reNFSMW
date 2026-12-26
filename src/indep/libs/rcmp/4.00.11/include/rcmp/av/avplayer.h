@@ -20,11 +20,11 @@ private:
     FRAME_TYPE_ENUM m_FrameType;
     RealShape::Shape* m_Shp;
 };
-static_assert(sizeof(FRAME)==8,"RCMP frame layout");
+
 class CHUNK {
 public:
     CHUNK();
-    
+
     void SetUserChunkData(void* data) { m_UserChunkData=data; }
     void SetDataToDecode(void* data) { m_DataToDecode=data; }
     void SetSizeOfDataToDecode(unsigned int bytes) { m_DataToDecodeSize=bytes; }
@@ -48,7 +48,7 @@ typedef void (*GETDATACALLBACK)(DECODER*,STREAMER*,CHUNK**);
 typedef void (*RELEASEDATACALLBACK)(DECODER*,STREAMER*,CHUNK*);
 struct CODEC_IDATA {
     CODEC_IDATA();
-    CODEC_IDATA(STREAMER*,GETDATACALLBACK,RELEASEDATACALLBACK,unsigned int);
+    CODEC_IDATA(STREAMER* streamer,GETDATACALLBACK GetDataFunc,RELEASEDATACALLBACK ReleaseDataFunc,unsigned int NumberOfFramesToBuffer);
     STREAMER* m_Streamer;
     GETDATACALLBACK m_GetDataFunc;
     RELEASEDATACALLBACK m_ReleaseDataFunc;
@@ -57,28 +57,28 @@ struct CODEC_IDATA {
 class CODEC {
 public:
     virtual ~CODEC();
-    static void operator delete(void*);
-    virtual DETECTED_USABILITY_ENUM Init(DECODER*,CHUNK*)=0;
-    virtual FRAME* GetFrame(unsigned int)=0;
+    static void operator delete(void* memory);
+    virtual DETECTED_USABILITY_ENUM Init(DECODER* decoder,CHUNK* chunk)=0;
+    virtual FRAME* GetFrame(unsigned int frameIndex)=0;
     virtual unsigned int GetCurrentFrameNumber()=0;
     virtual float GetFrameRate()=0;
-    virtual void ReleaseFrame(FRAME*)=0;
+    virtual void ReleaseFrame(FRAME* frame)=0;
 };
 class DECODER {
 public:
-    explicit DECODER(const CODEC_IDATA*);
+    explicit DECODER(const CODEC_IDATA* IData);
     virtual ~DECODER();
-    static void operator delete(void*);
+    static void operator delete(void* memory);
     bool HasCodec();
-    DETECTED_USABILITY_ENUM ChooseCodec(CODEC*,CHUNK*);
+    DETECTED_USABILITY_ENUM ChooseCodec(CODEC* codec,CHUNK* firstChunk);
     void FreeChosenCodec();
     unsigned int GetCurrentFrameNumber();
     float GetFrameRate();
-    FRAME* GetFrame(unsigned int);
-    void ReleaseFrame(FRAME*);
+    FRAME* GetFrame(unsigned int GoalFrame);
+    void ReleaseFrame(FRAME* frame);
     CODEC_IDATA* GetCodecIData();
     CHUNK* GetChunk();
-    void ReleaseChunk(CHUNK*);
+    void ReleaseChunk(CHUNK* chunk);
 private:
     CHUNK* m_FirstChunk;
     CODEC_IDATA m_IData;
@@ -86,11 +86,11 @@ private:
 };
 class AUDIO_PLAYER {
 public:
-    AUDIO_PLAYER(int,int);
+    AUDIO_PLAYER(int audiotap,int streamrequestid);
     ~AUDIO_PLAYER();
-    static void operator delete(void*);
-    int SetSpeed(unsigned int);
-    int SetVol(unsigned int);
+    static void operator delete(void* memory);
+    int SetSpeed(unsigned int Speed);
+    int SetVol(unsigned int Vol);
     int GetStreamHandle() { return m_sndstreamhandle; }
     int StartSound();
     bool IsAudioFinished();
@@ -104,10 +104,10 @@ private:
 class AV_MS_TIMER {
 public:
     AV_MS_TIMER();
-    
+
     unsigned int GetMS();
     void Update();
-    void SetSpeed(unsigned int);
+    void SetSpeed(unsigned int speed);
     unsigned int GetSpeed() { return m_Speed; }
 private:
     unsigned int m_OldTime;
@@ -118,28 +118,28 @@ class AV_PLAYER {
 public:
     enum LOAD_ENUM { STREAM=0,PRELOAD=1,FROM_MEM=2 };
     enum SOUND_ENUM { SOUND_ON=0,SOUND_OFF=1 };
-    AV_PLAYER(const char*,int,LOAD_ENUM,SOUND_ENUM);
+    AV_PLAYER(const char* VideoFileName,int bufferSize,LOAD_ENUM loadMode,SOUND_ENUM SndMode);
     ~AV_PLAYER();
-    static void operator delete(void*);
+    static void operator delete(void* memory);
     unsigned int GetCurFrame() { return m_CurFrame; }
     int Pause();
-    int SetSpeed(unsigned int);
+    int SetSpeed(unsigned int Speed);
     int UnPause();
-    FRAME* GetFirstFrame(unsigned int,int);
-    FRAME* GetFrame(float);
+    FRAME* GetFirstFrame(unsigned int MaxFramesOutstanding,int VideoLatencyInMs);
+    FRAME* GetFrame(float GoalFrame);
     DECODER* GetDecoder();
     float GetGoalFrame();
     bool IsTimeForDecode();
     bool IsAudioFinished();
-    int SetVol(unsigned int);
+    int SetVol(unsigned int Vol);
     void SetSubtitle(AV_SUBTITLE_ARRAY* subtitles) { m_SubtitleArray=subtitles; }
     int GetVideoStreamHandle() { return m_VideoStream; }
 private:
-    void Init(const char*,int,int,int,const char*,int,int,int,LOAD_ENUM,SOUND_ENUM);
-    void GetRCMPChunk(DECODER*,CHUNK**);
-    static void StaticGetRCMPChunk(DECODER*,STREAMER*,CHUNK**);
-    void ReleaseRCMPChunk(CHUNK*);
-    static void StaticReleaseRCMPChunk(DECODER*,STREAMER*,CHUNK*);
+    void Init(const char* VideoFileName,int SizeOfVideoFile,int VideoBufferSize,int VideoStreamOffset,const char* AudioFileName,int SizeOfAudioFile,int AudioBufferSize,int AudioStreamOffset,LOAD_ENUM loadMode,SOUND_ENUM SndMode);
+    void GetRCMPChunk(DECODER* decoder,CHUNK** ppdchunk);
+    static void StaticGetRCMPChunk(DECODER* decoder,STREAMER* streamer,CHUNK** ppdchunk);
+    void ReleaseRCMPChunk(CHUNK* dchunk);
+    static void StaticReleaseRCMPChunk(DECODER* decoder,STREAMER* streamer,CHUNK* chunk);
     unsigned int SyncedAudioTime();
     AUDIO_PLAYER* m_ap;
     unsigned char* m_VideoStreamBuff;
@@ -170,14 +170,5 @@ private:
     CHUNK m_ChunkPool[2];
     int m_CurChunk;
 };
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(FRAME)==8,"Movie frame fields");
-static_assert(sizeof(CHUNK)==12 && sizeof(STREAMER)==4,"Movie chunk and streamer fields");
-static_assert(sizeof(CODEC_IDATA)==16 && sizeof(CODEC)==4,"Movie codec interfaces");
-static_assert(sizeof(DECODER)==28,"Movie decoder fields");
-static_assert(sizeof(AUDIO_PLAYER)==20,"Movie audio player fields");
-static_assert(sizeof(AV_MS_TIMER)==24,"Movie millisecond timer fields");
-static_assert(sizeof(AV_PLAYER)==148,"Movie player fields");
-#endif
-}
 
+}

@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../../Identifiers/Menus.hpp"
 #include "FECustomize.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../../menuscreens/common/FEIconScrollerMenu.hpp"
@@ -6,9 +7,6 @@
 #include "../../../menuscreens/common/feArrayScrollerMenu.hpp"
 #include "../../../../misc/Timer.hpp"
 
-// Original class/member names from PS2 raw declarations. PC leading-vptr and
-// byte-bool packing apply. Classes embedding/inheriting IconScroller,
-// UIWidgetMenu or ArrayScroller retain their documented partial ABI gates.
 enum eCustomizeMeterConstants { CM_STAGE_1 = 0, CM_STAGE_2 = 1, CM_STAGE_3 = 2, CM_STAGE_4 = 3, CM_STAGE_5 = 4, NUM_SLIDER_STAGES = 5, NUM_STAGE_SEGMENTS = 10 };
 
 class CustomizeMeter
@@ -93,7 +91,7 @@ public:
     CustomizeMainOption(const char *to_pkg, unsigned int tex_hash, unsigned int name_hash, unsigned int to_cat, unsigned int from_cat);
     ~CustomizeMainOption() ;
     void React(const char *pkg_name, unsigned int data, FEObject *obj, unsigned int param1, unsigned int param2) ;
-    // Existing PC slot following React; descriptive name, absent from PS2 declaration.
+
     virtual bool IsStockOption() { return false; }
     const char *ToPkg;
     unsigned int Category;
@@ -372,7 +370,7 @@ public:
     CustomizePaint(ScreenConstructorData *sd);
     ~CustomizePaint() ;
     void NotificationMessage(unsigned int msg, FEObject *pobj, unsigned int param1, unsigned int param2) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int message,eMenuSoundTriggers maybe) ;
 private:
     unsigned int GetUnlockBlurb();
     SelectablePart *GetSelectedPart() ;
@@ -441,7 +439,7 @@ public:
     CustomizePerformance(ScreenConstructorData *sd);
     ~CustomizePerformance() ;
     void NotificationMessage(unsigned int msg, FEObject *pobj, unsigned int param1, unsigned int param2) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int message,eMenuSoundTriggers maybe) ;
 private:
     unsigned int GetPerfPkgDesc(Physics::Upgrades::Type type, int level, int line, bool turbo);
     unsigned int GetPerfPkgBrand(Physics::Upgrades::Type type, int level, int line);
@@ -484,11 +482,11 @@ inline SetStockPartOption::~SetStockPartOption() { delete StockPart; }
 
 inline CustomizePartOption::~CustomizePartOption() { delete ThePart; }
 
-inline void CustomizePartOption::React(const char* package , unsigned int message , FEObject* object , unsigned int param1 , unsigned int param2 ) {  }
+inline void CustomizePartOption::React(const char* pkg_name , unsigned int message , FEObject* object , unsigned int param1 , unsigned int param2 ) {  }
 
 inline CustomizeMainOption::~CustomizeMainOption() {  }
 
-inline void CustomizeMainOption::React(const char* package , unsigned int message, FEObject* object , unsigned int param1 , unsigned int param2 ) { if (message == 0x0C407210u) cFEng::Get()->QueuePackageSwitch(ToPkg, Category, 0, false); }
+inline void CustomizeMainOption::React(const char* pkg_name , unsigned int message, FEObject* object , unsigned int param1 , unsigned int param2 ) { if (message == FE_KEY_BUTTON_PRESSED) cFEng::Get()->QueuePackageSwitch(ToPkg, Category, 0, false); }
 
 inline FEShoppingCartItem* CustomizeShoppingCart::GetCurrentItem() { return static_cast<FEShoppingCartItem*>(pCurrentOption); }
 
@@ -503,7 +501,7 @@ inline CustomizeMainOption::CustomizeMainOption(const char* toPkg, unsigned int 
 { Category=toCategory | (fromCategory << 16); }
 
 inline SetStockPartOption::SetStockPartOption(SelectablePart* part, unsigned int icon, unsigned int toCategory)
-: CustomizeMainOption("", icon, 0x60A662F5u, toCategory, toCategory), StockPart(part) { SetReactImmediately(true); }
+: CustomizeMainOption("", icon, FE_TEXT_CAR_CUSTOMIZE_STOCK, toCategory, toCategory), StockPart(part) { SetReactImmediately(true); }
 
 inline CustomizePartOption::CustomizePartOption(SelectablePart* part, unsigned int texture, unsigned int name, unsigned int description, unsigned int unlock)
 : IconOption(texture, name, description), ThePart(part), UnlockBlurb(unlock) {}
@@ -524,9 +522,9 @@ inline CustomizePartOption* CustomizationScreen::GetSelectedOption() { return st
 
 inline SelectablePart* CustomizationScreen::GetSelectedPart() { return GetSelectedOption()->GetPart(); }
 
-inline void CustomizeParts::TextureLoadedCallbackAccessor(unsigned int partsScreen) { reinterpret_cast<CustomizeParts*>(partsScreen)->TextureLoadedCallback(); }
+inline void CustomizeParts::TextureLoadedCallbackAccessor(unsigned int parts_screen) { reinterpret_cast<CustomizeParts*>(parts_screen)->TextureLoadedCallback(); }
 
-inline void CustomizeParts::TexturePackLoadedCallbackAccessor(unsigned int partsScreen) { reinterpret_cast<CustomizeParts*>(partsScreen)->TexturePackLoadedCallback(); }
+inline void CustomizeParts::TexturePackLoadedCallbackAccessor(unsigned int parts_screen) { reinterpret_cast<CustomizeParts*>(parts_screen)->TexturePackLoadedCallback(); }
 
 inline unsigned int CustomizationScreen::GetCategory() { return Category; }
 
@@ -536,20 +534,19 @@ inline unsigned int CustomizeNumbers::GetCategory() { return Category; }
 
 inline unsigned int CustomizeNumbers::GetFromCategory() { return FromCategory; }
 
-inline void HUDLayerOption::React(const char* package , unsigned int data , FEObject* object , unsigned int param1 , unsigned int param2 ) {  }
+inline void HUDLayerOption::React(const char* parent_pkg , unsigned int data , FEObject* object , unsigned int param1 , unsigned int param2 ) {  }
 
 inline HUDLayerOption::~HUDLayerOption() {  }
 
 inline HUDColorOption::HUDColorOption(SelectablePart* part)
 : IconOption(0, 0, 0), ThePart(part) {}
 
-inline void HUDColorOption::React(const char* package , unsigned int data , FEObject* object , unsigned int param1 , unsigned int param2 ) {  }
+inline void HUDColorOption::React(const char* parent_pkg , unsigned int data , FEObject* object , unsigned int param1 , unsigned int param2 ) {  }
 
-// Whole native007B42A0..007B42A7: base cleanup only; ThePart is borrowed.
 inline HUDColorOption::~HUDColorOption() {}
 
 inline CustomizePaintDatum::CustomizePaintDatum(SelectablePart* part, unsigned int unlock)
-: ArrayDatum(0xC6AFDD7Eu, 0), ThePart(part), UnlockBlurb(unlock) {}
+: ArrayDatum(FE_TEXTURE_BASEPOLY, 0), ThePart(part), UnlockBlurb(unlock) {}
 
 inline CustomizePaintDatum::~CustomizePaintDatum() { delete ThePart; }
 
@@ -557,10 +554,6 @@ inline SelectablePart* CustomizePaint::GetSelectedPart() { return static_cast<Cu
 
 inline CustomizePaint::~CustomizePaint() { MatchingPaint.SetPart(0); }
 
-// Complete automatic original header lifetimes. Native ordinary destructors
-// 7B6EA0/7C2A20/7C3A30/7C0290/7C03E0/7BF210 only install their class/member
-// vptrs and run existing member/base cleanup. Numbers7BE220 and Performance
-// 7BF240 likewise contain only reverse-order list/helper/slider/base cleanup.
 inline CustomizeShoppingCart::~CustomizeShoppingCart() {}
 inline CustomizeSub::~CustomizeSub() {}
 inline CustomizeMain::~CustomizeMain() {}
@@ -570,15 +563,11 @@ inline CustomizeDecals::~CustomizeDecals() {}
 inline CustomizeNumbers::~CustomizeNumbers() {}
 inline CustomizePerformance::~CustomizePerformance() {}
 
-// Original helper title word+8, nested at screen+154. Inlined native screen
-// setup writes the same title word; no extra notification or redraw occurs.
 inline void CustomizationScreenHelper::SetTitleHash(unsigned int hash) { TitleHash=hash; }
-inline void CustomizationScreen::SetTitleHash(unsigned int hash) { DisplayHelper.SetTitleHash(hash); }
-
+inline void CustomizationScreen::SetTitleHash(unsigned int title_hash) { DisplayHelper.SetTitleHash(title_hash); }
 
 inline void CustomizeCategoryScreen::Setup() {}
 
-// PC 007B2A4E; complete original own header getter.
 inline unsigned int CustomizePaint::GetUnlockBlurb()
 {
     return static_cast<CustomizePaintDatum*>(ThePaints.GetCurrentDatum())->UnlockBlurb;

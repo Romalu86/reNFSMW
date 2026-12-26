@@ -1,13 +1,12 @@
 #pragma once
 #include "../../../libs/support/utility/UVector.h"
 namespace Dynamics { namespace Aero {
-// Original raw24:01442708. No own storage beyond UVector3.
+
 struct Drag : public UVector3
 {
     Drag(const UVector3& velocity,const UVector3& coefficient,const UVector3& area,float density);
 };
 } }
-
 
 inline Dynamics::Aero::Drag::Drag(const UVector3& velocity, const UVector3& coefficient, const UVector3& area, float density)
     : UVector3()

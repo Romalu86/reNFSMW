@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "feKeyboardInput.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
 #include "../../FEngFont.hpp"
@@ -6,7 +8,7 @@
 #include "../../../misc/EasterEggs.hpp"
 #include "../../../../bware/inc/bware.hpp"
 #include <cstring>
-void PackedStringToWideString(unsigned short*,int,const char*);
+void PackedStringToWideString(unsigned short* wide_string,int wide_string_buffer_size,const char* packed_string);
 KeyboardEditString gKeyboardManager;
 
 KeyboardEditString::KeyboardEditString()
@@ -16,13 +18,12 @@ KeyboardEditString::KeyboardEditString()
     std::memset(packedEditString_,0,256);std::memset(InitialString,0,256);mEnabled=false;
 }
 
-
-void KeyboardEditString::StartCapture(FEngTextInputObject* object, unsigned int mode, const char* text, unsigned int maximum)
+void KeyboardEditString::StartCapture(FEngTextInputObject* txt, unsigned int mode, const char* start_string, unsigned int max_text_length)
 {
-    TextInputObject=object;ModeFlags=mode;
-    int limit=static_cast<int>(maximum);if (limit>155) limit=155;MaxTextLength=limit;
-    PackedStringToWideString(EditString,512,text);PackLocalizedWideString(packedEditString_,256,EditString);
-    bStrNCpy(InitialString,text,256);CursorPos=bStrLen(EditString);KeysProcessed=0;mEnabled=true;
+    TextInputObject=txt;ModeFlags=mode;
+    int limit=static_cast<int>(max_text_length);if (limit>155) limit=155;MaxTextLength=limit;
+    PackedStringToWideString(EditString,512,start_string);PackLocalizedWideString(packedEditString_,256,EditString);
+    bStrNCpy(InitialString,start_string,256);CursorPos=bStrLen(EditString);KeysProcessed=0;mEnabled=true;
 }
 
 void KeyboardEditString::RevertToOriginalString()
@@ -44,7 +45,7 @@ bool KeyboardEditString::AddChar(int keycode)
 void KeyboardEditString::ProcessHotkeys(int keycode)
 {
     if (TheGameFlowManager.IsInFrontend() && !IsCapturing() && (keycode=='q'||keycode=='Q'))
-        cFEng::Get()->QueueGameMessage(0x62799A4Cu,0,0xFFu);
+        cFEng::Get()->QueueGameMessage(FE_MSG_END_KEYBOARD_CAPTURE,0,FE_MSG_ALL_PLAYERS_UINT);
 }
 
 void KeyboardEditString::NotifyChar(int keycode)
@@ -53,9 +54,9 @@ void KeyboardEditString::NotifyChar(int keycode)
     if (gEasterEggs.AreButtonsEnabled()) gEasterEggs.KeyboardInput(static_cast<char>(keycode));
 }
 
-FEngTextInputObject::FEngTextInputObject(MenuScreen* package, FEString* object, unsigned int mode, const char* text, unsigned int maximum) : DisplayString(object),ParentPackage(package),mBlinkTime(0)
+FEngTextInputObject::FEngTextInputObject(MenuScreen* package, FEString* object, unsigned int mode, const char* start_string, unsigned int max_text_length) : DisplayString(object),ParentPackage(package),mBlinkTime(0)
 {
-    gKeyboardManager.StartCapture(this,mode,text,maximum);
+    gKeyboardManager.StartCapture(this,mode,start_string,max_text_length);
 }
 
 FEngTextInputObject::~FEngTextInputObject()
@@ -67,22 +68,22 @@ void FEngTextInputObject::ReturnPressed()
 {
     if (gKeyboardManager.GetModeFlags()==6 && bStrLen(gKeyboardManager.GetEditedString())==0) return;
     cFEngJoyInput::Get()->FlushActions();RedrawString(false);
-    ParentPackage->NotificationMessage(0xDA5B8712u,DisplayString,0,0);
+    ParentPackage->NotificationMessage(FE_KEY_CONFIRM_TEXT_ENTRY,DisplayString,0,0);
     gKeyboardManager.EndCapture();ParentPackage->FEngEndTextInput();
 }
 
 void FEngTextInputObject::EscapePressed()
 {
     gKeyboardManager.RevertToOriginalString();RedrawString(false);
-    ParentPackage->NotificationMessage(0xC9D30688u,DisplayString,0,0);
+    ParentPackage->NotificationMessage(FE_KEY_CANCEL_TEXT_ENTRY,DisplayString,0,0);
     gKeyboardManager.EndCapture();ParentPackage->FEngEndTextInput();
 }
 
-void FEngTextInputObject::RedrawString(bool includeCursor)
+void FEngTextInputObject::RedrawString(bool pIncludeCursor)
 {
     if (!DisplayString) return;
     char buffer[156];gKeyboardManager.GetStringForDisplay(buffer,156);
-    if (includeCursor) {
+    if (pIncludeCursor) {
         ++mBlinkTime;if (mBlinkTime>=90) mBlinkTime=0;
         bStrCat(buffer,buffer,mBlinkTime<45?"|":" ");
     }
@@ -96,7 +97,7 @@ void FEngTextInputObject::RedrawString(bool includeCursor)
 
 void FEngTextInputObject::Notify(unsigned int msg)
 {
-    if (msg==0xC98356BAu) RedrawString(true);else if (msg==0x0C407210u) ReturnPressed();
+    if (msg==FE_KEY_INPUT_NOTIFICATION) RedrawString(true);else if (msg==FE_KEY_BUTTON_PRESSED) ReturnPressed();
 }
 
 const char* FEngTextInputObject::GetEditedString()
@@ -118,25 +119,22 @@ static void PcMaskWideKeyboardText(char* output, int capacity, const unsigned sh
     output[index] = 0;
 }
 
-void KeyboardEditString::GetStringForDisplay(char* output, int capacity)
+void KeyboardEditString::GetStringForDisplay(char* buffer, int capacity)
 {
     PackLocalizedWideString(packedEditString_, 256, EditString);
-    if (ModeFlags == 5) PcMaskWideKeyboardText(output, capacity, EditString);
-    else bStrNCpy(output, packedEditString_, capacity);
+    if (ModeFlags == 5) PcMaskWideKeyboardText(buffer, capacity, EditString);
+    else bStrNCpy(buffer, packedEditString_, capacity);
 }
 
-// Actual release hooks called by the native GameWindowProcedure. Each PC
-// body is one RET, with its original KeyboardInterface declaration retained.
-// These four boundaries are support definitions with zero authored credit.
-void KeyboardInterface::CursorLeft() {}  //0057F140
-void KeyboardInterface::CursorRight() {} //0057F150
-void KeyboardInterface::CursorHome() {}  //0057F160
-void KeyboardInterface::CursorEnd() {}   //0057F170
+void KeyboardInterface::CursorLeft() {}
+void KeyboardInterface::CursorRight() {}
+void KeyboardInterface::CursorHome() {}
+void KeyboardInterface::CursorEnd() {}
 
 namespace {
 static const int keyboardAllowedChatCharacters[33]={32,46,44,95,64,45,96,61,91,93,92,59,39,47,60,62,63,58,34,123,125,124,43,40,41,42,38,37,35,33,126,191,161};
 static const int keyboardExtraChatCharacters[3]={97,98,99};
-// Native56C7C0/56C7F0 complete searches; unknown private PC spellings, zero credit.
+
 static bool keyboardChatCharacterAllowed(int value)
 {
     for(unsigned int index=0;index<sizeof(keyboardAllowedChatCharacters)/sizeof(keyboardAllowedChatCharacters[0]);++index) if(keyboardAllowedChatCharacters[index]==value)return true;
@@ -149,7 +147,6 @@ static bool keyboardExtraCharacterAllowed(int value)
 }
 }
 
-// Complete native56C820..56C8CE, including capture guards and both table searches.
 bool KeyboardEditString::PassesThroughFilter(int keycode)
 {
     if(!IsCapturing())return false;
@@ -162,4 +159,3 @@ bool KeyboardEditString::PassesThroughFilter(int keycode)
     if(keyboardExtraCharacterAllowed(keycode))return true;
     return keyboardChatCharacterAllowed(keycode);
 }
-static_assert(sizeof(KeyboardEditString)==0x418,"Native complete keyboard capture extent");

@@ -9,13 +9,11 @@ Sim::Entity::Entity()
     IEntity::AddToList(ENTITY_ALL);
 }
 
-
 Sim::Entity::~Entity()
 {
     DetachPhysics();
     delete mAttachments;
 }
-
 
 void Sim::Entity::AttachPhysics(ISimable* object)
 {
@@ -25,7 +23,6 @@ void Sim::Entity::AttachPhysics(ISimable* object)
         Attach(object);
 }
 
-
 void Sim::Entity::DetachPhysics()
 {
     if (mSimable) {
@@ -34,12 +31,10 @@ void Sim::Entity::DetachPhysics()
     }
 }
 
-
 const UMath::Vector3& Sim::Entity::GetPosition() const
 {
     return mSimable ? mSimable->GetPosition() : UMath::Vector3::kZero;
 }
-
 
 bool Sim::Entity::SetPosition(const UMath::Vector3& position) const
 {
@@ -53,19 +48,16 @@ bool Sim::Entity::SetPosition(const UMath::Vector3& position) const
     return false;
 }
 
-
 void Sim::Entity::Kill()
 {
     ReleaseGC();
 }
 
-// PC 006E9CC0 | PS2 OnDetached__Q23Sim6EntityP11IAttachable
 void Sim::Entity::OnDetached(IAttachable* pOther)
 {
     if(UTL::COM::Comparator(pOther)(mSimable))mSimable=0;
 }
 
-// PC 006FC520 | PS2 Detach__Q23Sim6EntityPQ33UTL3COM8IUnknown
 bool Sim::Entity::Detach(UTL::COM::IUnknown* object)
 {
     if(UTL::COM::Comparator(object)(mSimable))mSimable=0;

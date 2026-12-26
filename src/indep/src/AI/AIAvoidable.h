@@ -9,7 +9,7 @@ class AIAvoidable;
 typedef UTL::Std::list<AIAvoidable*, _type_AIAvoidableNeighbors> AvoidableList;
 class IVehicle;
 namespace AISteer {
-void VehicleSeperation(UMath::Vector3&,IVehicle*,const AvoidableList&,float,float);
+void VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AvoidableList& avoidList,float absolute,float relative);
 }
 class AIAvoidable
 {
@@ -26,10 +26,9 @@ protected:
     virtual ~AIAvoidable();
     virtual bool OnUpdateAvoidable(UMath::Vector3& position, float& sweep) = 0;
 private:
-    // Native WRoadNav avoidance reads this object's existing COM owner.
-    // The original access relationship spelling is not established.
+
     friend class WRoadNav;
-    friend void AISteer::VehicleSeperation(UMath::Vector3&,IVehicle*,const AvoidableList&,float,float);
+    friend void AISteer::VehicleSeperation(UMath::Vector3& separation,IVehicle* myvehicle,const AvoidableList& avoidList,float absolute,float relative);
     static void OnOverLap(AIAvoidable& first, AIAvoidable& second, float dT);
     static void Validate(AIAvoidable* avoidable);
     Grid* mGridNode;
@@ -38,15 +37,13 @@ private:
     static AvoidableList mAll;
 };
 
-
 inline void AIAvoidable::SetAvoidableObject(UTL::COM::IUnknown* pUnk) { mUnk=pUnk; }
 
-// Literal original nested108-byte class, no additional fields.
 struct AIAvoidable::Grid : public SAP::Grid<AIAvoidable>
 {
     Grid(AIAvoidable& owner,const UMath::Vector3& position,float radius)
         :SAP::Grid<AIAvoidable>(owner,position,radius) {}
-    
+
     static void operator delete(void* memory,std::size_t size)
     {
         if (memory)

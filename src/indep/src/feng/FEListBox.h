@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/FrontEnd.hpp"
 #include "FEObject.h"
 #include "FETypes.h"
 class FEWideString;
@@ -24,7 +25,7 @@ struct FEListBoxCell
         struct string { short* psString; unsigned int ulLabelHash; } string;
     } u;
     FEListBoxCell() : ulColor(0), stScale(1.0f), ulType(0)
-    { u.string.psString = 0; u.string.ulLabelHash = 0xffffffff; }
+    { u.string.psString = 0; u.string.ulLabelHash = DIALOG_MESSAGE_NOTHING_NATIVE; }
     unsigned int GetLabelHash() const;
     const short* GetStringPtr() const;
     FEWideString GetString() const;
@@ -56,63 +57,63 @@ class FEListBox : public FEObject
     float mfAlphaDelta;
 public:
     FEListBox();
-    FEListBox(const FEListBox&);
+    FEListBox(const FEListBox& Object);
     virtual ~FEListBox();
-    void Initialize(unsigned int, unsigned int);
+    void Initialize(unsigned int ulNumColumns, unsigned int ulNumRows);
     void Terminate();
     using FEObject::Clone;
     FEObject* Clone();
-    void SetNumColumns(unsigned int);
-    void SetNumRows(unsigned int);
-    void SetViewDimensions(const FEPoint& value) { mstViewDimensions = value; }
-    void SetCurrentLocation(const FEPoint&);
-    void SetSelectionSpeed(const FEPoint& value) { mstSelectionSpeed = value; }
-    void SetCurrentColumn(unsigned int value)
+    void SetNumColumns(unsigned int ulNumColumns);
+    void SetNumRows(unsigned int ulNumRows);
+    void SetViewDimensions(const FEPoint& stViewDimensions) { mstViewDimensions = stViewDimensions; }
+    void SetCurrentLocation(const FEPoint& stCurrentLocation);
+    void SetSelectionSpeed(const FEPoint& stSelectionSpeed) { mstSelectionSpeed = stSelectionSpeed; }
+    void SetCurrentColumn(unsigned int ulCurrentColumn)
     {
         unsigned int current;
         if (mulNumColumns > 0u)
         {
-            if (value >= mulNumColumns) current = mulNumColumns - 1;
-            else current = value;
+            if (ulCurrentColumn >= mulNumColumns) current = mulNumColumns - 1;
+            else current = ulCurrentColumn;
         }
         else current = 0;
         mulCurrentColumn = current;
     }
-    void SetCurrentRow(unsigned int value)
+    void SetCurrentRow(unsigned int ulCurrentRow)
     {
         unsigned int current;
         if (mulNumRows > 0u)
         {
-            if (value >= mulNumRows) current = mulNumRows - 1;
-            else current = value;
+            if (ulCurrentRow >= mulNumRows) current = mulNumRows - 1;
+            else current = ulCurrentRow;
         }
         else current = 0;
         mulCurrentRow = current;
     }
     void IncrementCellByRow();
     void IncrementCellByColumn();
-    void SetColumnWidth(float);
-    void SetColumnJustification(unsigned int);
-    void SetRowHeight(float);
-    void SetRowJustification(unsigned int);
-    void SetCellColor(const FEColor& color) { const unsigned int value=color; GetPCellData(mulCurrentColumn, mulCurrentRow)->ulColor = value; }
+    void SetColumnWidth(float fWidth);
+    void SetColumnJustification(unsigned int ulJustification);
+    void SetRowHeight(float fHeight);
+    void SetRowJustification(unsigned int ulJustification);
+    void SetCellColor(const FEColor& stColor) { const unsigned int value=stColor; GetPCellData(mulCurrentColumn, mulCurrentRow)->ulColor = value; }
     void SetCellScale(const FEPoint& scale) { GetPCellData(mulCurrentColumn, mulCurrentRow)->stScale = scale; }
-    void SetCellResource(unsigned int handle, unsigned int param, unsigned int index)
-    { GetPCellData(mulCurrentColumn, mulCurrentRow)->stResource.Set(handle, param, index); }
-    void SetCellType(unsigned int);
-    void SetCellUV(const FERect& uv) { GetPCellData(mulCurrentColumn, mulCurrentRow)->SetUV() = uv; }
-    void SetCellString(const short*);
+    void SetCellResource(unsigned int ulResHandle, unsigned int ulResParam, unsigned int ulResIndex)
+    { GetPCellData(mulCurrentColumn, mulCurrentRow)->stResource.Set(ulResHandle, ulResParam, ulResIndex); }
+    void SetCellType(unsigned int ulType);
+    void SetCellUV(const FERect& stUV) { GetPCellData(mulCurrentColumn, mulCurrentRow)->SetUV() = stUV; }
+    void SetCellString(const short* psString);
     unsigned int GetNumColumns() const { return mulNumColumns; }
     unsigned int GetNumRows() const { return mulNumRows; }
     const FEPoint& GetViewDimensions() const;
     const FEPoint& GetCurrentLocation() const;
-    const FEListEntryData* GetColumnData(unsigned int index) const { return &mpstColumnData[index]; }
-    const FEListEntryData* GetRowData(unsigned int index) const { return &mpstRowData[index]; }
+    const FEListEntryData* GetColumnData(unsigned int ulColumn) const { return &mpstColumnData[ulColumn]; }
+    const FEListEntryData* GetRowData(unsigned int ulRow) const { return &mpstRowData[ulRow]; }
     const FEPoint& GetSelectionSpeed() const;
     unsigned int GetCurrentColumn() const;
     unsigned int GetCurrentRow() const;
-    const FEListBoxCell* GetCellData(unsigned int column, unsigned int row) const
-    { return &mpstCells[row * mulNumColumns + column]; }
+    const FEListBoxCell* GetCellData(unsigned int ulColumn, unsigned int ulRow) const
+    { return &mpstCells[ulRow * mulNumColumns + ulColumn]; }
     const FEListBoxCell* GetCurrentCellData() const { return GetCellData(mulCurrentColumn, mulCurrentRow); }
     const FEListEntryData* GetCurrentColumnData() const { return &mpstColumnData[mulCurrentColumn]; }
     const FEListEntryData* GetCurrentRowData() const { return &mpstRowData[mulCurrentRow]; }
@@ -121,25 +122,25 @@ public:
     unsigned int GetLastVisibleColumn() const;
     unsigned int GetLastVisibleRow() const;
     float GetAlphaHilite() const;
-    bool GetCellInfo(unsigned int, unsigned int, FERect&, FERect&, FEListBoxCell&, unsigned int&) const;
-    bool IsCurrent(unsigned int, unsigned int) const;
-    void ScrollSelection(int, int);
-    void Update(float);
-    void SetAutoWrap(bool);
+    bool GetCellInfo(unsigned int ulColumn, unsigned int ulRow, FERect& stCellRect, FERect& stClippedCellRect, FEListBoxCell& stCellInfo, unsigned int& justification) const;
+    bool IsCurrent(unsigned int ulColumn, unsigned int ulRow) const;
+    void ScrollSelection(int lColumnNum, int lRowNum);
+    void Update(float fNumTicks);
+    void SetAutoWrap(bool bStopWrap);
     bool IsAutoWrap() const;
 private:
-    FEListBoxCell* GetPCellData(unsigned int column, unsigned int row)
-    { return &mpstCells[row * mulNumColumns + column]; }
-    FEListEntryData* GetPColumnData(unsigned int index) { return &mpstColumnData[index]; }
-    FEListEntryData* GetPRowData(unsigned int index) { return &mpstRowData[index]; }
-    static void InitializeListEntry(FEListEntryData*, unsigned int);
-    static void InitializeCell(FEListBoxCell*, unsigned int);
+    FEListBoxCell* GetPCellData(unsigned int ulColumn, unsigned int ulRow)
+    { return &mpstCells[ulRow * mulNumColumns + ulColumn]; }
+    FEListEntryData* GetPColumnData(unsigned int ulColumn) { return &mpstColumnData[ulColumn]; }
+    FEListEntryData* GetPRowData(unsigned int ulRow) { return &mpstRowData[ulRow]; }
+    static void InitializeListEntry(FEListEntryData* pstEntries, unsigned int ulNumEntries);
+    static void InitializeCell(FEListBoxCell* pstCells, unsigned int ulNumCells);
     void CleanupColumns();
     void CleanupRows();
     void CleanupCells();
     void RecalculateCummulative();
     void CompleteScroll();
     friend class FECodeListBox;
-    // Access inferred from the original reader methods and direct PC field writes.
+
     friend class FEPackageReader;
 };

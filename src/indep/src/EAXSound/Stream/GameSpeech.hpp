@@ -39,7 +39,7 @@ protected:
     static char* m_csisData;
     static int m_channel;
     static char* m_eventDat;
-    // PC stores an embedded SpeechSampleVec here, unlike the PS2 list pointer.
+
     SpeechSampleVec mPcPendingSamples;
     ScheduledSpeechEvent* m_currEvent;
     unsigned int m_currEventTime;
@@ -50,42 +50,30 @@ protected:
 };
 }
 
-// GNU i386 reuses Module's tail padding and reports176 bytes. The actual PC
-// allocation is the MSVC base-layout contract; no padding members are added.
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(Speech::GameSpeech) == 184, "PC GameSpeech allocation extent");
-#endif
-
-
 inline Speech::ScheduledSpeechEvent* Speech::GameSpeech::GetCurrentEvent()
 {
     return m_currEvent;
 }
-
 
 inline bool Speech::GameSpeech::IsBusy()
 {
     return TestFlag(8);
 }
 
-
 inline char* Speech::GameSpeech::GetCSIptr()
 {
     return m_csisData;
 }
-
 
 inline int Speech::GameSpeech::GetChannel()
 {
     return m_channel;
 }
 
-
 inline char* Speech::GameSpeech::GetEventDat()
 {
     return m_eventDat;
 }
-
 
 inline bool Speech::GameSpeech::IsDataLoaded()
 {

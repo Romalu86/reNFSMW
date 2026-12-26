@@ -2,38 +2,37 @@
 #include "ICEData.hpp"
 class eView; class bChunk;
 namespace ICE { struct Matrix4; }
-// Original names; PC bools are one byte: bSmoothExit+72, nMarkerIndex+74,
-// bUseRealTime+78. No PS2 four-byte bool layout is carried into Win32.
+
 class ICEManager
 {
 public:
     ICEManager(); ~ICEManager();
     bool IsEditorOn(); bool IsEditorOff(); int GetState();
     float GetParameter(); float GetParameterLength();
-    void MaybeAllocate(); void Init(); void Update(); void Resolve(); void Render(eView*);
-    void LoadCameraSet(bChunk*); void UnloadCameraSet(bChunk*);
-    void LoadCameraShakes(bChunk*); void UnloadCameraShakes(bChunk*);
-    ICEData* GetCameraData(ICETrack**,float*,float*);
-    ICEData* GetCameraData(unsigned int,int);
-    void GetSlope(ICE::Vector3*,ICE::Vector3*,float*,float*,ICEData*,int,ICETrack*);
+    void MaybeAllocate(); void Init(); void Update(); void Resolve(); void Render(eView* p_view);
+    void LoadCameraSet(bChunk* set_chunk); void UnloadCameraSet(bChunk* set_chunk);
+    void LoadCameraShakes(bChunk* set_chunk); void UnloadCameraShakes(bChunk* set_chunk);
+    ICEData* GetCameraData(ICETrack** p_track,float* p_start,float* p_end);
+    ICEData* GetCameraData(unsigned int scene_hash,int camTrack);
+    void GetSlope(ICE::Vector3* p_eye_slope,ICE::Vector3* p_look_slope,float* p_dutch_slope,float* p_lens_slope,ICEData* p_camera,int n_key,ICETrack* p_track);
     bool RefreshCameraSplines();
-    void FixAnimElevation(ICE::Vector3*); void SetupAnimElevation(); float GetAnimElevationFixup(ICE::Vector3*);
-    void SetGenericCameraToPlay(const char*,const char*); bool IsGenericCameraPlaying();
+    void FixAnimElevation(ICE::Vector3* position); void SetupAnimElevation(); float GetAnimElevationFixup(ICE::Vector3* position);
+    void SetGenericCameraToPlay(const char* groupName,const char* trackName); bool IsGenericCameraPlaying();
     ICEGroup* GetCurrentGroup(); ICETrack* GetCurrentTrack(); ICETrack* GetPlaybackTrack();
-    ICEShakeTrack* GetShakeTrack(unsigned int); char* GetShakeTypeName(unsigned int);
-    unsigned int GetRelativeShakeType(unsigned int,int); float GetTrackLengthByName(char*);
+    ICEShakeTrack* GetShakeTrack(unsigned int shake_type); char* GetShakeTypeName(unsigned int shake_type);
+    unsigned int GetRelativeShakeType(unsigned int shake_type,int inc); float GetTrackLengthByName(char* trackName);
     void ChooseReplayCamera(); bool ChooseCameraPlaybackTrack();
-    int GetNumSceneCameraTrack(unsigned int); int GetCameraIndex(float,ICETrack*);
-    void SetSmoothExit(bool); bool IsSmoothExit();
-    int ChooseGoodSceneCameraTrackIndex(unsigned int,const ICE::Matrix4*);
-    void SetUseRealTime(bool); float IsUsingRealTime(); float GetTimerSeconds();
+    int GetNumSceneCameraTrack(unsigned int scene_hash); int GetCameraIndex(float f_param,ICETrack* track);
+    void SetSmoothExit(bool value); bool IsSmoothExit();
+    int ChooseGoodSceneCameraTrackIndex(unsigned int scene_hash,const ICE::Matrix4* scene_origin);
+    void SetUseRealTime(bool enabled); float IsUsingRealTime(); float GetTimerSeconds();
 private:
-    float GetParameter(int,ICETrack*); float GetIntervalSize(int); float GetIntervalSize(ICEData*,ICETrack*);
-    ICEData* GetNeighbour(ICEData*,int,ICETrack*); ICETrack* ChooseGenericCamera();
-    ICEGroup* GetNisCameraGroup(unsigned int); ICEGroup* GetFmvCameraGroup(unsigned int);
-    ICEGroup* GetReplayCameraGroup(unsigned int); ICEGroup* GetGenericCameraGroup(unsigned int);
-    ICEGroup* AddCameraGroup(ICEContext,unsigned int); ICEGroup* GetCameraGroup(ICEContext,unsigned int);
-    int GetNumGroupsWithData(ICEContext); int GetNumGroups(); int GetNumTracks();
+    float GetParameter(int i,ICETrack* track); float GetIntervalSize(int i); float GetIntervalSize(ICEData* data,ICETrack* track);
+    ICEData* GetNeighbour(ICEData* data,int key,ICETrack* track); ICETrack* ChooseGenericCamera();
+    ICEGroup* GetNisCameraGroup(unsigned int scene_hash); ICEGroup* GetFmvCameraGroup(unsigned int scene_hash);
+    ICEGroup* GetReplayCameraGroup(unsigned int category_hash); ICEGroup* GetGenericCameraGroup(unsigned int name_hash);
+    ICEGroup* AddCameraGroup(ICEContext context,unsigned int handle); ICEGroup* GetCameraGroup(ICEContext context,unsigned int handle);
+    int GetNumGroupsWithData(ICEContext context); int GetNumGroups(); int GetNumTracks();
     ICEGroup *pNisCameras,*pFmvCameras,*pReplayCameras,*pGenericCameras;
     ICEShakeGroup* pShakeGroup;
     int nNisCameras,nFmvCameras,nReplayCameras,nGenericCameras;
@@ -48,20 +47,16 @@ private:
     bool bUseRealTime;
 };
 extern ICEManager TheICEManager;
-int LoaderICECameras(bChunk*); int UnloaderICECameras(bChunk*);
-
+int LoaderICECameras(bChunk* pChunk); int UnloaderICECameras(bChunk* pChunk);
 
 inline bool ICEManager::IsEditorOn() { return nState>0; }
 
-// Complete native inline store754FB8; original public method and private field.
 inline void ICEManager::SetUseRealTime(bool enabled) { bUseRealTime=enabled; }
 
 #include "../../../bware/inc/bware.hpp"
-// PC-only global identity shared by this boundary and ENISMotionBlur.
-// Original identifier/definition owner remain pending; registered temporary.
+
 extern bool NISMotionBlurEnabled;
 
-// Original header line189; native standalone instance 0046E2D0.
 inline void ICEManager::SetGenericCameraToPlay(const char* groupName,const char* trackName)
 {
     nPlayGenericGroupHash=bStringHash(groupName);

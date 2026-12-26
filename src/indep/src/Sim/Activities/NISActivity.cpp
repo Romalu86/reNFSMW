@@ -1,3 +1,7 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/Gameplay.hpp"
+#include "../../Identifiers/Vehicles.hpp"
 #include "../../Main/Event.h"
 #include "../SimActivity.h"
 #include "../../../libs/support/utility/UStandard.h"
@@ -32,49 +36,47 @@
 #include "../../Main/EventDynamicData.h"
 #include "../../Generated/Events/EPlayRaceMovie.h"
 
-// In this translation unit PC reads the simulation clock and user mode directly.
 namespace Sim { namespace Internal {
     extern "C" float mTime;
     extern eUserMode mUserMode;
 } }
 class MNotifyMovieFinished;
-// Exact original declarations; no absent AnimLocator.hpp path is created.
+
 class CAnimLocator {
 public:
-    static void SetAnimOriginPosition(const bVector3&,unsigned short);
-    static bool GetAnimOriginPosition(bVector3*,unsigned short*,bool);
-    static bool GetInitialAnimMatricies(bMatrix4*,bMatrix4*,bool);
+    static void SetAnimOriginPosition(const bVector3& nis_scene_origin,unsigned short pnis_scene_angle);
+    static bool GetAnimOriginPosition(bVector3* nis_scene_origin,unsigned short* pnis_scene_angle,bool at_start_line);
+    static bool GetInitialAnimMatricies(bMatrix4* scene_rotation_matrix,bMatrix4* scene_translation_matrix,bool at_start_line);
 };
 class NISCar {
 public:
-    NISCar(UCrc32,IVehicle*); ~NISCar();
-    static void* operator new(std::size_t);
-    static void operator delete(void*,std::size_t);
+    NISCar(UCrc32 channel,IVehicle* vehicle); ~NISCar();
+    static void* operator new(std::size_t size);
+    static void operator delete(void* memory,std::size_t size);
     IVehicle* mIVehiclePtr;
     UCrc32 mChannelName;
 };
-// Original mVehicleTable is restored from FDR27 type31407 and its PC consumers.
-// PC field contracts are retained by the constructor and INIS-adjusted consumers.
+
 class NISActivity : public Sim::Activity, public INIS,
                     public EventSequencer::IContext, public IVehicleCache {
 public:
     const char* PcGetVehicleCacheName() const ;
     enum NISACTIVITY_STATE;
     NISActivity(); virtual ~NISActivity();
-    static Sim::IActivity* Construct(Sim::Param);
-    virtual void Load(CAnimChooser::eType,const char*,int,bool);
-    virtual void AddCar(UCrc32,IVehicle*);
-    virtual IVehicle* GetCar(UCrc32);
-    virtual void StartLocation(const UMath::Vector3&,float);
-    virtual void StartLocationInRenderCoords(const bVector3&,unsigned short);
+    static Sim::IActivity* Construct(Sim::Param params);
+    virtual void Load(CAnimChooser::eType nisType,const char* scene,int cameratrack,bool PlayAsSoonAsLoaded);
+    virtual void AddCar(UCrc32 channel,IVehicle* vehicle);
+    virtual IVehicle* GetCar(UCrc32 channelname);
+    virtual void StartLocation(const UMath::Vector3& position,float direction);
+    virtual void StartLocationInRenderCoords(const bVector3& position,unsigned short direction);
     virtual const UMath::Vector3* GetStartLocation();
     virtual const UMath::Vector3* GetStartCameraLocation();
     virtual CAnimChooser::eType GetType();
-    virtual void SetPreMovie(const char*);
-    virtual void SetPostMovie(const char*);
-    virtual void ResetEvents(float);
+    virtual void SetPreMovie(const char* movieName);
+    virtual void SetPostMovie(const char* movieName);
+    virtual void ResetEvents(float SetTime);
     virtual void StartEvents();
-    virtual void FireEventTag(const char*);
+    virtual void FireEventTag(const char* tagName);
     virtual void ServiceLoads();
     virtual ICEScene* GetScene() const;
     virtual CAnimScene* GetAnimScene() const;
@@ -85,22 +87,22 @@ public:
     virtual void Pause();
     virtual void UnPause();
     virtual void Release();
-    virtual bool SetDynamicData(const EventSequencer::System*,EventDynamicData*);
-    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle*,const IVehicleCache*) const;
-    virtual void OnRemovedVehicleCache(IVehicle*);
-    virtual bool OnTask(HSIMTASK,float);
-    virtual void OnDetached(IAttachable*);
+    virtual bool SetDynamicData(const EventSequencer::System* system,EventDynamicData* data);
+    virtual eVehicleCacheResult OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const;
+    virtual void OnRemovedVehicleCache(IVehicle* ivehicle);
+    virtual bool OnTask(HSIMTASK task,float dT);
+    virtual void OnDetached(IAttachable* pOther);
     virtual bool SkipOverNIS();
     virtual bool IsWorldMomement() const;
-    static void NISStreamTimeCallback(unsigned int,int);
+    static void NISStreamTimeCallback(unsigned int animid,int mselapsed);
 private:
-    void OnMovieComplete(const MNotifyMovieFinished&);
-    void Unload(); void Reload(); void RemoveCar(IVehicle*);
-    bool GetNISStartLocation(UMath::Vector3&);
+    void OnMovieComplete(const MNotifyMovieFinished& message);
+    void Unload(); void Reload(); void RemoveCar(IVehicle* vehicle);
+    bool GetNISStartLocation(UMath::Vector3& position);
     void UpdatePreloading(); void UpdateLoading(); void Play();
-    void UpdatePlaying(float); void PrepareVehicles(int);
+    void UpdatePlaying(float dT); void PrepareVehicles(int carListType);
     bool IsAudioStreamQueued(); bool IsCarListLoaded();
-    void DebugDumpNISLoadingStatus(); void JoyHandle(IPlayer*);
+    void DebugDumpNISLoadingStatus(); void JoyHandle(IPlayer* player);
     HSIMTASK mUpdate;
     float mNISElapsedTime;
     ActionQueue mActionQ;
@@ -135,72 +137,50 @@ private:
 int NISActivity::mElapsedmsAudioTime=-1;
 extern bool Tweak_FullSpeedMode;
 
-
 NISCar::NISCar(UCrc32 channel , IVehicle* vehicle) : mIVehiclePtr(vehicle), mChannelName() {}
-
 
 NISCar::~NISCar() { if (mIVehiclePtr) mIVehiclePtr=0; }
 
-
 void* NISCar::operator new(std::size_t size) { return gFastMem.Alloc(static_cast<unsigned int>(size),0); }
-
 
 void NISCar::operator delete(void* memory, std::size_t size) { if (memory) gFastMem.Free(memory,static_cast<unsigned int>(size),0); }
 
-
 unsigned int CAnimMomentScene::GetSceneHash() { return mSceneHash; }
-
 
 int CAnimMomentScene::GetCameraTrackNumber() { return mCamera_track_number; }
 
-
 bool CAnimMomentScene::IsControllingCamera() { return true; }
-
 
 bool CAnimMomentScene::IsCameraFixingElevation() { return false; }
 
-
 void CAnimMomentScene::SetTime(float time ) {  }
-
 
 bool CAnimMomentScene::Pause() { return true; }
 
-
 bool CAnimMomentScene::UnPause() { return true; }
-
 
 bool CAnimMomentScene::IsPlaying() { return true; }
 
-
 float CAnimMomentScene::GetTimeStart() { return 0.0f; }
-
 
 float CAnimMomentScene::GetTimeTotalLength() { return mTotalTime; }
 
-
 float CAnimMomentScene::GetTimeElapsed() { return mTimeElapsed; }
-
 
 const bMatrix4& CAnimMomentScene::GetSceneRotationMatrix() { return mSceneRotationMatrix; }
 
-
 const bMatrix4& CAnimMomentScene::GetSceneTransformMatrix() { return mSceneTransformMatrix; }
-
 
 CAnimMomentScene::~CAnimMomentScene() {}
 
-
 void CAnimMomentScene::Update(float step) { mTimeElapsed+=step; }
 
-
 bool CAnimMomentScene::IsFinished() { return mTimeElapsed>=mTotalTime; }
-
 
 ICEScene* NISActivity::GetScene() const
 {
     return mMomentScene ? static_cast<ICEScene*>(mMomentScene) : GetAnimScene();
 }
-
 
 CAnimScene* NISActivity::GetAnimScene() const
 {
@@ -209,23 +189,20 @@ CAnimScene* NISActivity::GetAnimScene() const
     return TheAnimPlayer.FindAnimScene(mAnimHandle);
 }
 
-
-void NISActivity::OnRemovedVehicleCache(IVehicle* vehicle )
+void NISActivity::OnRemovedVehicleCache(IVehicle* ivehicle )
 {
-    
-}
 
+}
 
 void NISActivity::StartLocation(const UMath::Vector3& position, float direction)
 {
     mStartLocation=position;
-    bVector3& p=mNISPosition;
+    bVector3& nisPosition=mNISPosition;
     const float y=-position.x, z=position.y, x=position.z;
-    p.x=x; p.y=y; p.z=z;
+    nisPosition.x=x; nisPosition.y=y; nisPosition.z=z;
     mNISDirection=direction;
     CAnimLocator::SetAnimOriginPosition(mNISPosition,static_cast<unsigned short>(direction*65536.0f));
 }
-
 
 void NISActivity::StartLocationInRenderCoords(const bVector3& position, unsigned short direction)
 {
@@ -237,12 +214,10 @@ void NISActivity::StartLocationInRenderCoords(const bVector3& position, unsigned
     CAnimLocator::SetAnimOriginPosition(position,direction);
 }
 
-
 const UMath::Vector3* NISActivity::GetStartLocation()
 {
     return &mStartLocation;
 }
-
 
 const UMath::Vector3* NISActivity::GetStartCameraLocation()
 {
@@ -255,20 +230,17 @@ const UMath::Vector3* NISActivity::GetStartCameraLocation()
     return &mStartCameraLocation;
 }
 
-
 void NISActivity::SetPreMovie(const char* movieName)
 {
     mPreMovie[0]='\0';
     if (movieName && bStrLen(movieName)>0) bSafeStrCpy(mPreMovie,movieName,64);
 }
 
-
 void NISActivity::SetPostMovie(const char* movieName)
 {
     mPostMovie[0]='\0';
     if (movieName && bStrLen(movieName)>0) bSafeStrCpy(mPostMovie,movieName,64);
 }
-
 
 bool NISActivity::GetNISStartLocation(UMath::Vector3& position)
 {
@@ -292,7 +264,6 @@ bool NISActivity::GetNISStartLocation(UMath::Vector3& position)
     return true;
 }
 
-
 void NISActivity::Unload()
 {
     if (mSequencer) { mSequencer->Release(); mSequencer=0; }
@@ -300,46 +271,39 @@ void NISActivity::Unload()
     if (mSceneHash) TheAnimPlayer.Unload(mSceneHash);
 }
 
-
-void NISActivity::NISStreamTimeCallback(unsigned int animid , int elapsed)
+void NISActivity::NISStreamTimeCallback(unsigned int animid , int mselapsed)
 {
-    mElapsedmsAudioTime=elapsed;
+    mElapsedmsAudioTime=mselapsed;
 }
-
 
 bool NISActivity::IsAudioStreamQueued()
 {
     return g_pEAXSound->IsNISStreamQueued();
 }
 
-
 void NISActivity::StartEvents()
 {
     if (mSequencer)
     {
         mSequencer->Reset(Sim::Internal::mTime);
-        mSequencer->ProcessStimulus(0xA6A56EA1u,Sim::Internal::mTime,0,EventSequencer::QUEUE_ALLOW);
+        mSequencer->ProcessStimulus(WORLD_EVENT_KEY_START,Sim::Internal::mTime,0,EventSequencer::QUEUE_ALLOW);
     }
 }
-
 
 void NISActivity::FireEventTag(const char* tagName)
 {
     if (mSequencer) mSequencer->FireEventTag(stringhash32(tagName),0);
 }
 
-
 void NISActivity::Pause()
 {
     mPause=true;
 }
 
-
 void NISActivity::UnPause()
 {
     mPause=false;
 }
-
 
 void NISActivity::OnMovieComplete(const MNotifyMovieFinished& message )
 {
@@ -348,7 +312,6 @@ void NISActivity::OnMovieComplete(const MNotifyMovieFinished& message )
     else if (static_cast<int>(mState)==6)
     { mState=static_cast<NISACTIVITY_STATE>(7); Release(); }
 }
-
 
 void NISActivity::ServiceLoads()
 {
@@ -360,42 +323,35 @@ void NISActivity::ServiceLoads()
     }
 }
 
-
 CAnimChooser::eType NISActivity::GetType()
 {
     return mNISType;
 }
-
 
 bool NISActivity::IsLoaded() const
 {
     return static_cast<int>(mState)>2;
 }
 
-
 bool NISActivity::IsPlaying() const
 {
     return static_cast<int>(mState)==5;
 }
-
 
 bool NISActivity::InMovie() const
 {
     return static_cast<int>(mState)==4 || static_cast<int>(mState)==6;
 }
 
-
 void NISActivity::StartPlayingNow()
 {
     if (IsLoaded() && !mStartPlayingNow) mStartPlayingNow=true;
 }
 
-
 bool NISActivity::IsWorldMomement() const
 {
     return mNISType==CAnimChooser::Moment;
 }
-
 
 bool NISActivity::OnTask(HSIMTASK task, float dT)
 {
@@ -416,10 +372,8 @@ bool NISActivity::OnTask(HSIMTASK task, float dT)
     return false;
 }
 
-// Same flag read by IsTempChunk, SplitPermTempChunks and ClobberPermChunks.
 extern bool gPcNisPreloadChunkFlag;
 
-// PC 006EF490; named animation/audio boundaries and own NIS scope.
 void NISActivity::UpdatePreloading()
 {
     if(mSceneHash) {
@@ -435,7 +389,6 @@ void NISActivity::UpdatePreloading()
     mState=static_cast<NISACTIVITY_STATE>(7);
 }
 
-// PC 006EF570; original mActionQ and installed IPlayer dispatch witnesses.
 void NISActivity::JoyHandle(IPlayer* player)
 {
     const bool wheelConnected=player->GetSteeringDevice() && player->GetSteeringDevice()->IsConnected();
@@ -449,10 +402,8 @@ void NISActivity::JoyHandle(IPlayer* player)
     }
 }
 
-// Original named predicate boundary; its private COM-dependent implementation is pending.
-bool IsValidModelToNuke(const IModel*);
+bool IsValidModelToNuke(const IModel* model);
 
-// PC 006F3560; radius test uses unrounded native coordinate differences.
 void NIS_NukeSmackablesWithinRange(const UMath::Vector3& position,float radius)
 {
     const float radiusSquared=static_cast<float>(static_cast<float>(radius)*radius);
@@ -487,15 +438,11 @@ bool IsValidModelToNuke(const IModel* model)
     return PcHasInterface<IPlaceableScenery>(root);
 }
 
-
-// Native006FD1F0..006FD1F6; installed IVehicleCache table008B0D60, entry+4.
 const char* NISActivity::PcGetVehicleCacheName() const
 {
     return "NISActivity";
 }
 
-
-// Native006F5190..006F51EB. Null/null COM identity is also a match.
 eVehicleCacheResult NISActivity::OnQueryVehicleCache(const IVehicle* removethis,const IVehicleCache* whosasking) const
 {
     (void)whosasking;
@@ -507,20 +454,18 @@ eVehicleCacheResult NISActivity::OnQueryVehicleCache(const IVehicle* removethis,
     return VCR_DONTCARE;
 }
 
-// Native006F70E0..006F711B, INIS table008B0D78 entry+8.
 IVehicle* NISActivity::GetCar(UCrc32 channelname)
 {
-    IVehicle* result=0;
+    IVehicle* vehicle=0;
     UTL::Std::map<UCrc32,NISCar*>::iterator iter=mVehicleTable.find(channelname);
     if(iter!=mVehicleTable.end())
     {
         NISCar* nisCar=iter->second;
-        result=nisCar->mIVehiclePtr;
+        vehicle=nisCar->mIVehiclePtr;
     }
-    return result;
+    return vehicle;
 }
 
-// Native006FC920..006FC9DE. Allocation failure stores a null map value.
 void NISActivity::AddCar(UCrc32 channel,IVehicle* vehicle)
 {
     if(!Attach(vehicle)) return;
@@ -533,18 +478,15 @@ void NISActivity::AddCar(UCrc32 channel,IVehicle* vehicle)
     mVehicleTable[channel]=car;
 }
 
-
 #include "../../interfaces/simables/INISCarControl.h"
 #include "../../interfaces/simables/IDamageable.h"
 
-// Native006FC230..006FC255. IAttachable adjustment is handled by C++ inheritance.
 void NISActivity::OnDetached(IAttachable* pOther)
 {
     IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if(vehicle) RemoveCar(vehicle);
 }
 
-// Native006FB930..006FB9C6: erase first identity match, clear animation, then free car.
 void NISActivity::RemoveCar(IVehicle* vehicle)
 {
     for(UTL::Std::map<UCrc32,NISCar*>::iterator i=mVehicleTable.begin();i!=mVehicleTable.end();++i)
@@ -560,7 +502,6 @@ void NISActivity::RemoveCar(IVehicle* vehicle)
     }
 }
 
-// Native006F7440..006F74E6 ignores its float operand and reads the actual Sim clock.
 void NISActivity::ResetEvents(float SetTime)
 {
     (void)SetTime;
@@ -585,11 +526,9 @@ void NISActivity::ResetEvents(float SetTime)
     }
 }
 
-
 #include "../../interfaces/simables/IRenderable.h"
 #include "../../world/CarLoader.hpp"
 
-// Native006F71B0..006F7221; first non-renderable available interface stops the scan.
 bool NISActivity::IsCarListLoaded()
 {
     if(TheCarLoader.IsLoadingInProgress()) return false;
@@ -607,12 +546,10 @@ bool NISActivity::IsCarListLoaded()
     return loaded;
 }
 
-
-// The same original event declarations are shared with their existing owners.
 class ESndGameState : public Event
 {
 public:
-    // Original nested type record 0x011FF0D8.
+
     struct StaticData : public Event::StaticData
     {
         int fState;
@@ -629,7 +566,7 @@ private:
 class EFadeScreenOff : public Event
 {
 public:
-    // Original nested type record 0x011FF108.
+
     struct StaticData : public Event::StaticData
     {
         int fDurationScript;
@@ -644,7 +581,7 @@ private:
 class ELoadingScreenOff : public Event
 {
 public:
-    // Original nested type record 0x01206BE4.
+
     struct StaticData : public Event::StaticData
     {
     };
@@ -653,27 +590,22 @@ public:
     virtual const char* GetEventName() const;
 };
 
-
-
-
-
 class FadeScreen { public: static bool IsFadeScreenOn(); };
 void EmitterSystem_OnStartNIS();
 void CloseTopologyAndSceneryGroups();
-void SetNISRaceDriverVisible(int);
+void SetNISRaceDriverVisible(int visible);
 void ICECompleteEventTags();
 extern int DisablePrecullerCounter;
 extern int SkipMovies;
-// Native shared words; original identifier spelling remains unproved.
+
 #pragma data_seg(push, ".data$W21")
 const char* nisPrecullerSceneName="IntroNisBL09";
-#pragma data_seg(pop) // 00901B20
-int nisPreloading=0;                            // 00911024
+#pragma data_seg(pop)
+int nisPreloading=0;
 #pragma bss_seg(push, ".bss$Z22")
 int nisSkipRequested;
-#pragma bss_seg(pop)                         // 009260A4
+#pragma bss_seg(pop)
 
-// Native006EA600..006EA61D; original own Reload scope.
 void NISActivity::Reload()
 {
     if(static_cast<int>(mState)==5)
@@ -683,7 +615,6 @@ void NISActivity::Reload()
     }
 }
 
-// Native006F7120..006F71AA, IContext receiver at whole-object+50.
 bool NISActivity::SetDynamicData(const EventSequencer::System* system,EventDynamicData* data)
 {
     UTL::Std::map<UCrc32,NISCar*>::iterator i=mVehicleTable.find(UCrc32(system->ID()));
@@ -698,7 +629,7 @@ bool NISActivity::SetDynamicData(const EventSequencer::System* system,EventDynam
         }
         return false;
     }
-    if(system->ID()==0x8DA18577u)
+    if(system->ID()==WORLD_ATTRIBUTE_KEY_GLOBAL)
     {
         data->fhActivity=static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(Sim::IActivity::GetInstanceHandle()));
         return true;
@@ -706,7 +637,6 @@ bool NISActivity::SetDynamicData(const EventSequencer::System* system,EventDynam
     return false;
 }
 
-// Native006F7230..006F7431; stream, animation and vehicle gates stay ordered.
 void NISActivity::UpdateLoading()
 {
     GetStartCameraLocation();
@@ -756,7 +686,6 @@ void NISActivity::UpdateLoading()
     }
 }
 
-// Native006F5750..006F58C2; no additional null guards are introduced.
 void NISActivity::Play()
 {
     EmitterSystem_OnStartNIS();
@@ -795,14 +724,13 @@ void NISActivity::Play()
     }
 }
 
-// Native006EA750..006EA956; scene elapsed time is stored before its length query.
 void NISActivity::UpdatePlaying(float step)
 {
     if(mPause) step=0.0f;
     mNISElapsedTime+=step;
     if(FadeScreen::IsFadeScreenOn())
     {
-        new EFadeScreenOff(0x0161A918);
+        new EFadeScreenOff(GAMEPLAY_SYMBOL_FADE_SCREEN_OFF);
         new ESndGameState(11,false);
     }
     if(mUsingFEngOverlay)
@@ -852,7 +780,6 @@ void NISActivity::UpdatePlaying(float step)
     if(!TheICEManager.IsEditorOn() && nisSkipRequested) SkipOverNIS();
 }
 
-// Native006EA960..006EAA80; the speech-module resource is released, not a player slot.
 bool NISActivity::SkipOverNIS()
 {
     if(TheICEManager.IsEditorOn() || (mRequiresSkipPermission && !SkipMovies)
@@ -918,7 +845,7 @@ bool Tweak_EnableNISMomements=true;
 NISActivity::NISActivity()
     : Sim::Activity(3),INIS(this),EventSequencer::IContext(this),IVehicleCache(this),
       mNISElapsedTime(0.0f),mActionQ(true),mState(static_cast<NISACTIVITY_STATE>(0)),
-      mMsgMovieComplete(Hermes::Handler::PcCreateMember(this,&NISActivity::OnMovieComplete,UCrc32(0x20D60DBFu),0)),
+      mMsgMovieComplete(Hermes::Handler::PcCreateMember(this,&NISActivity::OnMovieComplete,UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL),0)),
       mNISType(CAnimChooser::Intro),mSceneHash(0),mSequencerID(0u),mAnimScene(0),
       mAnimHandle(0),mCameraTrackNumber(0),mDefault_MaxTicksPerTimestep(4.0f),
       mSequencer(0),mStartPlayingNow(true),mRunningThroughICE(false),
@@ -967,25 +894,25 @@ NISActivity::~NISActivity()
     mElapsedmsAudioTime=-1;
     new ESndGameState(4,false);
     if(mSkipRecorded) new EPlayEndNIS(mSkippedSceneName);
-    else MNISComplete(0).Post(UCrc32(0x20D60DBFu));
+    else MNISComplete(0).Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 }
 
-FECustomizationRecord* GetCustomCar(char* carName)
+FECustomizationRecord* GetCustomCar(char* rideName)
 {
     FEPlayerCarDB* cars=FEDatabase->GetPlayerCarStable(0);
-    unsigned int key=FEHashUpper(carName);
+    unsigned int key=FEHashUpper(rideName);
     RideInfo ride;
     cars->BuildRideForPlayer(key,0,&ride);
     return cars->GetCustomizationRecordByHandle(cars->GetCarRecordByHandle(key)->Customization);
 }
 
-void NISActivity::PrepareVehicles(int carList)
+void NISActivity::PrepareVehicles(int carListType)
 {
-    if(carList==-1) return;
+    if(carListType==-1) return;
     const UMath::Vector3 forward={1.0f,0.0f,0.0f};
     const UMath::Vector3 origin={0.0f,0.0f,0.0f};
-    if(carList==11) {
-        VehicleParams params(this,static_cast<DriverClass>(5),0x7A49CCCBu,forward,origin,2,
+    if(carListType==11) {
+        VehicleParams params(this,static_cast<DriverClass>(5),VEHICLE_COLLECTION_KEY_COP_SPORT,forward,origin,2,
                              GetCustomCar(const_cast<char*>("COP_CROSS")),0);
         ISimable* simable=ISimable::CreateInstance(UCrc32("PVehicle"),params);
         if(!simable) return;
@@ -996,10 +923,10 @@ void NISActivity::PrepareVehicles(int carList)
         if(damage) damage->ResetDamage();
         return;
     }
-    if(carList>=2 && carList<=10) {
+    if(carListType>=2 && carListType<=10) {
         unsigned int* lists[9]={SpecialCarList1,SpecialCarList2,SpecialCarList3,SpecialCarList4,
             SpecialCarList5,SpecialCarList6,SpecialCarList7,SpecialCarList8,SpecialCarList9};
-        unsigned int* keys=lists[carList-2];
+        unsigned int* keys=lists[carListType-2];
         for(int i=0;i<8;++i) {
             VehicleParams params(this,static_cast<DriverClass>(5),keys[i],forward,origin,2,0,0);
             ISimable* simable=ISimable::CreateInstance(UCrc32("PVehicle"),params);
@@ -1013,8 +940,8 @@ void NISActivity::PrepareVehicles(int carList)
         }
         return;
     }
-    if(carList!=0 && carList!=1) return;
-    VehicleParams params(this,static_cast<DriverClass>(5),0x9537ACB7u,forward,origin,2,0,0);
+    if(carListType!=0 && carListType!=1) return;
+    VehicleParams params(this,static_cast<DriverClass>(5),VEHICLE_COLLECTION_KEY_COP_MIDSIZE_NIS,forward,origin,2,0,0);
     ISimable* simable=ISimable::CreateInstance(UCrc32("PVehicle"),params);
     if(simable) {
         IVehicle* vehicle=simable->PcQueryInterface<IVehicle>();
@@ -1024,9 +951,9 @@ void NISActivity::PrepareVehicles(int carList)
             if(damage) damage->ResetDamage();
         }
     }
-    if(carList==1) {
+    if(carListType==1) {
         for(int i=2;i<9;++i) {
-            VehicleParams next(this,static_cast<DriverClass>(5),0x5D6E3E54u,forward,origin,2,0,0);
+            VehicleParams next(this,static_cast<DriverClass>(5),VEHICLE_COLLECTION_KEY_COP_MIDSIZE_NIS_LOW_DETAIL,forward,origin,2,0,0);
             ISimable* other=ISimable::CreateInstance(UCrc32("PVehicle"),next);
             if(!other) continue;
             IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
@@ -1048,10 +975,10 @@ CAnimMomentScene::CAnimMomentScene(unsigned int hash,int camera,bMatrix4& rotati
         mTotalTime=TheICEManager.GetPlaybackTrack()->GetLength();
 }
 
-void NISActivity::Load(CAnimChooser::eType type,const char* sceneName,int cameraTrack,bool playNow)
+void NISActivity::Load(CAnimChooser::eType nisType,const char* sceneName,int cameraTrack,bool PlayAsSoonAsLoaded)
 {
     loadStartTime=static_cast<float>(RealTimer.GetPackedTime()*0.00025f);
-    mNISType = type;
+    mNISType = nisType;
     mSceneHash = bStringHash(sceneName);
     if(bStrNICmp(sceneName,"IntroNisBL",10)==0 || bStrNICmp(sceneName,"IntroNisDD",10)==0
        || bStrNICmp(sceneName,"IntroNis10",10)==0 || bStrNICmp(sceneName,"EndingNIS",9)==0)
@@ -1061,8 +988,8 @@ void NISActivity::Load(CAnimChooser::eType type,const char* sceneName,int camera
     if(bStrNICmp(sceneName,"IntroNisBL",10)==0 || bStrNICmp(sceneName,"IntroNis10",10)==0
        || bStrNICmp(sceneName,"EndingNIS",9)==0) mCareerNIS=true;
     const bool skip=SkipNISs || Sim::Internal::mUserMode==Sim::USER_SPLIT_SCREEN;
-    if((sceneEffectsDisabled && type==CAnimChooser::Arrest) || skip
-       || (!Tweak_EnableNISMomements && type==CAnimChooser::Moment && !TheICEManager.IsEditorOn())) {
+    if((sceneEffectsDisabled && nisType==CAnimChooser::Arrest) || skip
+       || (!Tweak_EnableNISMomements && nisType==CAnimChooser::Moment && !TheICEManager.IsEditorOn())) {
         mState=static_cast<NISACTIVITY_STATE>(7);return;
     }
     int markerIndex=-1;float markerDistance=75.0f;
@@ -1072,7 +999,7 @@ void NISActivity::Load(CAnimChooser::eType type,const char* sceneName,int camera
     if(marker) {
         NISActivity::StartLocationInRenderCoords(marker->Position,marker->Angle);
         if(!TheICEManager.IsEditorOn()) {
-            if(type==CAnimChooser::Arrest) {
+            if(nisType==CAnimChooser::Arrest) {
                 UMath::Vector3 point={-marker->Position.y,marker->Position.z,marker->Position.x};
                 float height=0.0f;
                 if(WCollisionMgr(0,3).GetWorldHeightAtPointRigorous(point,height,0)) {
@@ -1085,7 +1012,7 @@ void NISActivity::Load(CAnimChooser::eType type,const char* sceneName,int camera
             CAnimLocator::GetInitialAnimMatricies(&rotation,&translation,true);
             bMulMatrix(&transform,&translation,&rotation);
             cameraTrack=TheICEManager.ChooseGoodSceneCameraTrackIndex(bStringHash(sceneName),reinterpret_cast<ICE::Matrix4*>(&transform));
-            if(type==CAnimChooser::Moment) {
+            if(nisType==CAnimChooser::Moment) {
                 if(!(markerDistance<75.0f)) {mState=static_cast<NISACTIVITY_STATE>(7);return;}
                 new EBecomeAiCar;
                 mState=static_cast<NISACTIVITY_STATE>(5);
@@ -1094,7 +1021,7 @@ void NISActivity::Load(CAnimChooser::eType type,const char* sceneName,int camera
             }
         }
     }
-    mStartPlayingNow=playNow;
+    mStartPlayingNow=PlayAsSoonAsLoaded;
     if(TheICEManager.IsEditorOn()) mRunningThroughICE=true;
     TheTrackStreamer.EnableZoneSwitching();
     nisPreloading=1;
@@ -1134,8 +1061,7 @@ void NISActivity::Release()
     if(mUsingFEngOverlay) {mUsingFEngOverlay=false;cFEng::Get()->QueuePackagePop(1);}
     MaxTicksPerTimestep=mDefault_MaxTicksPerTimestep;
     InitTopologyAndSceneryGroups();
-    // The editor path deletes immediately in the native build; cache values
-    // required by the following cleanup before ending this object's lifetime.
+
     const unsigned int scene=mSceneHash;
     const CAnimChooser::eType type=mNISType;
     if(TheICEManager.IsEditorOn()) delete this;

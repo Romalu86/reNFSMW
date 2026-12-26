@@ -1,16 +1,15 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
 #include "GraphicsCulling.hpp"
 #include <cmath>
 #include <cstring>
 
-ShadowCullingFrustum shadowCullingFrustum; //00987CE0, CRT00888E40
-bMatrix4* shadowCullingTransform;          //00982D04
-float shadowSweepDirection[3];            //00988000
-int shadowCullingEnabled=1;               //008FAF14
-int renderingShadowPass;                  //00982B38
-unsigned int sweptShadowVisibilityCount;  //00982D08
+ShadowCullingFrustum shadowCullingFrustum;
+bMatrix4* shadowCullingTransform;
+float shadowSweepDirection[3];
+int shadowCullingEnabled=1;
+int renderingShadowPass;
+unsigned int sweptShadowVisibilityCount;
 
-// PC006C93A0..006C9432. Equal and unordered comparisons select the input.
-// The three minima are updated before the three maxima, including aliasing.
 void ShadowBoundingBox::IncludePoint(const D3DXVECTOR3* point)
 {
     Minimum[0]=Minimum[0]<point->x ? Minimum[0] : point->x;
@@ -21,8 +20,6 @@ void ShadowBoundingBox::IncludePoint(const D3DXVECTOR3* point)
     Maximum[2]=Maximum[2]>point->z ? Maximum[2] : point->z;
 }
 
-// PC006E0E30..006E0E8F. Native finite sentinels are literal bit patterns;
-// the vector's begin/size are read again after each point operation.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 ShadowBoundingBox::ShadowBoundingBox(const ShadowPointVector* points)
@@ -38,8 +35,6 @@ ShadowBoundingBox::ShadowBoundingBox(const ShadowPointVector* points)
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC006C8B60..006C8CCE. Default member construction has no stores to the
-// six sign masks or eight corners. Compiler/member-construction support0.
 ShadowCullingFrustum::ShadowCullingFrustum()
 {
     for (int index=0;index<6;++index)
@@ -51,7 +46,6 @@ ShadowCullingFrustum::ShadowCullingFrustum()
     }
 }
 
-// PC006C85F0..006C86A1. The Z sum has a separate native float store.
 #pragma optimize("y", off)
 ShadowBoundingSphere::ShadowBoundingSphere(const ShadowBoundingBox* bounds)
 {
@@ -69,9 +63,6 @@ ShadowBoundingSphere::ShadowBoundingSphere(const ShadowBoundingBox* bounds)
 }
 #pragma optimize("", on)
 
-// PC006C88D0..006C8B54. The old optimizer passes the three plane inputs
-// in EAX/ECX/EDX and output in EDI. This is one real internal call boundary.
-// Zero, subnormal, infinite and NaN determinants leave output untouched.
 bool IntersectShadowPlanes(float* output,const bVector4* first,
     const bVector4* second,const bVector4* third)
 {
@@ -99,8 +90,8 @@ bool IntersectShadowPlanes(float* output,const bVector4* first,
         +static_cast<long double>(third->x)*crossFirst[0]);
     unsigned int determinantBits;
     std::memcpy(&determinantBits,&determinant,4);
-    determinantBits&=0x7F800000u;
-    if (determinantBits==0 || determinantBits==0x7F800000u)
+    determinantBits&=GRAPHICS_FLOAT_EXPONENT_MASK;
+    if (determinantBits==0 || determinantBits==GRAPHICS_FLOAT_EXPONENT_MASK)
         return false;
     const long double reciprocal=1.0L/determinant;
     for (int index=0;index<3;++index)
@@ -118,9 +109,6 @@ bool IntersectShadowPlanes(float* output,const bVector4* first,
     return true;
 }
 
-// PC006C8CD0..006C939E. All six normalized planes and sign masks precede
-// the eight actual three-plane intersection calls. A failed call keeps that
-// corner unwritten, as in the native constructor.
 ShadowCullingFrustum::ShadowCullingFrustum(const bMatrix4* matrix)
 {
     const float columns[4][4]={
@@ -161,8 +149,6 @@ ShadowCullingFrustum::ShadowCullingFrustum(const bMatrix4* matrix)
             &Planes[(index&2)?3:2],&Planes[(index&1)?4:5]);
 }
 
-// PC006C9440..006C9501. Parallel motion uses the native one-sided radius
-// comparison. Its very large second time is the exact stored0x749DC5AE.
 bool FindSpherePlaneSweepTimes(float* firstTime,float* secondTime,
     const bVector4* plane,const ShadowBoundingSphere* sphere,const float* direction)
 {
@@ -191,8 +177,6 @@ bool FindSpherePlaneSweepTimes(float* firstTime,float* secondTime,
     return true;
 }
 
-// PC006C9510..006C956B. Ordered >= comparison rejects NaN as the actual
-// x87 C0 branch does; the loop stops after the first rejected plane.
 bool ShadowCullingFrustum::IntersectsSphere(const ShadowBoundingSphere* sphere)
 {
     bool intersects=true;
@@ -206,8 +190,6 @@ bool ShadowCullingFrustum::IntersectsSphere(const ShadowBoundingSphere* sphere)
     return intersects;
 }
 
-// PC006C9570..006C967F. All nonnegative endpoints are tested; a successful
-// sphere test does not short-circuit the remaining endpoint calls.
 bool ShadowCullingFrustum::IntersectsSweptSphere(const ShadowBoundingSphere* sphere,
     const float* direction)
 {
@@ -240,8 +222,6 @@ bool ShadowCullingFrustum::IntersectsSweptSphere(const ShadowBoundingSphere* sph
     return intersects;
 }
 
-// PC006C9680..006C9778. The result convention of this PC frustum is
-// outside0, fully inside1, intersecting2 (different from eVisibleState).
 int ShadowCullingFrustum::ClassifyBox(const ShadowBoundingBox* bounds)
 {
     bool partial=false;
@@ -266,8 +246,6 @@ int ShadowCullingFrustum::ClassifyBox(const ShadowBoundingBox* bounds)
     return partial?2:1;
 }
 
-// PC006D7A40..006D7B0A. The native code repeats maximum.x for all three
-// upper coordinates. The duplicate reads are not replaced by an ideal box.
 bool IsShadowBoundsVisible(const bVector3* minimum,const bVector3* maximum)
 {
     if (!shadowCullingEnabled)

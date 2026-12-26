@@ -1,3 +1,7 @@
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/RenderingFlags.hpp"
+#include "../../../indep/src/Identifiers/Gameplay.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "../../../indep/src/ecstasy/Ecstasy.hpp"
 #include <cstring>
 #include "../../../indep/src/ecstasy/eMath.hpp"
@@ -7,19 +11,15 @@
 #include "../../../pc/src/ecstasy/GraphicsResources.hpp"
 #include "../../../pc/src/ecstasy/GraphicsEffect.hpp"
 
-void DrawScreenPolygon(ePoly*,TextureInfo*,int);
-void DrawMaskedScreenPolygon(ePoly*,TextureInfo*,TextureInfo*,int);
+void DrawScreenPolygon(ePoly* polygon,TextureInfo* texture,int mode);
+void DrawMaskedScreenPolygon(ePoly* polygon,TextureInfo* texture,TextureInfo* mask,int mode);
 
-// Original callback identity and signed argument are retained. The streaming
-// API uses its original unsigned32 callback declaration on the PC target.
 void EnvMapTextureLoadedCallback(int param);
 extern bool cubeMapsSupported;
-unsigned char pc_envmap_loaded_faces=0; // original BSS byte0093E86C
+unsigned char pc_envmap_loaded_faces=0;
 const char* pc_envmap_face_names[6]={"XPOS","XNEG","YPOS","YNEG","ZPOS","ZNEG"};
 
-// Whole native006BF5A0..006BF68C. Keep the byte wrap, repeated manager reads,
-// exact BaseImageSize copy (no inferred pitch conversion), and lock order.
-void EnvMapTextureLoadedCallback(int)
+void EnvMapTextureLoadedCallback(int param)
 {
     pc_envmap_loaded_faces=static_cast<unsigned char>(pc_envmap_loaded_faces+1);
     if(pc_envmap_loaded_faces<6)return;
@@ -38,7 +38,6 @@ void EnvMapTextureLoadedCallback(int)
     }
 }
 
-// PC006BF690; the PC loads all six faces independently.
 void eInitFEEnvMapPlat()
 {
     if (!cubeMapsSupported) return;
@@ -56,8 +55,6 @@ void eInitFEEnvMapPlat()
     }
 }
 
-// PC006BF720; preserve separate previous/current garage checks and repeated
-// manager lookups before formatting each original resource name.
 void eRemoveFEEnvMapPlat()
 {
     char envMapTexture[64];
@@ -84,8 +81,6 @@ void eRemoveFEEnvMapPlat()
     }
 }
 
-// Original globals at PS2 raw records 00C730A0/00C730AC. PC 00982BE4/
-// 00982BE8 lie in the zero-filled virtual tail of the .data section.
 #pragma bss_seg(".bss$460")
 int ScreenWidth;
 #pragma bss_seg(MW_ZERO_SECTION)
@@ -93,27 +88,22 @@ int ScreenWidth;
 int ScreenHeight;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-// PC 006BCDA0; PS2 eGetScreenWidth__Fv.
 int eGetScreenWidth()
 {
     return ScreenWidth;
 }
 
-// PC 006BCDB0; PS2 eGetScreenHeight__Fv.
 int eGetScreenHeight()
 {
     return ScreenHeight;
 }
-// Original source owner from PS2 debug. The PC build has an empty body.
-// PC 006CB2A0..006CB2A1. PS2 eWaitUntilRenderingDone__Fv.
+
 void eWaitUntilRenderingDone() {}
 
-// PC 006CB640 | PS2 eSwizzle8bitPalette__FPUi
-void eSwizzle8bitPalette(unsigned int*) {}
-// PC 006CB650 | PS2 eUnSwizzle8bitPalette__FPUi
-void eUnSwizzle8bitPalette(unsigned int*) {}
-// R08 original particle statistics.
-// Original ParticleSystemStats raw type00CB8E14 and static g_ParticleStats00D28540.
+void eSwizzle8bitPalette(unsigned int* palette) {}
+
+void eUnSwizzle8bitPalette(unsigned int* palette) {}
+
 struct ParticleSystemStats
 {
     int NumParticles,MaxNumParticles,NumActiveParticleTextures,MaxNumParticleTextures;
@@ -123,7 +113,6 @@ struct ParticleSystemStats
 static ParticleSystemStats g_ParticleStats;
 #pragma bss_seg(pop)
 
-// PC 006C6770..006C67BE; PS2 SetParticleSystemStats__Fiiiiiiii.
 void SetParticleSystemStats(int num_particles,int max_num_particles,int num_particle_textures,int max_num_particle_textures,int num_emitters,int max_num_emitters,int num_groups,int max_num_groups)
 {
     g_ParticleStats.NumParticles=num_particles;
@@ -136,63 +125,54 @@ void SetParticleSystemStats(int num_particles,int max_num_particles,int num_part
     g_ParticleStats.MaxNumEmitterGroups=max_num_groups;
 }
 
-// PC 006BE6D0..006BE6D3; PS2 FEBeginBatchRender__18eViewPlatInterfacei.
-void eViewPlatInterface::FEBeginBatchRender(int)
+void eViewPlatInterface::FEBeginBatchRender(int numPolys)
 {
 
 }
 
-// PC 006BE740..006BE741; PS2 FEEndBatchRender__18eViewPlatInterface.
 void eViewPlatInterface::FEEndBatchRender()
 {
 
 }
 
 extern EVIEWMODE CurrentViewMode;
-bool eBeginStrip(TextureInfo*,int,bMatrix4*);
+bool eBeginStrip(TextureInfo* texture_info,int nVert,bMatrix4* local_to_world);
 
-// PC 006BF530..006BF536; PS2 eGetCurrentViewMode__Fv.
 EVIEWMODE eGetCurrentViewMode()
 {
     return CurrentViewMode;
 }
 
-// PC 006CB320..006CB323; PS2 eGetRenderTargetTextureInfo__Fi.
-TextureInfo* eGetRenderTargetTextureInfo(int)
+TextureInfo* eGetRenderTargetTextureInfo(int name_hash)
 {
     return 0;
 }
 
-// PC 006CB5D0..006CB5D1; PS2 FinishedRenderingFEngLayer__Fv.
 void FinishedRenderingFEngLayer()
 {
 
 }
 
-// PC 006BE700..006BE71A; PS2 FERender__18eViewPlatInterfaceP5ePolyP11TextureInfoi.
 void eViewPlatInterface::FERender(ePoly* poly,TextureInfo* texture_info,int use_previous_data)
 {
-    // The PC delegate is cdecl006D1260, existing DrawScreenPolygon.
+
     DrawScreenPolygon(poly,texture_info,use_previous_data);
 }
 
-// PC 006BE720..006BE73F; PS2 FERender__18eViewPlatInterfaceP5ePolyP11TextureInfoT2i.
 void eViewPlatInterface::FERender(ePoly* poly,TextureInfo* texture_info,TextureInfo* texture_info_mask,int use_previous_data)
 {
-    // The PC delegate is cdecl006D1930, with no view argument or this use.
+
     DrawMaskedScreenPolygon(poly,texture_info,texture_info_mask,use_previous_data);
 }
 
-// PC 006BED50..006BED55; PS2 exBeginStrip__FP11TextureInfoiP8bMatrix4.
 bool exBeginStrip(TextureInfo* texture_info,int nVert,bMatrix4* local_to_world)
 {
     return eBeginStrip(texture_info,nVert,local_to_world);
 }
 
-// PC006BE9F0..006BEA3D; PS2 CalculateH__FUsP5eView.
-float CalculateH(unsigned short angle,eView*)
+float CalculateH(unsigned short alpha,eView* view)
 {
-    const unsigned short half=static_cast<unsigned short>(angle>>1);
+    const unsigned short half=static_cast<unsigned short>(alpha>>1);
     const float sine=bSin(half);
     const float tangent=sine/bCos(half);
     if (tangent!=0.0f) return static_cast<float>(ScreenWidth>>1)/tangent;
@@ -202,7 +182,6 @@ float CalculateH(unsigned short angle,eView*)
 #include "bSlotPool.hpp"
 #include "bware.hpp"
 
-// Original exVertexData, FDR11 raw00CAA18C; native24-byte vertex after a4-byte buffer header.
 struct exVertexData { float position[3]; unsigned int colour; float uv[2]; };
 
 SlotPool* StripSlotPool;
@@ -230,7 +209,6 @@ TextureInfo* pTextureInfoRVMMask;
 TextureInfo* StripWhiteTexture;
 #pragma bss_seg(pop)
 
-// PC006C0A30. Mask UVs, vector alignment lanes and Flailer remain untouched.
 ePoly::ePoly()
 {
     Vertices[0].x=0.0f;
@@ -245,7 +223,7 @@ ePoly::ePoly()
     Vertices[2].x=64.0f;
     Vertices[2].y=64.0f;
     Vertices[3].y=64.0f;
-    const unsigned int colour=0x80808080u;
+    const unsigned int colour=ECSTASY_DEFAULT_VERTEX_COLOUR;
     std::memcpy(Colours[0],&colour,sizeof(colour));
     std::memcpy(Colours[1],&colour,sizeof(colour));
     std::memcpy(Colours[2],&colour,sizeof(colour));
@@ -260,7 +238,7 @@ ePoly::ePoly()
     UVs[3][1]=1.0f;
     Flags=0;
 }
-// PC006BEA90. Original nVert is unused in this PC build; no null-allocation guard exists.
+
 bool eBeginStrip(TextureInfo* texture_info,int nVert ,bMatrix4* local_to_world)
 {
     CurrentStripBuffer=static_cast<unsigned char*>(StripSlotPool->Malloc());
@@ -276,15 +254,13 @@ bool eBeginStrip(TextureInfo* texture_info,int nVert ,bMatrix4* local_to_world)
     return true;
 }
 
-// PC006BEBA0.
 void eAddColour(unsigned int c)
 {
     reinterpret_cast<exVertexData*>(CurrentStripBuffer+4)[StripColourCount].colour=
-        (c&0xff000000u)|((c&0xffu)<<16)|(c&0xff00u)|((c>>16)&0xffu);
+        (c&PACKED_ALPHA_MASK)|((c&0xffu)<<16)|(c&PACKED_GREEN_MASK)|((c>>16)&0xffu);
     ++StripColourCount;
 }
 
-// PC006BEBE0.
 void eAddUV(float u,float v)
 {
     reinterpret_cast<exVertexData*>(CurrentStripBuffer+4)[StripUVCount].uv[0]=u;
@@ -292,7 +268,6 @@ void eAddUV(float u,float v)
     ++StripUVCount;
 }
 
-// PC006BEC20.
 void eAddVertex(const bVector3& v)
 {
     reinterpret_cast<exVertexData*>(CurrentStripBuffer+4)[StripVertexCount].position[0]=v.x;
@@ -301,15 +276,13 @@ void eAddVertex(const bVector3& v)
     ++StripVertexCount;
 }
 
-// PC006BEC70.
 void exAddColour(unsigned int c)
 {
     reinterpret_cast<exVertexData*>(CurrentStripBuffer+4)[StripColourCount].colour=
-        (c&0xff000000u)|((c&0xffu)<<16)|(c&0xff00u)|((c>>16)&0xffu);
+        (c&PACKED_ALPHA_MASK)|((c&0xffu)<<16)|(c&PACKED_GREEN_MASK)|((c>>16)&0xffu);
     ++StripColourCount;
 }
 
-// PC006BECC0.
 void exAddUV(float u,float v)
 {
     reinterpret_cast<exVertexData*>(CurrentStripBuffer+4)[StripUVCount].uv[0]=u;
@@ -317,7 +290,6 @@ void exAddUV(float u,float v)
     ++StripUVCount;
 }
 
-// PC006BED00.
 void exAddVertex(const bVector3& v)
 {
     reinterpret_cast<exVertexData*>(CurrentStripBuffer+4)[StripVertexCount].position[0]=v.x;
@@ -326,14 +298,12 @@ void exAddVertex(const bVector3& v)
     ++StripVertexCount;
 }
 
-// PC006BF540; literal names and exact three lookups, no platform-independent substitutions.
 void eFixUpTablesPlat()
 {
     pTextureInfoRVMInfo=GetTextureInfo(bStringHash("RVM"),0,0);
     pTextureInfoRVMMask=GetTextureInfo(bStringHash("RVM_MASK"),0,0);
     StripWhiteTexture=GetTextureInfo(bStringHash("WHITE16X16_NOALPHA"),0,0);
 }
-
 
 void eUpdateViewMode()
 {
@@ -354,10 +324,7 @@ void eUpdateViewMode()
 #include "../../../pc/src/ecstasy/GraphicsDevice.hpp"
 #include "../../../pc/src/ecstasy/GraphicsSubmission.hpp"
 
-// Whole native006CF930..006CF967. Its original PC name is not established;
-// the separately named PS2 eEndStrip/exEndStrip procedures do not by themselves
-// disambiguate this PC boundary. The view argument is unused.
-bool FinishCurrentStripSubmission(eView*)
+bool FinishCurrentStripSubmission(eView* view)
 {
     std::memcpy(CurrentStripBuffer,&StripVertexCount,4);
     QueueSingleTextureStripSubmission(CurrentStripBuffer,0,graphicsEffects[17],
@@ -371,45 +338,42 @@ bool FinishCurrentStripSubmission(eView*)
 #include "../../../indep/src/camera/Camera.hpp"
 
 class IVisualTreatmentPlat;
-// PC006BE750..006BE76F; own PS2 poly overload00CB32D0.
-void eViewPlatInterface::Render(ePoly* polygon,TextureInfo* texture,bMatrix4* matrix,int flags,float)
+
+void eViewPlatInterface::Render(ePoly* polygon,TextureInfo* texture,bMatrix4* matrix,int flags,float boundingRadius)
 {
     DrawTransformedPolygon(polygon,texture,matrix,flags);
 }
 extern IVisualTreatmentPlat* pVisualTreatmentPlat;
 void __fastcall BindVisualTreatmentParameters(IVisualTreatmentPlat* treatment);
-void InitializeTimeOfDayRuntime();                         //006BF290
-void UpdateActiveRenderViews();                            //006CFAD0
-void UpdateEnvironmentMapCameras();                      //00756060
-void UpdateSpecularViewCamera(eView* view,int playerIndex); //006D0B00
-void RenderFrontendFrameLayer(int beforeWorld);            //006E6E40
-void RenderSceneViews();                                   //006DE300
+void InitializeTimeOfDayRuntime();
+void UpdateActiveRenderViews();
+void UpdateEnvironmentMapCameras();
+void UpdateSpecularViewCamera(eView* view,int playerIndex);
+void RenderFrontendFrameLayer(int beforeWorld);
+void RenderSceneViews();
 void elBeginFrame();
 void ePostDisplay();
 void eSwapFrameMallocBuffers();
 void eSwapDynamicFrameMemory();
-// Original own GiveTheMoviePlayerBandwidth__Fv; PC00517A20, existingF12351.
+
 bool GiveTheMoviePlayerBandwidth();
 int PcGetRenderCounterMean();
 extern int ExitTheGameFlag;
 extern int requestScreenCapture;
 extern int textureMipmapDiscardCount;
 
-bool initializeTimeOfDayForRendering = true; //00901AC8
-int reloadGraphicsEffects;                   //00982B14
-bool resetGraphicsPresentation;              //00982C39
-float rearViewNearPlane = 0.1f;              //00901AC4
-int lowDetailRendering;                      //00982B34
-int lowDetailScenery;                        //009A3A34
-bool depthOfFieldActive;                     //00982B24
-int pendingFrameRequest;                     //009885C4
+bool initializeTimeOfDayForRendering = true;
+int reloadGraphicsEffects;
+bool resetGraphicsPresentation;
+float rearViewNearPlane = 0.1f;
+int lowDetailRendering;
+int lowDetailScenery;
+bool depthOfFieldActive;
+int pendingFrameRequest;
 
-// Both native release boundaries are exactly RET, with no hidden work.
-// They retain actual caller boundaries and carry zero authored credit.
-void CompletePendingFrameRequest() {} //006C6F20
-void FinishFrameInstrumentation() {}  //006C6760
+void CompletePendingFrameRequest() {}
+void FinishFrameInstrumentation() {}
 
-// PC006E7220..006E7674. Original own EcstasyE.cpp procedure00CB8F58.
 void eDisplayFrame()
 {
 
@@ -588,27 +552,24 @@ void eDisplayFrame()
     pcFrontendMouse.Update();
 }
 
-namespace SimpleModelAnim { void Animate(eModel*,eSolid*,bMatrix4*); }
-void TransformBound(bMatrix4*,bVector3*,bVector3*);
+namespace SimpleModelAnim { void Animate(eModel* model,eSolid* solid,bMatrix4* local_world); }
+void TransformBound(bMatrix4* mat,bVector3* minimum,bVector3* maximum);
 eLightMaterial* elGetDefaultLightMaterial();
-unsigned int skipModelTextureHash;              //00982D40
-unsigned int renderedMeshCount;                //00982B90
-unsigned int renderedModelCount;               //00982B94
-unsigned int renderedShaderRunCount;           //00982B98
-unsigned int meshCountHistogram[8];            //009828A0
-unsigned int shaderRunHistogram[8];            //0093DE38
+unsigned int skipModelTextureHash;
+unsigned int renderedMeshCount;
+unsigned int renderedModelCount;
+unsigned int renderedShaderRunCount;
+unsigned int meshCountHistogram[8];
+unsigned int shaderRunHistogram[8];
 
-// PC006DA9B0..006DADD9; original own EcstasyE.cpp scope00CB06D8.
-// The serialized PC geometry remains opaque; only actual native fields are
-// read. The512-byte replacement table has the native128-pointer extent.
 void eViewPlatInterface::Render(eModel* model,bMatrix4* local_to_world,
     eLightContext* light_context,unsigned int flags,bMatrix4* blending_matricies)
 {
-    if (model->NameHash==0x90F70174u)
+    if (model->NameHash==GRAPHICS_KEY_EXCLUDED_MODEL)
         return;
-    if (model->NameHash==0xED85BA82u && !graphicsEffects[19]->UsesPixelShader)
+    if (model->NameHash==GRAPHICS_KEY_PIXEL_SHADER_MODEL && !graphicsEffects[19]->UsesPixelShader)
         return;
-    if (model->NameHash==0xBE43EDBBu && graphicsEffects[19]->UsesPixelShader)
+    if (model->NameHash==WORLD_VISUAL_KEY_SKY_DOME && graphicsEffects[19]->UsesPixelShader)
         return;
     eSolid* solid=model->Solid;
     if (!solid)
@@ -673,7 +634,7 @@ void eViewPlatInterface::Render(eModel* model,bMatrix4* local_to_world,
             else if (shader==3 || shader==1)
                 effect=graphicsEffects[30];
         }
-        if ((flags&0x20000) && (effect->ShaderIndex==0 || effect->ShaderIndex==8))
+        if ((flags&RENDER_SKY_LAYER) && (effect->ShaderIndex==0 || effect->ShaderIndex==8))
             effect=graphicsEffects[22];
         TextureInfo* textures[5];
         for (int index=0;index<5;++index)
@@ -685,7 +646,7 @@ void eViewPlatInterface::Render(eModel* model,bMatrix4* local_to_world,
                 continue;
             effect=graphicsEffects[0];
         }
-        // Native shader5 fallback still dereferences a missing base texture.
+
         if (textures[0]->NameHash==skipModelTextureHash)
             continue;
         ++geometryCount;
@@ -695,7 +656,7 @@ void eViewPlatInterface::Render(eModel* model,bMatrix4* local_to_world,
             previousShader=effect->ShaderIndex;
         }
         eLightMaterial* lightMaterial;
-        if (geometry->LightMaterialIndex!=0xFF)
+        if (geometry->LightMaterialIndex!=MODEL_MISSING_LIGHT_MATERIAL)
             lightMaterial=solid->LightMaterialTable[geometry->LightMaterialIndex].LightMaterial;
         else
             lightMaterial=elGetDefaultLightMaterial();
@@ -714,9 +675,7 @@ void eViewPlatInterface::Render(eModel* model,bMatrix4* local_to_world,
 }
 
 #include "../../../indep/src/world/Scenery.hpp"
-// PC006BFD00..006BFDCC; original SetupSceneryCullInfoPlat scope00CA7C90.
-// The two local matrix calculations really occur even though the PC stores
-// only pView. Do not fabricate stores into the culling record's matrices.
+
 void SetupSceneryCullInfoPlat(eView* view,SceneryCullInfo& info)
 {
     const unsigned short angle=bATan(view->PlatInfo->WorldViewMatrix.v0.z,

@@ -1,14 +1,15 @@
+#include "../Identifiers/AnimationValues.hpp"
 #include "../eagl4anim/BoneMask.h"
 #include <cstring>
 namespace EAGL4Anim {
-BoneMask::BoneMask(bool allOn) { if(allOn)std::memset(mMask,0xff,sizeof(mMask));else std::memset(mMask,0,sizeof(mMask)); }
+BoneMask::BoneMask(bool allOn) { if(allOn)std::memset(mMask,BONE_MASK_ALL_ENABLED_BYTE,sizeof(mMask));else std::memset(mMask,0,sizeof(mMask)); }
 BoneMask::BoneMask(const BoneMask& bm)
 {
     std::memcpy(mMask, bm.mMask, sizeof(mMask));
 }
 void BoneMask::SetAll(bool on)
 {
-    if(on)std::memset(mMask,0xff,sizeof(mMask));
+    if(on)std::memset(mMask,BONE_MASK_ALL_ENABLED_BYTE,sizeof(mMask));
     else std::memset(mMask,0,sizeof(mMask));
 }
 void BoneMask::SetBone(int boneIdx,bool on)

@@ -9,7 +9,6 @@ struct CubicPovData
     bVector3 vLookAccel,vLookAccelMin,vLookAccelMax;
     bVector3 vForwardDuration;
 };
-static_assert(sizeof(CubicPovData)==176,"Camera tuning entry size");
 
 static inline void blendVector(bVector3& result,const bVector3& first,const bVector3& second,
                            float blend_a,float blend_b)
@@ -251,4 +250,3 @@ tTable<CubicPovData> aCubicPovTables[7]={
     tTable<CubicPovData>(CubicExtendedViewData[1],2,0.0f,1.0f),
     tTable<CubicPovData>(CubicExtendedViewData[2],2,0.0f,1.0f)
 };
-

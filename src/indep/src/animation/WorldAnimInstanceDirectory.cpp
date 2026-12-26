@@ -1,3 +1,5 @@
+#include "../Identifiers/AnimationValues.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "WorldAnimInstanceDirectory.hpp"
 #include "AnimEntity_WorldEntity.hpp"
 #include "ControlScenario.hpp"
@@ -8,7 +10,7 @@ static int NumWorldAnimInstanceEntries=0;
 static int MaxWorldAnimInstances=0;
 
 int GetMaxSlotPoolSizes_ForInstances() { return MaxWorldAnimInstances; }
-void* WorldAnimInstanceEntry::operator new(std::size_t,const char*)
+void* WorldAnimInstanceEntry::operator new(std::size_t size,const char* allocationName)
 {
     ++NumWorldAnimInstanceEntries;
     if (NumWorldAnimInstanceEntries>MaxWorldAnimInstances) MaxWorldAnimInstances=NumWorldAnimInstanceEntries;
@@ -20,36 +22,36 @@ void WorldAnimInstanceEntry::operator delete(void* ptr)
     bFree(TheWorldAnimInstanceDirectory.GetWorldAnimInstanceEntrySlotPool(),ptr);
 }
 WorldAnimInstanceEntry::WorldAnimInstanceEntry() { mAnimInstance=0; mInstanceEntryInfo=0; }
-WorldAnimEntityTreeInfo* WorldAnimInstanceDirectory::GetAnimTreeInfo(unsigned int hash)
+WorldAnimEntityTreeInfo* WorldAnimInstanceDirectory::GetAnimTreeInfo(unsigned int anim_tree_name_hash)
 {
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return 0;
     if (!mInitialized) Init();
     for (WorldAnimEntityTreeInfo* tree=mLoadedWorldAnimTrees.GetHead();tree!=mLoadedWorldAnimTrees.EndOfList();tree=tree->GetNext())
-        if (tree->tree_name_hash==hash) return tree;
+        if (tree->tree_name_hash==anim_tree_name_hash) return tree;
     return 0;
 }
-void WorldAnimInstanceDirectory::AddLoadedAnimTreeInfo(WorldAnimEntityTreeInfo* tree)
+void WorldAnimInstanceDirectory::AddLoadedAnimTreeInfo(WorldAnimEntityTreeInfo* anim_tree_info)
 {
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return;
     if (!mInitialized) Init();
-    mLoadedWorldAnimTrees.AddTail(tree);
+    mLoadedWorldAnimTrees.AddTail(anim_tree_info);
 }
-WorldAnimEntityInfo* WorldAnimInstanceDirectory::GetAnimEntityInfo(unsigned int hash)
+WorldAnimEntityInfo* WorldAnimInstanceDirectory::GetAnimEntityInfo(unsigned int anim_entity_name_hash)
 {
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return 0;
     if (!mInitialized) Init();
     for (bPNode* node=mLoadedWorldAnimEntityInfos.GetHead();node!=mLoadedWorldAnimEntityInfos.EndOfList();node=node->GetNext()) {
         WorldAnimEntityInfo* info=static_cast<WorldAnimEntityInfo*>(node->GetObject());
-        if (info->mThisInstanceNameHash==hash) return info;
+        if (info->mThisInstanceNameHash==anim_entity_name_hash) return info;
     }
     return 0;
 }
 #pragma inline_depth(0)
-void WorldAnimInstanceDirectory::AddLoadedAnimEntityInfo(WorldAnimEntityInfo* info)
+void WorldAnimInstanceDirectory::AddLoadedAnimEntityInfo(WorldAnimEntityInfo* anim_entity_info)
 {
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return;
     if (!mInitialized) Init();
-    mLoadedWorldAnimEntityInfos.AddTail(info);
+    mLoadedWorldAnimEntityInfos.AddTail(anim_entity_info);
 }
 #pragma inline_depth()
 void WorldAnimInstanceDirectory::RemoveAndDeleteAllAnimTreeInfos()
@@ -68,11 +70,11 @@ void WorldAnimInstanceDirectory::RemoveAndDeleteAnimTreeInfo(unsigned int hash)
         if (tree->tree_name_hash==hash) { tree->Remove(); delete tree; break; }
     }
 }
-void WorldAnimInstanceDirectory::RemoveEntityInfo(WorldAnimEntityInfo* info)
+void WorldAnimInstanceDirectory::RemoveEntityInfo(WorldAnimEntityInfo* entity_info)
 {
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return;
     for (bPNode* node=mLoadedWorldAnimEntityInfos.GetHead();node!=mLoadedWorldAnimEntityInfos.EndOfList();node=node->GetNext()) {
-        if (node->GetObject()==info) { mLoadedWorldAnimEntityInfos.Remove(node); return; }
+        if (node->GetObject()==entity_info) { mLoadedWorldAnimEntityInfos.Remove(node); return; }
     }
 }
 #pragma inline_depth(0)
@@ -110,25 +112,25 @@ void WorldAnimInstanceDirectory::RemoveAndDeleteAllInstanceEntries()
     }
 }
 #pragma inline_depth(0)
-void WorldAnimInstanceDirectory::AddInstanceEntryFromInfo(WorldAnimInstanceEntryInfo* info)
+void WorldAnimInstanceDirectory::AddInstanceEntryFromInfo(WorldAnimInstanceEntryInfo* entry_info)
 {
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return;
     if (!mInitialized) Init();
-    mResidentWorldAnimInstanceEntryInfos.AddTail(info);
+    mResidentWorldAnimInstanceEntryInfos.AddTail(entry_info);
     WorldAnimInstanceEntry* entry=new ("WorldAnimInstanceEntry") WorldAnimInstanceEntry;
-    entry->mInstanceEntryInfo=info;
+    entry->mInstanceEntryInfo=entry_info;
     entry->mAnimInstance=0;
     mResidentWorldAnimInstanceEntries.AddTail(entry);
 }
 #pragma inline_depth()
-void WorldAnimInstanceDirectory::RemoveInstanceEntryAndInfo(WorldAnimInstanceEntryInfo* info)
+void WorldAnimInstanceDirectory::RemoveInstanceEntryAndInfo(WorldAnimInstanceEntryInfo* entry_info)
 {
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return;
     for (WorldAnimInstanceEntry* entry=mResidentWorldAnimInstanceEntries.GetHead();entry!=mResidentWorldAnimInstanceEntries.EndOfList();entry=entry->GetNext()) {
-        if (entry->mInstanceEntryInfo==info) { entry->Remove(); delete entry; break; }
+        if (entry->mInstanceEntryInfo==entry_info) { entry->Remove(); delete entry; break; }
     }
     for (bPNode* node=mResidentWorldAnimInstanceEntryInfos.GetHead();node!=mResidentWorldAnimInstanceEntryInfos.EndOfList();node=node->GetNext()) {
-        if (node->GetObject()==info) { mResidentWorldAnimInstanceEntryInfos.Remove(node); break; }
+        if (node->GetObject()==entry_info) { mResidentWorldAnimInstanceEntryInfos.Remove(node); break; }
     }
 }
 void WorldAnimInstanceDirectory::Init()
@@ -136,18 +138,18 @@ void WorldAnimInstanceDirectory::Init()
     if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations || mInitialized || mDeInitializing) return;
     InitAnimControlScenarios(mAnimControlScenarios);
     mInitialized=true;
-    WorldAnimEntitySlotPool=bNewSlotPool(0x24,0xD5,"WorldAnimEntity_SlotPool",0);
-    WorldAnimEntityTreeSlotPool=bNewSlotPool(0x2C,0x42,"WorldAnimEntityTree_SlotPool",0);
-    WorldAnimEntityTreeInfoSlotPool=bNewSlotPool(0x58,0x27,"WorldAnimEntityTreeInfo_SlotPool",0);
-    WorldAnimCtrlSlotPool=bNewSlotPool(0x74,0x95,"WorldAnimCtrl_SlotPool",0);
-    WorldAnimInstanceEntrySlotPool=bNewSlotPool(0x10,0x42,"WorldAnimInstanceEntry_SlotPool",0);
+    WorldAnimEntitySlotPool=bNewSlotPool(WORLD_ANIM_ENTITY_SLOT_BYTES,WORLD_ANIM_ENTITY_SLOT_COUNT,"WorldAnimEntity_SlotPool",0);
+    WorldAnimEntityTreeSlotPool=bNewSlotPool(WORLD_ANIM_ENTITY_TREE_SLOT_BYTES,WORLD_ANIM_ENTITY_TREE_SLOT_COUNT,"WorldAnimEntityTree_SlotPool",0);
+    WorldAnimEntityTreeInfoSlotPool=bNewSlotPool(WORLD_ANIM_ENTITY_TREE_INFO_SLOT_BYTES,WORLD_ANIM_ENTITY_TREE_INFO_SLOT_COUNT,"WorldAnimEntityTreeInfo_SlotPool",0);
+    WorldAnimCtrlSlotPool=bNewSlotPool(WORLD_ANIM_CTRL_SLOT_BYTES,WORLD_ANIM_CTRL_SLOT_COUNT,"WorldAnimCtrl_SlotPool",0);
+    WorldAnimInstanceEntrySlotPool=bNewSlotPool(WORLD_ANIM_INSTANCE_ENTRY_SLOT_BYTES,WORLD_ANIM_INSTANCE_ENTRY_SLOT_COUNT,"WorldAnimInstanceEntry_SlotPool",0);
 }
-void WorldAnimInstanceDirectory::DeInit(bool full,bool dragRestart)
+void WorldAnimInstanceDirectory::DeInit(bool full_unload,bool quickrace_drag_restart)
 {
-    if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations || !full) return;
+    if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations || !full_unload) return;
     mDeInitializing=true;
     CleanControlScenarios(mAnimControlScenarios);
-    if (!dragRestart) { RemoveAndDeleteAllAnimTreeInfos(); RemoveAndDeleteAllInstanceEntries(); }
+    if (!quickrace_drag_restart) { RemoveAndDeleteAllAnimTreeInfos(); RemoveAndDeleteAllInstanceEntries(); }
     if (WorldAnimCtrlSlotPool) { bDeleteSlotPool(WorldAnimCtrlSlotPool); WorldAnimCtrlSlotPool=0; }
     if (WorldAnimEntitySlotPool) { bDeleteSlotPool(WorldAnimEntitySlotPool); WorldAnimEntitySlotPool=0; }
     if (WorldAnimEntityTreeInfoSlotPool) { bDeleteSlotPool(WorldAnimEntityTreeInfoSlotPool); WorldAnimEntityTreeInfoSlotPool=0; }
@@ -157,7 +159,7 @@ void WorldAnimInstanceDirectory::DeInit(bool full,bool dragRestart)
 }
 int LoaderWorldAnimInstanceEntry(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x37150) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_WORLD_ANIMATION_INSTANCE_ENTRIES) return 0;
     int count=static_cast<unsigned int>(chunk->GetAlignedSize(16))/16u;
     for (int i=0;i<count;++i) {
         if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return 1;
@@ -168,7 +170,7 @@ int LoaderWorldAnimInstanceEntry(bChunk* chunk)
 }
 int UnloaderWorldAnimInstanceEntry(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x37150) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_WORLD_ANIMATION_INSTANCE_ENTRIES) return 0;
     int count=static_cast<unsigned int>(chunk->GetAlignedSize(16))/16u;
     for (int i=0;i<count;++i) {
         if (AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return 1;
@@ -186,16 +188,14 @@ class ReplaySnapshot;
 class CAnimWorldScene : public bTNode<CAnimWorldScene> {
 public:
     CAnimWorldScene(); virtual ~CAnimWorldScene();
-    void ClearAllAnimations(); CWorldAnimEntityTree* GetAnimTree(int);
-    CWorldAnimEntityTree* GetAnimTreeFromHash(unsigned int); void UpdateTime(float);
-    bMatrix4* GetAnimLocation(int); CWorldAnimEntityTree* InstantiateAnimTree(WorldAnimInstance*);
-    void DoSnapshot(ReplaySnapshot*);
+    void ClearAllAnimations(); CWorldAnimEntityTree* GetAnimTree(int instance_id);
+    CWorldAnimEntityTree* GetAnimTreeFromHash(unsigned int instanceHash); void UpdateTime(float time_step);
+    bMatrix4* GetAnimLocation(int SceneID); CWorldAnimEntityTree* InstantiateAnimTree(WorldAnimInstance* instance);
+    void DoSnapshot(ReplaySnapshot* snapshot);
 private:
     AnimHandle mHandle;
     bTList<CWorldAnimEntityTree> mInstancedAnimTreeList;
 };
-
-
 
 WorldAnimInstanceDirectory::WorldAnimInstanceDirectory()
 {
@@ -203,56 +203,50 @@ WorldAnimInstanceDirectory::WorldAnimInstanceDirectory()
     mDeInitializing=false;
 }
 
-
 WorldAnimInstanceDirectory::~WorldAnimInstanceDirectory()
 {
     DeInit(true,false);
 }
 
-
-IControlScenario* WorldAnimInstanceDirectory::GetControlScenario(eControlScenarioType type)
+IControlScenario* WorldAnimInstanceDirectory::GetControlScenario(eControlScenarioType cst)
 {
     if(AnimCfg_DisableWorldAnimations || DisableWorldAnimations) return 0;
     if(!mInitialized) Init();
-    return type>-1 && type<3?mAnimControlScenarios[type]:0;
+    return cst>-1 && cst<3?mAnimControlScenarios[cst]:0;
 }
 
-
-bool GetAnimPosition(int instanceID,unsigned int entityHash,bVector3* position,bool* delaying)
+bool GetAnimPosition(int instance_id,unsigned int entity_hash,bVector3* pos_out,bool* is_between_loops)
 {
-    TheWorldAnimInstanceDirectory.GetAnimTreeInfo(instanceID);
+    TheWorldAnimInstanceDirectory.GetAnimTreeInfo(instance_id);
     CAnimWorldScene* world=TheAnimPlayer.GetWorldAnimScene();
     if(!world) return false;
-    CWorldAnimEntityTree* tree=world->GetAnimTree(instanceID);
+    CWorldAnimEntityTree* tree=world->GetAnimTree(instance_id);
     if(!tree) return false;
     CWorldAnimEntity* entity=0;
-    if(tree->root_entity->GetInstanceNameHash()==entityHash) entity=tree->root_entity;
+    if(tree->root_entity->GetInstanceNameHash()==entity_hash) entity=tree->root_entity;
     else {
         bPNode* node=tree->instantiated_world_anim_entities.GetHead();
         while(!entity && node!=tree->instantiated_world_anim_entities.EndOfList()) {
             CWorldAnimEntity* candidate=static_cast<CWorldAnimEntity*>(node->GetObject());
-            if(candidate->GetInstanceNameHash()==entityHash) entity=candidate;
+            if(candidate->GetInstanceNameHash()==entity_hash) entity=candidate;
             node=node->GetNext();
         }
     }
     if(!entity) return false;
     bMatrix4* matrix=entity->GetSpaceNode()->GetWorldMatrix();
-    position->x=matrix->v3.x;
-    position->y=matrix->v3.y;
-    position->z=matrix->v3.z;
-    if(delaying) {
-        *delaying=false;
+    pos_out->x=matrix->v3.x;
+    pos_out->y=matrix->v3.y;
+    pos_out->z=matrix->v3.z;
+    if(is_between_loops) {
+        *is_between_loops=false;
         CWorldAnimCtrl* ctrl=entity->GetAnimCtrl();
-        if(ctrl) *delaying=ctrl->IsCurrentlyDelayingBeforeWorldStart() || ctrl->IsCurrentlyDelayingBetweenLoops();
+        if(ctrl) *is_between_loops=ctrl->IsCurrentlyDelayingBeforeWorldStart() || ctrl->IsCurrentlyDelayingBetweenLoops();
     }
     return true;
 }
 
-// Destruction of the node base only. Pool counters/free belong to operator delete.
 WorldAnimInstanceEntry::~WorldAnimInstanceEntry() {}
 
-// Original name013632C8; PC9260D8 is BSS int0. Historical definition owner
-// unproved: this existing world animation consumer owns the single cell.
 #pragma bss_seg(".bss$384")
 int AnimCfg_DisableWorldAnimations;
 #pragma bss_seg(MW_ZERO_SECTION)

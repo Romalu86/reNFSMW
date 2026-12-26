@@ -8,9 +8,6 @@
 #include "../../../feng/FEString.h"
 #include "../../../feng/FEImage.h"
 
-// Original named fields and virtual order. PC uses one-byte bools and a leading
-// compiler vptr: FEWidget44, FEButtonWidget56, FEStatWidget76,
-// FEToggleWidget92 and FEToggleImageWidget96 bytes on x86.
 class FEWidget : public bTNode<FEWidget>
 {
 public:
@@ -66,11 +63,11 @@ class FEButtonWidget : public FEWidget
 public:
     FEButtonWidget(bool enabled);
     ~FEButtonWidget() ;
-    void CheckMouse(const char*, float, float) ;
+    void CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y) ;
     void Position() ;
     void Show() ;
     void Hide() ;
-    void SetFocus(const char*) ;
+    void SetFocus(const char* parent_pkg) ;
     void UnsetFocus() ;
     FEString* GetTitleObject();
     void SetTitleObject(FEString* string);
@@ -91,12 +88,12 @@ class FEStatWidget : public FEWidget
 public:
     FEStatWidget(bool enabled);
     ~FEStatWidget() ;
-    void Act(const char*, unsigned int) ;
-    void CheckMouse(const char*, float, float) ;
+    void Act(const char* parent_pkg, unsigned int data) ;
+    void CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y) ;
     void Position() ;
     void Show() ;
     void Hide() ;
-    void SetFocus(const char*) ;
+    void SetFocus(const char* parent_pkg) ;
     void UnsetFocus() ;
     FEString* GetTitleObject();
     FEString* GetDataObject();
@@ -133,15 +130,15 @@ class FEToggleWidget : public FEStatWidget
 {
 public:
     FEToggleWidget(bool enabled);
-    void Act(const char*, unsigned int)  = 0;
+    void Act(const char* packageName, unsigned int message)  = 0;
     ~FEToggleWidget() ;
-    void CheckMouse(const char*, float, float) ;
+    void CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y) ;
     void Position() ;
     void Enable() ;
     void Disable() ;
     void Show() ;
     void Hide() ;
-    void SetFocus(const char*) ;
+    void SetFocus(const char* parent_pkg) ;
     void UnsetFocus() ;
     virtual void BlinkArrows(unsigned int data);
     FEImage* GetLeftImage();
@@ -170,7 +167,7 @@ public:
     void Disable() ;
     void Show() ;
     void Hide() ;
-    void SetFocus(const char*) ;
+    void SetFocus(const char* parent_pkg) ;
     void UnsetFocus() ;
     void SetDataImage(FEImage* image);
     FEImage* GetDataImage();
@@ -178,95 +175,72 @@ private:
     FEImage* pDataImage;
 };
 
-// PC 0051A400 | PS2 _$_8FEWidget
 inline FEWidget::~FEWidget()
 {}
 
-// PC 0051A490 | PS2 _$_14FEButtonWidget
 inline FEButtonWidget::~FEButtonWidget()
 {}
 
-// PC 0051A4A0 | PS2 _$_12FEStatWidget
 inline FEStatWidget::~FEStatWidget()
 {}
 
-// PC 0051A4B0 | PS2 _$_14FEToggleWidget
 inline FEToggleWidget::~FEToggleWidget()
 {}
 
-// PC 005894B0 | PS2 _$_19FEToggleImageWidget
 inline FEToggleImageWidget::~FEToggleImageWidget()
 {}
 
-// PC 0051A410 | PS2 Enable__8FEWidget
 inline void FEWidget::Enable()
 { bEnabled = true; }
 
-// PC 0051A420 | PS2 Disable__8FEWidget
 inline void FEWidget::Disable()
 { bEnabled = false; }
 
-// PC 0051A430 | PS2 SetPos__8FEWidgetR8bVector2
 inline void FEWidget::SetPos(bVector2& pos)
 { SetTopLeft(pos); }
 
-// PC 0051A450 | PS2 SetPosX__8FEWidgetf
 inline void FEWidget::SetPosX(float x)
 { SetTopLeftX(x); }
 
-// PC 0051A460 | PS2 SetPosY__8FEWidgetf
 inline void FEWidget::SetPosY(float y)
 { SetTopLeftY(y); }
 
-// PC 0051F0C0 | PS2 SetPos__14FEButtonWidgetR8bVector2
 inline void FEButtonWidget::SetPos(bVector2& pos)
 { SetPosX(pos.x); SetPosY(pos.y); }
 
-// PC 0051A6C0 | PS2 SetPos__12FEStatWidgetR8bVector2
 inline void FEStatWidget::SetPos(bVector2& pos)
 { SetPosX(pos.x); SetPosY(pos.y); }
 
-// PC 0050E610 | PS2 GetTitleObject__14FEButtonWidget
 inline FEString* FEButtonWidget::GetTitleObject()
 { return pTitle; }
 
-// PC 0050E620 | PS2 GetTitleObject__12FEStatWidget
 inline FEString* FEStatWidget::GetTitleObject()
 { return pTitle; }
 
-// PC 0050E630 | PS2 GetDataObject__12FEStatWidget
 inline FEString* FEStatWidget::GetDataObject()
 { return pData; }
 
-// PC 0050E640 | PS2 Update__14FEToggleWidgetUi
 inline bool FEToggleWidget::Update(unsigned int message)
 { bMovedLastUpdate = true; BlinkArrows(message); return true; }
 
-// PC 005891A0 | PS2 Act__12FEStatWidgetPCcUi
-inline void FEStatWidget::Act(const char*, unsigned int)
+inline void FEStatWidget::Act(const char* parent_pkg, unsigned int data)
 {}
 
-// PC 005891B0 | PS2 CheckMouse__12FEStatWidgetPCcff
-inline void FEStatWidget::CheckMouse(const char*, float, float)
+inline void FEStatWidget::CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y)
 {}
 
-// PC 005891C0 | PS2 SetFocus__12FEStatWidgetPCc
-inline void FEStatWidget::SetFocus(const char*)
+inline void FEStatWidget::SetFocus(const char* parent_pkg)
 {}
 
-// PC 005891D0 | PS2 UnsetFocus__12FEStatWidget
 inline void FEStatWidget::UnsetFocus()
 {}
 
-// PC 0051A434 | PS2 SetTopLeft__8FEWidgetR8bVector2
 inline void FEWidget::SetTopLeft(bVector2& top_left)
 { vTopLeft.x = top_left.x; vTopLeft.y = top_left.y; }
 
-// PC 0051A454 | PS2 SetTopLeftX__8FEWidgetf
 inline void FEWidget::SetTopLeftX(float x)
 { vTopLeft.x = x; }
 
-// PC 0051A464 | PS2 SetTopLeftY__8FEWidgetf
 inline void FEWidget::SetTopLeftY(float y)
 { vTopLeft.y = y; }
 
@@ -282,123 +256,93 @@ inline float FEWidget::GetBackingOffsetX() { return vBackingOffset.x; }
 
 inline float FEWidget::GetBackingOffsetY() { return vBackingOffset.y; }
 
-// PC 005742FE | PS2 GetMaxTitleWidth__14FEButtonWidget
 inline float FEButtonWidget::GetMaxTitleWidth()
 { return vMaxTitleSize.x; }
 
-// PC 005742D3 | PS2 GetMaxTitleHeight__14FEButtonWidget
 inline float FEButtonWidget::GetMaxTitleHeight()
 { return vMaxTitleSize.y; }
 
-// PC 00588364 | PS2 SetTitleObject__14FEButtonWidgetP8FEString
 inline void FEButtonWidget::SetTitleObject(FEString* string)
 { pTitle = string; }
 
-// PC 0058838A | PS2 SetMaxTitleSize__14FEButtonWidgetR8bVector2
 inline void FEButtonWidget::SetMaxTitleSize(bVector2& size)
 { vMaxTitleSize.x = size.x; vMaxTitleSize.y = size.y; }
 
-// PC 00588390 | PS2 SetMaxTitleWidth__14FEButtonWidgetf
 inline void FEButtonWidget::SetMaxTitleWidth(float width)
 { vMaxTitleSize.x = width; }
 
-// PC 00588399 | PS2 SetMaxTitleHeight__14FEButtonWidgetf
 inline void FEButtonWidget::SetMaxTitleHeight(float height)
 { vMaxTitleSize.y = height; }
 
-// PC 00588437 | PS2 SetTitleObject__12FEStatWidgetP8FEString
 inline void FEStatWidget::SetTitleObject(FEString* string)
 { pTitle = string; }
 
-// PC 00588448 | PS2 SetDataObject__12FEStatWidgetP8FEString
 inline void FEStatWidget::SetDataObject(FEString* string)
 { pData = string; }
 
-// PC 00589236 | PS2 GetMaxTitleWidth__12FEStatWidget
 inline float FEStatWidget::GetMaxTitleWidth()
 { return vMaxTitleSize.x; }
 
-// PC 00589206 | PS2 GetMaxTitleHeight__12FEStatWidget
 inline float FEStatWidget::GetMaxTitleHeight()
 { return vMaxTitleSize.y; }
 
-// PC 00589267 | PS2 GetMaxDataWidth__12FEStatWidget
 inline float FEStatWidget::GetMaxDataWidth()
 { return vMaxDataSize.x; }
 
-// PC 005892BD | PS2 GetDataPosX__12FEStatWidget
 inline float FEStatWidget::GetDataPosX()
 { return vDataPos.x; }
 
-// PC 005744E7 | PS2 GetDataPosY__12FEStatWidget
 inline float FEStatWidget::GetDataPosY()
 { return vDataPos.y; }
 
-// PC 0058846E | PS2 SetMaxTitleSize__12FEStatWidgetR8bVector2
 inline void FEStatWidget::SetMaxTitleSize(bVector2& size)
 { vMaxTitleSize.x = size.x; vMaxTitleSize.y = size.y; }
 
-// PC 00588474 | PS2 SetMaxTitleWidth__12FEStatWidgetf
 inline void FEStatWidget::SetMaxTitleWidth(float width)
 { vMaxTitleSize.x = width; }
 
-// PC 0058847D | PS2 SetMaxTitleHeight__12FEStatWidgetf
 inline void FEStatWidget::SetMaxTitleHeight(float height)
 { vMaxTitleSize.y = height; }
 
-// PC 00588480 | PS2 SetMaxDataSize__12FEStatWidgetR8bVector2
 inline void FEStatWidget::SetMaxDataSize(bVector2& size)
 { vMaxDataSize.x = size.x; vMaxDataSize.y = size.y; }
 
-// PC 00588486 | PS2 SetMaxDataWidth__12FEStatWidgetf
 inline void FEStatWidget::SetMaxDataWidth(float width)
 { vMaxDataSize.x = width; }
 
-// PC 0058848F | PS2 SetMaxDataHeight__12FEStatWidgetf
 inline void FEStatWidget::SetMaxDataHeight(float height)
 { vMaxDataSize.y = height; }
 
-// PC 00588492 | PS2 SetDataPos__12FEStatWidgetR8bVector2
 inline void FEStatWidget::SetDataPos(bVector2& pos)
 { vDataPos.x = pos.x; vDataPos.y = pos.y; }
 
-// PC 00588498 | PS2 SetDataPosX__12FEStatWidgetf
 inline void FEStatWidget::SetDataPosX(float x)
 { vDataPos.x = x; }
 
-// PC 005884A1 | PS2 SetDataPosY__12FEStatWidgetf
 inline void FEStatWidget::SetDataPosY(float y)
 { vDataPos.y = y; }
 
-// PC 00574570 | PS2 GetLeftImage__14FEToggleWidget
 inline FEImage* FEToggleWidget::GetLeftImage()
 { return pLeftImage; }
 
-// PC 0057457C | PS2 GetRightImage__14FEToggleWidget
 inline FEImage* FEToggleWidget::GetRightImage()
 { return pRightImage; }
 
-// PC 00588602 | PS2 SetLeftImage__14FEToggleWidgetP7FEImage
 inline void FEToggleWidget::SetLeftImage(FEImage* image)
 { pLeftImage = image; }
 
-// PC 00588613 | PS2 SetRightImage__14FEToggleWidgetP7FEImage
 inline void FEToggleWidget::SetRightImage(FEImage* image)
 { pRightImage = image; }
 
-// PC 0058941D | PS2 SetDisableScript__14FEToggleWidgetUi
 inline void FEToggleWidget::SetDisableScript(unsigned int script)
 { DisableScript = script; }
 
-// PC 00589420 | PS2 GetEnableScript__14FEToggleWidget
 inline unsigned int FEToggleWidget::GetEnableScript()
 { return EnableScript; }
 
-// PC 00574687 | PS2 GetDataImage__19FEToggleImageWidget
 inline FEImage* FEToggleImageWidget::GetDataImage()
 { return pDataImage; }
 
-// PC 00588772 | PS2 SetDataImage__19FEToggleImageWidgetP7FEImage
 inline void FEToggleImageWidget::SetDataImage(FEImage* image)
 { pDataImage = image; }
 
@@ -413,10 +357,10 @@ public:
     void Hide() ;
     void Enable() ;
     void Disable() ;
-    void SetFocus(const char*) ;
+    void SetFocus(const char* parent_pkg) ;
     void UnsetFocus() ;
     void SetDataObject(FEString* string);
-    void InitSliderObjects(const char* package, const char* name);
+    void InitSliderObjects(const char* pkg_name, const char* name);
     void SetSliderValues(float min, float max, float inc, float cur);
     float GetValue();
     void SetValue(float value);
@@ -426,33 +370,27 @@ public:
     void ToggleSlider(bool on);
     void UpdateSlider(unsigned int msg);
     float GetVertOffset();
-    void SetVertOffset(bool offset);
+    void SetVertOffset(bool vertOffset);
 private:
     cSlider Slider;
     float fVertOffset;
 };
 
-// PC 0051A4C0 | PS2 _$_14FESliderWidget
 inline FESliderWidget::~FESliderWidget()
 {}
 
-// PC 0050E660 | PS2 SetSliderValues__14FESliderWidgetffff
 inline void FESliderWidget::SetSliderValues(float min, float max, float inc, float cur)
 { Slider.InitValues(min, max, inc, cur, 160.0f); }
 
-// PC 0050E690 | PS2 GetValue__14FESliderWidget
 inline float FESliderWidget::GetValue()
 { return Slider.GetValue(); }
 
-// PC 0050E6A0 | PS2 SetValue__14FESliderWidgetf
 inline void FESliderWidget::SetValue(float value)
 { Slider.SetValue(value); }
 
-// PC 0050E6B0 | PS2 DrawSlider__14FESliderWidget
 inline void FESliderWidget::DrawSlider()
 { Slider.Draw(); }
 
-// PC 00574ABE | PS2 ToggleSlider__14FESliderWidgetb
 inline void FESliderWidget::ToggleSlider(bool on)
 { Slider.ToggleVisible(on); }
 
@@ -467,7 +405,7 @@ public:
     void Disable() ;
     void Show() ;
     void Hide() ;
-    void SetFocus(const char*) ;
+    void SetFocus(const char* parent_pkg) ;
     void UnsetFocus() ;
     void SetInputFocus();
     void SetInputText(const char* text);
@@ -484,48 +422,43 @@ private:
 
 class FEDateWidget : public FEStatWidget
 {
-    // Native UIDateMenu reads this widget's existing callback package directly.
+
     friend class UIDateMenu;
 public:
     FEDateWidget(bool enabled);
     ~FEDateWidget() ;
-    void Act(const char*, unsigned int)  = 0;
-    void CheckMouse(const char*, float, float) ;
-    // Both pure slots are present in the original PC FEDateWidget table.
+    void Act(const char* packageName, unsigned int message)  = 0;
+    void CheckMouse(const char* parent_pkg, float mouse_x, float mouse_y) ;
+
     void Draw()  = 0;
     void Enable() ;
     void Disable() ;
     void Show() ;
     void Hide() ;
-    void SetFocus(const char*) ;
+    void SetFocus(const char* parent_pkg) ;
     void UnsetFocus() ;
     virtual const char* GetHeaderText();
     virtual int GetMaxYear();
     void SetDate(int day, int month, int year);
-    void GetDate(int* day, int* month, int* year);
-    void SetPackageName(const char* name);
+    void GetDate(int* pDay, int* pMonth, int* pYear);
+    void SetPackageName(const char* pName);
 private:
     int mDay, mMonth, mYear;
     const char* mPkgName;
 };
 
-// PC 0051A4D0 | PS2 _$_13FEInputWidget
 inline FEInputWidget::~FEInputWidget()
 {}
 
-// PC 0051A4E0 | PS2 _$_12FEDateWidget
 inline FEDateWidget::~FEDateWidget()
 {}
 
-// PC 0050E6C0 | PS2 SetInputText__13FEInputWidgetPCc
 inline void FEInputWidget::SetInputText(const char* text)
 { bStrNCpy(InputText, text, 155); }
 
-// PC 00521520 | PS2 GetHeaderText__12FEDateWidget
 inline const char* FEDateWidget::GetHeaderText()
 { return ""; }
 
-// PC 00589740 | PS2 GetMaxYear__12FEDateWidget
 inline int FEDateWidget::GetMaxYear()
 { return 2015; }
 
@@ -533,8 +466,6 @@ inline void FEWidget::GetTopLeft(bVector2& top_left) { top_left.x = vTopLeft.x; 
 
 inline void FEWidget::GetSize(bVector2& size) { size.x = vSize.x; size.y = vSize.y; }
 
-// Native PC size0x5C. Original named prefix ends0x58; the final real
-// scroll-direction state has an authorized temporary name recorded in R23.
 class FEScrollBar
 {
 public:
@@ -556,15 +487,14 @@ private:
     void SetMouseVisibilityPC(bool visible);
     void SetVisible(FEObject* object);
     void SetInvisible(FEObject* object);
-    void SetArrowVisibility(int arrow, bool visible);
+    void SetArrowVisibility(int arrow_num, bool visible);
     bool bVertical, bResizeHandle, bHandleGrabbed, bArrowsOnly, bVisible;
     bVector2 vGrabbedPos, vCurPos, vGrabOffset, vBackingPos, vBackingSize, vHandleMinSize;
     float fSegSize;
     Timer ScrollTime;
     FEObject *pBacking, *pHandle, *pFirstArrow, *pSecondArrow, *pFirstBackingEnd, *pSecondBackingEnd;
 public:
-    // R25 corrects only the unproved R23 visibility hypothesis for this
-    // temporary PC field: native Scrollerina reads the word directly at+58.
+
     int pcScrollDirection;
 };
 
@@ -577,25 +507,25 @@ class CTextScroller
 public:
     CTextScroller();
     ~CTextScroller();
-    bool PreAllocate(int);
-    void Initialise(MenuScreen*, int, int, char*, FEngFont*);
-    void UseScrollBar(FEScrollBar*);
-    void SetScrollMessages(unsigned int, unsigned int);
-    void SetText(short*);
-    void SetTextHash(unsigned int);
-    void Scroll(int);
-    bool HandleNotificationMessage(unsigned int);
+    bool PreAllocate(int BytesToAllocate);
+    void Initialise(MenuScreen* pOwner, int ViewWidth, int ViewLines, char* pTextDisplayNameTempl, FEngFont* pFont);
+    void UseScrollBar(FEScrollBar* pScrollBar);
+    void SetScrollMessages(unsigned int previousMessage, unsigned int nextMessage);
+    void SetText(short* pText);
+    void SetTextHash(unsigned int language_hash);
+    void Scroll(int Amount);
+    bool HandleNotificationMessage(unsigned int Msg);
     int GetNumVisibleLines();
     int GetNumLines();
     int GetTopLine();
 private:
     unsigned int CalculateMemorySize(int lines, int characters);
-    void Display(int);
-    void AddLine(short*, int);
-    void WordWrapCountLinesAndChars(short*, short*, int&, int&);
-    int WordWrapAddLines(short*, short*, bool, int*);
-    short* FindCR(short*);
-    short* FindEND(short*);
+    void Display(int TopLine);
+    void AddLine(short* pLine, int Size);
+    void WordWrapCountLinesAndChars(short* pTextStart, short* pTextEnd, int& NumLines, int& NumChars);
+    int WordWrapAddLines(short* pTextStart, short* pTextEnd, bool bCountOnly, int* pNumCharsOut);
+    short* FindCR(short* pText);
+    short* FindEND(short* pText);
     void UpdateScrollBar();
     MenuScreen* m_pOwner;
     FEngFont* m_pFont;
@@ -627,43 +557,30 @@ inline void FEWidget::SetWidth(float value) { vSize.x = std::fabs(value); }
 
 inline void FEWidget::SetHeight(float value) { vSize.y = std::fabs(value); }
 
-// PC 0058889B | PS2 InitSliderObjects__14FESliderWidgetPCcT1
-inline void FESliderWidget::InitSliderObjects(const char* package, const char* name)
-{ Slider.InitObjects(package, name); }
-
+inline void FESliderWidget::InitSliderObjects(const char* pkg_name, const char* name)
+{ Slider.InitObjects(pkg_name, name); }
 
 inline void FEScrollBar::SetArrow1Visibility(bool visible) { SetArrowVisibility(1,visible); }
 
-
 inline void FEScrollBar::SetArrow2Visibility(bool visible) { SetArrowVisibility(2,visible); }
-
 
 inline unsigned int FEInputWidget::GetMaxInputLength() { return MaxInputLength; }
 
-
 inline unsigned int FEInputWidget::GetEditMode() { return EditMode; }
-
 
 inline const char* FEInputWidget::GetTitle() { return Title; }
 
-
 inline const char* FEInputWidget::GetInputText() { return InputText; }
-
 
 inline void FEInputWidget::SetEditMode(unsigned int mode) { EditMode=mode; }
 
-
 inline float FESliderWidget::GetVertOffset() { return fVertOffset; }
-
 
 inline void FEDateWidget::GetDate(int* pDay,int* pMonth,int* pYear) { *pDay=mDay; *pMonth=mMonth; *pYear=mYear; }
 
-
 inline void FEDateWidget::SetDate(int d,int m,int y) { mDay=d; mMonth=m; mYear=y; }
-
 
 inline void FEDateWidget::SetPackageName(const char* pName) { mPkgName=pName; }
 
-// Native inlined call in CustomTuningScreen::ShowHelpBlurb, 005A6298..005A62A7.
 inline void CTextScroller::UseScrollBar(FEScrollBar* pScrollBar)
 { m_pScrollBar = pScrollBar; }

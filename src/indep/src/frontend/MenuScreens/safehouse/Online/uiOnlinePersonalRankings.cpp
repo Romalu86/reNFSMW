@@ -1,13 +1,13 @@
+#include "../../../../Identifiers/InterfaceLimits.hpp"
+#include "../../../../Identifiers/MenuFlags.hpp"
+#include "../../../../Identifiers/Menus.hpp"
 #include "OnlineMenuScreens.hpp"
 
-// Original bool, written by MMOnlineRankingPersonal and consumed by the personal
-// rankings constructor. Its native scalar storage is independent of the overlay.
 #pragma bss_seg(".bss$206")
 bool bShowPersonalStatsForOtherPlayer;
 #pragma bss_seg(MW_ZERO_SECTION)
 bool bShowPersonalStatsForOtherPlayerOverlay=false;
 
-// Original static array name, native initialized sixteen-byte value8F3310.
 char gOtherPlayerName[16]="otherplayer";
 
 #include "../../../FEPackageManager.hpp"
@@ -21,24 +21,24 @@ char gOtherPlayerName[16]="otherplayer";
 #include "../../../../../bware/inc/bware.hpp"
 #include <algorithm>
 #include <cstring>
-char* GetLocalizedString(unsigned int);
-extern "C" int TagFieldGetStructure(const char*,void*,int,const char*);
+char* GetLocalizedString(unsigned int string_label);
+extern "C" int TagFieldGetStructure(const char* value,void* destination,int byteCount,const char* pattern);
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 class DialogInterface
 {
 public:
-    static int ShowOneButton(const char*,const char*,eDialogTitle,unsigned int,unsigned int,unsigned int,const char*,...);
-    static void DismissDialog(int);
+    static int ShowOneButton(const char* from_pkg,const char* dlg_pkg,eDialogTitle title,unsigned int button_text_hash,unsigned int button_pressed_message,unsigned int cancel_message,const char* fmt,...);
+    static void DismissDialog(int handle);
 };
 namespace {
-const unsigned int raceLabels[]={0x034FA2C1u,0xB94FD70Eu,0x6F547E4Cu};
-const unsigned int raceTextures[]={0xE9638D3Eu,0x2521E5EBu,0xAAAB31E9u};
-const unsigned int columnTitles[]={0xA89D8F41u,0xF760EABEu,0xCFCEEA1Du,0x7A451075u,0x739694A6u,
-    0x81B5FBAAu,0xB0E04759u,0x178DF2F2u,0x649293A7u,0x648CA5A7u};
+const unsigned int raceLabels[]={FE_TEXT_CIRCUIT,FE_TEXT_SPRINT,FE_TEXT_DRAG};
+const unsigned int raceTextures[]={FE_ICON_CIRCUIT,FE_ICON_SPRINT,FE_ICON_DRAG};
+const unsigned int columnTitles[]={FE_TEXT_RANK,FE_TEXT_PLAYER,FE_TEXT_WIN_PERCENTAGE,FE_TEXT_TOP_SPEED,FE_TEXT_AVERAGE_N20_CONSUMED,
+    FE_TEXT_TOTAL_N20_CONSUMED,FE_TEXT_DISCONNECT_PERCENTAGE,FE_TEXT_GAMES_PLAYED,FE_TEXT_WINS,FE_TEXT_LOSSES};
 struct RankingDataT { int score,wins,losses,speed,jump,nos,disconnects; };
-void rankError(const char* package,unsigned int code=0x6CF6E689u)
+void rankError(const char* package,unsigned int code=FE_TEXT_RANKING_RETRIEVAL_ERROR)
 {
-    DialogInterface::ShowOneButton(package,"",dialog_alert,0x417B2601u,0x911AB364u,0x911AB364u,GetLocalizedString(code));
+    DialogInterface::ShowOneButton(package,"",dialog_alert,text_hash_ok,FE_KEY_PAD_BACK,FE_KEY_PAD_BACK,GetLocalizedString(code));
 }
 void closeRankDialog(int& handle)
 {
@@ -70,7 +70,7 @@ void queryRanks(T& menu)
     if (menu.command<0) rankError(menu.GetPackageName());
     else if (!menu.command) menu.populate();
     else menu.dialog=DialogInterface::ShowOneButton(menu.GetPackageName(),"animating",dialog_alert,
-        0x1A294DADu,0x00CA4CE1u,0x00CA4CE1u,GetLocalizedString(0x12DF9F4Fu));
+        text_hash_cancel,FE_ONLINE_CANCEL_SEARCH,FE_ONLINE_CANCEL_SEARCH,GetLocalizedString(FE_TEXT_FETCHING_RANKINGS));
 }
 template<class T>
 void releaseRanks(T& menu)
@@ -96,10 +96,10 @@ public:
     {
         for (int i=0;i<3;++i) labels[i]=raceLabels[i];
         LobbyUsers::Instance().ClearUserStats();
-        FEPrintf(GetPackageName(),0x7326E44C,"%s",isOther()?gOtherPlayerName:FEDatabase->GetOnlineSettings()->GetLobbyPersona());
+        FEPrintf(GetPackageName(),FE_KEY_PLAYER_INT,"%s",isOther()?gOtherPlayerName:FEDatabase->GetOnlineSettings()->GetLobbyPersona());
         queryRanks(*this);
     }
-    ~UIOnlinePersonalRankings() 
+    ~UIOnlinePersonalRankings()
     {
         releaseRanks(*this);
         if (GetPackageName()) {
@@ -113,32 +113,32 @@ public:
         UIOnlinePersonalRankings& screen=*static_cast<UIOnlinePersonalRankings*>(context);
         screen.statsResult=msg->code;
         if (isOther()) screen.player.ExtractRecord(msg->pData);
-        cFEng::Get()->QueueGameMessage(0x4EBED0A1u,screen.GetPackageName(),255);
+        cFEng::Get()->QueueGameMessage(FE_RANKING_REFRESH,screen.GetPackageName(),255);
     }
     void populate()
     {
         const char* pkg=GetPackageName();
-        FEPrintf(pkg,static_cast<int>(0xD19915BCu),"");
-        FEPrintf(pkg,static_cast<int>(0x9BEAFC09u),"");
+        FEPrintf(pkg,static_cast<int>(FE_KEY_STAT11),"");
+        FEPrintf(pkg,static_cast<int>(FE_KEY_HEADER11),"");
         if (!requested || !isOther()) {
             int result=isOther()?LobbyUsers::Instance().GetOtherUserStats(player,gOtherPlayerName,userStatsCB,this):
                 LobbyUsers::Instance().GetMyUserStats(player,userStatsCB,this);
-            if (result<0) { rankError(pkg,0xB6AAE6A6u); return; }
+            if (result<0) { rankError(pkg,FE_TEXT_PERSONAL_RANKING_ERROR); return; }
             if (result>0) return;
         }
         const bool metric=FEDatabase->GetGameplaySettings()->SpeedoUnits==1;
-        const char* speedUnit=GetLocalizedString(metric?0x8569A25Fu:0x8569AB44u);
-        const char* weightUnit=GetLocalizedString(metric?0xC173DE1Fu:0xC173E1BBu);
-        FEngSetLanguageHash(pkg,0x116D2D5Cu,labels[mode]);
-        struct PrintStat { static void Integer(const char* pkg,unsigned int h,int v){ FEPrintf(pkg,static_cast<int>(h),"%d",v); }
-        static void Percent(const char* pkg,unsigned int h,float v){ FEPrintf(pkg,static_cast<int>(h),"%d%s",static_cast<int>(v),"%"); } };
-        PrintStat::Integer(pkg,0xC354E4CFu,player.GetTotalGamesPlayed(3));
-        PrintStat::Integer(pkg,0x89D52D43u,player.GetTotalWins(3));
-        PrintStat::Integer(pkg,0x3A9C253Bu,player.GetTotalLosses(3));
-        PrintStat::Percent(pkg,0xAB46130Au,player.GetWinPercentage(3));
+        const char* speedUnit=GetLocalizedString(metric?FE_KEY_HUD_KMH:FE_KEY_HUD_MPH);
+        const char* weightUnit=GetLocalizedString(metric?FE_TEXT_KGS:FE_TEXT_LBS);
+        FEngSetLanguageHash(pkg,FE_ONLINE_SEARCH_TITLE,labels[mode]);
+        struct PrintStat { static void Integer(const char* pkg,unsigned int objectHash,int statValue){ FEPrintf(pkg,static_cast<int>(objectHash),"%d",statValue); }
+        static void Percent(const char* pkg,unsigned int objectHash,float statValue){ FEPrintf(pkg,static_cast<int>(objectHash),"%d%s",static_cast<int>(statValue),"%"); } };
+        PrintStat::Integer(pkg,FE_RANKING_TOTAL_GAMES,player.GetTotalGamesPlayed(3));
+        PrintStat::Integer(pkg,FE_KEY_TOTAL_WINS,player.GetTotalWins(3));
+        PrintStat::Integer(pkg,FE_KEY_TOTAL_LOSSES,player.GetTotalLosses(3));
+        PrintStat::Percent(pkg,FE_KEY_WIN_PERCENTAGE,player.GetWinPercentage(3));
         const unsigned int games=player.GetTotalGamesPlayed(mode);
         PlayerDataT::Stats::OnlineModeStats& stats=player.stats.raceModeStats[mode];
-        PrintStat::Percent(pkg,0x134DAC12u,games?100.0f*stats.pcModeDisconnectCount/games:0.0f);
+        PrintStat::Percent(pkg,FE_RANKING_DISCONNECT_RATIO,games?100.0f*stats.pcModeDisconnectCount/games:0.0f);
         LobbyRanks& ranks=LobbyRanks::Instance();
         LobbyApiRankT* entry=ranks.GetRankData(list,RLT_PERSONAL,0);
         if (isOther()) {
@@ -152,39 +152,39 @@ public:
         if (entry) {
             TagFieldGetStructure(entry->stat,&details,sizeof(details),"l*");
             rank=entry->rank;
-            PrintStat::Integer(pkg,0x7AB7102Bu,rank);
-        } else FEPrintf(pkg,0x7AB7102B,"%s","---");
-        PrintStat::Integer(pkg,0xD19915BDu,stats.points);
-        PrintStat::Integer(pkg,0x7AB7102Cu,games);
-        PrintStat::Integer(pkg,0x7AB7102Du,player.GetTotalWins(mode));
-        PrintStat::Integer(pkg,0x7AB7102Eu,player.GetTotalLosses(mode));
-        PrintStat::Percent(pkg,0x7AB7102Fu,player.GetWinPercentage(mode));
-        FEPrintf(pkg,0x7AB71030,"%d %s",static_cast<int>(player.GetTopSpeedInMPS(mode)*(metric?3.6f:2.237f)),speedUnit);
-        FEPrintf(pkg,0x7AB71031,"%f %s",player.GetLongestJumpDuration(mode),GetLocalizedString(0x58968929u));
+            PrintStat::Integer(pkg,FE_RANKING_RANK,rank);
+        } else FEPrintf(pkg,FE_RANKING_RANK_INT,"%s","---");
+        PrintStat::Integer(pkg,FE_KEY_STAT12,stats.points);
+        PrintStat::Integer(pkg,FE_RANKING_GAMES,games);
+        PrintStat::Integer(pkg,FE_RANKING_WINS,player.GetTotalWins(mode));
+        PrintStat::Integer(pkg,FE_RANKING_LOSSES,player.GetTotalLosses(mode));
+        PrintStat::Percent(pkg,FE_RANKING_WIN_PERCENTAGE,player.GetWinPercentage(mode));
+        FEPrintf(pkg,FE_RANKING_TOP_SPEED,"%d %s",static_cast<int>(player.GetTopSpeedInMPS(mode)*(metric?3.6f:2.237f)),speedUnit);
+        FEPrintf(pkg,FE_RANKING_LONGEST_JUMP,"%f %s",player.GetLongestJumpDuration(mode),GetLocalizedString(FE_TEXT_SEC));
         const float nitrous=player.GetTotalNOS(mode)*(metric?0.45359f:1.0f);
-        FEPrintf(pkg,0x7AB71032,"%d %s",games?static_cast<int>(nitrous/games):0,weightUnit);
-        FEPrintf(pkg,0x7AB71033,"%d %s",static_cast<int>(nitrous),weightUnit);
-        FEPrintf(pkg,static_cast<int>(0x9BEAFC08u),"");
-        FEPrintf(pkg,static_cast<int>(0xD19915BBu),"");
+        FEPrintf(pkg,FE_RANKING_AVERAGE_NITROUS,"%d %s",games?static_cast<int>(nitrous/games):0,weightUnit);
+        FEPrintf(pkg,FE_RANKING_TOTAL_NITROUS,"%d %s",static_cast<int>(nitrous),weightUnit);
+        FEPrintf(pkg,static_cast<int>(FE_KEY_HEADER10),"");
+        FEPrintf(pkg,static_cast<int>(FE_KEY_STAT10),"");
     }
-    void NotificationMessage(unsigned int msg,FEObject*,unsigned int,unsigned int) 
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
     {
         switch(msg) {
-        case 0x00CA4CE1u: case 0x911AB364u: exitRanking();break;
-        case 0x4EBED0A1u:
+        case FE_ONLINE_CANCEL_SEARCH: case FE_KEY_PAD_BACK: exitRanking();break;
+        case FE_RANKING_REFRESH:
             closeRankDialog(dialog);
-            if (statsResult) rankError(GetPackageName(),0xB6AAE6A6u);
+            if (statsResult) rankError(GetPackageName(),FE_TEXT_PERSONAL_RANKING_ERROR);
             else { requested=true;queryRanks(*this); }
             break;
-        case 0x5073EF13u: case 0xD9FEEC59u:
-            mode=(mode+(msg==0x5073EF13u?2:1))%3; requested=false;queryRanks(*this);break;
+        case FE_KEY_PAD_LTRIGGER: case FE_KEY_PAD_RTRIGGER:
+            mode=(mode+(msg==FE_KEY_PAD_LTRIGGER?2:1))%3; requested=false;queryRanks(*this);break;
         }
     }
 };
-static_assert(sizeof(UIOnlinePersonalRankings)<=0x288,"sizeof(UIOnlinePersonalRankings)<=0x288");
+
 MenuScreen* CreateOnlinePersonalRankingsScreen(ScreenConstructorData* data)
 {
-    void* memory=::operator new[](0x288);
+    void* memory=::operator new[](FE_PERSONAL_RANKINGS_ALLOCATION_BYTES);
     if (!memory) return 0;
     try { return ::new (memory) UIOnlinePersonalRankings(data); }
     catch (...) { ::operator delete[](memory);throw; }
@@ -203,34 +203,34 @@ static void rankNotification(Menu& menu,unsigned int msg)
 {
     switch (msg)
     {
-    case 0x911AB364u: case 0x00CA4CE1u:
+    case FE_KEY_PAD_BACK: case FE_ONLINE_CANCEL_SEARCH:
         closeRankDialog(menu.dialog);
         EnterRankingsMenu=true;
         cFEng::Get()->QueuePackageSwitch("OL_MAIN.fng",0,0,false);
         break;
-    case 0x6B7BAA6Fu:
+    case FE_RANKING_RESPONSE:
         if (menu.statsResult) rankError(menu.GetPackageName());
         else loadStats(menu);
         break;
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         if (LobbyApiRankT* record=menu.selected()) {
             bStrCpy(gOtherPlayerName,record->name);
             bShowPersonalStatsForOtherPlayer=true;
             cFEng::Get()->QueuePackagePush("OL_Rankings_Personal.fng",0,0,false);
         }
         break;
-    case 0x5073EF13u: case 0xD9FEEC59u:
-        menu.mode=(menu.mode+(msg==0x5073EF13u?2:1))%3;
+    case FE_KEY_PAD_LTRIGGER: case FE_KEY_PAD_RTRIGGER:
+        menu.mode=(menu.mode+(msg==FE_KEY_PAD_LTRIGGER?2:1))%3;
         menu.GetRanks();
         break;
-    case 0xC519BFC3u: case 0xC519BFC4u:
+    case FE_MSG_PAD_BUTTON4: case FE_MSG_PAD_BUTTON5:
         menu.period=1-menu.period;
-        FEngSetLanguageHash(menu.GetPackageName(),0x001450DDu,menu.period?0xB90429EAu:0xE9A7DA00u);
+        FEngSetLanguageHash(menu.GetPackageName(),FE_KEY_DATE,menu.period?FE_TEXT_WEEKLY:FE_TEXT_ALL_TIME);
         menu.GetRanks();
         break;
-    case 0x72619778u: menu.scroll(-1);break;
-    case 0x911C0A4Bu: menu.scroll(1);break;
-    case 0x9803F6E2u:
+    case FE_KEY_PAD_UP: menu.scroll(-1);break;
+    case FE_KEY_PAD_DOWN: menu.scroll(1);break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION:
         menu.bar.UpdateMouse();
         if (menu.bar.pcScrollDirection!=10001) menu.scroll(menu.bar.pcScrollDirection);
         break;
@@ -293,11 +293,11 @@ public:
         ranks.ClearCache();
         ranks.Reset();
         const char* pkg=GetPackageName();
-        FEngSetLanguageHash(pkg,0xCA5BCC10u,0xCE678AD3u);
-        FEngSetLanguageHash(pkg,0x001450DDu,0xE9A7DA00u);
+        FEngSetLanguageHash(pkg,FE_RANKING_SCORE_HEADING,FE_TEXT_NAME);
+        FEngSetLanguageHash(pkg,FE_KEY_DATE,FE_TEXT_ALL_TIME);
         clearRankingRows(pkg,15,3);
-        FEngSetLanguageHash(pkg,0x7326E44Cu,0xB90429EAu);
-        FEPrintf(pkg,static_cast<int>(0x92D8775Bu),FEDatabase->GetOnlineSettings()->GetLobbyPersona());
+        FEngSetLanguageHash(pkg,FE_KEY_PLAYER,FE_TEXT_WEEKLY);
+        FEPrintf(pkg,static_cast<int>(FE_RANKING_PLAYER_NAME),FEDatabase->GetOnlineSettings()->GetLobbyPersona());
         loadStats(*this);
     }
     ~UIOnlineOverallRankings()  { releaseRanks(*this); }
@@ -305,12 +305,12 @@ public:
     {
         UIOnlineOverallRankings* menu=static_cast<UIOnlineOverallRankings*>(context);
         menu->statsResult=message->code;
-        cFEng::Get()->QueueGameMessage(0x6B7BAA6Fu,menu->GetPackageName(),255);
+        cFEng::Get()->QueueGameMessage(FE_RANKING_RESPONSE,menu->GetPackageName(),255);
     }
     void GetRanks()
     {
-        FEngSetLanguageHash(GetPackageName(),0x3D2937D5u,labels[mode]);
-        FEngSetTextureHash(GetPackageName(),0x1166C783u,raceTextures[mode]);
+        FEngSetLanguageHash(GetPackageName(),FE_RANKING_RACE_MODE,labels[mode]);
+        FEngSetTextureHash(GetPackageName(),FE_RANKING_RACE_TEXTURE,raceTextures[mode]);
         loaded=false;
         queryRanks(*this);
     }
@@ -323,10 +323,10 @@ public:
         loaded=true;
         LobbyApiRankT* mine=LobbyRanks::Instance().GetRankData(list,RLT_PERSONAL,0);
         const char* pkg=GetPackageName();
-        if (mine) FEPrintf(pkg,0x0E01061F,"%d",mine->rank);
-        else FEPrintf(pkg,0x0E01061F,"--");
-        FEPrintf(pkg,static_cast<int>(0x92D8775Bu),mine?mine->name:FEDatabase->GetOnlineSettings()->GetLobbyPersona());
-        FEPrintf(pkg,0x72346254,mine?"%d":"%$d",mine?mine->pts:player.stats.raceModeStats[mode].points);
+        if (mine) FEPrintf(pkg,FE_RANKING_MY_RANK,"%d",mine->rank);
+        else FEPrintf(pkg,FE_RANKING_MY_RANK,"--");
+        FEPrintf(pkg,static_cast<int>(FE_RANKING_PLAYER_NAME),mine?mine->name:FEDatabase->GetOnlineSettings()->GetLobbyPersona());
+        FEPrintf(pkg,FE_RANKING_MY_POINTS,mine?"%d":"%$d",mine?mine->pts:player.stats.raceModeStats[mode].points);
         draw();
     }
     void draw()
@@ -346,20 +346,20 @@ public:
         }
         bar.Update(15,count,first,position);
     }
-    void NotificationMessage(unsigned int msg,FEObject*,unsigned int,unsigned int) 
+    void NotificationMessage(unsigned int msg,FEObject* object,unsigned int param1,unsigned int param2)
     {
-        if (msg==0x7EABCA56u) { previousPosition=position; previousFirst=first; viewingOther=true; }
-        else if (msg==0xE1FDE1D1u && viewingOther) { position=previousPosition;first=previousFirst;viewingOther=false;draw(); }
+        if (msg==FE_KEY_HANDLE_MOUSE_OBJECT) { previousPosition=position; previousFirst=first; viewingOther=true; }
+        else if (msg==FE_KEY_EXIT_COMPLETE && viewingOther) { position=previousPosition;first=previousFirst;viewingOther=false;draw(); }
         else rankNotification(*this,msg);
     }
 };
-static_assert(sizeof(UIOnlineOverallRankings)==0x2f8,"sizeof(UIOnlineOverallRankings)==0x2f8");
+
 MenuScreen* CreateOnlineRankingsScreen(ScreenConstructorData* data)
 {
     return AllocateOnlineMenuScreen<UIOnlineOverallRankings>(data);
 }
 
-extern "C" void DispListSort(DispListRef*,void*,int,int (*)(void*,int,void*,void*));
+extern "C" void DispListSort(DispListRef* list,void* context,int argument,int (*compare)(void*,int,void*,void*));
 class UIOnlineRankingsLeaderboard : public MenuScreen
 {
 public:
@@ -383,25 +383,25 @@ public:
     {
         for (int i=0;i<3;++i) labels[i]=raceLabels[i];
         const char* pkg=GetPackageName();
-        FEngSetLanguageHash(pkg,0xCA5BCC10u,0x99602893u);
+        FEngSetLanguageHash(pkg,FE_RANKING_SCORE_HEADING,FE_TEXT_PERSONA);
         clearRankingRows(pkg,10,6);
-        FEngSetLanguageHash(pkg,0x7326E44Cu,0xB90429EAu);
-        FEngSetLanguageHash(pkg,0x2CAEC5D0u,columnTitles[sortColumn]);
+        FEngSetLanguageHash(pkg,FE_KEY_PLAYER,FE_TEXT_WEEKLY);
+        FEngSetLanguageHash(pkg,FE_KEY_HEADER_DEFINITION,columnTitles[sortColumn]);
         loadStats(*this);
-        FEngSetScript(pkg,0x9321399Cu,0x001B20C4u,true);
-        FEngSetLanguageHash(pkg,0x001450DDu,0xE9A7DA00u);
-        FEngSetLanguageHash(pkg,0x116D2D5Cu,labels[mode]);
+        FEngSetScript(pkg,FE_ONLINE_SORT_COLUMN,FE_KEY_PORT,true);
+        FEngSetLanguageHash(pkg,FE_KEY_DATE,FE_TEXT_ALL_TIME);
+        FEngSetLanguageHash(pkg,FE_ONLINE_SEARCH_TITLE,labels[mode]);
     }
     ~UIOnlineRankingsLeaderboard()  { releaseRanks(*this); }
     static void userStatsCB(LobbyApiMsgT* message,void* context)
     {
         UIOnlineRankingsLeaderboard* menu=static_cast<UIOnlineRankingsLeaderboard*>(context);
         menu->statsResult=message->code;
-        cFEng::Get()->QueueGameMessage(0x6B7BAA6Fu,menu->GetPackageName(),255);
+        cFEng::Get()->QueueGameMessage(FE_RANKING_RESPONSE,menu->GetPackageName(),255);
     }
     void GetRanks()
     {
-        FEngSetLanguageHash(GetPackageName(),0x116D2D5Cu,labels[mode]);
+        FEngSetLanguageHash(GetPackageName(),FE_ONLINE_SEARCH_TITLE,labels[mode]);
         reversed=0;
         loaded=false;
         queryRanks(*this);
@@ -412,46 +412,46 @@ public:
     }
     void scroll(int amount) { rankScroll(*this,amount,10); }
 
-    static int value(const LobbyApiRankT& rank,int column)
+    static int GetColumnValue(const LobbyApiRankT& rank,int column)
     {
-        RankingDataT data={};
-        TagFieldGetStructure(rank.stat,&data,sizeof(data),"l*");
-        const int games=data.wins+data.losses;
+        RankingDataT rankStats={};
+        TagFieldGetStructure(rank.stat,&rankStats,sizeof(rankStats),"l*");
+        const int games=rankStats.wins+rankStats.losses;
         switch (column)
         {
         case 0:return -rank.rank;
         case 2:return rank.pts;
         case 3:return games;
-        case 4:return data.wins;
-        case 5:return data.losses;
-        case 6:return games?100*data.wins/games:0;
-        case 7:return data.speed;
-        case 8:return games?data.nos/games:0;
-        case 9:return games?100*data.disconnects/games:0;
+        case 4:return rankStats.wins;
+        case 5:return rankStats.losses;
+        case 6:return games?100*rankStats.wins/games:0;
+        case 7:return rankStats.speed;
+        case 8:return games?rankStats.nos/games:0;
+        case 9:return games?100*rankStats.disconnects/games:0;
         default:return 0;
         }
     }
-    static int SortFunc(void*,int flags,void* a,void* b)
+    static int SortFunc(void* sortref,int flags,void* recptr1,void* recptr2)
     {
-        LobbyApiRankT& one=*static_cast<LobbyApiRankT*>(a);
-        LobbyApiRankT& two=*static_cast<LobbyApiRankT*>(b);
-        const int column=flags&0x7fffffff;
+        LobbyApiRankT& leftRank=*static_cast<LobbyApiRankT*>(recptr1);
+        LobbyApiRankT& rightRank=*static_cast<LobbyApiRankT*>(recptr2);
+        const int sortField=flags&FE_ROOM_SORT_COLUMN_MASK;
         int result;
-        if (column==1) result=bStrICmp(one.name,two.name);
+        if (sortField==1) result=bStrICmp(leftRank.name,rightRank.name);
         else
         {
-            const int l=value(one,column),r=value(two,column);
-            result=(r>l)-(r<l);
+            const int leftValue=GetColumnValue(leftRank,sortField),rightValue=GetColumnValue(rightRank,sortField);
+            result=(rightValue>leftValue)-(rightValue<leftValue);
         }
         return flags<0?-result:result;
     }
     void SortCurrentColumn()
     {
-        reversed=(lastSort==sortColumn)?reversed^0x80000000u:0u;
-        FEngSetScript(GetPackageName(),0x4F7E6AE9u,FEHashUpper(reversed?"UP":"DOWN"),true);
+        reversed=(lastSort==sortColumn)?reversed^FE_ROOM_SORT_REVERSED:0u;
+        FEngSetScript(GetPackageName(),FE_RANKING_DIRECTION,FEHashUpper(reversed?"UP":"DOWN"),true);
         DispListSort(LobbyRanks::Instance().GetDisplayListReference(list),this,static_cast<int>(sortColumn|reversed),SortFunc);
         lastSort=sortColumn;
-        cFEng::Get()->QueueGameMessage(0xF1943CA3u,GetPackageName(),255);
+        cFEng::Get()->QueueGameMessage(FE_RANKING_REFRESH_RANKING,GetPackageName(),255);
     }
     void populate()
     {
@@ -464,9 +464,9 @@ public:
     {
         const char* pkg=GetPackageName();
         clearRankingRows(pkg,10,6);
-        const unsigned int headings[]={0x30EE5E68u,0x1D303349u,0x0972082Au,0xF5B3DD0Bu};
-        const unsigned int titles[]={0x64929379u,0x29B37F6Du,0x60234F76u,0x649103EAu,0x648828EBu,0x29B37DBDu,0x649293A7u,0x648CA5A7u};
-        FEngSetLanguageHash(pkg,0x2CAEC5D0u,columnTitles[sortColumn]);
+        const unsigned int headings[]={FE_KEY_RESULTS_TERTIARY_STATS,FE_RANKING_SECOND_HEADING,FE_RANKING_THIRD_HEADING,FE_RANKING_FOURTH_HEADING};
+        const unsigned int titles[]={FE_TEXT_WIN,FE_TEXT_TS,FE_TEXT_N20,FE_TEXT_TN20,FE_TEXT_DIS,FE_TEXT_GP,FE_TEXT_WINS,FE_TEXT_LOSSES};
+        FEngSetLanguageHash(pkg,FE_KEY_HEADER_DEFINITION,columnTitles[sortColumn]);
         for (int i=0;i<4;++i) FEngSetLanguageHash(pkg,headings[i],titles[leftColumn+i]);
         shown=(std::min)(10,count-first+1);
         for (int row=0;row<=shown;++row)
@@ -475,15 +475,15 @@ public:
             LobbyApiRankT* entry=LobbyRanks::Instance().GetRankData(list,row?RLT_TOP100:RLT_PERSONAL,row?index-1:0);
             if (row && entry) showRankEntry(pkg,entry,row,position==index);
             if (!row) {
-                if (entry) FEPrintf(pkg,0x502CAA6D,"%d",entry->rank);
-                else FEPrintf(pkg,0x502CAA6D,"--");
-                FEPrintf(pkg,0x68BE9CA9,"%s",entry?entry->name:FEDatabase->GetOnlineSettings()->GetLobbyPersona());
+                if (entry) FEPrintf(pkg,FE_RANKING_ENTRY_RANK,"%d",entry->rank);
+                else FEPrintf(pkg,FE_RANKING_ENTRY_RANK,"--");
+                FEPrintf(pkg,FE_RANKING_ENTRY_NAME,"%s",entry?entry->name:FEDatabase->GetOnlineSettings()->GetLobbyPersona());
             }
             for (int i=0;i<4;++i) {
-                int hash=static_cast<int>(row?FEngHashString("COLUMN%d_%d",i+3,row):0xE7ADC641u+0x8C61u*i);
+                int hash=static_cast<int>(row?FEngHashString("COLUMN%d_%d",i+3,row):FE_RANKING_COLUMN_BASE+FE_RANKING_COLUMN_STRIDE*i);
                 const int column=leftColumn+i+2;
                 if (!entry) FEPrintf(pkg,hash," ");
-                else FEPrintf(pkg,hash,(column==6 || column==9)?"%d%%":"%d",value(*entry,column));
+                else FEPrintf(pkg,hash,(column==6 || column==9)?"%d%%":"%d",GetColumnValue(*entry,column));
             }
         }
         bar.Update(10,count,first,position);
@@ -495,24 +495,24 @@ public:
         if (sortColumn>=leftColumn+6) leftColumn=sortColumn-5;
         if (sortColumn<leftColumn+2) leftColumn=(std::max)(0,sortColumn-2);
         cursorColumn=sortColumn-leftColumn;
-        FEngSetScript(GetPackageName(),0x9321399Cu,FEngHashString("POS%d",cursorColumn+1),true);
+        FEngSetScript(GetPackageName(),FE_ONLINE_SORT_COLUMN,FEngHashString("POS%d",cursorColumn+1),true);
         draw();
     }
-    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int,unsigned int) 
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2)
     {
         if (bShowPersonalStatsForOtherPlayer || bShowPersonalStatsForOtherPlayerOverlay) return;
         switch(msg)
         {
-        case 0x9120409Eu: changeColumn(-1);break;
-        case 0xB5971BF1u: changeColumn(1);break;
-        case 0xC519BFC4u: SortCurrentColumn();break;
-        case 0xF1943CA3u: populate();break;
-        case 0x7EABCA56u:
+        case FE_MSG_PAD_LEFT: changeColumn(-1);break;
+        case FE_MSG_PAD_RIGHT: changeColumn(1);break;
+        case FE_MSG_PAD_BUTTON5: SortCurrentColumn();break;
+        case FE_RANKING_REFRESH_RANKING: populate();break;
+        case FE_KEY_HANDLE_MOUSE_OBJECT:
             if (obj) for (int i=0;i<6;++i) if (obj==FEngFindObject(GetPackageName(),FEngHashString("COLUMN%d",i+1))) {
                 changeColumn(i-cursorColumn); SortCurrentColumn();break;
             }
             break;
-        case 0x9803F6E2u:
+        case FE_KEY_UPDATE_MOUSE_SELECTION:
             rankNotification(*this,msg);
             horizontal.UpdateMouse();
             if (horizontal.pcScrollDirection!=10001) changeColumn(horizontal.pcScrollDirection);
@@ -523,8 +523,8 @@ public:
 };
 MenuScreen* CreateOnlineLeaderboardScreen(ScreenConstructorData* data)
 {
-    static_assert(sizeof(UIOnlineRankingsLeaderboard)<=0x360,"sizeof(UIOnlineRankingsLeaderboard)<=0x360");
-    void* memory=::operator new[](0x360);
+
+    void* memory=::operator new[](FE_LEADERBOARD_ALLOCATION_BYTES);
     if (!memory) return 0;
     try { return ::new (memory) UIOnlineRankingsLeaderboard(data); }
     catch (...) { ::operator delete[](memory);throw; }

@@ -1,11 +1,12 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../Behaviors/DamageVehicle.h"
 class DamageHeli : public DamageVehicle {
 public:
-    static Behavior* Construct(const BehaviorParams&);
-    void OnTaskSimulate(float) ;
+    static Behavior* Construct(const BehaviorParams& params);
+    void OnTaskSimulate(float dT) ;
     void Reset() ;
 protected:
-    DamageHeli(const BehaviorParams&,const DamageParams&);
+    DamageHeli(const BehaviorParams& bp,const DamageParams& dp);
     ~DamageHeli() ;
     void DoAutoDestruct();
     void StartAutoDestruct();
@@ -13,14 +14,12 @@ private:
     int mAutoDestruct,mDestroying;
 };
 
-
 void DamageHeli::Reset()
 {
     mAutoDestruct=0;
     mDestroying=0;
     mShockTimer=0.0f;
 }
-
 
 void DamageHeli::OnTaskSimulate(float dT)
 {
@@ -36,31 +35,27 @@ DamageHeli::DamageHeli(const BehaviorParams& bp,const DamageParams& dp)
 
 DamageHeli::~DamageHeli() {}
 
-// Native0068CD60..0068CD75.
 void DamageHeli::StartAutoDestruct()
 {
     if(mAutoDestruct==0)mAutoDestruct=1;
 }
 
-// Native0068CD80 is the complete original empty method.
 void DamageHeli::DoAutoDestruct() {}
 
 void bBreak();
 
-// Native006BAEA0..006BAF36; the actual constructor does not read dp.
 Behavior* DamageHeli::Construct(const BehaviorParams& params)
 {
-    const Sim::Param* p = &params.fparams;
+    const Sim::Param* simulationParams = &params.fparams;
     const UCrc32 type = DamageParams::TypeName();
-    if (p->GetName() != UCrc32(0xA6B47FACu))
-        p = 0;
-    else if (p->GetType() != type) {
+    if (simulationParams->GetName() != UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
+        simulationParams = 0;
+    else if (simulationParams->GetType() != type) {
         bBreak();
-        p = 0;
+        simulationParams = 0;
     }
-    const DamageParams dp=*static_cast<const DamageParams*>(p->GetData());
+    const DamageParams dp=*static_cast<const DamageParams*>(simulationParams->GetData());
     return new DamageHeli(params,dp);
 }
 
-// Original global01493A50; native CRT00888320..00888351.
 Behavior::Prototype __DamageHeli(UCrc32("DamageHeli"),&DamageHeli::Construct);

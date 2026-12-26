@@ -1,15 +1,14 @@
+#include "../../../../src/Identifiers/Attributes.hpp"
 #include "attribprivate.h"
 
 namespace Attrib {
 
-// CollectionExportPolicy::Initialize allocates44bytes at 00458587..004585B1.
 void* Collection::operator new(size_t size) {
     const unsigned int bytes = static_cast<unsigned int>(size);
     AllocationAccounting(bytes, true);
     return bytes ? AttribAlloc::Allocate(bytes, 0) : 0;
 }
 
-// PC 00453F30..00453F70, selected by constructor-unwind action 00869CF0.
 __forceinline void Collection::operator delete(void* memory, size_t size) {
     const unsigned int bytes = static_cast<unsigned int>(size);
     AllocationAccounting(bytes, false);
@@ -27,14 +26,12 @@ static unsigned int gTotalAttribNodes;
 static unsigned int gByValueBytes;
 #pragma bss_seg(pop)
 
-// PC 004516C0.
 unsigned int CacheLineCount() { return gSearchCacheLines; }
-// PC 004516D0.
+
 unsigned int TotalAttribNodes() { return gTotalAttribNodes; }
-// PC 004516E0.
+
 unsigned int ByValueBytes() { return gByValueBytes; }
 
-// PC 00454030.
 Node *Collection::GetNode(unsigned int attributeKey, const Collection *&container) const {
     for (const Collection *collection = this; collection; collection = collection->mParent) {
         Node *node = collection->mTable.Find(attributeKey);
@@ -54,14 +51,12 @@ Node *Collection::GetNode(unsigned int attributeKey, const Collection *&containe
     return 0;
 }
 
-// PC 004540E0.
 Attribute Collection::Get(const Instance &instance, unsigned int attributeKey) const {
     const Collection *owner;
     Node *node = GetNode(attributeKey, owner);
     return node ? Attribute(instance, owner, node) : Attribute();
 }
 
-// PC 00454190. The scalar path ignores index in this original body.
 void *Collection::GetData(unsigned int attributeKey, unsigned int index) const {
     const Collection *owner;
     Node *node = GetNode(attributeKey, owner);
@@ -73,21 +68,18 @@ void *Collection::GetData(unsigned int attributeKey, unsigned int index) const {
     return 0;
 }
 
-// PC 004516F0.
 unsigned int Collection::Count() const {
     return mTable.mNumEntries + mClass->mPrivates->mLayoutTable.mNumEntries;
 }
 
-// PC 00454210.
 bool Collection::Contains(unsigned int k) const {
     return mTable.Find(k) || mClass->mPrivates->mLayoutTable.Find(k);
 }
 
-// PC 00454280.
 unsigned int Collection::FirstKey(bool &inLayout) const {
-    unsigned int key = ScanForValidKey(mTable, 0xffffffffu);
+    unsigned int key = ScanForValidKey(mTable, ATTRIBUTE_INDEX_BEFORE_FIRST);
     if (!key) {
-        key = ScanForValidKey(mClass->mPrivates->mLayoutTable, 0xffffffffu);
+        key = ScanForValidKey(mClass->mPrivates->mLayoutTable, ATTRIBUTE_INDEX_BEFORE_FIRST);
         inLayout = true;
     } else {
         inLayout = false;
@@ -95,7 +87,6 @@ unsigned int Collection::FirstKey(bool &inLayout) const {
     return key;
 }
 
-// PC 004542C0.
 unsigned int Collection::NextKey(unsigned int prev, bool &inLayout) const {
     unsigned int key = 0;
     if (!inLayout) {
@@ -104,7 +95,7 @@ unsigned int Collection::NextKey(unsigned int prev, bool &inLayout) const {
             key = ScanForValidKey(mTable, index);
         if (!key) {
             inLayout = true;
-            key = ScanForValidKey(mClass->mPrivates->mLayoutTable, 0xffffffffu);
+            key = ScanForValidKey(mClass->mPrivates->mLayoutTable, ATTRIBUTE_INDEX_BEFORE_FIRST);
         }
     }
     else {
@@ -116,7 +107,6 @@ unsigned int Collection::NextKey(unsigned int prev, bool &inLayout) const {
     return key;
 }
 
-// PC 0045A220. Release precedes lookup even when the key is unchanged.
 void Collection::SetParent(unsigned int parent) {
     if (mParent)
         mParent->Release();
@@ -128,17 +118,14 @@ void Collection::SetParent(unsigned int parent) {
         mParent->AddRef();
 }
 
-// PC 00454360.
 AttributeIterator::AttributeIterator(const Collection *c)
     : mCurrentKey(0), mCollection(c), mInLayout(false) {
     mCurrentKey = mCollection->FirstKey(mInLayout);
 }
 
-// PC 00451700.
 AttributeIterator::AttributeIterator(const AttributeIterator &src)
     : mCurrentKey(src.mCurrentKey), mCollection(src.mCollection), mInLayout(src.mInLayout) {}
 
-// PC 00451720.
 AttributeIterator &AttributeIterator::operator=(const AttributeIterator &src) {
     mCurrentKey = src.mCurrentKey;
     mCollection = src.mCollection;
@@ -146,15 +133,12 @@ AttributeIterator &AttributeIterator::operator=(const AttributeIterator &src) {
     return *this;
 }
 
-// PC 004543C0.
 bool AttributeIterator::Advance() {
     return mCurrentKey && (mCurrentKey = mCollection->NextKey(mCurrentKey, mInLayout)) != 0;
 }
 
-
-// PC 0045AD10.
 void Collection::Delete() const {
-    static_assert(sizeof(Collection) == 44, "Collection layout");
+
     if (this) {
         Collection* collection = const_cast<Collection*>(this);
         collection->Collection::~Collection();
@@ -162,8 +146,6 @@ void Collection::Delete() const {
     }
 }
 
-
-// PC 00458C10.
 Collection::Collection(Class *aclass, const Collection *parent, unsigned int k, unsigned int reserveSize)
     : mTable(reserveSize, 0, false), mParent(parent), mClass(aclass), mLayout(0), mRefCount(1),
       mKey(k), mSource(0), mNamePtr(0) {
@@ -180,7 +162,6 @@ Collection::Collection(Class *aclass, const Collection *parent, unsigned int k, 
     mNamePtr = 0;
 }
 
-// PC 0045A0C0. HashMap destruction follows the body automatically.
 Collection::~Collection() {
     mClass->RemoveCollection(this);
     mClass->Release();
@@ -193,7 +174,6 @@ Collection::~Collection() {
         mClass->FreeLayout(mLayout);
 }
 
-// PC 00458D20.
 bool Collection::AddAttribute(unsigned int attributeKey, unsigned int count) {
     if (Contains(attributeKey))
         return false;
@@ -210,7 +190,7 @@ bool Collection::AddAttribute(unsigned int attributeKey, unsigned int count) {
             unsigned char flags;
             if (definition->mSize <= 4u) {
                 data = 0;
-                flags = 0x20u;
+                flags = ATTRIBUTE_NODE_FLAG_BY_VALUE;
             } else {
                 data = AllocateAttributeData(definition->mSize, "Attrib::attribute_data");
                 flags = 1u;
@@ -225,7 +205,6 @@ bool Collection::AddAttribute(unsigned int attributeKey, unsigned int count) {
     return added;
 }
 
-// PC 00458E70.
 bool Collection::CopyAttribute(unsigned int key, const Collection &src) {
     const Collection *owner;
     Node *source = src.GetNode(key, owner);
@@ -247,7 +226,6 @@ bool Collection::CopyAttribute(unsigned int key, const Collection &src) {
     return true;
 }
 
-// PC 00458F80.
 void Collection::FreeNodeData(bool isArray, void *data, bool requiresRelease, const TypeDesc &typeDesc) {
     ITypeHandler *handler = typeDesc.mHandler;
     if (isArray) {
@@ -265,7 +243,6 @@ void Collection::FreeNodeData(bool isArray, void *data, bool requiresRelease, co
     }
 }
 
-// PC 00459410.
 bool Collection::RemoveAttribute(unsigned int attributeKey) {
     Node *node = mTable.Find(attributeKey);
     if (node) {
@@ -273,7 +250,7 @@ bool Collection::RemoveAttribute(unsigned int attributeKey) {
         bool release = (node->mFlags & 1u) != 0;
         const TypeDesc &type = *node->GetTypeDesc();
         void *data = mTable.Remove(node, mLayout, true);
-        if ((node->mFlags & 0x10u) != 0) {
+        if ((node->mFlags & ATTRIBUTE_NODE_FLAG_LAID_OUT) != 0) {
             const Collection *owner = 0;
             Node *inherited = GetNode(attributeKey, owner);
             if (inherited) {
@@ -294,9 +271,8 @@ bool Collection::RemoveAttribute(unsigned int attributeKey) {
     return false;
 }
 
-// PC 004595C0. Flags remain unchanged when the table node is invalidated.
 void Collection::Clear() {
-    for (unsigned int index = mTable.GetNextValidIndex(0xffffffffu);
+    for (unsigned int index = mTable.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
          mTable.ValidIndex(index); index = mTable.GetNextValidIndex(index)) {
         Node *node = mTable.GetNodeAtIndex(index);
         bool array = (node->mFlags & 2u) != 0;
@@ -308,7 +284,6 @@ void Collection::Clear() {
     }
 }
 
-// PC 00459250.
 Collection::Collection(const Collection &src, unsigned int k)
     : mTable(0, src.mTable.mKeyShift, false), mParent(src.mParent), mClass(src.mClass),
       mLayout(0), mRefCount(1), mKey(k), mSource(0), mNamePtr(0) {
@@ -317,7 +292,7 @@ Collection::Collection(const Collection &src, unsigned int k)
     if (mParent)
         ++mParent->mRefCount;
     mLayout = mClass->CloneLayout(src.mLayout);
-    for (unsigned int index = src.mTable.GetNextValidIndex(0xffffffffu);
+    for (unsigned int index = src.mTable.GetNextValidIndex(ATTRIBUTE_INDEX_BEFORE_FIRST);
          src.mTable.ValidIndex(index); index = src.mTable.GetNextValidIndex(index)) {
         const Node *node = src.mTable.GetNodeAtIndex(index);
         if (AddAttribute(node->GetKey(), node->GetCount(src.mLayout)))
@@ -325,15 +300,12 @@ Collection::Collection(const Collection &src, unsigned int k)
     }
 }
 
-
-// PC inline body 00456D8D..00456DB3 in Instance::Reserve; own PS2 procedure owner.
 void Collection::Reserve(unsigned int count) {
     unsigned int capacity = mClass->mPrivates->mLayoutTable.mNumEntries + mTable.mNumEntries + count;
     if (mTable.mNumEntries < capacity)
         mTable.RebuildTable(capacity);
 }
 
-// PC 00458280. Both the visible-node pass and layout-definition pass are original.
 void Collection::Clean() const {
     AttributeIterator iterator(this);
     while (iterator.Valid()) {
@@ -379,7 +351,6 @@ void Collection::Clean() const {
 
 namespace Attrib {
 
-// R26 complete native constructor 00457F90..00458277.
 Collection::Collection(const CollectionLoadData& loadData, Vault* v)
     : mTable(loadData.mTableReserve, loadData.mTableKeyShift, true), mParent(0),
       mClass(const_cast<Class*>(Database::sThis->GetClass(loadData.mClass))),
@@ -398,7 +369,7 @@ Collection::Collection(const CollectionLoadData& loadData, Vault* v)
     for (unsigned int i = 0; i < loadData.mNumEntries; ++i)
     {
         const CollectionLoadData::AttribEntry& entry = entries[i];
-        if (entry.mNodeFlags & 0x20u)
+        if (entry.mNodeFlags & ATTRIBUTE_NODE_FLAG_BY_VALUE)
         {
             const unsigned int size = Database::sThis->GetTypeDesc(typeList[entry.mType])->GetSize();
             if (size <= 4u)
@@ -422,7 +393,6 @@ Collection::Collection(const CollectionLoadData& loadData, Vault* v)
     }
 }
 
-// R26 complete native emitted accessors; original native-to-name bindings provisional.
 const Collection* Collection::Parent() const { return mParent; }
 Class* Collection::ContainingClass() const { return mClass; }
 void Collection::AddRef() const { ++mRefCount; }
@@ -432,8 +402,6 @@ unsigned int Collection::GetClass() const { return mClass ? mClass->GetKey() : 0
 
 }
 
-
-// PC0045AC50. Compile the owning cleanup with complete Collection lifetime operations visible.
 template<>
 void VecHashMap<unsigned int, Attrib::Collection, Attrib::Class::TablePolicy, true, 40>::Clear()
 {

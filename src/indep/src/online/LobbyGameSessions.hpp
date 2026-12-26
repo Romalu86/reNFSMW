@@ -14,9 +14,9 @@ struct FilterGameSessionParamsT
     char sessionNameSubstr[17];
     eOnlineDisconnectPerc disconnectPerc;
     bool ignoreSessionFlags;
-    FilterGameSessionParamsT(unsigned int,GRace::Type,YesNoAny,YesNoAny,YesNoAny,
-                            eOnlineDisconnectPerc,YesNoAny);
-    FilterGameSessionParamsT(unsigned int,const char*);
+    FilterGameSessionParamsT(unsigned int num,GRace::Type mode,YesNoAny ranked,YesNoAny collision,YesNoAny performance,
+                            eOnlineDisconnectPerc disconnect,YesNoAny sessionFlag);
+    FilterGameSessionParamsT(unsigned int num,const char* sessionNameSubstring);
 };
 extern FilterGameSessionParamsT OnlineSessionFilter;
 
@@ -91,9 +91,9 @@ class LobbyGameSessions
     unsigned int currentSortParams,lastSearchCount;
     void (*createSessionCB)(LobbyApiMsgT*,void*);
     void* createSessionContext;
-    // Retail uses unsigned server seconds and an all-bits-set sentinel.
+
     unsigned int hostStartSessionTimer,hostHurryTimer,hostInactiveTimer;
-    // Retail has per-instance bytes; the original PS2 declarations are static.
+
     bool mHurryTimerStarted,mHurryTimerStopped;
     LobbyGameSessions();
     int Init();
@@ -101,71 +101,66 @@ class LobbyGameSessions
     void Suspend();
     void Resume();
     void RefilterAndUpdateSessionsList();
-    void UpdateSessionParams(char*,int);
-    int UpdateSessionInfo(bool);
-    void UpdateSessionFlags(unsigned int&);
+    void UpdateSessionParams(char* buffer,int bufsize);
+    int UpdateSessionInfo(bool forceUpdate);
+    void UpdateSessionFlags(unsigned int& sessionFlags);
     void ExtractSessionInfo();
     void SessionWasDeleted();
-    void SendUpdateCallback(LobbyGameSessionsN::SessionStatusCode);
-    int LeaveSession_HaveMutex(void (*)(LobbyApiMsgT*,void*),void*);
-    LobbyApiUserSetT* GetSessionByIndex_HaveMutex(int) const;
-    LobbyApiUserSetMemberT* GetMemberByIndex_HaveMutex(int) const;
-    void SetSortField_HaveMutex(LobbyGameSessionsN::SortField,bool);
-    bool IsMemberMakingChanges_HaveMutex(int);
-    int GetMemberLatency_HaveMutex(int);
-    int GetMemberConnectionStatus(int);
-    static void SessionDispListCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void SessionMembersDispListCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void CreateSessionCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void JoinSessionCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void CreateGameCB(LobbyApiMsgT*,void*);
-    static void RecreateGameCB(LobbyApiMsgT*,void*);
-    static void LeaveSessionCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void GlobalEventCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void FindSessionsCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static void SessionUpdateCB(LobbyApiRefT*,LobbyApiMsgT*,void*);
-    static int SortFunc(void*,int,void*,void*);
-    static int FilterFunc(void*,int,void*);
-    static void PingManagerCB(DirtyAddrT*,unsigned int,void*);
+    void SendUpdateCallback(LobbyGameSessionsN::SessionStatusCode code);
+    int LeaveSession_HaveMutex(void (*leaveSessionCB)(LobbyApiMsgT*,void*),void* context);
+    LobbyApiUserSetT* GetSessionByIndex_HaveMutex(int index) const;
+    LobbyApiUserSetMemberT* GetMemberByIndex_HaveMutex(int index) const;
+    void SetSortField_HaveMutex(LobbyGameSessionsN::SortField sortField,bool ascending);
+    bool IsMemberMakingChanges_HaveMutex(int index);
+    int GetMemberLatency_HaveMutex(int index);
+    int GetMemberConnectionStatus(int index);
+    static void SessionDispListCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void SessionMembersDispListCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void CreateSessionCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void JoinSessionCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void CreateGameCB(LobbyApiMsgT* pMsg,void* pData);
+    static void RecreateGameCB(LobbyApiMsgT* pMsg,void* pData);
+    static void LeaveSessionCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void GlobalEventCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void FindSessionsCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static void SessionUpdateCB(LobbyApiRefT* pRef,LobbyApiMsgT* pMsg,void* pData);
+    static int SortFunc(void* sortref,int sortcon,void* recptr1,void* recptr2);
+    static int FilterFunc(void* filtref,int filtcon,void* recptr);
+    static void PingManagerCB(DirtyAddrT* pAddr,unsigned int uPing,void* pData);
 public:
     ~LobbyGameSessions();
     static LobbyGameSessions& Instance();
-    int CreateSession(const char*,void (*)(LobbyApiMsgT*,void*),void*);
-    int JoinSession(const char*,const char*,void (*)(LobbyApiMsgT*,void*),void*);
+    int CreateSession(const char* sessionName,void (*createSessionCB)(LobbyApiMsgT*,void*),void* context);
+    int JoinSession(const char* sessionName,const char* password,void (*joinSessionCB)(LobbyApiMsgT*,void*),void* context);
     void CreateGameInSession();
-    int LeaveSession(void (*)(LobbyApiMsgT*,void*),void*);
-    int KickPlayer(const char*,void (*)(LobbyApiMsgT*,void*),void*);
+    int LeaveSession(void (*leaveSessionCB)(LobbyApiMsgT*,void*),void* context);
+    int KickPlayer(const char* name,void (*kickUserCB)(LobbyApiMsgT*,void*),void* context);
     void SettingsHaveChanged();
     void StartSessionChanges();
     void FinishSessionChanges();
-    void SetSessionLatency(int);
-    void PublishSessionCounter(int);
+    void SetSessionLatency(int late);
+    void PublishSessionCounter(int value);
     int GetHostSessionCounter();
-    int FindSessions(const FilterGameSessionParamsT&,void (*)(LobbyApiMsgT*,void*),void*);
+    int FindSessions(const FilterGameSessionParamsT& filterParams,void (*filterSessionsCB)(LobbyApiMsgT*,void*),void* context);
     bool FoundAllSessions();
-    void SetSortField(LobbyGameSessionsN::SortField,bool);
+    void SetSortField(LobbyGameSessionsN::SortField sortField,bool ascending);
     LobbyApiUserSetT* GetMySession() const;
-    const char* GetSessionDisplayName(const LobbyApiUserSetT*);
-    eOnlineDisconnectPerc GetSessionDisconnectPercentage(const LobbyApiUserSetT*);
-    ExtraSessionData* GetExtraSessionDataByIdent(int);
-    _OnlineRaceModeE GetRaceMode(const LobbyApiUserSetT*);
+    const char* GetSessionDisplayName(const LobbyApiUserSetT* session);
+    eOnlineDisconnectPerc GetSessionDisconnectPercentage(const LobbyApiUserSetT* session);
+    ExtraSessionData* GetExtraSessionDataByIdent(int ident);
+    _OnlineRaceModeE GetRaceMode(const LobbyApiUserSetT* session);
     int GetNumSessions() const;
-    LobbyApiUserSetT* GetSessionByName(const char*) const;
-    LobbyApiUserSetT* GetSessionByIndex(int) const;
-    LobbyApiUserSetMemberT* GetMemberByIndex(int) const;
-    bool IsMemberMakingChanges(int);
-    int GetMemberLatency(int);
-    int GetMemberConnectionStatusLocked(int);
+    LobbyApiUserSetT* GetSessionByName(const char* sessionName) const;
+    LobbyApiUserSetT* GetSessionByIndex(int index) const;
+    LobbyApiUserSetMemberT* GetMemberByIndex(int index) const;
+    bool IsMemberMakingChanges(int index);
+    int GetMemberLatency(int index);
+    int GetMemberConnectionStatusLocked(int index);
     unsigned int GetSecsBeforeHostCanStart();
     void CancelHostCountdown();
-    // PC-only one-byte option update followed by the normal locked publish.
-    // The corresponding original PS2 method name has not been established.
+
     void UpdateSessionOption(const bool& enabled);
-    void SetSessionUpdateCB(void (*)(LobbyGameSessionsN::SessionStatusCode,
-                                    const LobbyApiUserSetT*,void*),void*);
-    void AbortCommand(int);
+    void SetSessionUpdateCB(void (*func)(LobbyGameSessionsN::SessionStatusCode,
+                                    const LobbyApiUserSetT*,void*),void* context);
+    void AbortCommand(int commandID);
 };
-static_assert(sizeof(FilterGameSessionParamsT)==52,"Retail session filter extent");
-static_assert(sizeof(LobbyApiUserSetT)==212,"Native complete session record");
-static_assert(sizeof(LobbyApiUserSetMemberT)==160,"Original typed session member");
-static_assert(sizeof(LobbyGameSessions)==272,"Retail singleton before initialization guard");

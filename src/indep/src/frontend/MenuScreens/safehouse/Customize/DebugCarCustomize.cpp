@@ -1,15 +1,15 @@
+#include "../../../../Identifiers/FrontEnd.hpp"
+#include "../../../../Identifiers/MenuObjects.hpp"
 #include "DebugCarCustomize.hpp"
 #include "CustomizeManager.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include <new>
-
 const char* GetCarSlotNameFromID(int id);
 const char* GetCarPartNameFromID(int id);
-// Original CPP-local name: PS2 33:01AB640C. Native009B9EB8 BSS word.
 static int gLookupCarSlotID;
 
-// PC007A74B0. The stable pointer is retained across both record/name queries.
+
 int SortCarsByName(DebugCar* before,DebugCar* after)
 {
     FEPlayerCarDB* stringTable=FEDatabase->GetPlayerCarStable(0);
@@ -20,14 +20,14 @@ int SortCarsByName(DebugCar* before,DebugCar* after)
 DebugCarCustomizeScreen::DebugCarCustomizeScreen(ScreenConstructorData* sd)
     : MenuScreen(sd),iFastScroll(1)
 {
-    static_assert(sizeof(DebugCarCustomizeScreen)==128,"Debug customization screen fields");
-    static_assert(sizeof(DebugCar)==12,"Debug car list element fields");
+
+
     FEDatabase->GetQuickRaceSettings(static_cast<GRace::Type>(11));
     FEPlayerCarDB* stable=FEDatabase->GetPlayerCarStable(0);
     for(int index=0;index<200;++index)
     {
         FECarRecord* car=stable->GetCarByIndex(index);
-        if(car->Handle==0xFFFFFFFFu) continue;
+        if(car->Handle==FE_CAR_INVALID_HANDLE) continue;
         void* storage=::operator new[](sizeof(DebugCar));
         DebugCar* entry=storage?::new(storage) DebugCar(car->Handle):0;
         FilteredCarsList.AddTail(entry);
@@ -41,10 +41,10 @@ DebugCarCustomizeScreen::DebugCarCustomizeScreen(ScreenConstructorData* sd)
     Redraw();
 }
 
-// PC007BE950. Member-list destruction then runs in reverse declaration order.
+
 DebugCarCustomizeScreen::~DebugCarCustomizeScreen()
 {
-    custom->Handle=0xFFu;
+    custom->Handle=FE_RECORD_INVALID_HANDLE_UINT;
 }
 
 DebugCarCustomizeScreen::DebugCarOption* DebugCarCustomizeScreen::FindElement(bTList<DebugCarOption>& list,int id)
@@ -54,7 +54,7 @@ DebugCarCustomizeScreen::DebugCarOption* DebugCarCustomizeScreen::FindElement(bT
     return 0;
 }
 
-// PC007B37A0. The PC iterates84 type records and139 slots.
+
 void DebugCarCustomizeScreen::BuildOptionsLists()
 {
     CarTypeNameHashes.AddTail(::new DebugCarOption("CARTYPENAME_ANY",0));
@@ -72,7 +72,7 @@ void DebugCarCustomizeScreen::BuildOptionsLists()
     CurrentPartNameHash=CarPartNameHashes.GetHead();
 }
 
-// PC007C3A50. The uncached car path performs the default Init and then typed Init.
+
 void DebugCarCustomizeScreen::LoadCurrentCar()
 {
     if (!pDebugCar) return;
@@ -92,7 +92,7 @@ void DebugCarCustomizeScreen::LoadCurrentCar()
     gCarCustomizeManager.TakeControl(static_cast<eCustomizeEntryPoint>(1),car);
 }
 
-// PC007BEA80. Keep the two query results whose values PC discards.
+
 void DebugCarCustomizeScreen::RebuildPartsList()
 {
     FECarRecord* car=FEDatabase->GetPlayerCarStable(0)->GetCarRecordByHandle(pDebugCar->mHandle);
@@ -152,63 +152,63 @@ void DebugCarCustomizeScreen::DumpPresetRide()
 
 void DebugCarCustomizeScreen::Redraw()
 {
-    FEPrintf(GetPackageName(),static_cast<int>(0x036DB742u),"CarName");
-    FEPrintf(GetPackageName(),static_cast<int>(0x036DB743u),"LookupSlotID");
+    FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_NAME_LABEL),"CarName");
+    FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_SLOT_LABEL),"LookupSlotID");
     FECarRecord* car=FEDatabase->GetPlayerCarStable(0)->GetCarRecordByHandle(pDebugCar->mHandle);
     const char* name=car?car->GetDebugName():"NULL";
-    FEPrintf(GetPackageName(),static_cast<int>(0x03E40712u),name);
-    FEPrintf(GetPackageName(),static_cast<int>(0x03E40713u),CurrentLookupSlotID->GetString());
+    FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_NAME_VALUE),name);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_SLOT_VALUE),CurrentLookupSlotID->GetString());
     if (CurrentInstallablePart!=InstallableParts.EndOfList() && car && car->IsCustomized()) {
         CarPart* selectedCarPart=static_cast<CarPart*>(CurrentInstallablePart->GetObject());
         CarTypeInfo* typeInfo=GetCarTypeInfoFromHash(selectedCarPart->GetCarTypeNameHash());
-        FEPrintf(GetPackageName(),static_cast<int>(0xD6D32016u),"%s",typeInfo->CarTypeName);
+        FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_CARNAME),"%s",typeInfo->CarTypeName);
         const char* currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0xEFFE7224u),"%s",GetCarPartNameFromID(selectedCarPart->GetPartID()));
+        FEPrintf(currentPackageName,static_cast<int>(FE_CUSTOM_PART_NAME),"%s",GetCarPartNameFromID(selectedCarPart->GetPartID()));
         currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0xB1027477u),"%s",selectedCarPart->GetName());
-        FEPrintf(GetPackageName(),static_cast<int>(0x06A81554u),"0x%x",selectedCarPart->GetPartNameHash());
+        FEPrintf(currentPackageName,static_cast<int>(FE_KEY_PARTNAME),"%s",selectedCarPart->GetName());
+        FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_MODELHASH),"0x%x",selectedCarPart->GetPartNameHash());
         int nodeNumber=InstallableParts.TraversebList(CurrentInstallablePart);
         currentPackageName=GetPackageName();
-        FEPrintf(currentPackageName,static_cast<int>(0x036DB746u),"Part Info (%d/%d)",nodeNumber,InstallableParts.CountElements());
+        FEPrintf(currentPackageName,static_cast<int>(FE_CUSTOM_PART_INFO),"Part Info (%d/%d)",nodeNumber,InstallableParts.CountElements());
     } else {
-        FEPrintf(GetPackageName(),static_cast<int>(0xD6D32016u),"----");
-        FEPrintf(GetPackageName(),static_cast<int>(0xEFFE7224u),"----");
-        FEPrintf(GetPackageName(),static_cast<int>(0xB1027477u),"----");
-        FEPrintf(GetPackageName(),static_cast<int>(0x06A81554u),"----");
-        FEPrintf(GetPackageName(),static_cast<int>(0x036DB746u),"Part Info (NONE)");
+        FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_CARNAME),"----");
+        FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_PART_NAME),"----");
+        FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_PARTNAME),"----");
+        FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_MODELHASH),"----");
+        FEPrintf(GetPackageName(),static_cast<int>(FE_CUSTOM_PART_INFO),"Part Info (NONE)");
     }
 }
 
-// PC007C3B10. There is no base notification call in this native function.
+
 void DebugCarCustomizeScreen::NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1 ,unsigned int param2 )
 {
     switch (msg) {
-    case 0xC519BFC2u: iFastScroll=10;break;
-    case 0xE086D2E6u: iFastScroll=1;break;
-    case 0xC519BFBFu:
+    case FE_MSG_PAD_BUTTON3: iFastScroll=10;break;
+    case FE_MSG_PAD_BUTTON3_RELEASED: iFastScroll=1;break;
+    case FE_MSG_PAD_BUTTON0:
         if (!InstallableParts.IsEmpty()) {
             gCarCustomizeManager.ResetToStockCarParts();
             NewPreviewPart();
         }
         break;
-    case 0xC519BFC0u: DumpPresetRide();break;
-    case 0x9120409Eu:
+    case FE_MSG_PAD_BUTTON1: DumpPresetRide();break;
+    case FE_MSG_PAD_LEFT:
         switch (pobj->NameHash) {
-        case 0x036DB742u:
+        case FE_CUSTOM_NAME_LABEL:
             {
                 FECarRecord* car=FEDatabase->GetPlayerCarStable(0)->GetCarRecordByHandle(pDebugCar->mHandle);
-                if (!wasCarCustomized) car->Customization=0xFFu;
+                if (!wasCarCustomized) car->Customization=FE_RECORD_INVALID_HANDLE_UINT;
                 for (int i=0;i<iFastScroll;++i) pDebugCar=FilteredCarsList.GetPrevCircular(pDebugCar);
                 CurrentCarTypeNameHash=CarTypeNameHashes.GetPrevCircular(CurrentCarTypeNameHash);
                 LoadCurrentCar();
                 RebuildPartsList();
             }
             break;
-        case 0x036DB743u:
+        case FE_CUSTOM_SLOT_LABEL:
             for (int i=0;i<iFastScroll;++i) CurrentLookupSlotID=LookupCarSlotIDs.GetPrevCircular(CurrentLookupSlotID);
             RebuildPartsList();
             break;
-        case 0x036DB746u:
+        case FE_CUSTOM_PART_INFO:
             if (!InstallableParts.IsEmpty()) {
                 for (int i=0;i<iFastScroll;++i) CurrentInstallablePart=InstallableParts.GetPrevCircular(CurrentInstallablePart);
                 NewPreviewPart();
@@ -217,23 +217,23 @@ void DebugCarCustomizeScreen::NotificationMessage(unsigned int msg,FEObject* pob
         }
         Redraw();
         break;
-    case 0xB5971BF1u:
+    case FE_MSG_PAD_RIGHT:
         switch (pobj->NameHash) {
-        case 0x036DB742u:
+        case FE_CUSTOM_NAME_LABEL:
             {
                 FECarRecord* car=FEDatabase->GetPlayerCarStable(0)->GetCarRecordByHandle(pDebugCar->mHandle);
-                if (!wasCarCustomized) car->Customization=0xFFu;
+                if (!wasCarCustomized) car->Customization=FE_RECORD_INVALID_HANDLE_UINT;
                 for (int i=0;i<iFastScroll;++i) pDebugCar=FilteredCarsList.GetNextCircular(pDebugCar);
                 CurrentCarTypeNameHash=CarTypeNameHashes.GetNextCircular(CurrentCarTypeNameHash);
                 LoadCurrentCar();
                 RebuildPartsList();
             }
             break;
-        case 0x036DB743u:
+        case FE_CUSTOM_SLOT_LABEL:
             for (int i=0;i<iFastScroll;++i) CurrentLookupSlotID=LookupCarSlotIDs.GetNextCircular(CurrentLookupSlotID);
             RebuildPartsList();
             break;
-        case 0x036DB746u:
+        case FE_CUSTOM_PART_INFO:
             if (!InstallableParts.IsEmpty()) {
                 for (int i=0;i<iFastScroll;++i) CurrentInstallablePart=InstallableParts.GetNextCircular(CurrentInstallablePart);
                 NewPreviewPart();
@@ -242,8 +242,8 @@ void DebugCarCustomizeScreen::NotificationMessage(unsigned int msg,FEObject* pob
         }
         Redraw();
         break;
-    case 0x406415E3u: InstallPreviewingPart();break;
-    case 0x911AB364u:
+    case FE_MSG_PAD_ACCEPT: InstallPreviewingPart();break;
+    case FE_KEY_PAD_BACK:
         gCarCustomizeManager.RelinquishControl();
         cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false);
         break;

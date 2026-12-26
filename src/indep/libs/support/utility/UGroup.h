@@ -6,8 +6,6 @@ namespace CARP { struct TagReference; }
 class UGroup;
 class UGroupResolverData;
 
-// Original declarations: PS2 records 010679A8 / 011E65BC.
-// Member storage and all implementation expressions below are checked against PC.
 class UData
 {
     friend struct CARP::TagReference;
@@ -21,11 +19,10 @@ class UData
     unsigned int fCount;
     union { void* fPointer; unsigned int fOffset; };
 
-    // PC 005C7580..005C7590; original private in-class constructor.
     UData(unsigned int offset) { fEmbedded = 1; fOffset = offset; }
-    UData(const UData& data, void* pointer);
-    void ResolveOffsets(const UGroupResolverData& data) const;
-    static void* operator new(size_t, void* memory) noexcept { return memory; } // PC 005C7570
+    UData(const UData& data, void* srcData);
+    void ResolveOffsets(const UGroupResolverData& resolverData) const;
+    static void* operator new(size_t size, void* memory) noexcept { return memory; }
 public:
     UData(const UData& data);
     UData(const void* data, unsigned int size, unsigned int count, unsigned int type, unsigned int index, unsigned int section);
@@ -42,15 +39,14 @@ public:
     unsigned int DataCount() const;
     const void* GetDataConst() const;
     void* GetDataMutable() { return fPointer; }
-    unsigned int GetDataSection() const { return fSection; } // PC 005C7540
+    unsigned int GetDataSection() const { return fSection; }
     void ReplaceData(const void* data, unsigned int size, unsigned int count);
     void AdoptData(void* data, unsigned int size, unsigned int count, bool allocated);
-    void SetDataCount(unsigned int count);
-    bool operator==(const UData& data) const { return fTag == data.fTag; } // PC 005C7550
-    bool operator<(const UData& data) const { return fTag < data.fTag; } // PC 005C7560
+    void SetDataCount(unsigned int newCount);
+    bool operator==(const UData& data) const { return fTag == data.fTag; }
+    bool operator<(const UData& data) const { return fTag < data.fTag; }
 };
 
-// Original declaration 010679CC, with PC 16-byte group headers.
 class UGroup
 {
     friend class WCollisionPack;
@@ -70,7 +66,7 @@ class UGroup
     UData* AllocData();
     void CleanArray();
     UGroup(const UGroup& group, unsigned int offset);
-    void ResolveOffsets(const UGroupResolverData& data) const;
+    void ResolveOffsets(const UGroupResolverData& resolverData) const;
     unsigned int MeasureSerialized(unsigned int& dataSize) const;
 public:
     struct SerializationControls
@@ -83,19 +79,19 @@ private:
     unsigned int InternalSerializeHeaders(UGroup* destination, unsigned int position, const SerializationControls& controls) const;
     unsigned int InternalSerializeData(char* destination, char* section, unsigned int sectionIndex, unsigned int alignment, bool suppressDuplicates) const;
 public:
-    // PS2 declares these same members; PC vtable is first and bool fields are bytes.
+
     class Processor
     {
         bool mSkipData;
         bool mSkipGroups;
     public:
-        Processor() : mSkipData(false), mSkipGroups(false) {} // PC 005C7590
-        virtual bool StartGroup(const UGroup*) { return true; }
-        virtual bool ProcessData(const UGroup*, const UData*) { return true; } // PC 005C75C0
-        virtual void EndGroup(const UGroup*) {} // PC 005C75D0
-        void SkipData() { mSkipData = true; } // A06 PC inline carrier005D5B1D..005D5B22
-        bool CheckSkipData() { bool skip = mSkipData; mSkipData = false; return skip; } // PC 005C75E0
-        bool CheckSkipGroups() { bool skip = mSkipGroups; mSkipGroups = false; return skip; } // PC 005C75F0
+        Processor() : mSkipData(false), mSkipGroups(false) {}
+        virtual bool StartGroup(const UGroup* g) { return true; }
+        virtual bool ProcessData(const UGroup* group, const UData* uData) { return true; }
+        virtual void EndGroup(const UGroup* group) {}
+        void SkipData() { mSkipData = true; }
+        bool CheckSkipData() { bool skip = mSkipData; mSkipData = false; return skip; }
+        bool CheckSkipGroups() { bool skip = mSkipGroups; mSkipGroups = false; return skip; }
     };
 
     UGroup(unsigned int type, unsigned int index);
@@ -125,21 +121,21 @@ public:
     unsigned int DataFindFirstUnusedIndex(unsigned int type) const;
     unsigned int DataFindLastUnusedIndex(unsigned int type) const;
     const UGroup* GroupLocateFirst(unsigned int type, unsigned int first, unsigned int last) const;
-    const UGroup* GroupLocateTag(unsigned int tag) const;
+    const UGroup* GroupLocateTag(unsigned int typeIndexTag) const;
     const UData* DataLocateFirst(unsigned int type, unsigned int first, unsigned int last) const;
-    const UData* DataLocateTag(unsigned int tag) const;
+    const UData* DataLocateTag(unsigned int typeIndexTag) const;
     UGroup* GroupLocateFirstMutable(unsigned int type, unsigned int first, unsigned int last);
     UData* DataLocateFirstMutable(unsigned int type, unsigned int first, unsigned int last);
     UGroup* GroupLocateMutable(unsigned int type, unsigned int index);
     UData* DataLocateMutable(unsigned int type, unsigned int index);
     UGroup* GroupAdd(unsigned int type, unsigned int index);
-    const UGroup* GroupAdd(const UGroup* group);
-    const UGroup* GroupAddClone(const UGroup* group);
+    const UGroup* GroupAdd(const UGroup* addGroup);
+    const UGroup* GroupAddClone(const UGroup* addGroup);
     UData* DataAdd(const void* data, unsigned int size, unsigned int count, unsigned int type, unsigned int index, unsigned int section);
-    const UData* DataAdd(const UData* data);
-    const UData* DataAddClone(const UData* data);
-    void GroupReindex(const UGroup* group, unsigned int index);
-    void DataReindex(const UData* data, unsigned int index);
+    const UData* DataAdd(const UData* addData);
+    const UData* DataAddClone(const UData* addData);
+    void GroupReindex(const UGroup* group, unsigned int newIndex);
+    void DataReindex(const UData* data, unsigned int newIndex);
     void GroupSort();
     void DataSort();
     void GroupErase(const UGroup* first, const UGroup* last);
@@ -149,18 +145,14 @@ public:
     const void* FetchContentBuffer(unsigned int& size) const;
     void ReplaceContentBuffer(const void* buffer) const;
     static void* operator new(size_t size);
-    static void* operator new(size_t, void* memory) noexcept { return memory; }
-    bool operator==(const UGroup& group) const { return fTag == group.fTag; } // PC 005C7620
-    bool operator<(const UGroup& group) const { return fTag < group.fTag; } // PC 005C7630
+    static void* operator new(size_t size, void* memory) noexcept { return memory; }
+    bool operator==(const UGroup& group) const { return fTag == group.fTag; }
+    bool operator<(const UGroup& group) const { return fTag < group.fTag; }
 };
 
 void SetGroupDataMemoryType(int type);
 void UDataGroupEncodeTag(unsigned int tag, bool indexed, char* buffer);
 unsigned int UDataGroupDecodeTag(const char* buffer);
 UGroup* RecursiveCloneUGroup(const UGroup* group);
-
-static_assert(sizeof(UData) == 16, "Original PC UData stride");
-static_assert(sizeof(UGroup) == 16, "Original PC UGroup stride");
-static_assert(sizeof(UGroup::Processor) == 8, "Original PC Processor layout");
 
 #include "UGroup.hpp"

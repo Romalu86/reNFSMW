@@ -19,7 +19,7 @@
 #include "../../../bware/inc/bware.hpp"
 extern bool gGameBreakerCamera;
 namespace VehicleClass { extern const UCrc32 CAR; }
-float VU0_Atan2(float,float);
+float VU0_Atan2(float opposite,float adjacent);
 #include <new>
 #include "../../../libs/support/miscellaneous/CARP.h"
 extern "C" {
@@ -58,11 +58,11 @@ void EPlayRaceNIS_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EPlayRaceNIS))) EPlayRaceNIS(data->fStartMarker, data->fSceneName, data->fSceneType, data->fPlayerIdx, data->fCameraTrack, data->fPreMovie, data->fPostMovie);
 }
 
-int EPlayRaceNIS_MakeEvent_LuaBinding(lua_State* L)
+int EPlayRaceNIS_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 7)
+    if (lua_gettop(luaState) == 7)
     {
-        new (static_cast<int>(sizeof(EPlayRaceNIS))) EPlayRaceNIS(reinterpret_cast<GMarker*>(const_cast<char*>(lua_tostring(L, 1))), lua_tostring(L, 2), lua_tostring(L, 3), static_cast<int>(lua_tonumber(L, 4)), static_cast<int>(lua_tonumber(L, 5)), lua_tostring(L, 6), lua_tostring(L, 7));
+        new (static_cast<int>(sizeof(EPlayRaceNIS))) EPlayRaceNIS(reinterpret_cast<GMarker*>(const_cast<char*>(lua_tostring(luaState, 1))), lua_tostring(luaState, 2), lua_tostring(luaState, 3), static_cast<int>(lua_tonumber(luaState, 4)), static_cast<int>(lua_tonumber(luaState, 5)), lua_tostring(luaState, 6), lua_tostring(luaState, 7));
     }
     return 0;
 }
@@ -77,14 +77,10 @@ void EPlayRaceNIS_ResolveEvent_Callback(void* staticData, const UGroup* context)
     new (&data->fPostMovie) CARP::TagReference(context);
 }
 
-// Original live sequence timestamp/byte operands. Private spellings and exact
-// historical definition placement remain unproved; image initial bytes are zero.
 #pragma bss_seg(push, ".bss$01O$T")
 float NisMomentStartTime;
 #pragma bss_seg(pop)
 unsigned char NisSequencePlaybackGate;
-
-
 
 #pragma optimize("s", on)
 EPlayRaceNIS::EPlayRaceNIS(GMarker* pStartMarker, const char* pSceneName, const char* pSceneType, int pPlayerIdx, int pCameraTrack, const char* pPreMovie, const char* pPostMovie)

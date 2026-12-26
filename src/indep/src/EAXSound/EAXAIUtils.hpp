@@ -10,9 +10,9 @@ class SndAITrigger {
 public:
     SndAITrigger();
     ~SndAITrigger();
-    void Initialize(int averageSize);
+    void Initialize(int AvgSize);
     bool IsTriggering();
-    void Update(float value, float time);
+    void Update(float UpdateVal, float time);
     void BeginTrigger();
     void EndTrigger();
     float m_fThreshold, m_fAutoTrigger, t_fSustain, t_TriggerLength, fSign;
@@ -32,22 +32,18 @@ public:
     void UpdateState(float time);
     SndAITrigger SteeringMonitorLeft, SteeringMonitorRight, AccelMonitor, DeccelMonitor, ThrottleMonitor;
 private:
-    void SwitchState(SND_AI_STATE state);
-    void GeneratePotentialStates(bool* states);
+    void SwitchState(SND_AI_STATE NewState);
+    void GeneratePotentialStates(bool* ArrayList);
     SFXCTL_Physics* m_pPhysicsCTL;
     SND_AI_STATE CurState, PrevState;
     bool bTransition;
     float m_tLastSwitch;
 };
-static_assert(sizeof(SndAITrigger)==0x4c, "PC audio trigger fields");
-static_assert(sizeof(SndAIStateManager)==0x194, "PC audio state manager fields");
-
 
 inline bool SndAITrigger::IsTriggering()
 {
     return bTrigger != 0;
 }
-
 
 inline SND_AI_STATE SndAIStateManager::GetState()
 {

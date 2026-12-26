@@ -27,15 +27,12 @@ struct AttribVaultPackImage
     void EndianSwap();
 };
 
-
-
 inline const char* AttribVaultPackImage::GetVaultName(int index)
 {
     unsigned int offset = GetEntry(index).mVaultNameOffset;
     offset += mHeader.mStringBlockOffset;
     return reinterpret_cast<const char*>(GetData(offset));
 }
-
 
 inline int AttribVaultPackImage::GetVaultIndex(const char* name)
 {
@@ -44,10 +41,8 @@ inline int AttribVaultPackImage::GetVaultIndex(const char* name)
     return -1;
 }
 
-
 inline AttribVaultPackEntry& AttribVaultPackImage::GetEntry(int index)
 { return mEntry[index]; }
-
 
 inline unsigned char* AttribVaultPackImage::GetData(unsigned int offset)
 { return reinterpret_cast<unsigned char*>(&mHeader)+offset; }

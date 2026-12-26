@@ -1,3 +1,5 @@
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <cstdint>
 #include "../../../bware/inc/bMath.hpp"
 extern unsigned int SoundRandomSeed;
@@ -15,26 +17,22 @@ extern unsigned int SoundRandomSeed;
 #include "SFXCTL_Shifting.hpp"
 #include "SFXCTL_Physics.hpp"
 #include "SFXCTL_Engine.hpp"
-// Exact initialized native data; do not invoke endpoint-adjusting Initialize.
+
 Slope RedLineDelayPerGear(Slope::PreserveFields,1.0f,5.0f,1.0f,5.0f,0.0f,1.0f,false);
 
-// PC TypeInfo 0x8ee6e8; all four original fields traced.
 #pragma data_seg(push, ".data$458")
-SndBase::TypeInfo SFXCTL_Engine::s_TypeInfo = {static_cast<int>(0x20040u), const_cast<char*>("SFXCTL_Engine"), &SFXCTL::s_TypeInfo, &SFXCTL_Engine::CreateObject};
+SndBase::TypeInfo SFXCTL_Engine::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_ENGINE), const_cast<char*>("SFXCTL_Engine"), &SFXCTL::s_TypeInfo, &SFXCTL_Engine::CreateObject};
 #pragma data_seg(pop)
-
 
 SndBase::TypeInfo* SFXCTL_Engine::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_Engine::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_Engine::GetController(int index)
 {
@@ -48,18 +46,16 @@ int SFXCTL_Engine::GetController(int index)
     }
 }
 
-
-void SFXCTL_Engine::AttachController(SFXCTL* control)
+void SFXCTL_Engine::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 0: m_pPhysicsCtl = static_cast<SFXCTL_Physics*>(control); break;
-    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(control); break;
-    case 3: m_pAccelTransitionCtl = static_cast<SFXCTL_AccelTrans*>(control); break;
-    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 0: m_pPhysicsCtl = static_cast<SFXCTL_Physics*>(psfxctl); break;
+    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 3: m_pAccelTransitionCtl = static_cast<SFXCTL_AccelTrans*>(psfxctl); break;
+    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
-
 
 void SFXCTL_Engine::SetupSFX(CSTATE_Base* state)
 {
@@ -67,19 +63,16 @@ void SFXCTL_Engine::SetupSFX(CSTATE_Base* state)
     m_UGL = m_pEAXCar->GetEngineUpgradeLevel();
 }
 
-
 cPathLine::~cPathLine()
 {
 
 }
-
 
 SFXCTL_Engine::~SFXCTL_Engine()
 {
     if (mmsgMVehicleDestroyed) Hermes::Handler::Destroy(mmsgMVehicleDestroyed);
     if (mPcSecondaryEngineHandler) Hermes::Handler::Destroy(mPcSecondaryEngineHandler);
 }
-
 
 void SFXCTL_Engine::UpdateVolume(float t )
 {
@@ -89,7 +82,6 @@ void SFXCTL_Engine::UpdateVolume(float t )
     m_iEngineVol+=static_cast<int>(m_VOL_LFO);
 }
 
-
 void SFXCTL_Engine::UpdateTorque(float t )
 {
     if (m_pShiftCtl && m_pShiftCtl->IsActive()) Trq.Flush(m_pShiftCtl->m_InterpShiftTorque.GetValue());
@@ -98,7 +90,6 @@ void SFXCTL_Engine::UpdateTorque(float t )
     Trq.Recalculate();
     SetEngTorque(Trq.GetValue()+m_TRQ_LFO);
 }
-
 
 void SFXCTL_Engine::InitSFX()
 {
@@ -130,7 +121,6 @@ void SFXCTL_Engine::InitSFX()
     if (!race) mPcPreRace=false;
     else mPcPreRace=!race->GetIsRollingStart();
 }
-
 
 void SFXCTL_Engine::UpdateEngineLFO_FX(float t)
 {
@@ -167,7 +157,6 @@ void SFXCTL_Engine::UpdateEngineLFO_FX(float t)
         m_VOL_LFO=bSin(m_aglVOL_LFO)*static_cast<float>(volumeAmplitude);
     }
 }
-
 
 #pragma optimize("y", off)
 void SFXCTL_Engine::UpdateRPM(float t)
@@ -225,7 +214,6 @@ void SFXCTL_Engine::UpdateRPM(float t)
 }
 #pragma optimize("", on)
 
-
 #pragma optimize("y", off)
 void SFXCTL_Engine::UpdateRedlining(float t)
 {
@@ -264,7 +252,6 @@ void SFXCTL_Engine::UpdateRedlining(float t)
 }
 #pragma optimize("", on)
 
-
 void SFXCTL_Engine::UpdateFilterFX()
 {
     const long double distanceFactor = (static_cast<long double>(m_p3DCarPosCtl->GetDMIX_InputValue(1)) *
@@ -282,7 +269,6 @@ void SFXCTL_Engine::UpdateFilterFX()
     else if (m_DistanceFltr > 32767) m_DistanceFltr = 32767;
 }
 
-
 void SFXCTL_Engine::UpdateCompression(float t)
 {
     SetDMIX_Input(1, 0);
@@ -298,7 +284,6 @@ void SFXCTL_Engine::UpdateCompression(float t)
     }
 }
 
-
 bool SFXCTL_Engine::ShouldTurnOnClutch()
 {
     if (!GetPhysCar()->IsLocalPlayerCar()) return false;
@@ -306,13 +291,11 @@ bool SFXCTL_Engine::ShouldTurnOnClutch()
     return !(GetEngRPM() > 2500.0f);
 }
 
-
 void SFXCTL_Engine::UpdateClutchState()
 {
     bClutchStateOn = ShouldTurnOnClutch();
 }
 
-// PC 004B3BD0; R24 independent native audit in evidence.
 void SFXCTL_Engine::MessageVehicleDestroyed(const MNotifyVehicleDestroyed& message)
 {
     EAX_CarState* nativeCar = GetPhysCar();
@@ -326,27 +309,25 @@ void SFXCTL_Engine::MessageVehicleDestroyed(const MNotifyVehicleDestroyed& messa
     _Position.x = -nativePosition->y;
     _Position.z = nativePosition->x;
     _Position.y = nativePosition->z;
-    // The native payload leaves Position.w unwritten.
+
     UCrc32 nativePort("MomentStrm");
     UMath::Vector4 _Velocity = UMath::Vector4::kZero;
     UMath::Vector4 _Vector = _Velocity;
-    MGamePlayMoment nativeMoment(_Position, _Vector, _Velocity, 0, 0xC565AC30u);
+    MGamePlayMoment nativeMoment(_Position, _Vector, _Velocity, 0, AUDIO_MOMENT_KEY_PLAYER_VEHICLE_DESTROYED);
     nativeMoment.Send(nativePort);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SFXCTL_Engine::PcMessageCountdownDone(const MCountdownDone& message )
 {
     mPcMergeWithPhysicsTime = 0.7f;
     mPcPreRace = false;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 #pragma inline_depth(0)
 SFXCTL_Engine::SFXCTL_Engine()
     : Trq(3), VisRpmAvg(2), m_fSmoothedEng_RPM(0.0f), m_fSmoothedEng_Trq(0.0f),
-      mmsgMVehicleDestroyed(Hermes::Handler::PcCreateMember<MNotifyVehicleDestroyed>(this, &SFXCTL_Engine::MessageVehicleDestroyed, UCrc32(0x20D60DBFu), 0)),
-      mPcSecondaryEngineHandler(Hermes::Handler::PcCreateMember<MCountdownDone>(this, &SFXCTL_Engine::PcMessageCountdownDone, UCrc32(0x20D60DBFu), 0))
+      mmsgMVehicleDestroyed(Hermes::Handler::PcCreateMember<MNotifyVehicleDestroyed>(this, &SFXCTL_Engine::MessageVehicleDestroyed, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0)),
+      mPcSecondaryEngineHandler(Hermes::Handler::PcCreateMember<MCountdownDone>(this, &SFXCTL_Engine::PcMessageCountdownDone, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0))
 {
     m_pAccelTransitionCtl = 0;
     m_pShiftCtl = 0;
@@ -364,13 +345,11 @@ SFXCTL_Engine::SFXCTL_Engine()
 }
 #pragma inline_depth()
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SndBase* SFXCTL_Engine::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_Engine;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 void SFXCTL_Engine::UpdateParams(float t)
 {
     GetOutputBlockPtr()[2] = m_pEAXCar->GetAttributes().Master_Vol();
@@ -413,10 +392,10 @@ void SFXCTL_Engine::UpdateParams(float t)
     const int nativeBlownFlag = GetPhysCar()->mEngine.mBlownFlag;
     if ((nativeBlownFlag == 1 || nativeBlownFlag == 2) && !m_bIsEngineBlown) {
         m_bIsEngineBlown = true;
-        unsigned int nativeMomentKey = nativeBlownFlag == 1 ? 0xBC2DFA2Fu : 0xBAE41D1Bu;
+        unsigned int nativeMomentKey = nativeBlownFlag == 1 ? AUDIO_MOMENT_KEY_ENGINE_BLOWN_PRIMARY : AUDIO_MOMENT_KEY_ENGINE_BLOWN_SECONDARY;
         const int nativeCurrentBlownFlag = GetPhysCar()->mEngine.mBlownFlag;
-        if (nativeCurrentBlownFlag == 1) nativeMomentKey = 0xBC2DFA2Fu;
-        if (nativeCurrentBlownFlag == 2) nativeMomentKey = 0xBAE41D1Bu;
+        if (nativeCurrentBlownFlag == 1) nativeMomentKey = AUDIO_MOMENT_KEY_ENGINE_BLOWN_PRIMARY;
+        if (nativeCurrentBlownFlag == 2) nativeMomentKey = AUDIO_MOMENT_KEY_ENGINE_BLOWN_SECONDARY;
         const UCrc32 nativePort("MomentStrm");
         MGamePlayMoment(UMath::Vector4::kZero, UMath::Vector4::kZero,
                        UMath::Vector4::kZero, 0, nativeMomentKey).Send(nativePort);

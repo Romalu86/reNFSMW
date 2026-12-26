@@ -4,8 +4,8 @@ class WideCharHistogram
 {
 public:
     WideCharHistogram();void PlatEndianSwap();
-    bool PackString(char*,int,const unsigned short*);bool UnpackString(unsigned short*,int,const char*);
-    void AddEntry(unsigned short);
+    bool PackString(char* text,int string_size,const unsigned short* wide_string);bool UnpackString(unsigned short* wide_string,int wide_string_size,const char* text);
+    void AddEntry(unsigned short wide_char);
 protected: int NumEntries;unsigned short EntryTable[3072];
 };
 

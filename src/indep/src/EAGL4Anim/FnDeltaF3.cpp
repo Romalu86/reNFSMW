@@ -41,24 +41,22 @@ void FnDeltaF3::InitBuffersAsRequired()
 }
 }
 
-// Complete native animation evaluation providers
 #include "AnimationEvaluation.hpp"
 #include "MemoryPoolManager.h"
 #include "ScratchBuffer.h"
 using namespace EAGL4Anim;
 
-
 #include "BoneMask.h"
 #include <utility>
 namespace EAGL4Anim {
-bool FnDeltaF3::EvalSQT(float current,float* output,const BoneMask* mask)
+bool FnDeltaF3::EvalSQT(float currTime,float* sqt,const BoneMask* boneMask)
 {
     if(!mPrevValues) InitBuffersAsRequired();
-    if(mask) return EvalSQTMask(current,output,mask);
+    if(boneMask) return EvalSQTMask(currTime,sqt,boneMask);
 
     DeltaF3* animation=static_cast<DeltaF3*>(mpAnim);
     if(mBoneMask) {mPrevKey=-1;mNextKey=-1;mBoneMask=0;}
-    const AnimationKeyInterval interval=FindStatelessKeyInterval(current,animation->mNumFrames,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
+    const AnimationKeyInterval interval=FindStatelessKeyInterval(currTime,animation->mNumFrames,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
     const int key=interval.key,power=animation->GetBinLengthPower(),length=static_cast<int>(animation->GetBinLength());
     const int binIndex=key>>power,offset=key&(length-1);
     unsigned char* bin=animation->GetBin(binIndex);
@@ -100,18 +98,18 @@ bool FnDeltaF3::EvalSQT(float current,float* output,const BoneMask* mask)
         if(mNextKey==next) {
             for(int bone=0;bone<animation->mNumBones;++bone) {
                 const int dof=animation->mDofIdxs[bone];
-                output[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
-                output[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
-                output[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
+                sqt[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
+                sqt[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
+                sqt[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
             }
         } else if((next>>power)!=binIndex) {
             const unsigned short* source=reinterpret_cast<const unsigned short*>(animation->GetBin(next>>power));
             for(int bone=0;bone<animation->mNumBones;++bone) {
                 animation->UnQuantizePhysical(mMinRangesf[bone],source+bone*3,*reinterpret_cast<UMath::Vector3*>(&mNextValues[bone]));
                 const int dof=animation->mDofIdxs[bone];
-                output[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
-                output[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
-                output[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
+                sqt[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
+                sqt[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
+                sqt[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
             }
             mNextKey=next;
         } else {
@@ -123,33 +121,33 @@ bool FnDeltaF3::EvalSQT(float current,float* output,const BoneMask* mask)
                 mNextValues[bone].y=mPrevValues[bone].y+amount.y;
                 mNextValues[bone].z=mPrevValues[bone].z+amount.z;
                 const int dof=animation->mDofIdxs[bone];
-                output[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
-                output[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
-                output[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
+                sqt[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
+                sqt[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
+                sqt[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
             }
             mNextKey=next;
         }
     } else {
         for(int bone=0;bone<animation->mNumBones;++bone) {
             const int dof=animation->mDofIdxs[bone];
-            output[dof+0]=mPrevValues[bone].x;
-            output[dof+1]=mPrevValues[bone].y;
-            output[dof+2]=mPrevValues[bone].z;
+            sqt[dof+0]=mPrevValues[bone].x;
+            sqt[dof+1]=mPrevValues[bone].y;
+            sqt[dof+2]=mPrevValues[bone].z;
         }
     }
     const unsigned short* indices=animation->GetConstBoneIdx();
     const float* values=animation->GetConstPhysical();
     for(int bone=0;bone<animation->mNumConstBones;++bone) {
         const int dof=indices[bone];
-        for(int component=0;component<3;++component) output[dof+component]=values[bone*3+component];
+        for(int component=0;component<3;++component) sqt[dof+component]=values[bone*3+component];
     }
     return true;
 }
-bool FnDeltaF3::EvalSQTMask(float current,float* output,const BoneMask* mask)
+bool FnDeltaF3::EvalSQTMask(float currTime,float* sqt,const BoneMask* boneMask)
 {
     DeltaF3* animation=static_cast<DeltaF3*>(mpAnim);
-    if(mBoneMask!=mask) {mPrevKey=-1;mNextKey=-1;mBoneMask=mask;}
-    const AnimationKeyInterval interval=FindStatelessKeyInterval(current,animation->mNumFrames,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
+    if(mBoneMask!=boneMask) {mPrevKey=-1;mNextKey=-1;mBoneMask=boneMask;}
+    const AnimationKeyInterval interval=FindStatelessKeyInterval(currTime,animation->mNumFrames,animation->mTimes,static_cast<unsigned short>(mPrevKey<0?0:mPrevKey));
     const int key=interval.key,power=animation->GetBinLengthPower(),length=static_cast<int>(animation->GetBinLength());
     const int binIndex=key>>power,offset=key&(length-1);
     unsigned char* bin=animation->GetBin(binIndex);
@@ -161,12 +159,12 @@ bool FnDeltaF3::EvalSQTMask(float current,float* output,const BoneMask* mask)
         if(sameBin && (key>=mPrevKey || FnAnim::IsReverseDeltaSumEnabled())) previousOffset=mPrevKey&(length-1);
         else {
             const unsigned short* source=reinterpret_cast<const unsigned short*>(bin);
-            for(int bone=0;bone<animation->mNumBones;++bone) if((mask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))))
+            for(int bone=0;bone<animation->mNumBones;++bone) if((boneMask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))))
                 animation->UnQuantizePhysical(mMinRangesf[bone],source+bone*3,*reinterpret_cast<UMath::Vector3*>(&mPrevValues[bone]));
         }
         if(previousOffset<offset) for(int frame=previousOffset;frame<offset;++frame) {
             const unsigned char* delta=animation->GetDelta(bin,frame);
-            for(int bone=0;bone<animation->mNumBones;++bone) if((mask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u)))) {
+            for(int bone=0;bone<animation->mNumBones;++bone) if((boneMask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u)))) {
                 UMath::Vector3 amount;
                 animation->UnQuantizeDelta(mMinRangesf[bone],delta,bone,amount);
                 mPrevValues[bone].x+=amount.x;
@@ -176,7 +174,7 @@ bool FnDeltaF3::EvalSQTMask(float current,float* output,const BoneMask* mask)
         }
         else for(int frame=previousOffset-1;frame>=offset;--frame) {
             const unsigned char* delta=animation->GetDelta(bin,frame);
-            for(int bone=0;bone<animation->mNumBones;++bone) if((mask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u)))) {
+            for(int bone=0;bone<animation->mNumBones;++bone) if((boneMask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u)))) {
                 UMath::Vector3 amount;
                 animation->UnQuantizeDelta(mMinRangesf[bone],delta,bone,amount);
                 mPrevValues[bone].x-=amount.x;
@@ -189,25 +187,25 @@ bool FnDeltaF3::EvalSQTMask(float current,float* output,const BoneMask* mask)
     if(interval.interpolate) {
         const int next=key+1;
         if(mNextKey==next) {
-            for(int bone=0;bone<animation->mNumBones;++bone) if(mask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
+            for(int bone=0;bone<animation->mNumBones;++bone) if(boneMask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
                 const int dof=animation->mDofIdxs[bone];
-                output[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
-                output[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
-                output[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
+                sqt[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
+                sqt[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
+                sqt[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
             }
         } else if((next>>power)!=binIndex) {
             const unsigned short* source=reinterpret_cast<const unsigned short*>(animation->GetBin(next>>power));
-            for(int bone=0;bone<animation->mNumBones;++bone) if(mask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
+            for(int bone=0;bone<animation->mNumBones;++bone) if(boneMask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
                 animation->UnQuantizePhysical(mMinRangesf[bone],source+bone*3,*reinterpret_cast<UMath::Vector3*>(&mNextValues[bone]));
                 mNextKey=next;
                 const int dof=animation->mDofIdxs[bone];
-                output[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
-                output[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
-                output[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
+                sqt[dof+0]=(mNextValues[bone].x-mPrevValues[bone].x)*interval.fraction+mPrevValues[bone].x;
+                sqt[dof+1]=(mNextValues[bone].y-mPrevValues[bone].y)*interval.fraction+mPrevValues[bone].y;
+                sqt[dof+2]=(mNextValues[bone].z-mPrevValues[bone].z)*interval.fraction+mPrevValues[bone].z;
             }
         } else {
             const unsigned char* delta=animation->GetDelta(bin,offset);
-            for(int bone=0;bone<animation->mNumBones;++bone) if(mask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
+            for(int bone=0;bone<animation->mNumBones;++bone) if(boneMask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
                 UMath::Vector3 amount;
                 animation->UnQuantizeDelta(mMinRangesf[bone],delta,bone,amount);
                 mNextValues[bone].x=mPrevValues[bone].x+amount.x;
@@ -215,25 +213,25 @@ bool FnDeltaF3::EvalSQTMask(float current,float* output,const BoneMask* mask)
                 mNextValues[bone].z=mPrevValues[bone].z+amount.z;
                 mNextKey=next;
                 const int dof=animation->mDofIdxs[bone];
-                output[dof+0]=amount.x*interval.fraction+mPrevValues[bone].x;
-                output[dof+1]=amount.y*interval.fraction+mPrevValues[bone].y;
-                output[dof+2]=amount.z*interval.fraction+mPrevValues[bone].z;
+                sqt[dof+0]=amount.x*interval.fraction+mPrevValues[bone].x;
+                sqt[dof+1]=amount.y*interval.fraction+mPrevValues[bone].y;
+                sqt[dof+2]=amount.z*interval.fraction+mPrevValues[bone].z;
             }
         }
     } else {
-        for(int bone=0;bone<animation->mNumBones;++bone) if(mask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
+        for(int bone=0;bone<animation->mNumBones;++bone) if(boneMask->GetBone(static_cast<unsigned char>(static_cast<unsigned int>(animation->mDofIdxs[bone])/12u))) {
             const int dof=animation->mDofIdxs[bone];
-            output[dof+0]=mPrevValues[bone].x;
-            output[dof+1]=mPrevValues[bone].y;
-            output[dof+2]=mPrevValues[bone].z;
+            sqt[dof+0]=mPrevValues[bone].x;
+            sqt[dof+1]=mPrevValues[bone].y;
+            sqt[dof+2]=mPrevValues[bone].z;
         }
     }
     const unsigned short* indices=animation->GetConstBoneIdx();
     const float* values=animation->GetConstPhysical();
     for(int bone=0;bone<animation->mNumConstBones;++bone) {
         const int dof=indices[bone];
-        if(!mask->GetBone(dof/12)) continue;
-        for(int component=0;component<3;++component) output[dof+component]=values[bone*3+component];
+        if(!boneMask->GetBone(dof/12)) continue;
+        for(int component=0;component<3;++component) sqt[dof+component]=values[bone*3+component];
     }
     return true;
 }

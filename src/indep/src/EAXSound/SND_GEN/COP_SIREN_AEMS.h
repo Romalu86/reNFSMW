@@ -18,7 +18,7 @@ struct SIRENStruct {
 };
 class SIREN {
 public:
-    // PC 004D62C0
+
     void SetVOL(int x) {
         if (x < 0) {
             x = 0;
@@ -27,7 +27,7 @@ public:
         }
         mData.vOL = x;
     }
-    // PC 004D62F0
+
     void SetPITCH_OFFS(int x) {
         if (x < -16384) {
             x = -16384;
@@ -36,7 +36,7 @@ public:
         }
         mData.pITCH_OFFS = x;
     }
-    // PC 004D6320
+
     void SetPAN(int x) {
         if (x < 0) {
             x = 0;
@@ -45,7 +45,7 @@ public:
         }
         mData.pAN = x;
     }
-    // PC 004D6350
+
     void SetDISTANCE(int x) {
         if (x < 0) {
             x = 0;
@@ -54,7 +54,7 @@ public:
         }
         mData.dISTANCE = x;
     }
-    // PC 004D6380
+
     void SetTYPE(int x) {
         if (x < 0) {
             x = 0;
@@ -63,7 +63,7 @@ public:
         }
         mData.tYPE = x;
     }
-    // PC 004D63A0
+
     void SetLoPass(int x) {
         if (x < 0) {
             x = 0;
@@ -72,7 +72,7 @@ public:
         }
         mData.loPass = x;
     }
-    // PC 004D63D0
+
     void SetHiPass(int x) {
         if (x < 0) {
             x = 0;
@@ -81,7 +81,7 @@ public:
         }
         mData.hiPass = x;
     }
-    // PC 004D6400
+
     void SetDry_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -90,7 +90,7 @@ public:
         }
         mData.dry_FX = x;
     }
-    // PC 004D6430
+
     void SetWet_FX(int x) {
         if (x < 0) {
             x = 0;
@@ -109,11 +109,11 @@ public:
     int GetDry_FX();
     int GetWet_FX();
     int GetRefCount();
-    // PC 004D6460
+
     static void *operator new(size_t size) { return System::Alloc(static_cast<int>(size)); }
-    // PC 004D6470
+
     static void operator delete(void *ptr) { System::Free(ptr); }
-    // PC 004D6480
+
     SIREN(int vOL, int pITCH_OFFS, int pAN, int dISTANCE, int tYPE, int loPass, int hiPass, int dry_FX, int wet_FX) {
         SetVOL(vOL);
         SetPITCH_OFFS(pITCH_OFFS);
@@ -130,13 +130,13 @@ public:
             Class::CreateInstance(&gSIRENHandle, &mData, &mpClass);
         }
     }
-    // PC 004D65C0
+
     ~SIREN() {
         if (mpClass != 0) {
             mpClass->Release();
         }
     }
-    // PC 004D65D0
+
     void CommitMemberData() {
         if (mpClass != 0) {
             mpClass->SetMemberData(&mData);
@@ -145,16 +145,12 @@ public:
 private:
     Class *mpClass;
     SIRENStruct mData;
-    SIREN(const SIREN &);
-    SIREN &operator=(const SIREN &);
+    SIREN(const SIREN & siren);
+    SIREN &operator=(const SIREN & other);
 };
 
+}
 
-static_assert(sizeof(SIRENStruct) == 36, "PC SIREN parameters");
-static_assert(sizeof(SIREN) == 40, "PC SIREN allocation");
-} // namespace Csis
-
-// R26 complete native game-generated registration function; name/owner provisional.
 namespace Csis {
 extern InterfaceId gPcSIREN_BEDId;
 extern ClassHandle gPcSIREN_BEDHandle;

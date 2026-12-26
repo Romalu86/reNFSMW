@@ -1,3 +1,4 @@
+#include "../Identifiers/InterfaceValues.hpp"
 #include "FEScript.h"
 #include "FEKeyTrack.h"
 #include "FETypeLib.h"
@@ -11,10 +12,10 @@ static const char* FEColor3Name = "Bottom Right";
 static const char* FEColor4Name = "Bottom Left";
 static const char* FEFrameNumName = "Frame Number";
 
-FETypeNode* FETypeLib::CreateBaseObjectType(const char* name)
+FETypeNode* FETypeLib::CreateBaseObjectType(const char* pName)
 {
     FETypeNode* type = new FETypeNode;
-    type->SetName(name);
+    type->SetName(pName);
     type->AddField("Color", 6);
     type->AddField("Pivot", 4);
     type->AddField("Position", 4);
@@ -24,7 +25,7 @@ FETypeNode* FETypeLib::CreateBaseObjectType(const char* name)
     FEVector3 zero(0.0f, 0.0f, 0.0f);
     FEVector3 size(1.0f, 1.0f, 1.0f);
     FEQuaternion rotation;
-    FEColor white(0xffffffff);
+    FEColor white(FE_COLOR_OPAQUE_WHITE);
     FEFieldNode* field = type->GetFirstField();
     field->SetDefault(&white);
     field = field->GetNext();
@@ -38,9 +39,9 @@ FETypeNode* FETypeLib::CreateBaseObjectType(const char* name)
     return type;
 }
 
-FETypeNode* FETypeLib::CreateImageObjectType(const char* name)
+FETypeNode* FETypeLib::CreateImageObjectType(const char* pName)
 {
-    FETypeNode* type = CreateBaseObjectType(name);
+    FETypeNode* type = CreateBaseObjectType(pName);
     type->AddField("Upper Left", 3);
     type->AddField("Lower Right", 3);
     FEVector2 zero(0.0f, 0.0f);
@@ -51,9 +52,9 @@ FETypeNode* FETypeLib::CreateImageObjectType(const char* name)
     return type;
 }
 
-FETypeNode* FETypeLib::CreateMultiImageObjectType(const char* name)
+FETypeNode* FETypeLib::CreateMultiImageObjectType(const char* pName)
 {
-    FETypeNode* type = CreateImageObjectType(name);
+    FETypeNode* type = CreateImageObjectType(pName);
     char buffer[32];
     FEVector3 pivot(0.0f, 0.0f, 0.0f);
     FEVector2 topLeft(0.0f, 0.0f);
@@ -85,7 +86,7 @@ bool FETypeLib::Startup()
     type->AddField(FEColor2Name, 6);
     type->AddField(FEColor3Name, 6);
     type->AddField(FEColor4Name, 6);
-    FEColor white(0xffffffff);
+    FEColor white(FE_COLOR_OPAQUE_WHITE);
     type->GetField(FEColor1Name)->SetDefault(&white);
     type->GetField(FEColor2Name)->SetDefault(&white);
     type->GetField(FEColor3Name)->SetDefault(&white);
@@ -130,21 +131,19 @@ bool FETypeLib::Startup()
     return true;
 }
 
-FETypeNode* FETypeLib::FindType(unsigned int id)
+FETypeNode* FETypeLib::FindType(unsigned int TypeID)
 {
     FETypeNode* type = GetFirstType();
     while (type != 0) {
-        if (type->GetID() == id)
+        if (type->GetID() == TypeID)
             return type;
         type = type->GetNext();
     }
     return type;
 }
 
-// Original global table declaration; native seven32-bit entries at008F56A8.
 extern int FEKeyInterpDefault[7];
 
-// PC 005C3080; FETypeNode pointer overload and complete52-byte FEScript layout.
 FEScript* FETypeLib::CreateObjectScript(FETypeNode* pType)
 {
     FEScript* script = new FEScript;

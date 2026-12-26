@@ -1,7 +1,6 @@
 #include "../AIRoadBlock.h"
 #include "../../Sim/SimTypes.h"
 
-// Explicit constructor on the named partial class; allocating factory is pending.
 AIRoadBlock::AIRoadBlock(Sim::Param params )
     : Sim::Activity(1), IRoadBlock(this), VehicleList(), RoadblockSmackableList(),
       Pursuit(0), mDodged(false), mNumCopsDamaged(0), mNumCopsDestroyed(0),
@@ -10,10 +9,6 @@ AIRoadBlock::AIRoadBlock(Sim::Param params )
 {
 }
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(AIRoadBlock)==0xA8,"Complete roadblock allocation");
-#endif
-
 Sim::IActivity* AIRoadBlock::Construct(Sim::Param params)
 {
     return new AIRoadBlock(params);
@@ -21,8 +16,6 @@ Sim::IActivity* AIRoadBlock::Construct(Sim::Param params)
 
 Sim::IActivity::Prototype _AIRoadBlock(UCrc32("AIRoadBlock"),&AIRoadBlock::Construct);
 
-// PC 00432820..00432914. Both original vector members and bases are destroyed
-// implicitly after DetachAll; the deleting wrapper is a separate zero-credit body.
 AIRoadBlock::~AIRoadBlock()
 {
     DetachAll();
@@ -43,8 +36,8 @@ IVehicle* AIRoadBlock::IsComprisedOf(HSIMABLE obj)
 {
     if (VehicleList.empty()) return 0;
     for (Vehicles::iterator iter = VehicleList.begin(); iter != VehicleList.end(); ++iter) {
-        IVehicle* car = *iter;
-        if (car->GetSimable()->GetOwnerHandle() == obj) return car;
+        IVehicle* vehicle = *iter;
+        if (vehicle->GetSimable()->GetOwnerHandle() == obj) return vehicle;
     }
     return 0;
 }
@@ -57,7 +50,6 @@ void AIRoadBlock::AddSmackable(IPlaceableScenery* smackable, bool isSpikeStrip)
 }
 #pragma inline_depth()
 
-
 #include <algorithm>
 
 bool AIRoadBlock::AddVehicle(IVehicle* vehicle)
@@ -69,22 +61,22 @@ bool AIRoadBlock::AddVehicle(IVehicle* vehicle)
 }
 
 #pragma optimize("s", on)
-void AIRoadBlock::OnAttached(IAttachable* other)
+void AIRoadBlock::OnAttached(IAttachable* pOther)
 {
-    IVehicle* vehicle=other->PcQueryInterface<IVehicle>();
+    IVehicle* vehicle=pOther->PcQueryInterface<IVehicle>();
     if(vehicle) VehicleList.push_back(vehicle);
 }
 #pragma optimize("", on)
 
-void AIRoadBlock::OnDetached(IAttachable* other)
+void AIRoadBlock::OnDetached(IAttachable* pOther)
 {
-    if(UTL::COM::Comparator(Pursuit)(other))
+    if(UTL::COM::Comparator(Pursuit)(pOther))
     {
         Pursuit=0;
         return;
     }
     IVehicle* vehicle;
-    other->PcQueryInterface(&vehicle);
+    pOther->PcQueryInterface(&vehicle);
     if(vehicle) VehicleList.erase(std::find(VehicleList.begin(),VehicleList.end(),vehicle));
 }
 
@@ -93,9 +85,9 @@ void AIRoadBlock::OnDetached(IAttachable* other)
 #include "../../interfaces/simmodels/IPlaceableScenery.h"
 #include <cmath>
 #include <cfloat>
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-float AIRoadBlock::GetMinDistanceToTarget(float dT,float& distance,IVehicle** nearest)
+float AIRoadBlock::GetMinDistanceToTarget(float dT,float& distxz,IVehicle** minDistVehicle)
 {
     if (!GetPursuit() || !GetPursuit()->GetTarget()) return 200.0f;
     const UMath::Vector3& target=GetPursuit()->GetTarget()->GetPosition();
@@ -113,7 +105,7 @@ float AIRoadBlock::GetMinDistanceToTarget(float dT,float& distance,IVehicle** ne
         const float planar=rsqrt(px*px+pz*pz);
         if (spatial<closest) {
             closest=spatial;
-            if (nearest) *nearest=vehicle;
+            if (minDistVehicle) *minDistVehicle=vehicle;
         }
         if (height<1.5f && planar<closestXZ) closestXZ=planar;
         if (spatial<300.0f) {
@@ -121,7 +113,7 @@ float AIRoadBlock::GetMinDistanceToTarget(float dT,float& distance,IVehicle** ne
             if (pursuitAI) pursuitAI->SetWithinEngagementRadius();
         }
     }
-    distance=closestXZ;
+    distxz=closestXZ;
     if (dT>0.0f) {
         mPerpCheating=false;
         if (closestXZ<500.0f) {

@@ -22,11 +22,11 @@ public:
     ~BankStat();
     static void* operator new(std::size_t size) { return EAGL4Internal::EAGL4Malloc(size,0); }
     static void operator delete(void* ptr,std::size_t size) { EAGL4Internal::EAGL4Free(ptr,size); }
-    void Init(AnimBank*,const char*);
-    bool IsTracking(AnimBank*,const char*) const;
-    AnimStat* GetAnimStat(AnimMemoryMap*);
+    void Init(AnimBank* ab,const char* name);
+    bool IsTracking(AnimBank* ab,const char* name) const;
+    AnimStat* GetAnimStat(AnimMemoryMap* a);
     void Dump() const;
-    void Dump(PRINTCHANNEL) const;
+    void Dump(PRINTCHANNEL channel) const;
     void Reset();
     void IncrementLoads(AnimBank* ab) { ++mNumLoads; mBank=ab; }
     void IncrementAnimNameLookUps();
@@ -45,12 +45,12 @@ public:
     static AllStat* mpStat;
     AllStat();
     ~AllStat();
-    void TrackBank(AnimBank*,const char*);
-    void UnLoadBank(AnimBank*);
-    BankStat* GetBankStat(AnimBank*,const char*);
-    AnimStat* GetAnimStat(AnimMemoryMap*);
+    void TrackBank(AnimBank* ab,const char* name);
+    void UnLoadBank(AnimBank* ab);
+    BankStat* GetBankStat(AnimBank* ab,const char* name);
+    AnimStat* GetAnimStat(AnimMemoryMap* a);
     void Dump() const;
-    void Dump(PRINTCHANNEL) const;
+    void Dump(PRINTCHANNEL channel) const;
     void Reset();
 private:
     int mNumBanks;

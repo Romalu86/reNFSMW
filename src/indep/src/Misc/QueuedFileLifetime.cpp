@@ -1,8 +1,5 @@
 #include "QueuedFileInternal.hpp"
 
-// Expand the original generic list destructor in the normal Sort path.
-// QueuedFile.cpp supplies its native separate unwind-body provider; the linker
-// keeps that earlier provider when resolving this shared COMDAT instantiation.
 template __forceinline bTList<QueuedFile>::~bTList();
 
 QueuedFile::~QueuedFile() { bFreeSharedString(Filename); }

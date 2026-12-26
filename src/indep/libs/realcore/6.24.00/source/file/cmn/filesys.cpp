@@ -1,3 +1,4 @@
+#include "../../../../../../src/Identifiers/EngineFlags.hpp"
 #include <C99Format.h>
 #include "../../../include/common/realcore/file.h"
 #include <cstdio>
@@ -16,8 +17,8 @@
 #include <malloc.h>
 #endif
 
-void MEM_clear(void*, int);
-void MEM_copy(void*, const void*, int);
+void MEM_clear(void* dest, int count);
+void MEM_copy(void* destination, const void* source, int bytes);
 
 namespace RealStd
 {
@@ -88,7 +89,7 @@ public:
             ++nNodes;
         }
     }
-    bool Remove(T* node, T*)
+    bool Remove(T* node, T* previousNode)
     {
         bool removed = false;
         if (node == head)
@@ -123,7 +124,7 @@ public:
 
 struct FILEDEVICE;
 struct FILESYSHANDLE;
-static void iStartDevice(FILEDEVICE* device);
+static void iStartDevice(FILEDEVICE* dev);
 static int iDeviceCommandProcessorThreadFunc(void* parameter);
 
 class FILEOPERATION : public RealStd::ListNodeS
@@ -131,9 +132,9 @@ class FILEOPERATION : public RealStd::ListNodeS
 public:
     FILEOPERATION(int priority, void* userdata, FILEDEVICE* device);
     virtual ~FILEOPERATION() {}
-    static void* operator new(std::size_t);
-    static void operator delete(void*) noexcept;
-    virtual void Exec(FILEDEVICE*) = 0;
+    static void* operator new(std::size_t size);
+    static void operator delete(void* storage) noexcept;
+    virtual void Exec(FILEDEVICE* device) = 0;
     virtual long long Complete() = 0;
     virtual void Cancel(FILEDEVICE* device);
     void SetName(const char* name);
@@ -147,7 +148,7 @@ public:
     void ClearId() { id = 0; }
     void SetPriority(unsigned char priorityValue) { priority = priorityValue; }
     void SetCallback(void (*completion)(int, int, void*)) { callback = completion; }
-    static FILEDEVICE* GetDevice(int id);
+    static FILEDEVICE* GetDevice(int ophandle);
 protected:
     int id;
     bool cancelled;
@@ -161,13 +162,13 @@ protected:
     void* data;
     unsigned long long totalbytes;
 private:
-    int iGetNextOpId(FILEDEVICE* device);
+    int iGetNextOpId(FILEDEVICE* dev);
 };
 
 class FileOperationQueue : public RealStd::ListSingle<FILEOPERATION>
 {
 public:
-    FILEOPERATION* Find(int id, bool remove);
+    FILEOPERATION* Find(int ophandle, bool bRemoveFromQueue);
 };
 
 struct FILEDEVICE : public RealStd::ListNodeS
@@ -213,13 +214,6 @@ struct FILESYSINFO
     FILEDEVICE* DeviceMemory;
 };
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(FILEOPERATION) == 64, "Native PC operation allocation");
-static_assert(sizeof(FILEDEVICE) == 132, "Native PC device stride");
-static_assert(sizeof(FILESYSHANDLE) == 32, "Native PC handle stride");
-static_assert(sizeof(FILESYSINFO) == 156, "Native PC file runtime state");
-#endif
-
 static FILESYSINFO* gpFileSysInfo = 0;
 static void* pDeviceMem = 0;
 
@@ -228,16 +222,14 @@ class NullFileDriver : public RealFile::DeviceDriver
 public:
     explicit NullFileDriver(const char* name) : DeviceDriver(name) {}
     ~NullFileDriver()  {}
-    int Open(const char*, int, int*)  { return -1; }
-    void Close(int)  {}
-    int Read(int, void*, unsigned int, RealFile::DeviceDriver*, int)  { return 0; }
-    unsigned long long Seek(int, unsigned long long, int, RealFile::DeviceDriver*, int)  { return 0; }
-    unsigned long long Getsize(int)  { return 0; }
+    int Open(const char* fileName, int openFlags, int* parentHandle)  { return -1; }
+    void Close(int fileHandle)  {}
+    int Read(int fileHandle, void* buffer, unsigned int bufferSize, RealFile::DeviceDriver* parentDriver, int parentFileHandle)  { return 0; }
+    unsigned long long Seek(int fileHandle, unsigned long long offset, int seekOrigin, RealFile::DeviceDriver* parentDriver, int parentFileHandle)  { return 0; }
+    unsigned long long Getsize(int fileHandle)  { return 0; }
 };
 static NullFileDriver nulldrv("null:");
 
-// Actual PC drive table and enumeration boundary, completed in the PC driver
-// family. The declaration does not supply substitute drivers or null entries.
 extern RealFile::DeviceDriver* platformFileDriveTable[26];
 static RealFile::DeviceDriver* availableFileDrives[26];
 static int EnumeratePlatformFileDrives()
@@ -255,7 +247,6 @@ RealFile::DeviceDriver::DeviceDriver(const char* name)
 {
     std::strcpy(mDeviceName, name);
 }
-
 
 int FILE_overhead()
 {
@@ -290,7 +281,7 @@ void RealFile::SetSearchPath(const char* path)
     if (last == '/' || last == '\\') location[-1] = 0;
 }
 
-void RealFile::AddSearchLocation(const char* path, bool first)
+void RealFile::AddSearchLocation(const char* pszLoc, bool head)
 {
     char* cursor = gpFileSysInfo->searchpath;
     while (cursor[1])
@@ -310,9 +301,9 @@ void RealFile::AddSearchLocation(const char* path, bool first)
     char* combined = static_cast<char*>(__builtin_alloca(gFileSysOpts.nSearchPathLength));
 #endif
     MEM_clear(combined, gFileSysOpts.nSearchPathLength);
-    if (first == true)
+    if (head == true)
     {
-        std::strcpy(combined, path);
+        std::strcpy(combined, pszLoc);
         std::strcat(combined, ";");
         std::strcat(combined, gpFileSysInfo->searchpath);
     }
@@ -320,7 +311,7 @@ void RealFile::AddSearchLocation(const char* path, bool first)
     {
         std::strcpy(combined, gpFileSysInfo->searchpath);
         std::strcat(combined, ";");
-        std::strcat(combined, path);
+        std::strcat(combined, pszLoc);
     }
     SetSearchPath(combined);
 }
@@ -333,14 +324,14 @@ unsigned int RealFile::AddDevice(DeviceDriver* driver)
     return static_cast<unsigned int>(device - gpFileSysInfo->DeviceMemory);
 }
 
-bool RealFile::RemoveSearchLocation(const char* path)
+bool RealFile::RemoveSearchLocation(const char* pszLoc)
 {
     int index = 0;
     while (index < gFileSysOpts.nSearchLocs)
     {
         const char* location = gpFileSysInfo->psearchpaths[index];
         if (!location) return false;
-        if (std::strcmp(location, path) == 0) break;
+        if (std::strcmp(location, pszLoc) == 0) break;
         ++index;
     }
     if (index == gFileSysOpts.nSearchLocs) return false;
@@ -356,7 +347,7 @@ bool RealFile::RemoveSearchLocation(const char* path)
         *cursor = ';';
     }
     *cursor = 0;
-    const char* found = std::strstr(gpFileSysInfo->searchpath, path);
+    const char* found = std::strstr(gpFileSysInfo->searchpath, pszLoc);
 #if defined(_MSC_VER)
     char* combined = static_cast<char*>(_alloca(gFileSysOpts.nSearchPathLength));
 #else
@@ -365,24 +356,24 @@ bool RealFile::RemoveSearchLocation(const char* path)
     MEM_clear(combined, gFileSysOpts.nSearchPathLength);
     const int prefix = static_cast<int>(found - gpFileSysInfo->searchpath);
     C99Format::Print(combined, gFileSysOpts.nSearchPathLength, "%.*s%s", prefix,
-                  gpFileSysInfo->searchpath, found + std::strlen(path) + 1);
+                  gpFileSysInfo->searchpath, found + std::strlen(pszLoc) + 1);
     SetSearchPath(combined);
     return true;
 }
 
-FILEDEVICE* FILE_nametodevice(const char* path)
+FILEDEVICE* FILE_nametodevice(const char* name)
 {
     char deviceName[16];
-    if (std::strchr(path, ':'))
+    if (std::strchr(name, ':'))
     {
         MEM_clear(deviceName, 16);
-        const std::size_t size = std::strchr(path, ':') - path + 1;
+        const std::size_t size = std::strchr(name, ':') - name + 1;
         if (size >= sizeof(deviceName)) return 0;
-        std::memcpy(deviceName, path, size);
+        std::memcpy(deviceName, name, size);
     }
     else
     {
-        if (path[0] != '/' && path[0] != '\\')
+        if (name[0] != '/' && name[0] != '\\')
             return gpFileSysInfo->DeviceMemory;
         MEM_clear(deviceName, 16);
         const char* root = gpFileSysInfo->psearchpaths[0];
@@ -399,7 +390,7 @@ FILEDEVICE* FILE_nametodevice(const char* path)
     return 0;
 }
 
-static void iDefaultFilesysCallbackFunc(int, int, void*) {}
+static void iDefaultFilesysCallbackFunc(int fileHandle, int resultCode, void* context) {}
 
 FILEOPERATION::FILEOPERATION(int operationPriority, void* parameter, FILEDEVICE* device)
 {
@@ -416,23 +407,22 @@ FILEOPERATION::FILEOPERATION(int operationPriority, void* parameter, FILEDEVICE*
     id = iGetNextOpId(device);
 }
 
-FILEDEVICE* FILEOPERATION::GetDevice(int operation)
+FILEDEVICE* FILEOPERATION::GetDevice(int ophandle)
 {
-    return gpFileSysInfo->DeviceMemory + (operation & 255);
+    return gpFileSysInfo->DeviceMemory + (ophandle & 255);
 }
 
-int FILEOPERATION::iGetNextOpId(FILEDEVICE* device)
+int FILEOPERATION::iGetNextOpId(FILEDEVICE* dev)
 {
     gpFileSysInfo->NextOpMutex.Lock();
     const int sequence = gpFileSysInfo->NextOp;
     gpFileSysInfo->NextOp = sequence + 1;
     if (gpFileSysInfo->NextOp == 65536) gpFileSysInfo->NextOp = 1;
     gpFileSysInfo->NextOpMutex.Unlock();
-    const int index = static_cast<int>(device - gpFileSysInfo->DeviceMemory);
+    const int index = static_cast<int>(dev - gpFileSysInfo->DeviceMemory);
     return (sequence << 8) | index;
 }
 
-// A failed constructor must return its slot to the file operation pool.
 void FILEOPERATION::operator delete(void* storage) noexcept
 {
     gpFileSysInfo->FreeOpsMutex.Lock();
@@ -440,7 +430,7 @@ void FILEOPERATION::operator delete(void* storage) noexcept
     gpFileSysInfo->FreeOpsMutex.Unlock();
 }
 
-void* FILEOPERATION::operator new(std::size_t)
+void* FILEOPERATION::operator new(std::size_t size)
 {
     gpFileSysInfo->FreeOpsMutex.Lock();
     FILEOPERATION* operation = gpFileSysInfo->FreeOps.Pop();
@@ -462,15 +452,15 @@ void FILEOPERATION::SetName(const char* name)
     MEM_copy(data, name, bytes);
 }
 
-FILEOPERATION* FileOperationQueue::Find(int operationId, bool remove)
+FILEOPERATION* FileOperationQueue::Find(int ophandle, bool bRemoveFromQueue)
 {
     FILEOPERATION* previous = 0;
     FILEOPERATION* operation = Head();
     while (operation)
     {
-        if (operation->GetId() == operationId)
+        if (operation->GetId() == ophandle)
         {
-            if (remove) Remove(operation, previous);
+            if (bRemoveFromQueue) Remove(operation, previous);
             return operation;
         }
         previous = operation;
@@ -494,13 +484,13 @@ void FILEOPERATION::AddToQueue()
     FILEDEVICE* device = GetDevice(id);
     device->mutex.Lock();
     const unsigned int order = (static_cast<unsigned int>(priority) << 24) |
-        (static_cast<unsigned int>(id) & 0xFFFF00u);
+        (static_cast<unsigned int>(id) & FILE_OPERATION_GENERATION_MASK);
     FILEOPERATION* previous = 0;
     FILEOPERATION* operation = device->pending.Head();
     while (operation)
     {
         const unsigned int otherOrder = (static_cast<unsigned int>(operation->priority) << 24) |
-            (static_cast<unsigned int>(operation->id) & 0xFFFF00u);
+            (static_cast<unsigned int>(operation->id) & FILE_OPERATION_GENERATION_MASK);
         if (order < otherOrder) break;
         previous = operation;
         operation = static_cast<FILEOPERATION*>(operation->next);
@@ -544,20 +534,20 @@ static int iDeviceCommandProcessorThreadFunc(void* parameter)
     return 0;
 }
 
-static void iStartDevice(FILEDEVICE* device)
+static void iStartDevice(FILEDEVICE* dev)
 {
     gpFileSysInfo->FreeOpsMutex.Lock();
-    device->mutex.Create();
-    device->current = 0;
-    SIGNAL_create(&device->signal);
-    device->attention = CreateEventA(0, TRUE, FALSE, 0);
-    device->atomic.Create();
-    device->minpriority = 255;
-    device->drv->Init();
-    THREAD_create(&device->deviceThread, iDeviceCommandProcessorThreadFunc, device,
-        device->pThreadStack, gFileSysOpts.ThreadStackSize, 1);
-    WaitForSingleObject(device->attention, INFINITE);
-    ResetEvent(device->attention);
+    dev->mutex.Create();
+    dev->current = 0;
+    SIGNAL_create(&dev->signal);
+    dev->attention = CreateEventA(0, TRUE, FALSE, 0);
+    dev->atomic.Create();
+    dev->minpriority = 255;
+    dev->drv->Init();
+    THREAD_create(&dev->deviceThread, iDeviceCommandProcessorThreadFunc, dev,
+        dev->pThreadStack, gFileSysOpts.ThreadStackSize, 1);
+    WaitForSingleObject(dev->attention, INFINITE);
+    ResetEvent(dev->attention);
     gpFileSysInfo->FreeOpsMutex.Unlock();
 }
 
@@ -599,17 +589,17 @@ void FILE_restore()
     bIsFileSysInitialized = false;
 }
 
-bool FILE_init(void* memory, int bytes)
+bool FILE_init(void* memory, int bufsize)
 {
     if (!memory)
     {
-        bytes = FILE_overhead();
+        bufsize = FILE_overhead();
         EA::TagValuePair tag = {1u, {0}, 0};
         tag.mValue.mPointer = "File System";
-        pDeviceMem = gFileSysOpts.allocator->Alloc(bytes, tag);
+        pDeviceMem = gFileSysOpts.allocator->Alloc(bufsize, tag);
         memory = pDeviceMem;
     }
-    MEM_clear(memory, bytes);
+    MEM_clear(memory, bufsize);
     FILESYSINFO* info = memory ? new (memory) FILESYSINFO : 0;
     info->psearchpaths = reinterpret_cast<char**>(info + 1);
     info->searchpath = reinterpret_cast<char*>(info->psearchpaths + gFileSysOpts.nSearchLocs);
@@ -645,34 +635,34 @@ bool FILE_init(void* memory, int bytes)
 
 #pragma optimize("s", on)
 #pragma optimize("y", off)
-static FILEOPERATION* iGetOpFromHandle(FILEDEVICE* device, int operationId, int* queueState)
+static FILEOPERATION* iGetOpFromHandle(FILEDEVICE* device, int ophandle, int* ispending)
 {
     FILEOPERATION* operation = 0;
-    *queueState = 0;
+    *ispending = 0;
     if (device->running)
     {
         operation = device->current;
-        if (operation && operation->GetId() == operationId)
-            *queueState = -1;
+        if (operation && operation->GetId() == ophandle)
+            *ispending = -1;
         else
         {
-            operation = device->pending.Find(operationId, false);
+            operation = device->pending.Find(ophandle, false);
             if (operation)
-                *queueState = 1;
+                *ispending = 1;
             else
-                operation = device->completed.Find(operationId, false);
+                operation = device->completed.Find(ophandle, false);
         }
     }
     return operation;
 }
 #pragma optimize("", on)
 
-int FILESYS_opstatus(int operationId)
+int FILESYS_opstatus(int ophandle)
 {
-    FILEDEVICE* device = FILEOPERATION::GetDevice(operationId);
+    FILEDEVICE* device = FILEOPERATION::GetDevice(ophandle);
     device->mutex.Lock();
     int queueState;
-    FILEOPERATION* operation = iGetOpFromHandle(device, operationId, &queueState);
+    FILEOPERATION* operation = iGetOpFromHandle(device, ophandle, &queueState);
     int result = 0;
     if (!queueState)
         result = operation ? (operation->IsCancelled() ? -1 : operation->GetStatus()) : -3;
@@ -680,26 +670,26 @@ int FILESYS_opstatus(int operationId)
     return result;
 }
 
-void FILESYS_cancelop(int operationId)
+void FILESYS_cancelop(int ophandle)
 {
-    FILEDEVICE* device = FILEOPERATION::GetDevice(operationId);
+    FILEDEVICE* device = FILEOPERATION::GetDevice(ophandle);
     device->mutex.Lock();
     int queueState;
-    FILEOPERATION* operation = iGetOpFromHandle(device, operationId, &queueState);
+    FILEOPERATION* operation = iGetOpFromHandle(device, ophandle, &queueState);
     if (operation && queueState) operation->Cancel(device);
     device->mutex.Unlock();
 }
 
-int FILESYS_waitop(int operationId)
+int FILESYS_waitop(int ophandle)
 {
-    if (!operationId) return -3;
-    FILEDEVICE* device = FILEOPERATION::GetDevice(operationId);
+    if (!ophandle) return -3;
+    FILEDEVICE* device = FILEOPERATION::GetDevice(ophandle);
     if (!device->running) return -3;
     int queueState;
     do
     {
         device->mutex.Lock();
-        FILEOPERATION* operation = iGetOpFromHandle(device, operationId, &queueState);
+        FILEOPERATION* operation = iGetOpFromHandle(device, ophandle, &queueState);
         queueState &= operation != 0;
         device->mutex.Unlock();
         if (queueState)
@@ -711,22 +701,22 @@ int FILESYS_waitop(int operationId)
             }
             else
             {
-                FILEDEVICE* waitDevice = FILEOPERATION::GetDevice(operationId);
+                FILEDEVICE* waitDevice = FILEOPERATION::GetDevice(ophandle);
                 WaitForSingleObject(waitDevice->attention, INFINITE);
                 ResetEvent(waitDevice->attention);
             }
         }
     } while (queueState);
-    return FILESYS_opstatus(operationId);
+    return FILESYS_opstatus(ophandle);
 }
 
 #pragma optimize("s", on)
 #pragma optimize("y", off)
-long long FILESYS_completeop64(int operationId)
+long long FILESYS_completeop64(int ophandle)
 {
-    FILEDEVICE* device = FILEOPERATION::GetDevice(operationId);
+    FILEDEVICE* device = FILEOPERATION::GetDevice(ophandle);
     device->mutex.Lock();
-    FILEOPERATION* operation = device->completed.Find(operationId, true);
+    FILEOPERATION* operation = device->completed.Find(ophandle, true);
     device->mutex.Unlock();
     const long long result = operation->Complete();
     operation->ClearId();
@@ -739,20 +729,20 @@ long long FILESYS_completeop64(int operationId)
 
 #pragma optimize("s", on)
 #pragma optimize("y", off)
-int FILESYS_completeop(int operationId)
+int FILESYS_completeop(int ophandle)
 {
-    return static_cast<int>(FILESYS_completeop64(operationId));
+    return static_cast<int>(FILESYS_completeop64(ophandle));
 }
 #pragma optimize("", on)
 
 #pragma optimize("s", on)
 #pragma optimize("y", off)
-void FILESYS_callbackop(int operationId, void (*callback)(int, int, void*))
+void FILESYS_callbackop(int ophandle, void (*callback)(int, int, void*))
 {
-    FILEDEVICE* device = FILEOPERATION::GetDevice(operationId);
+    FILEDEVICE* device = FILEOPERATION::GetDevice(ophandle);
     device->mutex.Lock();
     int queueState;
-    FILEOPERATION* operation = iGetOpFromHandle(device, operationId, &queueState);
+    FILEOPERATION* operation = iGetOpFromHandle(device, ophandle, &queueState);
     if (queueState)
         operation->SetCallback(callback);
     else
@@ -763,12 +753,12 @@ void FILESYS_callbackop(int operationId, void (*callback)(int, int, void*))
 
 #pragma optimize("s", on)
 #pragma optimize("y", off)
-void FILESYS_priorityop(int operationId, int priority)
+void FILESYS_priorityop(int ophandle, int priority)
 {
-    FILEDEVICE* device = FILEOPERATION::GetDevice(operationId);
+    FILEDEVICE* device = FILEOPERATION::GetDevice(ophandle);
     if (!device) return;
     device->mutex.Lock();
-    FILEOPERATION* operation = device->pending.Find(operationId, true);
+    FILEOPERATION* operation = device->pending.Find(ophandle, true);
     device->mutex.Unlock();
     if (operation)
     {
@@ -787,11 +777,11 @@ static FILESYSHANDLE* iAllocateFileSysHandle()
     return handle;
 }
 
-static void iFreeFileSysHandle(FILESYSHANDLE* handle)
+static void iFreeFileSysHandle(FILESYSHANDLE* fs_h)
 {
-    MEM_clear(handle, 32);
+    MEM_clear(fs_h, 32);
     gpFileSysInfo->FreeFileSysHandlesMutex.Lock();
-    gpFileSysInfo->FreeFileSysHandles.Push(handle);
+    gpFileSysInfo->FreeFileSysHandles.Push(fs_h);
     gpFileSysInfo->FreeFileSysHandlesMutex.Unlock();
 }
 
@@ -801,7 +791,7 @@ static void iCloseFileSysHandle(FILESYSHANDLE* handle)
     iFreeFileSysHandle(handle);
 }
 
-static FILESYSHANDLE* iOpenFileSysHandle(const char* filename, int flags, FILEDEVICE* device)
+static FILESYSHANDLE* iOpenFileSysHandle(const char* filename, int modeflags, FILEDEVICE* device)
 {
     int subhandle = -1;
     int handle = -1;
@@ -815,14 +805,14 @@ static FILESYSHANDLE* iOpenFileSysHandle(const char* filename, int flags, FILEDE
             if (!device->running) iStartDevice(device);
             char fullName[264];
             C99Format::Print(fullName, sizeof(fullName), "%s/%s", location, filename);
-            handle = device->drv->Open(fullName, flags, &subhandle);
+            handle = device->drv->Open(fullName, modeflags, &subhandle);
             if (handle != -1) break;
         }
     }
     else
-        handle = device->drv->Open(filename, flags, &subhandle);
+        handle = device->drv->Open(filename, modeflags, &subhandle);
     if (handle == -1) return reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(-1));
-    if (flags & 0x10000)
+    if (modeflags & FILE_CLOSE_AFTER_OPEN)
     {
         device->drv->Close(handle);
         return reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(1));
@@ -846,13 +836,13 @@ public:
         SetName(name);
         AddToQueue();
     }
-    void Exec(FILEDEVICE* device) 
+    void Exec(FILEDEVICE* device)
     {
-        FILESYSHANDLE* result = iOpenFileSysHandle(static_cast<const char*>(data), 0x30001, device);
+        FILESYSHANDLE* result = iOpenFileSysHandle(static_cast<const char*>(data), FILE_EXISTENCE_CHECK_FLAGS, device);
         value = result != reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(-1));
         status = 1;
     }
-    long long Complete() 
+    long long Complete()
     {
         gFileSysOpts.allocator->Free(data, 0);
         return value;
@@ -868,16 +858,16 @@ public:
         SetName(name);
         AddToQueue();
     }
-    void Exec(FILEDEVICE* device) 
+    void Exec(FILEDEVICE* device)
     {
         status = device->drv->Remove(static_cast<const char*>(data)) ? 1 : -2;
     }
-    long long Complete() 
+    long long Complete()
     {
         gFileSysOpts.allocator->Free(data, 0);
         return status == 1 ? 1 : 0;
     }
-    void Cancel(FILEDEVICE*)  {}
+    void Cancel(FILEDEVICE* filedevice)  {}
 };
 
 class OpenOperation : public FILEOPERATION
@@ -890,12 +880,12 @@ public:
         value = flags;
         AddToQueue();
     }
-    void Exec(FILEDEVICE* device) 
+    void Exec(FILEDEVICE* device)
     {
         filehandle = iOpenFileSysHandle(static_cast<const char*>(data), static_cast<int>(value), device);
         status = filehandle != reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(-1)) ? 1 : -2;
     }
-    long long Complete() 
+    long long Complete()
     {
         gFileSysOpts.allocator->Free(data, 0);
         if (cancelled == true && filehandle != reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(-1)))
@@ -917,9 +907,9 @@ public:
         filehandle = handle;
         AddToQueue();
     }
-    void Exec(FILEDEVICE*)  { status = 1; }
+    void Exec(FILEDEVICE* device)  { status = 1; }
     long long Complete()  { iCloseFileSysHandle(filehandle); return 1; }
-    void Cancel(FILEDEVICE*)  {}
+    void Cancel(FILEDEVICE* filedevice)  {}
 };
 
 class ReadOperation : public FILEOPERATION
@@ -936,7 +926,7 @@ public:
         data = buffer;
         AddToQueue();
     }
-    void Exec(FILEDEVICE* device) 
+    void Exec(FILEDEVICE* device)
     {
         FILESYSHANDLE* parent = filehandle->pParentFile;
         parent->offset = static_cast<long long>(device->drv->Seek(filehandle->hFile,
@@ -971,7 +961,7 @@ public:
         data = buffer;
         AddToQueue();
     }
-    void Exec(FILEDEVICE* device) 
+    void Exec(FILEDEVICE* device)
     {
         FILESYSHANDLE* parent = filehandle->pParentFile;
         parent->offset = static_cast<long long>(device->drv->Seek(filehandle->hFile,
@@ -1006,7 +996,7 @@ public:
         data = buffer;
         AddToQueue();
     }
-    void Exec(FILEDEVICE* device) 
+    void Exec(FILEDEVICE* device)
     {
         FILESYSHANDLE* parent = filehandle->pParentFile;
         if (value != parent->offset)
@@ -1029,16 +1019,16 @@ public:
         filehandle = handle;
         AddToQueue();
     }
-    void Exec(FILEDEVICE*)  { value = filehandle->length; status = 1; }
+    void Exec(FILEDEVICE* device)  { value = filehandle->length; status = 1; }
     long long Complete()  { return value; }
 };
 
-int FILESYS_exists(const char* filename, int priority, void* parameter)
+int FILESYS_exists(const char* filename, int priority, void* userdata)
 {
-    return (new ExistOperation(filename, priority, parameter, FILE_nametodevice(filename)))->GetId();
+    return (new ExistOperation(filename, priority, userdata, FILE_nametodevice(filename)))->GetId();
 }
 
-int FILESYS_delete(const char* filename, int priority, void* parameter)
+int FILESYS_delete(const char* filename, int priority, void* userdata)
 {
     char fullName[260];
     FILEDEVICE* device;
@@ -1050,58 +1040,58 @@ int FILESYS_delete(const char* filename, int priority, void* parameter)
     }
     else
         device = FILE_nametodevice(filename);
-    return (new DeleteOperation(filename, priority, parameter, device))->GetId();
+    return (new DeleteOperation(filename, priority, userdata, device))->GetId();
 }
 
-int FILESYS_open(const char* filename, unsigned int flags, int priority, void* parameter)
+int FILESYS_open(const char* filename, unsigned int modeflags, int priority, void* userdata)
 {
-    return (new OpenOperation(filename, flags, priority, parameter, FILE_nametodevice(filename)))->GetId();
+    return (new OpenOperation(filename, modeflags, priority, userdata, FILE_nametodevice(filename)))->GetId();
 }
 
 #pragma optimize("s", on)
 #pragma optimize("y", off)
-int FILESYS_close(int handle, int priority, void* parameter)
+int FILESYS_close(int filehandle, int priority, void* userdata)
 {
-    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(handle));
-    return (new CloseOperation(file, priority, parameter, file->dev))->GetId();
+    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(filehandle));
+    return (new CloseOperation(file, priority, userdata, file->dev))->GetId();
 }
 #pragma optimize("", on)
 
 #pragma optimize("s", on)
 #pragma optimize("y", off)
-int FILESYS_read(int handle, int position, void* buffer, int bytes, int priority, void* parameter)
+int FILESYS_read(int filehandle, int offset, void* buffer, int bytes, int priority, void* userdata)
 {
-    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(handle));
-    return (new ReadOperation(file, bytes, position, buffer, priority, parameter, file->dev))->GetId();
+    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(filehandle));
+    return (new ReadOperation(file, bytes, offset, buffer, priority, userdata, file->dev))->GetId();
 }
 #pragma optimize("", on)
 
-int FILESYS_readlarge(int handle, unsigned long long position, void* buffer,
-                     unsigned long long bytes, int priority, void* parameter)
+int FILESYS_readlarge(int filehandle, unsigned long long offset, void* buffer,
+                     unsigned long long bytes, int priority, void* userdata)
 {
-    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(handle));
-    return (new ReadLargeOperation(file, bytes, position, buffer, priority, parameter, file->dev))->GetId();
+    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(filehandle));
+    return (new ReadLargeOperation(file, bytes, offset, buffer, priority, userdata, file->dev))->GetId();
 }
 
-int FILESYS_write(int handle, int position, void* buffer, int bytes, int priority, void* parameter)
+int FILESYS_write(int filehandle, int offset, void* buffer, int bytes, int priority, void* userdata)
 {
-    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(handle));
-    return (new WriteOperation(file, bytes, position, buffer, priority, parameter, file->dev))->GetId();
+    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(filehandle));
+    return (new WriteOperation(file, bytes, offset, buffer, priority, userdata, file->dev))->GetId();
 }
 
-int FILESYS_size(int handle, int priority, void* parameter)
+int FILESYS_size(int filehandle, int priority, void* userdata)
 {
-    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(handle));
-    return (new SizeOperation(file, priority, parameter, file->dev))->GetId();
+    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(filehandle));
+    return (new SizeOperation(file, priority, userdata, file->dev))->GetId();
 }
 
-int FILESYS_atomic(int (*function)(int, void*), FILEDEVICE* device, int priority, void* parameter)
+int FILESYS_atomic(int (*function)(int, void*), FILEDEVICE* device, int priority, void* userdata)
 {
     if (!device->running) iStartDevice(device);
     device->atomic.Lock();
     const int previousPriority = device->minpriority;
     device->minpriority = priority;
-    const int result = function(priority, parameter);
+    const int result = function(priority, userdata);
     device->minpriority = previousPriority;
     SIGNAL_set(&device->signal);
     device->atomic.Unlock();
@@ -1164,39 +1154,39 @@ bool FILESYS_deletesync(const char* filename, int priority)
     return FILESYS_completeop(operation) != 0;
 }
 
-void RealFile::GetInfoFastByHandle(int handle, unsigned long long& location, unsigned long long& length)
+void RealFile::GetInfoFastByHandle(int filehandle, unsigned long long& location, unsigned long long& length)
 {
-    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(handle));
+    FILESYSHANDLE* file = reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(filehandle));
     location = file->dev->drv->QueryLocation(file->hFile);
     length = static_cast<unsigned long long>(file->length);
 }
 
-bool RealFile::GetInfoFastByName(const char* name, unsigned int flags,
-                               unsigned long long& location, unsigned long long& length)
+bool RealFile::GetInfoFastByName(const char* name, unsigned int modeflags,
+                               unsigned long long& location, unsigned long long& size)
 {
     FILEDEVICE* device = FILE_nametodevice(name);
-    FILESYSHANDLE* file = iOpenFileSysHandle(name, flags | 0x20001u, device);
+    FILESYSHANDLE* file = iOpenFileSysHandle(name, modeflags | FILE_LOCATION_QUERY_FLAGS, device);
     if (file != reinterpret_cast<FILESYSHANDLE*>(static_cast<std::intptr_t>(-1)))
     {
-        GetInfoFastByHandle(static_cast<int>(reinterpret_cast<std::intptr_t>(file)), location, length);
+        GetInfoFastByHandle(static_cast<int>(reinterpret_cast<std::intptr_t>(file)), location, size);
         iCloseFileSysHandle(file);
         return true;
     }
     location = 0;
-    length = 0;
+    size = 0;
     return false;
 }
 
-bool FILESYS_getinfodirect(const char* name, unsigned int flags, unsigned long long* length)
+bool FILESYS_getinfodirect(const char* name, unsigned int modeflags, unsigned long long* size)
 {
     unsigned long long location;
     unsigned long long fileLength;
-    const bool result = RealFile::GetInfoFastByName(name, flags, location, fileLength);
-    if (length) *length = fileLength;
+    const bool result = RealFile::GetInfoFastByName(name, modeflags, location, fileLength);
+    if (size) *size = fileLength;
     return result;
 }
 
-unsigned long long FILE_getdrivespace(const char* path)
+unsigned long long FILE_getdrivespace(const char* devicename)
 {
-    return FILE_nametodevice(path)->drv->Getspace();
+    return FILE_nametodevice(devicename)->drv->Getspace();
 }

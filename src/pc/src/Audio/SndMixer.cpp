@@ -1,3 +1,4 @@
+#include "../../../indep/src/Identifiers/MediaLimits.hpp"
 #include <VC71Round.h>
 #include "SndRuntime.hpp"
 #include <algorithm>
@@ -169,7 +170,7 @@ void ConfigureLowpass(LPFRCSTATE& filter,float cutoff)
 {
     const int rate=sndgs.sso.set.outputrate;
     const float scaled=static_cast<float>(rate*static_cast<double>(cutoff));
-    int parameters[3]={static_cast<int>(static_cast<unsigned int>(static_cast<int>(::VC71LRint(scaled)))<<7),rate<<8,256};
+    int parameters[3]={static_cast<int>(static_cast<unsigned int>(static_cast<int>(::RoundSampleToLong(scaled)))<<7),rate<<8,256};
     SFILTER_modifyLPFRC(&filter,parameters);
 }
 void SetMasterLowpass(float cutoff)
@@ -218,14 +219,14 @@ void InitializeMixer(const MIXCONFIG* config)
     for (int bus=0;bus<busCount;++bus) WetBusActivity()[bus]=0;
     for (int i=0;i<2;++i)
     {
-        mixer.temporaryAllocations[i]=AllocateMixerStorage(0x10BC);
+        mixer.temporaryAllocations[i]=AllocateMixerStorage(SOUND_PING_PONG_BUFFER_BYTES);
         mixer.temporary[i]=AlignMixerBuffer(mixer.temporaryAllocations[i],8);
     }
     if (config->outputinterleaved)
         mixer.interleavedSamples=static_cast<short*>(AllocateMixerStorage(config->outputchannels*512));
     for (int channel=0;channel<config->outputchannels;++channel)
     {
-        mixer.mixAllocations[channel]=AllocateMixerStorage(0x440);
+        mixer.mixAllocations[channel]=AllocateMixerStorage(SOUND_MIX_CHANNEL_BUFFER_BYTES);
         mixer.mix[channel]=AlignMixerBuffer(mixer.mixAllocations[channel],0);
     }
     if (config->inputchannels)
@@ -269,7 +270,7 @@ void RestoreMixer()
     SNDSYS_leavecritical();
 }
 void StartMixerVoice(int index,int representation,int renderMode,void* samples,void* loop,void* timeData,
-    int channels,int frames,int sustainStart,int sustainEnd,void*,int,int platformVersion,int requester)
+    int channels,int frames,int sustainStart,int sustainEnd,void* reservedVoiceData,int reservedVoiceValue,int platformVersion,int requester)
 {
     SNDMIXVOICE& voice=mixer.voices[index];
     voice.filterhead=0;voice.pups=0;voice.ptss=0;voice.prss=0;voice.plps=0;voice.phps=0;

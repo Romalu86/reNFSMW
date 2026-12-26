@@ -1,3 +1,4 @@
+#include "../Identifiers/Resources.hpp"
 #include "ParameterMaps.hpp"
 #include "../../bware/inc/bware.hpp"
 #include "../ecstasy/Ecstasy.hpp"
@@ -20,29 +21,29 @@ void ParameterMapLayer::Load(bChunk** chunk)
     {
         switch ((*chunk)->GetID())
         {
-        case 0x0003B602:
+        case WORLD_CHUNK_PARAMETER_LAYER_HEADER:
             Header=reinterpret_cast<ParameterMapLayerHeader*>((*chunk)->GetData());
             FieldTypes=0; FieldOffsets=0; ParameterData=0;
             QuadData8=0; QuadData16=0;
             break;
-        case 0x0003B603:
+        case WORLD_CHUNK_PARAMETER_FIELD_TYPES:
             if (Header && (*chunk)->Size==Header->NumberOfFields*4)
                 FieldTypes=reinterpret_cast<int*>((*chunk)->GetData());
             break;
-        case 0x0003B604:
+        case WORLD_CHUNK_PARAMETER_FIELD_OFFSETS:
             if (Header && (*chunk)->Size==Header->NumberOfFields*4)
                 FieldOffsets=reinterpret_cast<int*>((*chunk)->GetData());
             break;
-        case 0x0003B605:
+        case WORLD_CHUNK_PARAMETER_DATA:
             if (Header && FieldTypes && FieldOffsets &&
                 (*chunk)->Size==Header->NumberOfParameterSets*Header->SizeOfParameterSet)
                 ParameterData=(*chunk)->GetData();
             break;
-        case 0x0003B607:
+        case WORLD_CHUNK_PARAMETER_QUAD_DATA8:
             if (Header && (*chunk)->Size==Header->NumberOfQuadNodes*4)
                 QuadData8=reinterpret_cast<ParameterMapQuad8*>((*chunk)->GetData());
             break;
-        case 0x0003B608:
+        case WORLD_CHUNK_PARAMETER_QUAD_DATA16:
             if (Header && (*chunk)->Size==Header->NumberOfQuadNodes*8)
                 QuadData16=reinterpret_cast<ParameterMapQuad16*>((*chunk)->GetData());
             break;
@@ -83,8 +84,8 @@ int ParameterMapLayer::GetDataInt(int field_index,void* parameter_data)
     if (!data) return 0;
     return *data;
 }
-// The PC release's complete original body is a constant result, 0073D550.
-int ParameterMapLayer::GetParameterSetIndexFromMapData(float,float) { return 0; }
+
+int ParameterMapLayer::GetParameterSetIndexFromMapData(float x,float y) { return 0; }
 
 #pragma optimize("s", on)
 #pragma auto_inline(off)
@@ -169,7 +170,7 @@ bTList<ParameterAccessor>& GetAutoParameterAccessors()
 ParameterAccessor::ParameterAccessor()
     : Layer(0), AutoAttachLayerNamehash(0), DebugName(0), CurrentParameterData(0)
 {}
-// PC0075E850..0075E8A7; original constructor own source record0189AE38.
+
 ParameterAccessor::ParameterAccessor(const char* layer_name)
     : Layer(0), AutoAttachLayerNamehash(0), DebugName(layer_name), CurrentParameterData(0)
 {
@@ -260,7 +261,7 @@ void ParameterAccessorBlend::ClearData()
     HaveLastData=0;
     ParameterAccessor::ClearData();
 }
-// PC0073D880; a missing/empty layer leaves LastData untouched.
+
 void ParameterAccessorBlend::SetUpForNewLayer()
 {
     if (Layer)
@@ -269,7 +270,7 @@ void ParameterAccessorBlend::SetUpForNewLayer()
         if (data_size>0) LastData=new char[data_size];
     }
 }
-void ParameterAccessorBlend::CaptureData(float,float) {}
+void ParameterAccessorBlend::CaptureData(float x,float y) {}
 ParameterAccessorBlendByDistance::ParameterAccessorBlendByDistance()
     : ParameterAccessorBlend(), last_x(0.0f), last_y(0.0f), HaveLastPosition(0)
 {}
@@ -289,7 +290,7 @@ void ParameterAccessorBlendByDistance::CaptureData(float x,float y,float full_bl
     ParameterAccessorBlend::CaptureData(x,y,ratio);
     HaveLastPosition=1; last_x=x; last_y=y;
 }
-void ParameterAccessorBlendByDistance::CaptureData(float,float) {}
+void ParameterAccessorBlendByDistance::CaptureData(float x,float y) {}
 ParameterMapsManager::ParameterMapsManager() {}
 ParameterMapsManager::~ParameterMapsManager()
 {
@@ -306,8 +307,8 @@ void ParameterMapsManager::AddLayer(ParameterMapLayer* new_layer)
 }
 void ParameterMapsManager::UnloadAllLayers()
 {
-    for (bNode* node=ParameterMapLayers.HeadNode.Next;node!=&ParameterMapLayers.HeadNode;node=node->Next)
-        static_cast<ParameterMapLayer*>(node)->Unload();
+    for (bNode* listNode=ParameterMapLayers.HeadNode.Next;listNode!=&ParameterMapLayers.HeadNode;listNode=listNode->Next)
+        static_cast<ParameterMapLayer*>(listNode)->Unload();
     while (ParameterMapLayers.HeadNode.Next!=&ParameterMapLayers.HeadNode)
     {
         ParameterMapLayer* layer=static_cast<ParameterMapLayer*>(ParameterMapLayers.HeadNode.Next);
@@ -315,11 +316,11 @@ void ParameterMapsManager::UnloadAllLayers()
         delete layer;
     }
 }
-int ParameterMapsManager::GetDataForLayer(unsigned int layer_name_hash,ParameterAccessor* accessor,int)
+int ParameterMapsManager::GetDataForLayer(unsigned int layer_name_hash,ParameterAccessor* accessor,int warning_if_not_found)
 {
-    for (bNode* node=ParameterMapLayers.HeadNode.Next;node!=&ParameterMapLayers.HeadNode;node=node->Next)
+    for (bNode* listNode=ParameterMapLayers.HeadNode.Next;listNode!=&ParameterMapLayers.HeadNode;listNode=listNode->Next)
     {
-        ParameterMapLayer* layer=static_cast<ParameterMapLayer*>(node);
+        ParameterMapLayer* layer=static_cast<ParameterMapLayer*>(listNode);
         if (layer->GetNameHash()==layer_name_hash) { accessor->SetLayer(layer); return 1; }
     }
     return 0;
@@ -327,23 +328,22 @@ int ParameterMapsManager::GetDataForLayer(unsigned int layer_name_hash,Parameter
 int ParameterMapsManager::GetDataForLayer(const char* layer_name,ParameterAccessor* accessor,int warning_if_not_found)
 {
     const unsigned int layer_name_hash=bStringHash(layer_name);
-    for (bNode* node=ParameterMapLayers.HeadNode.Next;node!=&ParameterMapLayers.HeadNode;node=node->Next)
+    for (bNode* listNode=ParameterMapLayers.HeadNode.Next;listNode!=&ParameterMapLayers.HeadNode;listNode=listNode->Next)
     {
-        ParameterMapLayer* layer=static_cast<ParameterMapLayer*>(node);
+        ParameterMapLayer* layer=static_cast<ParameterMapLayer*>(listNode);
         if (layer->GetNameHash()==layer_name_hash) { accessor->SetLayer(layer); return 1; }
     }
     return 0;
 }
 
-// PC 0075E910..0075EBA4. Unknown child IDs deliberately do not advance chunk.
 int LoaderParameterMaps(bChunk* chunk)
 {
-    if (chunk->GetID()!=0x8003B600u) return 0;
+    if (chunk->GetID()!=WORLD_CHUNK_PARAMETER_MAPS) return 0;
     bChunk* last_chunk=chunk->GetLastChunk();
     chunk=chunk->GetFirstChunk();
     while (chunk<last_chunk)
     {
-        if (chunk->GetID()==0x8003B601u)
+        if (chunk->GetID()==WORLD_CHUNK_PARAMETER_MAP_LAYER)
         {
             void* memory=::operator new[](sizeof(ParameterMapLayer));
             ParameterMapLayer* new_layer=memory?::new (memory) ParameterMapLayer:0;
@@ -369,7 +369,7 @@ int LoaderParameterMaps(bChunk* chunk)
 
 int UnloaderParameterMaps(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x8003B600) {
+    if (chunk->GetID() == WORLD_CHUNK_PARAMETER_MAPS_NATIVE) {
         GetParameterMapsManager().UnloadAllLayers();
         return 1;
     }
@@ -382,7 +382,6 @@ int GetXYviewCar(eView* view,float* x,float* y)
     return 1;
 }
 
-// PC0073D8C0; the base setup is an original named dependency boundary.
 void ParameterAccessorBlendByDistance::SetUpForNewLayer()
 {
     last_x=0.0f;

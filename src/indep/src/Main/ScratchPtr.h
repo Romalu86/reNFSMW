@@ -1,7 +1,6 @@
 #pragma once
 #include <new>
-// The original arrays are specialized by the owning body type: 64 complex
-// bodies and 96 simple bodies. Both native emissions use this allocation loop.
+
 template<class T> class ScratchPtr {
 public:
     ScratchPtr();
@@ -12,7 +11,7 @@ public:
     T* operator->();
     operator const T*() const;
     operator T*();
-    static void Push(void*);
+    static void Push(void* entry);
     static void Pop();
 private:
     T** _Alloc();
@@ -22,18 +21,13 @@ private:
     static T mRAMBuffer[];
 };
 
-
 template<class T> const T& ScratchPtr<T>::operator*() const { return **mRef; }
-
 
 template<class T> T& ScratchPtr<T>::operator*() { return **mRef; }
 
-
 template<class T> const T* ScratchPtr<T>::operator->() const { return *mRef; }
 
-
 template<class T> T* ScratchPtr<T>::operator->() { return *mRef; }
-
 
 template<class T> ScratchPtr<T>::ScratchPtr() : mRef(0)
 {
@@ -42,7 +36,6 @@ template<class T> ScratchPtr<T>::ScratchPtr() : mRef(0)
         ::new (static_cast<void*>(*mRef)) T;
 }
 
-// Native006A6450..006A64A0 and006A64C0..006A64FE.
 template<class T> T** ScratchPtr<T>::_Alloc()
 {
     for (unsigned int index=0; index<sizeof(mPointer)/sizeof(mPointer[0]); ++index)
@@ -55,6 +48,5 @@ template<class T> T** ScratchPtr<T>::_Alloc()
     }
     return 0;
 }
-
 
 template<class T> ScratchPtr<T>::~ScratchPtr() { *mRef=0; }

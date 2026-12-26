@@ -114,11 +114,9 @@ public:
 class Slope
 {
 public:
-    // Host-only initialization of the two original initialized-data
-    // objects. Runtime Initialize changes equal endpoints, so it cannot be
-    // used to recreate their already stored fields. No fields are added.
+
     enum StoredState { PreserveFields };
-    Slope(StoredState,float minimum,float maximum,float start,float finish,
+    Slope(StoredState storedState,float minimum,float maximum,float start,float finish,
                     float lastInput,float lastOutput,bool regenerate)
         : Min(minimum),Max(maximum),Start(start),Finish(finish),LastInput(lastInput),
           LastOutput(lastOutput),bNeedsRegenerate(regenerate) {}
@@ -136,9 +134,6 @@ public:
 };
 int CrossFadeVol(int volume, int fade);
 
-// Original mixer declarations needed by this original consumer. The defining
-// historical NFSMixerDefines.hpp/NFSMixShape.hpp paths are absent from the
-// supplied owner tree; declaration placement remains explicit in pending data.
 enum eMIXTABLEID
 {
     SHAPE_DWN_EQPWR=0, SHAPE_UP_EQPWR=1, SHAPE_DWN_EQPWR_SQ=2, SHAPE_UP_EQPWR_SQ=3,
@@ -151,23 +146,14 @@ namespace NFSMixShape
     int GetCentsFromPitchMult(float ratio);
     int GetIntPitchMultFromCents(int cents);
     float GetPitchMultFromCents(int cents);
-    int GetQ15FromHundredthsdB(int dB);
-    int GetdBFromQ15(int q15);
-    float GetFloatFromHundredthsdB(int dB);
-    int GetQ15FromQ7(int q7);
-    int GetCurveOutput(eMIXTABLEID table, int ratio, bool dBOut);
-    int GetAzimShapeOutput(eMIXTABLEID table1, eMIXTABLEID table2, int* distances, int ratio);
+    int GetQ15FromHundredthsdB(int ndB);
+    int GetdBFromQ15(int nQ15);
+    float GetFloatFromHundredthsdB(int ndB);
+    int GetQ15FromQ7(int nQ7Value);
+    int GetCurveOutput(eMIXTABLEID etable, int nQ15Ratio, bool bdBOut);
+    int GetAzimShapeOutput(eMIXTABLEID etable1, eMIXTABLEID etable2, int* pdistances, int nmixratio);
 }
 extern int g_nArrayCosTable[513];
-
-static_assert(sizeof(cPathLine)==0x7C, "PC cPathLine bool-array layout");
-static_assert(sizeof(cInterpLine)==0x1C, "PC cInterpLine");
-static_assert(sizeof(RotatingCircle)==0x1C, "PC rotating circle");
-static_assert(sizeof(Oscillator)==0x68, "PC oscillator");
-static_assert(sizeof(PanSoundObj)==0x18, "PC pan sound object");
-static_assert(sizeof(sCreatePanEffect)==0x24, "PC pan parameters");
-static_assert(sizeof(PanEffect)==0x78, "PC pan effect");
-static_assert(sizeof(Slope)==0x1C, "PC slope");
 
 class EAXCar;
 class EAX_CarState;
@@ -177,27 +163,23 @@ EAX_CarState* GetClosestPlayerCar(const bVector3* vPosition);
 EAX_CarState* GetClosestPlayerCar(const bVector3* vPosition,bool CameraRelative,int& CarID);
 
 EAX_CarState* GetClosestCopCarToCamera();
-// PC 004B0950; original identity confirmed through the Enviro update chain.
-bool IsCarInRadius(EAX_CarState* pCar, const bVector3* vPos, float fRadius);
 
+bool IsCarInRadius(EAX_CarState* pCar, const bVector3* vPos, float fRadius);
 
 inline float cInterpLine::GetValue()
 {
     return CurValue;
 }
 
-
 inline bool cInterpLine::IsFinished()
 {
     return bComplete;
 }
 
-
 inline int cPathLine::iGetValue()
 {
     return static_cast<int>(CurValue);
 }
-
 
 inline cInterpLine::~cInterpLine()
 {

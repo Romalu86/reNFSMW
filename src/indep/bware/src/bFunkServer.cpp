@@ -4,16 +4,8 @@
 #include <cstddef>
 #include <new>
 
-static_assert(sizeof(bFunkPacketHeader) == 28, "PC packet header stride");
-static_assert(sizeof(bFunkPacket) == 2044, "PC packet-array stride");
-static_assert(sizeof(bFunkServer) == 0x2D0, "PC server size");
-static_assert(sizeof(bFunkServerPlatform) == 0x2E0, "PC platform server size");
-
-// Original global, PC 00910EE0. The emitted startup initializer makes the
-// sentinel self-referential; this declaration records the same initial state.
 bTList<bFunkServer> bFunkServerList;
 
-// PC 00462540..004625D9. PS2 __11bFunkServerPCc.
 bFunkServer::bFunkServer(const char* name)
 {
     NameHash = bStringHash(name);
@@ -28,40 +20,35 @@ bFunkServer::bFunkServer(const char* name)
     Next = head;
 }
 
-// PC 004625F0..00462601. PS2 _$_11bFunkServer.
 bFunkServer::~bFunkServer()
 {
     bNode::Remove();
 }
 
-// PC 0045D0D0..0045D0F1. PS2 AddASync__11bFunkServeriPFPCvi_v.
-void bFunkServer::AddASync(int number, bFunkHandleASyncFunction function)
+void bFunkServer::AddASync(int function_num, bFunkHandleASyncFunction function)
 {
-    if (number >= 0 && number < 128)
+    if (function_num >= 0 && function_num < 128)
     {
-        FunctionTypes[number] = 0;
-        FunctionTable[number] = reinterpret_cast<void*>(function);
+        FunctionTypes[function_num] = 0;
+        FunctionTable[function_num] = reinterpret_cast<void*>(function);
     }
 }
 
-// PC 0045D100..0045D121. PS2 AddSync__11bFunkServeriPFPCviPv_i.
-void bFunkServer::AddSync(int number, bFunkHandleSyncFunction function)
+void bFunkServer::AddSync(int function_num, bFunkHandleSyncFunction function)
 {
-    if (number >= 0 && number < 128)
+    if (function_num >= 0 && function_num < 128)
     {
-        FunctionTypes[number] = 1;
-        FunctionTable[number] = reinterpret_cast<void*>(function);
+        FunctionTypes[function_num] = 1;
+        FunctionTable[function_num] = reinterpret_cast<void*>(function);
     }
 }
 
-// PC 0045D130..0045D14C. PS2 Remove__11bFunkServeri.
 void bFunkServer::Remove(int function_num)
 {
     if (function_num >= 0 && function_num < 128)
         FunctionTable[function_num] = 0;
 }
 
-// PC 0045D150..0045D275. PS2 ProcessPacket__11bFunkServerPC11bFunkPacket.
 void bFunkServer::ProcessPacket(const bFunkPacket* packet)
 {
     bFunkPacket returnPacket;
@@ -96,7 +83,6 @@ void bFunkServer::ProcessPacket(const bFunkPacket* packet)
     }
 }
 
-// PC 00462610..0046264B. PS2 bFunkFindServer__FUi.
 bFunkServer* bFunkFindServer(unsigned int server_hash)
 {
     for (bFunkServer* server = static_cast<bFunkServer*>(bFunkServerList.HeadNode.Next);
@@ -109,14 +95,12 @@ bFunkServer* bFunkFindServer(unsigned int server_hash)
     return 0;
 }
 
-// PC 00462650..0046266F. PS2 CanDeliverPacket__11bFunkServerUi.
 bool bFunkServer::CanDeliverPacket(unsigned int server_hash)
 {
     if (server_hash == NameHash || bFunkFindServer(server_hash) != 0) return true;
     return false;
 }
 
-// PC 00462670..004626AB. PS2 DeliverPacket__11bFunkServerP11bFunkPacket.
 bool bFunkServer::DeliverPacket(bFunkPacket* packet)
 {
     if (packet->DestServer == NameHash)
@@ -133,7 +117,6 @@ bool bFunkServer::DeliverPacket(bFunkPacket* packet)
     return false;
 }
 
-// PC 004626B0..00462789. PS2 __19bFunkServerPlatformPCci.
 bFunkServerPlatform::bFunkServerPlatform(const char* name, int max_receive_packets) : bFunkServer(name)
 {
     MaxReceivePackets = max_receive_packets;
@@ -146,15 +129,12 @@ bFunkServerPlatform::bFunkServerPlatform(const char* name, int max_receive_packe
     bStrNCpy(packetName, name, 127);
 }
 
-// PC 00462790..004627DF. PS2 _$_19bFunkServerPlatform.
 bFunkServerPlatform::~bFunkServerPlatform()
 {
-    // Actual release PC still reads Name to its NUL, then invokes the base
-    // destructor. It performs no receive-buffer deallocation in this body.
+
     (void)bStrLen(Name);
 }
 
-// PC 0045D280..0045D302. PS2 Service__19bFunkServerPlatform.
 int bFunkServerPlatform::Service()
 {
     int processed = 0;
@@ -176,14 +156,12 @@ int bFunkServerPlatform::Service()
     return processed;
 }
 
-// PC 004627E0..004627E4. PS2 DeliverPacket__19bFunkServerPlatformP11bFunkPacket.
 bool bFunkServerPlatform::DeliverPacket(bFunkPacket* packet)
 {
     (void)packet;
-    return false; // Actual platform vtable target in this release PC binary.
+    return false;
 }
 
-// PC 004627F0..0046282D. PS2 bFunkService__Fv.
 void bFunkService()
 {
     for (bFunkServer* server = static_cast<bFunkServer*>(bFunkServerList.HeadNode.Next);

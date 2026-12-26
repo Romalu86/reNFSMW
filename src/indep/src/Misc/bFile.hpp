@@ -41,7 +41,6 @@ void bWriteToFile(const char* filename, void* buffer, int bytes);
 void bAppendToFile(const char* filename, void* buffer, int bytes);
 const char* bFileGetDisculatorOffset(int* offset, const char* filename);
 
-// R26 complete native file/device setup boundaries.
 bool bInitDisculatorDriver(const char* dir_filename, const char* data_filename);
 void PcFileSearchPathChanged();
 void PcInstallDefaultDisculator();

@@ -4,11 +4,10 @@
 class LanguageSelectScreen : public IconScrollerMenu
 {
 public:
-    LanguageSelectScreen(ScreenConstructorData*);~LanguageSelectScreen() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    LanguageSelectScreen(ScreenConstructorData* sd);~LanguageSelectScreen() ;
+    void NotificationMessage(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2) ;
     void Setup() ;
 private: Timer StartedTimer;
 };
-
 
 inline void LanguageSelectScreen::Setup() {}

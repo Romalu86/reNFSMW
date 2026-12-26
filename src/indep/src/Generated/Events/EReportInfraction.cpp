@@ -1,8 +1,9 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include "../../interfaces/simentities/IPlayer.h"
 #include "../../interfaces/IFengHud.h"
 #include "../../../bware/inc/bware.hpp"
 #include "../../generated/messages/MMiscSound.h"
-char* GetLocalizedString(unsigned int);
+char* GetLocalizedString(unsigned int string_label);
 #include <new>
 #include "../../Main/Event.h"
 
@@ -37,8 +38,6 @@ void EReportInfraction_MakeEvent_Callback(const void* staticData)
         ::new (memory) EReportInfraction(data->fInfraction);
 }
 
-
-
 EReportInfraction::~EReportInfraction()
 {
     if (IPlayer* player=IPlayer::First(PLAYER_LOCAL))
@@ -46,14 +45,14 @@ EReportInfraction::~EReportInfraction()
         unsigned int textKey=0;
         switch (fInfraction)
         {
-        case GInfractionManager::kInfraction_Speeding: textKey=0x1F87313Au;break;
-        case GInfractionManager::kInfraction_Racing: textKey=0x6DF08AFFu;break;
-        case GInfractionManager::kInfraction_Reckless: textKey=0x21857819u;break;
-        case GInfractionManager::kInfraction_Assault: textKey=0x66432B02u;break;
-        case GInfractionManager::kInfraction_HitAndRun: textKey=0x3E1B41F3u;break;
-        case GInfractionManager::kInfraction_Damage: textKey=0x98AC2BAEu;break;
-        case GInfractionManager::kInfraction_Resist: textKey=0xC03AA693u;break;
-        case GInfractionManager::kInfraction_OffRoad: textKey=0x50F83C6Cu;break;
+        case GInfractionManager::kInfraction_Speeding: textKey=INFRACTION_TEXT_KEY_SPEEDING;break;
+        case GInfractionManager::kInfraction_Racing: textKey=INFRACTION_TEXT_KEY_RACING;break;
+        case GInfractionManager::kInfraction_Reckless: textKey=INFRACTION_TEXT_KEY_RECKLESS;break;
+        case GInfractionManager::kInfraction_Assault: textKey=INFRACTION_TEXT_KEY_ASSAULT;break;
+        case GInfractionManager::kInfraction_HitAndRun: textKey=INFRACTION_TEXT_KEY_HIT_AND_RUN;break;
+        case GInfractionManager::kInfraction_Damage: textKey=INFRACTION_TEXT_KEY_DAMAGE;break;
+        case GInfractionManager::kInfraction_Resist: textKey=INFRACTION_TEXT_KEY_RESIST;break;
+        case GInfractionManager::kInfraction_OffRoad: textKey=INFRACTION_TEXT_KEY_OFF_ROAD;break;
         }
         char description[128];
         bSNPrintf(description,128,"%s",GetLocalizedString(textKey));

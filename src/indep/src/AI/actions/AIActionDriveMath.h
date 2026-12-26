@@ -10,7 +10,7 @@ inline Vector3 add(const Vector3& a, const Vector3& b)
     return result;
 }
 
-inline Vector3 sub(const Vector3& a, const Vector3& b)
+inline Vector3 subtractVectors(const Vector3& a, const Vector3& b)
 {
     const Vector3 result = {a.x-b.x, a.y-b.y, a.z-b.z};
     return result;

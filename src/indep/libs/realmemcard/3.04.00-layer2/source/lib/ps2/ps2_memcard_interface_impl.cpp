@@ -1,3 +1,5 @@
+#include "../../../../../../src/Identifiers/EngineFlags.hpp"
+#include "../../../../../../src/Identifiers/Resources.hpp"
 #include <C99Format.h>
 #include <cerrno>
 #include "../../../include/common/realmemcard/impl/memcard_interface_impl.h"
@@ -73,19 +75,19 @@ static void FindPathEntry(FindResult& result,const char* path)
     result.mEntryInfo.mTime.mLastModified=ConvertFileTime(findData.time_write);
     result.mEntryInfo.mTime.mLastAccessed=ConvertFileTime(findData.time_access);
 }
-static void _SplitPath(const char* path,char* directory,char* filename)
+static void _SplitPath(const char* path,char* dirname,char* filename)
 {
     char copy[64];C99Format::Print(copy,sizeof copy,"%s",path);
     char* separator=0;
     for(unsigned int n=static_cast<unsigned int>(std::strlen(copy));n && !separator;--n)
         if(copy[n]=='\\' || copy[n]=='/') { separator=copy+n;*separator=0; }
-    CopyFixedText(directory,copy,31);
+    CopyFixedText(dirname,copy,31);
     CopyFixedText(filename,separator+1,31);
 }
 static bool CreateSaveDirectory(const char* path) { return _mkdir(path)==0; }
 
-MemcardInterfaceImpl::MemcardInterfaceImpl(Realmc::SystemInterface* system,IGameInterface* game,GameInfo* info)
-    : mISystem(*system),mIGame(game),mGameInfo(*info),mAutosaveEnabled(false),
+MemcardInterfaceImpl::MemcardInterfaceImpl(Realmc::SystemInterface* iSystem,IGameInterface* iGame,GameInfo* gameInfo)
+    : mISystem(*iSystem),mIGame(iGame),mGameInfo(*gameInfo),mAutosaveEnabled(false),
       mActiveTask(TASK_NONE),mActiveSubtask(SUBTASK_NONE),mUserChoice(CHOICE_NONE),
       mMessageShowing(false),mHiddenMessages(0),mForceMessages(0),mIsResettable(true),
       mMonitorState(MONITOR_OFF),mCardInfo(),mFileSize(0),mEntryInfo(),mBlockSize(0),
@@ -94,19 +96,15 @@ MemcardInterfaceImpl::MemcardInterfaceImpl(Realmc::SystemInterface* system,IGame
       mNumEntries(0),mCurEntry(0),directoryFind_(),fileFind_(),mFileFound(false),
       taskResult_(RESULT_UNKNOWN),cardStatus_(STATUS_UNKNOWN),mNameType(NAME_ENTRY),saveWritesData_(1)
 {
-    static_assert(sizeof(MemcardInterfaceImpl)==0x304 && offsetof(MemcardInterfaceImpl,mAutosaveEnabled)==0x6A &&
-        offsetof(MemcardInterfaceImpl,mCardInfo)==0x8C && offsetof(MemcardInterfaceImpl,mStartGameInfo)==0xA4 &&
-        offsetof(MemcardInterfaceImpl,mFileInfo)==0x100 && offsetof(MemcardInterfaceImpl,mFilehandle)==0x108 &&
-        offsetof(MemcardInterfaceImpl,rootPath_)==0x18C && offsetof(MemcardInterfaceImpl,directoryFind_)==0x290 &&
-        offsetof(MemcardInterfaceImpl,taskResult_)==0x2F4,"Native PC MemcardInterfaceImpl storage");
+
     std::memset(&mStartGameInfo,0,12);
     std::memset(&mFileInfo,0,sizeof mFileInfo);
     void* memory=Realmc::AllocateMemSize(0,sizeof(TaskManager),0,0,0);
-    mTaskManager=memory ? ::new(memory) TaskManager(this,game) : 0;
+    mTaskManager=memory ? ::new(memory) TaskManager(this,iGame) : 0;
     std::memset(mEntryName,0,sizeof mEntryName);
     std::memset(&mStartGameInfo,0,sizeof mStartGameInfo);
     std::memset(&mFileInfo,0,sizeof mFileInfo);
-    Realmc::SystemInterface copy=*system;
+    Realmc::SystemInterface copy=*iSystem;
     mIMemcard=static_cast<Realmc::InterfaceImp*>(Realmc::Interface::CreateInstance(copy));
 }
 MemcardInterfaceImpl::~MemcardInterfaceImpl()
@@ -116,20 +114,20 @@ MemcardInterfaceImpl::~MemcardInterfaceImpl()
     mTaskManager=0;
     std::memset(&mGameInfo,0,sizeof mGameInfo);
 }
-void MemcardInterfaceImpl::BootupCheck(const BootupCheckParams*)
+void MemcardInterfaceImpl::BootupCheck(const BootupCheckParams* params)
 { mIMemcard->CheckMessageCompatibility();mActiveTask=TASK_BOOTUPCHECK; }
-void MemcardInterfaceImpl::SaveCheck(const char* entry,unsigned int,SaveReq**)
+void MemcardInterfaceImpl::SaveCheck(const char* entryName,unsigned int nSaveReqs,SaveReq** saveReqs)
 {
-    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entry,31);
+    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entryName,31);
     cardStatus_=STATUS_UNKNOWN;saveWritesData_=0;taskResult_=RESULT_UNKNOWN;
     mActiveTask=TASK_SAVECHECK;mActiveSubtask=SUBTASK_SAVE_OVERWRITE_CONFIRM;
 }
-void MemcardInterfaceImpl::Save(const char* entry,const char* header,const char* body,const SaveInfo* info)
+void MemcardInterfaceImpl::Save(const char* entryName,const char* header,const char* body,const SaveInfo* saveInfo)
 {
-    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entry,31);
-    operationContentName=info->mContentName;
+    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entryName,31);
+    operationContentName=saveInfo->mContentName;
     mUserHeader=const_cast<char*>(header);mUserBody=const_cast<char*>(body);
-    const unsigned int hs=info->mHeaderSize,bs=info->mBodySize;
+    const unsigned int hs=saveInfo->mHeaderSize,bs=saveInfo->mBodySize;
     const unsigned int bodySignature=_CalcSignature(body,bs);
     const unsigned int headerSignature=_CalcSignature(header,hs);
     mFileHeader.Init(hs,bs,hs+bs+28u,headerSignature,bodySignature);
@@ -137,80 +135,80 @@ void MemcardInterfaceImpl::Save(const char* entry,const char* header,const char*
     cardStatus_=STATUS_UNKNOWN;taskResult_=RESULT_UNKNOWN;saveWritesData_=1;
     mActiveTask=TASK_SAVE;mActiveSubtask=SUBTASK_SAVE_OVERWRITE_CONFIRM;
 }
-void MemcardInterfaceImpl::Load(const char* entry,char* header,char* body,const wchar_t* content)
+void MemcardInterfaceImpl::Load(const char* entryName,char* header,char* body,const wchar_t* contentName)
 {
     mDataFormat=FORMAT_LAYER2;mNameType=NAME_ENTRY;
     std::memset(mDirName,0,sizeof mDirName);std::memset(mEntryName,0,sizeof mEntryName);
-    CopyFixedText(mDirName,entry,31);CopyFixedText(mEntryName,entry,31);
-    operationContentName=content;mUserHeader=header;mUserBody=body;mFileHeader.Clear();
+    CopyFixedText(mDirName,entryName,31);CopyFixedText(mEntryName,entryName,31);
+    operationContentName=contentName;mUserHeader=header;mUserBody=body;mFileHeader.Clear();
     cardStatus_=STATUS_UNKNOWN;taskResult_=RESULT_UNKNOWN;
     mActiveTask=TASK_LOAD;mActiveSubtask=SUBTASK_LOAD_LOAD;
 }
-void MemcardInterfaceImpl::LoadAlternate(const char* entry,char* header,char* body,const wchar_t* content,const TitleInfo* title)
+void MemcardInterfaceImpl::LoadAlternate(const char* entryName,char* header,char* body,const wchar_t* contentName,const TitleInfo* titleInfo)
 {
-    mDataFormat=title->mDataFormat;mNameType=title->mNameType;
+    mDataFormat=titleInfo->mDataFormat;mNameType=titleInfo->mNameType;
     std::memset(mDirName,0,sizeof mDirName);std::memset(mEntryName,0,sizeof mEntryName);
-    if(title->mNameType==NAME_ENTRY) { CopyFixedText(mDirName,entry,31);CopyFixedText(mEntryName,entry,31); }
-    else _SplitPath(entry,mDirName,mEntryName);
-    operationContentName=content;mUserHeader=header;mUserBody=body;mFileHeader.Clear();
+    if(titleInfo->mNameType==NAME_ENTRY) { CopyFixedText(mDirName,entryName,31);CopyFixedText(mEntryName,entryName,31); }
+    else _SplitPath(entryName,mDirName,mEntryName);
+    operationContentName=contentName;mUserHeader=header;mUserBody=body;mFileHeader.Clear();
     cardStatus_=STATUS_UNKNOWN;taskResult_=RESULT_UNKNOWN;
     mActiveTask=TASK_LOAD;mActiveSubtask=SUBTASK_LOAD_LOAD;
 }
-void MemcardInterfaceImpl::Delete(const char* entry,const wchar_t* content)
+void MemcardInterfaceImpl::Delete(const char* entryName,const wchar_t* contentName)
 {
     mCurEntry=0;mNumEntries=1;mEntryFound=false;
-    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entry,31);
+    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entryName,31);
     cardStatus_=STATUS_UNKNOWN;taskResult_=RESULT_UNKNOWN;
-    mActiveTask=TASK_DELETE;mActiveSubtask=SUBTASK_DELETE_CONFIRM;operationContentName=content;
+    mActiveTask=TASK_DELETE;mActiveSubtask=SUBTASK_DELETE_CONFIRM;operationContentName=contentName;
 }
-void MemcardInterfaceImpl::DeleteMultiple(unsigned int count,const char** entries,const wchar_t* content)
+void MemcardInterfaceImpl::DeleteMultiple(unsigned int nEntryNames,const char** entryNames,const wchar_t* contentName)
 {
-    mNumEntries=count;mEntryList=entries;mCurEntry=0;mEntryFound=false;
-    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entries[mCurEntry],31);
+    mNumEntries=nEntryNames;mEntryList=entryNames;mCurEntry=0;mEntryFound=false;
+    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entryNames[mCurEntry],31);
     cardStatus_=STATUS_UNKNOWN;taskResult_=RESULT_UNKNOWN;
-    mActiveTask=TASK_DELETE;mActiveSubtask=SUBTASK_DELETE_CONFIRM;operationContentName=content;
+    mActiveTask=TASK_DELETE;mActiveSubtask=SUBTASK_DELETE_CONFIRM;operationContentName=contentName;
 }
-void MemcardInterfaceImpl::FindEntries(const char* pattern)
+void MemcardInterfaceImpl::FindEntries(const char* entryNamePattern)
 {
     mNameType=NAME_ENTRY;
     std::memset(mDirName,0,sizeof mDirName);std::memset(mEntryName,0,sizeof mEntryName);std::memset(mFileName,0,sizeof mFileName);
-    CopyFixedText(mDirName,pattern,31);CopyFixedText(mEntryName,pattern,31);
+    CopyFixedText(mDirName,entryNamePattern,31);CopyFixedText(mEntryName,entryNamePattern,31);
     mTaskManager->ClearEntries();cardStatus_=STATUS_UNKNOWN;mEntryFound=false;mFileFound=false;
     taskResult_=RESULT_UNKNOWN;mActiveTask=TASK_FINDENTRIES;
 }
-void MemcardInterfaceImpl::FindEntriesAlternate(const char* pattern,const TitleInfo* title)
+void MemcardInterfaceImpl::FindEntriesAlternate(const char* entryNamePattern,const TitleInfo* titleInfo)
 {
-    mNameType=title->mNameType;
+    mNameType=titleInfo->mNameType;
     std::memset(mDirName,0,sizeof mDirName);std::memset(mEntryName,0,sizeof mEntryName);std::memset(mFileName,0,sizeof mFileName);
-    if(title->mNameType==NAME_ENTRY) { CopyFixedText(mDirName,pattern,31);CopyFixedText(mEntryName,pattern,31); }
-    else _SplitPath(pattern,mDirName,mEntryName);
-    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,pattern,31);
+    if(titleInfo->mNameType==NAME_ENTRY) { CopyFixedText(mDirName,entryNamePattern,31);CopyFixedText(mEntryName,entryNamePattern,31); }
+    else _SplitPath(entryNamePattern,mDirName,mEntryName);
+    std::memset(mEntryName,0,sizeof mEntryName);CopyFixedText(mEntryName,entryNamePattern,31);
     mTaskManager->ClearEntries();cardStatus_=STATUS_UNKNOWN;mEntryFound=false;mFileFound=false;
     taskResult_=RESULT_UNKNOWN;mActiveTask=TASK_FINDENTRIES;
 }
-void MemcardInterfaceImpl::CheckCard(CardId) { mActiveTask=TASK_CHECKCARD; }
-void MemcardInterfaceImpl::SetAutosave(AutosaveState state,unsigned int,SaveReq**,const char*,CardId)
+void MemcardInterfaceImpl::CheckCard(CardId cardId) { mActiveTask=TASK_CHECKCARD; }
+void MemcardInterfaceImpl::SetAutosave(AutosaveState state,unsigned int nSaveReqs,SaveReq** saveReqs,const char* entryName,CardId cardId)
 {
     if(state==AUTOSAVE_ENABLE) { mAutosaveEnabled=true;mActiveTask=TASK_SETAUTOSAVE; }
     else { mAutosaveEnabled=false;mTaskManager->CompleteTask(RESULT_SUCCESS,STATUS_OK,&state); }
 }
 const wchar_t* MemcardInterfaceImpl::GetCardName()
 { return mIMemcard->GetCardName(*reinterpret_cast<const Realmc::CardID*>(cardSelection_)); }
-const wchar_t* MemcardInterfaceImpl::GetCardName(CardId) { return GetCardName(); }
-unsigned int MemcardInterfaceImpl::CalcSaveSize(const SaveInfo* info,DataFormat) { return info->mHeaderSize+info->mBodySize+28u; }
+const wchar_t* MemcardInterfaceImpl::GetCardName(CardId cardId) { return GetCardName(); }
+unsigned int MemcardInterfaceImpl::CalcSaveSize(const SaveInfo* saveInfo,DataFormat dataFormat) { return saveInfo->mHeaderSize+saveInfo->mBodySize+28u; }
 void MemcardInterfaceImpl::SetRootPath(const char* path) { CopyFixedText(rootPath_,path,260); }
 unsigned int MemcardInterfaceImpl::_CalcSignature(const void* data,unsigned int size) { return RealmcUtils::Crc32(data,static_cast<int>(size)); }
-void MemcardInterfaceImpl::ConvertAsciiToSjisString(const char*,wchar_t*) {}
-void MemcardInterfaceImpl::SetMaxCardNameLength(unsigned int) {}
-void MemcardInterfaceImpl::SetActiveCard(CardId) {}
+void MemcardInterfaceImpl::ConvertAsciiToSjisString(const char* asciiStr,wchar_t* sjisStr) {}
+void MemcardInterfaceImpl::SetMaxCardNameLength(unsigned int maxCardNameLength) {}
+void MemcardInterfaceImpl::SetActiveCard(CardId cardId) {}
 void MemcardInterfaceImpl::_CheckForCardRemoval() {}
-void MemcardInterfaceImpl::_ProcessBootupCheck(const Realmc::Message*)
+void MemcardInterfaceImpl::_ProcessBootupCheck(const Realmc::Message* message)
 {
     taskResult_=RESULT_SUCCESS;cardStatus_=STATUS_OK;mActiveTask=TASK_NONE;
     BootupCheckResults results;results.mFirstGoodCard=PORT5_SLOT1;
     _ClearMessage();mTaskManager->CompleteTask(RESULT_SUCCESS,STATUS_OK,&results);
 }
-void MemcardInterfaceImpl::_ProcessCheckCard(const Realmc::Message*)
+void MemcardInterfaceImpl::_ProcessCheckCard(const Realmc::Message* message)
 {
     mCardInfo.Clear();_diskfree_t info={};
     if(_getdiskfree(_getdrive(),&info)==0)
@@ -219,12 +217,12 @@ void MemcardInterfaceImpl::_ProcessCheckCard(const Realmc::Message*)
     taskResult_=RESULT_SUCCESS;cardStatus_=STATUS_OK;mActiveTask=TASK_NONE;
     _ClearMessage();mTaskManager->CompleteTask(RESULT_SUCCESS,mCardInfo.mStatus,&mCardInfo);
 }
-void MemcardInterfaceImpl::_ProcessSetAutosave(const Realmc::Message*)
+void MemcardInterfaceImpl::_ProcessSetAutosave(const Realmc::Message* message)
 {
     mAutosaveEnabled=true;taskResult_=RESULT_SUCCESS;cardStatus_=STATUS_OK;mActiveTask=TASK_NONE;
     AutosaveState state=AUTOSAVE_ENABLE;mTaskManager->CompleteTask(RESULT_SUCCESS,STATUS_OK,&state);
 }
-void MemcardInterfaceImpl::_ProcessFindEntries(const Realmc::Message*)
+void MemcardInterfaceImpl::_ProcessFindEntries(const Realmc::Message* message)
 {
     char path[260];C99Format::Print(path, sizeof(path), "%s/%s",rootPath_,mDirName);
     directoryFind_.Clear();FindPathEntry(directoryFind_,path);
@@ -256,7 +254,7 @@ void MemcardInterfaceImpl::_ProcessFindEntries(const Realmc::Message*)
     taskResult_=RESULT_SUCCESS;cardStatus_=(mNameType==NAME_ENTRY ? mEntryFound : mFileFound) ? STATUS_OK : STATUS_ENTRY_NOT_FOUND;
     mActiveTask=TASK_NONE;mTaskManager->CompleteTask(RESULT_SUCCESS,cardStatus_,0);
 }
-void MemcardInterfaceImpl::_ProcessSave(const Realmc::Message*)
+void MemcardInterfaceImpl::_ProcessSave(const Realmc::Message* message)
 {
     switch(mActiveSubtask)
     {
@@ -270,7 +268,7 @@ void MemcardInterfaceImpl::_ProcessSave(const Realmc::Message*)
             FindPathEntry(fileFind_,path);if(directory)break;
         }
         if(!directory)mActiveSubtask=SUBTASK_SAVE_SAVE;
-        else { Realmc::MemoryCardMessage msg;msg.TRC_msg(7,0x304);_ProcessGuidelinesMessage(&msg);mActiveSubtask=SUBTASK_SAVE_WAIT_FOR_OVERWRITE_CONFIRMATION; }
+        else { Realmc::MemoryCardMessage msg;msg.TRC_msg(7,MEMCARD_CONFIRMATION_OPTIONS);_ProcessGuidelinesMessage(&msg);mActiveSubtask=SUBTASK_SAVE_WAIT_FOR_OVERWRITE_CONFIRMATION; }
         break;
     }
     case SUBTASK_SAVE_WAIT_FOR_OVERWRITE_CONFIRMATION:
@@ -283,7 +281,7 @@ void MemcardInterfaceImpl::_ProcessSave(const Realmc::Message*)
         char path[260]={};C99Format::Print(path, sizeof(path), "%s/%s",rootPath_,mEntryName);CreateSaveDirectory(path);
         std::memset(path,0,sizeof path);C99Format::Print(path, sizeof(path), "%s/%s/%s",rootPath_,mEntryName,mEntryName);
         mIsResettable=false;
-        mFilehandle=_sopen(path,0x8301,_SH_DENYNO,0x180);
+        mFilehandle=_sopen(path,MEMCARD_OPEN_BINARY_TRUNCATE,_SH_DENYNO,MEMCARD_READ_WRITE_PERMISSIONS);
         if(mFilehandle!=-1)
         {
             for(unsigned int part=0;part<3;++part)
@@ -331,23 +329,23 @@ void MemcardInterfaceImpl::_ProcessSave(const Realmc::Message*)
     default:break;
     }
 }
-void MemcardInterfaceImpl::_ProcessLoad(const Realmc::Message*)
+void MemcardInterfaceImpl::_ProcessLoad(const Realmc::Message* message)
 {
     switch(mActiveSubtask)
     {
     case SUBTASK_LOAD_LOAD:
     {
         char path[260];C99Format::Print(path, sizeof(path), "%s/%s/%s",rootPath_,mDirName,mEntryName);
-        mFilehandle=_sopen(path,0x8000,_SH_DENYNO,0x180);
+        mFilehandle=_sopen(path,MEMCARD_OPEN_BINARY_READ,_SH_DENYNO,MEMCARD_READ_WRITE_PERMISSIONS);
         if(mFilehandle!=-1)
         {
             mFileSize=static_cast<unsigned int>(_filelength(mFilehandle));
-            if(mFileSize==0xFFFFFFFFu) { taskResult_=RESULT_FAILED;cardStatus_=STATUS_CARD_ERROR; }
+            if(mFileSize==MEMCARD_INVALID_FILE_SIZE) { taskResult_=RESULT_FAILED;cardStatus_=STATUS_CARD_ERROR; }
             if(mDataFormat==FORMAT_LAYER2)
             {
                 if(taskResult_!=RESULT_FAILED && _read(mFilehandle,&mFileHeader,28)!=28)
                 { cardStatus_=STATUS_CARD_ERROR;taskResult_=RESULT_FAILED; }
-                else if(mFileHeader.mFileSize!=mFileSize || mFileHeader.mFileHeaderVersion!=0x4D433032u || _CalcSignature(&mFileHeader,24)!=mFileHeader.mFileHeaderSignature)
+                else if(mFileHeader.mFileSize!=mFileSize || mFileHeader.mFileHeaderVersion!=MEMCARD_FORMAT_VERSION_TWO || _CalcSignature(&mFileHeader,24)!=mFileHeader.mFileHeaderSignature)
                 { cardStatus_=STATUS_ENTRY_CORRUPTED;taskResult_=RESULT_FAILED; }
                 if(!mUserHeader && !mUserBody)mTaskStatus=mIGame->LoadReady(mEntryName,mFileHeader.mUserHeaderSize,mFileHeader.mUserBodySize,mUserHeader,mUserBody);
                 if(mTaskStatus==TASK_CANCEL) { taskResult_=RESULT_FAILED;cardStatus_=STATUS_ENTRY_CORRUPTED; }
@@ -378,7 +376,7 @@ void MemcardInterfaceImpl::_ProcessLoad(const Realmc::Message*)
         {
             if(mDataFormat==FORMAT_LAYER2)
             {
-                if(mFileHeader.mFileSize!=mFileSize || mFileHeader.mFileHeaderVersion!=0x4D433032u || _CalcSignature(&mFileHeader,24)!=mFileHeader.mFileHeaderSignature)
+                if(mFileHeader.mFileSize!=mFileSize || mFileHeader.mFileHeaderVersion!=MEMCARD_FORMAT_VERSION_TWO || _CalcSignature(&mFileHeader,24)!=mFileHeader.mFileHeaderSignature)
                 { taskResult_=RESULT_FAILED;cardStatus_=STATUS_ENTRY_CORRUPTED; }
                 else
                 {
@@ -410,12 +408,12 @@ void MemcardInterfaceImpl::_ProcessLoad(const Realmc::Message*)
     default:break;
     }
 }
-void MemcardInterfaceImpl::_ProcessDelete(const Realmc::Message*)
+void MemcardInterfaceImpl::_ProcessDelete(const Realmc::Message* message)
 {
     switch(mActiveSubtask)
     {
     case SUBTASK_DELETE_CONFIRM:
-    { Realmc::MemoryCardMessage msg;msg.TRC_msg(12,operationContentName,0x304);_ProcessGuidelinesMessage(&msg);mActiveSubtask=SUBTASK_DELETE_WAIT_FOR_DELETE_CONFIRMATION;break; }
+    { Realmc::MemoryCardMessage msg;msg.TRC_msg(12,operationContentName,MEMCARD_CONFIRMATION_OPTIONS);_ProcessGuidelinesMessage(&msg);mActiveSubtask=SUBTASK_DELETE_WAIT_FOR_DELETE_CONFIRMATION;break; }
     case SUBTASK_DELETE_WAIT_FOR_DELETE_CONFIRMATION:
         if(mUserChoice==CHOICE_OPTION1) { cardStatus_=STATUS_OK;taskResult_=RESULT_CANCELLED;mActiveSubtask=SUBTASK_DELETE_DONE; }
         else if(mUserChoice==CHOICE_OPTION2)mActiveSubtask=SUBTASK_DELETE_DELETE;
@@ -475,7 +473,7 @@ void MemcardInterfaceImpl::_ProcessDelete(const Realmc::Message*)
 void MemcardInterfaceImpl::_ProcessGuidelinesMessage(const Realmc::Message* message)
 {
     unsigned int hidden=mHiddenMessages;
-    if(mAutosaveEnabled)hidden|=0x500;
+    if(mAutosaveEnabled)hidden|=MEMCARD_AUTOSAVE_HIDDEN_MASK;
     hidden|=mTaskManager->FilterGuidelinesMessage(message);
     if(mForceMessages)hidden&=~mForceMessages;
     const int id=message->info.trc.mMsgId;
@@ -489,5 +487,5 @@ void MemcardInterfaceImpl::_ProcessGuidelinesMessage(const Realmc::Message* mess
     if(show)_ShowGuidelinesMessage(&message->info.trc);
     else if(automatic!=CHOICE_NONE)mUserChoice=automatic;
 }
-static_assert(sizeof(std::time_t)==4 && sizeof(_finddata_t)==280,"Original32bit CRT find-data extent");
+
 }

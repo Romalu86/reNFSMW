@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../../../feng/FEList.h"
 #include "../../../feng/FEString.h"
 #include "../../../feng/FEPackage.h"
@@ -7,26 +9,21 @@
 #include "../../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "feArrayScrollerMenu.hpp"
 
-// PC 00573980 | PS2 __12ArrayScripts
 ArrayScripts::ArrayScripts()
 {
     normHash=FEHashUpper("INIT"); greyHash=FEHashUpper("GREY");
     highHash=FEHashUpper("HIGHLIGHT"); unHighHash=FEHashUpper("UNHIGHLIGHT");
 }
 
-// PC 00588100 | PS2 __9ArraySlotP8FEObject
 ArraySlot::ArraySlot(FEObject* obj)
 : FEngObject(obj), scripts(0) {}
 
-// PC 00588120 | PS2 __14ImageArraySlotP7FEImage
 ImageArraySlot::ImageArraySlot(FEImage* img)
 : ArraySlot(img) {}
 
-// PC 005881C0 | PS2 __10ArrayDatumUiUi
 ArrayDatum::ArrayDatum(unsigned int hash, unsigned int desc)
 : hash(hash), desc(desc), enabled(true), greyedOut(false), locked(false), checked(false) {}
 
-// PC 005739D0 | PS2 Update__9ArraySlotP10ArrayDatumb
 void ArraySlot::Update(ArrayDatum* datum, bool isSelected)
 {
     if (!datum) { FEngSetInvisible(FEngObject); return; }
@@ -44,36 +41,30 @@ void ArraySlot::Update(ArrayDatum* datum, bool isSelected)
     }
 }
 
-// PC 00573AE0 | PS2 SetTexture__14ImageArraySlotUi
 void ImageArraySlot::SetTexture(unsigned int tex_hash)
 { FEngSetTextureHash(static_cast<FEImage*>(GetFEngObject()),tex_hash); }
 
-// PC 00573B00 | PS2 Update__14ImageArraySlotP10ArrayDatumb
 void ImageArraySlot::Update(ArrayDatum* datum, bool isSelected)
 {
     ArraySlot::Update(datum,isSelected);
     if (datum) FEngSetTextureHash(static_cast<FEImage*>(GetFEngObject()),datum->GetHash());
 }
 
-// PC 005881F0 | PS2 AddSlot__13ArrayScrollerP9ArraySlot
 void ArrayScroller::AddSlot(ArraySlot* slot)
 { slot->SetScripts(&scripts); slots.AddTail(slot); }
 
-// PC 00588220 | PS2 GetSlotAt__13ArrayScrolleri
 ArraySlot* ArrayScroller::GetSlotAt(int index)
 {
     if (index<slots.TraversebList(0)) return static_cast<ArraySlot*>(slots.GetNode(index));
     return 0;
 }
 
-// PC 00588250 | PS2 GetDatumAt__13ArrayScrolleri
 ArrayDatum* ArrayScroller::GetDatumAt(int index)
 {
     if (index<data.TraversebList(0)) return static_cast<ArrayDatum*>(data.GetNode(index));
     return 0;
 }
 
-// PC 00573BC0 | PS2 ForceSelectionOnScreen__13ArrayScrollerii
 int ArrayScroller::ForceSelectionOnScreen(int new_datum, int start)
 {
     const int w=width;
@@ -84,7 +75,6 @@ int ArrayScroller::ForceSelectionOnScreen(int new_datum, int start)
     return ret;
 }
 
-// PC 005931B0 | PS2 RefreshHeader__13ArrayScroller
 void ArrayScroller::RefreshHeader()
 {
     for (int index=0; index<slots.TraversebList(0); ++index) {
@@ -95,7 +85,6 @@ void ArrayScroller::RefreshHeader()
     if (currentDatum) FEngSetLanguageHash(pkg_name,descLabel,currentDatum->GetDesc());
 }
 
-// PC 00593250 | PS2 SetSelection__13ArrayScrollerP10ArrayDatumi
 void ArrayScroller::SetSelection(ArrayDatum* newDatum, int newStartDatum)
 {
     if (newDatum->IsEnabled()) {
@@ -108,7 +97,6 @@ void ArrayScroller::SetSelection(ArrayDatum* newDatum, int newStartDatum)
     }
 }
 
-// PC 00593410 | PS2 UpdateScrollbar__13ArrayScroller
 void ArrayScroller::UpdateScrollbar()
 {
     int rows=height;
@@ -120,7 +108,6 @@ void ArrayScroller::UpdateScrollbar()
     ScrollBar.Update(rows,numRows,startRow,selectedRow);
 }
 
-// PC 00593560 | PS2 SetInitialPosition__13ArrayScrolleri
 void ArrayScroller::SetInitialPosition(int index)
 {
     if (data.TraversebList(0)==0) UpdateScrollbar();
@@ -135,52 +122,44 @@ void ArrayScroller::SetInitialPosition(int index)
     }
 }
 
-// PC 00593880 | PS2 ClearData__13ArrayScroller
 void ArrayScroller::ClearData()
 { data.DeleteAllElements(); currentDatum=0; startDatum=0; }
 
-// PC 0059BD30 | PS2 AddDatum__13ArrayScrollerP10ArrayDatum
 void ArrayScroller::AddDatum(ArrayDatum* datum)
 {
     data.AddTail(datum); if (!currentDatum) SetSelection(datum,0);
 }
 
-// PC 005938A0 | PS2 __17ArrayScrollerMenuP21ScreenConstructorDataiib
 ArrayScrollerMenu::ArrayScrollerMenu(ScreenConstructorData* sd, int w, int h, bool selectable)
 : MenuScreen(sd), ArrayScroller(sd->PackageFilename,w,h,selectable) {}
 
-// PC 00593910 | PS2 RefreshHeader__17ArrayScrollerMenu
 void ArrayScrollerMenu::RefreshHeader()
 { ArrayScroller::RefreshHeader(); }
 
-// PC 005A5810 | PS2 NotificationMessage__13ArrayScrollerUiP8FEObjectUiUi
 void ArrayScroller::NotificationMessage(unsigned int msg, FEObject* pObj, unsigned int param1, unsigned int param2)
 {
     if (GetCurrentDatum()) GetCurrentDatum()->NotificationMessage(msg,pObj,param1,param2);
     switch (msg) {
-    case 0x9120409Eu: ScrollHor(eSD_PREV); break;
-    case 0xB5971BF1u: ScrollHor(eSD_NEXT); break;
-    case 0x72619778u: ScrollVer(eSD_PREV); break;
-    case 0x911C0A4Bu: ScrollVer(eSD_NEXT); break;
-    case 0x9803F6E2u: UpdateMouse(); break;
+    case FE_MSG_PAD_LEFT: ScrollHor(eSD_PREV); break;
+    case FE_MSG_PAD_RIGHT: ScrollHor(eSD_NEXT); break;
+    case FE_KEY_PAD_UP: ScrollVer(eSD_PREV); break;
+    case FE_KEY_PAD_DOWN: ScrollVer(eSD_NEXT); break;
+    case FE_KEY_UPDATE_MOUSE_SELECTION: UpdateMouse(); break;
     }
 }
 
-// PC 005A58B0 | PS2 NotificationMessage__17ArrayScrollerMenuUiP8FEObjectUiUi
 void ArrayScrollerMenu::NotificationMessage(unsigned int msg, FEObject* object, unsigned int param1, unsigned int param2)
 { ArrayScroller::NotificationMessage(msg,object,param1,param2); }
-
 
 ArrayScroller::ArrayScroller(const char* pkg_name,int w,int h,bool selectable)
 : pcSelectionChanged(false), currentDatum(0), startDatum(0), pkg_name(pkg_name),
   ScrollBar(pkg_name,"scrollbar",true,true,false), bSelectableArray(selectable)
 {
-    bInClickToSelectMode=false; mouseDownMsg=0x0C407210u;
+    bInClickToSelectMode=false; mouseDownMsg=FE_KEY_BUTTON_PRESSED;
     width=w; height=h; descLabel=0;
     pScrollRegion=FEngFindObject(pkg_name,FEHashUpper("ARRAY_SCROLL_REGION"));
     pkg=cFEng::Get()->FindPackage(this->pkg_name);
 }
-
 
 #pragma optimize("s", on)
 void ArrayScroller::ScrollHor(eScrollDir dir)
@@ -210,7 +189,6 @@ void ArrayScroller::ScrollHor(eScrollDir dir)
     RefreshHeader();
 }
 #pragma optimize("", on)
-
 
 void ArrayScroller::ScrollVer(eScrollDir dir)
 {
@@ -287,12 +265,12 @@ void ArrayScroller::UpdateMouse()
             if(wheel>0.0f)
             {
                 ScrollVer(eSD_PREV);
-                cFEng::Get()->QueuePackageMessage(0x00000704u,pkg_name,0);
+                cFEng::Get()->QueuePackageMessage(FE_KEY_UP,pkg_name,0);
             }
             else if(wheel<0.0f)
             {
                 ScrollVer(eSD_NEXT);
-                cFEng::Get()->QueuePackageMessage(0x00148CD7u,pkg_name,0);
+                cFEng::Get()->QueuePackageMessage(FE_KEY_DOWN,pkg_name,0);
             }
         }
     }
@@ -310,13 +288,11 @@ void ArrayScroller::UpdateMouse()
     RefreshHeader();
 }
 
-
-// PC-only override of the existing inherited sound slot, original00573C00.
 eMenuSoundTriggers ArrayScrollerMenu::NotifySoundMessage(unsigned int message,eMenuSoundTriggers maybe)
 {
     switch(message) {
-    case 0x9120409Eu: case 0xB5971BF1u: case 0x911C0A4Bu: case 0x72619778u:
-    case 0x480DF13Fu: case 0xB205316Cu: case 0x48122792u: case 0x4AC5E165u: {
+    case FE_MSG_PAD_LEFT: case FE_MSG_PAD_RIGHT: case FE_KEY_PAD_DOWN: case FE_KEY_PAD_UP:
+    case FE_SOUND_DOWN: case FE_SOUND_UP: case FE_SOUND_LEFT: case FE_SOUND_RIGHT: {
         const bool changed=pcSelectionChanged;
         pcSelectionChanged=false;
         return changed ? maybe : static_cast<eMenuSoundTriggers>(-1);

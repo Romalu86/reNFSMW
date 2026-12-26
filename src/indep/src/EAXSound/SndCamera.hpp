@@ -3,7 +3,7 @@
 #include "../eaxsound/Dynamic_Mixer/NFSMixMap.hpp"
 #include "../eaxsound/eaxcar.hpp"
 #include "../ecstasy/Ecstasy.hpp"
-// Original static class; only named, independently traced array declarations.
+
 class SndCamera {
 public:
     static void InitializeCameras();
@@ -52,108 +52,90 @@ private:
 };
 void SetNewSndCamAction(Attrib::StringKey camtype,EVIEW_ID viewID);
 
-
 inline bVector3* SndCamera::GetCamPos(int nPlayer)
 {
     return &m_CurCamPos[nPlayer];
 }
 
-// Original header line23 in TestSmackableForWoosh; PC004E5F2A..004E5F3A.
 inline bVector3* SndCamera::GetCamDir(int nPlayer)
 {
     return &m_CurCamDir[nPlayer];
 }
-
 
 inline bVector2* SndCamera::GetNormCamDir(int nPlayer)
 {
     return &m_NormCamDir[nPlayer];
 }
 
-
 inline bVector2* SndCamera::GetNormCarDir(int nPlayer)
 {
     return &m_NormCarDir[nPlayer];
 }
-
 
 inline bVector2* SndCamera::GetWorldCamPos(int nPlayer)
 {
     return &m_WorldCamPos[nPlayer];
 }
 
-
 inline bVector2* SndCamera::GetAvgCamDir(int nPlayer)
 {
     return &m_AvergeCamDir[nPlayer];
 }
-
 
 inline bVector2* SndCamera::GetWorldCarPos(int nPlayer)
 {
     return &m_WorldCarPos[nPlayer];
 }
 
-
 inline bVector2* SndCamera::GetAveragedCamPos(int nPlayer)
 {
     return &m_AveragedCamPos[nPlayer];
 }
-
 
 inline bVector2* SndCamera::GetCenteredCarPos(int nPlayer)
 {
     return &m_CenteredCarPos[nPlayer];
 }
 
-
 inline bVector3* SndCamera::GetV3WorldCarPos(int nPlayer)
 {
     return &m_v3WorldCarPos[nPlayer];
 }
-
 
 inline bVector3* SndCamera::GetV3WorldCarVel(int nPlayer)
 {
     return &m_v3WorldCarVel[nPlayer];
 }
 
-
 inline bVector3* SndCamera::GetWorldCamVel(int nPlayer)
 {
     return &m_v3WorldCamVel[nPlayer];
 }
-
 
 inline eCamStates SndCamera::GetCurCamState(int nPlayer)
 {
     return m_CurCamState[nPlayer];
 }
 
-
 inline bVector3* SndCamera::GetWorldCarPos3(int nPlayer)
 {
     return &m_v3WorldCarPos[nPlayer];
 }
-
 
 inline EAXCar* SndCamera::GetPlayerCar(int nPlayer)
 {
     return m_PLayerCars[nPlayer];
 }
 
-
 inline bVector3* SndCamera::GetCamPos3(int nPlayer)
 {
     return &m_CurCamPos[nPlayer];
 }
 
-
 inline float SndCamera::GetWorldCarVel(int nPlayer)
 {
     return m_WorldCarVel[nPlayer];
 }
-
 
 inline bVector3* SndCamera::GetNormCarDir3(int nPlayer)
 {

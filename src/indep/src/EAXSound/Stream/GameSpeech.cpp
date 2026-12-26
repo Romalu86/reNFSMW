@@ -1,3 +1,7 @@
+#include "../../Identifiers/MemoryFlags.hpp"
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Events.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <cstdint>
 #include "../../generated/attribsys/classes/audiosystem.h"
 #include "../../misc/QueuedFile.hpp"
@@ -13,7 +17,6 @@
 #include <algorithm>
 extern int IsSpeechEnabled;
 
-// Original static field names, native zero-initialized storage; no function credit.
 char* Speech::GameSpeech::m_tempCharPtr = 0;
 CLUMP_IDX_FILEtag* Speech::GameSpeech::m_clumpIdx = 0;
 #pragma bss_seg(".bss$120")
@@ -26,24 +29,20 @@ int Speech::GameSpeech::m_channel;
 char* Speech::GameSpeech::m_eventDat;
 #pragma bss_seg(MW_ZERO_SECTION)
 
-
 int Speech::GameSpeech::TestSentenceRuleCallback(int eventID , int ruleID , int parmValue )
 {
     return 0;
 }
-
 
 int Speech::GameSpeech::SetSentenceRuleCallback(int eventID , int ruleID , int parmValue )
 {
     return 0;
 }
 
-
 SPCHType_EventRuleResult Speech::GameSpeech::EventRuleCallback(int eventID )
 {
     return kSPCH_EventRule_OK;
 }
-
 
 unsigned int Speech::GameSpeech::SampleRequestCallback(SPCHType_SampleRequestData* data )
 {
@@ -51,13 +50,11 @@ unsigned int Speech::GameSpeech::SampleRequestCallback(SPCHType_SampleRequestDat
     return 1;
 }
 
-
 void Speech::GameSpeech::ReleaseResource()
 {
     m_strm->PurgeStream();
     ClearCompletedRequests();
 }
-
 
 void Speech::GameSpeech::UpdateChirps()
 {
@@ -72,10 +69,9 @@ void Speech::GameSpeech::UpdateChirps()
     }
 }
 
-
 void Speech::GameSpeech::RadioChirp(unsigned char type)
 {
-    if (m_pSFXOBJ_Speech && !m_Chirper && TestFlag(0x400)) {
+    if (m_pSFXOBJ_Speech && !m_Chirper && TestFlag(SPEECH_FLAG_RADIO_CHIRP_INT)) {
         int stich_id;
         if (type > 0) {
             if (bRandom(1.0f) > 0.67f) stich_id = bRandom(4);
@@ -86,7 +82,6 @@ void Speech::GameSpeech::RadioChirp(unsigned char type)
         m_Chirper->Play(&m_ChirpParams);
     }
 }
-
 
 int Speech::GameSpeech::GetVolForSpeaker(int id)
 {
@@ -115,11 +110,10 @@ int Speech::GameSpeech::GetVolForSpeaker(int id)
             break;
         }
     }
-    if (!TestFlag(0x200)) return vol;
-    if (TestFlag(0x20)) return vol;
+    if (!TestFlag(SPEECH_FLAG_MUTE_UNPANNED)) return vol;
+    if (TestFlag(SPEECH_FLAG_PAN_INT)) return vol;
     return 0;
 }
-
 
 void Speech::GameSpeech::LoadingCallback(int param, int error_status )
 {
@@ -127,25 +121,24 @@ void Speech::GameSpeech::LoadingCallback(int param, int error_status )
     if (!obj->mLoadState.empty()) {
         int loadstate = obj->mLoadState.front();
         switch (loadstate) {
-        case 0: Manager::GetCopSpeechModule()->SetFlag(0x80); break;
+        case 0: Manager::GetCopSpeechModule()->SetFlag(SPEECH_FLAG_LOAD_STAGE_FIRST_COMPLETE); break;
         case 1:
             m_clumpIdx = reinterpret_cast<CLUMP_IDX_FILEtag*>(m_tempCharPtr);
             for (int i = 0; i < static_cast<int>(m_clumpIdx->numtypes); ++i)
                 obj->m_numBanks += m_clumpIdx->numbanks[i];
-            Manager::GetCopSpeechModule()->SetFlag(0x100);
+            Manager::GetCopSpeechModule()->SetFlag(SPEECH_FLAG_CLUMP_INDEX_READY);
             break;
-        case 2: Manager::GetCopSpeechModule()->SetFlag(0x40); break;
+        case 2: Manager::GetCopSpeechModule()->SetFlag(SPEECH_FLAG_LOAD_STAGE_FINAL_COMPLETE); break;
         }
         obj->mLoadState.pop_front();
     }
-    if (Manager::GetCopSpeechModule()->TestFlag(0x40) &&
-        Manager::GetCopSpeechModule()->TestFlag(0x100) &&
-        Manager::GetCopSpeechModule()->TestFlag(0x80)) {
+    if (Manager::GetCopSpeechModule()->TestFlag(SPEECH_FLAG_LOAD_STAGE_FINAL_COMPLETE) &&
+        Manager::GetCopSpeechModule()->TestFlag(SPEECH_FLAG_CLUMP_INDEX_READY) &&
+        Manager::GetCopSpeechModule()->TestFlag(SPEECH_FLAG_LOAD_STAGE_FIRST_COMPLETE)) {
         Manager::GetCopSpeechModule()->SetFlag(1);
         Manager::Init2();
     }
 }
-
 
 #pragma optimize("y", off)
 void Speech::GameSpeech::IssueSampleRequests()
@@ -169,7 +162,6 @@ void Speech::GameSpeech::IssueSampleRequests()
 }
 #pragma optimize("", on)
 
-// PC 006FF800; R24 independent native audit in evidence.
 void Speech::GameSpeech::LoadBanks()
 {
     int type = 1;
@@ -185,7 +177,6 @@ void Speech::GameSpeech::LoadBanks()
 
 extern EAXS_StreamManager* gpEAXS_StrmMgr;
 
-// PC 0070E680: real callback supplied to the native removal algorithm.
 static bool PcRemoveCompletedSpeechSample(Speech::SpeechSampleData* sample)
 {
     if (!sample->cached) {
@@ -221,7 +212,7 @@ void Speech::GameSpeech::ClearCompletedRequests()
     mPcPendingSamples.ReleaseStorage();
     delete m_currEvent;
     m_currEvent = 0;
-    m_flags &= ~0x1cu;
+    m_flags &= ~SPEECH_FLAG_PLAYBACK_AND_NOTIFICATION_MASK;
 }
 
 Speech::GameSpeech::~GameSpeech()
@@ -257,7 +248,6 @@ Speech::GameSpeech::~GameSpeech()
     m_Chirper = 0;
 }
 
-// PC 00712CD0: the allocated audiosystem copy is retained, as in the native body.
 void Speech::GameSpeech::Init(int channel)
 {
     m_channel = channel;
@@ -278,7 +268,7 @@ void Speech::GameSpeech::Init(int channel)
     } else m_eventDat = 0;
     nfilesize = bFileSize(idxfile);
     if (nfilesize > 0) {
-        m_tempCharPtr = static_cast<char*>(bMalloc(nfilesize, 0x1040));
+        m_tempCharPtr = static_cast<char*>(bMalloc(nfilesize, B_MEMORY_ALIGN_64_FROM_TOP));
         if (m_tempCharPtr) {
             mLoadState.push_back(1);
             AddQueuedFile(m_tempCharPtr, idxfile, 0, nfilesize, LoadingCallback,
@@ -296,7 +286,6 @@ void Speech::GameSpeech::Init(int channel)
     } else m_csisData = 0;
 }
 
-// PC 007075C0: the original PC-only method spelling is not retained.
 Speech::SpeechSampleData* Speech::SpeechSampleVec::FindByStreamRequest(int requestHandle)
 {
     for (iterator sample = begin(); sample != end(); ++sample)
@@ -305,7 +294,6 @@ Speech::SpeechSampleData* Speech::SpeechSampleVec::FindByStreamRequest(int reque
     return 0;
 }
 
-// PC 00714710; complete original GameSpeech.cpp operation.
 void Speech::GameSpeech::IssuePlayback(ScheduledSpeechEvent* nextevent)
 {
     const volatile float maxMixLevel = 32767.0f;
@@ -317,18 +305,18 @@ void Speech::GameSpeech::IssuePlayback(ScheduledSpeechEvent* nextevent)
     const UCrc32 playStartPort("PlayStart");
     MNotifySpeechStatus(nextevent).Send(playStartPort);
     if (nextevent->ID == kSPCH1_EventID_CellCall)
-        MNotifyCellCallStarted().Post(UCrc32(0x20D60DBFu));
+        MNotifyCellCallStarted().Post(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
 
-    if (speech.Pan()) m_flags |= 0x20u;
-    else m_flags &= ~0x20u;
-    if (speech.RadioChirp()) m_flags |= 0x400u;
-    else m_flags &= ~0x400u;
+    if (speech.Pan()) m_flags |= SPEECH_FLAG_PAN;
+    else m_flags &= ~SPEECH_FLAG_PAN;
+    if (speech.RadioChirp()) m_flags |= SPEECH_FLAG_RADIO_CHIRP;
+    else m_flags &= ~SPEECH_FLAG_RADIO_CHIRP;
 
     unsigned char failedSamples = 0;
     for (short i = 0; i < nextevent->assoc_samples_count; ++i) {
         SpeechSampleData* sample = nextevent->assoc_samples[i];
         if (sample && (!sample->cached ||
-                       *static_cast<unsigned int*>(sample->GetData()) == 0x6c484353u)) {
+                       *static_cast<unsigned int*>(sample->GetData()) == AUDIO_CHUNK_STREAM_HEADER)) {
             sample->t_load = WorldTimer;
             sample->lock = true;
             mPcPendingSamples.push_back(sample);
@@ -342,11 +330,11 @@ void Speech::GameSpeech::IssuePlayback(ScheduledSpeechEvent* nextevent)
         }
     }
     m_currEventTime = 0;
-    m_flags &= ~0x10u;
+    m_flags &= ~SPEECH_FLAG_COMPLETION_NOTIFIED;
     if (failedSamples > 0) {
-        MNotifySpeechStatus(nextevent).Send(UCrc32(0x20D60DBFu));
+        MNotifySpeechStatus(nextevent).Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         if (nextevent->ID == kSPCH1_EventID_CellCall)
-            MNotifyCellCallComplete().Send(UCrc32(0x20D60DBFu));
+            MNotifyCellCallComplete().Send(UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL));
         delete nextevent;
         nextevent = 0;
     }
@@ -357,7 +345,6 @@ void Speech::GameSpeech::IssuePlayback(ScheduledSpeechEvent* nextevent)
         mPcSpeakerId = static_cast<short>(m_currEvent->actor->GetSpeakerID());
 }
 
-// PC 00716E30: an independently called PC playback-dispatch operation.
 void Speech::GameSpeech::DispatchNextEventForPlayback()
 {
     ScheduledSpeechEvent* nextevent = Manager::GetNextEvent();
@@ -371,7 +358,6 @@ void Speech::GameSpeech::DispatchNextEventForPlayback()
     RadioChirp(0);
 }
 
-// PC 0071DFF0; request-state table and completion paths are all retained.
 #pragma optimize("y", off)
 void Speech::GameSpeech::Update()
 {
@@ -402,17 +388,17 @@ void Speech::GameSpeech::Update()
                 break;
             case 0:
             case 1:
-                m_pSFXOBJ_Speech->SetDMIX_Input(2, (m_flags & 0x20u) ? 32767 : 0);
+                m_pSFXOBJ_Speech->SetDMIX_Input(2, (m_flags & SPEECH_FLAG_PAN) ? 32767 : 0);
                 break;
             case 2: {
                 m_currEventTime += static_cast<unsigned int>(srs.currenttime) -
                                    static_cast<unsigned int>(req_timer);
                 req_timer = srs.currenttime;
-                if (m_currEventTime > 3000u && !(m_flags & 0x10u)) {
+                if (m_currEventTime > 3000u && !(m_flags & SPEECH_FLAG_COMPLETION_NOTIFIED)) {
                     Manager::NotifyEventCompletion(m_currEvent, false);
-                    m_flags |= 0x10u;
+                    m_flags |= SPEECH_FLAG_COMPLETION_NOTIFIED;
                 }
-                if (m_flags & 0x20u) {
+                if (m_flags & SPEECH_FLAG_PAN) {
                     m_pSFXOBJ_Speech->SetDMIX_Input(2, 32767);
                     m_strm->SetAz(m_pSFXOBJ_Speech->GetDMixOutput(0, DMX_AZIM));
                 } else {
@@ -443,14 +429,14 @@ void Speech::GameSpeech::Update()
     if (lastOutstandingRequests > 0) {
         if (!m_currEvent) {
             lastOutstandingRequests = 0;
-            m_flags &= ~0xcu;
+            m_flags &= ~SPEECH_FLAG_PLAYBACK_MASK;
             return;
         }
         if (m_currEvent->finish_time.GetPackedTime() == 0) {
             m_currEvent->finish_time = WorldTimer;
-            if (!(m_flags & 0x10u)) {
+            if (!(m_flags & SPEECH_FLAG_COMPLETION_NOTIFIED)) {
                 Manager::NotifyEventCompletion(m_currEvent, false);
-                m_flags |= 0x10u;
+                m_flags |= SPEECH_FLAG_COMPLETION_NOTIFIED;
             }
             Manager::NotifyEventCompletion(m_currEvent, true);
             RadioChirp(1);
@@ -464,11 +450,11 @@ void Speech::GameSpeech::Update()
                 for (unsigned int index = 0; index < mPcPendingSamples.size(); ++index)
                     mPcPendingSamples[index]->lock = false;
                 mPcPendingSamples.ReleaseStorage();
-                m_flags &= ~0xcu;
+                m_flags &= ~SPEECH_FLAG_PLAYBACK_MASK;
             }
             return;
         }
-        m_flags |= 0xcu;
+        m_flags |= SPEECH_FLAG_PLAYBACK_MASK;
     }
     DispatchNextEventForPlayback();
 }

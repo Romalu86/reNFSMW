@@ -4,8 +4,6 @@
 namespace UMath { struct Vector3; }
 class IPursuit;
 
-// PC order: installed table00891900, constructed at0043C9B7.
-// R26 resolves the two actual PC additions from their complete method bodies.
 class ICopMgr : public UTL::COM::IUnknown, public UTL::Collections::Singleton<ICopMgr>
 {
 public:
@@ -27,23 +25,20 @@ public:
     virtual void LockoutCops(bool lockout) = 0;
     virtual void NoNewPursuitsOrCops() = 0;
     virtual void PursueAtHeatLevel(int minimumHeatLevel) = 0;
-    // Actual PC virtual+0x38; original getter spelling is unavailable.
+
     virtual float GetCopLockoutTime() const = 0;
     static int mDisableCops;
 protected:
     ICopMgr(UTL::COM::Object* owner);
     virtual ~ICopMgr();
 private:
-    ICopMgr(const ICopMgr&);
-    ICopMgr& operator=(const ICopMgr&);
+    ICopMgr(const ICopMgr& copMgr);
+    ICopMgr& operator=(const ICopMgr& other);
 };
-
 
 inline void* ICopMgr::_IHandle() { return reinterpret_cast<void*>(&ICopMgr::_IHandle); }
 
-
 inline ICopMgr::ICopMgr(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline ICopMgr::~ICopMgr() {}

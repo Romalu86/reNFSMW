@@ -1,3 +1,4 @@
+#include "../../../indep/src/Identifiers/Sound.hpp"
 #include "SndRuntime.hpp"
 #include <new>
 #include <algorithm>
@@ -11,7 +12,7 @@ Snd::Result Snd::GlobalFxProcessor::CreateInstance(Device device,int bus,GlobalF
     SNDSYS_leavecritical();
     if (!memory) return static_cast<Result>(-2);
     GlobalFxProcessor* processor=new(memory) GlobalFxProcessor();
-    processor->data.fxBusTag=0x46584253;
+    processor->data.fxBusTag=AUDIO_CHUNK_EFFECTS_BUS;
     processor->data.busId=bus;
     for (int channel=0;channel<6;++channel) processor->data.fxBusOutputLevel[channel]=1.0f;
     processor->data.device=device;
@@ -21,7 +22,7 @@ Snd::Result Snd::GlobalFxProcessor::CreateInstance(Device device,int bus,GlobalF
 }
 Snd::Result Snd::GlobalFxProcessor::Reset()
 {
-    if (data.fxBusTag==0x46584253)
+    if (data.fxBusTag==AUDIO_CHUNK_EFFECTS_BUS)
     {
         if (!data.isReset) data.instanceHandle=static_cast<unsigned int>(SndRuntime::RemoveCustomEffects(&data));
         data.isReset=1;
@@ -38,7 +39,7 @@ Snd::Result Snd::GlobalFxProcessor::SetCustom(void* definition)
 }
 Snd::Result Snd::GlobalFxProcessor::Release()
 {
-    if (data.fxBusTag==0x46584253)
+    if (data.fxBusTag==AUDIO_CHUNK_EFFECTS_BUS)
     {
         if (!data.isReset) Reset();
         std::memset(&data,0,sizeof(data));
@@ -49,7 +50,6 @@ Snd::Result Snd::GlobalFxProcessor::Release()
     }
     return static_cast<Result>(0);
 }
-
 
 namespace {
 void* effectDescriptorAllocation;
@@ -165,7 +165,7 @@ int EchoDelaySamples(int rate,int milliseconds)
     }
 }
 }
-int SFILTER_src(void* memory,int frames,void*,void* destination,int)
+int SFILTER_src(void* memory,int frames,void* sourceSamples,void* destination,int filterFlags)
 {
     SRCSTATE& state=*static_cast<SRCSTATE*>(memory);
     SndRuntime::CopyBytes(destination,state.pdata,frames*4);state.pdata+=frames;return frames;
@@ -188,7 +188,7 @@ int SFILTER_connect(SFILTERNODE* source,SFILTERNODE* destination,int sourceOutpu
     SFILTERNODE*& previous=sourceOutput==1 ? source->pfnprev1 : source->pfnprev2;
     previous=destination;*input=source;destination->requester=static_cast<unsigned char>(sourceOutput);return 0;
 }
-int SFILTER_splitter(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_splitter(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     SPLITSTATE& state=*static_cast<SPLITSTATE*>(memory);
     if (state.mustempty) { state.mustempty=0;state.isempty=1; }
@@ -221,7 +221,7 @@ int SFILTER_createSPLIT(SPLITSTATE* state)
     InitializeEffectNode(state->sfn,SFILTER_splitter,SFILTER_splitrestore);
     state->pdatabuf=0;state->sizebuf=0;state->mustempty=0;state->isempty=1;return 0;
 }
-int SFILTER_mixer(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_mixer(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     MIXERSTATE& state=*static_cast<MIXERSTATE*>(memory);
     if (state.tempbufframes<frames)
@@ -248,7 +248,7 @@ int SFILTER_createMIX(MIXERSTATE* state)
     InitializeEffectNode(state->sfn,SFILTER_mixer,SFILTER_mixerrestore);
     state->ptempbuf=0;state->tempbufframes=0;return 0;
 }
-int SFILTER_amplf(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_amplf(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     AMPLFSTATE& state=*static_cast<AMPLFSTATE*>(memory);
     const int result=RequestEffectInput(state.sfn,frames,source,destination);
@@ -262,7 +262,7 @@ int SFILTER_createAMPLF(AMPLFSTATE* state)
     InitializeEffectNode(state->sfn,SFILTER_amplf);state->gain=0.0f;return 0;
 }
 void SFILTER_modifyAMPLF(AMPLFSTATE* state,int* parameters) { state->gain=parameters[0]*0.00390625f; }
-int SFILTER_echo(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_echo(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     ECHOSTATE& state=*static_cast<ECHOSTATE*>(memory);
     const int result=RequestEffectInput(state.sfn,frames,source,destination);
@@ -312,7 +312,7 @@ void SFILTER_modifyECHO(ECHOSTATE* state,int* parameters)
     state->pdelaybuf=reinterpret_cast<float*>((reinterpret_cast<std::uintptr_t>(state->punaligneddelaybuf)+15u)&~std::uintptr_t(15u));
     SndRuntime::ClearMemory(state->pdelaybuf,state->bufsamples*4);state->sampleindex=0;
 }
-int SFILTER_reson(void* memory,int frames,void* source,void* destination,int)
+int SFILTER_reson(void* memory,int frames,void* source,void* destination,int filterFlags)
 {
     RESONSTATE& state=*static_cast<RESONSTATE*>(memory);
     frames=RequestEffectInput(state.sfn,frames,source,destination);
@@ -385,8 +385,7 @@ const signed char EffectOutputDuplicates[1296]={
     -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
     -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1
 };
-// The split filter also routes the zero nibble. Each row starts one byte
-// before the first numbered speaker and shares that byte with the previous row.
+
 const unsigned char EffectHeadChannels[217]={
     255,
     1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,

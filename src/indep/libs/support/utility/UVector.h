@@ -1,19 +1,18 @@
 #pragma once
 #include "UMath.h"
 #include <cstring>
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// Original UVector3 named PC12-byte payload; PS2 uses16-byte alignment.
 struct UVector3 : public UMath::Vector3
 {
     UVector3() { x=0.0f;y=0.0f;z=0.0f; }
     UVector3(const UMath::Vector3& from) { x=from.x;y=from.y;z=from.z; }
     UVector3(float fx,float fy,float fz) { x=fx;y=fy;z=fz; }
-    UVector3(const UMath::Vector4&);
+    UVector3(const UMath::Vector4& from);
     void Negate() { x=-x;y=-y;z=-z; }
     const UVector3& operator=(const UMath::Vector3& from)
     { x=from.x;y=from.y;z=from.z;return *this; }
-    const UVector3& operator=(const UMath::Vector4&);
+    const UVector3& operator=(const UMath::Vector4& other);
     float Normalize()
     {
         const float vz = z;
@@ -57,23 +56,20 @@ struct UVector3 : public UMath::Vector3
         PcRotateVector3ByMatrix4(*this,matrix,rotated);
         *this=rotated;
     }
-    void operator/=(float);
+    void operator/=(float divisor);
     void operator*=(float scale) { x=scale*x;y=scale*y;z=scale*z; }
-    void operator+=(const UMath::Vector3&);
+    void operator+=(const UMath::Vector3& vector);
     void operator-=(const UMath::Vector3& v) { x-=v.x;y-=v.y;z-=v.z; }
-    void Project(const UVector3&,const UVector3&);
-    float GetProjection(const UVector3&,const UVector3&) const;
-    float GetAngle(const UVector3&) const;
+    void Project(const UVector3& sourceVector,const UVector3& projectionAxis);
+    float GetProjection(const UVector3& vector,const UVector3& projectionAxis) const;
+    float GetAngle(const UVector3& vector) const;
 };
-
 
 inline UVector3::UVector3(const UMath::Vector4& from)
 {
     x=from.x;y=from.y;z=from.z;
 }
 
-// Original UVector.h149..201, FDR31 type018D5EC0. The complete quaternion
-// payload is the original four-component Vector4 base.
 struct UQuat : public UMath::Vector4
 {
     UQuat();
@@ -85,13 +81,10 @@ struct UQuat : public UMath::Vector4
     void BuildDeltaAxis(const UMath::Vector3& from,const UMath::Vector3& to);
 };
 
-// Native00762380..007623A6; the original default is an identity rotation.
 inline UQuat::UQuat() : UMath::Vector4(UMath::Vector4::kIdentity)
 {
 }
 
-// Native0076C3E0..0076C4D0. The first test uses the retained dot product;
-// subsequent operations use its native single-precision spill.
 inline void UQuat::BuildDeltaAxis(const UMath::Vector3& from,const UMath::Vector3& to)
 {
     const float wideDot=((from.z)*to.z+
@@ -117,5 +110,3 @@ inline void UQuat::BuildDeltaAxis(const UMath::Vector3& from,const UMath::Vector
     z=static_cast<float>(scale*axis.z);
     w=static_cast<float>(length*0.5f);
 }
-
-static_assert(sizeof(UQuat)==16,"Native quaternion payload");

@@ -7,14 +7,14 @@ public:
     int ChopNum; bChunk* Chunks; int SizeofChunks;
     UncompressedMiniMap();
 };
-// Native storage1B4; nine original cache slots,64 compressed references.
+
 class ChoppedMiniMapManager
 {
 public:
-    ChoppedMiniMapManager(int); ~ChoppedMiniMapManager();
-    static void Init(); static void Close(); void Resize(int); bool IsLoaded();
-    int Loader(bChunk*); int Unloader(bChunk*); void GetTextureName(char*,int,int);
-    int CountAllocated(); void UncompressMaps(short*,int); void RemoveUncompressedMaps(); void SetMapHeader(char*);
+    ChoppedMiniMapManager(int numSections); ~ChoppedMiniMapManager();
+    static void Init(); static void Close(); void Resize(int newNumSections); bool IsLoaded();
+    int Loader(bChunk* chunk); int Unloader(bChunk* chunk); void GetTextureName(char* buffer,int buffer_size,int chop_num);
+    int CountAllocated(); void UncompressMaps(short* chop_nums,int num_chops); void RemoveUncompressedMaps(); void SetMapHeader(char* header);
 private:
     int LoadingChopNum,NumSections; char map_header[64];
     LZHeader* CompressedMiniMaps[64]; UncompressedMiniMap UncompressedMiniMaps[9];

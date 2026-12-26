@@ -1,10 +1,14 @@
+#include "../../../Identifiers/AudioValues.hpp"
+#include "../../../Identifiers/MediaLimits.hpp"
+#include "../../../Identifiers/SoundFlags.hpp"
+#include "../../../Identifiers/Sound.hpp"
 #include "../../../../bware/inc/bware.hpp"
 #include "FixedText.h"
 #include "../../../../libs/realcore/6.24.00/include/common/realcore/system.h"
 #include <cstdint>
 #include <cstring>
 #include "stream.hpp"
-// PC32 source records. External SDK names below are declaration-only boundaries.
+
 typedef int FILEOP;
 enum STREAM_TAP { STREAM_NULLTAP=-1,STREAM_ABORTTAP=-2 };
 enum STREAM_PRIORITY { STREAM_PRIORITYLOW=150,STREAM_PRIORITYHIGH=50 };
@@ -55,14 +59,13 @@ void FILESYS_callbackop(FILEOP operation,void (*callback)(int,int,void*));
 void FILESYS_priorityop(FILEOP operation,int priority);
 void MEM_clear(void* destination,int size);
 void MEM_copy(void* destination,const void* source,int size);
-// Original names FDR9 B5F844..B5F85C/AED9DC/AEDF58. Actual native
-// BSS bytes911E98/911EC0/911F94 and DWORDs9120E8/9120EC.
+
 bool gbWorldDataBlocksAudioRead,gbAudioInterruptsWorldDataRead,bReadCallbackToggle;
 unsigned int utickreadcallback,uTicksSinceLastAudioReadBailed;
 static int requestidcounter=0;
 static void startnextrequest(STREAMHEADER* strm,int priority);
 static void restartstream(STREAMHEADER* strm,int priority);
-static void readcallback(int,int,void* userdata);
+static void readcallback(int asyncHandle,int resultCode,void* userdata);
 void STREAM_kill(STREAMHANDLE handle);
 void STREAM_cancelrequest(STREAMHANDLE handle,STREAMREQUESTID requestid);
 void STREAM_setgreedystate(STREAMHANDLE handle,int greedystate);
@@ -70,24 +73,21 @@ STREAMCHUNKHDR* STREAM_get(STREAMHANDLE handle);
 void STREAM_release(STREAMHANDLE handle,STREAMCHUNKHDR* chunk);
 bool IsWorldDataStreaming(unsigned int strmhandle);
 
-
 static int validatehandle(STREAMHANDLE handle,STREAMHEADER** strmptr,TAPSTRUCT** tapptr)
 {
     if (!handle) return 1;
     STREAMHEADER* strm=*reinterpret_cast<STREAMHEADER**>(static_cast<std::uintptr_t>(static_cast<unsigned int>(handle)));
-    if (strm->id!=0x4D525453) return 1;
+    if (strm->id!=AUDIO_CHUNK_STREAM_SIGNATURE) return 1;
     *tapptr=reinterpret_cast<TAPSTRUCT*>(static_cast<std::uintptr_t>(static_cast<unsigned int>(handle)));
     *strmptr=strm;
     return 0;
 }
-
 
 static int inbetween(char* startptr,char* endptr,char* ptr)
 {
     if (startptr<=endptr) return ptr>=startptr && ptr<endptr;
     return ptr>=startptr || ptr<endptr;
 }
-
 
 static void decbufferusage(STREAMHEADER* strm,int amount)
 {
@@ -103,7 +103,6 @@ static void decbufferusage(STREAMHEADER* strm,int amount)
     }
 }
 
-
 static REQUESTSTRUCT* getfreerequest(STREAMHEADER* strm)
 {
     reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Lock();
@@ -117,7 +116,6 @@ static REQUESTSTRUCT* getfreerequest(STREAMHEADER* strm)
     reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Unlock();
     return req;
 }
-
 
 static void queuerequest(STREAMHEADER* strm,REQUESTSTRUCT* req)
 {
@@ -137,7 +135,6 @@ static void queuerequest(STREAMHEADER* strm,REQUESTSTRUCT* req)
     reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Unlock();
 }
 
-
 static REQUESTSTRUCT* locaterequest(STREAMHEADER* strm,int requestid)
 {
     int i=requestid&255;
@@ -147,7 +144,6 @@ static REQUESTSTRUCT* locaterequest(STREAMHEADER* strm,int requestid)
     if (req->state==STREAMREQUEST_FREE) return 0;
     return req;
 }
-
 
 static void freerequest(STREAMHEADER* strm,REQUESTSTRUCT* req)
 {
@@ -161,7 +157,6 @@ static void freerequest(STREAMHEADER* strm,REQUESTSTRUCT* req)
     strm->freereq=req;
 }
 
-
 static int filterchunk(STREAMHEADER* strm,STREAMCHUNKHDR* chunk)
 {
     int chunktype=chunk->type;
@@ -172,20 +167,18 @@ static int filterchunk(STREAMHEADER* strm,STREAMCHUNKHDR* chunk)
     return STREAM_ABORTTAP;
 }
 
-
 int STREAM_overhead(int requests,int filters,int taps)
 {
     return requests*static_cast<int>(sizeof(REQUESTSTRUCT)) + filters*static_cast<int>(sizeof(FILTERSTRUCT)) + taps*static_cast<int>(sizeof(TAPSTRUCT)) + static_cast<int>(sizeof(STREAMHEADER)) + 64;
 }
 
-
 STREAMHANDLE STREAM_create(int requests,int filters,int taps,void* buffer,int size)
 {
     int overhead=STREAM_overhead(requests,filters,taps);
     int remaining=size-overhead;
-    if (remaining<0x1800 || requests<2 || requests>256 || filters<1 || filters>16 || taps<1 || taps>filters) return 0;
+    if (remaining<AUDIO_STREAM_MIN_BUFFER_BYTES || requests<2 || requests>256 || filters<1 || filters>16 || taps<1 || taps>filters) return 0;
     STREAMHEADER* strm=static_cast<STREAMHEADER*>(buffer);
-    strm->id=0x4D525453;
+    strm->id=AUDIO_CHUNK_STREAM_SIGNATURE;
     reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Create();
     strm->request=reinterpret_cast<REQUESTSTRUCT*>(static_cast<char*>(buffer)+sizeof(STREAMHEADER));
     strm->requests=requests;
@@ -211,11 +204,11 @@ STREAMHANDLE STREAM_create(int requests,int filters,int taps,void* buffer,int si
     strm->freereq=strm->request;
     MEM_clear(strm->fname,260);
     strm->fhandle=0;
-    if (remaining<0x4000) strm->readblocksize=0x800;
-    else if (remaining<0x8000) strm->readblocksize=0x1000;
-    else if (remaining<0x10000) strm->readblocksize=0x2000;
-    else if (remaining<0x18000) strm->readblocksize=0x4000;
-    else strm->readblocksize=0x8000;
+    if (remaining<AUDIO_STREAM_MIN_BUFFER_FOR_4K_READ_BYTES) strm->readblocksize=AUDIO_STREAM_READ_BLOCK_2K_BYTES;
+    else if (remaining<AUDIO_STREAM_MIN_BUFFER_FOR_8K_READ_BYTES) strm->readblocksize=AUDIO_STREAM_READ_BLOCK_4K_BYTES;
+    else if (remaining<AUDIO_STREAM_MIN_BUFFER_FOR_16K_READ_BYTES) strm->readblocksize=AUDIO_STREAM_READ_BLOCK_8K_BYTES;
+    else if (remaining<AUDIO_STREAM_MIN_BUFFER_FOR_32K_READ_BYTES) strm->readblocksize=AUDIO_STREAM_READ_BLOCK_16K_BYTES;
+    else strm->readblocksize=AUDIO_STREAM_READ_BLOCK_32K_BYTES;
     for (int i=0; i<requests; ++i) {
         REQUESTSTRUCT* req=&strm->request[i];
         req->id=i;
@@ -238,7 +231,6 @@ STREAMHANDLE STREAM_create(int requests,int filters,int taps,void* buffer,int si
     return static_cast<STREAMHANDLE>(reinterpret_cast<std::uintptr_t>(strm->tap));
 }
 
-
 void STREAM_setfilter(STREAMHANDLE handle,int filternum,int mask,int value,int tapnum)
 {
     STREAMHEADER* strm;
@@ -253,7 +245,6 @@ void STREAM_setfilter(STREAMHANDLE handle,int filternum,int mask,int value,int t
     filt->tapnum=tapnum;
 }
 
-
 void STREAM_setpriority(STREAMHANDLE handle,int prioritylow,int priorityhigh)
 {
     STREAMHEADER* strm;
@@ -264,7 +255,6 @@ void STREAM_setpriority(STREAMHANDLE handle,int prioritylow,int priorityhigh)
     }
 }
 
-
 void STREAM_setgreedystate(STREAMHANDLE handle,int greedystate)
 {
     STREAMHEADER* strm;
@@ -274,7 +264,6 @@ void STREAM_setgreedystate(STREAMHANDLE handle,int greedystate)
         if (greedystate && strm->state==STREAM_RUNNING) FILESYS_priorityop(strm->fop,strm->priorityhigh);
     }
 }
-
 
 void STREAM_setgreedylevel(STREAMHANDLE handle,int greedylevel)
 {
@@ -290,7 +279,6 @@ void STREAM_setgreedylevel(STREAMHANDLE handle,int greedylevel)
     }
 }
 
-
 STREAMHANDLE STREAM_taphandle(STREAMHANDLE handle,int tapnum)
 {
     STREAMHEADER* strm;
@@ -298,7 +286,6 @@ STREAMHANDLE STREAM_taphandle(STREAMHANDLE handle,int tapnum)
     if (validatehandle(handle,&strm,&tap) || tapnum<1 || tapnum>strm->taps) return 0;
     return static_cast<STREAMHANDLE>(reinterpret_cast<std::uintptr_t>(&strm->tap[tapnum-1]));
 }
-
 
 int STREAM_tapnum(STREAMHANDLE handle)
 {
@@ -308,7 +295,6 @@ int STREAM_tapnum(STREAMHANDLE handle)
     return tap->tapnum;
 }
 
-
 int STREAM_gettable(STREAMHANDLE handle)
 {
     STREAMHEADER* strm;
@@ -316,7 +302,6 @@ int STREAM_gettable(STREAMHANDLE handle)
     if (validatehandle(handle,&strm,&tap)) return 0;
     return tap->gettable;
 }
-
 
 STREAMSTATE STREAM_state(STREAMHANDLE handle)
 {
@@ -326,7 +311,6 @@ STREAMSTATE STREAM_state(STREAMHANDLE handle)
     return strm->state;
 }
 
-
 int STREAM_bufferusage(STREAMHANDLE handle)
 {
     STREAMHEADER* strm;
@@ -334,7 +318,6 @@ int STREAM_bufferusage(STREAMHANDLE handle)
     if (validatehandle(handle,&strm,&tap)) return 0;
     return strm->bufferusage;
 }
-
 
 int STREAM_buffersize(STREAMHANDLE handle)
 {
@@ -344,7 +327,6 @@ int STREAM_buffersize(STREAMHANDLE handle)
     return static_cast<int>(strm->bufferend-strm->actualbufferstart);
 }
 
-
 bool STREAM_isendofstream(STREAMHANDLE handle)
 {
     STREAMHEADER* strm;
@@ -352,7 +334,6 @@ bool STREAM_isendofstream(STREAMHANDLE handle)
     if (validatehandle(handle,&strm,&tap)) return false;
     return strm->state==STREAM_IDLE && tap->gettable==0;
 }
-
 
 STREAMREQUESTSTATE STREAM_requeststate(STREAMHANDLE handle,STREAMREQUESTID requestid)
 {
@@ -362,7 +343,6 @@ STREAMREQUESTSTATE STREAM_requeststate(STREAMHANDLE handle,STREAMREQUESTID reque
     REQUESTSTRUCT* req=locaterequest(strm,requestid);
     return req ? req->state : STREAMREQUEST_FREE;
 }
-
 
 STREAMREQUESTID STREAM_taprequestid(STREAMHANDLE handle)
 {
@@ -384,14 +364,13 @@ STREAMREQUESTID STREAM_taprequestid(STREAMHANDLE handle)
     return req->id;
 }
 
-
 static int parsechunks(STREAMHEADER* strm)
 {
     REQUESTSTRUCT* req=strm->curreq;
     while (strm->dataend-strm->datatail>=8) {
         STREAMCHUNKHDR* chunk=reinterpret_cast<STREAMCHUNKHDR*>(strm->datatail);
         int chunksize=chunk->size;
-        if (static_cast<unsigned int>(chunksize)&0xFF000000u) {
+        if (static_cast<unsigned int>(chunksize)&AUDIO_STREAM_TAP_ID_MASK) {
             chunk->type=req->endchunkid;
             chunksize=8;
             chunk->size=chunksize;
@@ -440,8 +419,7 @@ static int parsechunks(STREAMHEADER* strm)
     return 0;
 }
 
-
-static void opencallback(int,int,void* userdata)
+static void opencallback(int asyncHandle,int resultCode,void* userdata)
 {
     STREAMHEADER* strm=static_cast<STREAMHEADER*>(userdata);
     strm->fhandle=static_cast<int>(FILESYS_completeop64(strm->fop));
@@ -453,8 +431,7 @@ static void opencallback(int,int,void* userdata)
     } else restartstream(strm,strm->priorityhigh);
 }
 
-
-static void closecallback(int,int,void* userdata)
+static void closecallback(int asyncHandle,int resultCode,void* userdata)
 {
     STREAMHEADER* strm=static_cast<STREAMHEADER*>(userdata);
     FILESYS_completeop(strm->fop);
@@ -462,8 +439,7 @@ static void closecallback(int,int,void* userdata)
     if (strm->fop) FILESYS_callbackop(strm->fop,opencallback);
 }
 
-
-static void readcallback(int,int,void* userdata)
+static void readcallback(int asyncHandle,int resultCode,void* userdata)
 {
     bReadCallbackToggle=true;
     STREAMHEADER* strm=static_cast<STREAMHEADER*>(userdata);
@@ -488,7 +464,6 @@ static void readcallback(int,int,void* userdata)
         startnextrequest(strm,strm->priorityhigh);
     } else restartstream(strm,strm->priorityhigh-1);
 }
-
 
 static void startnextrequest(STREAMHEADER* strm,int priority)
 {
@@ -530,7 +505,6 @@ static void startnextrequest(STREAMHEADER* strm,int priority)
     restartstream(strm,priority);
 }
 
-
 STREAMREQUESTID STREAM_queuefile(STREAMHANDLE handle,const char* fname,int offset,int endchunkid)
 {
     STREAMHEADER* strm;
@@ -553,7 +527,6 @@ STREAMREQUESTID STREAM_queuefile(STREAMHANDLE handle,const char* fname,int offse
     }
     return req->id;
 }
-
 
 STREAMREQUESTID STREAM_queuemem(STREAMHANDLE handle,void* address,int size,int endchunkid)
 {
@@ -584,7 +557,6 @@ STREAMREQUESTID STREAM_queuemem(STREAMHANDLE handle,void* address,int size,int e
     return req->id;
 }
 
-
 STREAMCHUNKHDR* STREAM_get(STREAMHANDLE handle)
 {
     STREAMHEADER* strm;
@@ -592,25 +564,24 @@ STREAMCHUNKHDR* STREAM_get(STREAMHANDLE handle)
     if (validatehandle(handle,&strm,&tap)) return 0;
     if (!tap->gettable) return 0;
     STREAMCHUNKHDR* chunk=reinterpret_cast<STREAMCHUNKHDR*>(tap->getptr);
-    int chunksize=chunk->size&0x00FFFFFF;
+    int chunksize=chunk->size&AUDIO_STREAM_CHUNK_SIZE_MASK;
     chunk->size=chunksize;
     reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Lock();
     int gettable=tap->gettable-chunksize;
     tap->gettable=gettable;
     reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Unlock();
     if (gettable>0) {
-        char* ptr=reinterpret_cast<char*>(chunk)+chunksize;
+        char* nextChunkAddress=reinterpret_cast<char*>(chunk)+chunksize;
         unsigned int tapid=static_cast<unsigned int>(tap->tapnum)<<24;
-        while ((static_cast<unsigned int>(reinterpret_cast<STREAMCHUNKHDR*>(ptr)->size)&0xFF000000u)!=tapid) {
-            STREAMCHUNKHDR* nextchunk=reinterpret_cast<STREAMCHUNKHDR*>(ptr);
-            if (nextchunk->type==-1) ptr=strm->bufferstart;
-            else ptr+=nextchunk->size&0x00FFFFFF;
+        while ((static_cast<unsigned int>(reinterpret_cast<STREAMCHUNKHDR*>(nextChunkAddress)->size)&AUDIO_STREAM_TAP_ID_MASK)!=tapid) {
+            STREAMCHUNKHDR* nextchunk=reinterpret_cast<STREAMCHUNKHDR*>(nextChunkAddress);
+            if (nextchunk->type==-1) nextChunkAddress=strm->bufferstart;
+            else nextChunkAddress+=nextchunk->size&AUDIO_STREAM_CHUNK_SIZE_MASK;
         }
-        tap->getptr=ptr;
+        tap->getptr=nextChunkAddress;
     }
     return chunk;
 }
-
 
 void STREAM_release(STREAMHANDLE handle,STREAMCHUNKHDR* chunk)
 {
@@ -630,7 +601,6 @@ void STREAM_release(STREAMHANDLE handle,STREAMCHUNKHDR* chunk)
         else restartstream(strm,strm->prioritylow);
     }
 }
-
 
 void STREAM_cancelrequest(STREAMHANDLE handle,STREAMREQUESTID requestid)
 {
@@ -659,13 +629,13 @@ void STREAM_cancelrequest(STREAMHANDLE handle,STREAMREQUESTID requestid)
         if (tap->gettable<=0) continue;
         if (inbetween(datastart,startptr,tap->getptr)) {
             unsigned int tapid=static_cast<unsigned int>(tap->tapnum)<<24;
-            char* ptr=startptr;
-            while (ptr!=endptr) {
-                STREAMCHUNKHDR* chunk=reinterpret_cast<STREAMCHUNKHDR*>(ptr);
-                if (chunk->type==-1) ptr=strm->bufferstart;
+            char* chunkCursor=startptr;
+            while (chunkCursor!=endptr) {
+                STREAMCHUNKHDR* chunk=reinterpret_cast<STREAMCHUNKHDR*>(chunkCursor);
+                if (chunk->type==-1) chunkCursor=strm->bufferstart;
                 else {
-                    int chunksize=chunk->size&0x00FFFFFF;
-                    if ((static_cast<unsigned int>(chunk->size)&0xFF000000u)==tapid) {
+                    int chunksize=chunk->size&AUDIO_STREAM_CHUNK_SIZE_MASK;
+                    if ((static_cast<unsigned int>(chunk->size)&AUDIO_STREAM_TAP_ID_MASK)==tapid) {
                         reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Lock();
                         tap->gettable-=chunksize;
                         reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Unlock();
@@ -673,7 +643,7 @@ void STREAM_cancelrequest(STREAMHANDLE handle,STREAMREQUESTID requestid)
                         chunk->type=-2;
                         chunk->size=chunksize;
                     }
-                    ptr+=chunksize;
+                    chunkCursor+=chunksize;
                 }
             }
         } else {
@@ -684,7 +654,6 @@ void STREAM_cancelrequest(STREAMHANDLE handle,STREAMREQUESTID requestid)
         }
     }
 }
-
 
 #pragma optimize("y", off)
 void STREAM_kill(STREAMHANDLE handle)
@@ -698,20 +667,20 @@ void STREAM_kill(STREAMHANDLE handle)
     strm->curreq->state=STREAMREQUEST_CANCELED;
     for (int i=0; i<strm->taps; ++i) strm->tap[i].gettable=0;
     decbufferusage(strm,strm->bufferusage);
-    char* ptr=strm->datastart;
+    char* chunkCursor=strm->datastart;
     int chunksize=0;
-    while (ptr!=strm->datatail) {
-        STREAMCHUNKHDR* chunk=reinterpret_cast<STREAMCHUNKHDR*>(ptr);
-        if (chunk->type==-1) ptr=strm->bufferstart;
+    while (chunkCursor!=strm->datatail) {
+        STREAMCHUNKHDR* chunk=reinterpret_cast<STREAMCHUNKHDR*>(chunkCursor);
+        if (chunk->type==-1) chunkCursor=strm->bufferstart;
         else {
-            chunksize=chunk->size&0x00FFFFFF;
+            chunksize=chunk->size&AUDIO_STREAM_CHUNK_SIZE_MASK;
             chunk->type=-2;
             chunk->size=chunksize;
-            ptr+=chunksize;
+            chunkCursor+=chunksize;
         }
     }
     if (strm->state==STREAM_STOPPED) {
-        if (ptr==strm->bufferstart) {
+        if (chunkCursor==strm->bufferstart) {
             strm->datatail=strm->actualbufferstart;
             strm->bufferstart=strm->actualbufferstart;
         } else {
@@ -724,7 +693,6 @@ void STREAM_kill(STREAMHANDLE handle)
     }
 }
 #pragma optimize("", on)
-
 
 void STREAM_destroy(STREAMHANDLE handle)
 {
@@ -740,7 +708,6 @@ void STREAM_destroy(STREAMHANDLE handle)
     reinterpret_cast<RealSystem::Mutex*>(&strm->mutex)->Destroy();
     if (strm->fhandle) FILESYS_closesync(strm->fhandle,100);
 }
-
 
 static void restartstream(STREAMHEADER* strm,int priority)
 {

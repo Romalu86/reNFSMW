@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/EngineLimits.hpp"
 #include "QueuedFile.hpp"
 #include "../../bware/inc/bList.hpp"
 #include "../../bware/inc/bSlotPool.hpp"
@@ -6,15 +7,12 @@
 
 enum QueuedFileStatus { QWAITING = 0, QREADING = 1, QDONE = 2, QERROR = 3 };
 
-// Descriptive PC-only type name. The 16-byte request parameter member starts
-// at +1C; its default constructor completes before the QueuedFile body.
-// This type name is provisional, not claimed as an original PC identifier.
 struct NativeQueuedFileParams : QueuedFileParams
 {
     NativeQueuedFileParams()
     {
         Priority = QueuedFileDefaultPriority;
-        BlockSize = 0x07ffffff;
+        BlockSize = QUEUED_FILE_DEFAULT_BLOCK_SIZE;
         Compressed = false;
         UncompressedSize = 0;
     }
@@ -23,22 +21,22 @@ struct NativeQueuedFileParams : QueuedFileParams
 class QueuedFile : public bTNode<QueuedFile>
 {
 public:
-    void* pBuf;                  // PC +08
-    const char* Filename;        // +0C
-    int FilePos;                // +10
-    int NumBytes;               // +14
-    int NumRead;                // +18
+    void* pBuf;
+    const char* Filename;
+    int FilePos;
+    int NumBytes;
+    int NumRead;
     NativeQueuedFileParams Params;
-    void* CallbackFunction;     // +2C
-    int CallbackParam;          // +30
-    int CallbackParam2;         // +34
-    int CallbackModeUseParam2;  // +38
-    int Handle;                 // +3C
-    QueuedFileStatus Status;    // +40
-    float StartReadTime;        // +44
-    QueuedFile(void*, const char*, int, int, void*, int, QueuedFileParams*);
+    void* CallbackFunction;
+    int CallbackParam;
+    int CallbackParam2;
+    int CallbackModeUseParam2;
+    int Handle;
+    QueuedFileStatus Status;
+    float StartReadTime;
+    QueuedFile(void* buf, const char* filename, int file_pos, int num_bytes, void* callback_function, int callback_param, QueuedFileParams* params);
     ~QueuedFile();
-    static void* operator new(unsigned int);
+    static void* operator new(unsigned int size);
     static void operator delete(void* memory);
     static int CurrentHandle;
     int GetHandle();
@@ -52,15 +50,15 @@ public:
     int GetNumRead();
     int GetPriority();
     QueuedFileStatus GetStatus();
-    void SetStatus(QueuedFileStatus);
+    void SetStatus(QueuedFileStatus status);
     int IsFinishedAllReading();
     void SetCallbackParam2(int param);
     void CallDoneCallback(int status);
     char* GetDebugPrintHeader();
     void BeginRead();
     static void ReadDoneCallback(int param);
-    static int SortByPriority(QueuedFile* first, QueuedFile* second);
-    static int SortBySeekPosition(QueuedFile* first, QueuedFile* second);
+    static int SortByPriority(QueuedFile* before, QueuedFile* after);
+    static int SortBySeekPosition(QueuedFile* before, QueuedFile* after);
 };
 
 extern SlotPool* QueuedFileSlotPool;
@@ -73,4 +71,3 @@ extern bTList<QueuedFile> WaitingQueuedFileList;
 QUEUEDFILE_INLINE_API void QueuedFile::operator delete(void* memory) { bFree(QueuedFileSlotPool, memory); }
 
 QUEUEDFILE_INLINE_API const char* QueuedFile::GetFilename() { return Filename; }
-

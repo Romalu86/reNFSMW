@@ -1,3 +1,5 @@
+#include "../../Identifiers/SoundFlags.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include "../OldSoundTemplates.hpp"
 #include <cmath>
 #include "../../animation/AnimScene.hpp"
@@ -14,70 +16,59 @@
 #include "../../Generated/Messages/MAIEngineRev.h"
 extern int GameFlowSndState[15];
 
-// PC TypeInfo 0x8ee724; all four original fields traced.
-SndBase::TypeInfo SFXCTL_Physics::s_TypeInfo = {static_cast<int>(0x20000u), const_cast<char*>("SFXCTL_Physics"), &SFXCTL::s_TypeInfo, &SFXCTL_Physics::CreateObject};
-
+SndBase::TypeInfo SFXCTL_Physics::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_PHYSICS), const_cast<char*>("SFXCTL_Physics"), &SFXCTL::s_TypeInfo, &SFXCTL_Physics::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_Physics::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_Physics::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8ee734; all four original fields traced.
-SndBase::TypeInfo SFXCTL_AIPhysics::s_TypeInfo = {static_cast<int>(0x30000u), const_cast<char*>("SFXCTL_AIPhysics"), &SFXCTL_Physics::s_TypeInfo, &SFXCTL_AIPhysics::CreateObject};
 
+SndBase::TypeInfo SFXCTL_AIPhysics::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_AI_PHYSICS), const_cast<char*>("SFXCTL_AIPhysics"), &SFXCTL_Physics::s_TypeInfo, &SFXCTL_AIPhysics::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_AIPhysics::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_AIPhysics::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-// PC TypeInfo 0x8ee744; all four original fields traced.
-SndBase::TypeInfo SFXCTL_TruckPhysics::s_TypeInfo = {static_cast<int>(0xc0000u), const_cast<char*>("SFXCTL_TruckPhysics"), &SFXCTL_AIPhysics::s_TypeInfo, &SFXCTL_TruckPhysics::CreateObject};
 
+SndBase::TypeInfo SFXCTL_TruckPhysics::s_TypeInfo = {static_cast<int>(AUDIO_CONTROLLER_KEY_TRUCK_PHYSICS), const_cast<char*>("SFXCTL_TruckPhysics"), &SFXCTL_AIPhysics::s_TypeInfo, &SFXCTL_TruckPhysics::CreateObject};
 
 SndBase::TypeInfo* SFXCTL_TruckPhysics::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFXCTL_TruckPhysics::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int SFXCTL_AIPhysics::GetController(int index)
 {
     return index == 0 ? 2 : -1;
 }
 
-
 void SFXCTL_AIPhysics::Destroy()
 {
 
 }
 
-
-void SFXCTL_AIPhysics::AttachController(SFXCTL* control)
+void SFXCTL_AIPhysics::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(control); break;
+    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
     }
 }
-
 
 void SFXCTL_Physics::SetupSFX(CSTATE_Base* state)
 {
@@ -85,13 +76,11 @@ void SFXCTL_Physics::SetupSFX(CSTATE_Base* state)
     m_pEAXCar->SetPhysicsCTLPtr(this);
 }
 
-
 void SFXCTL_AIPhysics::SetupSFX(CSTATE_Base* state)
 {
     SndBase::SetupSFX(state);
     m_pEAXCar->SetPhysicsCTLPtr(this);
 }
-
 
 #pragma optimize("s", on)
 void SFXCTL_Physics::InitSFX()
@@ -104,10 +93,9 @@ void SFXCTL_Physics::InitSFX()
     m_tHoldDecel = 0.0f;
     fRedLinePhysRPM = redline;
     RedLineRPM = (redline / fMaxPhysRPM) * 10000.0f;
-    if (GetPhysCar()->GetAttributes()->TruckSndFX()) SetDMIX_Input(11, 0x7fff);
+    if (GetPhysCar()->GetAttributes()->TruckSndFX()) SetDMIX_Input(11, AUDIO_Q15_FULL_LEVEL);
 }
 #pragma optimize("", on)
-
 
 void SFXCTL_AIPhysics::InitSFX()
 {
@@ -116,13 +104,11 @@ void SFXCTL_AIPhysics::InitSFX()
     Zero60Time = 4.5f;
 }
 
-
 SFXCTL_Physics::~SFXCTL_Physics()
 {
     if (mMsgRevEngine) Hermes::Handler::Destroy(mMsgRevEngine);
     if (mMsgRevOff) Hermes::Handler::Destroy(mMsgRevOff);
 }
-
 
 SFXCTL_AIPhysics::SFXCTL_AIPhysics()
 {
@@ -138,7 +124,6 @@ SFXCTL_AIPhysics::SFXCTL_AIPhysics()
     IsCornering = false;
 }
 
-
 SFXCTL_AIPhysics::~SFXCTL_AIPhysics()
 {
 
@@ -149,7 +134,6 @@ static const float SND_AI_RPM_Lengths_FINE[9]={40.0f,40.0f,40.5f,21.0f,12.0f,6.5
 static const float SND_AI_SHORT_TRACK_RPM_Lengths_FINE[9]={40.0f,40.0f,30.5f,12.5f,6.0f,3.5f,2.5999999046325684f,1.5f,1.0f};
 static const float SND_AI_DRIFT_RPM_Lengths_FINE[9]={40.0f,40.0f,40.5f,21.0f,12.0f,7.5f,3.5999999046325684f,2.0f,1.0f};
 static const float SND_AI_DOWNSHIFT_RPMS[9]={6000.0f,6000.0f,5700.0f,6200.0f,6650.0f,7000.0f,7300.0f,7400.0f,7500.0f};
-
 
 float SFXCTL_AIPhysics::GenDeltaRPM()
 {
@@ -176,7 +160,6 @@ float SFXCTL_AIPhysics::GenDeltaRPM()
     return static_cast<float>(RPM_LengthScale*(static_cast<float>(SndBase::m_fDeltaTime)*33.333335876464844f));
 }
 
-
 void SFXCTL_AIPhysics::UpdateAccel(float t )
 {
     float liveFactor=std::fabs(static_cast<float>(AIStateManager.AccelMonitor.AvgMonitor.GetValue()))*5.55555534362793f;
@@ -189,7 +172,6 @@ void SFXCTL_AIPhysics::UpdateAccel(float t )
     IsAccelerating=AIStateManager.GetState()==SND_AI_STATE_ACCEL;
 }
 
-
 void SFXCTL_AIPhysics::UpdateTorque(float t )
 {
     if (IsAccelerating)
@@ -197,7 +179,6 @@ void SFXCTL_AIPhysics::UpdateTorque(float t )
     else
         PhysicsTRQ = smooth(PhysicsTRQ, 0.0f, 50.0f);
 }
-
 
 Gear SFXCTL_AIPhysics::SuggestGear()
 {
@@ -209,7 +190,6 @@ Gear SFXCTL_AIPhysics::SuggestGear()
     if (topGear<GearNumber) GearNumber=topGear;
     return static_cast<Gear>(GearNumber);
 }
-
 
 void SFXCTL_AIPhysics::UpdateGear()
 {
@@ -237,7 +217,6 @@ void SFXCTL_AIPhysics::UpdateGear()
         m_LastGear=static_cast<Gear>(static_cast<int>(m_CurGear)+1);
     }
 }
-
 
 void SFXCTL_AIPhysics::UpdateParams(float t)
 {
@@ -273,7 +252,6 @@ void SFXCTL_AIPhysics::UpdateParams(float t)
     GetPhysCar()->SetVisualRPM(m_pEAXCar->GetFinalAudioRPM());
 }
 
-
 void SFXCTL_Physics::UpdateMixerOutputs()
 {
     const volatile float mixerScale=32767.0f;
@@ -308,7 +286,6 @@ void SFXCTL_Physics::UpdateMixerOutputs()
     SetDMIX_Input(7,0);
 }
 
-
 void SFXCTL_AIPhysics::UpdateRPM(float t )
 {
     if (!m_pShiftCtl->IsActive()) {
@@ -339,7 +316,6 @@ void SFXCTL_AIPhysics::UpdateRPM(float t )
     }
 }
 
-// PC 004C8740; R24 independent native audit in evidence.
 void SFXCTL_Physics::UpdateParams(float t)
 {
     SFXCTL::UpdateParams(t);
@@ -405,7 +381,6 @@ void SFXCTL_Physics::UpdateParams(float t)
     m_pEAXCar->SetThrottle(m_fThrottle);
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SFXCTL_Physics::SFXCTL_Physics()
     : m_fDeltaDesiredSpeed(2),
       mMsgRevEngine(Hermes::Handler::PcCreateMember<MAIEngineRev>(this, &SFXCTL_Physics::MsgRevEngine, UCrc32("QRev"), 0)),
@@ -434,7 +409,6 @@ SFXCTL_Physics::SFXCTL_Physics()
     CarID = -1;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SndBase* SFXCTL_Physics::CreateObject(unsigned int allocator)
 {
     return new (s_TypeInfo.typeName, allocator != 0) SFXCTL_Physics;

@@ -2,8 +2,7 @@
 #include "../../libs/support/utility/UMath.h"
 #include "../World/WCollision.h"
 #include "../../libs/support/utility/UTLVector.h"
-// Original nested interface: FDR0 006FB498. No invented virtual destructor.
-// Collision payload remains forward declared; the original manager itself has two named words.
+
 struct WCollisionInstanceCacheList;
 struct WCollisionBarrierList;
 struct WCollisionTriList;
@@ -15,9 +14,9 @@ class WCollisionMgr
 public:
     WCollisionMgr(unsigned int surface_mask,unsigned int primitive_mask)
         : fSurfaceExclusionMask(surface_mask),fPrimitiveMask(primitive_mask) {}
-    
-    void SetSurfaceExclusionMask(unsigned int);unsigned int GetSurfaceExclusionMask();
-    void SetPrimitiveMask(unsigned int);
+
+    void SetSurfaceExclusionMask(unsigned int surfaceExclusionMask);unsigned int GetSurfaceExclusionMask();
+    void SetPrimitiveMask(unsigned int primitiveMask);
     bool SurfacePassesExclusion(const WSurface& surface) const
     { return (surface.Flags()&fSurfaceExclusionMask)==0; }
     bool StripPassesExclusion(const WCollisionStrip& strip) const
@@ -32,53 +31,49 @@ public:
         unsigned char fAnimated,fType;
         unsigned short fPad;
         const WCollisionInstance* fCInst;
-        WorldCollisionInfo(); // R25 native body004048C0; exact original definition binding provisional.
+        WorldCollisionInfo();
         bool HitSomething() const { return fType!=0; }
     };
-    void ClosestCollisionInfo(const UMath::Vector4*,const WorldCollisionInfo&,const WorldCollisionInfo&,WorldCollisionInfo&);
+    void ClosestCollisionInfo(const UMath::Vector4* seg,const WorldCollisionInfo& first,const WorldCollisionInfo& second,WorldCollisionInfo& result);
     bool GetWorldHeightAtPoint(const UMath::Vector3& pt,float& height,UMath::Vector3* normal);
     bool GetWorldHeightAtPointRigorous(const UMath::Vector3& pt,float& height,UMath::Vector3* normal);
-    void BuildGeomFromWorldObb(const WCollisionObject&,float,Dynamics::Collision::Geometry&,UMath::Vector3&,WSurface&);
-    int CheckHitWorld(const UMath::Vector4*,WorldCollisionInfo&,unsigned int);
-    void GetInstanceList(WCollisionInstanceCacheList&,const UMath::Vector3&,float,bool);
-    void GetObjectList(WCollisionObjectList&,const UMath::Vector3&,float);
-    void GetObjectList(WCollisionObjectList&,const UMath::Vector4*);
-    bool FindFaceInCInst(const UMath::Vector3&,const WCollisionInstance&,WCollisionTri&,float&);
-    bool FindFaceInCInst(const UMath::Matrix4&,const UMath::Vector3&,const WCollisionInstance&,WCollisionTri&,float&);
+    void BuildGeomFromWorldObb(const WCollisionObject& object,float dt,Dynamics::Collision::Geometry& geom,UMath::Vector3& vel,WSurface& surface);
+    int CheckHitWorld(const UMath::Vector4* inputSeg,WorldCollisionInfo& cInfo,unsigned int primMask);
+    void GetInstanceList(WCollisionInstanceCacheList& instList,const UMath::Vector3& pt,float radius,bool cylinderTest);
+    void GetObjectList(WCollisionObjectList& objectList,const UMath::Vector3& pt,float radius);
+    void GetObjectList(WCollisionObjectList& objectList,const UMath::Vector4* seg);
+    bool FindFaceInCInst(const UMath::Vector3& pt,const WCollisionInstance& cInst,WCollisionTri& retFace,float& retDist);
+    bool FindFaceInCInst(const UMath::Matrix4& vectorMat,const UMath::Vector3& endPt,const WCollisionInstance& cInst,WCollisionTri& retFace,float& retDist);
     class ICollisionHandler
     {
     public:
-        
-        virtual bool OnWCollide(const WorldCollisionInfo&, const UMath::Vector3&, void*) = 0;
+
+        virtual bool OnWCollide(const WorldCollisionInfo& cInfo, const UMath::Vector3& cPoint, void* userdata) = 0;
     };
-    // Original four-argument overload, distinct from the BarrierList overload with a fifth bool.
-    bool Collide(Dynamics::Collision::Geometry*,const WCollisionInstanceCacheList*,ICollisionHandler*,void*);
-    bool Collide(Dynamics::Collision::Geometry*,const WCollisionBarrierList*,ICollisionHandler*,void*,bool);
+
+    bool Collide(Dynamics::Collision::Geometry* geom,const WCollisionInstanceCacheList* instanceList,ICollisionHandler* results,void* userdata);
+    bool Collide(Dynamics::Collision::Geometry* geom,const WCollisionBarrierList* barrierList,ICollisionHandler* results,void* userdata,bool force_single_sided);
 private:
     friend struct WorldQueryBindings;
-    // PrepareRegion calls these private list builders in both supplied
-    // binaries. A member-specific friend cannot be declared here because
-    // WCollider itself needs the nested WorldCollisionInfo type above.
-    // Restore that access relation; the original friend syntax is unproved.
+
     friend class WCollider;
-    bool GetWorldNormal(const WCollisionInstanceCacheList*,const WCollisionBarrierList*,const UMath::Vector4*,WorldCollisionInfo&);
-    // Own PS2 procedure01900838; distinct instance-cache overload7732B0.
-    bool GetBarrierNormal(const WCollisionInstanceCacheList&,const UMath::Vector4*,WorldCollisionInfo&);
-    bool FindFaceInTriStrip(const UMath::Matrix4&,const UMath::Vector3&,const WCollisionStripSphere*,const WCollisionStrip*,float&,WCollisionTri&);
-    void GetBarrierList(WCollisionBarrierList&,const UMath::Vector3&,float);
-    bool GetBarrierNormal(const WCollisionBarrierList&,const UMath::Vector4*,WorldCollisionInfo&);
-    void GetObjectListGuts(const UTL::Vector<unsigned int,16>&,WCollisionObjectList&,const UMath::Vector3&,float);
-    void GetInstanceListGuts(const UTL::Vector<unsigned int,16>&,WCollisionInstanceCacheList&,const UMath::Vector3&,float,bool);
-    void GetInstanceListGuts(const UTL::Vector<unsigned int,16>&,WCollisionInstanceCacheList&,const UMath::Vector4*);
-    void GetInstanceList(WCollisionInstanceCacheList&,const UMath::Vector4*);
-    void GetTriList(const WCollisionInstanceCacheList&,const UMath::Vector3&,float,WCollisionTriList&);
-    void GetBarrierList(WCollisionBarrierList&,const WCollisionInstanceCacheList&,const UMath::Vector3&,float);
-    bool FindFaceInTriStrip(const UMath::Vector3&,const WCollisionStripSphere*,const WCollisionStrip*,WCollisionTri&);
-    bool GetClosestIntersectingBarrier(const WCollisionBarrierList&,const UMath::Vector4*,WorldCollisionInfo&);
+    bool GetWorldNormal(const WCollisionInstanceCacheList* instList,const WCollisionBarrierList* barrierList,const UMath::Vector4* seg,WorldCollisionInfo& cInfo);
+
+    bool GetBarrierNormal(const WCollisionInstanceCacheList& instances,const UMath::Vector4* segment,WorldCollisionInfo& info);
+    bool FindFaceInTriStrip(const UMath::Matrix4& vectorMat,const UMath::Vector3& pt,const WCollisionStripSphere* sp,const WCollisionStrip* strip,float& faceY,WCollisionTri& retFace);
+    void GetBarrierList(WCollisionBarrierList& barrierList,const UMath::Vector3& pos,float radius);
+    bool GetBarrierNormal(const WCollisionBarrierList& barrierList,const UMath::Vector4* testSegment,WorldCollisionInfo& cInfo);
+    void GetObjectListGuts(const UTL::Vector<unsigned int,16>& nodeInds,WCollisionObjectList& objectList,const UMath::Vector3& pt,float radius);
+    void GetInstanceListGuts(const UTL::Vector<unsigned int,16>& nodeInds,WCollisionInstanceCacheList& instList,const UMath::Vector3& inPt,float radius,bool cylinderTest);
+    void GetInstanceListGuts(const UTL::Vector<unsigned int,16>& nodeInds,WCollisionInstanceCacheList& instList,const UMath::Vector4* seg);
+    void GetInstanceList(WCollisionInstanceCacheList& instList,const UMath::Vector4* seg);
+    void GetTriList(const WCollisionInstanceCacheList& instList,const UMath::Vector3& pt,float radius,WCollisionTriList& triList);
+    void GetBarrierList(WCollisionBarrierList& barrierList,const WCollisionInstanceCacheList& instList,const UMath::Vector3& pos,float radius);
+    bool FindFaceInTriStrip(const UMath::Vector3& pt,const WCollisionStripSphere* sp,const WCollisionStrip* strip,WCollisionTri& retFace);
+    bool GetClosestIntersectingBarrier(const WCollisionBarrierList& barrierList,const UMath::Vector4* testSegment,WorldCollisionInfo& cInfo);
     unsigned int fSurfaceExclusionMask,fPrimitiveMask;
 };
 
-// R25: native004048C0..00404962. Both initial vectors are (0,0,0,1), not all-zero.
 inline WCollisionMgr::WorldCollisionInfo::WorldCollisionInfo()
     : fBle(), fObj(0), fDist(0.0f), fAnimated(0), fType(0), fPad(0), fCInst(0)
 {

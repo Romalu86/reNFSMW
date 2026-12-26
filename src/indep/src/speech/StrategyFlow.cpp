@@ -1,3 +1,4 @@
+#include "../Identifiers/Events.hpp"
 #include "SoundAI.h"
 #include <algorithm>
 #include "PursuitFlow.h"
@@ -10,13 +11,11 @@
 #include "../Generated/Messages/MNotifySpeechStatus.h"
 #include "../interfaces/simables/IAI.h"
 
-
 void Speech::StrategyFlow::Reset()
 {
     this->Terminal();
     this->SpeechFlow::Reset();
 }
-
 
 void Speech::StrategyFlow::Terminal()
 {
@@ -32,7 +31,6 @@ void Speech::StrategyFlow::Terminal()
     this->mT_requested = Timer(0);
 }
 
-
 bool Speech::StrategyFlow::IsTransitionable()
 {
     if (this->mState == kTransition || this->mState == kWaiting) {
@@ -40,7 +38,6 @@ bool Speech::StrategyFlow::IsTransitionable()
     }
     return false;
 }
-
 
 void Speech::StrategyFlow::CullCheck()
 {
@@ -50,7 +47,6 @@ void Speech::StrategyFlow::CullCheck()
     }
 }
 
-
 #pragma optimize("s", on)
 void Speech::StrategyFlow::Lost()
 {
@@ -58,7 +54,6 @@ void Speech::StrategyFlow::Lost()
     if (ai->GetPursuitState() != SoundAI::kInactive) ChangeStateTo(kTerminal);
 }
 #pragma optimize("", on)
-
 
 void Speech::StrategyFlow::Outcome()
 {
@@ -96,7 +91,6 @@ void Speech::StrategyFlow::Outcome()
     }
     this->ChangeStateTo(kWaiting);
 }
-
 
 void Speech::StrategyFlow::Update()
 {
@@ -136,7 +130,6 @@ void Speech::StrategyFlow::Update()
     }
 }
 
-
 Speech::StrategyFlow::~StrategyFlow()
 {
     if (this->mMsgReqBackup != 0) {
@@ -150,7 +143,6 @@ Speech::StrategyFlow::~StrategyFlow()
     }
 }
 
-
 void Speech::StrategyFlow::MessageReqBackup(const MReqBackup &message)
 {
     this->mBackupType = message.GetBackupType();
@@ -161,7 +153,6 @@ void Speech::StrategyFlow::MessageReqBackup(const MReqBackup &message)
     }
 }
 
-
 void Speech::StrategyFlow::MessageBackupDenied(const MReqBackup &message)
 {
     this->mBackupType = message.GetBackupType();
@@ -171,7 +162,6 @@ void Speech::StrategyFlow::MessageBackupDenied(const MReqBackup &message)
         this->ChangeStateTo(kReqBackup);
     }
 }
-
 
 void Speech::StrategyFlow::MessageEventComplete(const MNotifySpeechStatus &message)
 {
@@ -200,7 +190,6 @@ void Speech::StrategyFlow::MessageEventComplete(const MNotifySpeechStatus &messa
     }
 }
 
-// PC 0070D750; R24 independent native audit in evidence.
 void Speech::StrategyFlow::CallToPos()
 {
     SoundAI* ai = SoundAI::Get();
@@ -230,7 +219,6 @@ void Speech::StrategyFlow::CallToPos()
     ChangeStateTo(kWaiting);
 }
 
-// PC 0071A4B0; R24 independent native audit in evidence.
 #pragma optimize("y", off)
 void Speech::StrategyFlow::SoloCheck()
 {
@@ -272,7 +260,6 @@ void Speech::StrategyFlow::SoloCheck()
 }
 #pragma optimize("", on)
 
-// PC 00714AA0; R24 independent native audit in evidence.
 #pragma optimize("y", off)
 void Speech::StrategyFlow::Waiting()
 {
@@ -361,7 +348,6 @@ void Speech::StrategyFlow::Waiting()
 }
 #pragma optimize("", on)
 
-// PC 0071E480; R24 independent native audit in evidence.
 void Speech::StrategyFlow::ReqBackup()
 {
     SoundAI* ai = SoundAI::Get();
@@ -426,7 +412,6 @@ void Speech::StrategyFlow::ReqBackup()
     }
 }
 
-// PC 00714EE0; R24 independent native audit in evidence.
 #pragma inline_depth(0)
 void Speech::StrategyFlow::Outrun()
 {
@@ -477,13 +462,12 @@ void Speech::StrategyFlow::Outrun()
 }
 #pragma inline_depth()
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 Speech::StrategyFlow::StrategyFlow()
     : mFlags(0), mLOSCount(0), mFormationCount(0), mFormationType(0),
       mBackupType(0), mT_requested(0), mLastBackupType(0),
       mMsgReqBackup(Hermes::Handler::PcCreateMember<MReqBackup>(this, &StrategyFlow::MessageReqBackup, UCrc32("Request"), 0)),
       mMsgBackupDenied(Hermes::Handler::PcCreateMember<MReqBackup>(this, &StrategyFlow::MessageBackupDenied, UCrc32("ReqDenied"), 0)),
-      mMsgNotifyEventCompletion(Hermes::Handler::PcCreateMember<MNotifySpeechStatus>(this, &StrategyFlow::MessageEventComplete, UCrc32(0x20D60DBFu), 0))
+      mMsgNotifyEventCompletion(Hermes::Handler::PcCreateMember<MNotifySpeechStatus>(this, &StrategyFlow::MessageEventComplete, UCrc32(GAME_MSG_GAME_MESSAGE_CHANNEL), 0))
 {
-    // Native leaves mDistance and mSpeed uninitialized. SpeechFlow initializes its three scalars.
+
 }

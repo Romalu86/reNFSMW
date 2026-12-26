@@ -4,8 +4,6 @@
 
 extern unsigned int FEKeyTypeSize[7];
 
-
-
 #pragma inline_depth(0)
 #pragma optimize("y", off)
 void FETypeNode::AddField(const char* fieldName, int type)
@@ -18,8 +16,6 @@ void FETypeNode::AddField(const char* fieldName, int type)
 }
 #pragma optimize("", on)
 #pragma inline_depth()
-
-
 
 unsigned int FETypeNode::GetTypeSize()
 {

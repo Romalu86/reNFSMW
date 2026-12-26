@@ -1,3 +1,5 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../SND_GEN/ENVIRO_AEMS.h"
 #include "../EAXSndUtil.h"
@@ -9,7 +11,6 @@
 #include "../STICH_Playback.h"
 #include "../../../bware/inc/bware.hpp"
 #include "../../Misc/Table.hpp"
-// Native885B40 builds this graph from exactly5 pairs at8F1F24.
 #pragma bss_seg(push)
 #pragma data_seg(push)
 #pragma bss_seg()
@@ -17,15 +18,14 @@
 static bVector2 RoadNoiseVolumePoints[5]= {bVector2(0.0f, 0.0f),bVector2(60.0f, 28000.0f),bVector2(100.0f, 32500.0f),bVector2(150.0f, 24500.0f),bVector2(175.0f, 18000.0f)};
 #pragma data_seg(pop)
 #pragma bss_seg(pop)
-
 Graph RoadNoiseVolGraph(RoadNoiseVolumePoints,5);
-// Native CRT initializer00885B60 supplies these exact float32 bits.
+
 Slope RoadNoiseSpeedToPitch(1500.0f,4500.0f,0.0f,100.0f);
 extern int RoadNoiseVolumes[9];
 
-// PC TypeInfo 0x8efa8c; all four original fields traced.
+
 #pragma data_seg(push, ".data$462")
-SndBase::TypeInfo CARSFX_RoadNoise::s_TypeInfo = {static_cast<int>(0x20080u), const_cast<char*>("CARSFX_RoadNoise"), &SndBase::s_TypeInfo, &CARSFX_RoadNoise::CreateObject};
+SndBase::TypeInfo CARSFX_RoadNoise::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_ROAD_NOISE), const_cast<char*>("CARSFX_RoadNoise"), &SndBase::s_TypeInfo, &CARSFX_RoadNoise::CreateObject};
 #pragma data_seg(pop)
 
 
@@ -65,13 +65,13 @@ void CARSFX_RoadNoise::SetupSFX(CSTATE_Base* state)
 }
 
 
-void CARSFX_RoadNoise::AttachController(SFXCTL* control)
+void CARSFX_RoadNoise::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 1: m_pWheelCtl = static_cast<SFXCTL_Wheel*>(control); break;
-    case 11: m_pRightWheelPos = static_cast<SFXCTL_3DRightWheelPos*>(control); break;
-    case 12: m_pLeftWheelPos = static_cast<SFXCTL_3DLeftWheelPos*>(control); break;
+    case 1: m_pWheelCtl = static_cast<SFXCTL_Wheel*>(psfxctl); break;
+    case 11: m_pRightWheelPos = static_cast<SFXCTL_3DRightWheelPos*>(psfxctl); break;
+    case 12: m_pLeftWheelPos = static_cast<SFXCTL_3DLeftWheelPos*>(psfxctl); break;
     }
 }
 
@@ -135,7 +135,7 @@ void CARSFX_RoadNoise::InitSFX()
     }
 }
 
-// Native CRT initializer00885B10 supplies these exact float32 bits.
+
 Slope RoadNoiseTransitionPitchSlope(3600.0f,4400.0f,12.0f,60.0f);
 int GetRoadNoiseTransitionVol(FXROADNOISE_TRANSITION ID);
 
@@ -162,7 +162,7 @@ SndBase* CARSFX_RoadNoise::CreateObject(unsigned int allocator)
     return new (GetStaticTypeInfo()->typeName, true) CARSFX_RoadNoise;
 }
 
-// PC 004E6790; R24 independent native audit in evidence.
+
 void CARSFX_RoadNoise::Destroy()
 {
     for (int n = 0; n < 2; ++n) {
@@ -179,13 +179,13 @@ void CARSFX_RoadNoise::Destroy()
     }
 }
 
-// PC 004DB000; R24 independent native audit in evidence.
+
 void CARSFX_RoadNoise::Play(FXROADNOISE_LOOP ID, int side)
 {
     delete m_pRoadNoiseControl[side];
     ::delete m_pStitchLoopControl[side];
     if (static_cast<int>(ID) >= 8) {
-        m_pStitchLoopControl[side] = ::new (__FILE__, __LINE__) cStitchLoop(0x4B41DEC8u);
+        m_pStitchLoopControl[side] = ::new (__FILE__, __LINE__) cStitchLoop(ATTR_COLLECTION_SCRAPE);
     } else {
         g_pEAXSound->SetCsisName(this);
         m_pRoadNoiseControl[side] = new Csis::FX_ROADNOISE(static_cast<int>(ID), 0, 4096, 0,
@@ -194,7 +194,7 @@ void CARSFX_RoadNoise::Play(FXROADNOISE_LOOP ID, int side)
     }
 }
 
-// PC 004DAD70; R24 independent native audit in evidence.
+
 void CARSFX_RoadNoise::GenerateRoadNoise()
 {
     const float nativeRoadSpeed = GetPhysCar()->GetVelocityMagnitudeMPH();
@@ -246,7 +246,7 @@ void CARSFX_RoadNoise::GenerateRoadNoise()
     m_nRTRoadNoisePitch = static_cast<int>(nativeRightPitch);
 }
 
-// PC 004F3600; R24 independent native audit in evidence.
+
 void CARSFX_RoadNoise::ProcessUpdate()
 {
     SetDMIX_Input(0, 0);
@@ -322,7 +322,7 @@ void CARSFX_RoadNoise::ProcessUpdate()
             m_pRoadNoiseControl[n]->SetPitch(GeneratedPitch);
             m_pRoadNoiseControl[n]->SetAzimuth(GetDMixAzimuthOutput(AzSlot));
             m_pRoadNoiseControl[n]->SetFilter_Effects_Wet_FX(GetDMixLevelOutput(15));
-            if (nativeCurrentTerrain.GetCollection() == 0xD929E923u || nativeCurrentTerrain.GetCollection() == 0xC1C577D6u) {
+            if (nativeCurrentTerrain.GetCollection() == WORLD_ATTRIBUTE_KEY_DIRT || nativeCurrentTerrain.GetCollection() == ATTR_COLLECTION_LOOSE_ROAD_SURFACE) {
                 if (m_pRoadNoiseControl[n]) m_pRoadNoiseControl[n]->SetSecondaryNoise(1);
             }
             m_pRoadNoiseControl[n]->CommitMemberData();

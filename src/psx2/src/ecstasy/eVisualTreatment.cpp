@@ -1,16 +1,14 @@
-
+#include "../../../indep/src/Identifiers/GraphicsValues.hpp"
+#include "../../../indep/src/Identifiers/Graphics.hpp"
 #include "../../../indep/src/world/VisualTreatment.h"
 #include "../../../indep/src/ecstasy/Texture.hpp"
 #include "../../../indep/bware/inc/bware.hpp"
 #include <new>
 
-// PC006C39C0 is exactly RET. Original own OpenVisualTreatment scope00CF0D4C;
-// the PC allocation is performed by the separate lazy Get boundary below.
 void OpenVisualTreatment()
 {
 }
 
-// PC 006C39D0..006C39D1; PS2 CloseVisualTreatment__Fv.
 void CloseVisualTreatment()
 {
 
@@ -23,11 +21,9 @@ void CloseVisualTreatment()
 #include "../../../indep/src/misc/GameFlow.hpp"
 #include "../../../indep/src/world/ScreenEffects.hpp"
 
-IVisualTreatmentPlat* pVisualTreatmentPlat; //00982AF0; original FDR11 C72284.
+IVisualTreatmentPlat* pVisualTreatmentPlat;
 void __fastcall BindVisualTreatmentParameters(IVisualTreatmentPlat* treatment);
 
-// PC006DC350..006DC3B3. Base failure/derived failure cleanup is the ordinary
-// C++ construction unwind. No unknown PC fields are initialized.
 IVisualTreatmentPlat::IVisualTreatmentPlat()
     : IVisualTreatment()
 {
@@ -35,8 +31,6 @@ IVisualTreatmentPlat::IVisualTreatmentPlat()
     BindVisualTreatmentParameters(this);
 }
 
-// PC006DFAF0..006DFB5C; original Get scope00CF0CE0. The PC is a lazy
-// singleton and retains the actual576-byte allocation and null path.
 IVisualTreatment* IVisualTreatment::Get()
 {
     if (!pVisualTreatmentPlat)
@@ -99,7 +93,7 @@ void IVisualTreatmentPlat::UpdateVisualLookTexture()
     float position=0.0f;
     for (unsigned int i=0; i<horizontalLookupWidth; ++i)
     {
-        // PC 006C3B85: upper bound first, including the unordered case.
+
         float value=GetValueFromSpline(position,&BlackBloomCurve);
         value=value<1.0f ? value : 1.0f;
         value=value>0.0f ? value : 0.0f;
@@ -112,7 +106,7 @@ void IVisualTreatmentPlat::UpdateVisualLookTexture()
         value=value<1.0f ? value : 1.0f;
         value=value>0.0f ? value : 0.0f;
         const unsigned int detail=static_cast<unsigned int>(value*255.0f);
-        pixels[i]=0xff000000u | (black<<16) | ((colour&255u)<<8) | (detail&255u);
+        pixels[i]=VISUAL_TREATMENT_LOOKUP_ALPHA | (black<<16) | ((colour&255u)<<8) | (detail&255u);
         position+=1.0f/255.0f;
     }
     horizontalLookupTexture->UnlockRect(0);
@@ -167,7 +161,7 @@ void IVisualTreatmentPlat::ApplyVisualTreatmentParameters(GraphicsEffect* shader
     shader->Effect->SetFloat(parameterHandles[brightnessHandle],PulseBrightness+1.0f);
     shader->Effect->SetFloat(parameterHandles[vignetteHandle],PursuitBreakerBlend);
     const bool flush=QueryFlushAccumulationBuffer()!=0;
-    Attrib::Gen::visuallookeffect blur(0xBFA7B6ACu,0,0);
+    Attrib::Gen::visuallookeffect blur(GRAPHICS_KEY_VISUAL_TREATMENT_BLUR,0,0);
     if (flush)
     {
         shader->Effect->SetFloat(parameterHandles[offsetHandle],0.0f);
@@ -197,7 +191,7 @@ void IVisualTreatmentPlat::RenderVisualLook(bool finish)
 {
     GraphicsEffect* shader=graphicsEffects[16];
     const bool split=shader->ShadowTechniqueShaderLevels[0]==1;
-    // PC 006D53EF and 006D540C select the first surface in separate branches.
+
     IDirect3DSurface9* target;
     if (!finish)
         target=postProcessSurfaces[(postProcessTextureIndex+1)%2];

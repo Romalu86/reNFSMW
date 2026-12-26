@@ -12,10 +12,7 @@ enum ePlayerHudType {
     PHT_SPLIT2=4, PHT_DRAG_SPLIT1=5, PHT_DRAG_SPLIT2=6
 };
 enum ePlayerList { PLAYER_ALL=0, PLAYER_LOCAL=1, PLAYER_REMOTE=2, PLAYER_MAX=3 };
-// Original declarations plus the observed PC-only bool dispatch at native +8.
-// PcIsLocalPlayer is a journaled temporary name: the LocalPlayer override returns
-// true and the RemotePlayer table counterpart returns false. This establishes
-// this dispatch entry, not the complete inherited/allocating ABI.
+
 class IPlayer : public UTL::COM::IUnknown,
                 public UTL::Collections::ListableSet<IPlayer,8,ePlayerList,PLAYER_MAX> {
 public:
@@ -24,12 +21,12 @@ protected:
     IPlayer(UTL::COM::Object* owner);
     virtual ~IPlayer();
 private:
-    IPlayer(const IPlayer&);
-    IPlayer& operator=(const IPlayer&);
+    IPlayer(const IPlayer& player);
+    IPlayer& operator=(const IPlayer& other);
 public:
-    // The native base table has twenty pure dispatch slots after its destructor.
+
     virtual ISimable* GetSimable() const = 0;
-    virtual bool PcIsLocalPlayer() const = 0; // R26 native slot+8; original spelling unknown.
+    virtual bool PcIsLocalPlayer() const = 0;
     virtual const UMath::Vector3& GetPosition() const = 0;
     virtual bool SetPosition(const UMath::Vector3& position) = 0;
     virtual PlayerSettings* GetSettings() const = 0;
@@ -50,12 +47,9 @@ public:
     virtual bool ToggleGameBreaker() = 0;
 };
 
-
 inline void* IPlayer::_IHandle() { return reinterpret_cast<void*>(&IPlayer::_IHandle); }
-
 
 inline IPlayer::IPlayer(UTL::COM::Object* object)
     : UTL::COM::IUnknown(object, _IHandle()) {}
-
 
 inline IPlayer::~IPlayer() {}

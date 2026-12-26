@@ -1,3 +1,8 @@
+#include "../Identifiers/GraphicsValues.hpp"
+#include "../Identifiers/CarRenderingFlags.hpp"
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Graphics.hpp"
 #include <float.h>
 #include "CarRenderInfo.hpp"
 #include "../Render/RenderConn.h"
@@ -20,14 +25,13 @@ void RenderConn::Pkt_Car_Service::HidePart(const UCrc32& partname)
 #include "Skids.hpp"
 #include "../../libs/support/utility/FastMem.h"
 
-// Original CPP-local type FDR30@0182F2D0. PC vector alignment differs from PS2.
 struct TireState : public bTNode<TireState> {
     struct Effect {
         bool mNeedsLazyInit;
         unsigned int mEmitterKey;
         EmitterGroup* mGroup;
         float mMinVel,mMaxVel;
-        int mZeroParticleFrameCount; // Native+14; explicitly provisional R20 name.
+        int mZeroParticleFrameCount;
         Effect() : mNeedsLazyInit(false),mEmitterKey(0),mGroup(0),mMinVel(0.0f),mMaxVel(0.0f),mZeroParticleFrameCount(0) {}
         ~Effect() { if (mGroup) mGroup->UnSubscribe(); }
         void ResetGroup() {
@@ -36,7 +40,7 @@ struct TireState : public bTNode<TireState> {
         }
         void LazyInit();
         void Set(const TireEffectRecord& record);
-        void Update(float,const bVector3*,const bMatrix4*,float,const bVector4&);
+        void Update(float speed,const bVector3* car_velocity,const bMatrix4* car_matrix,float dT,const bVector4& pos);
         EmitterGroup* GetEmitterGroup();
     };
     __declspec(align(16)) bVector4 mPrevTirePos;
@@ -55,31 +59,29 @@ struct TireState : public bTNode<TireState> {
     }
     void UpdateWorld(const WCollider* wc,bool rain,bool flat);
     void KillSkids();
-    void DoFX(float,float,float,const bVector3*,const bMatrix4*,float);
-    void DoSkids(float,const bVector3*,const bMatrix4*,const bMatrix4*,float);
+    void DoFX(float slip,float skid,float speed,const bVector3* car_velocity,const bMatrix4* car_matrix,float dT);
+    void DoSkids(float intensity,const bVector3* deltaPos,const bMatrix4* tirematrix,const bMatrix4* bodymatrix,float SkidWidth);
 private:
     void SetSurface(const SimSurface& surface);
 };
-// Original own symbol0182F2AC; native constructor74549E..7454B4 links
-// this actual list at009B3520. The bTList constructor initializes its sentinel.
+
 #pragma bss_seg(push, ".bss$W44")
 bTList<TireState> gTireStateList;
 #pragma bss_seg(pop)
 
-// PC00738C60; callback keeps the original named inline reset boundary.
 void NotifyTireStateEffectOfEmitterDelete(void* tire_state_effect,EmitterGroup* grp )
 {
     static_cast<TireState::Effect*>(tire_state_effect)->ResetGroup();
 }
-// PC007451D0; all early returns and temporary Attrib cleanup retained.
+
 void TireState::Effect::LazyInit()
 {
-    if (mGroup) { mGroup->mFlags|=0x80000u; mGroup->UnSubscribe(); }
+    if (mGroup) { mGroup->mFlags|=EMITTER_FLAGS_OLD_SURFACE_EFFECT; mGroup->UnSubscribe(); }
     mGroup=0;
-    if (mEmitterKey==0 || mEmitterKey==0xEEC2271Au) return;
+    if (mEmitterKey==0 || mEmitterKey==ATTR_COLLECTION_DEFAULT_COLLECTION) return;
     Attrib::Gen::emittergroup atr(mEmitterKey,0,0);
     if (!atr.mCollection) return;
-    mGroup=gEmitterSystem.CreateEmitterGroup(atr.GetConstCollection(),0x40000000u);
+    mGroup=gEmitterSystem.CreateEmitterGroup(atr.GetConstCollection(),EMITTER_FLAGS_CAR_RENDER);
     if (mGroup) {
         mGroup->Enable();
         mGroup->SubscribeToDeletion(this,NotifyTireStateEffectOfEmitterDelete);
@@ -87,7 +89,7 @@ void TireState::Effect::LazyInit()
     mNeedsLazyInit=false;
     mZeroParticleFrameCount=0;
 }
-// PC00738EA4..00738ED8; full original Set body in SetSurface.
+
 void TireState::Effect::Set(const TireEffectRecord& record)
 {
     unsigned int collection=record.mEmitter.GetCollectionKey();
@@ -99,7 +101,7 @@ void TireState::Effect::Set(const TireEffectRecord& record)
         mZeroParticleFrameCount=0;
     }
 }
-// PC007453A0; all explicit source and automatic member construction retained.
+
 TireState::TireState() : mWPos(0.025f),mSkidMaker()
 {
     mRoll=0.0f;
@@ -115,7 +117,7 @@ TireState::TireState() : mWPos(0.025f),mSkidMaker()
     Prev=new_prev;
     Next=&gTireStateList.HeadNode;
 }
-// PC007454D0. Effect members, SimSurface and SkidMaker clean up automatically.
+
 TireState::~TireState()
 {
     KillSkids();
@@ -124,16 +126,16 @@ TireState::~TireState()
     prev_node->Next=next_node;
     next_node->Prev=prev_node;
 }
-// PC00738D40, independently referenced jump00736B50.
+
 void TireState::KillSkids() { mSkidMaker.MakeNoSkid(); }
-// PC007451A0.
+
 void KillSkidsOnRaceRestart()
 {
     for (TireState* ts=static_cast<TireState*>(gTireStateList.HeadNode.Next);
          ts!=reinterpret_cast<TireState*>(&gTireStateList.HeadNode);ts=static_cast<TireState*>(ts->Next)) ts->KillSkids();
     DeleteAllSkids();
 }
-// PC00738D50; independent range selection order slip/slide/drive retained.
+
 void TireState::SetSurface(const SimSurface& surface)
 {
     unsigned int numslip=surface.Num_TireSlipEffects();
@@ -150,7 +152,7 @@ void TireState::SetSurface(const SimSurface& surface)
     mDriveFX.Set(drive_record);
     mSkidFX.Set(slide_record);
 }
-// PC00738F50; coordinate conversion and effect-refresh predicates follow PC.
+
 void TireState::UpdateWorld(const WCollider* wc,bool rain,bool flat)
 {
     UMath::Vector3 pt;
@@ -168,11 +170,10 @@ void TireState::UpdateWorld(const WCollider* wc,bool rain,bool flat)
     mGroundPos.x=ground.z;
 }
 
-// PC-only global spelling provisional: native 008F2260 scales animation ranges.
 extern float renderModifier;
-// PC00739060: explicitly empty original override, installed at native vtable008B5250.
+
 void CarRenderConn::OnAttributeChange(const Attrib::Collection* collection ,unsigned int attribkey ) {}
-// PC00739070.
+
 void CarRenderConn::OnEvent(EventID id)
 {
     switch (id) {
@@ -182,7 +183,7 @@ void CarRenderConn::OnEvent(EventID id)
     default: break;
     }
 }
-// Complete inline body in PC007459F7..00745A39. Unordered distance is accepted.
+
 bool CarRenderConn::TestVisibility(float distance)
 {
     if (INIS::Get()) return true;
@@ -191,7 +192,7 @@ bool CarRenderConn::TestVisibility(float distance)
     if (!visible) return false;
     return !(mDistanceToView>distance);
 }
-// PC00745BC0. Bit tests and final three stores retain native order.
+
 void CarRenderConn::UpdateParts(float dT ,const RenderConn::Pkt_Car_Service& data)
 {
     if (mPartState.Words[0]==data.mPartState.Words[0] &&
@@ -207,7 +208,7 @@ void CarRenderConn::UpdateParts(float dT ,const RenderConn::Pkt_Car_Service& dat
     mPartState.Words[1]=data.mPartState.Words[1];
     mPartState.Words[2]=data.mPartState.Words[2];
 }
-// PC00747510: hide transition only; engine effects precede pipe effects.
+
 void CarRenderConn::Hide(bool b)
 {
     if (GetFlag(CF_HIDDEN)==b) return;
@@ -221,7 +222,7 @@ void CarRenderConn::Hide(bool b)
     for (Effect* effect=static_cast<Effect*>(mPipeEffects.HeadNode.Next);
          effect!=reinterpret_cast<Effect*>(&mPipeEffects.HeadNode);effect=static_cast<Effect*>(effect->Next)) effect->Stop();
 }
-// PC00756660; short circuit, packet construction and failure cleanup retained.
+
 void CarRenderConn::OnFetch(float dT)
 {
     bool visible=(mLastVisibleFrame>=mLastRenderFrame && mLastVisibleFrame!=0) || IsViewAnchor();
@@ -229,7 +230,7 @@ void CarRenderConn::OnFetch(float dT)
     if (Service(&data)) { Hide(false); Update(data,dT); }
     else Hide(true);
 }
-// PC007459F0. PC conversion constant is 0.017453f, not a higher precision pi/180.
+
 void CarRenderConn::UpdateSteering(float dT,const RenderConn::Pkt_Car_Service& data)
 {
     if (!TestVisibility(renderModifier*100.0f)) {
@@ -258,15 +259,14 @@ void CarRenderConn::UpdateSteering(float dT,const RenderConn::Pkt_Car_Service& d
         mSteering[1]=newangle;
     }
 }
-// PC0075D710: explicit list cleanup, four native class deletes, then automatic
-// list/attribute/base cleanup. PC has no IAttributeable::UnRegister call.
+
 CarRenderConn::~CarRenderConn()
 {
     mPipeEffects.DeleteAllElements();
     mEngineEffects.DeleteAllElements();
     for (int i=0;i<4;++i) delete mTireState[i];
 }
-// PC007561C0: all native effect priorities, repeated reads and early returns.
+
 #pragma optimize("y", off)
 void CarRenderConn::UpdateEffects(const RenderConn::Pkt_Car_Service& data,float dT)
 {
@@ -302,7 +302,7 @@ void CarRenderConn::UpdateEffects(const RenderConn::Pkt_Car_Service& data,float 
 
 #include "../physics/PhysicsInfo.hpp"
 #include "../physics/PhysicsUpgrades.hpp"
-// PC0075D320. Native defaults, named member construction, partial inherited ABI.
+
 CarRenderConn::CarRenderConn(const Sim::ConnectionData& data,CarType ct,RenderConn::Pkt_Car_Open* oc)
     : VehicleRenderConn(data,ct),IAttributeable(),
       mAttributes(static_cast<const Attrib::Collection*>(0),0,0),
@@ -342,7 +342,6 @@ CarRenderConn::CarRenderConn(const Sim::ConnectionData& data,CarType ct,RenderCo
 }
 Sim::Connection::Prototype _CarRenderConn(UCrc32("CarRenderConn"),&CarRenderConn::Construct);
 
-// PC0075E6C0. Original Sim::Connection class allocator, not a global new gate.
 Sim::Connection* CarRenderConn::Construct(const Sim::ConnectionData& data)
 {
     RenderConn::Pkt_Car_Open* oc=static_cast<RenderConn::Pkt_Car_Open*>(data.pkt);
@@ -351,7 +350,6 @@ Sim::Connection* CarRenderConn::Construct(const Sim::ConnectionData& data)
     return new CarRenderConn(data,ct,oc);
 }
 
-// PC00738CE0. Stores x before re-reading source for y and z, including alias cases.
 void bRotateVector(bVector3* dest,const bMatrix4* m,const bVector3* v)
 {
     const long double zx=static_cast<long double>(m->v2.x)*v->z;
@@ -362,35 +360,31 @@ void bRotateVector(bVector3* dest,const bMatrix4* m,const bVector3* v)
     dest->z=static_cast<float>((zz+static_cast<long double>(m->v0.z)*v->x)+static_cast<long double>(m->v1.z)*v->y);
 }
 
-
 #include "../World/interfaces/IVehicleDamageBehaviour.h"
 #include <cstdint>
 #include <cmath>
 extern float RealTimeElapsed;
 
-// PC00738C80..00738CAC. The PC worker's original method spelling is not
-// established; it is distinct from the deletion callback's ResetGroup.
 static void ReleaseTireEffectGroupForIdle(TireState::Effect& effect)
 {
     if(effect.mGroup) {
-        effect.mGroup->mFlags|=0x80000u;
+        effect.mGroup->mFlags|=EMITTER_FLAGS_OLD_SURFACE_EFFECT;
         effect.mGroup->UnSubscribe();
     }
     effect.mNeedsLazyInit=true;effect.mGroup=0;effect.mZeroParticleFrameCount=0;
 }
 
-// Whole native00745290..0074539B; own original Effect::Update0182FDD4.
-void TireState::Effect::Update(float speed,const bVector3* velocity,const bMatrix4* world,float dT,const bVector4& position)
+void TireState::Effect::Update(float speed,const bVector3* car_velocity,const bMatrix4* car_matrix,float dT,const bVector4& position)
 {
     const float fraction=PcClampedRangeFraction(speed,mMinVel,mMaxVel);
     if(fraction>0.0f||_isnan(fraction)) {
         if(mNeedsLazyInit)LazyInit();
         if(!mGroup||!(fraction>0.0f))return;
         __declspec(align(16)) bMatrix4 matrix;
-        PcCopyMatrix4(&matrix,world);
+        PcCopyMatrix4(&matrix,car_matrix);
         matrix.v3.x=position.x;matrix.v3.y=position.y;matrix.v3.z=position.z;matrix.v3.w=1.0f;
         mGroup->SetLocalWorld(&matrix);
-        mGroup->SetInheritVelocity(velocity);
+        mGroup->SetInheritVelocity(car_velocity);
         mGroup->SetIntensity(fraction);
         mGroup->Update(dT);
         if(!mGroup->GetNumParticles())mZeroParticleFrameCount=static_cast<int>(static_cast<unsigned int>(mZeroParticleFrameCount)+1u);
@@ -398,8 +392,7 @@ void TireState::Effect::Update(float speed,const bVector3* velocity,const bMatri
     } else if(mGroup)ReleaseTireEffectGroupForIdle(*this);
 }
 
-// PC007457D0..0074592B; own original DoFX01832D68.
-void TireState::DoFX(float slip,float skid,float speed,const bVector3* velocity,const bMatrix4* matrix,float dT)
+void TireState::DoFX(float slip,float skid,float speed,const bVector3* car_velocity,const bMatrix4* car_matrix,float dT)
 {
     const float epsilon=1.1920928955078125e-7f;
     if(!(slip>epsilon||slip<-epsilon||skid>epsilon||skid<-epsilon||speed>epsilon||speed<-epsilon)) {
@@ -410,28 +403,27 @@ void TireState::DoFX(float slip,float skid,float speed,const bVector3* velocity,
     }
     if(mWPos.OnValidFace()) {
         { SimSurface surface(mWPos.GetSurface());SetSurface(surface); }
-        mSlipFX.Update(slip,velocity,matrix,dT,mGroundPos);
-        mSkidFX.Update(skid,velocity,matrix,dT,mGroundPos);
-        mDriveFX.Update(speed,velocity,matrix,dT,mGroundPos);
+        mSlipFX.Update(slip,car_velocity,car_matrix,dT,mGroundPos);
+        mSkidFX.Update(skid,car_velocity,car_matrix,dT,mGroundPos);
+        mDriveFX.Update(speed,car_velocity,car_matrix,dT,mGroundPos);
     }
 }
 
-// PC00745580..007457CF; own original DoSkids0183182C.
-void TireState::DoSkids(float intensity,const bVector3* movement,const bMatrix4* wheel,const bMatrix4* body,float width)
+void TireState::DoSkids(float intensity,const bVector3* deltaPos,const bMatrix4* tirematrix,const bMatrix4* bodymatrix,float SkidWidth)
 {
-    if(!mWPos.OnValidFace()||!(intensity>0.30000001192092896f)||!(width>0.0f)) {
+    if(!mWPos.OnValidFace()||!(intensity>0.30000001192092896f)||!(SkidWidth>0.0f)) {
         mSkidMaker.MakeNoSkid();return;
     }
     __declspec(align(16)) bMatrix4 world;
-    bMulMatrix(&world,body,wheel);
-    bVector3 side(-movement->y, movement->x, 0.0f, 0.0f);
+    bMulMatrix(&world,bodymatrix,tirematrix);
+    bVector3 side(-deltaPos->y, deltaPos->x, 0.0f, 0.0f);
     PcNormalizeVector3(&side,&side);
     bVector3 axis(0.0f, 1.0f, 0.0f, 0.0f),wheelSide;
     bRotateVector(&wheelSide,&world,&axis);
     long double alignment=std::fabs((static_cast<long double>(wheelSide.z)*side.z+static_cast<long double>(wheelSide.y)*side.y)+static_cast<long double>(wheelSide.x)*side.x);
     const float measuredAlignment=static_cast<float>(alignment);
     if(measuredAlignment<0.5f)alignment=0.5f;
-    const float halfWidth=static_cast<float>(alignment*width*0.5f);
+    const float halfWidth=static_cast<float>(alignment*SkidWidth*0.5f);
     PcNormalizeVector3Scaled(&side,&side,halfWidth);
     const float plusX=world.v3.x+side.x,plusY=world.v3.y+side.y,plusZ=world.v3.z+side.z;
     const float minusX=world.v3.x-side.x,minusY=world.v3.y-side.y,minusZ=world.v3.z-side.z;
@@ -449,11 +441,9 @@ void TireState::DoSkids(float intensity,const bVector3* movement,const bMatrix4*
 }
 
 #pragma bss_seg(push, ".bss$X55")
-int Tweak_DisableRoadNoise; // Original018382C4; native009B09B0.
+int Tweak_DisableRoadNoise;
 #pragma bss_seg(pop)
-// Native mutable16-byte record009053D0. Original global spelling is unknown;
-// scalar storage preserves its four observed float words without inventing
-// a RoadNoiseRecord constructor whose complete original contract is unproved.
+
 float FlatTireRoadNoiseValues[4]={4.0f,1.0f,0.0f,10.0f};
 
 void CarRenderConn::AddRoadNoiseValues(float speed,unsigned int tires,float frequency,float amplitude,float minimum,float maximum)
@@ -478,8 +468,6 @@ void CarRenderConn::AddRoadNoiseValues(float speed,unsigned int tires,float freq
     mRoadNoise.x=static_cast<float>(roll+mRoadNoise.x);
 }
 
-// PC007390B0..0073921D; original own AddRoadNoise family. The scalar extraction
-// above expresses this full operation once and does not receive author credit.
 void CarRenderConn::AddRoadNoise(float speed,unsigned int tires,const RoadNoiseRecord& noise)
 {
     const float& frequency=noise.Frequency;
@@ -506,8 +494,7 @@ void CarRenderConn::AddRoadNoise(float speed,unsigned int tires,const RoadNoiseR
     mRoadNoise.x=static_cast<float>(roll+mRoadNoise.x);
 }
 
-// PC00745C70..00745F15; own PS2 UpdateRoadNoise018382E8.
-void CarRenderConn::UpdateRoadNoise(float,float speed,const RenderConn::Pkt_Car_Service& data)
+void CarRenderConn::UpdateRoadNoise(float dT,float carspeed,const RenderConn::Pkt_Car_Service& data)
 {
     mRoadNoise.x=mRoadNoise.y=mRoadNoise.z=0.0f;
     const float range=renderModifier*30.0f;
@@ -523,8 +510,8 @@ void CarRenderConn::UpdateRoadNoise(float,float speed,const RenderConn::Pkt_Car_
             selected[2]=record.MinSpeed;selected[3]=record.MaxSpeed;
         }
     }
-    AddRoadNoiseValues(speed,ground,selected[0],selected[1],selected[2],selected[3]);
-    AddRoadNoiseValues(speed,ground&data.mBlowOuts,FlatTireRoadNoiseValues[0],FlatTireRoadNoiseValues[1],FlatTireRoadNoiseValues[2],FlatTireRoadNoiseValues[3]);
+    AddRoadNoiseValues(carspeed,ground,selected[0],selected[1],selected[2],selected[3]);
+    AddRoadNoiseValues(carspeed,ground&data.mBlowOuts,FlatTireRoadNoiseValues[0],FlatTireRoadNoiseValues[1],FlatTireRoadNoiseValues[2],FlatTireRoadNoiseValues[3]);
     const float pitchSin=static_cast<float>(std::sin(static_cast<long double>(mRoadNoise.y)));
     const float rollSin=static_cast<float>(std::sin(static_cast<long double>(mRoadNoise.x)));
     float height=static_cast<float>(pitchSin)*mTirePositions[0].x;
@@ -541,7 +528,6 @@ void CarRenderConn::UpdateRoadNoise(float,float speed,const RenderConn::Pkt_Car_
     mRoadNoise.z=static_cast<float>(height);
 }
 
-// PC00746440..00746744; own PS2 UpdateBodyAnimation0183A9B8.
 void CarRenderConn::UpdateBodyAnimation(float dT,const RenderConn::Pkt_Car_Service& data)
 {
     const float range=renderModifier*80.0f;
@@ -588,7 +574,6 @@ void CarRenderConn::UpdateBodyAnimation(float dT,const RenderConn::Pkt_Car_Servi
     }
 }
 
-// PC00745F20..00746437; own PS2 UpdateEngineAnimation01838A8C.
 #pragma optimize("y", off)
 void CarRenderConn::UpdateEngineAnimation(float dT,const RenderConn::Pkt_Car_Service& data)
 {
@@ -666,9 +651,8 @@ void CarRenderConn::UpdateEngineAnimation(float dT,const RenderConn::Pkt_Car_Ser
 #pragma optimize("", on)
 
 float VU0_Atan2(float opposite,float adjacent);
-extern "C" float rsqrt(float);
+extern "C" float rsqrt(float x);
 
-// PC00746750..0074704C; own PS2 UpdateTires0183C728.
 void CarRenderConn::UpdateTires(float dT,float carspeed,const RenderConn::Pkt_Car_Service& data)
 {
     mFlatTireAngle=UMath::Vector3::kZero;
@@ -692,9 +676,9 @@ void CarRenderConn::UpdateTires(float dT,float carspeed,const RenderConn::Pkt_Ca
         }
     }
     mWheelHop=UMath::Vector3::kZero;
-    IsViewAnchor(); // The native caller makes this observation before its second visibility check.
+    IsViewAnchor();
     const bool visible=TestVisibility(80.0f);
-    CarRenderInfo* info=GetRenderInfo();
+    CarRenderInfo* carRenderInfo=GetRenderInfo();
     for(unsigned int tire=0;tire<4;++tire) {
         const unsigned int bit=1u<<tire;
         const bool grounded=(data.mGroundState&bit)!=0;
@@ -746,9 +730,9 @@ void CarRenderConn::UpdateTires(float dT,float carspeed,const RenderConn::Pkt_Ca
         brake->v3.z=static_cast<float>((static_cast<long double>(brake->v3.z)+mTirePositions[tire].z)+compression);
         wheel->v3.x=mTirePositions[tire].x;wheel->v3.y=mTirePositions[tire].y;
         wheel->v3.z=static_cast<float>((static_cast<long double>(wheel->v3.z)+mTirePositions[tire].z)+compression);
-        if(visible)info->SetWheelWobble(tire,(data.mBlowOuts&bit)!=0);
+        if(visible)carRenderInfo->SetWheelWobble(tire,(data.mBlowOuts&bit)!=0);
         eMulVector(&state->mTirePos,&mRenderMatrix,&wheel->v3);
-        state->UpdateWorld(GetWCollider(),(static_cast<unsigned char>((mFlags>>3)&0xFFFFFF01u))!=0,flat);
+        state->UpdateWorld(GetWCollider(),(static_cast<unsigned char>((mFlags>>3)&TIRE_RAIN_FLAG_AFTER_SHIFT_MASK))!=0,flat);
         if(grounded&&visible) {
             long double skid=static_cast<long double>(data.mTireSkid[tire])*0.05000000074505806f;
             if(skid<0.0f)skid=-skid;
@@ -777,8 +761,7 @@ void CarRenderConn::UpdateTires(float dT,float carspeed,const RenderConn::Pkt_Ca
     }
 }
 
-// PC00747050..00747510; own PS2 UpdateRenderMatrix01842374.
-void CarRenderConn::UpdateRenderMatrix(float)
+void CarRenderConn::UpdateRenderMatrix(float dT)
 {
     if(!TestVisibility(renderModifier*80.0f))return;
     __declspec(align(16)) bMatrix4 worldWheels[4],worldBrakes[4];
@@ -829,11 +812,10 @@ void CarRenderConn::UpdateRenderMatrix(float)
     }
 }
 
-// PC00739250..007393FC; own PS2 BuildRenderMatrix0184148C.
 void CarRenderConn::BuildRenderMatrix(float dT)
 {
     const bVector4 modelOffset=GetModelOffset();
-    CarRenderInfo* info=GetRenderInfo();
+    CarRenderInfo* carRenderInfo=GetRenderInfo();
     if(dT>0.0f) {
         UMath::Vector3 previousEuler,currentEuler;
         UMath::Matrix4ToEuler(*reinterpret_cast<const UMath::Matrix4*>(&mRenderMatrix),previousEuler);
@@ -844,21 +826,21 @@ void CarRenderConn::BuildRenderMatrix(float dT)
         delta.z=currentEuler.z-previousEuler.z;
         const float inverseTime=1.0f/dT;
         const float angularScale=6.2831854820251465f*inverseTime;
-        info->mAngularVelocity.x=static_cast<float>(delta.x*angularScale);
-        info->mAngularVelocity.y=static_cast<float>(delta.y*angularScale);
-        info->mAngularVelocity.z=static_cast<float>(delta.z*angularScale);
-        const bVector3 previousVelocity=info->mVelocity;
+        carRenderInfo->mAngularVelocity.x=static_cast<float>(delta.x*angularScale);
+        carRenderInfo->mAngularVelocity.y=static_cast<float>(delta.y*angularScale);
+        carRenderInfo->mAngularVelocity.z=static_cast<float>(delta.z*angularScale);
+        const bVector3 previousVelocity=carRenderInfo->mVelocity;
         const bVector3 velocity=*GetVelocity();
         delta.x=velocity.x-previousVelocity.x;
         delta.y=velocity.y-previousVelocity.y;
         delta.z=velocity.z-previousVelocity.z;
-        info->mAcceleration.x=static_cast<float>(delta.x*inverseTime);
-        info->mAcceleration.y=static_cast<float>(delta.y*inverseTime);
-        info->mAcceleration.z=static_cast<float>(delta.z*inverseTime);
+        carRenderInfo->mAcceleration.x=static_cast<float>(delta.x*inverseTime);
+        carRenderInfo->mAcceleration.y=static_cast<float>(delta.y*inverseTime);
+        carRenderInfo->mAcceleration.z=static_cast<float>(delta.z*inverseTime);
         const bVector3* latestVelocity=GetVelocity();
-        info->mVelocity.x=latestVelocity->x;
-        info->mVelocity.y=latestVelocity->y;
-        info->mVelocity.z=latestVelocity->z;
+        carRenderInfo->mVelocity.x=latestVelocity->x;
+        carRenderInfo->mVelocity.y=latestVelocity->y;
+        carRenderInfo->mVelocity.z=latestVelocity->z;
     }
     PcCopyMatrix4(&mRenderMatrix,GetBodyMatrix());
     bVector4 worldOffset;
@@ -868,15 +850,14 @@ void CarRenderConn::BuildRenderMatrix(float dT)
     mRenderMatrix.v3.z-=worldOffset.z;
 }
 
-CameraAnchor* RVManchor; // Original018D4858; native009B078C.
-int NumTimesRenderTestPlayerCar; // Original018463F4; native009B09B4.
+CameraAnchor* RVManchor;
+int NumTimesRenderTestPlayerCar;
 
-// PC00750B20..00750E16; own PS2 OnLoaded01844BD0.
-void CarRenderConn::OnLoaded(CarRenderInfo* info)
+void CarRenderConn::OnLoaded(CarRenderInfo* carrender_info)
 {
-    VehicleRenderConn::OnLoaded(info);
-    if(!info) return;
-    RideInfo* ride=info->GetRideInfo();
+    VehicleRenderConn::OnLoaded(carrender_info);
+    if(!carrender_info) return;
+    RideInfo* ride=carrender_info->GetRideInfo();
     if(ride) {
         CarPart* rim=ride->GetInstalledPart(66);
         if(rim) {
@@ -889,9 +870,9 @@ void CarRenderConn::OnLoaded(CarRenderInfo* info)
             if(spokes>0) mMaxWheelRenderDeltaAngle=static_cast<float>((360.0f/(static_cast<float>(spokes)*2.0L)-1.0f)*0.01745299994945526f);
         }
     }
-    info->InitEmitterPositions(mTirePositions);
+    carrender_info->InitEmitterPositions(mTirePositions);
     if(mPipeEffects.IsEmpty()) {
-        bSList<CarEmitterPosition>& positions=info->EmitterPositionList[10];
+        bSList<CarEmitterPosition>& positions=carrender_info->EmitterPositionList[10];
         for(CarEmitterPosition* position=positions.GetHead();position!=positions.EndOfList();position=position->GetNext()) {
             Effect* effect;
             if(position->PositionMarker) effect=new Effect(&position->PositionMarker->Matrix);
@@ -905,7 +886,7 @@ void CarRenderConn::OnLoaded(CarRenderInfo* info)
         }
     }
     if(mEngineEffects.IsEmpty()) {
-        bSList<CarEmitterPosition>& positions=info->EmitterPositionList[9];
+        bSList<CarEmitterPosition>& positions=carrender_info->EmitterPositionList[9];
         for(CarEmitterPosition* position=positions.GetHead();position!=positions.EndOfList();position=position->GetNext()) {
             Effect* effect;
             if(position->PositionMarker) effect=new Effect(&position->PositionMarker->Matrix);
@@ -920,7 +901,6 @@ void CarRenderConn::OnLoaded(CarRenderInfo* info)
     }
 }
 
-// PC00750E20..007511D9; own PS2 OnRender01846418.
 void CarRenderConn::OnRender(eView* view,int reflection)
 {
     if(!CanRender()) return;
@@ -954,8 +934,8 @@ void CarRenderConn::OnRender(eView* view,int reflection)
         const long double distance=mover->GetDistanceTo(reinterpret_cast<const bVector3*>(&mRenderMatrix.v3));
         mDistanceToView=static_cast<float>(mDistanceToView<distance?mDistanceToView:distance);
     }
-    CarRenderInfo* info=GetRenderInfo();
-    if(!info) return;
+    CarRenderInfo* carRenderInfo=GetRenderInfo();
+    if(!carRenderInfo) return;
     const EVIEWMODE mode=eGetCurrentViewMode();
     if(reflection&&(viewID!=4||mode>=3)) return;
     __declspec(align(16)) bMatrix4 matrix;
@@ -969,7 +949,7 @@ void CarRenderConn::OnRender(eView* view,int reflection)
     }
     unsigned int flags=0;
     if(reflection) {
-        flags=0x401;
+        flags=CAR_RENDER_REFLECTION;
         matrix.v2.x=-matrix.v2.x;matrix.v2.y=-matrix.v2.y;matrix.v2.z=-matrix.v2.z;
     }
     bVector3 position;
@@ -977,20 +957,17 @@ void CarRenderConn::OnRender(eView* view,int reflection)
     matrix.v3.x=matrix.v3.y=matrix.v3.z=0.0f;
     if(GetFlag(CF_ISPLAYER)&&NumTimesRenderTestPlayerCar) {
         for(int i=0;i<NumTimesRenderTestPlayerCar;++i) {
-            const CARPART_LOD lod=info->GetMinLodLevel();
-            if(info->Render(view,&position,&matrix,mTireMatrices,mBrakeMatrices,mTireMatrices,
+            const CARPART_LOD lod=carRenderInfo->GetMinLodLevel();
+            if(carRenderInfo->Render(view,&position,&matrix,mTireMatrices,mBrakeMatrices,mTireMatrices,
                 flags,0,reflection,static_cast<float>(lod),lod,static_cast<CARPART_LOD>(0))&&view->ID<=3)
                 mLastVisibleFrame=eFrameCounter;
         }
     } else {
-        const CARPART_LOD lod=info->GetMinLodLevel();
-        if(info->Render(view,&position,&matrix,mTireMatrices,mBrakeMatrices,mTireMatrices,
+        const CARPART_LOD lod=carRenderInfo->GetMinLodLevel();
+        if(carRenderInfo->Render(view,&position,&matrix,mTireMatrices,mBrakeMatrices,mTireMatrices,
             flags,0,reflection,1.0f,lod,lod)&&view->ID<=3) mLastVisibleFrame=eFrameCounter;
     }
 }
-
-
-
 
 void CarRenderConn::Update(const RenderConn::Pkt_Car_Service& data,float dT)
 {
@@ -1031,7 +1008,6 @@ void CarRenderConn::Update(const RenderConn::Pkt_Car_Service& data,float dT)
     VehicleRenderConn::Update(dT);
 }
 
-// PC00739400..00739417; complete operation, original binding provisional.
 void CarRenderConn::GetRenderMatrix(bMatrix4* matrix)
 {
     PcCopyMatrix4(matrix, &mRenderMatrix);

@@ -39,8 +39,7 @@ public:
 };
 class FEPackage : public FENode
 {
-    // Access declarations inferred from original named reader/engine methods and
-    // their direct PC member accesses; supporting upstream hint, not a raw debug fact.
+
     friend class FEPackageReader;
     friend class FEngine;
     bool bExecuting;
@@ -75,10 +74,10 @@ class FEPackage : public FENode
     FEObjectMouseState* MouseObjectStates;
     int NumMouseObjects;
     int NumMouseObjectsCounter;
-    void IssueScriptMessages(FEngine*, FEObject*, FEScript*, int, int);
-    void UpdateGroup(FEGroup*, int);
-    void UpdateObjectTracks(FEObject*, FEScript*);
-    void SetNumLibraryRefs(unsigned int);
+    void IssueScriptMessages(FEngine* pEngine, FEObject* pObjPtr, FEScript* pScript, int tFrom, int tTo);
+    void UpdateGroup(FEGroup* pGroup, int tDeltaTicks);
+    void UpdateObjectTracks(FEObject* pObject, FEScript* pScript);
+    void SetNumLibraryRefs(unsigned int NewCount);
 public:
     FEPackage();
     virtual ~FEPackage();
@@ -86,84 +85,84 @@ public:
     char* GetFilename() { return pFilename; }
     unsigned int GetVersion();
     unsigned int GetNumParentObjects();
-    void SetExecute(bool);
-    void SetUseIdleList(bool value) { bUseIdleList = value; }
+    void SetExecute(bool bExec);
+    void SetUseIdleList(bool bUseIdle) { bUseIdleList = bUseIdle; }
     bool UsesIdleList() { return bUseIdleList; }
     bool IsErrorScreen() const { return bErrorScreen; }
     void SetErrorScreen(bool value) { bErrorScreen = value; }
     int GetPriority() const { return Priority; }
-    void SetPriority(int value) { Priority = value; }
+    void SetPriority(int NewPri) { Priority = NewPri; }
     bool IsLibrary() const;
-    void SetStartEqualsAccept(bool);
+    void SetStartEqualsAccept(bool bVal);
     bool StartEqualsAccept() const { return bStartEqualsAccept; }
     unsigned int GetUserParam() const { return UserParam; }
-    void SetUserParam(unsigned int value) { UserParam = value; }
-    void SetParentPackage(FEPackage* package) { pParentPackage = package; }
+    void SetUserParam(unsigned int NewParam) { UserParam = NewParam; }
+    void SetParentPackage(FEPackage* pPack) { pParentPackage = pPack; }
     FEPackage* GetParentPackage() { return pParentPackage; }
     void BuildMessageTargetLists();
     void BuildButtonMap();
     void BuildMouseObjectStateList();
-    bool Startup(FEGameInterface*);
-    void Shutdown(FEGameInterface*);
+    bool Startup(FEGameInterface* pGameInterface);
+    void Shutdown(FEGameInterface* pGameInterface);
     bool InitializePackage();
     unsigned int GetControlMask() const { return Controllers; }
-    void SetControlMask(unsigned int mask) { Controllers = mask; }
+    void SetControlMask(unsigned int ControlMask) { Controllers = ControlMask; }
     unsigned int GetOldControlMask() const { return OldControllers; }
-    void SetOldControlMask(unsigned int value) { OldControllers = value; }
+    void SetOldControlMask(unsigned int ControlMask) { OldControllers = ControlMask; }
     bool IsInputEnabled() const { return bInputEnabled; }
-    void SetInputEnabled(bool);
+    void SetInputEnabled(bool b);
     unsigned int GetNumResponses();
     FEMessageResponse* GetFirstResponse() { return static_cast<FEMessageResponse*>(Responses.GetHead()); }
-    FEMessageResponse* GetResponse(unsigned int);
-    FEMessageResponse* FindResponse(unsigned int);
+    FEMessageResponse* GetResponse(unsigned int Index);
+    FEMessageResponse* FindResponse(unsigned int MsgID);
     void AddResponse(FEMessageResponse* response) { Responses.InsertAfter(Responses.GetTail(), response); }
     void PurgeResponses();
-    void RemoveResponse(FEMessageResponse*);
+    void RemoveResponse(FEMessageResponse* pResp);
     FEObject* GetCurrentButton() { return pCurrentButton; }
-    void SetCurrentButton(FEObject*, bool);
+    void SetCurrentButton(FEObject* pNewButton, bool bSendMsgs);
     FEButtonMap* GetButtonMap();
-    FEObject* FindObjectByName(const char*);
-    FEObject* FindObjectByHash(unsigned int);
-    FEObject* FindObjectByGUID(unsigned int);
+    FEObject* FindObjectByName(const char* pName);
+    FEObject* FindObjectByHash(unsigned int NameHash);
+    FEObject* FindObjectByGUID(unsigned int GUID);
     void AddObject(FEObject* object) { Objects.AddTail(object); }
-    void AddObjectAfter(FEObject*, FEObject*);
+    void AddObjectAfter(FEObject* pObject, FEObject* pAddAfter);
     void RemoveObject(FEObject* object) { Objects.RemNode(object); }
     FEObject* GetFirstObject() { return static_cast<FEObject*>(Objects.GetHead()); }
     FEObject* GetLastObject();
-    void Update(FEngine*, int);
-    bool ForAllChildren(FEGroup*, FEObjectCallback&);
-    bool ForAllObjects(FEObjectCallback&);
+    void Update(FEngine* pEngine, int tDeltaTicks);
+    bool ForAllChildren(FEGroup* pGroup, FEObjectCallback& Callback);
+    bool ForAllObjects(FEObjectCallback& Callback);
     FEPackage* GetNext() { return static_cast<FEPackage*>(FEMinNode::GetNext()); }
     FEPackage* GetPrev() { return static_cast<FEPackage*>(FEMinNode::GetPrev()); }
-    FEMsgTargetList* GetMessageTargetList(unsigned int) const;
+    FEMsgTargetList* GetMessageTargetList(unsigned int Index) const;
     unsigned int GetNumMessageTargets() const;
-    FEMsgTargetList* GetMessageTargets(unsigned int);
+    FEMsgTargetList* GetMessageTargets(unsigned int MsgID);
     FELoadPackageDescArray* GetLoadPackageDescArray();
-    void FreeLoadPackageDescArray(FELoadPackageDescArray*) const;
-    const char* FindComment(unsigned int);
-    void SetComment(unsigned int, const char*);
+    void FreeLoadPackageDescArray(FELoadPackageDescArray* pDescArray) const;
+    const char* FindComment(unsigned int ObjectGUID);
+    void SetComment(unsigned int ObjectGUID, const char* pString);
     FEMinList& GetCommentList();
-    void AddMouseObjectState(FEObject*);
-    void UpdateMouseObjectOffsets(FEObject*);
+    void AddMouseObjectState(FEObject* obj);
+    void UpdateMouseObjectOffsets(FEObject* obj);
     FEObjectMouseState* GetMouseObjectStates() { return MouseObjectStates; }
-    FEObjectMouseState* GetMouseObjectState(FEObject*);
+    FEObjectMouseState* GetMouseObjectState(FEObject* obj);
     int GetNumMouseObjects() const { return NumMouseObjects; }
-    bool AddLibraryReference(unsigned int, unsigned int, FEPackage*);
-    FELibraryRef* FindLibraryReference(unsigned int) const;
-    bool RemoveLibraryReference(unsigned int);
+    bool AddLibraryReference(unsigned int ObjGUID, unsigned int LibGUID, FEPackage* pLibPackage);
+    FELibraryRef* FindLibraryReference(unsigned int ObjGUID) const;
+    bool RemoveLibraryReference(unsigned int ObjGUID);
     unsigned int NumLibraryReferences() const;
     FELibraryRef* GetLibraryReference(unsigned int index) const { return &pLibRefs[index]; }
     void PurgeUnusedPackageLibraries();
     FEList& GetLibraryList() { return LibrariesUsed; }
-    void ConnectObjectScripts(FEObject*, FEGameInterface*);
+    void ConnectObjectScripts(FEObject* feObject, FEGameInterface* feGameInterface);
     void ConnectObjectResources();
     void ConnectTargetLists();
     void ConnectButtonMap();
-    void UpdateObject(FEObject*, int);
-    void SetTickIncrement(int value) { iTickIncrement = value; }
+    void UpdateObject(FEObject* pObject, int tDeltaTicks);
+    void SetTickIncrement(int tDeltaTicks) { iTickIncrement = tDeltaTicks; }
 };
 
-inline void FEPackage::SetExecute(bool execute) { bExecuting=execute; }
+inline void FEPackage::SetExecute(bool bExec) { bExecuting=bExec; }
 inline void FEPackage::SetInputEnabled(bool enabled) { bInputEnabled=enabled; }
 inline FEButtonMap* FEPackage::GetButtonMap() { return &ButtonMap; }
 inline bool FEPackage::IsLibrary() const { return bIsLibrary; }

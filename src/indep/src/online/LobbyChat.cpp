@@ -1,3 +1,5 @@
+#include "../Identifiers/MenuObjects.hpp"
+#include "../Identifiers/Network.hpp"
 #include "LobbyChat.hpp"
 #include <cstring>
 #include "OnlineMutex.hpp"
@@ -20,10 +22,10 @@ static const char* serverStatusPrefixes[2]={
     "has been kicked out of the room by "
 };
 
-void LobbyChat::SetChatCallback(void* window,void (*callback)(void*,char*,bool,bool,bool))
+void LobbyChat::SetChatCallback(void* chat_wnd,void (*cb_function)(void*,char*,bool,bool,bool))
 {
-    pChatWindow=window;
-    userChatCB=callback;
+    pChatWindow=chat_wnd;
+    userChatCB=cb_function;
 }
 
 void LobbyChat::SetInviteCallback(void (*callback)(const char*,int,LobbyChatN::CBReason,void*),void* context)
@@ -98,16 +100,16 @@ bool LobbyChat::IsServerStatusMessage(const char* from,const char* msg)
         const int serverMsgLen=bStrLen(serverMsg);
         if(bStrNICmp(msg,serverMsg,serverMsgLen)==0 && !bStrChr(msg+serverMsgLen,' '))return true;
     }
-    return from && bStrCmp(from,"Server")==0;
+    if (from && !bStrCmp(from,"Server")) return true;
+    return false;
 }
 
-
 extern "C" {
-    int TagFieldSetString(char*,int,const char*,const char*);
-    int TagFieldSetNumber(char*,int,const char*,int);
-    int TagFieldSetFlags(char*,int,const char*,unsigned int);
-    int LobbyApiGlobalCallback(LobbyApiRefT*,int,
-        void (*)(LobbyApiRefT*,LobbyApiMsgT*,void*),void*);
+    int TagFieldSetString(char* record,int length,const char* name,const char* value);
+    int TagFieldSetNumber(char* record,int length,const char* name,int value);
+    int TagFieldSetFlags(char* record,int length,const char* name,unsigned int flags);
+    int LobbyApiGlobalCallback(LobbyApiRefT* lobby,int type,
+        void (*callback)(LobbyApiRefT*,LobbyApiMsgT*,void*),void* context);
 }
 
 LobbyChat::LobbyChat()
@@ -134,8 +136,8 @@ int LobbyChat::PublishSessionCountdown(unsigned int time,bool pause,int hurry)
     TagFieldSetNumber(text,48,"HURRY",hurry);
     char buffer[96]={0};
     TagFieldSetString(buffer,96,"TEXT",text);
-    TagFieldSetFlags(buffer,96,"ATTR",0x1000a0);
-    int command=LobbyCore::Instance().QueueCommand(0x6d657367,buffer,LobbyCore::DefaultCB,
+    TagFieldSetFlags(buffer,96,"ATTR",LOBBY_CHAT_FLAG_SEND_COUNTDOWN);
+    int command=LobbyCore::Instance().QueueCommand(NET_TAG_MESSAGE,buffer,LobbyCore::DefaultCB,
                                                   0,0,0,false);
     lobbyMutex.Unlock(0);
     return command;
@@ -146,37 +148,37 @@ int LobbyChat::PublishSessionGameCreated()
     lobbyMutex.Lock(0);
     char buffer[32]={0};
     TagFieldSetString(buffer,32,"TEXT","42");
-    TagFieldSetFlags(buffer,32,"ATTR",0x800a0);
-    int command=LobbyCore::Instance().QueueCommand(0x6d657367,buffer,LobbyCore::DefaultCB,
+    TagFieldSetFlags(buffer,32,"ATTR",LOBBY_CHAT_FLAG_SEND_GAME_CREATED);
+    int command=LobbyCore::Instance().QueueCommand(NET_TAG_MESSAGE,buffer,LobbyCore::DefaultCB,
                                                   0,0,0,false);
     lobbyMutex.Unlock(0);
     return command;
 }
 
-int LobbyChat::SendCancelInvite(const Invite* invite)
+int LobbyChat::SendCancelInvite(const Invite* node)
 {
     char buffer[128]={0};
-    TagFieldSetNumber(buffer,128,"TEXT",invite->gameIdent);
-    TagFieldSetString(buffer,128,"PRIV",invite->player);
-    TagFieldSetFlags(buffer,128,"ATTR",0x8010020);
-    return LobbyCore::Instance().QueueCommand(0x6d657367,buffer,LobbyCore::DefaultCB,
+    TagFieldSetNumber(buffer,128,"TEXT",node->gameIdent);
+    TagFieldSetString(buffer,128,"PRIV",node->player);
+    TagFieldSetFlags(buffer,128,"ATTR",LOBBY_CHAT_FLAG_SEND_CANCEL);
+    return LobbyCore::Instance().QueueCommand(NET_TAG_MESSAGE,buffer,LobbyCore::DefaultCB,
                                              0,0,0,false);
 }
 
-int LobbyChat::QueueInviteResponse(const char* name,int gameIdent,LobbyChatN::InviteResponse response)
+int LobbyChat::QueueInviteResponse(const char* fromPlayer,int gameIdent,LobbyChatN::InviteResponse response)
 {
-    if (!name || !*name || response<0 || response>5) return -20;
-    unsigned int flags=0x10020;
-    if (response==LobbyChatN::RESPONSE_ACCEPT) flags=0x10010020;
-    else if (response==LobbyChatN::RESPONSE_DECLINE) flags=0x20010020;
-    else if (response==LobbyChatN::RESPONSE_DECLINE_BLOCK) flags=0x40010020;
-    else if (response==LobbyChatN::RESPONSE_DECLINE_INVITE_LIST_FULL) flags=0x10060;
-    else if (response==LobbyChatN::RESPONSE_DECLINE_PLAYER_IN_GAME) flags=0x4010020;
+    if (!fromPlayer || !*fromPlayer || response<0 || response>5) return -20;
+    unsigned int flags=LOBBY_CHAT_FLAG_INVITE_RESPONSE;
+    if (response==LobbyChatN::RESPONSE_ACCEPT) flags=LOBBY_CHAT_FLAG_RESPOND_ACCEPT;
+    else if (response==LobbyChatN::RESPONSE_DECLINE) flags=LOBBY_CHAT_FLAG_RESPOND_DECLINE;
+    else if (response==LobbyChatN::RESPONSE_DECLINE_BLOCK) flags=LOBBY_CHAT_FLAG_RESPOND_BLOCK;
+    else if (response==LobbyChatN::RESPONSE_DECLINE_INVITE_LIST_FULL) flags=LOBBY_CHAT_FLAG_RESPOND_FULL;
+    else if (response==LobbyChatN::RESPONSE_DECLINE_PLAYER_IN_GAME) flags=LOBBY_CHAT_FLAG_RESPOND_IN_GAME;
     char buffer[128]={0};
     TagFieldSetNumber(buffer,128,"TEXT",gameIdent);
-    TagFieldSetString(buffer,128,"PRIV",name);
+    TagFieldSetString(buffer,128,"PRIV",fromPlayer);
     TagFieldSetFlags(buffer,128,"ATTR",flags);
-    return LobbyCore::Instance().QueueCommand(0x6d657367,buffer,LobbyCore::DefaultCB,
+    return LobbyCore::Instance().QueueCommand(NET_TAG_MESSAGE,buffer,LobbyCore::DefaultCB,
                                              0,0,0,false);
 }
 
@@ -205,18 +207,18 @@ int LobbyChat::CancelAllInvites()
     return command;
 }
 
-int LobbyChat::RespondToInvite_HaveMutex(const char* name,int gameIdent,LobbyChatN::InviteResponse response)
+int LobbyChat::RespondToInvite_HaveMutex(const char* fromPlayer,int gameIdent,LobbyChatN::InviteResponse response)
 {
-    if (name && *name && response>=0 && response<=5)
+    if (fromPlayer && *fromPlayer && response>=0 && response<=5)
     {
         Invite* invite=receivedInvites.GetHead();
         while (invite!=receivedInvites.EndOfList())
         {
-            if (gameIdent==invite->gameIdent && !bStrCmp(name,invite->player)) break;
+            if (gameIdent==invite->gameIdent && !bStrCmp(fromPlayer,invite->player)) break;
             invite=invite->GetNext();
         }
         if (invite==receivedInvites.EndOfList()) return -15;
-        int command=QueueInviteResponse(name,gameIdent,response);
+        int command=QueueInviteResponse(fromPlayer,gameIdent,response);
         if (command>0)
         {
             invite->Remove();
@@ -227,10 +229,10 @@ int LobbyChat::RespondToInvite_HaveMutex(const char* name,int gameIdent,LobbyCha
     return -20;
 }
 
-int LobbyChat::RespondToInvite(const char* name,int gameIdent,LobbyChatN::InviteResponse response)
+int LobbyChat::RespondToInvite(const char* fromPlayer,int gameIdent,LobbyChatN::InviteResponse response)
 {
     lobbyMutex.Lock(0);
-    const int command=RespondToInvite_HaveMutex(name,gameIdent,response);
+    const int command=RespondToInvite_HaveMutex(fromPlayer,gameIdent,response);
     lobbyMutex.Unlock(0);
     return command;
 }
@@ -241,9 +243,7 @@ void LobbyChat::Reset()
     Invite* invite=receivedInvites.GetHead();
     while (invite!=receivedInvites.EndOfList())
     {
-        lobbyMutex.Lock(0);
-        int command=RespondToInvite_HaveMutex(invite->player,invite->gameIdent,LobbyChatN::RESPONSE_DECLINE);
-        lobbyMutex.Unlock(0);
+        int command=RespondToInvite(invite->player,invite->gameIdent,LobbyChatN::RESPONSE_DECLINE);
         if (command<0)
         {
             receivedInvites.RemoveHead();
@@ -253,7 +253,7 @@ void LobbyChat::Reset()
     }
     NetworkCore::Instance().UnregisterProcessingFunc(InviteTimeoutFunc,this);
     if (LobbyCore::Instance().GetLobbyApiRef())
-        LobbyApiGlobalCallback(LobbyCore::Instance().GetLobbyApiRef(),1,0,0);
+        LobbyApiGlobalCallback(LobbyCore::Instance().pLobbyRef,1,0,0);
     pChatWindow=0;
     userChatCB=0;
     inviteCB=0;
@@ -272,7 +272,7 @@ int LobbyChat::InviteTimeoutFunc(void* context)
     bTList<Invite>& received=chat->receivedInvites;
     for (Invite* invite=sent.GetHead();invite!=sent.EndOfList();invite=invite->GetNext())
     {
-        if (RealTimer>invite->expireTime)
+        if (invite->expireTime.GetSeconds()<RealTimer.GetSeconds())
         {
             if (chat->inviteCB)
                 chat->inviteCB(invite->player,invite->gameIdent,LobbyChatN::REASON_INVITE_TIMEOUT,chat->inviteCBContext);
@@ -284,12 +284,12 @@ int LobbyChat::InviteTimeoutFunc(void* context)
     }
     for (Invite* invite=received.GetHead();invite!=received.EndOfList();invite=invite->GetNext())
     {
-        if (RealTimer>invite->expireTime)
+        if (invite->expireTime.GetSeconds()<RealTimer.GetSeconds())
         {
             Invite* previous=invite->GetPrev();
-            // A successful response removes the invite before notification.
-            char name[sizeof(invite->player)];
-            std::memcpy(name,invite->player,sizeof(name));
+
+            char name[16+1];
+            bSafeStrCpy(name,invite->player,sizeof(name));
             const int game=invite->gameIdent;
             if (chat->RespondToInvite_HaveMutex(invite->player,game,LobbyChatN::RESPONSE_DECLINE)<0)
             {
@@ -306,15 +306,15 @@ int LobbyChat::InviteTimeoutFunc(void* context)
     return result;
 }
 
-int LobbyChat::CancelInvite(const char* name)
+int LobbyChat::CancelInvite(const char* toPlayer)
 {
-    if (name && *name)
+    if (toPlayer && *toPlayer)
     {
         lobbyMutex.Lock(0);
         Invite* invite=sentInvites.GetHead();
         for (;invite!=sentInvites.EndOfList();invite=invite->GetNext())
         {
-            if (!bStrICmp(name,invite->player))
+            if (!bStrICmp(toPlayer,invite->player))
             {
                 invite->Remove();
                 break;
@@ -337,12 +337,12 @@ int LobbyChat::CancelInvite(const char* name)
 #include "LobbyGameSessions.hpp"
 #include "../frontend/database/FEDatabase.hpp"
 
-Invite::Invite(const char* name,const LobbyApiPlayT*,const LobbyApiUserSetT& session,float timeout)
+Invite::Invite(const char* name,const LobbyApiPlayT* game,const LobbyApiUserSetT& session,float expireInSeconds)
     :gameIdent(session.iIdent),gameSettings(0)
 {
     if (name) bStrNCpy(player,name,16);
     else player[0]=0;
-    expireTime.SetTime(RealTimer.GetSeconds()+timeout);
+    expireTime.SetTime(RealTimer.GetSeconds()+expireInSeconds);
     char settings[1024]={};
     cOnlineSettings* online=FEDatabase->GetOnlineSettings();
     OnlineRaceParameters* race=online->GetRaceSettings();
@@ -363,16 +363,16 @@ Invite::Invite(const char* name,const LobbyApiPlayT*,const LobbyApiUserSetT& ses
     bStrCpy(gameSettings,settings);
 }
 
-int LobbyChat::SendChatMessage(const char* text,const char* recipient,void (*callback)(LobbyApiMsgT*,void*),void* context)
+int LobbyChat::SendChatMessage(const char* text,const char* to_persona,void (*callback)(LobbyApiMsgT*,void*),void* context)
 {
     lobbyMutex.Lock(0);
     int command=-1;
     if (bStrLen(text)) {
         char fields[512]={};
         TagFieldSetString(fields,sizeof(fields),"TEXT",text);
-        if (recipient) TagFieldSetString(fields,sizeof(fields),"PRIV",recipient);
-        else TagFieldSetFlags(fields,sizeof(fields),"ATTR",0x80);
-        command=LobbyCore::Instance().QueueCommand(0x6d657367,fields,LobbyCore::DefaultCB,0,callback,context,false);
+        if (to_persona) TagFieldSetString(fields,sizeof(fields),"PRIV",to_persona);
+        else TagFieldSetFlags(fields,sizeof(fields),"ATTR",LOBBY_CHAT_FLAG_PUBLIC_MESSAGE);
+        command=LobbyCore::Instance().QueueCommand(NET_TAG_MESSAGE,fields,LobbyCore::DefaultCB,0,callback,context,false);
     }
     lobbyMutex.Unlock(0);
     return command;
@@ -380,40 +380,38 @@ int LobbyChat::SendChatMessage(const char* text,const char* recipient,void (*cal
 
 #include "BuddyCore.hpp"
 extern "C" {
-    const char* TagFieldFind(const char*,const char*);
-    unsigned int TagFieldGetFlags(const char*,unsigned int);
-    int TagFieldGetString(const char*,char*,int,const char*);
-    int TagFieldGetNumber(const char*,int);
-    void LobbyApiDebug(LobbyApiRefT*,LobbyApiMsgT*);
+    const char* TagFieldFind(const char* record,const char* name);
+    unsigned int TagFieldGetFlags(const char* value,unsigned int defaultValue);
+    int TagFieldGetString(const char* value,char* destination,int length,const char* defaultValue);
+    int TagFieldGetNumber(const char* value,int defaultValue);
+    void LobbyApiDebug(LobbyApiRefT* lobbyRef,LobbyApiMsgT* lobbyMessage);
 }
-char* GetLocalizedString(unsigned int);
-BuddySettings EA_Messenger_GetBuddySettingsByName(const char*);
+char* GetLocalizedString(unsigned int string_label);
+BuddySettings EA_Messenger_GetBuddySettingsByName(const char* name);
 
-Invite::Invite(const char* name,const char* settings,float timeout)
-    :gameIdent(TagFieldGetNumber(TagFieldFind(settings,"GAMEID"),0)),gameSettings(0)
+Invite::Invite(const char* name,const char* gameDetails,float expireInSeconds)
+    :gameIdent(TagFieldGetNumber(TagFieldFind(gameDetails,"GAMEID"),0)),gameSettings(0)
 {
     if (name) bStrNCpy(player,name,16);
     else player[0]=0;
-    expireTime.SetTime(RealTimer.GetSeconds()+timeout);
-    gameSettings=new char[bStrLen(settings)+1];
-    bStrCpy(gameSettings,settings);
+    expireTime.SetTime(RealTimer.GetSeconds()+expireInSeconds);
+    gameSettings=new char[bStrLen(gameDetails)+1];
+    bStrCpy(gameSettings,gameDetails);
 }
 
 int LobbyChat::Init()
 {
-    LobbyApiRefT* ref=LobbyCore::Instance().GetLobbyApiRef();
-    if (!ref || LobbyApiGlobalCallback(ref,LOBBYAPI_CBTYPE_CHAT,GlobalChatCB,this)<0) {
+    LobbyApiRefT* lobbyRef=LobbyCore::Instance().GetLobbyApiRef();
+    if (!lobbyRef || LobbyApiGlobalCallback(lobbyRef,LOBBYAPI_CBTYPE_CHAT,GlobalChatCB,this)<0) {
         Reset();
         return -1;
     }
     return 0;
 }
 
-// PC 009B41C8/9. Temporary names for the two chat signals.
 bool pcSessionHurryStart,pcSessionHurryStop;
 
-// PC 0079E6E0, 0079DBD0, 00793670, 007936F0
-void LobbyChat::GlobalChatCB(LobbyApiRefT* ref,LobbyApiMsgT* message,void* context)
+void LobbyChat::GlobalChatCB(LobbyApiRefT* pRef,LobbyApiMsgT* message,void* context)
 {
     using namespace LobbyChatN;
     LobbyChat& chat=*static_cast<LobbyChat*>(context);
@@ -422,7 +420,7 @@ void LobbyChat::GlobalChatCB(LobbyApiRefT* ref,LobbyApiMsgT* message,void* conte
     if (name[0]=='T' && name[1]=='o' && name[2]==' ') { name[0]='-'; name[1]='>'; }
     const unsigned int flags=TagFieldGetFlags(TagFieldFind(message->pData,"F"),0);
     const char* value=TagFieldFind(message->pData,"T");
-    if (flags&0x20000) {
+    if (flags&LOBBY_CHAT_FLAG_BROADCAST) {
         TagFieldGetString(value,text,sizeof(text),"");
         if (!name[0] || !text[0]) return;
         const int game=TagFieldGetNumber(TagFieldFind(text,"GAMEID"),0);
@@ -447,16 +445,16 @@ void LobbyChat::GlobalChatCB(LobbyApiRefT* ref,LobbyApiMsgT* message,void* conte
         if (chat.inviteCB) chat.inviteCB(name,game,REASON_NEW_INVITE,chat.inviteCBContext);
         return;
     }
-    if (flags&0x7c000040u) {
+    if (flags&LOBBY_CHAT_FLAG_INVITE_RESPONSE_MASK) {
         if (!name[0]) return;
         const int game=TagFieldGetNumber(value,0);
         CBReason reason=REASON_INVALID;
-        if (flags&0x8000000) reason=REASON_CANCELLED_INVITE;
-        else if (flags&0x10000000) reason=REASON_ACCEPTED_INVITE;
-        else if (flags&0x20000000) reason=REASON_DECLINED_INVITE;
-        else if (flags&0x40000000) reason=REASON_DECLINED_INVITE_AND_BLOCKED;
-        else if (flags&0x40) reason=REASON_DECLINE_INVITE_LIST_FULL;
-        else if (flags&0x4000000) reason=REASON_DECLINE_PLAYER_IN_GAME;
+        if (flags&LOBBY_CHAT_FLAG_CANCELLED) reason=REASON_CANCELLED_INVITE;
+        else if (flags&LOBBY_CHAT_FLAG_ACCEPTED) reason=REASON_ACCEPTED_INVITE;
+        else if (flags&LOBBY_CHAT_FLAG_DECLINED) reason=REASON_DECLINED_INVITE;
+        else if (flags&LOBBY_CHAT_FLAG_BLOCKED) reason=REASON_DECLINED_INVITE_AND_BLOCKED;
+        else if (flags&LOBBY_CHAT_FLAG_LIST_FULL) reason=REASON_DECLINE_INVITE_LIST_FULL;
+        else if (flags&LOBBY_CHAT_FLAG_IN_GAME) reason=REASON_DECLINE_PLAYER_IN_GAME;
         bTList<Invite>& list=reason==REASON_CANCELLED_INVITE?chat.receivedInvites:chat.sentInvites;
         for (Invite* it=list.GetHead();it!=list.EndOfList();it=it->GetNext()) {
             if (it->gameIdent!=game || bStrCmp(it->player,name)) continue;
@@ -467,7 +465,7 @@ void LobbyChat::GlobalChatCB(LobbyApiRefT* ref,LobbyApiMsgT* message,void* conte
         }
         return;
     }
-    if (flags&0x100000) {
+    if (flags&LOBBY_CHAT_FLAG_COUNTDOWN) {
         if (FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING) return;
         TagFieldGetString(value,text,sizeof(text),"");
         LobbyGameSessions& sessions=LobbyGameSessions::Instance();
@@ -478,8 +476,8 @@ void LobbyChat::GlobalChatCB(LobbyApiRefT* ref,LobbyApiMsgT* message,void* conte
         if (hurry==1) pcSessionHurryStart=true;
         return;
     }
-    // PC 0079E96A. The host replies with the current countdown on its next update.
-    if (flags&0x80000) {
+
+    if (flags&LOBBY_CHAT_FLAG_GAME_CREATED) {
         if (FEDatabase->GetOnlineSettings()->GameDetails==eHOSTING)
             LobbyGameSessions::Instance().mHurryTimerStopped=true;
         return;
@@ -490,15 +488,15 @@ void LobbyChat::GlobalChatCB(LobbyApiRefT* ref,LobbyApiMsgT* message,void* conte
         if (buddy.pBuddy && buddy.isBlocked) return;
     }
     bool whisper=false;
-    if (message->kind==0x70726976) {
+    if (message->kind==NET_TAG_PRIVATE) {
         whisper=true;
-        if (!bStrNICmp(name,"-> ",3)) bSPrintf(line,"%s> %s",GetLocalizedString(0xda2b33afu),text);
-        else bSPrintf(line,"%s%s %s> %s",name,"",GetLocalizedString(0xda2b33afu),text);
-    } else if (message->kind==0x63686174) {
-        if (message->code&0x8000000) bSPrintf(line,"%s %s",name,text);
+        if (!bStrNICmp(name,"-> ",3)) bSPrintf(line,"%s> %s",GetLocalizedString(FE_KEY_TEXT_CHAT_SENDER),text);
+        else bSPrintf(line,"%s%s %s> %s",name,"",GetLocalizedString(FE_KEY_TEXT_CHAT_SENDER),text);
+    } else if (message->kind==NET_TAG_CHAT) {
+        if (message->code&LOBBY_CHAT_FLAG_CANCELLED) bSPrintf(line,"%s %s",name,text);
         else bSPrintf(line,"%s%s> %s",name,"",text);
     }
     if (!chat.IsServerStatusMessage(name,text) && *line && chat.userChatCB && chat.pChatWindow)
-        chat.userChatCB(chat.pChatWindow,line,whisper,false,(message->code&0x200000)!=0);
-    LobbyApiDebug(ref,message);
+        chat.userChatCB(chat.pChatWindow,line,whisper,false,(message->code&LOBBY_CHAT_FLAG_USER_MESSAGE_ATTRIBUTE)!=0);
+    LobbyApiDebug(pRef,message);
 }

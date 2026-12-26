@@ -1,9 +1,9 @@
+#include "../../Identifiers/Attributes.hpp"
 #include "../../physics/behaviors/rbvehicle.h"
 
-// Original CPP-local class; no added storage or complete allocation ABI claim.
 class RBCop : public RBVehicle {
 public:
-    static Behavior* Construct(const BehaviorParams& bp);
+    static Behavior* Construct(const BehaviorParams& params);
 protected:
     RBCop(const BehaviorParams& bp,const RBComplexParams& params);
     ~RBCop() ;
@@ -29,26 +29,23 @@ void RBCop::ModifyCollision(const SimSurface& other,const Dynamics::Collision::P
 #include "../VehicleBehaviors.h"
 void bBreak();
 
-// Native006B96C0..006B97B5; the copied parameter object and nonthrowing
-// behavior allocation retain the original failure and exception paths.
 #pragma inline_depth(1)
 Behavior* RBCop::Construct(const BehaviorParams& params)
 {
     const UCrc32 type=RBComplexParams::TypeName();
-    const Sim::Param* p=0;
-    if (params.fparams.GetName()==UCrc32(0xA6B47FACu))
+    const Sim::Param* simulationParams=0;
+    if (params.fparams.GetName()==UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER))
     {
         if (params.fparams.GetType()==type)
-            p=&params.fparams;
+            simulationParams=&params.fparams;
         else
             bBreak();
     }
-    const RBComplexParams rp=*static_cast<const RBComplexParams*>(p->GetData());
+    const RBComplexParams rp=*static_cast<const RBComplexParams*>(simulationParams->GetData());
     return new RBCop(params,rp);
 }
 #pragma inline_depth()
 
-// Original named registration; native static initializer008880A0..008880D1.
 Behavior::Prototype __RBCop(UCrc32("RBCop"),&RBCop::Construct);
 
 #include "../../world/RaceParameters.hpp"
@@ -56,7 +53,6 @@ Behavior::Prototype __RBCop(UCrc32("RBCop"),&RBCop::Construct);
 #include "../../Gameplay/GRaceStatus.h"
 #include <cmath>
 
-// PC 006B8650 and 006B97F0. The remote body has no additional storage.
 class RBRemote : public RBVehicle
 {
 public:
@@ -65,22 +61,22 @@ protected:
     RBRemote(const BehaviorParams& bp,const RBComplexParams& params)
         : RBVehicle(bp,params) {}
     bool CanCollideWith(const RigidBody& other) const;
-    void SetInvulnerability(eInvulnerablitiy,float) {}
+    void SetInvulnerability(eInvulnerablitiy state,float timeValue) {}
     eInvulnerablitiy GetInvulnerability() const { return INVULNERABLE_NONE; }
 };
 
 Behavior* RBRemote::Construct(const BehaviorParams& params)
 {
     const UCrc32 type=RBComplexParams::TypeName();
-    const Sim::Param* p=0;
-    if(params.fparams.GetName()==UCrc32(0xA6B47FACu)) {
+    const Sim::Param* simulationParams=0;
+    if(params.fparams.GetName()==UCrc32(WORLD_ATTRIBUTE_KEY_BASE_PARAMETER)) {
         if(params.fparams.GetType()==type)
-            p=&params.fparams;
+            simulationParams=&params.fparams;
         else
             bBreak();
     }
-    if(!p) return 0;
-    const RBComplexParams rp=*static_cast<const RBComplexParams*>(p->GetData());
+    if(!simulationParams) return 0;
+    const RBComplexParams rp=*static_cast<const RBComplexParams*>(simulationParams->GetData());
     return new RBRemote(params,rp);
 }
 
@@ -89,8 +85,6 @@ inline float GRacerInfo::GetPctLapComplete() const
     return mPctLapComplete;
 }
 
-// PC 0069B740. With cops enabled the collision rule precedes the
-// per-session option. Otherwise ignore racers over half a lap apart.
 bool RBRemote::CanCollideWith(const RigidBody& other) const
 {
     ISimable* simable=other.GetOwner();

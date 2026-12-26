@@ -4,18 +4,16 @@ extern const char* FEngPleaseRenderSinglePackage;
 #include "../../bware/inc/bware.hpp"
 #include <cstdarg>
 
-// PC 00573140 | PS2 FEngHashString__FPCce
-unsigned int FEngHashString(const char* format, ...)
+unsigned int FEngHashString(const char* fmt, ...)
 {
     char buffer[256];
     va_list arguments;
-    va_start(arguments, format);
-    bVSPrintf(buffer, format, arguments);
+    va_start(arguments, fmt);
+    bVSPrintf(buffer, fmt, arguments);
     va_end(arguments);
     return bStringHash(buffer);
 }
 
-// PC 00572FF0 | PS2 FEngMapJoyParamToJoyport__Fi
 int FEngMapJoyParamToJoyport(int feng_param)
 {
     if (feng_param & 1) return 0;
@@ -25,7 +23,6 @@ int FEngMapJoyParamToJoyport(int feng_param)
     return -1;
 }
 
-// PC 00573020 | PS2 FEngMapJoyportToJoyParam__Fi
 int FEngMapJoyportToJoyParam(int joyport)
 {
     if (joyport == 0) return 1;
@@ -35,32 +32,29 @@ int FEngMapJoyportToJoyParam(int joyport)
     return 0;
 }
 
-// PC 00573060 | PS2 FEngSNMakeHidden__FPciPCc
-void FEngSNMakeHidden(char* output, int size, const char* input)
+void FEngSNMakeHidden(char* outBuffer, int out_buf_size, const char* strInput)
 {
-    int length = bStrLen(input);
+    int length = bStrLen(strInput);
     int i = 0;
     while (i < length) {
-        if (i == size - 1) break;
-        output[i] = '*';
+        if (i == out_buf_size - 1) break;
+        outBuffer[i] = '*';
         ++i;
     }
-    output[i] = '\0';
+    outBuffer[i] = '\0';
 }
 
-// PC 005730E0 | PS2 FEngTickSinglePackage__FPCcUi
-void FEngTickSinglePackage(const char* name, unsigned int ticks)
+void FEngTickSinglePackage(const char* pkg_name, unsigned int ticks)
 {
-    FEPackage* package = cFEng::Get()->FindPackage(name);
+    FEPackage* package = cFEng::Get()->FindPackage(pkg_name);
     if (!package) return;
-    FEObject* object = package->GetFirstObject();
+    FEObject* feObject = package->GetFirstObject();
     package->SetTickIncrement(static_cast<int>(ticks));
-    while (object) {
-        package->UpdateObject(object, static_cast<int>(ticks));
-        object = object->GetNext();
+    while (feObject) {
+        package->UpdateObject(feObject, static_cast<int>(ticks));
+        feObject = feObject->GetNext();
     }
 }
-
 
 void FEngRenderSinglePackage(const char* pkg_name)
 {

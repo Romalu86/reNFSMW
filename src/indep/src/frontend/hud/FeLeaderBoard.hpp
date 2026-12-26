@@ -1,14 +1,14 @@
 #pragma once
 #include "FeHudElement.hpp"
 #include "../../interfaces/IFengHud.h"
-// Original raw named data; PC stride 78 and byte flags74/75/76 differ from PS2.
+
 struct LeaderBoardRacerData {
     char mRacerName[16]; float mPercentComplete;
     float mRaceTimeOfSegment[20]; float mRaceTimeOfLastLap;
     int mRacerNum; float mTotalPoints; int mNumLapsCompleted;
     bool mHasHeadset, mIsBusted, mIsKoed;
 };
-// Original named members; PC layout and operations govern platform differences.
+
 class LeaderBoard : public HudElement, public ILeaderBoard {
     int mNumRacers, mNumLaps, mPlayerIndex;
     bool mSplitTimeQueued;
@@ -20,40 +20,34 @@ class LeaderBoard : public HudElement, public ILeaderBoard {
     FEString* mDataRacerNum[4];
     FEImage* mDataRacerIcon[4];
     FEImage* mDataRacerTextBackings[4];
-    bool ShowSplitTime(IPlayer*); bool ShowLapTime(IPlayer*) const;
+    bool ShowSplitTime(IPlayer* player); bool ShowLapTime(IPlayer* player) const;
 public:
-    LeaderBoard(UTL::COM::Object*, const char*, int);
+    LeaderBoard(UTL::COM::Object* pOutter, const char* pkg_name, int player_number);
     virtual ~LeaderBoard();
-    void Update(IPlayer*) ;
+    void Update(IPlayer* player) ;
     static const int mTopRacerCount;
-    void SetNumRacers(int) ; void SetNumLaps(int) ; void SetPlayerIndex(int) ;
-    void SetRacerName(int,const char*) ; void SetRacerNum(int,int) ;
-    void SetRacerTotalPoints(int,float) ;
-    void SetRacerNumLapsCompleted(int,int,float,IPlayer*) ;
-    void SetRacerPercentComplete(int,float,float,IPlayer*) ;
-    void SetRacerHasHeadset(int,bool) ; void SetRacerIsBusted(int,bool) ; void SetRacerIsKoed(int,bool) ;
+    void SetNumRacers(int numRacers) ; void SetNumLaps(int numLaps) ; void SetPlayerIndex(int index) ;
+    void SetRacerName(int position,const char* name) ; void SetRacerNum(int pos,int num) ;
+    void SetRacerTotalPoints(int pos,float points) ;
+    void SetRacerNumLapsCompleted(int position,int numLaps,float timeValue,IPlayer* player) ;
+    void SetRacerPercentComplete(int position,float percent,float timeValue,IPlayer* player) ;
+    void SetRacerHasHeadset(int pos,bool racerHasHeadset) ; void SetRacerIsBusted(int pos,bool busted) ; void SetRacerIsKoed(int pos,bool koed) ;
 };
 
-// PC 0059F310 | PS2 SetNumRacers__11LeaderBoardi
-inline void LeaderBoard::SetNumRacers(int value)
-{ mNumRacers=value; }
+inline void LeaderBoard::SetNumRacers(int numRacers)
+{ mNumRacers=numRacers; }
 
-// PC 0059F320 | PS2 SetNumLaps__11LeaderBoardi
-inline void LeaderBoard::SetNumLaps(int value)
-{ mNumLaps=value; }
+inline void LeaderBoard::SetNumLaps(int numLaps)
+{ mNumLaps=numLaps; }
 
-// PC 0059F330 | PS2 SetPlayerIndex__11LeaderBoardi
-inline void LeaderBoard::SetPlayerIndex(int value)
-{ mPlayerIndex=value; }
+inline void LeaderBoard::SetPlayerIndex(int index)
+{ mPlayerIndex=index; }
 
-// PC 0059F340 | PS2 SetRacerIsBusted__11LeaderBoardib
-inline void LeaderBoard::SetRacerIsBusted(int position, bool value)
-{ mTopRacers[position].mIsBusted=value; }
+inline void LeaderBoard::SetRacerIsBusted(int position, bool busted)
+{ mTopRacers[position].mIsBusted=busted; }
 
-// PC 0059F360 | PS2 SetRacerIsKoed__11LeaderBoardib
-inline void LeaderBoard::SetRacerIsKoed(int position, bool value)
-{ mTopRacers[position].mIsKoed=value; }
+inline void LeaderBoard::SetRacerIsKoed(int position, bool koed)
+{ mTopRacers[position].mIsKoed=koed; }
 
-// PC 0059F3B0 | PS2 _$_11LeaderBoard
 inline LeaderBoard::~LeaderBoard()
 {}

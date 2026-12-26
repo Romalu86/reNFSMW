@@ -27,18 +27,18 @@ public:
     enum SleepState { SS_NONE=0,SS_ALL=1,SS_LATERAL=2 };
     ~Chassis() ;
 protected:
-    Chassis(const BehaviorParams&);
-    void SetCOG(float,float);
-    float ComputeMaxSlip(const State&) const; float ComputeLateralGripScale(const State&) const;
-    float ComputeTractionScale(const State&) const; void ComputeState(float,State&) const;
-    void DoTireHeat(const State&);
-    void DoAerodynamics(const State&,float,float,float,float,const Physics::Tunings*);
-    void DoJumpStabilizer(const State&);
-    void ComputeAckerman(float,const State&,UMath::Vector4*,UMath::Vector4*) const;
-    SleepState DoSleep(const State&);
-    void OnBehaviorChange(const UCrc32&) ; void OnTaskSimulate(float) ;
-    float GuessCompression(unsigned int,float) const ;
-    float GetRideHeight(unsigned int) const ;
+    Chassis(const BehaviorParams& bp);
+    void SetCOG(float extra_bias,float extra_ride);
+    float ComputeMaxSlip(const State& state) const; float ComputeLateralGripScale(const State& state) const;
+    float ComputeTractionScale(const State& state) const; void ComputeState(float dT,State& state) const;
+    void DoTireHeat(const State& state);
+    void DoAerodynamics(const State& state,float drag_pct,float aero_pct,float aero_front_z,float aero_rear_z,const Physics::Tunings* tunings);
+    void DoJumpStabilizer(const State& state);
+    void ComputeAckerman(float steering,const State& state,UMath::Vector4* leftWheel,UMath::Vector4* rightWheel) const;
+    SleepState DoSleep(const State& state);
+    void OnBehaviorChange(const UCrc32& mechanic) ; void OnTaskSimulate(float dT) ;
+    float GuessCompression(unsigned int id,float downforce) const ;
+    float GetRideHeight(unsigned int idx) const ;
     float CalculateUndersteerFactor() const ;
     float CalculateOversteerFactor() const ;
     float GetRenderMotion() const ;
@@ -49,5 +49,4 @@ private:
     float mJumpTime; float mJumpAlititude; float mTireHeat;
 };
 
-// Native0069D0A0 performs only attribute, interface and base destruction.
 inline Chassis::~Chassis() {}

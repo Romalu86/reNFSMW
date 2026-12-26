@@ -9,8 +9,7 @@
 #include "../../interfaces/simables/Itransmission.h"
 #include "../../interfaces/simables/IRigidBody.h"
 class IPursuitAI;
-// Original class declaration. Full named payload is retained; legacy base and
-// empty-base placement remain ABI gates before compiled-byte matching.
+
 class AIActionStaticRoadBlock : public AIAction, public Debugable {
   public:
     static AIAction *Construct(AIActionParams *params);
@@ -19,11 +18,6 @@ class AIActionStaticRoadBlock : public AIAction, public Debugable {
 
     virtual void OnDebugDraw();
 
-    // Virtuals
-    // IUnknown
-    
-
-    // AIAction
     bool CanBeAttempted(float dT);
 
     bool IsFinished();
@@ -38,37 +32,31 @@ class AIActionStaticRoadBlock : public AIAction, public Debugable {
     IInput *mIInput;
 };
 
-
 bool AIActionStaticRoadBlock::IsFinished()
 {
     return false;
 }
-
 
 void AIActionStaticRoadBlock::BeginAction(float dT )
 {
 
 }
 
-
 void AIActionStaticRoadBlock::FinishAction(float dT )
 {
 
 }
-
 
 AIAction* AIActionStaticRoadBlock::Construct(AIActionParams* params)
 {
     return new AIActionStaticRoadBlock(params, 1.0f);
 }
 
-
 bool AIActionStaticRoadBlock::CanBeAttempted(float dT )
 {
     if (!mIVehicle) return false;
     return mIInput ? true : false;
 }
-
 
 void AIActionStaticRoadBlock::Update(float dT )
 {
@@ -80,13 +68,11 @@ void AIActionStaticRoadBlock::Update(float dT )
     mIInput->SetControlNOS(false);
 }
 
-
 void AIActionStaticRoadBlock::OnDebugDraw()
 {
 
 }
 
-// Original global factory registration; compiler initializer receives no function credit.
 AIAction::Prototype _AIActionStaticRoadBlock(UCrc32("AIActionStaticRoadBlock"), AIActionStaticRoadBlock::Construct);
 
 #include "../../interfaces/simables/ISimable.h"

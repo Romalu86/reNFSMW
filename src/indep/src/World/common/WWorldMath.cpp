@@ -1,10 +1,10 @@
 #include "../WWorldMath.h"
 #include "../WCollisionTri.h"
 #include <cmath>
-extern "C" float rsqrt(float);
-extern "C" float v3length(const UMath::Vector3*);
-extern "C" void v3crossprod(const UMath::Vector3*,const UMath::Vector3*,UMath::Vector3*);
-bool PcCollisionTriangleContainsXZ(const UMath::Vector3&,const WCollisionTri&);
+extern "C" float rsqrt(float x);
+extern "C" float v3length(const UMath::Vector3* v);
+extern "C" void v3crossprod(const UMath::Vector3* p1,const UMath::Vector3* p2,UMath::Vector3* result);
+bool PcCollisionTriangleContainsXZ(const UMath::Vector3& point,const WCollisionTri& triangle);
 
 bool WWorldMath::InTri(const UMath::Vector3& point,const UMath::Vector4* vertices)
 {
@@ -15,9 +15,9 @@ bool WWorldMath::InTri(const UMath::Vector3& point,const UMath::Vector4* vertice
     return PcCollisionTriangleContainsXZ(point,triangle);
 }
 
-void WWorldMath::CalcBoundingBox(const UMath::Vector4* points,unsigned int count,UMath::Vector3& min,UMath::Vector3& max)
+void WWorldMath::CalcBoundingBox(const UMath::Vector4* inPts,unsigned int numPts,UMath::Vector3& min,UMath::Vector3& max)
 {
-    if(!count)
+    if(!numPts)
     {
         max.z=0.0f;max.y=0.0f;max.x=0.0f;
         min.z=0.0f;min.y=0.0f;min.x=0.0f;
@@ -25,22 +25,22 @@ void WWorldMath::CalcBoundingBox(const UMath::Vector4* points,unsigned int count
     }
     min.x=min.y=min.z=9999999.0f;
     max.x=max.y=max.z=-9999999.0f;
-    for(unsigned int i=0;i<count;++i)
+    for(unsigned int i=0;i<numPts;++i)
     {
-        min.x=min.x<points[i].x?min.x:points[i].x;
-        max.x=max.x>points[i].x?max.x:points[i].x;
-        min.y=min.y<points[i].y?min.y:points[i].y;
-        max.y=max.y>points[i].y?max.y:points[i].y;
-        min.z=min.z<points[i].z?min.z:points[i].z;
-        max.z=max.z>points[i].z?max.z:points[i].z;
+        min.x=min.x<inPts[i].x?min.x:inPts[i].x;
+        max.x=max.x>inPts[i].x?max.x:inPts[i].x;
+        min.y=min.y<inPts[i].y?min.y:inPts[i].y;
+        max.y=max.y>inPts[i].y?max.y:inPts[i].y;
+        min.z=min.z<inPts[i].z?min.z:inPts[i].z;
+        max.z=max.z>inPts[i].z?max.z:inPts[i].z;
     }
 }
-bool WWorldMath::SegmentIntersect(const UMath::Vector4* a,const UMath::Vector4* b,UMath::Vector4* intersection)
+bool WWorldMath::SegmentIntersect(const UMath::Vector4* line1,const UMath::Vector4* line2,UMath::Vector4* intersectPt)
 {
-    const float ax=a[0].x,az=a[0].z;
-    const float dx=a[1].x-ax,dz=a[1].z-az;
-    const float bx=b[0].x,bz=b[0].z;
-    const float ex=b[1].x-bx,ez=b[1].z-bz;
+    const float ax=line1[0].x,az=line1[0].z;
+    const float dx=line1[1].x-ax,dz=line1[1].z-az;
+    const float bx=line2[0].x,bz=line2[0].z;
+    const float ex=line2[1].x-bx,ez=line2[1].z-bz;
     const float denominator=ez*dx-ex*dz;
     if(denominator==0.0f)return false;
     const float rz=az-bz,rx=ax-bx;
@@ -48,13 +48,13 @@ bool WWorldMath::SegmentIntersect(const UMath::Vector4* a,const UMath::Vector4* 
     if(!((numerator>=-0.0001f && numerator<=denominator)||(numerator<=0.0001f && numerator>=denominator)))return false;
     const float otherNumerator=rz*dx-rx*dz;
     if(!((otherNumerator>=-0.0001f && otherNumerator<=denominator)||(otherNumerator<=0.0001f && otherNumerator>=denominator)))return false;
-    if(intersection)
+    if(intersectPt)
     {
         const float u=numerator/denominator;
-        intersection->x=dx*u+ax;
-        intersection->y=(a[1].y-a[0].y)*u+a[0].y;
-        intersection->w=1.0f;
-        intersection->z=u*dz+az;
+        intersectPt->x=dx*u+ax;
+        intersectPt->y=(line1[1].y-line1[0].y)*u+line1[0].y;
+        intersectPt->w=1.0f;
+        intersectPt->z=u*dz+az;
     }
     return true;
 }
@@ -82,20 +82,20 @@ bool WWorldMath::IntersectCircle(float x1,float y1,float x2,float y2,float cx,fl
     if(u1>=0.0f && u1<=1.0f)return true;
     return u2>=0.0f && u2<=1.0f;
 }
-void WWorldMath::NearestPointLine2D(const UMath::Vector4& point,const UMath::Vector4* line,UMath::Vector4& nearest)
+void WWorldMath::NearestPointLine2D(const UMath::Vector4& point,const UMath::Vector4* line,UMath::Vector4& nearPt)
 {
     const float dx=line[1].x-line[0].x,dz=line[1].z-line[0].z;
     const float squared=dx*dx+dz*dz;
     float u=0.0f;
     if(squared>0.000001f)u=((point.z-line[0].z)*dz+(point.x-line[0].x)*dx)/squared;
     const float z=dz*u+line[0].z,x=dx*u+line[0].x;
-    nearest.y=0.0f;nearest.x=x;nearest.z=z;
+    nearPt.y=0.0f;nearPt.x=x;nearPt.z=z;
 }
-UMath::Vector3 WWorldMath::CalcNormal(const UMath::Vector3* points)
+UMath::Vector3 WWorldMath::CalcNormal(const UMath::Vector3* pts)
 {
     UMath::Vector3 a,b,normal;
-    a.x=points[1].x-points[0].x;a.y=points[1].y-points[0].y;a.z=points[1].z-points[0].z;
-    b.x=points[0].x-points[2].x;b.y=points[0].y-points[2].y;b.z=points[0].z-points[2].z;
+    a.x=pts[1].x-pts[0].x;a.y=pts[1].y-pts[0].y;a.z=pts[1].z-pts[0].z;
+    b.x=pts[0].x-pts[2].x;b.y=pts[0].y-pts[2].y;b.z=pts[0].z-pts[2].z;
     v3crossprod(&a,&b,&normal);
     const float length=v3length(&normal);
     if(length<0.0001f)normal.y=0.9999f;
@@ -107,35 +107,35 @@ UMath::Vector3 WWorldMath::CalcNormal(const UMath::Vector3* points)
     }
     return normal;
 }
-float WWorldMath::GetPlaneY(const UMath::Vector3& normal,const UMath::Vector3& planePoint,const UMath::Vector3& point)
+float WWorldMath::GetPlaneY(const UMath::Vector3& normal,const UMath::Vector3& pointOnPlane,const UMath::Vector3& testPoint)
 {
-    if(normal.y==0.0f)return planePoint.y;
-    return planePoint.y-((point.z-planePoint.z)*normal.z+(point.x-planePoint.x)*normal.x)/normal.y;
+    if(normal.y==0.0f)return pointOnPlane.y;
+    return pointOnPlane.y-((testPoint.z-pointOnPlane.z)*normal.z+(testPoint.x-pointOnPlane.x)*normal.x)/normal.y;
 }
-bool WWorldMath::IntersectSegPlane(const UMath::Vector3& start,const UMath::Vector3& end,const UMath::Vector3& planePoint,const UMath::Vector3& normal,UMath::Vector3& intersection,float& t)
+bool WWorldMath::IntersectSegPlane(const UMath::Vector3& start,const UMath::Vector3& end,const UMath::Vector3& PtOnPlane,const UMath::Vector3& normal,UMath::Vector3& intersectionPt,float& t)
 {
-    const float px=planePoint.x-start.x,py=planePoint.y-start.y,pz=planePoint.z-start.z;
+    const float px=PtOnPlane.x-start.x,py=PtOnPlane.y-start.y,pz=PtOnPlane.z-start.z;
     const float dx=end.x-start.x,dy=end.y-start.y,dz=end.z-start.z;
     const volatile float denominator=(dy*normal.y+dz*normal.z)+dx*normal.x;
     if(denominator==0.0f)return false;
     t=((py*normal.y+pz*normal.z)+px*normal.x)/denominator;
-    intersection.x=end.x-start.x;
-    intersection.y=end.y-start.y;
-    intersection.z=end.z-start.z;
-    intersection.x=t*intersection.x+start.x;
-    intersection.y=t*intersection.y+start.y;
-    intersection.z=t*intersection.z+start.z;
+    intersectionPt.x=end.x-start.x;
+    intersectionPt.y=end.y-start.y;
+    intersectionPt.z=end.z-start.z;
+    intersectionPt.x=t*intersectionPt.x+start.x;
+    intersectionPt.y=t*intersectionPt.y+start.y;
+    intersectionPt.z=t*intersectionPt.z+start.z;
     return t>=0.0f && t<=1.0f;
 }
-float WWorldMath::CalcQuadNonCoPlanarIndex(const UMath::Vector4** points)
+float WWorldMath::CalcQuadNonCoPlanarIndex(const UMath::Vector4** pts)
 {
     UMath::Vector3 triangle[4];
     for(int i=0;i<4;++i)
-    {triangle[i].x=points[i]->x;triangle[i].y=points[i]->y;triangle[i].z=points[i]->z;}
+    {triangle[i].x=pts[i]->x;triangle[i].y=pts[i]->y;triangle[i].z=pts[i]->z;}
     UMath::Vector3 normal=CalcNormal(triangle);
     return std::fabs(triangle[3].y-GetPlaneY(normal,triangle[0],triangle[3]));
 }
-void WWorldMath::NearestPointLine3D(const UMath::Vector4& point,const UMath::Vector4* line,UMath::Vector4& nearest)
+void WWorldMath::NearestPointLine3D(const UMath::Vector4& point,const UMath::Vector4* line,UMath::Vector4& nearPt)
 {
     const float dx=line[1].x-line[0].x,dy=line[1].y-line[0].y;
     float dz;
@@ -145,7 +145,7 @@ void WWorldMath::NearestPointLine3D(const UMath::Vector4& point,const UMath::Vec
     float x;
     static_cast<volatile float&>(x)=dx*u;
     const float y=dy*u,z=dz*u;
-    nearest.x=x+line[0].x;nearest.y=y+line[0].y;nearest.z=z+line[0].z;
+    nearPt.x=x+line[0].x;nearPt.y=y+line[0].y;nearPt.z=z+line[0].z;
 }
 #pragma optimize("y", off)
 float WWorldMath::DistanceAlongLine(const UMath::Vector4& point,const UMath::Vector4* line)
@@ -155,21 +155,21 @@ float WWorldMath::DistanceAlongLine(const UMath::Vector4& point,const UMath::Vec
     return ((pz*dz+px*dx)+py*dy)/((dz*dz+dx*dx)+dy*dy);
 }
 #pragma optimize("", on)
-void WWorldMath::Quatern_VecInterpolate(const UMath::Vector3* a,const UMath::Vector3* b,float t,UMath::Vector3* result)
+void WWorldMath::Quatern_VecInterpolate(const UMath::Vector3* cp0,const UMath::Vector3* cp1,float weight,UMath::Vector3* result)
 {
-    result->x=(b->x-a->x)*t+a->x;
-    result->y=(b->y-a->y)*t+a->y;
-    result->z=(b->z-a->z)*t+a->z;
+    result->x=(cp1->x-cp0->x)*weight+cp0->x;
+    result->y=(cp1->y-cp0->y)*weight+cp0->y;
+    result->z=(cp1->z-cp0->z)*weight+cp0->z;
 }
-void WWorldMath::Quatern_Interpolate(const UMath::Vector4* a,const UMath::Vector4* b,const UMath::Vector3* pa,const UMath::Vector3* pb,float t,UMath::Vector4* rotation,UMath::Vector3* position)
+void WWorldMath::Quatern_Interpolate(const UMath::Vector4* a,const UMath::Vector4* b,const UMath::Vector3* cp0,const UMath::Vector3* cp1,float weight,UMath::Vector4* rotation,UMath::Vector3* position)
 {
-    rotation->x=(b->x-a->x)*t+a->x;
-    rotation->y=(b->y-a->y)*t+a->y;
-    rotation->z=(b->z-a->z)*t+a->z;
-    rotation->w=(b->w-a->w)*t+a->w;
-    position->x=(pb->x-pa->x)*t+pa->x;
-    position->y=(pb->y-pa->y)*t+pa->y;
-    position->z=(pb->z-pa->z)*t+pa->z;
+    rotation->x=(b->x-a->x)*weight+a->x;
+    rotation->y=(b->y-a->y)*weight+a->y;
+    rotation->z=(b->z-a->z)*weight+a->z;
+    rotation->w=(b->w-a->w)*weight+a->w;
+    position->x=(cp1->x-cp0->x)*weight+cp0->x;
+    position->y=(cp1->y-cp0->y)*weight+cp0->y;
+    position->z=(cp1->z-cp0->z)*weight+cp0->z;
 }
 void WWorldMath::Quatern_QuatToMat(const UMath::Vector4* q,UMath::Matrix3* matrix)
 {
@@ -189,7 +189,6 @@ void WWorldMath::Quatern_QuatToMat(const UMath::Vector4* q,UMath::Matrix3* matri
     matrix->v2.z=oneMinusXX-yy;
 }
 
-// PC00767A80..00767C70; original native binding provisional.
 bool WWorldMath::MakeSegSpaceMatrix(const UMath::Vector3& startPt, const UMath::Vector3& endPt, UMath::Matrix4& mat)
 {
     const float dx = static_cast<float>(startPt.x) - endPt.x;
@@ -246,7 +245,6 @@ bool WWorldMath::MakeSegSpaceMatrix(const UMath::Vector3& startPt, const UMath::
     return true;
 }
 
-
 void PcPrepareSegmentProjectionXZ(const UMath::Vector3& first,const UMath::Vector3& second,float& inverseSquare,UMath::Vector3& direction)
 {
     direction.x=second.x-first.x;
@@ -259,7 +257,6 @@ void PcPrepareSegmentProjectionXZ(const UMath::Vector3& first,const UMath::Vecto
     else inverseSquare=0.0f;
 }
 
-
 void PcProjectPointOnPreparedSegmentXZ(const UMath::Vector3& point,const UMath::Vector3& start,float inverseSquare,const UMath::Vector3& direction,UMath::Vector3& result)
 {
     const long double projected=((static_cast<long double>(point.z)-start.z)*direction.z+(static_cast<long double>(point.x)-start.x)*direction.x)*inverseSquare;
@@ -271,10 +268,8 @@ void PcProjectPointOnPreparedSegmentXZ(const UMath::Vector3& point,const UMath::
     result.z=static_cast<float>(fraction*direction.z+start.z);
 }
 
-
 PcCollisionBoundsXZ& PcCollisionBoundsXZ::SetFromSphere(const UMath::Vector3& center,float radius)
 { minimumX=center.x-radius;minimumZ=center.z-radius;maximumX=radius+center.x;maximumZ=radius+center.z;return *this; }
-
 
 bool PcCollisionBoundsXZ::Intersects(const PcCollisionBoundsXZ& other) const
 {
@@ -284,7 +279,6 @@ bool PcCollisionBoundsXZ::Intersects(const PcCollisionBoundsXZ& other) const
     if(other.maximumZ<minimumZ)return false;
     return true;
 }
-
 
 #pragma optimize("s", on)
 void PcProjectPointOnInfiniteLineXZ(const UMath::Vector3& point,const UMath::Vector3& start,const UMath::Vector3& end,UMath::Vector3& result)

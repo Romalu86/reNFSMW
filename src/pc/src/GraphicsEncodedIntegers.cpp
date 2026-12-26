@@ -1,3 +1,5 @@
+#include "../../indep/src/Identifiers/EncodedIntegerValues.hpp"
+#include "../../indep/src/Identifiers/Graphics.hpp"
 #include "GraphicsEncodedIntegers.h"
 #include <cstdint>
 #if defined(_MSC_VER)
@@ -8,16 +10,16 @@
 
 unsigned int initialGraphicsDeviceIntegers[4];
 unsigned int initialGraphicsIntegers[4] = {
-    0xFFFFFFFEu, 0xFFFFFFFEu, 0xFFFFFFFEu, 0xFFFFFFFEu
+    GRAPHICS_INTEGER_INITIAL_VALUE, GRAPHICS_INTEGER_INITIAL_VALUE, GRAPHICS_INTEGER_INITIAL_VALUE, GRAPHICS_INTEGER_INITIAL_VALUE
 };
 unsigned int* graphicsDeviceAllocation = initialGraphicsDeviceIntegers;
 unsigned int* graphicsIntegerAllocation = initialGraphicsIntegers;
 EncodedIntegerMutation graphicsDeviceMutation = {
-    {0x69241641u, 0u}, 4u, 42u, 43u, 44u, 0u, 0u, 0xFFFFFFFFu,
+    {ENCODED_INTEGER_MUTATION_TAG, 0u}, 4u, 42u, 43u, 44u, 0u, 0u, GRAPHICS_DEVICE_UPDATE_VALUE,
     0, 4u, 3u, 1u
 };
 EncodedIntegerMutation graphicsIntegerMutation = {
-    {0x69241641u, 0u}, 1u, 12u, 13u, 14u, 0u, 0xFFFFFFFEu, 1u,
+    {ENCODED_INTEGER_MUTATION_TAG, 0u}, 1u, 12u, 13u, 14u, 0u, GRAPHICS_INTEGER_INITIAL_VALUE, 1u,
     0, 4u, 2u, 1u
 };
 
@@ -31,8 +33,8 @@ std::uint64_t graphicsDeviceEncodedDispatchContext;
 namespace
 {
 EncodedIntegerParameters graphicsShortEncoding = {
-    {0x67231341u, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
-    0x5CAC5AC5u, 0xC4945D7Bu, 0x4AA1FF15u, 0x5D0A50CEu, 0x2C47140Eu, 0xA7291AEEu, 0x828ED911u, 0x3EE49164u, 0xF602BB00u
+    {ENCODED_INTEGER_PARAMETERS_TAG, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
+    ENCODED_INTEGER_COMMON_MASK, 0xC4945D7Bu, 0x4AA1FF15u, 0x5D0A50CEu, 0x2C47140Eu, 0xA7291AEEu, 0x828ED911u, 0x3EE49164u, 0xF602BB00u
 };
 EncodedIntegerParameters* GetGraphicsShortEncoding()
 {
@@ -40,8 +42,8 @@ EncodedIntegerParameters* GetGraphicsShortEncoding()
 }
 
 EncodedIntegerParameters graphicsIntegerEncoding = {
-    {0x67231341u, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
-    0x5CAC5AC5u, 0xE9028932u, 0x0EE1928Cu, 0x21E02A2Cu, 0xFE09F4EBu, 0xBD3A24C9u, 0x44D98AE6u, 0x952EE9BEu, 0xE27B5F96u
+    {ENCODED_INTEGER_PARAMETERS_TAG, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
+    ENCODED_INTEGER_COMMON_MASK, 0xE9028932u, 0x0EE1928Cu, 0x21E02A2Cu, 0xFE09F4EBu, 0xBD3A24C9u, 0x44D98AE6u, 0x952EE9BEu, 0xE27B5F96u
 };
 EncodedIntegerParameters* GetGraphicsIntegerEncoding()
 {
@@ -49,8 +51,8 @@ EncodedIntegerParameters* GetGraphicsIntegerEncoding()
 }
 
 EncodedIntegerParameters graphicsDeviceEncoding = {
-    {0x67231341u, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
-    0x5CAC5AC5u, 0x66FBCBC8u, 0x327EF991u, 0xF1661A16u, 0x75088A23u, 0x49DAB0FEu, 0xCA0F62E5u, 0x720B5914u, 0x3B7E1FF4u
+    {ENCODED_INTEGER_PARAMETERS_TAG, 0x00000184u, 0x00000001u, 0x00000000u, 0x00000000u},
+    ENCODED_INTEGER_COMMON_MASK, 0x66FBCBC8u, 0x327EF991u, 0xF1661A16u, 0x75088A23u, 0x49DAB0FEu, 0xCA0F62E5u, 0x720B5914u, 0x3B7E1FF4u
 };
 EncodedIntegerParameters* GetGraphicsDeviceEncoding()
 {
@@ -90,9 +92,9 @@ GraphicsShortGreaterPacket::GraphicsShortGreaterPacket(const unsigned int& first
 #endif
     const unsigned int key = graphicsShortGreaterKeys[selector];
     keyIdentifier = graphicsShortGreaterIdentifiers[selector];
-    operationClass = 0x40A41004u;
-    valueType = 0x40004802u;
-    operation = 0x50241253u;
+    operationClass = GRAPHICS_SHORT_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_SHORT_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_SHORT_PACKET_ID_GREATER;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -138,9 +140,9 @@ GraphicsIntegerMultiplyPacket::GraphicsIntegerMultiplyPacket(const unsigned int&
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = graphicsIntegerMultiplyKeys[selector];
     keyIdentifier = graphicsIntegerMultiplyIdentifiers[selector];
-    operationClass = 0x10800A41u;
-    valueType = 0x000842C6u;
-    operation = 0x10800A44u;
+    operationClass = GRAPHICS_INTEGER_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_INTEGER_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_INTEGER_PACKET_ID_MULTIPLY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -186,9 +188,9 @@ GraphicsShortCopyPacket::GraphicsShortCopyPacket(const unsigned int& first,
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = graphicsShortCopyKeys[selector];
     keyIdentifier = graphicsShortCopyIdentifiers[selector];
-    operationClass = 0x40A41004u;
-    valueType = 0x40004802u;
-    operation = 0x40A41004u;
+    operationClass = GRAPHICS_SHORT_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_SHORT_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_SHORT_PACKET_ID_COPY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -205,7 +207,7 @@ struct GraphicsShortCopyOperation
     short operator()(short left, short right);
 };
 
-short GraphicsShortCopyOperation::operator()(short, short right)
+short GraphicsShortCopyOperation::operator()(short leftValue, short right)
 {
     return right;
 }
@@ -236,9 +238,9 @@ GraphicsDeviceCommandPacket::GraphicsDeviceCommandPacket(const unsigned int& fir
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = graphicsDeviceCommandKeys[selector];
     keyIdentifier = graphicsDeviceCommandIdentifiers[selector];
-    operationClass = 0x18005041u;
-    valueType = 0x4C285AC2u;
-    operation = 0x44A450D2u;
+    operationClass = GRAPHICS_DEVICE_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_DEVICE_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_DEVICE_PACKET_ID_COMMAND;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -285,9 +287,9 @@ GraphicsDeviceCopyPacket::GraphicsDeviceCopyPacket(const unsigned int& first,
     const unsigned int selector = CpuInstructions::ReadTimestampLow() & 3u;
     const unsigned int key = graphicsDeviceCopyKeys[selector];
     keyIdentifier = graphicsDeviceCopyIdentifiers[selector];
-    operationClass = 0x18005041u;
-    valueType = 0x4C285AC2u;
-    operation = 0x18005041u;
+    operationClass = GRAPHICS_DEVICE_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_DEVICE_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_DEVICE_PACKET_ID_COPY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -304,7 +306,7 @@ struct GraphicsDeviceCopyOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int GraphicsDeviceCopyOperation::operator()(unsigned int, unsigned int right)
+unsigned int GraphicsDeviceCopyOperation::operator()(unsigned int leftValue, unsigned int right)
 {
     return right;
 }
@@ -339,9 +341,9 @@ GraphicsIntegerCommandPacket::GraphicsIntegerCommandPacket(const unsigned int& f
 #endif
     const unsigned int key = graphicsIntegerCommandKeys[selector];
     keyIdentifier = graphicsIntegerCommandIdentifiers[selector];
-    operationClass = 0x10800A41u;
-    valueType = 0x000842C6u;
-    operation = 0x1C8C5AD6u;
+    operationClass = GRAPHICS_INTEGER_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_INTEGER_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_INTEGER_PACKET_ID_COMMAND;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -389,9 +391,9 @@ GraphicsIntegerCopyPacket::GraphicsIntegerCopyPacket(const unsigned int& first,
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = graphicsIntegerCopyKeys[selector];
     keyIdentifier = graphicsIntegerCopyIdentifiers[selector];
-    operationClass = 0x10800A41u;
-    valueType = 0x000842C6u;
-    operation = 0x10800A41u;
+    operationClass = GRAPHICS_INTEGER_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_INTEGER_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_INTEGER_PACKET_ID_COPY;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -408,7 +410,7 @@ struct GraphicsIntegerCopyOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int GraphicsIntegerCopyOperation::operator()(unsigned int, unsigned int right)
+unsigned int GraphicsIntegerCopyOperation::operator()(unsigned int leftValue, unsigned int right)
 {
     return right;
 }
@@ -438,9 +440,9 @@ GraphicsShortDecodePacket::GraphicsShortDecodePacket(const unsigned int& first,
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = graphicsShortDecodeKeys[selector];
     keyIdentifier = graphicsShortDecodeIdentifiers[selector];
-    operationClass = 0x40A41004u;
-    valueType = 0x40004802u;
-    operation = 0x180410C8u;
+    operationClass = GRAPHICS_SHORT_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_SHORT_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_SHORT_PACKET_ID_DECODE;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -457,7 +459,7 @@ struct GraphicsShortDecodeOperation
     short operator()(short left, short right);
 };
 
-short GraphicsShortDecodeOperation::operator()(short left, short)
+short GraphicsShortDecodeOperation::operator()(short left, short rightValue)
 {
     return left;
 }
@@ -487,9 +489,9 @@ GraphicsDeviceAddPacket::GraphicsDeviceAddPacket(const unsigned int& first,
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = graphicsDeviceAddKeys[selector];
     keyIdentifier = graphicsDeviceAddIdentifiers[selector];
-    operationClass = 0x18005041u;
-    valueType = 0x4C285AC2u;
-    operation = 0x4C285AC6u;
+    operationClass = GRAPHICS_DEVICE_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_DEVICE_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_DEVICE_PACKET_ID_ADD;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -535,9 +537,9 @@ GraphicsIntegerDecodePacket::GraphicsIntegerDecodePacket(const unsigned int& fir
         reinterpret_cast<std::uintptr_t>(&first)) & 3u;
     const unsigned int key = graphicsIntegerDecodeKeys[selector];
     keyIdentifier = graphicsIntegerDecodeIdentifiers[selector];
-    operationClass = 0x10800A41u;
-    valueType = 0x000842C6u;
-    operation = 0x4CA4488Du;
+    operationClass = GRAPHICS_INTEGER_PACKET_ID_OPERATION_CLASS;
+    valueType = GRAPHICS_INTEGER_PACKET_ID_VALUE_TYPE;
+    operation = GRAPHICS_INTEGER_PACKET_ID_DECODE;
     left = first;
     right = second;
     operationClass ^= key * key;
@@ -554,7 +556,7 @@ struct GraphicsIntegerDecodeOperation
     unsigned int operator()(unsigned int left, unsigned int right);
 };
 
-unsigned int GraphicsIntegerDecodeOperation::operator()(unsigned int left, unsigned int)
+unsigned int GraphicsIntegerDecodeOperation::operator()(unsigned int left, unsigned int rightValue)
 {
     return left;
 }
@@ -730,4 +732,3 @@ unsigned int DecodeGraphicsInteger(unsigned int left, unsigned int right)
     }
     return EvaluateGraphicsIntegerDecode(left, right);
 }
-

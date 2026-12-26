@@ -1,4 +1,5 @@
 #pragma once
+#include "../../Identifiers/FrontEnd.hpp"
 #include "../../../libs/realmemcard/3.04.00-layer2/include/common/realmemcard/memcard_interface.h"
 enum eLanguages;
 class UIMemcardBase;
@@ -10,10 +11,9 @@ public:
     wchar_t mMsg[1024];
     unsigned int mnOptions;
     wchar_t mOptions[4][128];
-    MemoryCardMessage(const wchar_t*,unsigned int,const wchar_t**);
+    MemoryCardMessage(const wchar_t* message,unsigned int nOptions,const wchar_t** options);
 };
-// Complete native0xD4 storage. The PC-only UTF16 game title occupies+7C..+BB;
-// Init copies it into the SDK GameInfo. The original field spelling is unknown.
+
 class MemoryCard
 {
     friend class MemcardCallbacks;
@@ -32,36 +32,36 @@ enum _MemOp { MO_NONE = 0, MO_BootUp = 1, MO_CheckCard = 2, MO_Save = 3, MO_Auto
     static MemoryCard* GetInstance();
     static bool IsCardAvailable();
     static bool IsCardBusy();
-    static void SetExtraParam(SaveType,const char*,void*,unsigned int);
+    static void SetExtraParam(SaveType t,const char* filename,void* buf,unsigned int size);
     static int GetEntryCount();
     static int GetSpecialError();
     static bool FoundInBoot();
-    static int GetImageIndex(const char*);
-    static int GetImageFileProfileNameLength(const char*);
-    static void LoadLocale(eLanguages);
-    static const char* GetLocaleString(int);
+    static int GetImageIndex(const char* name);
+    static int GetImageFileProfileNameLength(const char* name);
+    static void LoadLocale(eLanguages eLang);
+    static const char* GetLocaleString(int strID);
     static unsigned short* GetCheckCardString();
-    static void SetMessageMode(unsigned int,bool);
-    void FEngLinkObjects(UIMemcardBase*);
-    void SetMemcardScreenInitialized(bool);
+    static void SetMessageMode(unsigned int mode,bool flag);
+    void FEngLinkObjects(UIMemcardBase* screen);
+    void SetMemcardScreenInitialized(bool initialized);
     bool IsMemcardScreenInitialized();
-    void SetMemcardScreenShowing(bool);
-    void SetPlayerNum(int);
-    void SetMonitor(bool);
-    void SetWaitingForResponse(bool);
+    void SetMemcardScreenShowing(bool showing);
+    void SetPlayerNum(int player);
+    void SetMonitor(bool bEnabled);
+    void SetWaitingForResponse(bool waiting);
     void EndAutoSave();
-    bool ShouldDoAutoSave(bool);
+    bool ShouldDoAutoSave(bool bForce);
     bool IsAutoSaving();
     bool AutoSaveRequested();
     void RequestAutoSave();
     void SetHUDLoaded();
-    void StartAutoSave(bool);
+    void StartAutoSave(bool bForce);
     int GetOp();
     bool IsCheckingCardForAutoSave();
     bool IsCheckingCardForOverwrite();
     bool WasCardRemovedWithAutoSaveEnabled();
-    void SetCardRemovedWithAutoSaveEnabled(bool);
-    void SetRetryAutoSave(bool);
+    void SetCardRemovedWithAutoSaveEnabled(bool removed);
+    void SetRetryAutoSave(bool retry);
     MemoryCardMessage* GetPendingMessage();
     UIMemcardBase* GetScreen();
     void HandleAutoSaveOverwriteMessage();
@@ -72,33 +72,33 @@ enum _MemOp { MO_NONE = 0, MO_BootUp = 1, MO_CheckCard = 2, MO_Save = 3, MO_Auto
     int GetPrefixLength();
     const char* GetPrefix();
     void RefreshActiveCard();
-    void SetActiveCard(RealmcIface::CardId);
-    void MessageDone(RealmcIface::MessageChoices);
-    void BootupCheck(const char*);
+    void SetActiveCard(RealmcIface::CardId cardId);
+    void MessageDone(RealmcIface::MessageChoices nInput);
+    void BootupCheck(const char* entry);
     void ShowOnlyAutoSaveMessages();
     void ShowOnlyCreateListMessages();
-    void ShowMessages(bool);
-    void CheckCard(int);
-    void FakeLoad(int);
-    void LoadYNCF(int);
-    void Save(const char*);
-    void Load(const char*);
-    void Delete(const char*);
-    void List(const char*,RealmcIface::TitleInfo*);
+    void ShowMessages(bool bShow);
+    void CheckCard(int iSlot);
+    void FakeLoad(int iSlot);
+    void LoadYNCF(int iSlot);
+    void Save(const char* entryName);
+    void Load(const char* filename);
+    void Delete(const char* filename);
+    void List(const char* filter,RealmcIface::TitleInfo* titleInfo);
     void DoAutoSave();
     void StartListingOldSaveFiles();
     void EndListingOldSaveFiles();
-    void SetAutoSaveEnabled(bool);
-    void RequestTask(int,const char*);
+    void SetAutoSaveEnabled(bool bEnabled);
+    void RequestTask(int operation,const char* filename);
     void ProcessTask();
-    void Tick(int);
+    void Tick(int TickCount);
     void BuildImageDisplayName();
     void ReleasePendingMessage();
 private:
     MemoryCard();
     ~MemoryCard();
     void Init();
-    void InitCommand(int);
+    void InitCommand(int op);
     void ListOldSaveFilesPC();
     void ShowSaveStatusPC();
     void HideSaveStatusPC();
@@ -110,14 +110,14 @@ private:
     bool m_bManualSave,m_bAutoSaveCardPulledDuringSave,m_bOldSaveFileExists,m_bListingOldSaveFiles,m_bInAutoSave,m_bAutoSaveRequested;
     bool m_bCheckingCardForAutoSave,m_bFoundAutoSaveFile,m_bCheckingCardForOverwrite,m_bMemcardScreenShowing,m_bCardRemoved,m_bRetryAutoSave;
     bool m_bInitialized,m_bDisablingAutoSaveForSave,m_bAutoLoading,m_bListingForCreate,m_bHUDLoaded;
-    // Proven native byte+2B; original variable spelling unconfirmed, registered R22.
+
     bool skipNextAutoSave_;
-    // Existing R21 identity, corrected to its actual native byte+2C.
+
     bool monitoringEnabled_;
-    // R25 observed native byte stores/loads, not padding.
+
     unsigned char pcAutoSaveOverlay,controllerErrorsSuppressedForSave,preserveControllerErrorSuppression;
     MemoryCardMessage* m_PendingMessage;
-    // Native+34 is passed to the scalar deallocator; its pointee type is unknown.
+
     void* pcOwnedAllocation;
     int m_ReqOp;
     const char* m_ReqFilename;
@@ -136,49 +136,41 @@ private:
 
 };
 
-// R18 complete native inline operations.
 inline MemoryCard* MemoryCard::GetInstance()
 {
     return s_pThis;
 }
 
-// R18 complete native inline operations.
 inline void MemoryCard::FEngLinkObjects(UIMemcardBase* screen)
 {
     m_pFEScreen=screen;
 }
 
-// R18 complete native inline operations.
 inline int MemoryCard::GetOp()
 {
     return m_MemOp;
 }
 
-// R18 complete native inline operations.
 inline void MemoryCard::SetMemcardScreenInitialized(bool initialized)
 {
     m_bInitialized=initialized;
 }
 
-// R18 complete native inline operations.
 inline bool MemoryCard::IsCheckingCardForAutoSave()
 {
     return m_bCheckingCardForAutoSave;
 }
 
-// R18 complete native inline operations.
 inline bool MemoryCard::IsCheckingCardForOverwrite()
 {
     return m_bCheckingCardForOverwrite;
 }
 
-// R18 complete native inline operations.
 inline bool MemoryCard::WasCardRemovedWithAutoSaveEnabled()
 {
     return m_bCardRemoved;
 }
 
-// R18 complete native inline operations.
 inline MemoryCardMessage* MemoryCard::GetPendingMessage()
 {
     return m_PendingMessage;
@@ -189,7 +181,6 @@ inline bool MemoryCard::AutoSaveRequested()
     return m_bAutoSaveRequested;
 }
 
-// Original header line115, whole native inline store00620971..00620975.
 inline void MemoryCard::RequestAutoSave()
 {
     m_bAutoSaveRequested=true;
@@ -200,9 +191,7 @@ inline void MemoryCard::SetHUDLoaded()
     m_bHUDLoaded=true;
 }
 
-
 inline bool MemoryCard::IsAutoSaving() { return m_bInAutoSave; }
-
 
 inline void MemoryCard::SetPlayerNum(int player) { m_nPlayer=player; }
 
@@ -210,35 +199,28 @@ inline void MemoryCard::SetWaitingForResponse(bool waiting) { m_bWaitingForRespo
 inline void MemoryCard::SetCardRemovedWithAutoSaveEnabled(bool removed) { m_bCardRemoved=removed; }
 inline void MemoryCard::SetRetryAutoSave(bool retry) { m_bRetryAutoSave=retry; }
 
-
 inline void MemoryCard::SetMemcardScreenShowing(bool showing) { m_bMemcardScreenShowing=showing; }
-
 
 inline bool MemoryCard::IsMemcardScreenInitialized() { return m_bInitialized; }
 
-
 inline int MemoryCard::GetSpecialError() { return s_pThis->m_SpecialError; }
 
-// Complete native inline accessor in FEMemWidget::Act, PC00527376..0052737C.
 inline UIMemcardBase* MemoryCard::GetScreen() { return m_pFEScreen; }
 
-// PC 00518130.
 inline void MemoryCard::RequestTask(int operation,const char* filename)
 {
     m_ReqFilename=filename;
     m_ReqOp=operation;
 }
 
-// PC 00518820.
 inline void MemoryCard::ShowMessages(bool show)
 {
     m_bManualSave=show;
-    m_pIMemcard->SetMessage(show ? RealmcIface::MESSAGE_SHOW : RealmcIface::MESSAGE_HIDE,0xFFFFFFFFu);
+    m_pIMemcard->SetMessage(show ? RealmcIface::MESSAGE_SHOW : RealmcIface::MESSAGE_HIDE,DIALOG_MESSAGE_NOTHING);
 }
 
-// PC 00518230.
 inline void MemoryCard::EndBootSequence()
 {
     m_bInBootSequence=false;
-    m_pIMemcard->SetMessage(RealmcIface::MESSAGE_SHOW,0x4000);
+    m_pIMemcard->SetMessage(RealmcIface::MESSAGE_SHOW,ID_LOAD_COMPLETE);
 }

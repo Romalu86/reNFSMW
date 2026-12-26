@@ -5,10 +5,6 @@
 #include <algorithm>
 #include <vector>
 
-// Original callbacks in ExpressionEvaluator.cpp. PC x87 operations and final
-// float32 stores determine these expressions; PS2 records supply names/owners.
-
-// PC 005CCD60..005CCD6F
 CARP::ExprValType sinf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -16,7 +12,6 @@ CARP::ExprValType sinf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCD70..005CCD7F
 CARP::ExprValType cosf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -24,7 +19,6 @@ CARP::ExprValType cosf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCD80..005CCD91
 CARP::ExprValType tanf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -32,7 +26,6 @@ CARP::ExprValType tanf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCDA0..005CCDB2
 static CARP::ExprValType asinf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -40,7 +33,6 @@ static CARP::ExprValType asinf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCDC0..005CCDD2
 static CARP::ExprValType acosf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -48,7 +40,6 @@ static CARP::ExprValType acosf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCDE0..005CCDF1
 CARP::ExprValType atanf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -56,7 +47,6 @@ CARP::ExprValType atanf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCE20..005CCE32
 static CARP::ExprValType sinhf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -64,7 +54,6 @@ static CARP::ExprValType sinhf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCE40..005CCE52
 static CARP::ExprValType coshf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -72,7 +61,6 @@ static CARP::ExprValType coshf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCE60..005CCE72
 static CARP::ExprValType tanhf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -80,7 +68,6 @@ static CARP::ExprValType tanhf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCE80..005CCEA3
 CARP::ExprValType expf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -88,7 +75,6 @@ CARP::ExprValType expf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCEB0..005CCEC3
 CARP::ExprValType logf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -96,7 +82,6 @@ CARP::ExprValType logf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCED0..005CCEE3
 CARP::ExprValType log10f(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -104,7 +89,6 @@ CARP::ExprValType log10f(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCF30..005CCF3F
 CARP::ExprValType sqrtf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -112,7 +96,6 @@ CARP::ExprValType sqrtf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCF40..005CCF5B
 static CARP::ExprValType ceilf(CARP::ExprValType v)
 {
     CARP::ExprValType result=v;
@@ -120,7 +103,6 @@ static CARP::ExprValType ceilf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCF60..005CCF6F
 CARP::ExprValType fabsf(CARP::ExprValType v)
 {
     CARP::ExprValType result;
@@ -128,7 +110,6 @@ CARP::ExprValType fabsf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCF70..005CCF8B
 static CARP::ExprValType floorf(CARP::ExprValType v)
 {
     CARP::ExprValType result=v;
@@ -136,7 +117,6 @@ static CARP::ExprValType floorf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCE00..005CCE13
 CARP::ExprValType atan2f(CARP::ExprValType v1, CARP::ExprValType v2)
 {
     CARP::ExprValType result;
@@ -144,7 +124,6 @@ CARP::ExprValType atan2f(CARP::ExprValType v1, CARP::ExprValType v2)
     return result;
 }
 
-// PC 005CCEF0..005CCF06
 static CARP::ExprValType fmodf(CARP::ExprValType v1, CARP::ExprValType v2)
 {
     CARP::ExprValType result;
@@ -152,7 +131,6 @@ static CARP::ExprValType fmodf(CARP::ExprValType v1, CARP::ExprValType v2)
     return result;
 }
 
-// PC 005CCF10..005CCF26
 static CARP::ExprValType powf(CARP::ExprValType v1, CARP::ExprValType v2)
 {
     CARP::ExprValType result;
@@ -160,7 +138,6 @@ static CARP::ExprValType powf(CARP::ExprValType v1, CARP::ExprValType v2)
     return result;
 }
 
-// PC 005CCF90..005CCFCA
 static CARP::ExprValType roundf(CARP::ExprValType v)
 {
     CARP::ExprValType result = v;
@@ -168,22 +145,18 @@ static CARP::ExprValType roundf(CARP::ExprValType v)
     return result;
 }
 
-// PC 005CCFD0..005CCFED
 CARP::ExprValType hypotf(CARP::ExprValType x, CARP::ExprValType y)
 {
     y.f = static_cast<float>(sqrt(x.f * x.f + y.f * y.f));
     return y;
 }
 
-// PC 005CCFF0..005CD017
 CARP::ExprValType hypot3d(CARP::ExprValType x, CARP::ExprValType y, CARP::ExprValType z)
 {
     z.f = static_cast<float>(sqrt(x.f * x.f + (y.f * y.f + z.f * z.f)));
     return z;
 }
 
-// Original FuncDesc type: FDR15 record010935D4. Constructor spellings and
-// owner bindings are retained as provisional inline reconstructions in R26.
 struct FuncDesc
 {
     unsigned int mNameHash;
@@ -205,13 +178,10 @@ struct FuncDesc
     bool operator<(const FuncDesc& other) const { return mNameHash < other.mNameHash; }
 };
 
-// Original type01093628 derives from the default-STL vector. The recovered
-// runtime dependency preserves its native16-byte stride and "STL" allocation.
 struct FuncMap : UTL::Std::NativeVector<FuncDesc, UTL::Std::StlAllocator<FuncDesc> > {};
-static FuncMap gFunctions[5]; // Original static010A7AD0; native0091DDE8.
-static bool pcExpressionTablesInitialized; // Native0091DD98; provisional name.
+static FuncMap gFunctions[5];
+static bool pcExpressionTablesInitialized;
 
-// PC005D7B70..005D7FD2. Keep the complete native registration order.
 static void InitializeTables()
 {
     if (pcExpressionTablesInitialized)
@@ -243,7 +213,6 @@ static void InitializeTables()
     pcExpressionTablesInitialized = true;
 }
 
-// PC005D5BB0..005D5BE9. Native lower_bound has no equality/end check.
 CARP::ExprValType __cdecl PcExpressionCallOne(unsigned int key, CARP::ExprValType a)
 {
     FuncDesc query(key);
@@ -252,7 +221,6 @@ CARP::ExprValType __cdecl PcExpressionCallOne(unsigned int key, CARP::ExprValTyp
     return found->mFunc1(a);
 }
 
-// PC005D5BF0..005D5C2E.
 CARP::ExprValType __cdecl PcExpressionCallTwo(unsigned int key, CARP::ExprValType a,
                                               CARP::ExprValType b)
 {
@@ -262,11 +230,8 @@ CARP::ExprValType __cdecl PcExpressionCallTwo(unsigned int key, CARP::ExprValTyp
     return found->mFunc2(a, b);
 }
 
-// PC005D5C30..005D5C69. The native body reads only a and invokes the unary
-// union member even though this table receives three-argument callbacks.
-// Preserve the observed ABI mismatch; do not supply invented arguments.
 CARP::ExprValType __cdecl PcExpressionCallThree(unsigned int key, CARP::ExprValType a,
-                                                CARP::ExprValType, CARP::ExprValType)
+                                                CARP::ExprValType secondOperand, CARP::ExprValType thirdOperand)
 {
     FuncDesc query(key);
     FuncMap::iterator found =
@@ -274,7 +239,6 @@ CARP::ExprValType __cdecl PcExpressionCallThree(unsigned int key, CARP::ExprValT
     return found->mFunc1(a);
 }
 
-// PC005D7FE0..005D837A, switch table005D837C..005D83D4.
 CARP::ExprValType CARP::ExpressionEvaluator(const Expression* expr,
                                           InputLookupFunc lookup,
                                           const void* context,
@@ -334,7 +298,7 @@ CARP::ExprValType CARP::ExpressionEvaluator(const Expression* expr,
             top->u = PcFloatLogicalOrBits(a.f, b.f); ++top;
             break;
         case 12:
-        case 13: // Both native paths execute the same ordered equality test.
+        case 13:
             b = *--top; a = *--top;
             top->f = a.f == b.f ? 1.0f : 0.0f; ++top;
             break;
@@ -377,7 +341,7 @@ CARP::ExprValType CARP::ExpressionEvaluator(const Expression* expr,
             FuncDesc query(*paramPtr++);
             FuncMap::iterator found =
                 std::lower_bound(gFunctions[4].begin(), gFunctions[4].end(), query);
-            *top++ = found->mFunc1(a); // Native supplies one callback argument.
+            *top++ = found->mFunc1(a);
             break;
         }
         default:
@@ -385,7 +349,6 @@ CARP::ExprValType CARP::ExpressionEvaluator(const Expression* expr,
         }
         --count;
     }
-    // The native epilogue loads [top], including the uninitialized case;
-    // substituting top[-1] or adding initialization would change this code.
+
     return *top;
 }

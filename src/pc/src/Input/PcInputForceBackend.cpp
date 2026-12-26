@@ -1,3 +1,6 @@
+#include "../../../indep/src/Identifiers/InputLayout.hpp"
+#include "../../../indep/src/Identifiers/InputFlags.hpp"
+#include "../../../indep/src/Identifiers/Controls.hpp"
 #include "PcInputForceBackend.hpp"
 #define DIRECTINPUT_VERSION 0x0800
 #include <windows.h>
@@ -22,7 +25,6 @@ template <class T> void WriteForceValue(void* receiver, unsigned int offset, T v
                 sizeof(value));
 }
 
-// PC006CA3D0..006CA40B, USER32!wvsprintfA and KERNEL32!OutputDebugStringA.
 void ReportForceError(const char* format, ...)
 {
     char text[256];
@@ -34,8 +36,6 @@ void ReportForceError(const char* format, ...)
     OutputDebugStringA("\r\n");
 }
 
-// Complete 128-byte view proven by the constructor and port*8 addressing.
-// Both names are provisional; this view adds no fields to the opaque backend.
 }
 
 PcForceEffectGroup::PcForceEffectGroup()
@@ -144,7 +144,7 @@ HRESULT PcForceEffectGroup::UpdateCondition(int port, int type, const DIEFFECT& 
         const unsigned int index = static_cast<unsigned int>(port) * 8 + type;
         if (!effects[index])
             return 0;
-        const HRESULT result = effects[index]->SetParameters(&parameters, 0x140);
+        const HRESULT result = effects[index]->SetParameters(&parameters, FORCE_EFFECT_SET_DIRECTION_AND_PARAMETERS);
         if (result < 0)
             ReportForceError("ERROR: Failed to update condition force on channel %d\n", port);
         return result;
@@ -162,182 +162,161 @@ PcForceEffectGroup* ForceGroup(void* receiver, unsigned int offset)
 IDirectInputDevice8A** ForceDevice(void* receiver, int port)
 {
     return reinterpret_cast<IDirectInputDevice8A**>(
-        static_cast<unsigned char*>(receiver) + 0x4470
+        static_cast<unsigned char*>(receiver) + FORCE_BACKEND_OFFSET_DEVICE
         + static_cast<unsigned int>(port) * 4);
 }
 }
 
-// PC009203C4 is zero-initialized storage in the original image.
 PcInputForceBackend* pcInputForceBackend;
 
-// PC006CA110..006CA127.
 int PcInputForceBackend::HasDevice(int port)
 {
-    return ReadForceValue<unsigned int>(this, 0x4470 + 4u * port) != 0;
+    return ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_DEVICE + 4u * port) != 0;
 }
 
-// PC006CA130..006CA16E. Preserve the native selector order and default value.
 unsigned int PcInputForceBackend::GetPortProperty(int port, int property)
 {
     switch (property)
     {
-    case 0: return ReadForceValue<unsigned int>(this, 0x4450 + 4u * port);
-    case 1: return ReadForceValue<unsigned int>(this, 0x4448 + 4u * port);
-    case 2: return ReadForceValue<unsigned int>(this, 0x4458 + 4u * port);
+    case 0: return ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_PORT_PROPERTY_PRIMARY + 4u * port);
+    case 1: return ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_PORT_PROPERTY_SECONDARY + 4u * port);
+    case 2: return ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_PORT_PROPERTY_TERTIARY + 4u * port);
     default: return 0;
     }
 }
 
-// Complete native data access in PcSteeringWheel::GetSteeringType, not a
-// separate original function and therefore no additional function credit.
 unsigned int PcInputForceBackend::GetWheelForceDisabled(int port) const
 {
-    return ReadForceValue<unsigned int>(this, 0x4468 + 4u * port);
+    return ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_WHEEL_FORCE_DISABLED + 4u * port);
 }
 
-// PC006CA170..006CA1A7 and PC006CA1B0..006CA1E7.
 int PcInputForceBackend::WasButtonPressed(int port, int button)
 {
-    const unsigned int index = static_cast<unsigned int>(port) * 0x110 + button;
-    const unsigned char previous = ReadForceValue<unsigned char>(this, 0x44B0 + index);
-    return !(previous & 0x80) &&
-        (ReadForceValue<unsigned char>(this, 0x2258 + index) & 0x80) != 0;
+    const unsigned int index = static_cast<unsigned int>(port) * FORCE_BACKEND_BUTTON_PORT_STRIDE + button;
+    const unsigned char previous = ReadForceValue<unsigned char>(this, FORCE_BACKEND_OFFSET_PREVIOUS_BUTTONS + index);
+    return !(previous & INPUT_DEVICE_BUTTON_DOWN) &&
+        (ReadForceValue<unsigned char>(this, FORCE_BACKEND_OFFSET_CURRENT_BUTTONS + index) & INPUT_DEVICE_BUTTON_DOWN) != 0;
 }
 
 int PcInputForceBackend::WasButtonReleased(int port, int button)
 {
-    const unsigned int index = static_cast<unsigned int>(port) * 0x110 + button;
-    const unsigned char previous = ReadForceValue<unsigned char>(this, 0x44B0 + index);
-    return (previous & 0x80) != 0 &&
-        !(ReadForceValue<unsigned char>(this, 0x2258 + index) & 0x80);
+    const unsigned int index = static_cast<unsigned int>(port) * FORCE_BACKEND_BUTTON_PORT_STRIDE + button;
+    const unsigned char previous = ReadForceValue<unsigned char>(this, FORCE_BACKEND_OFFSET_PREVIOUS_BUTTONS + index);
+    return (previous & INPUT_DEVICE_BUTTON_DOWN) != 0 &&
+        !(ReadForceValue<unsigned char>(this, FORCE_BACKEND_OFFSET_CURRENT_BUTTONS + index) & INPUT_DEVICE_BUTTON_DOWN);
 }
 
-// PC006CA1F0..006CA210. Return the bit value 0x80, not a normalized bool.
 unsigned int PcInputForceBackend::GetButtonState(int port, int button)
 {
     return ReadForceValue<unsigned char>(this,
-        0x2258 + static_cast<unsigned int>(port) * 0x110 + button) & 0x80;
+        FORCE_BACKEND_OFFSET_CURRENT_BUTTONS + static_cast<unsigned int>(port) * FORCE_BACKEND_BUTTON_PORT_STRIDE + button) & INPUT_DEVICE_BUTTON_DOWN;
 }
 
-// PC006CA230..006CA276.
 int PcInputForceBackend::MatchesSpringForce(int port, int value, int attack, int fade)
 {
     const unsigned int index = static_cast<unsigned int>(port) * 12;
-    return ReadForceValue<int>(this, 0x4F58 + index) == value
-        && ReadForceValue<int>(this, 0x4F5C + index) == attack
-        && ReadForceValue<int>(this, 0x4F60 + index) == fade;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_SPRING_VALUE + index) == value
+        && ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_SPRING_ATTACK + index) == attack
+        && ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_SPRING_FADE + index) == fade;
 }
 
-// PC006CA280..006CA299.
 int PcInputForceBackend::MatchesConstantForce(int port, int value)
 {
-    return ReadForceValue<int>(this, 0x4F70 + 8u * port) == value;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_CONSTANT_VALUE + 8u * port) == value;
 }
 
-// PC006CA2C0..006CA2D9.
 int PcInputForceBackend::MatchesDamperCoefficient(int port, int value)
 {
-    return ReadForceValue<int>(this, 0x4F80 + 4u * port) == value;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port) == value;
 }
 
-// PC006CA2E0..006CA2F9.
 int PcInputForceBackend::MatchesSecondaryConstantForce(int port, int value)
 {
-    return ReadForceValue<int>(this, 0x4F88 + 8u * port) == value;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_SECONDARY_CONSTANT_VALUE + 8u * port) == value;
 }
 
-// PC006CA300..006CA319, 006CA320..006CA339, 006CA340..006CA359,
-// and 006CA360..006CA379, respectively. Names remain provisional.
 int PcInputForceBackend::MatchesSquareWaveForce(int port, int value)
 {
-    return ReadForceValue<int>(this, 0x4F98 + 4u * port) == value;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_SQUARE_WAVE + 4u * port) == value;
 }
 int PcInputForceBackend::MatchesSineWaveForce(int port, int value)
 {
-    return ReadForceValue<int>(this, 0x4FA0 + 4u * port) == value;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_SINE_WAVE + 4u * port) == value;
 }
 int PcInputForceBackend::MatchesAlternateSquareWaveForce(int port, int value)
 {
-    return ReadForceValue<int>(this, 0x4FA8 + 4u * port) == value;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_ALTERNATE_SQUARE_WAVE + 4u * port) == value;
 }
 int PcInputForceBackend::MatchesOverrideDamperCoefficient(int port, int value)
 {
-    return ReadForceValue<int>(this, 0x4FB0 + 4u * port) == value;
+    return ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DAMPER_OVERRIDE + 4u * port) == value;
 }
 
-// PC006CA210..006CA22A and PC006CA2A0..006CA2BA.
 void PcInputForceBackend::StopEffectTypeZero(int port)
 {
-    if (ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
         StopEffectType(port, 0);
 }
 void PcInputForceBackend::StopEffectTypeTwo(int port)
 {
-    if (ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
         StopEffectType(port, 2);
 }
 
-// PC006E1390..006E13D0.
 void PcInputForceBackend::StopEffectGroupZero(int port)
 {
-    if (ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
     {
-        PcForceEffectGroup* group = ForceGroup(this, 0x47A8);
+        PcForceEffectGroup* group = ForceGroup(this, FORCE_BACKEND_OFFSET_CONSTANT_GROUP);
         if (group->IsPlaying(port, 0))
             group->Stop(port, 0, ForceDevice(this, port));
     }
 }
 
-// PC006E13D0..006E1410.
 void PcInputForceBackend::StopEffectGroupOne(int port)
 {
-    if (ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
     {
-        PcForceEffectGroup* group = ForceGroup(this, 0x4828);
+        PcForceEffectGroup* group = ForceGroup(this, FORCE_BACKEND_OFFSET_PERIODIC_GROUP);
         if (group->IsPlaying(port, 1))
             group->Stop(port, 1, ForceDevice(this, port));
     }
 }
 
-// PC006E1410..006E1450.
 void PcInputForceBackend::StopEffectGroupTwo(int port)
 {
-    if (ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
     {
-        PcForceEffectGroup* group = ForceGroup(this, 0x4828);
+        PcForceEffectGroup* group = ForceGroup(this, FORCE_BACKEND_OFFSET_PERIODIC_GROUP);
         if (group->IsPlaying(port, 2))
             group->Stop(port, 2, ForceDevice(this, port));
     }
 }
 
-// PC006E1520..006E1560.
 void PcInputForceBackend::StopEffectGroupThree(int port)
 {
-    if (ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
     {
-        PcForceEffectGroup* group = ForceGroup(this, 0x4828);
+        PcForceEffectGroup* group = ForceGroup(this, FORCE_BACKEND_OFFSET_PERIODIC_GROUP);
         if (group->IsPlaying(port, 3))
             group->Stop(port, 3, ForceDevice(this, port));
     }
 }
 
-// PC006D8680..006D88A1; GUID_Spring matches the original sixteen bytes.
 void PcInputForceBackend::SetSpringForce(int port, int value, int attack, int fade)
 {
-    PcForceEffectGroup* group = ForceGroup(this, 0x4728);
+    PcForceEffectGroup* group = ForceGroup(this, FORCE_BACKEND_OFFSET_CONDITION_GROUP);
     if (group->IsPlaying(port, 2))
         return;
     IDirectInputDevice8A** device = ForceDevice(this, port);
-    if (!*device || ReadForceValue<unsigned int>(this, 0x2220 + 4u * port)
-        || !ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (!*device || ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_DEFERRED + 4u * port)
+        || !ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
         return;
 
     const bool playing = group->IsPlaying(port, 0) != 0;
     if (playing && MatchesSpringForce(port, value, attack, fade))
         return;
 
-    // Both native condition builders initialize the second condition's final
-    // deadband word to500, after constructing its first five words.
     DWORD conditionData[12];
     conditionData[0] = static_cast<DWORD>(value);
     conditionData[1] = static_cast<DWORD>(fade);
@@ -352,16 +331,16 @@ void PcInputForceBackend::SetSpringForce(int port, int value, int attack, int fa
     LONG directions[2] = {1, 1};
     DIEFFECT parameters = {};
     parameters.dwSize = 56;
-    parameters.dwFlags = 0x12;
-    parameters.dwDuration = 0xFFFFFFFFu;
+    parameters.dwFlags = FORCE_EFFECT_CARTESIAN_OBJECT_OFFSETS;
+    parameters.dwDuration = FORCE_EFFECT_INFINITE_DURATION;
     parameters.dwGain = 10000;
-    parameters.dwTriggerButton = 0xFFFFFFFFu;
-    parameters.cAxes = ReadForceValue<unsigned int>(this, 0x4478 + 4u * port);
+    parameters.dwTriggerButton = FORCE_EFFECT_NO_TRIGGER_BUTTON;
+    parameters.cAxes = ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port);
     parameters.rgdwAxes = axes;
     parameters.rglDirection = directions;
     parameters.cbTypeSpecificParams = parameters.cAxes * 24;
     parameters.lpvTypeSpecificParams = conditionData;
-    const unsigned int cache = 0x4F58 + static_cast<unsigned int>(port) * 12;
+    const unsigned int cache = FORCE_BACKEND_OFFSET_SPRING_VALUE + static_cast<unsigned int>(port) * 12;
 
     if (playing)
     {
@@ -397,18 +376,17 @@ void PcInputForceBackend::SetSpringForce(int port, int value, int attack, int fa
     group->Start(port, 0, device);
 }
 
-// PC006D8AA0..006D8C38; the original GUID is GUID_Damper.
 void PcInputForceBackend::SetDamperCoefficient(int port, int value)
 {
-    PcForceEffectGroup* group = ForceGroup(this, 0x4728);
+    PcForceEffectGroup* group = ForceGroup(this, FORCE_BACKEND_OFFSET_CONDITION_GROUP);
     if (group->IsPlaying(port, 2))
         return;
     IDirectInputDevice8A** device = ForceDevice(this, port);
-    if (!*device || ReadForceValue<unsigned int>(this, 0x2220 + 4u * port)
-        || !ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (!*device || ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_DEFERRED + 4u * port)
+        || !ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
         return;
     const bool playing = group->IsPlaying(port, 1) != 0;
-    if (playing && ReadForceValue<int>(this, 0x4F80 + 4u * port) == value)
+    if (playing && ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port) == value)
         return;
 
     DWORD conditionData[12];
@@ -422,11 +400,11 @@ void PcInputForceBackend::SetDamperCoefficient(int port, int value)
     LONG directions[2] = {1, 0};
     DIEFFECT parameters = {};
     parameters.dwSize = 56;
-    parameters.dwFlags = 0x12;
-    parameters.dwDuration = 0xFFFFFFFFu;
+    parameters.dwFlags = FORCE_EFFECT_CARTESIAN_OBJECT_OFFSETS;
+    parameters.dwDuration = FORCE_EFFECT_INFINITE_DURATION;
     parameters.dwGain = 10000;
-    parameters.dwTriggerButton = 0xFFFFFFFFu;
-    parameters.cAxes = ReadForceValue<unsigned int>(this, 0x4478 + 4u * port);
+    parameters.dwTriggerButton = FORCE_EFFECT_NO_TRIGGER_BUTTON;
+    parameters.cAxes = ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port);
     parameters.rgdwAxes = axes;
     parameters.rglDirection = directions;
     parameters.cbTypeSpecificParams = parameters.cAxes * 24;
@@ -434,7 +412,7 @@ void PcInputForceBackend::SetDamperCoefficient(int port, int value)
     if (playing)
     {
         if (group->UpdateCondition(port, 1, parameters) >= 0)
-            WriteForceValue(this, 0x4F80 + 4u * port, value);
+            WriteForceValue(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port, value);
         return;
     }
     if (!group->effects[static_cast<unsigned int>(port) * 8 + 1])
@@ -442,116 +420,111 @@ void PcInputForceBackend::SetDamperCoefficient(int port, int value)
         const GUID damperGuid = {0x13541C28, 0x8E33, 0x11D0,
                              {0x9A, 0xD0, 0x00, 0xA0, 0xC9, 0xA0, 0x6E, 0x35}};
         if (group->CreateCondition(port, 1, device, parameters, damperGuid) >= 0)
-            WriteForceValue(this, 0x4F80 + 4u * port, value);
+            WriteForceValue(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port, value);
     }
-    else if (ReadForceValue<int>(this, 0x4F80 + 4u * port) != value)
+    else if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port) != value)
     {
         if (group->UpdateCondition(port, 1, parameters) >= 0)
-            WriteForceValue(this, 0x4F80 + 4u * port, value);
+            WriteForceValue(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port, value);
     }
     group->Start(port, 1, device);
 }
 
-// PC006E1450..006E1515. The unchecked tail is also present in the native
-// effect-type dispatcher; factoring it adds no original author definition.
 void PcInputForceBackend::RestoreInterruptedEffects(int port)
 {
-    if (!ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (!ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
         return;
     RestoreInterruptedEffectsUnchecked(port, false);
 }
 
 void PcInputForceBackend::RestoreInterruptedEffectsUnchecked(int port, bool clearPendingFirst)
 {
-    PcForceEffectGroup* group = ForceGroup(this, 0x4728);
+    PcForceEffectGroup* group = ForceGroup(this, FORCE_BACKEND_OFFSET_CONDITION_GROUP);
     if (group->IsPlaying(port, 2))
         group->Stop(port, 2, ForceDevice(this, port));
-    if (ReadForceValue<unsigned int>(this, 0x4928 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_RESTORE_DAMPER + 4u * port))
     {
-        SetDamperCoefficient(port, ReadForceValue<int>(this, 0x4F80 + 4u * port));
-        WriteForceValue(this, 0x472C + 32u * port, 1);
-        WriteForceValue(this, 0x4928 + 4u * port, 0);
+        SetDamperCoefficient(port, ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port));
+        WriteForceValue(this, FORCE_BACKEND_OFFSET_DAMPER_PLAYING + 32u * port, 1);
+        WriteForceValue(this, FORCE_BACKEND_OFFSET_RESTORE_DAMPER + 4u * port, 0);
     }
-    if (ReadForceValue<unsigned int>(this, 0x4930 + 4u * port))
+    if (ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_RESTORE_SPRING + 4u * port))
     {
-        const unsigned int cache = 0x4F58 + static_cast<unsigned int>(port) * 12;
+        const unsigned int cache = FORCE_BACKEND_OFFSET_SPRING_VALUE + static_cast<unsigned int>(port) * 12;
         const int fade = ReadForceValue<int>(this, cache + 8);
         const int attack = ReadForceValue<int>(this, cache + 4);
         const int value = ReadForceValue<int>(this, cache);
         SetSpringForce(port, value, attack, fade);
         if (clearPendingFirst)
-            WriteForceValue(this, 0x4930 + 4u * port, 0);
-        WriteForceValue(this, 0x4728 + 32u * port, 1);
+            WriteForceValue(this, FORCE_BACKEND_OFFSET_RESTORE_SPRING + 4u * port, 0);
+        WriteForceValue(this, FORCE_BACKEND_OFFSET_CONDITION_GROUP + 32u * port, 1);
         if (!clearPendingFirst)
-            WriteForceValue(this, 0x4930 + 4u * port, 0);
+            WriteForceValue(this, FORCE_BACKEND_OFFSET_RESTORE_SPRING + 4u * port, 0);
     }
 }
 
-// PC006E16F0..006E187F. The type dispatcher has this same tail without the
-// capability guard; the separate helper retains that difference.
 void PcInputForceBackend::ResumeDeferredEffects(int port)
 {
-    if (!ReadForceValue<unsigned int>(this, 0x4478 + 4u * port))
+    if (!ReadForceValue<unsigned int>(this, FORCE_BACKEND_OFFSET_AXIS_COUNT + 4u * port))
         return;
     ResumeDeferredEffectsUnchecked(port);
 }
 
 void PcInputForceBackend::ResumeDeferredEffectsUnchecked(int port)
 {
-    if (ReadForceValue<int>(this, 0x2220 + 4u * port) != 1)
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DEFERRED + 4u * port) != 1)
         return;
-    WriteForceValue(this, 0x2220 + 4u * port, 0);
+    WriteForceValue(this, FORCE_BACKEND_OFFSET_DEFERRED + 4u * port, 0);
     const unsigned int flags = static_cast<unsigned int>(port) * 40;
-    if (ReadForceValue<int>(this, 0x4938 + flags) == 1)
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_PENDING_EFFECTS + flags) == 1)
     {
-        const unsigned int cache = 0x4F58 + static_cast<unsigned int>(port) * 12;
+        const unsigned int cache = FORCE_BACKEND_OFFSET_SPRING_VALUE + static_cast<unsigned int>(port) * 12;
         const int fade = ReadForceValue<int>(this, cache + 8);
         const int attack = ReadForceValue<int>(this, cache + 4);
         const int value = ReadForceValue<int>(this, cache);
         SetSpringForce(port, value, attack, fade);
     }
-    if (ReadForceValue<int>(this, 0x493C + flags) == 1)
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_PENDING_CONSTANT + flags) == 1)
     {
-        const int angle = ReadForceValue<int>(this, 0x4F74 + 8u * port);
-        const int value = ReadForceValue<int>(this, 0x4F70 + 8u * port);
+        const int angle = ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_CONSTANT_DIRECTION + 8u * port);
+        const int value = ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_CONSTANT_VALUE + 8u * port);
         SetDirectionalConstantForce(port, value, angle);
     }
-    if (ReadForceValue<int>(this, 0x4940 + flags) == 1)
-        SetDamperCoefficient(port, ReadForceValue<int>(this, 0x4F80 + 4u * port));
-    if (ReadForceValue<int>(this, 0x494C + flags) == 1)
-        SetSineWaveForce(port, ReadForceValue<int>(this, 0x4FA0 + 4u * port));
-    if (ReadForceValue<int>(this, 0x4950 + flags) == 1)
-        SetAlternateSquareWaveForce(port, ReadForceValue<int>(this, 0x4FA8 + 4u * port));
-    if (ReadForceValue<int>(this, 0x4954 + flags) == 1)
-        SetOverrideDamperCoefficient(port, ReadForceValue<int>(this, 0x4FB0 + 4u * port));
-    if (ReadForceValue<int>(this, 0x4958 + flags) == 1)
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_PENDING_DAMPER + flags) == 1)
+        SetDamperCoefficient(port, ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DAMPER_COEFFICIENT + 4u * port));
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_PENDING_SINE + flags) == 1)
+        SetSineWaveForce(port, ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_SINE_WAVE + 4u * port));
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_PENDING_ALTERNATE_SQUARE + flags) == 1)
+        SetAlternateSquareWaveForce(port, ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_ALTERNATE_SQUARE_WAVE + 4u * port));
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_PENDING_DAMPER_OVERRIDE + flags) == 1)
+        SetOverrideDamperCoefficient(port, ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_DAMPER_OVERRIDE + 4u * port));
+    if (ReadForceValue<int>(this, FORCE_BACKEND_OFFSET_PENDING_SURFACE + flags) == 1)
     {
-        const unsigned int cache = 0x4FB8 + static_cast<unsigned int>(port) * 12;
+        const unsigned int cache = FORCE_BACKEND_OFFSET_SURFACE_FORCE + static_cast<unsigned int>(port) * 12;
         const int period = ReadForceValue<int>(this, cache + 8);
         const int value = ReadForceValue<int>(this, cache + 4);
         const int type = ReadForceValue<int>(this, cache);
         SetSurfaceForce(port, type, value, period);
     }
     for (unsigned int offset = 0; offset != 40; offset += 4)
-        WriteForceValue(this, 0x4938 + flags + offset, 0);
+        WriteForceValue(this, FORCE_BACKEND_OFFSET_PENDING_EFFECTS + flags + offset, 0);
 }
 
-// PC006E0FA0..006E1365 and the original ten-entry dispatch table.
 void PcInputForceBackend::StopEffectType(int port, int type)
 {
     unsigned int offset;
     int effect;
     switch (type)
     {
-    case 0: offset = 0x4728; effect = 0; break;
-    case 1: offset = 0x47A8; effect = 0; break;
-    case 2: offset = 0x4728; effect = 1; break;
-    case 3: offset = 0x47A8; effect = 1; break;
-    case 4: offset = 0x4828; effect = 0; break;
-    case 5: offset = 0x4828; effect = 1; break;
-    case 6: offset = 0x4828; effect = 2; break;
+    case 0: offset = FORCE_BACKEND_OFFSET_CONDITION_GROUP; effect = 0; break;
+    case 1: offset = FORCE_BACKEND_OFFSET_CONSTANT_GROUP; effect = 0; break;
+    case 2: offset = FORCE_BACKEND_OFFSET_CONDITION_GROUP; effect = 1; break;
+    case 3: offset = FORCE_BACKEND_OFFSET_CONSTANT_GROUP; effect = 1; break;
+    case 4: offset = FORCE_BACKEND_OFFSET_PERIODIC_GROUP; effect = 0; break;
+    case 5: offset = FORCE_BACKEND_OFFSET_PERIODIC_GROUP; effect = 1; break;
+    case 6: offset = FORCE_BACKEND_OFFSET_PERIODIC_GROUP; effect = 2; break;
     case 7: RestoreInterruptedEffectsUnchecked(port, true); return;
-    case 8: offset = 0x4828; effect = 3; break;
+    case 8: offset = FORCE_BACKEND_OFFSET_PERIODIC_GROUP; effect = 3; break;
     case 9: ResumeDeferredEffectsUnchecked(port); return;
     default: return;
     }
@@ -577,8 +550,7 @@ unsigned int enumeratedJoystick[2];
 unsigned int enumeratedForceAxes[2];
 #pragma bss_seg(pop)
 
-// Native006D8100..006D81CE. The callback keeps enumerating after both slots fill.
-BOOL CALLBACK EnumerateWheelDevice(const DIDEVICEINSTANCEA* instance,void*)
+BOOL CALLBACK EnumerateWheelDevice(const DIDEVICEINSTANCEA* instance,void* context)
 {
     int port=0;
     while(port<2 && enumeratedWheelDevices[port]) ++port;
@@ -594,11 +566,11 @@ BOOL CALLBACK EnumerateWheelDevice(const DIDEVICEINSTANCEA* instance,void*)
         ReportForceError("ERROR: Failed to obtain an interface for the enumerated FF device %d.\n",port);
     else
     {
-        switch(instance->dwDevType&0xFFu)
+        switch(instance->dwDevType&INPUT_DEVICE_TYPE_MASK)
         {
-            case 0x14: enumeratedJoystick[port]=1; break;
-            case 0x15: enumeratedGamepad[port]=1; break;
-            case 0x16: enumeratedWheel[port]=1; break;
+            case INPUT_DEVICE_JOYSTICK: enumeratedJoystick[port]=1; break;
+            case INPUT_DEVICE_GAMEPAD: enumeratedGamepad[port]=1; break;
+            case INPUT_DEVICE_WHEEL: enumeratedWheel[port]=1; break;
         }
         result=enumeratedWheelDevices[port]->SetProperty(DIPROP_AUTOCENTER,&property.diph);
         if(result<0)
@@ -607,7 +579,6 @@ BOOL CALLBACK EnumerateWheelDevice(const DIDEVICEINSTANCEA* instance,void*)
     return DIENUM_CONTINUE;
 }
 
-// Native006C9E00/006C9E30; one original operation plus callback adapter.
 BOOL CALLBACK CountWheelForceAxes(const DIDEVICEOBJECTINSTANCEA* object,void* context)
 {
     unsigned int& count=*static_cast<unsigned int*>(context);
@@ -616,7 +587,6 @@ BOOL CALLBACK CountWheelForceAxes(const DIDEVICEOBJECTINSTANCEA* object,void* co
     return DIENUM_CONTINUE;
 }
 
-// Native006D8270/006D82F0; exact axis type mask, range and addressing mode.
 BOOL CALLBACK ConfigureWheelAxis(const DIDEVICEOBJECTINSTANCEA* object,void* context)
 {
     IDirectInputDevice8A* device=static_cast<IDirectInputDevice8A*>(context);
@@ -639,10 +609,6 @@ BOOL CALLBACK ConfigureWheelAxis(const DIDEVICEOBJECTINSTANCEA* object,void* con
     return DIENUM_CONTINUE;
 }
 
-// Keep the native x87 expression and truncate only the final integer. These
-// are provider lookup tables, not new independent application algorithms.
-// The input is one of 360 whole degrees. Keep the two scale operations
-// separate and use the x87 sine instruction for this bounded range.
 #if defined(__GNUC__) && defined(__i386__) && !defined(__clang__)
 __attribute__((optimize("unsafe-math-optimizations","no-associative-math","no-reciprocal-math")))
 #endif
@@ -659,7 +625,6 @@ int WheelAxisSample(int index,int curve)
 }
 }
 
-// Native006C9D70..006C9DFD; snapshots and the response maps have real widths.
 PcInputControllerState::PcInputControllerState()
 {
     for(int port=0;port<2;++port)
@@ -683,7 +648,6 @@ PcInputControllerState::PcInputControllerState()
     std::memset(axisResponse,0,sizeof(axisResponse));
 }
 
-// Native006DC590..006DC730. The second product test deliberately queries slot0.
 HRESULT PcInputControllerState::Initialize()
 {
     HRESULT result=wheelDirectInput->EnumDevices(4,EnumerateWheelDevice,0,1);
@@ -712,8 +676,8 @@ HRESULT PcInputControllerState::Initialize()
         forceAxisCount[0]=enumeratedForceAxes[0];
         info.dwSize=sizeof(info);
         devices[0]->GetDeviceInfo(&info);
-        if(info.guidProduct.Data1==0xC291046Du) specialWheelModel[0]=1;
-        else if(info.guidProduct.Data1==0xC218046Du) wheelForceDisabled[0]=1;
+        if(info.guidProduct.Data1==INPUT_DEVICE_LOGITECH_WHEEL) specialWheelModel[0]=1;
+        else if(info.guidProduct.Data1==INPUT_DEVICE_LOGITECH_PAD) wheelForceDisabled[0]=1;
     }
     if(enumeratedWheelDevices[1])
     {
@@ -727,12 +691,11 @@ HRESULT PcInputControllerState::Initialize()
         forceAxisCount[1]=enumeratedForceAxes[1];
         info.dwSize=sizeof(info);
         devices[0]->GetDeviceInfo(&info);
-        if(info.guidProduct.Data1==0xC291046Du) specialWheelModel[1]=1;
+        if(info.guidProduct.Data1==INPUT_DEVICE_LOGITECH_WHEEL) specialWheelModel[1]=1;
     }
     return 0;
 }
 
-// Native006D81F0..006D826C.
 HRESULT PcInputControllerState::ConfigureWindow(HWND window)
 {
     for(int port=0;port<2;++port)
@@ -754,7 +717,6 @@ HRESULT PcInputControllerState::ConfigureWindow(HWND window)
     return 0;
 }
 
-// Native006D8310..006D843A; previous-state copy precedes GetDeviceState.
 HRESULT PcInputControllerState::Poll(int port)
 {
     if(!devices[port])
@@ -793,7 +755,7 @@ HRESULT PcInputControllerState::Poll(int port)
     result=devices[port]->GetDeviceState(sizeof(DIJOYSTATE2),&current[port]);
     if(result>=0) return 0;
     ReportForceError("ERROR: could not retrieve positional information for wheel on channel %d\n",port);
-    if(result==static_cast<HRESULT>(0x8007001Eu))
+    if(result==static_cast<HRESULT>(INPUT_DEVICE_INPUT_LOST))
     {
         ReportForceError("Wheel got unplugged on channel %d!\n",port);
         devices[port]=0;
@@ -801,14 +763,12 @@ HRESULT PcInputControllerState::Poll(int port)
     return result;
 }
 
-// Native006D8440..006D84C4. The last sample copies sample1022.
 void PcInputControllerState::BuildAxisResponse(int port,int curve)
 {
     for(int i=0;i<1023;++i) axisResponse[port][i]=WheelAxisSample(i,curve);
     axisResponse[port][1023]=axisResponse[port][1022];
 }
 
-// Native006DC790..006DC7F9.
 void PcInputForceBackend::ConfigureDevices(HWND window)
 {
     controller.ConfigureWindow(window);
@@ -823,11 +783,10 @@ void PcInputForceBackend::ConfigureDevices(HWND window)
     }
 }
 
-// Native006C9FD0..006CA0BC; native uses seconds plus millisecond components.
 void PcInputForceBackend::InitializeForceState()
 {
     struct _timeb stamp;
-    static_assert(sizeof(stamp.time)==4,"PC time field");
+
     _ftime(&stamp);
     for(int group=1;group<5;++group)
     {
@@ -849,16 +808,14 @@ void PcInputForceBackend::InitializeForceState()
     }
 }
 
-// Native006CA0C0..006CA103; same FSIN expression, without a new global FP mode.
 void PcInputForceBackend::BuildSineLookup()
 {
     for(int i=0;i<360;++i) sineLookup[i]=WheelSineSample(i);
 }
 
-// Native006E2690..006E27D5. Native provider allocation is0x4FD0 bytes.
 PcInputForceBackend::PcInputForceBackend(HWND window)
 {
-    const HRESULT result=DirectInput8Create(GetModuleHandleA(0),0x800,IID_IDirectInput8A,
+    const HRESULT result=DirectInput8Create(GetModuleHandleA(0),INPUT_DEVICE_DIRECT_INPUT_VERSION,IID_IDirectInput8A,
                                            reinterpret_cast<void**>(&wheelDirectInput),0);
     if(result<0) ReportForceError("ERROR: failed to create a DInput object\n");
     controller.Initialize();
@@ -869,7 +826,6 @@ PcInputForceBackend::PcInputForceBackend(HWND window)
     ReportForceError("EZ Wheel Wrapper v4.60.001\n");
 }
 
-// Native006D84D0..006D850B.
 void PcInputForceBackend::PollDevices()
 {
     for(int port=0;port<2;++port)
@@ -877,7 +833,6 @@ void PcInputForceBackend::PollDevices()
     std::memcpy(joystickSnapshot,controller.current,sizeof(joystickSnapshot));
 }
 
-// Native006D8640..006D8671; both response tables are copied after generation.
 void PcInputForceBackend::SetAxisResponse(int port,int curve)
 {
     controller.BuildAxisResponse(port,curve);
@@ -885,7 +840,7 @@ void PcInputForceBackend::SetAxisResponse(int port,int curve)
 }
 
 extern HWND gameWindow;
-// Native00628D30..00628DD2. Allocation and construction use the original array-new boundary.
+
 void InitializePcInputControllers()
 {
     if(pcInputForceBackend) return;
@@ -896,7 +851,6 @@ void InitializePcInputControllers()
         if(pcInputForceBackend->HasDevice(port)) pcInputForceBackend->SetSpringForce(port,0,180,180);
 }
 
-// Native006CA770..006CA7A4. This cleanup only releases stored effect handles.
 void PcForceEffectGroup::Release()
 {
     for(int i=0;i<16;++i)
@@ -908,7 +862,6 @@ void PcForceEffectGroup::Release()
 }
 PcForceEffectGroup::~PcForceEffectGroup() { Release(); }
 
-// Native006C9F80..006C9FD0. The stored handle is reloaded after Unacquire.
 void PcInputControllerState::Release()
 {
     for(int port=0;port<2;++port)
@@ -929,8 +882,6 @@ void PcInputControllerState::Release()
 }
 PcInputControllerState::~PcInputControllerState() { Release(); }
 
-// Native006E0F00..006E0F9D and its006D90E0 cleanup. Preserve the observed
-// property calls, release order, repeated empty cleanups and unchanged globals.
 PcInputForceBackend::~PcInputForceBackend()
 {
     for(int port=0;port<2;++port)
@@ -972,8 +923,7 @@ PcInputForceBackend::~PcInputForceBackend()
 
 namespace
 {
-// Native SDK descriptor builders. All members below have native writes;
-// envelope is present even when all four payload words are zero.
+
 struct PreparedForce
 {
     DWORD axes[2];
@@ -991,7 +941,7 @@ struct PreparedForce
         periodic.dwMagnitude=static_cast<DWORD>(value);
         periodic.lOffset=0;periodic.dwPhase=0;periodic.dwPeriod=0;
         std::memset(&parameters,0,sizeof(parameters));
-        parameters.dwSize=56;parameters.dwFlags=0x12;
+        parameters.dwSize=56;parameters.dwFlags=FORCE_EFFECT_CARTESIAN_OBJECT_OFFSETS;
         parameters.dwDuration=duration;parameters.dwGain=10000;
         parameters.dwTriggerButton=~0u;
         parameters.cAxes=axisCount;parameters.rgdwAxes=axes;parameters.rglDirection=directions;
@@ -1021,22 +971,22 @@ HRESULT UpdatePreparedForce(PcForceEffectGroup* group,int port,int type,const DI
 {
     IDirectInputEffect* effect=group->effects[static_cast<unsigned int>(port)*8u+type];
     if(!effect) return 0;
-    const HRESULT result=effect->SetParameters(&parameters,0x140);
+    const HRESULT result=effect->SetParameters(&parameters,FORCE_EFFECT_SET_DIRECTION_AND_PARAMETERS);
     if(result<0) ReportForceError(error,port);
     return result;
 }
 bool ForceUnavailable(void* receiver,int port,bool wheelOnly,bool checkDeferred)
 {
     return !*ForceDevice(receiver,port)
-        || (wheelOnly && ReadForceValue<unsigned int>(receiver,0x4460+4u*port))
-        || (checkDeferred && ReadForceValue<unsigned int>(receiver,0x2220+4u*port))
-        || !ReadForceValue<unsigned int>(receiver,0x4478+4u*port);
+        || (wheelOnly && ReadForceValue<unsigned int>(receiver,FORCE_BACKEND_OFFSET_WHEEL_FORCE_FILTER+4u*port))
+        || (checkDeferred && ReadForceValue<unsigned int>(receiver,FORCE_BACKEND_OFFSET_DEFERRED+4u*port))
+        || !ReadForceValue<unsigned int>(receiver,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port);
 }
-// Native finite interval condition precedes all hardware guards.
+
 int AccumulateForcePulse(void* receiver,int port,int value,unsigned int secondsOffset,unsigned int millisOffset,unsigned int valueOffset)
 {
     struct _timeb stamp;
-    static_assert(sizeof(stamp.time)==4,"PC time field");_ftime(&stamp);
+    _ftime(&stamp);
     const int seconds=static_cast<int>(stamp.time)-ReadForceValue<int>(receiver,secondsOffset+4u*port);
     const int milliseconds=static_cast<int>(stamp.millitm)-ReadForceValue<int>(receiver,millisOffset+4u*port);
     if((seconds==0 && milliseconds<=150) || (seconds==1 && milliseconds+1000<=150))
@@ -1054,11 +1004,11 @@ const char* const periodicUpdateError="ERROR: Failed to update periodic force on
 void ApplySimplePeriodic(void* receiver,int port,int value,int effect,unsigned int cache,const GUID& guid,DWORD period,DWORD activePeriod)
 {
     if(ForceUnavailable(receiver,port,true,true)) return;
-    PcForceEffectGroup* group=ForceGroup(receiver,0x4828);
+    PcForceEffectGroup* group=ForceGroup(receiver,FORCE_BACKEND_OFFSET_PERIODIC_GROUP);
     IDirectInputDevice8A** device=ForceDevice(receiver,port);
     const bool playing=group->IsPlaying(port,effect)!=0;
     if(playing && ReadForceValue<int>(receiver,cache+4u*port)==value) return;
-    PreparedForce prepared(ReadForceValue<unsigned int>(receiver,0x4478+4u*port),value,~0u);
+    PreparedForce prepared(ReadForceValue<unsigned int>(receiver,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port),value,~0u);
     prepared.MakePeriodic(playing ? activePeriod:period,0);
     if(playing)
     {
@@ -1081,42 +1031,41 @@ void ApplySimplePeriodic(void* receiver,int port,int value,int effect,unsigned i
 }
 }
 
-// Native6D8510, including the ten-entry dispatch and distinct deferred==1 test.
 bool PcInputForceBackend::IsEffectTypePlaying(int port,int type)
 {
     unsigned int offset;int effect;
     switch(type)
     {
-        case 0:offset=0x4728;effect=0;break;
-        case 1:offset=0x47A8;effect=0;break;
-        case 2:offset=0x4728;effect=1;break;
-        case 3:offset=0x47A8;effect=1;break;
-        case 4:offset=0x4828;effect=0;break;
-        case 5:offset=0x4828;effect=1;break;
-        case 6:offset=0x4828;effect=2;break;
-        case 7:offset=0x4728;effect=2;break;
-        case 8:offset=0x4828;effect=3;break;
-        case 9:return ReadForceValue<int>(this,0x2220+4u*port)==1;
+        case 0:offset=FORCE_BACKEND_OFFSET_CONDITION_GROUP;effect=0;break;
+        case 1:offset=FORCE_BACKEND_OFFSET_CONSTANT_GROUP;effect=0;break;
+        case 2:offset=FORCE_BACKEND_OFFSET_CONDITION_GROUP;effect=1;break;
+        case 3:offset=FORCE_BACKEND_OFFSET_CONSTANT_GROUP;effect=1;break;
+        case 4:offset=FORCE_BACKEND_OFFSET_PERIODIC_GROUP;effect=0;break;
+        case 5:offset=FORCE_BACKEND_OFFSET_PERIODIC_GROUP;effect=1;break;
+        case 6:offset=FORCE_BACKEND_OFFSET_PERIODIC_GROUP;effect=2;break;
+        case 7:offset=FORCE_BACKEND_OFFSET_CONDITION_GROUP;effect=2;break;
+        case 8:offset=FORCE_BACKEND_OFFSET_PERIODIC_GROUP;effect=3;break;
+        case 9:return ReadForceValue<int>(this,FORCE_BACKEND_OFFSET_DEFERRED+4u*port)==1;
         default:return false;
     }
     return ForceGroup(this,offset)->IsPlaying(port,effect)!=0;
 }
-// Native6D88B0..6D8A55.
+
 void PcInputForceBackend::SetConstantForce(int port,int value)
 {
-    if(!*ForceDevice(this,port) || ReadForceValue<unsigned int>(this,0x4468+4u*port)
-       || ReadForceValue<unsigned int>(this,0x2220+4u*port)
-       || !ReadForceValue<unsigned int>(this,0x4478+4u*port)) return;
-    PcForceEffectGroup* group=ForceGroup(this,0x47A8);
+    if(!*ForceDevice(this,port) || ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_WHEEL_FORCE_DISABLED+4u*port)
+       || ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_DEFERRED+4u*port)
+       || !ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port)) return;
+    PcForceEffectGroup* group=ForceGroup(this,FORCE_BACKEND_OFFSET_CONSTANT_GROUP);
     IDirectInputDevice8A** device=ForceDevice(this,port);
-    const unsigned int cache=0x4F70+8u*port;
+    const unsigned int cache=FORCE_BACKEND_OFFSET_CONSTANT_VALUE+8u*port;
     const bool playing=group->IsPlaying(port,0)!=0;
     if(playing && ReadForceValue<int>(this,cache)==value) return;
-    PreparedForce prepared(ReadForceValue<unsigned int>(this,0x4478+4u*port),value,~0u);
+    PreparedForce prepared(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port),value,~0u);
     if(playing)
     {
         if(UpdatePreparedForce(group,port,0,prepared.parameters,constantUpdateError)>=0) WriteForceValue(this,cache,value);
-        if(ReadForceValue<unsigned int>(this,0x4460+4u*port))
+        if(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_WHEEL_FORCE_FILTER+4u*port))
         { group->Start(port,0,device);group->Start(port,0,device); }
         return;
     }
@@ -1135,16 +1084,16 @@ void PcInputForceBackend::SetDirectionalConstantForce(int port,int value,int ang
     const int product=static_cast<int>(static_cast<unsigned int>(sineLookup[angle%360])*static_cast<unsigned int>(value));
     SetConstantForce(port,product/1000);
 }
-// Native6D8C40..6D8E6F and6D8E70..6D8EA9.
+
 void PcInputForceBackend::SetSecondaryConstantForce(int port,int value)
 {
-    value=AccumulateForcePulse(this,port,value,0x4F38,0x4F40,0x4F50);
+    value=AccumulateForcePulse(this,port,value,FORCE_BACKEND_OFFSET_SECONDARY_SECONDS,FORCE_BACKEND_OFFSET_SECONDARY_MILLISECONDS,FORCE_BACKEND_OFFSET_SECONDARY_PEAK);
     if(ForceUnavailable(this,port,false,false)) return;
-    PcForceEffectGroup* group=ForceGroup(this,0x47A8);
+    PcForceEffectGroup* group=ForceGroup(this,FORCE_BACKEND_OFFSET_CONSTANT_GROUP);
     IDirectInputDevice8A** device=ForceDevice(this,port);
-    const unsigned int cache=0x4F88+8u*port,index=static_cast<unsigned int>(port)*8u+1;
+    const unsigned int cache=FORCE_BACKEND_OFFSET_SECONDARY_CONSTANT_VALUE+8u*port,index=static_cast<unsigned int>(port)*8u+1;
     const bool playing=group->IsPlaying(port,1)!=0;
-    PreparedForce prepared(ReadForceValue<unsigned int>(this,0x4478+4u*port),value,150000);
+    PreparedForce prepared(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port),value,150000);
     if(playing)
     {
         if(ReadForceValue<int>(this,cache)!=value && UpdatePreparedForce(group,port,1,prepared.parameters,constantUpdateError)>=0) WriteForceValue(this,cache,value);
@@ -1157,7 +1106,7 @@ void PcInputForceBackend::SetSecondaryConstantForce(int port,int value)
     else if(ReadForceValue<int>(this,cache)!=value)
     {
         if(UpdatePreparedForce(group,port,1,prepared.parameters,constantUpdateError)>=0) WriteForceValue(this,cache,value);
-        if(ReadForceValue<unsigned int>(this,0x4460+4u*port)) group->Stop(port,1,device);
+        if(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_WHEEL_FORCE_FILTER+4u*port)) group->Stop(port,1,device);
     }
     group->Start(port,1,device);
 }
@@ -1166,16 +1115,16 @@ void PcInputForceBackend::SetSecondaryDirectionalConstantForce(int port,int valu
     const int product=static_cast<int>(static_cast<unsigned int>(sineLookup[angle%360])*static_cast<unsigned int>(value));
     SetSecondaryConstantForce(port,product/1000);
 }
-// Native6DC800..6DCA57. Its time accumulation precedes hardware availability.
+
 void PcInputForceBackend::SetSquareWaveForce(int port,int value)
 {
-    value=AccumulateForcePulse(this,port,value,0x4F28,0x4F30,0x4F48);
+    value=AccumulateForcePulse(this,port,value,FORCE_BACKEND_OFFSET_SQUARE_SECONDS,FORCE_BACKEND_OFFSET_SQUARE_MILLISECONDS,FORCE_BACKEND_OFFSET_SQUARE_PEAK);
     if(ForceUnavailable(this,port,false,false)) return;
-    PcForceEffectGroup* group=ForceGroup(this,0x4828);
+    PcForceEffectGroup* group=ForceGroup(this,FORCE_BACKEND_OFFSET_PERIODIC_GROUP);
     IDirectInputDevice8A** device=ForceDevice(this,port);
-    const unsigned int cache=0x4F98+4u*port,index=static_cast<unsigned int>(port)*8u;
+    const unsigned int cache=FORCE_BACKEND_OFFSET_SQUARE_WAVE+4u*port,index=static_cast<unsigned int>(port)*8u;
     const bool playing=group->IsPlaying(port,0)!=0;
-    PreparedForce prepared(ReadForceValue<unsigned int>(this,0x4478+4u*port),value,150000);
+    PreparedForce prepared(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port),value,150000);
     prepared.MakePeriodic(75000,19999);
     if(playing)
     {
@@ -1189,38 +1138,37 @@ void PcInputForceBackend::SetSquareWaveForce(int port,int value)
     else if(ReadForceValue<int>(this,cache)!=value)
     {
         if(UpdatePreparedForce(group,port,0,prepared.parameters,periodicUpdateError)>=0) WriteForceValue(this,cache,value);
-        if(ReadForceValue<unsigned int>(this,0x4460+4u*port)) group->Stop(port,0,device);
+        if(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_WHEEL_FORCE_FILTER+4u*port)) group->Stop(port,0,device);
     }
     group->Start(port,0,device);
 }
 void PcInputForceBackend::SetSineWaveForce(int port,int value)
-{ ApplySimplePeriodic(this,port,value,1,0x4FA0,GUID_Sine,65000,64999); }
+{ ApplySimplePeriodic(this,port,value,1,FORCE_BACKEND_OFFSET_SINE_WAVE,GUID_Sine,65000,64999); }
 void PcInputForceBackend::SetAlternateSquareWaveForce(int port,int value)
-{ ApplySimplePeriodic(this,port,value,2,0x4FA8,GUID_Square,100000,100000); }
+{ ApplySimplePeriodic(this,port,value,2,FORCE_BACKEND_OFFSET_ALTERNATE_SQUARE_WAVE,GUID_Square,100000,100000); }
 
-// Native6D8EB0..6D90DF. It interrupts spring/damper before its device guards.
 void PcInputForceBackend::SetOverrideDamperCoefficient(int port,int value)
 {
-    PcForceEffectGroup* group=ForceGroup(this,0x4728);
+    PcForceEffectGroup* group=ForceGroup(this,FORCE_BACKEND_OFFSET_CONDITION_GROUP);
     if(group->IsPlaying(port,1))
     {
-        if(ReadForceValue<unsigned int>(this,0x4478+4u*port)) StopEffectType(port,2);
+        if(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port)) StopEffectType(port,2);
         group->active[static_cast<unsigned int>(port)*8u+1]=0;
-        WriteForceValue(this,0x4928+4u*port,1);
+        WriteForceValue(this,FORCE_BACKEND_OFFSET_RESTORE_DAMPER+4u*port,1);
     }
     if(group->IsPlaying(port,0))
     {
-        if(ReadForceValue<unsigned int>(this,0x4478+4u*port)) StopEffectType(port,0);
+        if(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port)) StopEffectType(port,0);
         group->active[static_cast<unsigned int>(port)*8u]=0;
-        WriteForceValue(this,0x4930+4u*port,1);
+        WriteForceValue(this,FORCE_BACKEND_OFFSET_RESTORE_SPRING+4u*port,1);
     }
     if(ForceUnavailable(this,port,false,true)) return;
     const bool playing=group->IsPlaying(port,2)!=0;
-    const unsigned int cache=0x4FB0+4u*port,index=static_cast<unsigned int>(port)*8u+2;
+    const unsigned int cache=FORCE_BACKEND_OFFSET_DAMPER_OVERRIDE+4u*port,index=static_cast<unsigned int>(port)*8u+2;
     if(playing && ReadForceValue<int>(this,cache)==value) return;
     const int coefficient=static_cast<int>(0u-static_cast<unsigned int>(value));
     DWORD conditions[12]={0,static_cast<DWORD>(coefficient),static_cast<DWORD>(coefficient),10000,10000,0,0,8000,8000,8000,8000,500};
-    PreparedForce prepared(ReadForceValue<unsigned int>(this,0x4478+4u*port),value,~0u);
+    PreparedForce prepared(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port),value,~0u);
     prepared.parameters.lpEnvelope=0;
     prepared.parameters.cbTypeSpecificParams=prepared.parameters.cAxes*24;
     prepared.parameters.lpvTypeSpecificParams=conditions;
@@ -1241,7 +1189,6 @@ void PcInputForceBackend::SetOverrideDamperCoefficient(int port,int value)
     group->Start(port,2,device);
 }
 
-// Native6DCDA0..6DD14C, preserving recreation and cache update order.
 void PcInputForceBackend::SetSurfaceForce(int port,int type,int value,int period)
 {
     if(period>150) period=150;
@@ -1253,15 +1200,15 @@ void PcInputForceBackend::SetSurfaceForce(int port,int type,int value,int period
         case 2:guid=&GUID_Triangle;break;case 3:guid=&GUID_SawtoothUp;break;
         case 4:guid=&GUID_SawtoothDown;break;default:break;
     }
-    PcForceEffectGroup* group=ForceGroup(this,0x4828);
+    PcForceEffectGroup* group=ForceGroup(this,FORCE_BACKEND_OFFSET_PERIODIC_GROUP);
     IDirectInputDevice8A** device=ForceDevice(this,port);
-    const unsigned int cache=0x4FB8+12u*port,index=static_cast<unsigned int>(port)*8u+3;
+    const unsigned int cache=FORCE_BACKEND_OFFSET_SURFACE_FORCE+12u*port,index=static_cast<unsigned int>(port)*8u+3;
     const bool playing=group->IsPlaying(port,3)!=0;
     const bool missing=!group->effects[index];
     const bool equal=(!playing && missing) ? false:
         ReadForceValue<int>(this,cache)==type && ReadForceValue<int>(this,cache+4)==value && ReadForceValue<int>(this,cache+8)==period;
     if(playing && equal) return;
-    PreparedForce prepared(ReadForceValue<unsigned int>(this,0x4478+4u*port),value,~0u);
+    PreparedForce prepared(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port),value,~0u);
     prepared.MakePeriodic(static_cast<DWORD>(period)*1000u,0);
     HRESULT result=0;
     if(!playing && missing)
@@ -1283,24 +1230,23 @@ void PcInputForceBackend::SetSurfaceForce(int port,int type,int value,int period
     if(!playing) group->Start(port,3,device);
 }
 
-// Native6E1560..6E16ED. Actual suspended effect selection omits pulse slots.
 void PcInputForceBackend::SuspendForceEffects(int port)
 {
     if(ForceUnavailable(this,port,false,true)) return;
-    WriteForceValue(this,0x2220+4u*port,1);
-    PcForceEffectGroup* conditions=ForceGroup(this,0x4728);
-    PcForceEffectGroup* periodic=ForceGroup(this,0x4828);
-    const unsigned int flags=0x4938+40u*port;
+    WriteForceValue(this,FORCE_BACKEND_OFFSET_DEFERRED+4u*port,1);
+    PcForceEffectGroup* conditions=ForceGroup(this,FORCE_BACKEND_OFFSET_CONDITION_GROUP);
+    PcForceEffectGroup* periodic=ForceGroup(this,FORCE_BACKEND_OFFSET_PERIODIC_GROUP);
+    const unsigned int flags=FORCE_BACKEND_OFFSET_PENDING_EFFECTS+40u*port;
     IDirectInputDevice8A** device=ForceDevice(this,port);
     if(conditions->IsPlaying(port,0))
     {
-        if(ReadForceValue<unsigned int>(this,0x4478+4u*port) && conditions->IsPlaying(port,0)) conditions->Stop(port,0,device);
+        if(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port) && conditions->IsPlaying(port,0)) conditions->Stop(port,0,device);
         WriteForceValue(this,flags,1);
     }
-    if(ForceGroup(this,0x47A8)->IsPlaying(port,0)) { StopEffectGroupZero(port);WriteForceValue(this,flags+4,1); }
+    if(ForceGroup(this,FORCE_BACKEND_OFFSET_CONSTANT_GROUP)->IsPlaying(port,0)) { StopEffectGroupZero(port);WriteForceValue(this,flags+4,1); }
     if(conditions->IsPlaying(port,1))
     {
-        if(ReadForceValue<unsigned int>(this,0x4478+4u*port) && conditions->IsPlaying(port,1)) conditions->Stop(port,1,device);
+        if(ReadForceValue<unsigned int>(this,FORCE_BACKEND_OFFSET_AXIS_COUNT+4u*port) && conditions->IsPlaying(port,1)) conditions->Stop(port,1,device);
         WriteForceValue(this,flags+8,1);
     }
     if(periodic->IsPlaying(port,1)) { StopEffectGroupOne(port);WriteForceValue(this,flags+20,1); }

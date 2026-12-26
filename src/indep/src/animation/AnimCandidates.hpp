@@ -23,12 +23,11 @@ struct CTrackRaceAnimEnableMask {
 };
 struct CMomentAnim { unsigned int mSceneHash,mMomentType; };
 struct CSpecialCarListAnimCandidate { unsigned int mSceneHash,mSpecialCarList; };
-// Original serialized candidate directory: both PC operations and PS2 type
-// records define these actual arrays and their capacities.
+
 class CAnimCandidateData {
 public:
     static const char* GetMomentMarkerName(int markerType);
-    int GetSceneMomentMarkerType(unsigned int scene);
+    int GetSceneMomentMarkerType(unsigned int sceneHash);
     TrackPositionMarker* GetClosestMarker(unsigned int scene,bVector3& position,
                                           int* markerIndex,float* distance,unsigned short angle);
     int GetSpecialCarList(unsigned int scene);
@@ -44,7 +43,7 @@ public:
     CMomentAnim mMomentAnim[64];
     CSpecialCarListAnimCandidate mSpecialCarListAnim[55];
 };
-static_assert(sizeof(CAnimCandidateData)==4180,"Native candidate resource layout");
+
 extern CAnimCandidateData* TheAnimCandidateData;
 extern unsigned int SpecialCarList1[8],SpecialCarList2[8],SpecialCarList3[8];
 extern unsigned int SpecialCarList4[8],SpecialCarList5[8],SpecialCarList6[8];

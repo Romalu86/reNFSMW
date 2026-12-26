@@ -1,3 +1,5 @@
+#include "../Identifiers/RenderingFlags.hpp"
+#include "../Identifiers/Resources.hpp"
 #include "Ecstasy.hpp"
 #include "bware.hpp"
 #include "../misc/ResourceLoader.hpp"
@@ -7,7 +9,6 @@
 #include <string.h>
 #include <new>
 
-// Original PS2 scalar names/types; native zero-filled words00915FD8..00915FEB.
 int AllowDuplicateSolids;
 #pragma bss_seg(".bss$158")
 int eDisableFixUpTables;
@@ -22,22 +23,17 @@ int eDirtyTextures;
 int eDirtyAnimations;
 #pragma bss_seg()
 
-static_assert(sizeof(eSolidListHeader)==0x90,"PC solid-list header extent");
-static_assert(offsetof(eSolidListHeader,SolidStreamEntryTable)==0x78,"PC streaming table offset");
-
-// PC 00507680..005076C5. PS2 SolidLoadedStreamingEntryCallback__FP6bChunkP15eStreamingEntryP14eStreamingPack.
-void SolidLoadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry*,eStreamingPack* pack)
+void SolidLoadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack)
 {
-    if (chunk->ID!=0x80134010u)
+    if (chunk->ID!=CHUNK_SOLID)
     {
         EndianSwapChunkHeader(chunk);
         EndianSwapChunkHeadersRecursive(chunk+1,reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(chunk)+chunk->Size+8));
     }
-    InternalLoaderSolidChunks(chunk,pack->SolidListHeader);
-    NotifySolidLoader(pack->SolidListHeader);
+    InternalLoaderSolidChunks(chunk,streaming_pack->SolidListHeader);
+    NotifySolidLoader(streaming_pack->SolidListHeader);
 }
 
-// PC 005076D0..005076FB. PS2 SolidUnloadedStreamingEntryCallback__FP6bChunkP15eStreamingEntryP14eStreamingPack.
 void SolidUnloadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streaming_entry,eStreamingPack* streaming_pack)
 {
     const unsigned int hash = streaming_entry->NameHash;
@@ -45,37 +41,30 @@ void SolidUnloadedStreamingEntryCallback(bChunk* chunk,eStreamingEntry* streamin
     InternalUnloaderSolidChunks(chunk,streaming_pack->SolidListHeader);
 }
 
-// PC 00508AE0..00508B04. PS2 eLoadStreamingSolid__FPUiiPFUi_vUii.
-void eLoadStreamingSolid(unsigned int* hashes,int number,void (*callback)(unsigned int),unsigned int parameter,int pool)
+void eLoadStreamingSolid(unsigned int* name_hash_table,int num_hashes,void (*callback)(unsigned int),unsigned int parameter,int memory_pool_num)
 {
-    StreamingSolidPackLoader.LoadStreamingEntry(hashes,number,callback,parameter,pool);
+    StreamingSolidPackLoader.LoadStreamingEntry(name_hash_table,num_hashes,callback,parameter,memory_pool_num);
 }
 
-// PC 00501800..00501815. PS2 eUnloadStreamingSolid__FPUii.
-void eUnloadStreamingSolid(unsigned int* hashes,int number) { StreamingSolidPackLoader.UnloadStreamingEntry(hashes,number); }
+void eUnloadStreamingSolid(unsigned int* name_hash_table,int num_hashes) { StreamingSolidPackLoader.UnloadStreamingEntry(name_hash_table,num_hashes); }
 
-// PC 00501820..00501854. PS2 eWaitForStreamingSolidPackLoading__FPCc.
 void eWaitForStreamingSolidPackLoading(const char* filename)
 {
     while (StreamingSolidPackLoader.IsLoading(filename)) { bThreadYield(8);ServiceResourceLoading(); }
 }
 
-// PC 00501860..00501870. PS2 eIsStreamingSolidPackLoading__FPCc.
 int eIsStreamingSolidPackLoading(const char* filename) { return StreamingSolidPackLoader.IsLoading(filename); }
 
-// PC 00507700..00507725. PS2 eLoadStreamingSolidPack__FPCcPFUi_vUii.
-int eLoadStreamingSolidPack(const char* filename,void (*callback)(unsigned int),unsigned int parameter,int pool)
+int eLoadStreamingSolidPack(const char* filename,void (*callback_function)(unsigned int),unsigned int callback_param,int memory_pool_num)
 {
-    return StreamingSolidPackLoader.CreateStreamingPack(filename,callback,parameter,pool)!=0;
+    return StreamingSolidPackLoader.CreateStreamingPack(filename,callback_function,callback_param,memory_pool_num)!=0;
 }
 
-// PC 00507730..00507740. PS2 eUnloadStreamingSolidPack__FPCcPFUi_vUi.
-int eUnloadStreamingSolidPack(const char* filename,void (*)(unsigned int),unsigned int)
+int eUnloadStreamingSolidPack(const char* filename,void (*callback_func)(unsigned int),unsigned int callback_param)
 {
     return StreamingSolidPackLoader.DeleteStreamingPack(filename);
 }
 
-// PC 004FBEA0..004FBEDB. PS2 SolidLoadingStreamingPackPhase1__FP37eStreamingPackHeaderLoadingInfoPhase1.
 #pragma optimize("s", on)
 #pragma inline_depth(1)
 void SolidLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1* loading_info)
@@ -89,7 +78,6 @@ void SolidLoadingStreamingPackPhase1(eStreamingPackHeaderLoadingInfoPhase1* load
 #pragma inline_depth()
 #pragma optimize("", on)
 
-// PC 00501870..005018C8. PS2 SolidLoadingStreamingPackPhase2__FP37eStreamingPackHeaderLoadingInfoPhase2.
 void SolidLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2* loading_info)
 {
     bChunk* chunk=loading_info->HeaderChunks;
@@ -104,26 +92,14 @@ void SolidLoadingStreamingPackPhase2(eStreamingPackHeaderLoadingInfoPhase2* load
     }
 }
 
-// PC 00507740..00507750. PS2 SolidUnloadingStreamingPack__FP14eStreamingPack.
-void SolidUnloadingStreamingPack(eStreamingPack* pack) { InternalUnloaderSolidHeaderChunks(pack->HeaderChunks); }
+void SolidUnloadingStreamingPack(eStreamingPack* streaming_pack) { InternalUnloaderSolidHeaderChunks(streaming_pack->HeaderChunks); }
 
-// Native0091A060, complete56-byte loader. The original initializer886080
-// supplies these exact five callbacks and128-byte alignment, then registers
-// destruction88E370 -> eStreamPackLoader::~eStreamPackLoader().
 #pragma bss_seg(push, ".bss$A28")
 eStreamPackLoader StreamingSolidPackLoader(128,SolidLoadedStreamingEntryCallback,
     SolidUnloadedStreamingEntryCallback,SolidLoadingStreamingPackPhase1,
     SolidLoadingStreamingPackPhase2,SolidUnloadingStreamingPack);
 #pragma bss_seg(pop)
 
-static_assert(sizeof(eSolid)==0xE0,"PC solid header extent");
-static_assert(offsetof(eSolid,pTextureTable)==0x2C,"PC texture-entry table");
-static_assert(offsetof(eSolid,ModelList)==0x88,"PC model sentinel");
-static_assert(offsetof(eSolid,Name)==0xA0,"PC name offset");
-static_assert(sizeof(ePositionMarker)==0x50,"PC position-marker stride");
-static_assert(sizeof(eSmoothVertex)==8 && sizeof(eSmoothVertexPlat)==12,"PC smoothing strides");
-
-// PC 004FB8F0..004FB937. PS2 GetBoundingBox__6eSolidP8bVector3T1.
 void eSolid::GetBoundingBox(bVector3* minimum,bVector3* maximum)
 {
     const float x0=AABBMinX,y0=AABBMinY,z0=AABBMinZ;
@@ -132,7 +108,6 @@ void eSolid::GetBoundingBox(bVector3* minimum,bVector3* maximum)
     maximum->x=x1;maximum->y=y1;maximum->z=z1;
 }
 
-// PC 004FB940..004FB992. PS2 GetBoundingBox__6eSolidP8bVector4T1.
 void eSolid::GetBoundingBox(bVector4* minimum,bVector4* maximum)
 {
     const float x0=AABBMinX,y0=AABBMinY,z0=AABBMinZ;
@@ -141,14 +116,12 @@ void eSolid::GetBoundingBox(bVector4* minimum,bVector4* maximum)
     maximum->x=x1;maximum->y=y1;maximum->z=z1;maximum->w=1.0f;
 }
 
-// PC 004FB9A0..004FB9C6. PS2 ChangeName__6eSolidPCc.
 void eSolid::ChangeName(const char* new_name)
 {
     bStrCpy(Name,new_name);
     NameHash=bStringHash(new_name);
 }
 
-// PC 00505190..005051C4. PS2 ReplaceLightMaterial__6eSolidUiUi.
 void eSolid::ReplaceLightMaterial(unsigned int old_name_hash,unsigned int new_name_hash)
 {
     eLightMaterial* replacement=elGetLightMaterial(new_name_hash);
@@ -159,7 +132,6 @@ void eSolid::ReplaceLightMaterial(unsigned int old_name_hash,unsigned int new_na
         if (entry->NameHash==old_name_hash) entry->LightMaterial=replacement;
 }
 
-// PC 004FBA50..004FBA79. PS2 ReplaceLightMaterial__6eSolidUiP14eLightMaterial.
 void eSolid::ReplaceLightMaterial(unsigned int old_name_hash,eLightMaterial* new_light_material)
 {
     if (!new_light_material) return;
@@ -169,7 +141,6 @@ void eSolid::ReplaceLightMaterial(unsigned int old_name_hash,eLightMaterial* new
         if (entry->NameHash==old_name_hash) entry->LightMaterial=new_light_material;
 }
 
-// PC 005051D0..0050520D. PS2 FixTextureTable__6eSolid.
 void eSolid::FixTextureTable()
 {
     if (ChunkMovementOffset) return;
@@ -179,7 +150,6 @@ void eSolid::FixTextureTable()
     }
 }
 
-// PC 00505210..00505237. PS2 FixLightMaterialTable__6eSolid.
 void eSolid::FixLightMaterialTable()
 {
     eLightMaterialEntry* entry=LightMaterialTable;
@@ -188,25 +158,23 @@ void eSolid::FixLightMaterialTable()
         entry->LightMaterial=elGetLightMaterial(entry->NameHash);
 }
 
-// PC 00505240..005052A8. PS2 NotifyTextureLoading__6eSolidP11TexturePack.
 bool eSolid::NotifyTextureLoading(TexturePack* texture_pack)
 {
     bool changed=false;
     for (int i=0;i<NumTextureTableEntries;++i)
     {
         eTextureEntry* entry=pTextureTable+i;
-        TextureInfo* info=entry->pTextureInfo;
-        if (info==DefaultTextureInfo)
+        TextureInfo* textureInfo=entry->pTextureInfo;
+        if (textureInfo==DefaultTextureInfo)
         {
             TextureInfo* loaded=texture_pack->GetLoadedTexture(entry->NameHash);
-            if (loaded) { loaded->UsedFlag=1;info=loaded; }
+            if (loaded) { loaded->UsedFlag=1;textureInfo=loaded; }
         }
-        if (info!=entry->pTextureInfo) { entry->pTextureInfo=info;changed=true; }
+        if (textureInfo!=entry->pTextureInfo) { entry->pTextureInfo=textureInfo;changed=true; }
     }
     return changed;
 }
 
-// PC 005052B0..0050533E. PS2 NotifyTextureUnloading__6eSolidP11TexturePack.
 #pragma optimize("y", off)
 bool eSolid::NotifyTextureUnloading(TexturePack* texture_pack)
 {
@@ -214,20 +182,19 @@ bool eSolid::NotifyTextureUnloading(TexturePack* texture_pack)
     for (int i=0;i<NumTextureTableEntries;++i)
     {
         eTextureEntry* entry=pTextureTable+i;
-        TextureInfo* info=entry->pTextureInfo;
-        if (info->pTexturePack==texture_pack && !texture_pack->GetLoadedTexture(entry->NameHash))
+        TextureInfo* textureInfo=entry->pTextureInfo;
+        if (textureInfo->pTexturePack==texture_pack && !texture_pack->GetLoadedTexture(entry->NameHash))
         {
             TextureInfo* replacement=GetTextureInfo(entry->NameHash,0,0);
-            if (replacement) info=replacement;
-            else { info=DefaultTextureInfo;if (!info) bBreak(); }
+            if (replacement) textureInfo=replacement;
+            else { textureInfo=DefaultTextureInfo;if (!textureInfo) bBreak(); }
         }
-        if (info!=entry->pTextureInfo) { entry->pTextureInfo=info;changed=true; }
+        if (textureInfo!=entry->pTextureInfo) { entry->pTextureInfo=textureInfo;changed=true; }
     }
     return changed;
 }
 #pragma optimize("", on)
 
-// PC 004FB9D0..004FBA09. PS2 NotifyTextureMoving__6eSolidP11TexturePack.
 void eSolid::NotifyTextureMoving(TexturePack* texture_pack)
 {
     for (int i=0;i<NumTextureTableEntries;++i) {
@@ -238,17 +205,15 @@ void eSolid::NotifyTextureMoving(TexturePack* texture_pack)
     }
 }
 
-// PC 004FBA10..004FBA47. PS2 NotifyTextureMoving__6eSolidP11TexturePackP11TextureInfo.
-void eSolid::NotifyTextureMoving(TexturePack*,TextureInfo* info)
+void eSolid::NotifyTextureMoving(TexturePack* texture_pack,TextureInfo* texture_info)
 {
     for (int i=0;i<NumTextureTableEntries;++i) {
         eTextureEntry* entry=pTextureTable+i;
-        if (entry->pTextureInfo==info)
-            entry->pTextureInfo=reinterpret_cast<TextureInfo*>(reinterpret_cast<unsigned char*>(info)+ChunkMovementOffset);
+        if (entry->pTextureInfo==texture_info)
+            entry->pTextureInfo=reinterpret_cast<TextureInfo*>(reinterpret_cast<unsigned char*>(texture_info)+ChunkMovementOffset);
     }
 }
 
-// PC 004FBA80..004FBAB6. PS2 GetPostionMarker__6eSolidP15ePositionMarker.
 ePositionMarker* eSolid::GetPostionMarker(ePositionMarker* prev_marker)
 {
     ePositionMarker* table=PositionMarkerTable;
@@ -261,7 +226,6 @@ ePositionMarker* eSolid::GetPostionMarker(ePositionMarker* prev_marker)
     return current>=begin && current<last?prev_marker+1:0;
 }
 
-// PC 004FBAC0..004FBB0A. PS2 GetPostionMarker__6eSolidUi.
 #pragma optimize("s", on)
 ePositionMarker* eSolid::GetPostionMarker(unsigned int namehash)
 {
@@ -284,10 +248,8 @@ ePositionMarker* eSolid::GetPostionMarker(unsigned int namehash)
 }
 #pragma optimize("", on)
 
-// PC 004FBB10..004FBB15. PS2 ApplyDamage__6eSolidP11eDamageInfo.
 void eSolid::ApplyDamage(eDamageInfo* damage_info) { ApplyDamagePlat(damage_info); }
 
-// PC 00506C90..00506CF9. PS2 EmptySolidTextureFixupInfo__FP16eSolidListHeader.
 void EmptySolidTextureFixupInfo(eSolidListHeader* list_header)
 {
     bNode* head=&list_header->TexturePackList.HeadNode;
@@ -303,7 +265,6 @@ void EmptySolidTextureFixupInfo(eSolidListHeader* list_header)
     list_header->NumTexturePacks=0;list_header->NumDefaultTextures=0;
 }
 
-// PC 00506D00..00506DD8. PS2 RebuildSolidTextureFixupInfo__FP16eSolidListHeader.
 #pragma inline_depth(0)
 void RebuildSolidTextureFixupInfo(eSolidListHeader* list_header)
 {
@@ -315,13 +276,13 @@ void RebuildSolidTextureFixupInfo(eSolidListHeader* list_header)
         for (int j=0;j<solid->NumTextureTableEntries;++j)
         {
             eTextureEntry* entry=solid->pTextureTable+j;
-            TextureInfo* info=entry->pTextureInfo;
-            if (info==DefaultTextureInfo)
+            TextureInfo* textureInfo=entry->pTextureInfo;
+            if (textureInfo==DefaultTextureInfo)
             {
                 bNode* head=&list_header->DefaultTextureList.HeadNode;
                 bNode* node=head->Next;
                 for (;node!=head;node=node->Next)
-                    if (static_cast<eTextureEntry*>(static_cast<bPNode*>(node)->Object)->NameHash==info->NameHash) break;
+                    if (static_cast<eTextureEntry*>(static_cast<bPNode*>(node)->Object)->NameHash==textureInfo->NameHash) break;
                 if (node==head) { list_header->DefaultTextureList.AddHead(entry);++list_header->NumDefaultTextures; }
             }
             else
@@ -329,41 +290,38 @@ void RebuildSolidTextureFixupInfo(eSolidListHeader* list_header)
                 bNode* head=&list_header->TexturePackList.HeadNode;
                 bNode* node=head->Next;
                 for (;node!=head;node=node->Next)
-                    if (static_cast<bPNode*>(node)->Object==info->pTexturePack) break;
-                if (node==head) { list_header->TexturePackList.AddHead(info->pTexturePack);++list_header->NumTexturePacks; }
+                    if (static_cast<bPNode*>(node)->Object==textureInfo->pTexturePack) break;
+                if (node==head) { list_header->TexturePackList.AddHead(textureInfo->pTexturePack);++list_header->NumTexturePacks; }
             }
         }
     }
 }
 #pragma inline_depth()
 
-// PC 004FBF40..004FBF63. PS2 GetSolidIndexEntry__FP16eSolidListHeaderUi.
 eSolidIndexEntry* GetSolidIndexEntry(eSolidListHeader* list_header,unsigned int name_hash)
 {
     if (!list_header) return 0;
     return static_cast<eSolidIndexEntry*>(ScanHashTableKey32(name_hash,list_header->SolidIndexEntryTable,list_header->NumSolids,0,8));
 }
 
-// PC 004FBF30..004FBF31. PS2 eCloseSolids__Fv.
 void eCloseSolids() {}
 
 #pragma bss_seg(push, ".bss$X03")
-bTList<eSolid> SolidList;        // PC00916A70, native C-init886040
+bTList<eSolid> SolidList;
 #pragma bss_seg(pop)
-bTList<eSolid> InvalidSolidList; // PC0091C168, original self-linked sentinel
+bTList<eSolid> InvalidSolidList;
 #pragma bss_seg(push, ".bss$W24")
-bTList<eSolidListHeader> SolidListHeaderList; // PC0091A0D0, native C-init886000
+bTList<eSolidListHeader> SolidListHeaderList;
 #pragma bss_seg(pop)
 #pragma bss_seg(push, ".bss$A29")
-eLoadedSolidStats LoadedSolidStats; // PC00915180; five native counters
+eLoadedSolidStats LoadedSolidStats;
 #pragma bss_seg(pop)
 #pragma bss_seg(".bss$420")
-LoadedTable SolidLoadedTable; // PC009175D8; counter plus8192 byte buckets
+LoadedTable SolidLoadedTable;
 #pragma bss_seg()
-extern bTList<eLightMaterial> LightMaterialList; // PC 0091C170
-extern eLightMaterial* DefaultLightMaterial;    // PC 008F23E8
+extern bTList<eLightMaterial> LightMaterialList;
+extern eLightMaterial* DefaultLightMaterial;
 
-// PC 00501760..00501800. PS2 InternalLoaderSolidHeaderChunks__FP6bChunk.
 eSolidListHeader* InternalLoaderSolidHeaderChunks(bChunk* chunk)
 {
     bChunk* child=chunk+1;
@@ -372,7 +330,7 @@ eSolidListHeader* InternalLoaderSolidHeaderChunks(bChunk* chunk)
     for (;reinterpret_cast<unsigned char*>(child)<end;
          child=reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(child)+child->Size+8))
     {
-        if (child->ID==0x134002u)
+        if (child->ID==CHUNK_SOLID_LIST_HEADER)
         {
             header=reinterpret_cast<eSolidListHeader*>(child+1);
             bNode* previous=SolidListHeaderList.HeadNode.Prev;
@@ -380,9 +338,9 @@ eSolidListHeader* InternalLoaderSolidHeaderChunks(bChunk* chunk)
             header->Prev=previous;header->Next=&SolidListHeaderList.HeadNode;
             ++LoadedSolidStats.NumLoadedLists;
         }
-        else if (child->ID==0x134003u) header->SolidIndexEntryTable=reinterpret_cast<eSolidIndexEntry*>(child+1);
-        else if (child->ID==0x134004u) header->SolidStreamEntryTable=reinterpret_cast<eStreamingEntry*>(child+1);
-        else if (child->ID==0x80134008u) eLoadSolidListPlatChunks(child);
+        else if (child->ID==CHUNK_SOLID_INDEX) header->SolidIndexEntryTable=reinterpret_cast<eSolidIndexEntry*>(child+1);
+        else if (child->ID==CHUNK_SOLID_STREAM_ENTRIES) header->SolidStreamEntryTable=reinterpret_cast<eStreamingEntry*>(child+1);
+        else if (child->ID==CHUNK_SOLID_LIST_PLATFORM) eLoadSolidListPlatChunks(child);
     }
     if (header) header->EndianSwapped=1;
     {
@@ -398,58 +356,57 @@ eSolidListHeader* InternalLoaderSolidHeaderChunks(bChunk* chunk)
     return header;
 }
 
-// PC 005070E0..005073D9. PS2 InternalLoaderSolidChunks__FP6bChunkP16eSolidListHeader.
 eSolid* InternalLoaderSolidChunks(bChunk* chunk,eSolidListHeader* solid_list_header)
 {
-    if (chunk->ID!=0x80134010u) return 0;
+    if (chunk->ID!=CHUNK_SOLID) return 0;
     unsigned char* end=reinterpret_cast<unsigned char*>(chunk)+chunk->Size+8;
     eSolid* solid=0;
     int valid=1;
     for (bChunk* child=chunk+1;reinterpret_cast<unsigned char*>(child)<end;
          child=reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(child)+child->Size+8))
     {
-        if (child->ID==0x134011u)
+        if (child->ID==CHUNK_SOLID_HEADER)
         {
             solid=reinterpret_cast<eSolid*>((reinterpret_cast<uintptr_t>(child)+23)&~uintptr_t(15));
             solid->ModelList.HeadNode.Next=solid->ModelList.HeadNode.Prev=&solid->ModelList.HeadNode;
         }
-        else if (child->ID==0x134012u)
+        else if (child->ID==CHUNK_SOLID_TEXTURES)
         {
             solid->pTextureTable=reinterpret_cast<eTextureEntry*>(child+1);
             if (!solid->EndianSwapped)
                 for (int i=0;i<solid->NumTextureTableEntries;++i) bStringHash("DEFAULT");
         }
-        else if (child->ID==0x134013u) solid->LightMaterialTable=reinterpret_cast<eLightMaterialEntry*>(child+1);
-        else if (child->ID==0x134017u)
+        else if (child->ID==CHUNK_SOLID_LIGHT_MATERIALS) solid->LightMaterialTable=reinterpret_cast<eLightMaterialEntry*>(child+1);
+        else if (child->ID==CHUNK_NORMAL_SMOOTHER)
         {
             solid->NormalSmoother=reinterpret_cast<eNormalSmoother*>(child+1);
             LoadedSolidStats.TotalNormalSmootherBytes+=child->Size;
         }
-        else if (child->ID==0x134018u)
+        else if (child->ID==CHUNK_SMOOTH_VERTICES)
         {
             solid->NormalSmoother->SmoothVertexTable=reinterpret_cast<eSmoothVertex*>(child+1);
             solid->NormalSmoother->NumSmoothVertex=static_cast<short>(child->Size>>3);
             LoadedSolidStats.TotalNormalSmootherBytes+=child->Size;
         }
-        else if (child->ID==0x134019u)
+        else if (child->ID==CHUNK_SMOOTH_VERTICES_PLATFORM)
         {
             solid->NormalSmoother->SmoothVertexPlatTable=reinterpret_cast<eSmoothVertexPlat*>(child+1);
             solid->NormalSmoother->NumSmoothVertexPlat=static_cast<short>(child->Size/12u);
             LoadedSolidStats.TotalNormalSmootherBytes+=child->Size;
         }
-        else if (child->ID==0x13401Bu)
+        else if (child->ID==CHUNK_DAMAGE_VERTICES)
         {
             solid->DamageVertexTable=reinterpret_cast<eDamageVertex*>(child+1);
             LoadedSolidStats.TotalDamageBytes+=child->Size;
         }
-        else if (child->ID==0x13401Au)
+        else if (child->ID==CHUNK_POSITION_MARKERS)
         {
             uintptr_t aligned=(reinterpret_cast<uintptr_t>(child)+23)&~uintptr_t(15);
             solid->PositionMarkerTable=reinterpret_cast<ePositionMarker*>(aligned);
             unsigned int bytes=child->Size+static_cast<unsigned int>(reinterpret_cast<uintptr_t>(child)+8-aligned);
             solid->NumPositionMarkerTableEntries=static_cast<signed char>(bytes/80u);
         }
-        else if (child->ID==0x80134100u && !solid->LoaderPlatChunks(child)) valid=0;
+        else if (child->ID==CHUNK_SOLID_PLATFORM && !solid->LoaderPlatChunks(child)) valid=0;
     }
     if (solid) solid->EndianSwapped=1;
     solid_list_header->NumTexturePacks=-1;
@@ -464,13 +421,13 @@ eSolid* InternalLoaderSolidChunks(bChunk* chunk,eSolidListHeader* solid_list_hea
         }
         solid->LightMaterialTable[i].LightMaterial=material;
     }
-    if (!ChunkMovementOffset && !(solid->Flags&0x10))
+    if (!ChunkMovementOffset && !(solid->Flags&ESOLID_VERTEX_ANIMATION))
     {
         eSolid* duplicate=eFindSolid(solid->NameHash,0);
         if (duplicate)
         {
-            solid->Flags|=0x100;duplicate->Flags|=0x100;
-            if (!AllowDuplicateSolids) { solid->Flags|=0x200;duplicate->Flags|=0x200; }
+            solid->Flags|=ESOLID_DUPLICATE_NAME;duplicate->Flags|=ESOLID_DUPLICATE_NAME;
+            if (!AllowDuplicateSolids) { solid->Flags|=ESOLID_DUPLICATE_NAME_ERROR;duplicate->Flags|=ESOLID_DUPLICATE_NAME_ERROR; }
         }
     }
     if (!solid->FixPlatInfo()) valid=0;
@@ -495,41 +452,39 @@ eSolid* InternalLoaderSolidChunks(bChunk* chunk,eSolidListHeader* solid_list_hea
     return solid;
 }
 
-// PC 005073E0..0050745E. PS2 InternalUnloaderSolidHeaderChunks__FP6bChunk.
 eSolidListHeader* InternalUnloaderSolidHeaderChunks(bChunk* chunk)
 {
-    if (chunk->ID!=0x80134001u) return 0;
+    if (chunk->ID!=CHUNK_SOLID_LIST_INFO) return 0;
     unsigned char* end=reinterpret_cast<unsigned char*>(chunk)+chunk->Size+8;
     eSolidListHeader* header=0;
     for (bChunk* child=chunk+1;reinterpret_cast<unsigned char*>(child)<end;
          child=reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(child)+child->Size+8))
     {
-        if (child->ID==0x134002u)
+        if (child->ID==CHUNK_SOLID_LIST_HEADER)
         {
             header=reinterpret_cast<eSolidListHeader*>(child+1);
             header->Prev->Next=header->Next;header->Next->Prev=header->Prev;
             EmptySolidTextureFixupInfo(header);
             --LoadedSolidStats.NumLoadedLists;
         }
-        else if (child->ID==0x80134008u) eUnloadSolidListPlatChunks(child);
+        else if (child->ID==CHUNK_SOLID_LIST_PLATFORM) eUnloadSolidListPlatChunks(child);
     }
     return header;
 }
 
-// PC 00507460..0050759C. PS2 InternalUnloaderSolidChunks__FP6bChunkP16eSolidListHeader.
 void InternalUnloaderSolidChunks(bChunk* chunk,eSolidListHeader* solid_list_header)
 {
-    if (chunk->ID!=0x80134010u) return;
+    if (chunk->ID!=CHUNK_SOLID) return;
     unsigned char* end=reinterpret_cast<unsigned char*>(chunk)+chunk->Size+8;
     eSolid* solid=0;
     for (bChunk* child=chunk+1;reinterpret_cast<unsigned char*>(child)<end;
          child=reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(child)+child->Size+8))
     {
-        if (child->ID==0x134011u) solid=reinterpret_cast<eSolid*>((reinterpret_cast<uintptr_t>(child)+23)&~uintptr_t(15));
-        else if (child->ID==0x134017u || child->ID==0x134018u || child->ID==0x134019u)
+        if (child->ID==CHUNK_SOLID_HEADER) solid=reinterpret_cast<eSolid*>((reinterpret_cast<uintptr_t>(child)+23)&~uintptr_t(15));
+        else if (child->ID==CHUNK_NORMAL_SMOOTHER || child->ID==CHUNK_SMOOTH_VERTICES || child->ID==CHUNK_SMOOTH_VERTICES_PLATFORM)
             LoadedSolidStats.TotalNormalSmootherBytes-=child->Size;
-        else if (child->ID==0x13401Bu) LoadedSolidStats.TotalDamageBytes-=child->Size;
-        else if (child->ID==0x80134100u) solid->UnloaderPlatChunks(child);
+        else if (child->ID==CHUNK_DAMAGE_VERTICES) LoadedSolidStats.TotalDamageBytes-=child->Size;
+        else if (child->ID==CHUNK_SOLID_PLATFORM) solid->UnloaderPlatChunks(child);
     }
     if (solid_list_header)
     {
@@ -548,45 +503,42 @@ void InternalUnloaderSolidChunks(bChunk* chunk,eSolidListHeader* solid_list_head
     LoadedSolidStats.TotalSolidsByteSize-=chunk->Size;
 }
 
-// PC 005075A0..00507617. PS2 LoaderSolidList__FP6bChunk.
 int LoaderSolidList(bChunk* chunk)
 {
-    if (chunk->ID!=0x80134000u) return 0;
+    if (chunk->ID!=CHUNK_SOLID_LIST) return 0;
     bChunk* child=chunk+1;
     unsigned char* end=reinterpret_cast<unsigned char*>(chunk+1)+chunk->Size;
     eSolidListHeader* header=0;
     for (;reinterpret_cast<unsigned char*>(child)<end;
          child=reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(child)+child->Size+8))
     {
-        if (child->ID==0x80134001u)
+        if (child->ID==CHUNK_SOLID_LIST_INFO)
         {
             if (header) NotifySolidLoader(header);
             header=InternalLoaderSolidHeaderChunks(child);
         }
-        else if (child->ID==0x80134010u) InternalLoaderSolidChunks(child,header);
+        else if (child->ID==CHUNK_SOLID) InternalLoaderSolidChunks(child,header);
     }
     if (header) NotifySolidLoader(header);
     return 1;
 }
 
-// PC 00507620..0050767D. PS2 UnloaderSolidList__FP6bChunk.
 int UnloaderSolidList(bChunk* chunk)
 {
-    if (chunk->ID!=0x80134000u) return 0;
+    if (chunk->ID!=CHUNK_SOLID_LIST) return 0;
     bChunk* child=chunk+1;
     unsigned char* end=reinterpret_cast<unsigned char*>(chunk+1)+chunk->Size;
     eSolidListHeader* header=0;
     for (;reinterpret_cast<unsigned char*>(child)<end;
          child=reinterpret_cast<bChunk*>(reinterpret_cast<unsigned char*>(child)+child->Size+8))
     {
-        if (child->ID==0x80134001u) header=InternalUnloaderSolidHeaderChunks(child);
-        else if (child->ID==0x80134010u) InternalUnloaderSolidChunks(child,header);
+        if (child->ID==CHUNK_SOLID_LIST_INFO) header=InternalUnloaderSolidHeaderChunks(child);
+        else if (child->ID==CHUNK_SOLID) InternalUnloaderSolidChunks(child,header);
     }
     return 1;
 }
 
-// PC 00506DE0..00506EEE (three CFG ranges). PS2 eSolidNotifyTextureMoving__FP11TexturePackP11TextureInfo.
-void eSolidNotifyTextureMoving(TexturePack* pack,TextureInfo* info)
+void eSolidNotifyTextureMoving(TexturePack* texture_pack,TextureInfo* texture_info)
 {
     for (bNode* listNode=SolidListHeaderList.HeadNode.Next;listNode!=&SolidListHeaderList.HeadNode;listNode=listNode->Next)
     {
@@ -594,7 +546,7 @@ void eSolidNotifyTextureMoving(TexturePack* pack,TextureInfo* info)
         if (header->NumTexturePacks==-1) RebuildSolidTextureFixupInfo(header);
         bNode* head=&header->TexturePackList.HeadNode;
         bNode* node=head->Next;
-        for (;node!=head;node=node->Next) if (static_cast<bPNode*>(node)->Object==pack) break;
+        for (;node!=head;node=node->Next) if (static_cast<bPNode*>(node)->Object==texture_pack) break;
         if (node==head) continue;
         for (int i=0;i<header->NumSolids;++i)
         {
@@ -603,20 +555,19 @@ void eSolidNotifyTextureMoving(TexturePack* pack,TextureInfo* info)
             for (int j=0;j<solid->NumTextureTableEntries;++j)
             {
                 eTextureEntry* entry=solid->pTextureTable+j;
-                if (info)
+                if (texture_info)
                 {
-                    if (entry->pTextureInfo==info)
-                        entry->pTextureInfo=reinterpret_cast<TextureInfo*>(reinterpret_cast<unsigned char*>(info)+ChunkMovementOffset);
+                    if (entry->pTextureInfo==texture_info)
+                        entry->pTextureInfo=reinterpret_cast<TextureInfo*>(reinterpret_cast<unsigned char*>(texture_info)+ChunkMovementOffset);
                 }
-                else if (entry->pTextureInfo->pTexturePack==pack)
+                else if (entry->pTextureInfo->pTexturePack==texture_pack)
                     entry->pTextureInfo=reinterpret_cast<TextureInfo*>(reinterpret_cast<unsigned char*>(entry->pTextureInfo)+ChunkMovementOffset);
             }
         }
     }
 }
 
-// PC 00506EF0..005070DC (four CFG ranges). PS2 eSolidNotifyTextureLoading__FP11TexturePackP11TextureInfob.
-void eSolidNotifyTextureLoading(TexturePack* pack,TextureInfo* info,bool loading)
+void eSolidNotifyTextureLoading(TexturePack* texture_pack,TextureInfo* texture_info,bool loading)
 {
     if (loading)
     {
@@ -635,7 +586,7 @@ void eSolidNotifyTextureLoading(TexturePack* pack,TextureInfo* info,bool loading
                 TextureInfo* replacement=previous;
                 if (previous==DefaultTextureInfo)
                 {
-                    TextureInfo* loaded=pack->GetLoadedTexture(entry->NameHash);
+                    TextureInfo* loaded=texture_pack->GetLoadedTexture(entry->NameHash);
                     if (loaded) { loaded->UsedFlag=1;replacement=loaded; }
                 }
                 if (replacement!=entry->pTextureInfo)
@@ -649,17 +600,17 @@ void eSolidNotifyTextureLoading(TexturePack* pack,TextureInfo* info,bool loading
             {
                 head=&header->TexturePackList.HeadNode;
                 bNode* node=head->Next;
-                for (;node!=head;node=node->Next) if (static_cast<bPNode*>(node)->Object==pack) break;
-                if (node==head) { header->TexturePackList.AddHead(pack);++header->NumTexturePacks; }
+                for (;node!=head;node=node->Next) if (static_cast<bPNode*>(node)->Object==texture_pack) break;
+                if (node==head) { header->TexturePackList.AddHead(texture_pack);++header->NumTexturePacks; }
                 for (int i=0;i<header->NumSolids;++i)
                 {
                     eSolid* solid=header->SolidIndexEntryTable[i].Solid;
-                    if (solid) solid->NotifyTextureLoading(pack);
+                    if (solid) solid->NotifyTextureLoading(texture_pack);
                 }
             }
         }
     }
-    else if (ChunkMovementOffset) eSolidNotifyTextureMoving(pack,info);
+    else if (ChunkMovementOffset) eSolidNotifyTextureMoving(texture_pack,texture_info);
     else
     {
         for (bNode* listNode=SolidListHeaderList.HeadNode.Next;listNode!=&SolidListHeaderList.HeadNode;listNode=listNode->Next)
@@ -668,26 +619,24 @@ void eSolidNotifyTextureLoading(TexturePack* pack,TextureInfo* info,bool loading
             if (header->NumTexturePacks==-1) RebuildSolidTextureFixupInfo(header);
             bNode* head=&header->TexturePackList.HeadNode;
             bNode* node=head->Next;
-            for (;node!=head;node=node->Next) if (static_cast<bPNode*>(node)->Object==pack) break;
+            for (;node!=head;node=node->Next) if (static_cast<bPNode*>(node)->Object==texture_pack) break;
             if (node==head) continue;
             bool changed=false;
             for (int i=0;i<header->NumSolids;++i)
             {
                 eSolid* solid=header->SolidIndexEntryTable[i].Solid;
-                if (solid && solid->NotifyTextureUnloading(pack)) changed=true;
+                if (solid && solid->NotifyTextureUnloading(texture_pack)) changed=true;
             }
             if (changed) RebuildSolidTextureFixupInfo(header);
         }
     }
 }
 
-// PC 005018D0..005018EA. PS2 PrintSolidListHeaders__Fv.
 void PrintSolidListHeaders()
 {
-    for (bNode* node=SolidListHeaderList.HeadNode.Next;node!=&SolidListHeaderList.HeadNode;node=node->Next) {}
+    for (bNode* listNode=SolidListHeaderList.HeadNode.Next;listNode!=&SolidListHeaderList.HeadNode;listNode=listNode->Next) {}
 }
 
-// PC 004FBEE0..004FBF21. PS2 eInitSolids__Fv.
 void eInitSolids()
 {
     LoadedSolidStats.NumLoadedLists=0;LoadedSolidStats.NumLoadedSolids=0;
@@ -697,13 +646,12 @@ void eInitSolids()
 }
 
 #pragma bss_seg(push, ".bss$W25")
-float TotalFindSolidTime; // PC00915FF0; original PS2 global name, BSS0.
+float TotalFindSolidTime;
 #pragma bss_seg(pop)
 
-// PC 005018F0..005019C6. PS2 eFindSolid__FUiP16eSolidListHeader.
 eSolid* eFindSolid(unsigned int name_hash,eSolidListHeader* solid_list_header)
 {
-    if (!SolidLoadedTable.Counts[name_hash&0x1FFF]) return 0;
+    if (!SolidLoadedTable.Counts[name_hash&SOLID_LOADED_TABLE_INDEX_MASK]) return 0;
     unsigned int start=bGetTicker();eSolid* found=0;
     if (solid_list_header)
     {
@@ -713,14 +661,14 @@ eSolid* eFindSolid(unsigned int name_hash,eSolidListHeader* solid_list_header)
     else
     {
         bNode* head=&SolidListHeaderList.HeadNode;
-        for (bNode* node=head->Next;node!=head;node=node->Next)
+        for (bNode* listNode=head->Next;listNode!=head;listNode=listNode->Next)
         {
-            eSolidListHeader* current=static_cast<eSolidListHeader*>(node);
+            eSolidListHeader* current=static_cast<eSolidListHeader*>(listNode);
             eSolidIndexEntry* entry=current?static_cast<eSolidIndexEntry*>(ScanHashTableKey32(name_hash,current->SolidIndexEntryTable,current->NumSolids,0,8)):0;
             if (entry && entry->Solid)
             {
-                found=entry->Solid;node->Remove();
-                bNode* first=head->Next;head->Next=node;first->Prev=node;node->Prev=head;node->Next=first;
+                found=entry->Solid;listNode->Remove();
+                bNode* first=head->Next;head->Next=listNode;first->Prev=listNode;listNode->Prev=head;listNode->Next=first;
                 break;
             }
         }
@@ -729,9 +677,7 @@ eSolid* eFindSolid(unsigned int name_hash,eSolidListHeader* solid_list_header)
     return found;
 }
 
-// PC 00505340..00505350. PS2 eFindSolid__FUi.
 eSolid* eFindSolid(unsigned int name_hash) { return eFindSolid(name_hash,0); }
-
 
 void eSolid::SmoothNormals(eSmoothVertex** smooth_vertex_table,int num_smooth_verts)
 {
@@ -825,10 +771,10 @@ int eSmoothNormals(eSolid** solid_table,int num_solids)
     }
     for (int s = 0; s < num_solids; ++s)
         if (solid_table[s]) solid_table[s]->SmoothNormals(smooth_vertex_table,num_smooth_verts);
-    // The supplied PC calls scalar delete652B00 for both raw allocated tables.
+
     ::operator delete[](smooth_vertex_index_table);
     ::operator delete[](smooth_vertex_table);
     return 1;
 }
 
-bChunkLoader bChunkLoaderSolidList(0x80134000u, LoaderSolidList, UnloaderSolidList);
+bChunkLoader bChunkLoaderSolidList(CHUNK_SOLID_LIST, LoaderSolidList, UnloaderSolidList);

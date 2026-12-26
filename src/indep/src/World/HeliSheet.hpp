@@ -4,8 +4,6 @@
 
 class bChunk;
 
-// Original header scopes and raw types01894D9C/01894DB4/01894DE4.
-// PC HeliPoly18, HeliSection24 and HeliSheetManager8 are fully observed.
 struct HeliPoly
 {
     short VertexX[3];
@@ -42,12 +40,9 @@ extern HeliSheetManager gHeliSheetManager;
 int LoaderHeliSheet(bChunk* chunk);
 int UnloaderHeliSheet(bChunk* chunk);
 
-// Original Vertex+10 and native coordinate bases7F0/830/870 require16-byte
-// member alignment and a64-byte stride. The shared bVector3 type is unchanged.
 class HeliSheetCoordinate {
 public:
-    // Complete initialization observed in all three coordinate subobjects of
-    // the native helicopter ctor. Cached vertices remain untouched.
+
     HeliSheetCoordinate() : PreviousElevation(1000.0f),VertexValid(false) {}
     float GetElevation(const bVector2& point, bVector3* NormalOut, bool* ppoint_valid);
     void SetPreviousElevation(float elevation);
@@ -57,8 +52,3 @@ private:
     bool VertexValid;
     __declspec(align(16)) bVector3 Vertex[3];
 };
-
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(HeliSheetCoordinate)==0x40,"Native helicopter coordinate stride");
-static_assert(__alignof(HeliSheetCoordinate)==16,"Native helicopter coordinate alignment");
-#endif

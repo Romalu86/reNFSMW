@@ -11,9 +11,6 @@ enum DemoDiscEndReason {
     DEMO_DISC_ENDREASON_PLAYABLE_QUIT=5
 };
 
-// Original declaration/type. PC offsets through MasterVolumeScale+1E are
-// independently witnessed. Unused trailing member ABI/lifecycle remain partial;
-// no allocation, complete sizeof, or PS2 boolean packing is claimed.
 class DemoDiscManager
 {
 public:

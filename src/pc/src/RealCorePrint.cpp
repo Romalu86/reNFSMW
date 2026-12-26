@@ -9,12 +9,10 @@
 #include <cstring>
 #include <memory>
 
-// Native RealCore print initialization and its actual callees; SDK credit0.
-// The descriptive names and PC source placement have separate journal records.
-static void PrintConsoleText(int, const char* text) {
+static void PrintConsoleText(int channel, const char* text) {
     std::printf("%s", text);
 }
-static void PrintDebuggerText(int, const char* text) {
+static void PrintDebuggerText(int channel, const char* text) {
     OutputDebugStringA(text);
 }
 
@@ -29,8 +27,6 @@ struct PrintDeviceState {
     bool enabled;
 };
 
-// Exact native tables:64 channel slots and8 output-device slots. Natural
-// alignment supplies their8/12-byte strides; there are no fabricated fields.
 static PrintChannelState PrintChannels[64] = {
     { "print_ch_all", false, true },
     { "print_ch_real", false, true },
@@ -54,8 +50,6 @@ static PrintDeviceState PrintDevices[8] = {
 };
 static bool PrintInitialized;
 
-// PC007F3611..007F364C. Original register-internal arguments are normalized
-// to typed parameters;0 selects all slots,1 only the predefined channels.
 static void SetPrintChannelFlag(int channel, bool enabled) {
     if (!channel) {
         for (int index = 0; index < 64; ++index)
@@ -69,8 +63,6 @@ static void SetPrintChannelFlag(int channel, bool enabled) {
     }
 }
 
-// PC007F364C..007F369D. The result is the matching prefix length, not an
-// equality predicate; a longer common prefix wins the table lookup.
 static int CountPrintNamePrefix(const char* registered, const char* requested) {
     int length = 0;
     while (*registered && *requested) {
@@ -89,9 +81,6 @@ static int CountPrintNamePrefix(const char* registered, const char* requested) {
     return length;
 }
 
-// PC007F369D..007F36F5. Retain both native length scans and the extra NUL
-// after the copied range. The callers preserve the contiguous260-byte frame
-// region, so a full-length value can overwrite its adjacent delimiter byte.
 static void CopyLowercasePrintOption(char* destination, const char* text, unsigned int capacity) {
     unsigned int length = static_cast<unsigned int>(std::strlen(text));
     if (length >= capacity - 1u)
@@ -107,7 +96,6 @@ static void CopyLowercasePrintOption(char* destination, const char* text, unsign
     destination[length + 1u] = 0;
 }
 
-// PC007F36F5..007F3732.
 static int FindPrintDevice(const char* name) {
     int selected = -1;
     int bestLength = 0;
@@ -123,7 +111,6 @@ static int FindPrintDevice(const char* name) {
     return selected;
 }
 
-// PC007F3732..007F3767.
 static int FindPrintChannel(const char* name) {
     int selected = -1;
     int bestLength = 0;
@@ -139,7 +126,6 @@ static int FindPrintChannel(const char* name) {
     return selected;
 }
 
-// PC007F3767..007F37E7. The delimiter occupies the last native frame bytes.
 static char* PrintToken(char* input,const char* delimiters,char** cursor)
 {
     char* begin=input?input:*cursor;
@@ -170,7 +156,6 @@ static void ApplyPrintDeviceOptions(const char* text) {
     }
 }
 
-// PC007F37E7..007F385B. Both '-' and '!' disable the selected channel.
 static void ApplyPrintChannelOptions(const char* text) {
     char storage[260];
     std::memcpy(storage + 256, " ,;", 4);
@@ -195,7 +180,6 @@ static void ApplyPrintEnvironment(const char* name, void (*apply)(const char*)) 
     if (text) apply(text);
 }
 
-// PC007F3952..007F3989; environment overrides follow the explicit selection.
 static void SetPrintDeviceEnabled(int device, bool enabled) {
     if (PrintDevices[device].output) {
         PrintDevices[device].enabled = enabled;
@@ -203,13 +187,11 @@ static void SetPrintDeviceEnabled(int device, bool enabled) {
     }
 }
 
-// PC007F39E4..007F3A0B.
 static void SetPrintChannelEnabled(int channel, bool enabled) {
     SetPrintChannelFlag(channel, enabled);
     ApplyPrintEnvironment("PRINT_CHANNEL", ApplyPrintChannelOptions);
 }
 
-// PC007F3A72..007F3AE4. Preserve predefined records and clear custom slots.
 void InitializePrintChannels() {
     if (PrintInitialized)
         return;

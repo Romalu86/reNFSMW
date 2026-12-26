@@ -21,13 +21,16 @@ template<class T> void CopyString(short* destination, const T* source, unsigned 
 {
     if (destination && length)
     {
-        unsigned int i = 0;
         if (source)
-            while (*source && i < length - 1)
+        {
+            unsigned int i = 0;
+            --length;
+            while (*source && length != i)
             {
                 *destination++ = static_cast<short>(*source++);
                 ++i;
             }
+        }
         *destination = 0;
     }
 }
@@ -57,9 +60,9 @@ public:
     unsigned int Length() const;
     short operator[](int index) const;
     short& operator[](int index);
-    void SetLength(unsigned int length);
-    char* Convert(char* destination) const;
-    short* AllocateString(unsigned int length);
+    void SetLength(unsigned int newLength);
+    char* Convert(char* pString) const;
+    short* AllocateString(unsigned int newLength);
     void ConvertToSpecial(const char* string);
     void ConvertToSpecial(const unsigned char* string);
     void ConvertToSpecial(const short* string);

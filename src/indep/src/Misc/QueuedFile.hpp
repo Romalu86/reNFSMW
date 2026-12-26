@@ -1,7 +1,5 @@
 #pragma once
 
-// Original Priority/BlockSize from FDR29@01750A54. PC extensions are typed
-// by LoadSection0072DAC0 and QueuedFile consumers; their names are provisional.
 struct QueuedFileParams {
     int Priority,BlockSize;
     bool Compressed;
@@ -25,4 +23,4 @@ void AddQueuedFile2(void* destination, const char* filename, int offset, int siz
                     void (*callback)(int, int, int), int parameter, int parameter2, QueuedFileParams* params);
 void QueuedFileSetJoylogEnabled(bool enabled);
 
-int PcGetQueuedDecompressionCount(); // R26 actual standalone PC queue-count boundary.
+int PcGetQueuedDecompressionCount();

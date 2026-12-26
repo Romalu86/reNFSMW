@@ -6,39 +6,36 @@
 class FEString;
 class MemoryCardMessage;
 class FEMemWidget;
-// Native complete240-byte list: MenuScreen44 +Scrollerina180; original
-// tail m_Initialized+E0,m_ListOp+E4,m_LastMsg+E8,m_pCreateNew+EC.
-// Native constructor leaves LastMsg/CreateNew untouched; no padding added.
+
 class UIMemcardList : public MenuScreen {
 public:
     enum ListOp { MCLO_Load=0, MCLO_Delete=1 };
-    UIMemcardList(ScreenConstructorData*);~UIMemcardList() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    FEMemWidget* AddItem(const char*,const char*,int,int);
-    const char* GetFileName(int);int GetSize();bool IsReady();void UpdateOperation();ListOp GetListOp();
+    UIMemcardList(ScreenConstructorData* sd);~UIMemcardList() ;
+    void NotificationMessage(unsigned int message,FEObject* obj,unsigned int parameter,unsigned int param2) ;
+    FEMemWidget* AddItem(const char* pName,const char* pDate,int size,int flag);
+    const char* GetFileName(int find);int GetSize();bool IsReady();void UpdateOperation();ListOp GetListOp();
     Scrollerina m_SaveGameList;
 private:
     int m_Initialized,m_ListOp;unsigned int m_LastMsg;FEMemWidget* m_pCreateNew;
 };
-// Native named layout: MenuScreen0x2C + five pointers =0x40.
-// Native virtual sequence is anchored by the PC tables in the R18 manifest.
+
 class UIMemcardKeyboard : public MenuScreen
 {
 public:
-    UIMemcardKeyboard(ScreenConstructorData*);
+    UIMemcardKeyboard(ScreenConstructorData* sd);
     ~UIMemcardKeyboard() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+    void NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2) ;
     void ShowKeyboard();
     virtual void Setup();
     virtual void Abort();
 protected:
     FEString *m_pTitleMaster,*m_pDisplayMsg,*m_pDisplayMsgShadow,*m_pOK,*m_pCancel;
 };
-// Native size0x88: original bools are byte-sized, with child+78/list+7C.
+
 class UIMemcardBase : public UIMemcardKeyboard
 {
     friend class UIMemcardList;
-    friend MenuScreen* CreateMemcardListFiles(ScreenConstructorData*);
+    friend MenuScreen* CreateMemcardListFiles(ScreenConstructorData* sd);
 public:
     class Item : public bTNode<Item>
     {
@@ -48,25 +45,25 @@ public:
         int m_Size;
     };
     char m_FileName[32];
-    UIMemcardBase(ScreenConstructorData*);
+    UIMemcardBase(ScreenConstructorData* sd);
     ~UIMemcardBase() ;
-    void NotificationMessageGoThroughAll(unsigned int,FEObject*,unsigned int,unsigned int);
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
-    eMenuSoundTriggers NotifySoundMessage(unsigned int,eMenuSoundTriggers) ;
-    void TranslateButton(FEObject*);
+    void NotificationMessageGoThroughAll(unsigned int msg,FEObject* obj,unsigned int param1,unsigned int param2);
+    void NotificationMessage(unsigned int message,FEObject* object,unsigned int parameter,unsigned int control) ;
+    eMenuSoundTriggers NotifySoundMessage(unsigned int msg,eMenuSoundTriggers maybe) ;
+    void TranslateButton(FEObject* obj);
     void SetStringCheckingCard();
-    void SetMessage(short*);
-    void SetButtonText(short*,short*,short*);
-    void SetIcon(unsigned int);
-    void AddJoySelect(FEObject*);
-    void RemoveJoySelect(FEObject*);
-    int BuildDeleteList(const char*,const char**);
-    bool IsProfile(const char*);
-    void ShowYesNo(unsigned int,unsigned int);
-    void ShowOK(unsigned int,unsigned int);
-    void SetScreenVisible(bool,int);
+    void SetMessage(short* pMsg);
+    void SetButtonText(short* first,short* second,short* third);
+    void SetIcon(unsigned int icon);
+    void AddJoySelect(FEObject* obj);
+    void RemoveJoySelect(FEObject* obj);
+    int BuildDeleteList(const char* pName,const char** pList);
+    bool IsProfile(const char* pName);
+    void ShowYesNo(unsigned int language_main,unsigned int flag);
+    void ShowOK(unsigned int language_main,unsigned int flag);
+    void SetScreenVisible(bool visible,int nButtons);
     virtual void ShowKeyboard();
-    virtual void DoSelect(const char*);
+    virtual void DoSelect(const char* pFileName);
     void InitCompleteDoList();
     void InitComplete();
     void ExitComplete();
@@ -74,15 +71,15 @@ public:
     void Abort() ;
     void HandleAutoSaveError();
     void HandleAutoSaveOverwriteMessage();
-    void HandleButtonPressed(unsigned int,FEObject*,unsigned int,unsigned int,bool);
-    void DoSaveFlow(int);
+    void HandleButtonPressed(unsigned int msg,FEObject* object,unsigned int param1,unsigned int param2,bool bPadBack);
+    void DoSaveFlow(int flow);
     bool IsExpectingInput();
-    void ShowMessage(MemoryCardMessage*);
-    void ShowMessage(const wchar_t*,unsigned int,const wchar_t*,const wchar_t*,const wchar_t*);
+    void ShowMessage(MemoryCardMessage* msg);
+    void ShowMessage(const wchar_t* message,unsigned int nOptions,const wchar_t* option1,const wchar_t* option2,const wchar_t* option3);
     bool IsInButtonAnimation();
     void ActivateChild();
     void PopChild();
-    bool AddItem(const char*,const char*,int,int);
+    bool AddItem(const char* pName,const char* pDate,int size,int flag);
     void EmptyFileList();
 protected:
     int mIndex,m_Flow;
@@ -103,37 +100,26 @@ protected:
     void SetupPromptCorruptProfile();
     void SetupPromptSaveStable();
     void HideAllButtons();
-    void ShowButton(int,bool,short*);
-    Item* FindItem(const char*);
+    void ShowButton(int index,bool bShow,short* pText);
+    Item* FindItem(const char* pName);
 private:
     bool m_SimPausedForMemcard;
-    void SetMessageBlurbText(short*);
-    void SetMessageBlurbText(char*);
-    void SetMessageBlurbText(unsigned int);
-    void FindScreenSize(const wchar_t*);
+    void SetMessageBlurbText(short* text);
+    void SetMessageBlurbText(char* text);
+    void SetMessageBlurbText(unsigned int hash);
+    void FindScreenSize(const wchar_t* message);
     unsigned int GetAutoSaveWarning();
     unsigned int GetAutoSaveWarning2();
 };
 
-// PC 00517BD0; explicit own original definition.
 inline void UIMemcardKeyboard::Abort() {}
 
-// PC 0054F7C0; explicit own original definition.
-inline void UIMemcardBase::DoSelect(const char*) {}
+inline void UIMemcardBase::DoSelect(const char* pFileName) {}
 
-// R18 continuation accessors.
-// PC 00517BC0.
 inline UIMemcardKeyboard::~UIMemcardKeyboard() {  }
-// PC 00517C00.
+
 inline bool UIMemcardBase::IsExpectingInput() { return m_ExpectingInput; }
-// PC 00517C10.
+
 inline bool UIMemcardBase::IsInButtonAnimation() { return m_bInButtonAnimation; }
 
-
 inline UIMemcardList::ListOp UIMemcardList::GetListOp() { return static_cast<ListOp>(m_ListOp); }
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(UIMemcardKeyboard)==0x40,"Native complete keyboard prefix");
-static_assert(sizeof(UIMemcardBase)==0x88,"Native complete memcard base allocation");
-static_assert(sizeof(UIMemcardList)==0xF0,"Native complete memcard list allocation");
-#endif

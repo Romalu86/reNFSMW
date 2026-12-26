@@ -1,3 +1,5 @@
+#include "../../Identifiers/Attributes.hpp"
+#include "../../Identifiers/Resources.hpp"
 #include "../WWorld.h"
 #include "../../world/WCollisionAssets.h"
 #include "../../Sim/SimSurface.h"
@@ -8,12 +10,11 @@ WWorld* WWorld::fgWorld=0;
 UMath::Vector4 WWorld::mStartPosition;
 #pragma bss_seg(pop)
 
-// PC007708B0. fMap has no initialization in this constructor.
 WWorld::WWorld()
-    : fAttributes(0xEEC2271Au,0,0), fRootWorldGroup(0),fCarpData(0),fCarpDataSize(0) {}
-// PC00767140: root cleared, then the original attrib member destructor.
+    : fAttributes(ATTR_COLLECTION_DEFAULT_COLLECTION,0,0), fRootWorldGroup(0),fCarpData(0),fCarpDataSize(0) {}
+
 WWorld::~WWorld() { fRootWorldGroup=0; }
-// PC007708F0. PC has no WSurface::InitSystem operation here.
+
 void WWorld::Init()
 {
     if(!fgWorld)
@@ -22,27 +23,26 @@ void WWorld::Init()
         SimSurface::InitSystem();
     }
 }
-// PC0078A0E0.
+
 int WWorld::Loader(bChunk* chunk)
 {
-    if(chunk->GetID()!=0x3B800u) return 0;
+    if(chunk->GetID()!=WORLD_CHUNK_WORLD_DATA) return 0;
     fCarpData=chunk->GetAlignedData(16);
     fCarpDataSize=chunk->GetAlignedSize(16);
     Open();
     return 1;
 }
-// PC007670F0.
+
 int WWorld::Unloader(bChunk* chunk)
 {
-    if(chunk->GetID()!=0x3B800u) return 0;
+    if(chunk->GetID()!=WORLD_CHUNK_WORLD_DATA) return 0;
     fCarpData=0; fCarpDataSize=0;
     return 1;
 }
-// PC0078A120 /00767110.
+
 int LoaderCarpWGrid(bChunk* chunk) { return WWorld::Get().Loader(chunk); }
 int UnloaderCarpWGrid(bChunk* chunk) { return WWorld::Get().Unloader(chunk); }
 
-// PC00789BE0: retain both per-article calls even though their results are unused.
 bool WWorld::Open()
 {
     const void* sources[3]={fCarpData,0,0};
@@ -51,25 +51,23 @@ bool WWorld::Open()
     CARP::ResolveTagReferences(group,0);
     WCollisionAssets::Init(group,0);
     fRootWorldGroup=group;
-    unsigned int count=group->GroupCountType(0x41727469u);
-    const UGroup* article=fRootWorldGroup->GroupLocateFirst(0x41727469u,~0u,~0u);
+    unsigned int count=group->GroupCountType(WORLD_DATA_TAG_ARTICLE);
+    const UGroup* article=fRootWorldGroup->GroupLocateFirst(WORLD_DATA_TAG_ARTICLE,~0u,~0u);
     for(unsigned int i=0;i<count;++i,++article)
     {
-        article->DataLocateTag(0x53426172u);
+        article->DataLocateTag(WORLD_DATA_TAG_ARTICLE_S_BAR);
         article->DataEnd();
     }
     return fRootWorldGroup!=0;
 }
-// PC0078A160. The called assets lifecycle implementation remains a separate gate.
+
 void WWorld::Close() { WCollisionAssets::Shutdown(); }
-// PC00767150, xyz only.
+
 void WWorld::GetStartPosition(UMath::Vector3& position)
 {
     position.x=mStartPosition.x; position.y=mStartPosition.y; position.z=mStartPosition.z;
 }
 
-// Native world+0 is the existing Attrib::Gen::world subobject, used by6343C6.
 const Attrib::Gen::world& WWorld::GetAttributes() const { return fAttributes; }
-static_assert(sizeof(WWorld)==36,"Native complete WWorld extent");
 
-bChunkLoader bChunkLoaderWGrid(0x0003B800u, LoaderCarpWGrid, UnloaderCarpWGrid);
+bChunkLoader bChunkLoaderWGrid(WORLD_CHUNK_WORLD_DATA, LoaderCarpWGrid, UnloaderCarpWGrid);

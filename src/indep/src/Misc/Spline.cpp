@@ -1,7 +1,5 @@
 #include "../../bware/inc/bMath.hpp"
 
-// Original enum006FAF10 and class00708404. Named fields retain the native
-// 32-bit offsets observed in both constructors; no allocating factory is claimed.
 enum SplineType { kSpline_Bezier=0,kSpline_CatMulRom=1,kSpline_Count=2,kSpline_Invalid=2 };
 class Spline
 {
@@ -25,7 +23,6 @@ private:
     float* pCalTable;
 };
 
-
 Spline::Spline(SplineType type,int expected_number_of_control_points,int table_size)
 {
     Type=type;ControlPointBufferSize=expected_number_of_control_points;Dirty=1;
@@ -33,14 +30,12 @@ Spline::Spline(SplineType type,int expected_number_of_control_points,int table_s
     TableSize=table_size;pCalTable=0;Length=0.0f;CalTableStep=0.0f;CalTableSize=0;
 }
 
-
 Spline::Spline(SplineType type,int number_of_control_points,bVector3* control_point_table,int table_size)
 {
     Type=type;ControlPointBufferSize=number_of_control_points;NumControlPoints=number_of_control_points;
     TableSize=table_size;Length=0.0f;Dirty=1;pCalTable=0;
     pControlPoints=control_point_table;pControlPointArray=0;
 }
-
 
 void Spline::SetControlPoint(int i,bVector3* p)
 {
@@ -50,7 +45,6 @@ void Spline::SetControlPoint(int i,bVector3* p)
     target.y = y;
     target.z = z;
 }
-
 
 void Spline::RemoveFirstControlPoint()
 {
@@ -66,7 +60,6 @@ void Spline::RemoveFirstControlPoint()
     }
 }
 
-
 int Spline::MinControlPoints()
 {
     switch (Type)
@@ -81,7 +74,6 @@ int Spline::MinControlPoints()
     }
 }
 
-
 float Spline::LinearEstimateLength()
 {
     if(Dirty)
@@ -94,14 +86,11 @@ float Spline::LinearEstimateLength()
     return Length;
 }
 
-
 void Spline::ZeroAllZValues()
 { for(int i=0;i<NumControlPoints;++i)pControlPoints[i].z=0.0f; }
 
-
 int Spline::GetNumControlPoints()
 { return NumControlPoints; }
-
 
 float Spline::MaxParameter()
 {

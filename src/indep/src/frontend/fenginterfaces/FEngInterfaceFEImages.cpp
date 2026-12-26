@@ -1,8 +1,9 @@
+#include "../../Identifiers/FrontEndFlags.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "FEngInterface.hpp"
 #include "FEngInterfaceFEObjects.hpp"
 #include "FEngInterfaceFEImages.hpp"
 
-// Original localization declaration; its header is absent from ORIGINAL_TREE.
 enum eLanguages
 {
     eLANGUAGE_NONE = -1, eLANGUAGE_FIRST = 0, eLANGUAGE_ENGLISH = 0,
@@ -13,33 +14,28 @@ enum eLanguages
 };
 eLanguages GetCurrentLanguage();
 
-// PC 005251A0 | PS2 FEngFindImage__FPCci
-FEImage* FEngFindImage(const char* package, int hash)
+FEImage* FEngFindImage(const char* pkg_name, int name_hash)
 {
-    FEObject* object = FEngResolvePackageObject(package, static_cast<unsigned int>(hash));
-    if (!object || object->Type != FE_Image) return 0;
-    return static_cast<FEImage*>(object);
+    FEObject* feObject = FEngResolvePackageObject(pkg_name, static_cast<unsigned int>(name_hash));
+    if (!feObject || feObject->Type != FE_Image) return 0;
+    return static_cast<FEImage*>(feObject);
 }
 
-// PC 00515B90 | PS2 FEngSetTextureHash__FP7FEImageUi
-void FEngSetTextureHash(FEImage* image, unsigned int hash)
+void FEngSetTextureHash(FEImage* image, unsigned int texture_hash)
 {
-    if (image && image->Handle != hash)
+    if (image && image->Handle != texture_hash)
     {
-        image->Handle = hash;
-        image->Flags |= 0x02400000u;
+        image->Handle = texture_hash;
+        image->Flags |= FE_DIRTY_AND_CODE;
     }
 }
 
-// PC 00515BB0 | PS2 FEngSetButtonTexture__FP7FEImageUi
-void FEngSetButtonTexture(FEImage* image, unsigned int hash)
+void FEngSetButtonTexture(FEImage* image, unsigned int tex_hash)
 {
     if (image)
     {
-        if (hash == 0x1BB3C514u && GetCurrentLanguage() == eLANGUAGE_FRENCH)
-            hash = 0xEC617269u;
-        FEngSetTextureHash(image, hash);
+        if (tex_hash == FE_KEY_DEFAULT_LOCALIZED_IMAGE && GetCurrentLanguage() == eLANGUAGE_FRENCH)
+            tex_hash = FE_KEY_ALTERNATE_LOCALIZED_IMAGE;
+        FEngSetTextureHash(image, tex_hash);
     }
 }
-
-

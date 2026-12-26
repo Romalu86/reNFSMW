@@ -18,11 +18,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01218B24.
 class EPlayerTriggeredNOS : public Event
 {
 public:
-    // Original nested type record 0x01218B18.
+
     struct StaticData : public Event::StaticData
     {
         HSIMABLE__* fhSimable;
@@ -34,7 +33,6 @@ private:
     HSIMABLE__* fhSimable;
 };
 
-// PC 0x00623C10; PS2 procedure 0x01218B54.
 #pragma optimize("w", on)
 EPlayerTriggeredNOS::EPlayerTriggeredNOS(HSIMABLE__* phSimable)
     : Event(16),
@@ -43,14 +41,11 @@ EPlayerTriggeredNOS::EPlayerTriggeredNOS(HSIMABLE__* phSimable)
 }
 #pragma optimize("", on)
 
-// PC 0x00623C30; PS2 procedure 0x012193AC.
 const char* EPlayerTriggeredNOS::GetEventName() const
 {
     return "EPlayerTriggeredNOS";
 }
 
-
-// PC 0x0062F5E0; PS2 procedure 0x01219424.
 void EPlayerTriggeredNOS_MakeEvent_Callback(const void* staticData)
 {
     const EPlayerTriggeredNOS::StaticData* data = static_cast<const EPlayerTriggeredNOS::StaticData*>(staticData);
@@ -60,7 +55,6 @@ void EPlayerTriggeredNOS_MakeEvent_Callback(const void* staticData)
         ::new (memory) EPlayerTriggeredNOS(data->fhSimable);
 }
 
-// Native0063A940..0063AA0C; original own destructor01218C68.
 EPlayerTriggeredNOS::~EPlayerTriggeredNOS()
 {
     ISimable* simable=ISimable::FindInstance(fhSimable);

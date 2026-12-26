@@ -1,29 +1,26 @@
+#include "../../Identifiers/FrontEnd.hpp"
 #include "../../Gameplay/GRaceStatus.h"
 #include "../fenginterfaces/FEngInterfaceFEImages.hpp"
 #include "../fenginterfaces/FEngInterfaceFEObjects.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "FeTurboMeter.hpp"
 
-// PC 005A0380 | PS2 __10TurboMeterPQ33UTL3COM6ObjectPCci
-TurboMeter::TurboMeter(UTL::COM::Object* owner, const char* package, int localPlayerIndex )
-: HudElement(package,0x80020000ULL), ITurbometer(owner), mUpdated(true), mInductionPsi(0.0f) {
+TurboMeter::TurboMeter(UTL::COM::Object* owner, const char* pkg_name, int player_number )
+: HudElement(pkg_name,HUD_FEATURE_TURBO_METER_GROUP), ITurbometer(owner), mUpdated(true), mInductionPsi(0.0f) {
     pTurboGroup=RegisterGroup(FEHashUpper("TURBO_GROUP"));
     pTurboNeedle=FEngFindObject(GetPackageName(),FEHashUpper("3rdperson_TurboDial"));
     pTurboDialLines=FEngFindObject(GetPackageName(),FEHashUpper("TURBO_LINES"));
 }
 
-// PC 00568EC0 | PS2 CalcNeedleAngle__10TurboMeterfff
-float TurboMeter::CalcNeedleAngle(float psi, float minimum, float maximum)
+float TurboMeter::CalcNeedleAngle(float psi, float min_angle, float max_angle)
 {
     const float fraction = (psi-(-20.0f))*0.025f;
-    return -(fraction*(maximum-minimum)+minimum);
+    return -(fraction*(max_angle-min_angle)+min_angle);
 }
 
-// PC 00568EF0 | PS2 SetInductionPsi__10TurboMeterf
 void TurboMeter::SetInductionPsi(float psi)
 { if (mInductionPsi!=psi) { mInductionPsi=psi; mUpdated=true; } }
 
-// PC 0057BB40 | PS2 Update__10TurboMeterP7IPlayer
 void TurboMeter::Update(IPlayer* player )
 {
     if (!mUpdated) return;

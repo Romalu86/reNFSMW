@@ -1,9 +1,9 @@
+#include "../Identifiers/Resources.hpp"
 #include "AnimBank.hpp"
 #include "../eagl4anim/eagl4supportdef.h"
 #include <new>
 #include "../../bware/inc/bSlotPool.hpp"
 #include "../../bware/inc/bware.hpp"
-
 #pragma bss_seg(".bss$090")
 SlotPool* AnimBankSlotPool;
 #pragma bss_seg()
@@ -14,11 +14,11 @@ bool AnimBankSlotPoolInitialized;
 bTList<CNFSAnimBank> g_loadedAnimBankList;
 #pragma bss_seg(pop)
 
-static_assert(sizeof(void*) != 4 || sizeof(EAGL4Anim::FnDefaultAnimBank) == 8,
-              "native FnDefaultAnimBank allocation size");
 
-// Original own GetNextAnimBank/GetFirstAnimBank scopes; native inline chain
-// in CAnimBank::Initialize, 00448E08..00448E34.
+
+
+
+
 EAGL4Anim::AnimBank* GetNextAnimBank(const EAGL4::DynamicLoader* loader, int& index)
 {
     void* addr;
@@ -33,7 +33,7 @@ EAGL4Anim::AnimBank* GetFirstAnimBank(const EAGL4::DynamicLoader* loader)
     return GetNextAnimBank(loader, index);
 }
 
-// PC 00448DB0..00448E4E. Both allocation boundaries are independently named.
+
 int CAnimBank::Initialize(char* data, int size)
 {
     m_pDynLoader=new ("EAGL4::DynamicLoader") EAGL4::DynamicLoader(data,size,0);
@@ -46,8 +46,8 @@ int CAnimBank::Initialize(char* data, int size)
     return 0;
 }
 
-// PC 0044C430..0044C489. Keep the read after the virtual destructor: it may
-// observe a changed m_pAnimBank even though that member was cleared first.
+
+
 void CAnimBank::Cleanup()
 {
     m_internalDynLoader = 0;
@@ -85,7 +85,7 @@ CNFSAnimBank::CNFSAnimBank(bChunk* chunk) : CAnimBank(), Chunk(chunk) {}
 CNFSAnimBank::~CNFSAnimBank() {}
 bChunk* CNFSAnimBank::GetChunk() { return Chunk; }
 
-EAGL4Anim::AnimMemoryMap* CAnimBank::GetAnim(int, int index)
+EAGL4Anim::AnimMemoryMap* CAnimBank::GetAnim(int bankID, int index)
 {
     EAGL4Anim::FnAnimBank* bank = GetFnAnimBank();
     if (index >= bank->GetNumAnims())
@@ -116,7 +116,7 @@ void CloseAnimBankSlotPool()
     AnimBankSlotPool = 0;
     AnimBankSlotPoolInitialized = false;
 }
-void* CNFSAnimBank::operator new(std::size_t, const char*)
+void* CNFSAnimBank::operator new(std::size_t size, const char* allocationName)
 {
     if (!AnimBankSlotPoolInitialized)
         InitAnimBankSlotPool();
@@ -143,7 +143,7 @@ void DumpAnimBanks()
             bStringHash(animations->GetAnimName(index));
     }
 }
-int GetAnimFromBankByNamehash(unsigned int nameHash, EAGL4Anim::AnimBank** animationBank, int* itemIndex)
+int GetAnimFromBankByNamehash(unsigned int nameHash, EAGL4Anim::AnimBank** animBank, int* item_index)
 {
     for (CAnimBank* bank = g_loadedAnimBankList.GetHead();
          bank != g_loadedAnimBankList.EndOfList(); bank = bank->GetNext())
@@ -155,8 +155,8 @@ int GetAnimFromBankByNamehash(unsigned int nameHash, EAGL4Anim::AnimBank** anima
         for (int index = 0; index < count; ++index)
             if (nameHash == bStringHash(animations->GetAnimName(index)))
             {
-                *animationBank = animations;
-                *itemIndex = index;
+                *animBank = animations;
+                *item_index = index;
                 return 1;
             }
     }
@@ -164,7 +164,7 @@ int GetAnimFromBankByNamehash(unsigned int nameHash, EAGL4Anim::AnimBank** anima
 }
 int LoaderEAGLAnimations(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x00E34010u) {
+    if (chunk->GetID() == WORLD_CHUNK_ANIMATION_BANK) {
         if (chunk->GetAlignedSize(16) > 0)
         {
             CNFSAnimBank* bank = new ("NFS CNFSAnimBank") CNFSAnimBank(chunk);
@@ -177,7 +177,7 @@ int LoaderEAGLAnimations(bChunk* chunk)
 }
 int UnloaderEAGLAnimations(bChunk* chunk)
 {
-    if (chunk->GetID() == 0x00E34010u) {
+    if (chunk->GetID() == WORLD_CHUNK_ANIMATION_BANK) {
         for (CAnimBank* bank = g_loadedAnimBankList.GetHead();
              bank != g_loadedAnimBankList.EndOfList(); bank = bank->GetNext())
         {

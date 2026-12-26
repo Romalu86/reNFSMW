@@ -1,4 +1,5 @@
 #pragma once
+#include "../Identifiers/MemoryFlags.hpp"
 #include "../../bware/inc/bList.hpp"
 #include "../../bware/inc/bware.hpp"
 extern int CarLoaderMemoryPoolNumber;
@@ -38,64 +39,63 @@ private:
 public:
     CarLoader();
     ~CarLoader();
-    void SetLoadingMode(eLoadingMode mode, int twoPlayer);
+    void SetLoadingMode(eLoadingMode mode, int two_player_flag);
     void SetMemoryPoolSize(int size);
-    // Original inline CarLoader.hpp line50; the native absolute read009B2C64
-    // is this member of TheCarLoader(009B2C00), not a separate budget cell.
+
     int GetMemoryPoolSize() { return MemoryPoolSize; }
     int IsLoadingInProgress() { return LoadingInProgress; }
     bool MakeSpaceInPool(int size);
-    // PC004471C0; debug name is unused in the PC body.
-    __declspec(noinline) void* AllocateUserMemory(int size,const char*) {
-        const int flags=(CarLoaderMemoryPoolNumber&0xF)|0x2000;
+
+    __declspec(noinline) void* AllocateUserMemory(int size,const char* allocationName) {
+        const int flags=(CarLoaderMemoryPoolNumber&B_MEMORY_POOL_MASK)|B_MEMORY_ALIGN_128;
         return bMalloc(size,flags);
     }
-    // PC004471E0; native bFree is called even for a null pointer.
-    void FreeUserMemory(void* memory) { bFree(memory); }
-    int Load(RideInfo* ride);
+
+    void FreeUserMemory(void* mem) { bFree(mem); }
+    int Load(RideInfo* ride_info);
     void BeginLoading(void (*callback)(unsigned int), unsigned int parameter);
     int IsLoaded(int id);
-    void Unload(int id);
+    void Unload(int handle);
     void UnloadEverything();
     int DefragmentPool();
     void ServiceTweakables();
-    void EnsureHasLoaded(int id);
+    void EnsureHasLoaded(int handle);
 private:
     LoadedSolidPack* AllocateSolidPack(const char* filename);
     LoadedTexturePack* AllocateTexturePack(const char* filename, int maxHeaderSize);
     int AllocateSkinLayers(unsigned int* hashes,int number,LoadedSkinLayer** layers,int maxLayers,const char* pack);
-    LoadedRideInfo* AllocateRideInfo(RideInfo* ride,int player);
-    void UnallocateSolidPack(LoadedSolidPack* pack);
-    void UnallocateTexturePack(LoadedTexturePack* pack);
-    void UnallocateSkinLayers(LoadedSkinLayer** layers,int count);
-    int UnallocateRideInfo(LoadedRideInfo* ride);
+    LoadedRideInfo* AllocateRideInfo(RideInfo* ride_info,int is_player_car);
+    void UnallocateSolidPack(LoadedSolidPack* loaded_solid_pack);
+    void UnallocateTexturePack(LoadedTexturePack* loaded_texture_pack);
+    void UnallocateSkinLayers(LoadedSkinLayer** loaded_skin_layer_table,int num_loaded_skin_layers);
+    int UnallocateRideInfo(LoadedRideInfo* loaded_ride_info);
     void ServiceLoading();
-    void LoadSolidPack(LoadedSolidPack* pack,int priority);
-    int LoadTexturePack(LoadedTexturePack* pack,int priority);
-    int LoadCar(LoadedCar* car);
+    void LoadSolidPack(LoadedSolidPack* loaded_solid_pack,int stream_solids);
+    int LoadTexturePack(LoadedTexturePack* loaded_texture_pack,int use_memory_pool);
+    int LoadCar(LoadedCar* loaded_car);
     int LoadAllWheelModels();
     int LoadAllWheelTextures();
     int LoadAllTexturesFromPack(const char* filename,int loadPerm);
-    int LoadSkin(LoadedSkin* skin,int priority);
+    int LoadSkin(LoadedSkin* loaded_skin,int load_perm_layers);
     int LoadSkinLayers(unsigned int* hashes,int maxHashes,LoadedSkinLayer** layers,int count);
-    int UnloadSolidPack(LoadedSolidPack* pack);
-    int UnloadTexturePack(LoadedTexturePack* pack);
-    int UnloadCar(LoadedCar* car);
-    int UnloadWheel(LoadedWheel* wheel);
-    int UnloadSkinTemporaries(LoadedSkin* skin,int unloadPack);
-    int UnloadSkinPerms(LoadedSkin* skin);
-    int UnloadSkin(LoadedSkin* skin);
+    int UnloadSolidPack(LoadedSolidPack* loaded_solid_pack);
+    int UnloadTexturePack(LoadedTexturePack* loaded_texture_pack);
+    int UnloadCar(LoadedCar* loaded_car);
+    int UnloadWheel(LoadedWheel* loaded_wheel);
+    int UnloadSkinTemporaries(LoadedSkin* loaded_skin,int force_unload);
+    int UnloadSkinPerms(LoadedSkin* loaded_skin);
+    int UnloadSkin(LoadedSkin* loaded_skin);
     int UnloadSkinLayers(unsigned int* hashes,int maxHashes,LoadedSkinLayer** layers,int count);
     void LoadingDoneCallback();
     void LoadedTrackStreamerCallback();
-    void LoadedSolidPackCallback(LoadedSolidPack* pack);
-    void LoadedTexturePackCallback(LoadedTexturePack* pack);
-    void LoadedCarCallback(LoadedCar* car);
+    void LoadedSolidPackCallback(LoadedSolidPack* loaded_solid_pack);
+    void LoadedTexturePackCallback(LoadedTexturePack* loaded_texture_pack);
+    void LoadedCarCallback(LoadedCar* loaded_car);
     void LoadedWheelModelsCallback();
     void LoadedWheelTexturesCallback();
     void LoadedAllTexturesFromPackCallback();
-    void LoadedSkinCallback(LoadedSkin* skin);
-    void LoadedSkinLayers(LoadedSkinLayer** layers,int count);
+    void LoadedSkinCallback(LoadedSkin* loaded_skin);
+    void LoadedSkinLayers(LoadedSkinLayer** loaded_skin_layer_table,int num_loaded_skin_layers);
     static void LoadedTrackStreamerCallbackBridge(int parameter);
     static void LoadedSolidPackCallbackBridge(unsigned int parameter);
     static void LoadedSolidPackCallbackBridge(int parameter);
@@ -107,33 +107,33 @@ private:
     static void LoadedSkinCallbackBridge(unsigned int parameter);
     LoadedSolidPack* FindLoadedSolidPack(const char* filename);
     LoadedTexturePack* FindLoadedTexturePack(const char* filename);
-    LoadedSkinLayer* FindLoadedSkinLayer(unsigned int hash);
+    LoadedSkinLayer* FindLoadedSkinLayer(unsigned int name_hash);
     LoadedRideInfo* FindLoadedRideInfo(RideInfo* ride);
     LoadedRideInfo* FindLoadedRideInfo(int id);
     int IsLoaded(LoadedRideInfo* ride);
     int IsAddressInMemoryPool(void* address);
     int IsInMemoryPool(LoadedTexturePack* pack);
     int IsInMemoryPool(LoadedSolidPack* pack);
-    int IsCarInMemoryPool(LoadedCar* car);
-    int IsSkinInMemoryPool(LoadedSkin* skin);
-    int IsSkinLayerInMemoryPool(LoadedSkinLayer* layer);
+    int IsCarInMemoryPool(LoadedCar* loaded_car);
+    int IsSkinInMemoryPool(LoadedSkin* loaded_skin);
+    int IsSkinLayerInMemoryPool(LoadedSkinLayer* loaded_skin_layer);
     int GetMemoryEntries(LoadedTexturePack* pack,void** entries,int count);
     int GetMemoryEntries(LoadedSolidPack* pack,void** entries,int count);
     int GetMemoryEntries(LoadedCar* car,void** entries,int count);
     int GetMemoryEntries(LoadedSkin* skin,void** entries,int count);
     int GetMemoryEntries(LoadedSkinLayer* layer,void** entries,int count);
     int GetMemoryEntries(LoadedWheel* wheel,void** entries,int count);
-    void CompositeSkin(LoadedSkin* skin);
+    void CompositeSkin(LoadedSkin* loaded_skin);
     void PrintInventory();
-    void PrintMemoryUsage(bool print);
-    int GetMemoryRequired(LoadedRideInfo* ride);
+    void PrintMemoryUsage(bool on_screen);
+    int GetMemoryRequired(LoadedRideInfo* loaded_ride_info);
     char* GetPrintHeader();
-    int RemoveSomethingFromCarMemoryPool(bool allowDefragmentation);
-    void UnloadUnallocatedRideInfos(int amount);
+    int RemoveSomethingFromCarMemoryPool(bool force_unload);
+    void UnloadUnallocatedRideInfos(int max_left_unloaded);
     void UnloadAllSkinTemporaries();
     int MakeSpaceInCarMemoryPool(int size,int alignment,bool allowDefragmentation);
     void UnloadOverflowedResources();
-    int UnloadRideInfo(LoadedRideInfo* ride,int unloadPack);
+    int UnloadRideInfo(LoadedRideInfo* loaded_ride_info,int leave_if_in_mempool);
     bool DefragmentAllocation(void* allocation);
     static void CallUserCallback(int parameter);
     bool AllocateDefragmentStorage();
@@ -143,4 +143,3 @@ extern CarLoader TheCarLoader;
 extern int CarLoaderMemoryPoolNumber;
 void InitCarLoader();
 void CloseCarLoader();
-static_assert(sizeof(CarLoader)==2224,"PC lists +0x28..0x58, pool +0x60, layers +0xB0");

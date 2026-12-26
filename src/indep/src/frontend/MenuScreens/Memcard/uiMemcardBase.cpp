@@ -1,3 +1,6 @@
+#include "../../../Identifiers/FrontEndFlags.hpp"
+#include "../../../Identifiers/MenuFlags.hpp"
+#include "../../../Identifiers/Menus.hpp"
 #include "uiMemcardBase.hpp"
 #include "../../MemoryCard/MemoryCard.hpp"
 #include "../../database/FEDatabase.hpp"
@@ -18,19 +21,16 @@
 #include "../safehouse/career/uiRepSheetRivalFlow.hpp"
 #include "../../MemoryCard/MemoryCardImp.hpp"
 #include <new>
+int FEngMapJoyParamToJoyport(int feng_param);
+void InitializeEATrax(bool breset);
 
-int FEngMapJoyParamToJoyport(int);
-void InitializeEATrax(bool);
 
-// Original CPP-owned FEMemWidget. Native full size36: ScrollerDatum24 +3words.
-// Constructor declaration names the complete native base/vptr inline boundary;
-// it adds no recovered authored-body credit.
 class FEMemWidget : public ScrollerDatum
 {
 public:
     FEMemWidget();
     ~FEMemWidget() ;
-    void Act(const char*,unsigned int);
+    void Act(const char* packageName,unsigned int message);
     bool IsCorrupt();
     int GetSize() const;
     const char* GetFileName();
@@ -39,54 +39,54 @@ public:
     UIMemcardList* m_pParent;
 };
 
-char* GetLocalizedString(unsigned int);
-void GetLocalizedString(char*,unsigned int,unsigned int);
-static unsigned int gButtonIDs[3]={0xB8A7C6CC,0xB8A7C6CD,0xB8A7C6CE};
-static unsigned int gButtonTextIDs[3]={0xF9363F30,0xFB8B67D1,0xFDE09072};
+char* GetLocalizedString(unsigned int string_label);
+void GetLocalizedString(char* buffer,unsigned int bufsize,unsigned int string_label);
+static unsigned int gButtonIDs[3]={FE_KEY_BUTTON1_NATIVE,FE_KEY_BUTTON2_NATIVE,FE_KEY_BUTTON3_NATIVE};
+static unsigned int gButtonTextIDs[3]={FE_KEY_PRIMARY_BUTTON_LABEL_NATIVE,FE_KEY_SECONDARY_BUTTON_LABEL_NATIVE,FE_KEY_THIRD_BUTTON_LABEL_NATIVE};
 
-// PC 005273D0.
+
 UIMemcardKeyboard::UIMemcardKeyboard(ScreenConstructorData* sd) : MenuScreen(sd)
 {
-    m_pDisplayMsg=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),0x1E2640FA));
+    m_pDisplayMsg=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),FE_KEY_MESSAGE_BLURB_INT));
     m_pDisplayMsgShadow=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),FEHashUpper("message_blurb_shadow")));
-    m_pTitleMaster=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),0x426C7B4D));
-    m_pOK=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),0xB8A7C6CCu));
-    m_pCancel=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),0xB8A7C6CDu));
+    m_pTitleMaster=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),FE_KEY_TITLE_MASTER_LABEL));
+    m_pOK=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),FE_KEY_BUTTON1));
+    m_pCancel=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),FE_KEY_BUTTON2));
 }
 
-// PC 00527510.
+
 void UIMemcardKeyboard::ShowKeyboard()
 {
     FEngSetInvisible(m_pDisplayMsg);
-    FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x6042A783), 0x001CA7C0, true);
-    FEngBeginTextInput(0x8F095FD5,6,GetLocalizedString(0x70513BD4),GetLocalizedString(0x0D48D95F),7);
+    FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_PC_NAME_ENTRY), FE_KEY_SHOW_INT, true);
+    FEngBeginTextInput(FE_TEXT_ENTRY,6,GetLocalizedString(FE_TEXT_NAME_UPPER),GetLocalizedString(FE_TEXT_CREATE_USER_NAME),7);
     FEDatabase->GetFEKeyboardSettings()->Mode=5;
 }
 
-// PC 005275B0.
-void UIMemcardKeyboard::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+
+void UIMemcardKeyboard::NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2)
 {
-    if(message==0x0C407210) {
-        cFEng::Get()->SendGameNotification(0xDA5B8712,GetPackageName(),0xFF);
+    if(message==FE_KEY_BUTTON_PRESSED_INT) {
+        cFEng::Get()->SendGameNotification(FE_KEY_CONFIRM_TEXT_ENTRY_NATIVE,GetPackageName(),FE_MSG_ALL_PLAYERS);
         return;
     }
-    if(message==0xC9D30688 || message==0xDA5B8712) {
+    if(message==FE_KEY_CANCEL_TEXT_ENTRY_NATIVE || message==FE_KEY_CONFIRM_TEXT_ENTRY_NATIVE) {
         FEngSetVisible(m_pDisplayMsg);
-        FEngApplyScript(FEngLookupObject(GetPackageName(), 0x6042A783), 0x0016A259, true);
+        FEngApplyScript(FEngLookupObject(GetPackageName(), FE_KEY_PC_NAME_ENTRY), FE_KEY_HIDE_INT, true);
     }
 }
 
-// PC 005437A0.
+
 void UIMemcardKeyboard::Setup()
 {
-    FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0xB8A7C6CCu), 0x5B0D9106, true);
-    FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0xB8A7C6CDu), 0x5B0D9106, true);
-    FEngSetVisible(GetPackageName(),0xB8A7C6CCu);
-    FEngSetVisible(GetPackageName(),0xB8A7C6CDu);
-    FEngSetCurrentButton(GetPackageName(),0xB8A7C6CDu);
+    FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_BUTTON1), FE_KEY_FADEIN, true);
+    FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_BUTTON2), FE_KEY_FADEIN, true);
+    FEngSetVisible(GetPackageName(),FE_KEY_BUTTON1);
+    FEngSetVisible(GetPackageName(),FE_KEY_BUTTON2);
+    FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON2);
 }
 
-// PC 0054F905.
+
 UIMemcardBase::UIMemcardBase(ScreenConstructorData* data) : UIMemcardKeyboard(data)
 {
     m_ExpectingInput=false;
@@ -100,38 +100,38 @@ UIMemcardBase::UIMemcardBase(ScreenConstructorData* data) : UIMemcardKeyboard(da
     m_SimPausedForMemcard=false;
 }
 
-// PC 0054F7D0.
+
 UIMemcardBase::~UIMemcardBase()
 {
     m_pDisplayMsg=0;
     MemoryCard::GetInstance()->FEngLinkObjects(0);
-    if(gMemcardSetup.mOp&0x1000) gMemcardSetup.Complete(gMemcardSetup.mLastMessage);
-    // The original bTList<Item> member destructor performs the observed unlink/delete loop.
+    if(gMemcardSetup.mOp&MCE_PostOnDestroy) gMemcardSetup.Complete(gMemcardSetup.mLastMessage);
+
 
 }
 
-// PC 00519400.
+
 void UIMemcardBase::Abort()
 {
-    cFEng::Get()->SendGameNotification(0x8867412D,GetPackageName(),0xFF);
+    cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED,GetPackageName(),FE_MSG_ALL_PLAYERS);
 }
 
-// PC 00519420.
-bool UIMemcardBase::IsProfile(const char* name)
+
+bool UIMemcardBase::IsProfile(const char* pName)
 {
-    if(bStrLen(name)>=8) return false;
-    if (bStrChr(name,' ') == 0) return true;
+    if(bStrLen(pName)>=8) return false;
+    if (bStrChr(pName,' ') == 0) return true;
     return false;
 }
 
-// PC 00519450.
+
 eMenuSoundTriggers UIMemcardBase::NotifySoundMessage(unsigned int message,eMenuSoundTriggers trigger)
 {
-    if(!m_bAnyButtonVisible && (message==0x48122792 || message==0x4AC5E165)) return static_cast<eMenuSoundTriggers>(-1);
+    if(!m_bAnyButtonVisible && (message==FE_SOUND_LEFT_INT || message==FE_SOUND_RIGHT_INT)) return static_cast<eMenuSoundTriggers>(-1);
     return trigger;
 }
 
-// PC 00519480.
+
 void UIMemcardBase::AddJoySelect(FEObject* object)
 {
     FEString* text=static_cast<FEString*>(object);
@@ -142,12 +142,12 @@ void UIMemcardBase::AddJoySelect(FEObject* object)
             bStrCpy(buffer,"$JOY_EVENT_FENG_SELECT$ ");
             bStrCat(buffer,buffer,reinterpret_cast<const unsigned short*>(old));
             text->string=reinterpret_cast<short*>(buffer);
-            text->Flags|=0x00400002;
+            text->Flags|=FE_DIRTY_CUSTOM_STRING_INT;
         }
     } else FEPrintf(text,"$JOY_EVENT_FENG_SELECT$ %s",GetLocalizedString(text->GetLabelHash()));
 }
 
-// PC 00519510.
+
 void UIMemcardBase::RemoveJoySelect(FEObject* object)
 {
     FEString* text=static_cast<FEString*>(object);
@@ -158,97 +158,97 @@ void UIMemcardBase::RemoveJoySelect(FEObject* object)
             ++first;
             if(first) {
                 text->SetString(first);
-                text->Flags|=0x00400002u;
+                text->Flags|=FE_DIRTY_CUSTOM_STRING;
             }
         }
     }
 }
 
-// PC 00519550.
-void UIMemcardBase::SetScreenVisible(bool visible,int)
+
+void UIMemcardBase::SetScreenVisible(bool visible,int nButtons)
 {
     if(m_bVisible==visible) return;
     m_bVisible=visible;
-    cFEng::Get()->SendPackageNotification(visible ? 0xC0F2AE7C : 0x4F3559B5,GetPackageName(),0);
+    cFEng::Get()->SendPackageNotification(visible ? FE_MSG_SHOW_MEMORY_CARD_PROMPT : FE_MSG_HIDE_MEMORY_CARD_PROMPT,GetPackageName(),0);
     if(visible) cFEng::Get()->SendPackageNotification(FEHashUpper("INITIALIZE_SCREEN"),GetPackageName(),0);
     MemoryCard::GetInstance()->SetMemcardScreenInitialized(m_bVisible);
 }
 
-// PC 005195D0.
+
 void UIMemcardBase::TranslateButton(FEObject* object)
 {
     if(object->Flags&1) return;
-    if(object->NameHash==0xB8A7C6CCu) MemoryCard::GetInstance()->MessageDone(RealmcIface::CHOICE_OPTION1);
-    else if(object->NameHash==0xB8A7C6CDu) MemoryCard::GetInstance()->MessageDone(m_nMsgOptions==1 ? RealmcIface::CHOICE_OPTION1 : RealmcIface::CHOICE_OPTION2);
-    else if(object->NameHash==0xB8A7C6CEu) MemoryCard::GetInstance()->MessageDone(RealmcIface::CHOICE_OPTION3);
+    if(object->NameHash==FE_KEY_BUTTON1) MemoryCard::GetInstance()->MessageDone(RealmcIface::CHOICE_OPTION1);
+    else if(object->NameHash==FE_KEY_BUTTON2) MemoryCard::GetInstance()->MessageDone(m_nMsgOptions==1 ? RealmcIface::CHOICE_OPTION1 : RealmcIface::CHOICE_OPTION2);
+    else if(object->NameHash==FE_KEY_BUTTON3) MemoryCard::GetInstance()->MessageDone(RealmcIface::CHOICE_OPTION3);
     m_ExpectingInput=false;
 }
 
-// PC 00519670.
+
 void UIMemcardBase::FindScreenSize(const wchar_t* message)
 {
-    FEngFont* font=FindFont(0x545570C6);
+    FEngFont* font=FindFont(FE_KEY_EUROPEAN_BODY_FONT_INT);
     float length=static_cast<float>(bStrLen(reinterpret_cast<const unsigned short*>(message)));
     float size=static_cast<float>(font->GetHeight())*length;
-    unsigned int event=size<2200.0f ? 0x79B0C1C7 : size<4400.0f ? 0xA13ADCAF : 0x792BC959;
+    unsigned int event=size<2200.0f ? FE_KEY_DIALOG_SMALL_INT : size<4400.0f ? FE_KEY_DIALOG_MEDIUM_NATIVE : FE_KEY_DIALOG_LARGE_INT;
     cFEng::Get()->SendPackageNotification(event,GetPackageName(),0);
 }
 
-// PC 00519710.
+
 unsigned int UIMemcardBase::GetAutoSaveWarning()
 {
-    return 0xB01BE5DD;
+    return FE_TEXT_AUTOSAVE_EXPLANATION;
 }
 
-// PC 00519720.
+
 unsigned int UIMemcardBase::GetAutoSaveWarning2()
 {
-    return 0xB380362F;
+    return FE_TEXT_AUTOSAVE_SHUTDOWN_WARNING;
 }
 
-// PC 00527670.
-int UIMemcardBase::BuildDeleteList(const char* name,const char** list)
+
+int UIMemcardBase::BuildDeleteList(const char* pName,const char** pList)
 {
     char prefix[32];
-    bStrCpy(prefix,name);
+    bStrCpy(prefix,pName);
     int length=bStrLen(prefix);
     prefix[length]=' ';
     prefix[++length]=0;
     int count=0;
     for(Item* item=m_Items.GetHead();item!=m_Items.EndOfList();item=item->GetNext()) {
         if(bStrNCmp(item->m_Name,prefix,length)==0) {
-            *list++=item->m_Name;
+            *pList++=item->m_Name;
             ++count;
         }
     }
     return count;
 }
 
-// PC 00527700.
-UIMemcardBase::Item* UIMemcardBase::FindItem(const char* name)
+
+UIMemcardBase::Item* UIMemcardBase::FindItem(const char* pName)
 {
     for(Item* item=m_Items.GetHead();item!=m_Items.EndOfList();item=item->GetNext())
-        if(bStrCmp(item->m_Name,name)==0) return item;
+        if(bStrCmp(item->m_Name,pName)==0) return item;
     return 0;
 }
 
-// PC 00527740.
+
 void UIMemcardBase::SetMessageBlurbText(short* text)
 {
     FEString* message=m_pDisplayMsg;
     if(text && message) {
         message->SetString(text);
-        message->Flags|=0x00400002u;
+        message->Flags|=FE_DIRTY_CUSTOM_STRING;
     }
     FEString* shadow=m_pDisplayMsgShadow;
     if(shadow && text) {
         shadow->SetString(text);
-        shadow->Flags|=0x00400002u;
+        shadow->Flags|=FE_DIRTY_CUSTOM_STRING;
     }
     FindScreenSize(reinterpret_cast<const wchar_t*>(text));
 }
 
-// PC 00527790.
+
 void UIMemcardBase::SetMessageBlurbText(char* text)
 {
     FEPrintf(m_pDisplayMsg,text);
@@ -258,7 +258,7 @@ void UIMemcardBase::SetMessageBlurbText(char* text)
     FindScreenSize(reinterpret_cast<const wchar_t*>(wide));
 }
 
-// PC 005277F0.
+
 void UIMemcardBase::SetMessageBlurbText(unsigned int hash)
 {
     FEngSetLanguageHash(m_pDisplayMsg,hash);
@@ -268,26 +268,26 @@ void UIMemcardBase::SetMessageBlurbText(unsigned int hash)
     FindScreenSize(reinterpret_cast<const wchar_t*>(wide));
 }
 
-// PC 00527890.
-// Definition compiled in pc/src/FrontendAliasDefinitions.cpp with its isolated alias mode.
 
 
-// PC 00543920.
-void UIMemcardBase::ShowButton(int index,bool show,short* text)
+
+
+
+void UIMemcardBase::ShowButton(int index,bool bShow,short* pText)
 {
-    if(show) {
+    if(bShow) {
         m_bAnyButtonVisible=true;
-        if(text) {
+        if(pText) {
             FEString* button=static_cast<FEString*>(FEngResolvePackageObject(GetPackageName(),gButtonTextIDs[index]));
             if(button) {
-                button->SetString(text);
-                button->Flags|=0x00400002u;
+                button->SetString(pText);
+                button->Flags|=FE_DIRTY_CUSTOM_STRING;
             }
         }
         FEngEnableButton(GetPackageName(),gButtonIDs[index]);
         FEngSetVisible(GetPackageName(),gButtonIDs[index]);
         FEngSetVisible(GetPackageName(),gButtonTextIDs[index]);
-        FEngApplyScript(GetPackageName(),0x57689FDD,0xDE6EFF34,true);
+        FEngApplyScript(GetPackageName(),FE_KEY_HANDLER,FE_KEY_FORWARD_NATIVE,true);
     } else {
         FEngDisableButton(GetPackageName(),gButtonIDs[index]);
         FEngSetInvisible(GetPackageName(),gButtonIDs[index]);
@@ -295,7 +295,7 @@ void UIMemcardBase::ShowButton(int index,bool show,short* text)
     }
 }
 
-// PC 00543AF0.
+
 void UIMemcardBase::SetButtonText(short* first,short* second,short* third)
 {
     int active=0;
@@ -312,107 +312,107 @@ void UIMemcardBase::SetButtonText(short* first,short* second,short* third)
     }
     FEngSetCurrentButton(GetPackageName(),gButtonIDs[active]);
     m_ExpectingInput=true;
-    gMemcardSetup.mPreviousPrompt=gMemcardSetup.mOp&0x0F000000;
-    gMemcardSetup.mOp&=0xF0FFFFFF;
+    gMemcardSetup.mPreviousPrompt=gMemcardSetup.mOp&FE_CARD_PROMPT_MASK;
+    gMemcardSetup.mOp&=FE_CARD_CLEAR_PROMPT_MASK;
 
 }
 
-// PC 00543BE0.
+
 void UIMemcardBase::ShowOK(unsigned int language_main,unsigned int flag)
 {
     SetMessageBlurbText(language_main);
-    gMemcardSetup.mOp|=flag&0x0F000000;
+    gMemcardSetup.mOp|=flag&FE_CARD_PROMPT_MASK;
     ShowButton(0,false,0);
     ShowButton(1,true,0);
-    FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,0x417B2601);
-    FEngSetCurrentButton(GetPackageName(),0xB8A7C6CDu);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,text_hash_ok_INT);
+    FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON2);
     ShowButton(2,false,0);
     m_ExpectingInput=true;
     SetScreenVisible(true,1);
 }
 
-// PC 00543CC0.
+
 void UIMemcardBase::ShowYesNo(unsigned int language_main,unsigned int flag)
 {
     SetMessageBlurbText(language_main);
-    gMemcardSetup.mOp|=flag&0x0F000000;
+    gMemcardSetup.mOp|=flag&FE_CARD_PROMPT_MASK;
     ShowButton(0,true,0);
-    FEngSetLanguageHash(GetPackageName(),0xF9363F30u,0x417B25E4);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL,FE_KEY_COMMON_NO_INT);
     ShowButton(1,true,0);
-    FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,0x70E01038);
-    FEngSetCurrentButton(GetPackageName(),0xB8A7C6CCu);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,FE_KEY_COMMON_YES_INT);
+    FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON1);
     ShowButton(2,false,0);
     m_ExpectingInput=true;
     SetScreenVisible(true,2);
 }
 
-// PC 00543DB0.
+
 void UIMemcardBase::SetIcon(unsigned int icon)
 {
-    FEngAssignTextureHash(GetPackageName(),0x0D4F4069,icon);
-    FEngAssignTextureHash(GetPackageName(),0xFAC88427,icon);
+    FEngAssignTextureHash(GetPackageName(),FE_KEY_TITLE_ICON_INT,icon);
+    FEngAssignTextureHash(GetPackageName(),FE_KEY_TITLE_ICON_SHADOW_NATIVE,icon);
 }
 
-// PC 00543E40.
+
 void UIMemcardBase::SetupPromptBootloadOK()
 {
-    ShowOK(0x253FF67A,0x07000000);
+    ShowOK(FE_TEXT_LOAD_SUCCESSFUL,MCP_OK);
     char format[512],message[512];
-    GetLocalizedString(format,512,0x253FF67A);
+    GetLocalizedString(format,512,FE_TEXT_LOAD_SUCCESSFUL);
     bSPrintf(message,format,m_FileName);
     SetMessageBlurbText(message);
 }
 
-// PC 00543EA0.
+
 void UIMemcardBase::SetupPromptNoProfileFound()
 {
-    ShowOK(0xBA373453,0x03000000);
+    ShowOK(FE_TEXT_NO_ALIASES_WERE_FOUND_NATIVE,MCP_DismissMe);
 }
 
-// PC 00543EB0.
+
 void UIMemcardBase::SetupPromptSaveConfirm()
 {
     char* format;
-    if(gMemcardSetup.mOp&0x8000) format=GetLocalizedString(0x391A0AAC);
+    if(gMemcardSetup.mOp&MCE_Online) format=GetLocalizedString(FE_TEXT_CONFIRM_SAVE_EA_LOGIN);
     else {
         unsigned int hash;
-        if(gMemcardSetup.mOp&0x40000) hash=0xB0AF33A5;
-        else hash=(gMemcardSetup.mOp&0x200000) ? 0xD80818F8 : 0x39B3CCBA;
+        if(gMemcardSetup.mOp&MCE_PromptSaveOptions) hash=FE_TEXT_CONFIRM_SAVE_CHANGES;
+        else hash=(gMemcardSetup.mOp&MCE_PromptSaveStable) ? FE_TEXT_CONFIRM_ALIAS_OVERWRITE : FE_TEXT_CONFIRM_SAVE_ALIAS;
         format=GetLocalizedString(hash);
     }
-    ShowYesNo(0x39B3CCBA,0x04000000);
+    ShowYesNo(FE_TEXT_CONFIRM_SAVE_ALIAS,MCP_ConfirmSave);
     char message[512];
     bSPrintf(message,format,m_FileName,m_FileName);
     SetMessageBlurbText(message);
 }
 
-// PC 00543F30.
+
 void UIMemcardBase::SetupAutoSaveOverwritePrompt()
 {
-    char* format=GetLocalizedString(0xBA7A8C09);
-    ShowYesNo(0xBA7A8C09,0x02000000);
+    char* format=GetLocalizedString(FE_TEXT_CONFIRM_AUTOSAVE_OVERWRITE);
+    ShowYesNo(FE_TEXT_CONFIRM_AUTOSAVE_OVERWRITE,MCP_AutoSaveOverwrite);
     char message[512];
     bSPrintf(message,format,m_FileName,m_FileName);
     SetMessageBlurbText(message);
 }
 
-// PC 00543F90.
+
 void UIMemcardBase::SetupAutoSaveConfirmPrompt()
 {
-    gMemcardSetup.mOp|=0x0A000000;
-    SetMessageBlurbText(GetLocalizedString(0xA0B434A2));
-    FEngEnableButton(GetPackageName(),0xB8A7C6CCu);
-    FEngSetVisible(GetPackageName(),0xB8A7C6CCu);
-    FEngSetVisible(GetPackageName(),0xF9363F30u);
-    FEPrintf(GetPackageName(),static_cast<int>(0xF9363F30u),GetLocalizedString(0x417B25E4));
-    FEngEnableButton(GetPackageName(),0xB8A7C6CDu);
-    FEngSetVisible(GetPackageName(),0xB8A7C6CDu);
-    FEngSetVisible(GetPackageName(),0xFB8B67D1u);
-    FEPrintf(GetPackageName(),static_cast<int>(0xFB8B67D1u),GetLocalizedString(0x2B07A03D));
-    FEngDisableButton(GetPackageName(),0xB8A7C6CEu);
-    FEngSetInvisible(GetPackageName(),0xB8A7C6CEu);
-    FEngSetInvisible(GetPackageName(),0xFDE09072u);
-    FEngSetCurrentButton(GetPackageName(),0xB8A7C6CCu);
+    gMemcardSetup.mOp|=MCP_ConfirmAutoSave;
+    SetMessageBlurbText(GetLocalizedString(FE_TEXT_CONTINUE_WITHOUT_AUTOSAVE));
+    FEngEnableButton(GetPackageName(),FE_KEY_BUTTON1);
+    FEngSetVisible(GetPackageName(),FE_KEY_BUTTON1);
+    FEngSetVisible(GetPackageName(),FE_KEY_PRIMARY_BUTTON_LABEL);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_PRIMARY_BUTTON_LABEL),GetLocalizedString(FE_KEY_COMMON_NO_INT));
+    FEngEnableButton(GetPackageName(),FE_KEY_BUTTON2);
+    FEngSetVisible(GetPackageName(),FE_KEY_BUTTON2);
+    FEngSetVisible(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_SECONDARY_BUTTON_LABEL),GetLocalizedString(FE_TEXT_YES_CONTINUE_WITHOUT_SAVING));
+    FEngDisableButton(GetPackageName(),FE_KEY_BUTTON3);
+    FEngSetInvisible(GetPackageName(),FE_KEY_BUTTON3);
+    FEngSetInvisible(GetPackageName(),FE_KEY_THIRD_BUTTON_LABEL);
+    FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON1);
     const char* package=GetPackageName();
     unsigned int script=FEHashUpper("FORWARD");
     unsigned int object=FEHashUpper("HANDLER");
@@ -420,66 +420,66 @@ void UIMemcardBase::SetupAutoSaveConfirmPrompt()
     SetScreenVisible(true,2);
 }
 
-// PC 00544210.
+
 void UIMemcardBase::SetupPromptForSave()
 {
-    ShowYesNo(0x83F4BB3E,0x04000000);
-    char* format=GetLocalizedString((gMemcardSetup.mOp&0x200000) ? 0xD80818F8 : 0x83F4BB3E);
+    ShowYesNo(FE_TEXT_SAVE_ALIAS,MCP_ConfirmSave);
+    char* format=GetLocalizedString((gMemcardSetup.mOp&MCE_PromptSaveStable) ? FE_TEXT_CONFIRM_ALIAS_OVERWRITE : FE_TEXT_SAVE_ALIAS);
     char message[512];
     bSPrintf(message,format,m_FileName,m_FileName);
     SetMessageBlurbText(message);
 }
 
-// PC 00544270.
+
 void UIMemcardBase::SetupPromptCorruptProfile()
 {
-    ShowOK(0xC5EC352D,0x0D000000);
-    char* format=GetLocalizedString(0xC5EC352D);
+    ShowOK(FE_TEXT_DAMAGED_SAVE,MCP_CorruptProfile);
+    char* format=GetLocalizedString(FE_TEXT_DAMAGED_SAVE);
     char message[512];
     bSPrintf(message,format,m_FileName);
     SetMessageBlurbText(message);
 }
 
-// PC 005442C0.
+
 void UIMemcardBase::SetupPromptAutoSaveEnableFailedNoCard()
 {
-    ShowOK(0x9E85BBA8,0x0B000000);
+    ShowOK(FE_TEXT_NO_MEMORY_CARD_FOR_AUTOSAVE_NATIVE,MCP_ConfirmAutoSaveEnableFailed);
 }
 
-// PC 005442D0.
+
 void UIMemcardBase::Setup()
 {
-    FEngSetLanguageHash(GetPackageName(),0x42ADB44C,0x774E4F02);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_HEADER_TEXT_INT,FE_TEXT_SAVE_LOAD);
     MemoryCard::GetInstance()->FEngLinkObjects(this);
-    SetIcon(0x6948E2B3);
+    SetIcon(FE_KEY_DIALOG_ATTENTION_TEXTURE_INT);
 }
 
-// PC 00544310.
+
 void UIMemcardBase::ShowKeyboard()
 {
     ShowButton(1,true,0);
-    FEngSetLanguageHash(GetPackageName(),0xFB8B67D1u,0x4F876B6F);
-    FEngSetCurrentButton(GetPackageName(),0xB8A7C6CDu);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_SECONDARY_BUTTON_LABEL,FE_KEY_ACCEPT_INT);
+    FEngSetCurrentButton(GetPackageName(),FE_KEY_BUTTON2);
     ShowButton(0,false,0);
     ShowButton(2,false,0);
     UIMemcardKeyboard::ShowKeyboard();
 }
 
-// PC 0054F970.
+
 void UIMemcardBase::EmptyFileList()
 {
     m_Items.DeleteAllElements();
 }
 
-// PC 0054F9A0.
+
 void UIMemcardBase::HideAllButtons()
 {
     m_bAnyButtonVisible=false;
     for(int i=0;i<3;++i) ShowButton(i,false,0);
-    FEngSetScript(GetPackageName(),0x07F9DCA9,0x0016A259,true);
+    FEngSetScript(GetPackageName(),FE_KEY_DIALOG_DECORATION_INT,FE_KEY_HIDE_INT,true);
 }
 
-// PC 0054FA70.
+
 void UIMemcardBase::SetMessage(short* text)
 {
     if(!text) {
@@ -488,40 +488,40 @@ void UIMemcardBase::SetMessage(short* text)
     } else {
         SetMessageBlurbText(text);
         m_pDisplayMsg->Flags|=2;
-        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), 0x47FF4E7C), 0xE18DA018, true);
+        FEngApplyScript(FEngResolvePackageObject(GetPackageName(), FE_KEY_SCREEN_ANIMATION_TARGET_INT), FE_KEY_MEMCARD, true);
     }
 }
 
-// PC 0054FB00.
-void UIMemcardBase::ShowMessage(const wchar_t* message,unsigned int count,const wchar_t* first,const wchar_t* second,const wchar_t* third)
+
+void UIMemcardBase::ShowMessage(const wchar_t* message,unsigned int nOptions,const wchar_t* option1,const wchar_t* option2,const wchar_t* option3)
 {
     PopChild();
     HideAllButtons();
     SetMessage(reinterpret_cast<short*>(const_cast<wchar_t*>(message)));
-    switch(count) {
-    case 1: SetButtonText(reinterpret_cast<short*>(const_cast<wchar_t*>(first)),0,0); break;
-    case 2: SetButtonText(reinterpret_cast<short*>(const_cast<wchar_t*>(first)),reinterpret_cast<short*>(const_cast<wchar_t*>(second)),0); break;
-    case 3: SetButtonText(reinterpret_cast<short*>(const_cast<wchar_t*>(first)),reinterpret_cast<short*>(const_cast<wchar_t*>(second)),reinterpret_cast<short*>(const_cast<wchar_t*>(third))); break;
+    switch(nOptions) {
+    case 1: SetButtonText(reinterpret_cast<short*>(const_cast<wchar_t*>(option1)),0,0); break;
+    case 2: SetButtonText(reinterpret_cast<short*>(const_cast<wchar_t*>(option1)),reinterpret_cast<short*>(const_cast<wchar_t*>(option2)),0); break;
+    case 3: SetButtonText(reinterpret_cast<short*>(const_cast<wchar_t*>(option1)),reinterpret_cast<short*>(const_cast<wchar_t*>(option2)),reinterpret_cast<short*>(const_cast<wchar_t*>(option3))); break;
     default: MemoryCard::GetInstance()->SetWaitingForResponse(false); break;
     }
-    SetScreenVisible(true,static_cast<int>(count));
+    SetScreenVisible(true,static_cast<int>(nOptions));
 }
 
 
-// R18 continuation: complete named flow/callback bodies.
-// PC 00544370.
+
+
 void UIMemcardBase::DoSaveFlow(int flow)
 {
     if(flow) m_Flow=flow;
     else if(!FEDatabase->CurrentUserProfiles[0]->IsProfileNamed()) m_Flow=2;
     switch(m_Flow) {
-    case 1: ShowYesNo(0x7209349F,0x05000000); break;
+    case 1: ShowYesNo(FE_TEXT_CONFIRM_NEW_ALIAS,MCP_ConfirmDestoryCreate); break;
     case 2: {
         unsigned int message;
-        if(gMemcardSetup.mOp&0x80000) message=0xBADD522C;
-        else if(gMemcardSetup.mOp&0x10000) message=0x93C25B3D;
-        else message=(gMemcardSetup.mOp&0x8000) ? 0xF8448956 : 0xBE97590F;
-        ShowYesNo(message,0x01000000);
+        if(gMemcardSetup.mOp&MCE_NewCareer) message=FE_TEXT_ALIAS_REQUIRED_FOR_CAREER;
+        else if(gMemcardSetup.mOp&MCE_ChallengeSeries) message=FE_TEXT_ALIAS_REQUIRED_FOR_CHALLENGE;
+        else message=(gMemcardSetup.mOp&MCE_Online) ? FE_TEXT_LOGIN_SAVE_FAILED : FE_TEXT_PROMPT_NEW_ALIAS;
+        ShowYesNo(message,MCP_Create);
         break;
     }
     case 3: ShowKeyboard(); break;
@@ -531,44 +531,44 @@ void UIMemcardBase::DoSaveFlow(int flow)
         FEDatabase->CurrentUserProfiles[0]->SetProfileName(m_FileName,true);
         MemoryCard::GetInstance()->Save(m_FileName);
         break;
-    case 9: ShowOK(0xD9783C57,0x03000000); break;
+    case 9: ShowOK(FE_TEXT_ALIAS_LIMIT,MCP_DismissMe); break;
     case 10:
-        cFEng::Get()->SendPackageNotification(0x001C8ACE,GetPackageName(),0);
-        ShowOK(GetAutoSaveWarning(),0x08000000);
+        cFEng::Get()->SendPackageNotification(FE_KEY_SAVE_INT,GetPackageName(),0);
+        ShowOK(GetAutoSaveWarning(),MCP_AutoSaveWarning);
         break;
-    case 11: ShowOK(GetAutoSaveWarning2(),0x09000000); break;
+    case 11: ShowOK(GetAutoSaveWarning2(),MCP_AutoSaveWarning2); break;
     case 12: MemoryCard::GetInstance()->SetAutoSaveEnabled(false); break;
     default: break;
     }
 }
 
-// PC 00559E40.
+
 void UIMemcardBase::ShowMessage(MemoryCardMessage* message)
 {
     ShowMessage(message->mMsg,message->mnOptions,message->mOptions[0],message->mOptions[1],message->mOptions[2]);
     MemoryCard::GetInstance()->ReleasePendingMessage();
 }
 
-// PC 00544510.
+
 void UIMemcardBase::HandleAutoSaveOverwriteMessage()
 {
     bStrCpy(m_FileName,FEDatabase->CurrentUserProfiles[0]->GetProfileName());
     MemoryCard::GetInstance()->EndAutoSave();
-    gMemcardSetup.mPreviousCommand=gMemcardSetup.mOp&0xF0;
-    gMemcardSetup.mOp=(gMemcardSetup.mOp&0xFFFFFF5F)|0x50;
+    gMemcardSetup.mPreviousCommand=gMemcardSetup.mOp&FE_CARD_COMMAND_MASK;
+    gMemcardSetup.mOp=(gMemcardSetup.mOp&FE_CARD_SAVE_MASK)|MCO_Save;
     MemoryCard::GetInstance()->ShowMessages(true);
     DoSaveFlow(12);
 }
 
-// PC 00559E90.
+
 void UIMemcardBase::HandleAutoSaveError()
 {
     MemoryCard* card=MemoryCard::GetInstance();
     if(!card->IsCheckingCardForAutoSave() && !card->IsCheckingCardForOverwrite()) {
         unsigned int operation=gMemcardSetup.mOp;
-        if((operation&0xF0)!=0xB0) operation=(operation&0xFFFFFFF1)|1;
-        gMemcardSetup.mPreviousCommand=operation&0xF0;
-        gMemcardSetup.mOp=(operation&0xFFFFFF5F)|0x50;
+        if((operation&FE_CARD_COMMAND_MASK)!=MCO_AutoSave) operation=(operation&FE_CARD_MODAL_MASK)|1;
+        gMemcardSetup.mPreviousCommand=operation&FE_CARD_COMMAND_MASK;
+        gMemcardSetup.mOp=(operation&FE_CARD_SAVE_MASK)|MCO_Save;
     }
     bStrCpy(m_FileName,FEDatabase->CurrentUserProfiles[0]->GetProfileName());
     card=MemoryCard::GetInstance();
@@ -577,65 +577,65 @@ void UIMemcardBase::HandleAutoSaveError()
         ShowMessage(MemoryCard::GetInstance()->GetPendingMessage());
     } else {
         card->ReleasePendingMessage();
-        ShowYesNo(MemoryCard::GetInstance()->WasCardRemovedWithAutoSaveEnabled() ? 0xA0B43E9F : 0xF1F3B4BA,0x0A000000);
+        ShowYesNo(MemoryCard::GetInstance()->WasCardRemovedWithAutoSaveEnabled() ? FE_TEXT_MEMORY_CARD_REMOVED : FE_TEXT_MISSING_MEMORY_CARD,MCP_ConfirmAutoSave);
         MemoryCard::GetInstance()->SetCardRemovedWithAutoSaveEnabled(false);
     }
     MemoryCard::GetInstance()->EndAutoSave();
 }
 
-// PC 00564070.
+
 void UIMemcardBase::NotificationMessage(unsigned int message,FEObject* object,unsigned int parameter,unsigned int control)
 {
-    if(message!=0x0C407210 && MemoryCard::GetInstance()->GetOp()==MemoryCard::MO_NONE)
+    if(message!=FE_KEY_BUTTON_PRESSED_INT && MemoryCard::GetInstance()->GetOp()==MemoryCard::MO_NONE)
         UIMemcardKeyboard::NotificationMessage(message,object,parameter,control);
     switch(message) {
-    case 0x35F8620B:
-    case 0x3A2BE557:
+    case FE_KEY_INIT_COMPLETE_INT:
+    case FE_MSG_PROFILE_OPERATION_COMPLETE_INT:
         InitComplete(); break;
-    case 0x0C407210:
+    case FE_KEY_BUTTON_PRESSED_INT:
         m_bInButtonAnimation=false;
         gMemcardSetup.mLastController=parameter;
         HandleButtonPressed(message,object,parameter,control,false);
         break;
-    case 0xC502DF5D:
+    case FE_MSG_BEGIN_BUTTON_ANIMATION:
         m_bInButtonAnimation=true;
         TranslateButton(object);
         break;
-    case 0x54B3AC6C:
+    case FE_MSG_MEMORY_CARD_CHECK_READY:
         SetScreenVisible(false,0);
         cFEng::Get()->QueuePackagePush("MC_List.fng",0,0,false);
         break;
-    case 0xC98356BA:
+    case FE_KEY_INPUT_NOTIFICATION_NATIVE:
         if(m_bDelayedFailed) {
             m_bDelayedFailed=false;
-            cFEng::Get()->SendGameNotification(0x8867412D,GetPackageName(),0xFF);
+            cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED,GetPackageName(),FE_MSG_ALL_PLAYERS);
         }
         break;
-    case 0xDA5B8712:
+    case FE_KEY_CONFIRM_TEXT_ENTRY_NATIVE:
         bStrCpy(m_FileName,FEngGetEditedString());
         FEDatabase->CurrentUserProfiles[0]->SetProfileName(m_FileName,true);
         FEDatabase->DeallocBackupDB();
         FEDatabase->bProfileLoaded=true;
         DoSaveFlow(4);
         break;
-    case 0xC9D30688:
-        if((gMemcardSetup.mOp&0xF0)==0x60 && !FEDatabase->bProfileLoaded) DoSaveFlow(2);
-        else if((gMemcardSetup.mOp&0x60) && FEDatabase->bProfileLoaded) DoSaveFlow(1);
+    case FE_KEY_CANCEL_TEXT_ENTRY_NATIVE:
+        if((gMemcardSetup.mOp&FE_CARD_COMMAND_MASK)==MCO_CreateNew && !FEDatabase->bProfileLoaded) DoSaveFlow(2);
+        else if((gMemcardSetup.mOp&MCO_CreateNew) && FEDatabase->bProfileLoaded) DoSaveFlow(1);
         else {
             FEPrintf(m_pDisplayMsg,"");
             m_bDelayedFailed=true;
         }
         break;
-    case 0xE1FDE1D1: ExitComplete(); break;
-    case 0xF35D144E: SetupPromptCorruptProfile(); break;
+    case FE_KEY_EXIT_COMPLETE_NATIVE: ExitComplete(); break;
+    case FE_MSG_MEMORY_CARD_BUSY: SetupPromptCorruptProfile(); break;
     default: break;
     }
 }
 
 
-// R18 control continuation.
+
 extern int IsMemcardEnabled;
-// PC 00559D60.
+
 void UIMemcardBase::InitCompleteDoList()
 {
     m_Items.DeleteAllElements();
@@ -644,61 +644,61 @@ void UIMemcardBase::InitCompleteDoList()
     MemoryCard::GetInstance()->RequestTask(MemoryCard::MO_List,0);
 }
 
-// PC 00562C30.
+
 #pragma optimize("s", on)
 void UIMemcardBase::InitComplete()
 {
     for(;;) {
         if(!IsMemcardEnabled) {
-            cFEng::Get()->SendGameNotification(0x461A18EE,GetPackageName(),0xFF);
+            cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_UPDATE,GetPackageName(),FE_MSG_ALL_PLAYERS);
             return;
         }
         SetMessageBlurbText(const_cast<char*>(" "));
-        m_pDisplayMsg->Flags|=0x80;
-        if(gMemcardSetup.mOp&0x4000) cFEng::Get()->SendGameNotification(0x5AFE12F4,gMemcardSetup.mFromScreen,0xFF);
-        if((gMemcardSetup.mOp&0x400000) || ((gMemcardSetup.mOp&0x10000) && (gMemcardSetup.mOp&0xF0)==0xB0))
+        m_pDisplayMsg->Flags|=FE_TEXT_NORMALIZE_NONBREAKING_SPACE_INT;
+        if(gMemcardSetup.mOp&MCE_SendInitComplete) cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_SCREEN_RESPONSE,gMemcardSetup.mFromScreen,FE_MSG_ALL_PLAYERS);
+        if((gMemcardSetup.mOp&MCE_RivalFlow) || ((gMemcardSetup.mOp&MCE_ChallengeSeries) && (gMemcardSetup.mOp&FE_CARD_COMMAND_MASK)==MCO_AutoSave))
             cFEng::Get()->SendPackageNotification(FEHashUpper("MEMCARD_ON"),GetPackageName(),0);
-        switch(gMemcardSetup.mOp&0xF0) {
-        case 0x10:
-        case 0x70:
-            if(FEDatabase->bProfileLoaded && !(gMemcardSetup.mOp&0x20000)) ShowYesNo(0x87C7577E,0x06000000);
+        switch(gMemcardSetup.mOp&FE_CARD_COMMAND_MASK) {
+        case MCO_LoadList:
+        case MCO_CarLotLoad:
+            if(FEDatabase->bProfileLoaded && !(gMemcardSetup.mOp&MCE_Player2)) ShowYesNo(FE_TEXT_CONFIRM_LOAD_NEW_ALIAS,MCP_ConfirmDestoryLoad);
             else InitCompleteDoList();
             return;
-        case 0x20:
+        case MCO_BootList:
             if(MemoryCard::IsCardAvailable() && IsMemcardEnabled) InitCompleteDoList();
-            else MemcardExit(0x8867412D);
+            else MemcardExit(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED);
             return;
-        case 0x30:
+        case MCO_DeleteList:
             HideAllButtons();
             m_ExpectingInput=false;
             InitCompleteDoList();
             return;
-        case 0x40:
-        case 0x60:
-            cFEng::Get()->SendGameNotification(0x5A051729,0,0xFF);
+        case MCO_SaveCreate:
+        case MCO_CreateNew:
+            cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_STATUS_CHANGED_INT,0,FE_MSG_ALL_PLAYERS);
             return;
-        case 0x50:
+        case MCO_Save:
             bStrCpy(m_FileName,FEDatabase->CurrentUserProfiles[0]->GetProfileName());
             DoSaveFlow(6);
             return;
-        case 0x80: MemoryCard::GetInstance()->CheckCard(0); return;
-        case 0x90:
+        case MCO_CheckCard: MemoryCard::GetInstance()->CheckCard(0); return;
+        case MCO_AutoSaveError:
             m_SimPausedForMemcard=true;
             HandleAutoSaveError();
             return;
-        case 0xA0:
-            if(gMemcardSetup.mOp&0x8000) MemoryCard::GetInstance()->SetAutoSaveEnabled(true);
+        case MCO_EnableAutoSave:
+            if(gMemcardSetup.mOp&MCE_Online) MemoryCard::GetInstance()->SetAutoSaveEnabled(true);
             else {
                 HideAllButtons();
                 m_ExpectingInput=false;
-                ShowYesNo(0x750EB45C,0x0C000000);
+                ShowYesNo(FE_TEXT_CONFIRM_ENABLE_AUTOSAVE,MCP_EnableAutoSave);
             }
             return;
-        case 0xB0:
+        case MCO_AutoSave:
             if(FEDatabase->bProfileLoaded) {
                 if(MemoryCard::GetInstance()->ShouldDoAutoSave(false)) {
                     const char* name=FEDatabase->CurrentUserProfiles[0]->GetProfileName();
-                    FEPrintf(m_pDisplayMsg,GetLocalizedString(0x50D23EBD),name);
+                    FEPrintf(m_pDisplayMsg,GetLocalizedString(FE_TEXT_SAVING_DO_NOT_EXIT),name);
                     SetScreenVisible(true,0);
                     HideAllButtons();
                     m_ExpectingInput=false;
@@ -707,15 +707,15 @@ void UIMemcardBase::InitComplete()
                     return;
                 }
                 unsigned int operation=gMemcardSetup.mOp;
-                gMemcardSetup.mOp=(operation&0xFFFFFF5F)|0x50;
-                gMemcardSetup.mPreviousCommand=operation&0xF0;
+                gMemcardSetup.mOp=(operation&FE_CARD_SAVE_MASK)|MCO_Save;
+                gMemcardSetup.mPreviousCommand=operation&FE_CARD_COMMAND_MASK;
             } else {
                 unsigned int operation=gMemcardSetup.mOp;
-                gMemcardSetup.mOp=(operation&0xFFFFFF6F)|0x60;
-                gMemcardSetup.mPreviousCommand=operation&0xF0;
+                gMemcardSetup.mOp=(operation&FE_CARD_CREATE_NEW_MASK)|MCO_CreateNew;
+                gMemcardSetup.mPreviousCommand=operation&FE_CARD_COMMAND_MASK;
             }
             continue;
-        case 0xD0:
+        case MCO_AutoSaveOverwrite:
             m_SimPausedForMemcard=true;
             HandleAutoSaveOverwriteMessage();
             return;
@@ -725,90 +725,90 @@ void UIMemcardBase::InitComplete()
 }
 #pragma optimize("", on)
 
-// PC 00563380.
-void UIMemcardBase::HandleButtonPressed(unsigned int,FEObject* object,unsigned int,unsigned int,bool back)
+
+void UIMemcardBase::HandleButtonPressed(unsigned int msg,FEObject* object,unsigned int param1,unsigned int param2,bool bPadBack)
 {
-    bool yes=object->NameHash==0xB8A7C6CDu && !back;
-    const int prompt=static_cast<int>(gMemcardSetup.mOp&0x0F000000);
+    bool yes=object->NameHash==FE_KEY_BUTTON2 && !bPadBack;
+    const int prompt=static_cast<int>(gMemcardSetup.mOp&FE_CARD_PROMPT_MASK);
     gMemcardSetup.mPreviousPrompt=prompt;
-    gMemcardSetup.mOp&=0xF0FFFFFF;
+    gMemcardSetup.mOp&=FE_CARD_CLEAR_PROMPT_MASK;
     HideAllButtons();
     switch(prompt) {
-    case 0x01000000:
+    case MCP_Create:
         if(yes) {
             FEDatabase->AllocBackupDB(true);
-            if(!(gMemcardSetup.mOp&0x240000)) FEDatabase->DefaultProfile();
-            if(gMemcardSetup.mOp&0x80000) FEDatabase->GetCareerSettings()->StartNewCareer(false);
-            if((gMemcardSetup.mOp&0xF0)==0x20) {
-                gMemcardSetup.mPreviousCommand=0x20;
-                gMemcardSetup.mOp=(gMemcardSetup.mOp&0xFFFFFF6F)|0x60;
+            if(!(gMemcardSetup.mOp&FE_CARD_PROMPT_OPTIONS_OR_STABLE)) FEDatabase->DefaultProfile();
+            if(gMemcardSetup.mOp&MCE_NewCareer) FEDatabase->GetCareerSettings()->StartNewCareer(false);
+            if((gMemcardSetup.mOp&FE_CARD_COMMAND_MASK)==MCO_BootList) {
+                gMemcardSetup.mPreviousCommand=MCO_BootList;
+                gMemcardSetup.mOp=(gMemcardSetup.mOp&FE_CARD_CREATE_NEW_MASK)|MCO_CreateNew;
             }
             DoSaveFlow(10);
         } else {
-            if(gMemcardSetup.mOp&0x80000) FEDatabase->RestoreFromBackupDB();
-            cFEng::Get()->SendGameNotification(0x8867412D,GetPackageName(),0xFF);
+            if(gMemcardSetup.mOp&MCE_NewCareer) FEDatabase->RestoreFromBackupDB();
+            cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED,GetPackageName(),FE_MSG_ALL_PLAYERS);
         }
         return;
-    case 0x03000000:
-        cFEng::Get()->SendGameNotification(0x8867412D,GetPackageName(),0xFF);
+    case MCP_DismissMe:
+        cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED,GetPackageName(),FE_MSG_ALL_PLAYERS);
         return;
-    case 0x04000000:
+    case MCP_ConfirmSave:
         if(yes) DoSaveFlow(12);
         else {
-            if((gMemcardSetup.mOp&0xF0)==0x60) FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
-            cFEng::Get()->SendGameNotification(0xDC12AF2E,GetPackageName(),0xFF);
+            if((gMemcardSetup.mOp&FE_CARD_COMMAND_MASK)==MCO_CreateNew) FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
+            cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_RETURN_NATIVE,GetPackageName(),FE_MSG_ALL_PLAYERS);
         }
         return;
-    case 0x05000000:
+    case MCP_ConfirmDestoryCreate:
         if(yes) {
             FEDatabase->AllocBackupDB(true);
-            if(!(gMemcardSetup.mOp&0x240000)) FEDatabase->DefaultProfile();
+            if(!(gMemcardSetup.mOp&FE_CARD_PROMPT_OPTIONS_OR_STABLE)) FEDatabase->DefaultProfile();
             DoSaveFlow(10);
         } else {
             FEDatabase->RestoreFromBackupDB();
-            MemcardExit(0x8867412D);
+            MemcardExit(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED);
         }
         return;
-    case 0x06000000:
+    case MCP_ConfirmDestoryLoad:
         if(yes) InitCompleteDoList();
-        else cFEng::Get()->SendGameNotification(0x8867412D,GetPackageName(),0xFF);
+        else cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED,GetPackageName(),FE_MSG_ALL_PLAYERS);
         return;
-    case 0x07000000:
-        cFEng::Get()->SendGameNotification(0x461A18EE,GetPackageName(),0xFF);
+    case MCP_OK:
+        cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_UPDATE,GetPackageName(),FE_MSG_ALL_PLAYERS);
         return;
-    case 0x08000000: DoSaveFlow(11); return;
-    case 0x09000000:
-        cFEng::Get()->SendPackageNotification(0x40E73793,GetPackageName(),0);
+    case MCP_AutoSaveWarning: DoSaveFlow(11); return;
+    case MCP_AutoSaveWarning2:
+        cFEng::Get()->SendPackageNotification(FE_KEY_SAVE_DONE,GetPackageName(),0);
         DoSaveFlow(3);
         return;
-    case 0x0A000000:
+    case MCP_ConfirmAutoSave:
         if(yes) {
             MemoryCard::GetInstance()->SetRetryAutoSave(true);
             FEDatabase->GetGameplaySettings()->AutoSaveOn=true;
-            gMemcardSetup.mPreviousCommand=gMemcardSetup.mOp&0xF0;
-            gMemcardSetup.mOp=(gMemcardSetup.mOp&0xFFFFFFBF)|0xB0;
+            gMemcardSetup.mPreviousCommand=gMemcardSetup.mOp&FE_CARD_COMMAND_MASK;
+            gMemcardSetup.mOp=(gMemcardSetup.mOp&FE_CARD_AUTO_SAVE_MASK)|MCO_AutoSave;
             InitComplete();
         } else {
             FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
-            cFEng::Get()->SendGameNotification(0x8867412D,GetPackageName(),0xFF);
+            cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED,GetPackageName(),FE_MSG_ALL_PLAYERS);
         }
         return;
-    case 0x0B000000:
-        if((gMemcardSetup.mOp&0xF0)==0xA0 && !(gMemcardSetup.mOp&0x8000))
-            gMemcardSetup.mOp=(gMemcardSetup.mOp&0xFFFFFFF1)|1;
-        cFEng::Get()->SendGameNotification(0x7E998E5E,0,0xFF);
-        cFEng::Get()->SendGameNotification(0x461A18EE,0,0xFF);
+    case MCP_ConfirmAutoSaveEnableFailed:
+        if((gMemcardSetup.mOp&FE_CARD_COMMAND_MASK)==MCO_EnableAutoSave && !(gMemcardSetup.mOp&MCE_Online))
+            gMemcardSetup.mOp=(gMemcardSetup.mOp&FE_CARD_MODAL_MASK)|1;
+        cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_COMPLETE_INT,0,FE_MSG_ALL_PLAYERS);
+        cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_UPDATE,0,FE_MSG_ALL_PLAYERS);
         return;
-    case 0x0C000000:
+    case MCP_EnableAutoSave:
         if(yes) MemoryCard::GetInstance()->SetAutoSaveEnabled(true);
         else {
             FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
-            cFEng::Get()->SendGameNotification(0x7E998E5E,0,0xFF);
-            cFEng::Get()->SendGameNotification(0x461A18EE,0,0xFF);
+            cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_COMPLETE_INT,0,FE_MSG_ALL_PLAYERS);
+            cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_UPDATE,0,FE_MSG_ALL_PLAYERS);
         }
         return;
-    case 0x0D000000:
-        cFEng::Get()->SendGameNotification(0x8867412D,GetPackageName(),0xFF);
+    case MCP_CorruptProfile:
+        cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED,GetPackageName(),FE_MSG_ALL_PLAYERS);
         return;
     default:
         HideAllButtons();
@@ -826,27 +826,27 @@ void UIMemcardBase::ActivateChild() { MemoryCard::GetInstance()->SetMonitor(true
 
 UIMemcardList::~UIMemcardList() {}
 
-// PC005438C0..00543917. Original Item allocation80; no default member writes.
-bool UIMemcardBase::AddItem(const char* name,const char* data,int size,int flag)
+
+bool UIMemcardBase::AddItem(const char* pName,const char* pDate,int size,int flag)
 {
     Item* item=::new (__FILE__,__LINE__) Item;
-    bStrNCpy(item->m_Name,name,31);
+    bStrNCpy(item->m_Name,pName,31);
     item->m_Name[31]=0;
-    bStrCpy(item->m_Data,data);
+    bStrCpy(item->m_Data,pDate);
     item->m_Size=size;
     item->m_Flag=static_cast<MemCardFileFlag>(flag);
     m_Items.AddTail(item);
     return true;
 }
 
-// PC00544A90..00544B07, whole original member including inherited inline ctor.
-FEMemWidget* UIMemcardList::AddItem(const char* name,const char* data,int size,int flag)
+
+FEMemWidget* UIMemcardList::AddItem(const char* pName,const char* pDate,int size,int flag)
 {
     FEMemWidget* item=::new (__FILE__,__LINE__) FEMemWidget;
     item->m_Flag=static_cast<MemCardFileFlag>(flag);
     item->m_Size=size;
-    item->AddData(name,0);
-    item->AddData(data,0);
+    item->AddData(pName,0);
+    item->AddData(pDate,0);
     m_SaveGameList.AddData(item);
     m_SaveGameList.Enable(item);
     m_SaveGameList.Update(true);
@@ -854,36 +854,36 @@ FEMemWidget* UIMemcardList::AddItem(const char* name,const char* data,int size,i
 }
 
 
-// Native inlined implicit default construction0credit; no member initializers.
+
 FEMemWidget::FEMemWidget() {}
 
-// Original explicit destructor owns a PS2 CPP scope. Native543790 performs only
-// its complete inherited ScrollerDatum cleanup; deleting adapter543770 adds0credit.
+
+
 FEMemWidget::~FEMemWidget() {}
 
-// Complete PC00527370..005273AF. Both formal arguments are unused.
-void FEMemWidget::Act(const char*,unsigned int)
+
+void FEMemWidget::Act(const char* packageName,unsigned int message)
 {
     UIMemcardBase* screen=MemoryCard::GetInstance()->GetScreen();
     screen->DoSelect(static_cast<ScrollerDatumNode*>(Strings.GetNode(0))->String);
 }
 
-// Complete PC005273B0..005273CA; the native empty-list null+12 result is retained
-// by the same member expression. No synthetic empty-string/null guard is added.
+
+
 const char* FEMemWidget::GetFileName()
 {
     return static_cast<ScrollerDatumNode*>(Strings.GetNode(0))->String;
 }
 
-// PC005445B0..005449CB. Entire eight-slot construction and final region update.
+
 UIMemcardList::UIMemcardList(ScreenConstructorData* data)
     : MenuScreen(data),m_SaveGameList(GetPackageName(),"","Scrollbar",true,true,false,false)
 {
-    // Original local static declaration12:E901E0 proves both the name and
-    // two-element unsigned array. PC8F3A24 and PS2611EE0 have these same words.
-    static unsigned int sOpName[2]={0x841C21AFu,0xE85326E2u};
+
+
+    static unsigned int sOpName[2]={FE_TEXT_LOAD,FE_TEXT_DELETE_LOWER};
     m_Initialized=0;
-    FEPrintf(GetPackageName(),0xEB406FECu,FEDatabase->CurrentUserProfiles[0]->GetProfileName());
+    FEPrintf(GetPackageName(),FE_KEY_PLAYER_NAME,FEDatabase->CurrentUserProfiles[0]->GetProfileName());
     for(int i=1;i<=8;++i) {
         ScrollerSlot* slot=::new (__FILE__,__LINE__) ScrollerSlot;
         char objectName[32];
@@ -896,16 +896,16 @@ UIMemcardList::UIMemcardList(ScreenConstructorData* data)
         slot->Hide();
         m_SaveGameList.AddSlot(slot);
     }
-    m_ListOp=gMemcardSetup.GetCommand()==0x30 ? MCLO_Delete : MCLO_Load;
-    FEngSetLanguageHash(GetPackageName(),0x48D4FCAEu,sOpName[m_ListOp]);
-    FEngSetLanguageHash(GetPackageName(),0x426C7B4Du,sOpName[m_ListOp]);
+    m_ListOp=gMemcardSetup.GetCommand()==MCO_DeleteList ? MCLO_Delete : MCLO_Load;
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_CREATE_BUTTON,sOpName[m_ListOp]);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE_MASTER_LABEL_UINT,sOpName[m_ListOp]);
     m_SaveGameList.SetClickToSelectMode(true);
-    m_SaveGameList.SetMouseDownMsg(0x406415E3u);
-    m_SaveGameList.SetScrollRegionPC(FEngLookupObject(GetPackageName(),0xD276BA2Fu));
+    m_SaveGameList.SetMouseDownMsg(FE_MSG_PAD_ACCEPT);
+    m_SaveGameList.SetScrollRegionPC(FEngLookupObject(GetPackageName(),FE_KEY_ARRAY_SCROLL_REGION));
 }
 
-// Complete PC00544A30..00544A90. The original factory attaches the resulting
-// child (including a null allocation result) to the current native screen.
+
+
 MenuScreen* CreateMemcardListFiles(ScreenConstructorData* data)
 {
     UIMemcardList* screen=::new ("UIMemcardList",0) UIMemcardList(data);
@@ -919,10 +919,10 @@ void UIMemcardBase::SetStringCheckingCard()
     m_ExpectingInput=false;
 }
 
-void UIMemcardList::NotificationMessage(unsigned int message,FEObject*,unsigned int parameter,unsigned int)
+void UIMemcardList::NotificationMessage(unsigned int message,FEObject* obj,unsigned int parameter,unsigned int param2)
 {
     switch(message) {
-    case 0x406415E3u:
+    case FE_MSG_PAD_ACCEPT:
         gMemcardSetup.mLastController=parameter;
         if(!FEDatabase->IsSplitScreenMode()) {
             const int player=MemoryCard::GetInstance()->m_nPlayer;
@@ -930,30 +930,30 @@ void UIMemcardList::NotificationMessage(unsigned int message,FEObject*,unsigned 
         }
         MemoryCard::GetInstance()->SetMonitor(false);
         break;
-    case 0x35F8620Bu:
+    case FE_KEY_INIT_COMPLETE:
         m_SaveGameList.SetSelected(m_SaveGameList.GetFirstSlot());
         m_SaveGameList.HighlightSelected();
         ++m_Initialized;
         if(MemoryCard::GetInstance()->m_bInBootSequence)
-            FEngSetLanguageHash(GetPackageName(),0xB8A7C6CDu,0x1A294DADu);
+            FEngSetLanguageHash(GetPackageName(),FE_KEY_BUTTON2,text_hash_cancel);
         break;
-    case 0x72619778u:
+    case FE_KEY_PAD_UP:
         gMemcardSetup.mLastController=parameter;
         m_SaveGameList.ScrollPrev();
         break;
-    case 0x911C0A4Bu:
+    case FE_KEY_PAD_DOWN:
         gMemcardSetup.mLastController=parameter;
         m_SaveGameList.ScrollNext();
         break;
-    case 0x911AB364u:
-        cFEng::Get()->SendGameNotification(0x8867412Du,MemoryCard::GetInstance()->GetScreen()->GetPackageName(),0xFF);
+    case FE_KEY_PAD_BACK:
+        cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED_UINT,MemoryCard::GetInstance()->GetScreen()->GetPackageName(),FE_MSG_ALL_PLAYERS);
         gMemcardSetup.mLastController=parameter;
         break;
-    case 0xEB29392Au:
-        if(m_LastMsg==0x406415E3u)
-            static_cast<FEMemWidget*>(m_SaveGameList.GetSelectedDatum())->Act(GetPackageName(),0x406415E3u);
+    case FE_MSG_MEMORY_CARD_LIST_RESPONSE_UINT:
+        if(m_LastMsg==FE_MSG_PAD_ACCEPT)
+            static_cast<FEMemWidget*>(m_SaveGameList.GetSelectedDatum())->Act(GetPackageName(),FE_MSG_PAD_ACCEPT);
         break;
-    case 0xC98356BAu:
+    case FE_KEY_INPUT_NOTIFICATION:
         if(!m_Initialized) {
             m_Initialized=1;
             UIMemcardBase* screen=MemoryCard::GetInstance()->GetScreen();
@@ -964,18 +964,18 @@ void UIMemcardList::NotificationMessage(unsigned int message,FEObject*,unsigned 
             }
             FEPackage* package=cFEng::Get()->FindPackage("MC_List.fng");
             if(package) {
-                FEObject* object=package->FindObjectByHash(0x47FF4E7Cu);
-                if(object) {
-                    FEScript* script=object->FindScript(0x0013C37Bu);
+                FEObject* feObject=package->FindObjectByHash(FE_KEY_SCREEN_ANIMATION_TARGET);
+                if(feObject) {
+                    FEScript* script=feObject->FindScript(FE_KEY_CALL);
                     if(script) {
-                        object->SetScript(script,false);
+                        feObject->SetScript(script,false);
                         script->CurTime=0;
                     }
                 }
             }
         }
         break;
-    case 0x9803F6E2u:
+    case FE_KEY_UPDATE_MOUSE_SELECTION:
         m_SaveGameList.UpdateMousePC();
         break;
     default: break;
@@ -991,9 +991,9 @@ void UIMemcardBase::ExitComplete()
         const unsigned int operation=gMemcardSetup.mOp;
         const unsigned int prompt=gMemcardSetup.mPreviousPrompt;
         if(!FEDatabase->bProfileLoaded ||
-           ((operation&0xF0)==0x10 && gMemcardSetup.mLastMessage==0x8867412Du) ||
-           prompt==0x01000000u || prompt==0x03000000u || prompt==0x05000000u) {
-            gMemcardSetup.mOp=(operation&0xFFFFFFF1u)|1u;
+           ((operation&FE_CARD_COMMAND_MASK)==MCO_LoadList && gMemcardSetup.mLastMessage==FE_KEY_MEMORY_CARD_OPERATION_CANCELLED_UINT) ||
+           prompt==MCP_Create_UINT || prompt==MCP_DismissMe_UINT || prompt==MCP_ConfirmDestoryCreate_UINT) {
+            gMemcardSetup.mOp=(operation&FE_CARD_MODAL_MASK_UINT)|1u;
             FEDatabase->RestoreFromBackupDB();
             FEDatabase->SetGameMode(eFE_GAME_MODE_CAREER_MANAGER);
         } else {
@@ -1002,9 +1002,9 @@ void UIMemcardBase::ExitComplete()
             else career->StartNewCareer(true);
         }
     }
-    if(gMemcardSetup.mOp&0x400000u) {
+    if(gMemcardSetup.mOp&MCE_RivalFlow_UINT) {
         uiRepSheetRivalFlow::Get()->Next();
-    } else if(gMemcardSetup.mOp&0x10000u) {
+    } else if(gMemcardSetup.mOp&MCE_ChallengeSeries_UINT) {
         if(TheGameFlowManager.GetState()==GAMEFLOW_STATE_IN_FRONTEND) {
             cFEng::Get()->QueuePackagePop(1);
             if(FEDatabase->bProfileLoaded) {
@@ -1014,7 +1014,7 @@ void UIMemcardBase::ExitComplete()
             }
         } else new EQuitToFE(GARAGETYPE_MAIN_FE,0);
     } else {
-        switch(gMemcardSetup.mOp&0xFu) {
+        switch(gMemcardSetup.mOp&FE_CARD_METHOD_MASK) {
         case 3:
             cFEng::Get()->QueuePackagePop(1);
             cFEng::Get()->QueuePackageSwitch(gMemcardSetup.mToScreen,MemoryCard::GetInstance()->m_nPlayer,0,false);
@@ -1041,10 +1041,10 @@ void UIMemcardBase::ExitComplete()
     if(package && package->GetParentPackage()) package->GetParentPackage()->SetInputEnabled(true);
     gMemcardSetup.Complete(gMemcardSetup.mLastMessage);
     if(MemoryCard::GetInstance()->m_bInBootSequence) {
-        BootFlowManager::Get()->ChangeToNextBootFlowScreen(0xFF);
+        BootFlowManager::Get()->ChangeToNextBootFlowScreen(FE_MSG_ALL_PLAYERS);
         MemoryCard::GetInstance()->EndBootSequence();
     }
-    FEngEnqueueGameMessage(cFEng::Get(), 0x7E998E5Eu,0,0);
+    FEngEnqueueGameMessage(cFEng::Get(), FE_KEY_MEMORY_CARD_OPERATION_COMPLETE,0,0);
     MemoryCard::GetInstance()->SetMemcardScreenShowing(false);
     if(MemoryCard::GetInstance()->monitoringEnabled_) MemoryCard::GetInstance()->SetMonitor(false);
 }

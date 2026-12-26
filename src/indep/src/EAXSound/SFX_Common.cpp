@@ -1,42 +1,36 @@
+#include "../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 #include "../generated/messages/MMiscSound.h"
 #include "SND_GEN/MAIN_AEMS.h"
 #include "../generated/messages/MMiscSound.h"
 #include "SFX_Common.hpp"
 
-// PC TypeInfo 0x8efa40; all four original fields traced.
-SndBase::TypeInfo SFX_Common::s_TypeInfo = {static_cast<int>(0x40u), const_cast<char*>("SFX_Common"), &SndBase::s_TypeInfo, &SFX_Common::CreateObject};
-
+SndBase::TypeInfo SFX_Common::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_COMMON), const_cast<char*>("SFX_Common"), &SndBase::s_TypeInfo, &SFX_Common::CreateObject};
 
 SndBase::TypeInfo* SFX_Common::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* SFX_Common::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
 
-
-void SFX_Common::AttachController(SFXCTL* control )
+void SFX_Common::AttachController(SFXCTL* psfxctl )
 {
 
 }
-
 
 void SFX_Common::Destroy()
 {
 
 }
 
-
 void SFX_Common::UpdateParams(float t )
 {
 
 }
-
 
 SFX_Common::~SFX_Common()
 {
@@ -46,7 +40,6 @@ SFX_Common::~SFX_Common()
     delete m_pPursuitBreakStart; m_pPursuitBreakStart=0;
     delete m_pPursuitBreakEnd; m_pPursuitBreakEnd=0;
 }
-
 
 void SFX_Common::MsgPlayMiscSound(const MMiscSound& message)
 {
@@ -70,7 +63,6 @@ void SFX_Common::MsgPlayMiscSound(const MMiscSound& message)
         break;
     }
 }
-
 
 void SFX_Common::ProcessUpdate()
 {
@@ -106,7 +98,6 @@ void SFX_Common::ProcessUpdate()
     for (int i=0;i<5;++i) output[i]=0;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SFX_Common::SFX_Common()
     : mMsgMiscSound(Hermes::Handler::PcCreateMember<MMiscSound>(this, &SFX_Common::MsgPlayMiscSound, UCrc32("Snd"), 0))
 {
@@ -116,7 +107,6 @@ SFX_Common::SFX_Common()
     m_pPursuitBreakEnd = 0;
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 SndBase* SFX_Common::CreateObject(unsigned int allocator)
 {
     if (allocator == 0)

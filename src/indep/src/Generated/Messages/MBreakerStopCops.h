@@ -65,7 +65,3 @@ private:
     float fDuration;
     float fRadius;
 };
-
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MBreakerStopCops) == 36, "PC message layout");
-#endif

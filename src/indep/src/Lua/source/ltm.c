@@ -1,10 +1,3 @@
-/*
-** $Id: ltm.c,v 1.106 2003/04/03 13:35:34 roberto Exp $
-** Tag methods
-** See Copyright Notice in lua.h
-*/
-
-
 #include <string.h>
 
 #define ltm_c
@@ -17,15 +10,12 @@
 #include "ltable.h"
 #include "ltm.h"
 
-
-
 __declspec(selectany) const char *const luaT_typenames[] = {
   "nil", "boolean", "userdata", "number",
   "string", "table", "function", "userdata", "thread"
 };
 
-
-__declspec(selectany) __declspec(align(4)) const char *const luaT_eventname[] = {  /* ORDER TM */
+__declspec(selectany) __declspec(align(4)) const char *const luaT_eventname[] = {
     "__index", "__newindex",
     "__gc", "__mode", "__eq",
     "__add", "__sub", "__mul", "__div",
@@ -37,25 +27,19 @@ void luaT_init (lua_State *L) {
   int i;
   for (i=0; i<TM_N; i++) {
     G(L)->tmname[i] = luaS_new(L, luaT_eventname[i]);
-    luaS_fix(G(L)->tmname[i]);  /* never collect these names */
+    luaS_fix(G(L)->tmname[i]);
   }
 }
 
-
-/*
-** function to be used with macro "fasttm": optimized for absence of
-** tag methods
-*/
 const TObject *luaT_gettm (Table *events, TMS event, TString *ename) {
   const TObject *tm = luaH_getstr(events, ename);
-  lua_assert(event <= TM_EQ);
-  if (ttisnil(tm)) {  /* no tag method? */
-    events->flags |= cast(lu_byte, 1u<<event);  /* cache this fact */
+
+  if (ttisnil(tm)) {
+    events->flags |= cast(lu_byte, 1u<<event);
     return NULL;
   }
   else return tm;
 }
-
 
 const TObject *luaT_gettmbyobj (lua_State *L, const TObject *o, TMS event) {
   TString *ename = G(L)->tmname[event];
@@ -68,4 +52,3 @@ const TObject *luaT_gettmbyobj (lua_State *L, const TObject *o, TMS event) {
       return &luaO_nilobject;
   }
 }
-

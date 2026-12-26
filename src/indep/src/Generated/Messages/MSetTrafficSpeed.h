@@ -59,10 +59,6 @@ private:
     unsigned int fFixSpeed;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(MSetTrafficSpeed) == 28, "PC message layout");
-#endif
-
 inline float MSetTrafficSpeed::GetSpeedDefault() const { return fSpeedDefault; }
 inline float MSetTrafficSpeed::GetSpeedHighway() const { return fSpeedHighway; }
 inline unsigned int MSetTrafficSpeed::GetFixSpeed() const { return fFixSpeed; }

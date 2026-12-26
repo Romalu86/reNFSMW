@@ -9,18 +9,15 @@ public:
     bool Callback(FEObject* object) ;
 };
 
-// PC 00514C40 | PS2 __22ObjectVisibilitySetterb
 inline ObjectVisibilitySetter::ObjectVisibilitySetter(bool visible)
 : Visible(visible) {}
 
-// PC 00514C60 | PS2 _$_22ObjectVisibilitySetter
 inline ObjectVisibilitySetter::~ObjectVisibilitySetter()
 {}
 
 struct FEPackageRenderInfo;
 class cFEngRender;
-// Exact original callback contract and complete PC12-byte layout. The named
-// constructor/Callback remain declaration boundaries pending their own bodies.
+
 class RenderObjectDisconnect : public FEObjectCallback
 {
 public:
@@ -31,7 +28,6 @@ public:
     bool Callback(FEObject* object) ;
 };
 
-// PC 00516790 | PS2 _$_22RenderObjectDisconnect
 inline RenderObjectDisconnect::~RenderObjectDisconnect()
 {}
 
@@ -40,29 +36,29 @@ class FEngMovieStopper : public FEObjectCallback
 {
 public:
     ~FEngMovieStopper() ;
-    bool Callback(FEObject*) ;
+    bool Callback(FEObject* obj) ;
 };
 class FEngMovieStarter : public FEObjectCallback
 {
     FEPackage* pPackage;
 public:
-    FEngMovieStarter(FEPackage*);
+    FEngMovieStarter(FEPackage* pkg);
     ~FEngMovieStarter() ;
-    bool Callback(FEObject*) ;
+    bool Callback(FEObject* obj) ;
 };
 class FEngHidePCObjects : public FEObjectCallback
 {
 public:
     ~FEngHidePCObjects() ;
-    bool Callback(FEObject*) ;
+    bool Callback(FEObject* obj) ;
 };
 class FEngTransferFlagsToChildren : public FEObjectCallback
 {
 public:
     int FlagToTransfer;
-    FEngTransferFlagsToChildren(int);
+    FEngTransferFlagsToChildren(int flag);
     ~FEngTransferFlagsToChildren() ;
-    bool Callback(FEObject*) ;
+    bool Callback(FEObject* obj) ;
 };
 
 class ObjectDirtySetter : public FEObjectCallback
@@ -70,7 +66,7 @@ class ObjectDirtySetter : public FEObjectCallback
 public:
     FEPackageRenderInfo* pRenderInfo;
     ObjectDirtySetter(); ~ObjectDirtySetter() ;
-    bool Callback(FEObject*) ;
+    bool Callback(FEObject* obj) ;
 };
 
 inline FEngMovieStarter::FEngMovieStarter(FEPackage* pkg) : pPackage(pkg)

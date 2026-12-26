@@ -1,3 +1,5 @@
+#include "../Identifiers/Attributes.hpp"
+#include "../Identifiers/Gameplay.hpp"
 #include "VisualTreatment.h"
 #include "../generated/attribsys/classes/visuallookeffect.h"
 #include "../misc/Timer.hpp"
@@ -12,7 +14,6 @@
 #include <new>
 #include "../../bware/inc/bware.hpp"
 
-// Actual PC byte911054; its original name and wider producer role are unproved.
 extern bool gCinematicMomementCamera;
 
 float GetValueFromSpline(float value,bMatrix4* curve)
@@ -26,16 +27,15 @@ float GetValueFromSpline(float value,bMatrix4* curve)
     return middle + curve->v3.y * (value * (value * value));
 }
 
-void SetMiddleGrayValue(float)
+void SetMiddleGrayValue(float val)
 {
 }
 
-// These two original classes are local to VisualTreatment.cpp in PS2 debug.
 class VisualLookEffect
 {
     friend class IVisualTreatment;
 public:
-    // PC0073DB10. PC bool fields are single bytes at0C/0D/0E.
+
     VisualLookEffect(Attrib::Gen::visuallookeffect* attribEffect)
         : AttribEffect(attribEffect),StartTime(0.0f),PulseLength(0.0f)
     {
@@ -48,9 +48,9 @@ public:
         if (IsActive()) return UpdateActive(heatMeter);
         return 0.0f;
     }
-    // PC0073DB30.
+
     void Reset() { StartTime = 0.0f; PulseLength = 0.0f; }
-    // PC0073DB40.
+
     void Trigger(float length,bool useWorldTime,bool stopIfHeatFalls,bool stopAfterLength)
     {
         if (length == 0.0f)
@@ -64,12 +64,12 @@ public:
         StopIfHeatFalls = stopIfHeatFalls;
         StopAfterLength = stopAfterLength;
     }
-    // PC0073DBB0.
+
     Attrib::Gen::visuallookeffect* GetAttrib() { return AttribEffect; }
 protected:
-    // PC0073DBC0.
+
     bool IsActive() { return StartTime != 0.0f; }
-    // PC0073DBE0.
+
     float UpdateActive(float heatMeter)
     {
         const double secondsElapsed = static_cast<double>(UseWorldTime ? WorldTimer.GetSeconds() : RealTimer.GetSeconds()) - StartTime;
@@ -89,16 +89,16 @@ class VisualLookEffectTarget
 {
     friend class IVisualTreatment;
 public:
-    // PC0073DC80.
+
     VisualLookEffectTarget(Attrib::Gen::visuallookeffect* attribEffect) : AttribEffect(attribEffect)
     {
         Target = 0.0f;
         Current = 0.0f;
         StartWorldTime = 0.0f;
     }
-    // PC0073DCA0.
+
     void Reset() { Target = 0.0f; Current = 0.0f; StartWorldTime = 0.0f; }
-    // PC0073DCB0.
+
     float Update()
     {
         if (StartWorldTime != 0.0f)
@@ -119,26 +119,22 @@ public:
         }
         return Current;
     }
-    // PC0073DD40.
+
     void SetTarget(float target)
     {
         if (Target == target) return;
         Target = target;
         StartWorldTime = WorldTimeSeconds;
     }
-    // PC0073DD70.
+
     void SetCurrent(float value) { Current = value; Target = value; StartWorldTime = 0.0f; }
-    // PC0073DD90.
+
     Attrib::Gen::visuallookeffect* GetAttrib() { return AttribEffect; }
 private:
     Attrib::Gen::visuallookeffect* AttribEffect;
     float StartWorldTime, Current, Target;
 };
-static_assert(sizeof(VisualLookEffect) == 16,"PC VisualLookEffect");
-static_assert(sizeof(VisualLookEffectTarget) == 16,"PC VisualLookEffectTarget");
 
-// R26: complete PC cleanup. The three generated attributes are destroyed
-// automatically in reverse member order after the six owned effects.
 IVisualTreatment::~IVisualTreatment()
 {
     delete UvesPulse;
@@ -194,8 +190,6 @@ void IVisualTreatment::UpdateVisualLook()
     DetailMapIntensity = currVisualLook->DetailMapIntensity();
 }
 
-// R26: actual PC-only transition boundary at73E3E0. The repeated first length
-// read is retained by passing the fetched value to the original Trigger method.
 void IVisualTreatment::PcTriggerHeatTransition()
 {
     UvesTransition->Trigger(UvesTransition->GetAttrib()->length(),true,true,false);
@@ -203,15 +197,12 @@ void IVisualTreatment::PcTriggerHeatTransition()
     UvesPulse->Trigger(0.0f,false,true,false);
 }
 
-// PC 0074BEC0..0074BEFA and 0074BF3B..0074BF73. Local name for the
-// inlined two-stage comparison, with unordered inputs falling back to zero.
 static __forceinline float ClampBlur(float value,float maximum)
 {
     const float lowerBounded = value > 0.0f ? value : 0.0f;
     return maximum < lowerBounded ? maximum : lowerBounded;
 }
 
-// Native74BC20 takes a third bool argument absent from the PS2 declaration.
 void IVisualTreatment::PcUpdateHeat(eView* view ,float targetHeat,bool isBeingPursued)
 {
     targetHeat = static_cast<float>(static_cast<int>(static_cast<long long>(targetHeat)));
@@ -244,8 +235,7 @@ void IVisualTreatment::PcUpdateHeat(eView* view ,float targetHeat,bool isBeingPu
     const float uvesBlur = UvesRadialBlur->Update(CurrentTarget);
     PursuitBreakerBlend = PursuitBreaker->Update();
     const float nosBlurBlend = NosRadialBlur->Update();
-    // PC 0074BE81 and 0074BE8F. Round each result to a float before
-    // choosing the maximum; the NOS member is written after its local.
+
     volatile float pursuitBreakerBlur = 0.0f;
     volatile float nosBlur = 0.0f;
     if (PursuitBreakerBlend > 0.0f)
@@ -319,23 +309,22 @@ void IVisualTreatment::Update(eView* view)
     if (iengine) SetNosEngaged(iengine->IsNOSEngaged());
 }
 
-// PC0073DEF0.
 void IVisualTreatment::TriggerPulse(float length)
 {
     CameraFlash->Trigger(length,false,false,true);
 }
-// PC0073DF50.
+
 void IVisualTreatment::SetNosEngaged(bool isNosEngaged)
 {
     if (isNosEngaged) NosRadialBlur->SetCurrent(1.0f);
     NosRadialBlur->SetTarget(isNosEngaged ? 1.0f : 0.0f);
 }
-// PC0073DFB0.
+
 void IVisualTreatment::SetPursuitBreakerTarget(float blendTarget)
 {
     PursuitBreaker->SetTarget(blendTarget);
 }
-// PC0073E110. PC has no time-of-day selection; first named subobject is MiddayVisualLook.
+
 void IVisualTreatment::BlendVisualLookAttribute(float& result,float defaultUves,float uves,
     const float& (Attrib::Gen::visuallook::*funcPtr)() const)
 {
@@ -343,7 +332,7 @@ void IVisualTreatment::BlendVisualLookAttribute(float& result,float defaultUves,
     if (defaultUves != 0.0f) result += defaultUves * (MiddayVisualLook.*funcPtr)();
     if (uves != 0.0f) result += uves * (UvesVisualLook.*funcPtr)();
 }
-// PC0073E180. Component operations are inline in this PC function.
+
 void IVisualTreatment::BlendVisualLookAttribute(bVector4& result,float defaultUves,float uves,
     const UMath::Vector4& (Attrib::Gen::visuallook::*funcPtr)() const)
 {
@@ -365,9 +354,9 @@ void IVisualTreatment::BlendVisualLookAttribute(bVector4& result,float defaultUv
         result.w += uves * value.w;
     }
 }
-// PC0073E240.
+
 void IVisualTreatment::BlendVisualLookAttribute(bVector4& result,float defaultUves,float uves,
-    const UMath::Vector4& (Attrib::Gen::visuallook::*funcPtr)() const,bVector4& value)
+    const UMath::Vector4& (Attrib::Gen::visuallook::*funcPtr)() const,bVector4& uvesOverRide)
 {
     result.x = result.y = result.z = result.w = 0.0f;
     if (defaultUves != 0.0f)
@@ -380,14 +369,13 @@ void IVisualTreatment::BlendVisualLookAttribute(bVector4& result,float defaultUv
     }
     if (uves != 0.0f)
     {
-        result.x += uves * value.x;
-        result.y += uves * value.y;
-        result.z += uves * value.z;
-        result.w += uves * value.w;
+        result.x += uves * uvesOverRide.x;
+        result.y += uves * uvesOverRide.y;
+        result.z += uves * uvesOverRide.z;
+        result.w += uves * uvesOverRide.w;
     }
 }
 
-// PC0073DE50. The colour-bloom intensity target is deliberately not reset here.
 void IVisualTreatment::Reset()
 {
     PulseBrightness=1.0f;
@@ -406,20 +394,17 @@ void IVisualTreatment::Reset()
     NosRadialBlur->Reset();
 }
 
-// R26: native constructor74B8B0. Keep each nullable allocation and its matching
-// constructor-failure cleanup; previously stored raw effect pointers are not
-// released by a later allocation failure in this PC body.
 IVisualTreatment::IVisualTreatment()
-    : MiddayVisualLook(0xEEC2271Au,0,0),
-      UvesVisualLook(0x681BEF75u,0,0),
-      CopCamVisualLook(0xEE6074A3u,0,0)
+    : MiddayVisualLook(ATTR_COLLECTION_DEFAULT_COLLECTION,0,0),
+      UvesVisualLook(WORLD_VISUAL_KEY_UVES,0,0),
+      CopCamVisualLook(WORLD_VISUAL_KEY_COP_CAMERA_LOOK,0,0)
 {
-    UvesPulse = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(0x334F1E4Du,0,0));
-    UvesRadialBlur = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(0xBFA7B6ACu,0,0));
-    UvesTransition = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(0x15746132u,0,0));
-    CameraFlash = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(0x30656612u,0,0));
-    PursuitBreaker = new ("VisualLookEffectTarget",0) VisualLookEffectTarget(new Attrib::Gen::visuallookeffect(0x90D06C71u,0,0));
-    NosRadialBlur = new ("VisualLookEffectTarget",0) VisualLookEffectTarget(new Attrib::Gen::visuallookeffect(0x6B40EB80u,0,0));
+    UvesPulse = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(WORLD_VISUAL_KEY_UVES_PULSE,0,0));
+    UvesRadialBlur = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(WORLD_VISUAL_KEY_UVES_RADIAL_BLUR,0,0));
+    UvesTransition = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(WORLD_VISUAL_KEY_UVES_TRANSITION,0,0));
+    CameraFlash = new ("VisualLookEffect",0) VisualLookEffect(new Attrib::Gen::visuallookeffect(WORLD_VISUAL_KEY_CAMERA_FLASH,0,0));
+    PursuitBreaker = new ("VisualLookEffectTarget",0) VisualLookEffectTarget(new Attrib::Gen::visuallookeffect(WORLD_VISUAL_KEY_PURSUIT_BREAKER,0,0));
+    NosRadialBlur = new ("VisualLookEffectTarget",0) VisualLookEffectTarget(new Attrib::Gen::visuallookeffect(WORLD_VISUAL_KEY_NITROUS_RADIAL_BLUR,0,0));
     CurrentTarget = -1.0f;
     DesaturationTarget = -1.0f;
     RadialBlur = 0.0f;

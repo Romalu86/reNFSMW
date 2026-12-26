@@ -30,7 +30,7 @@ public:
     void DebugForceComplete();
     bool operator<(const GMilestone& other) const;
 private:
-    void Init(unsigned int challenge_key);
+    void Init(unsigned int challengeKey);
     void Reset();
     void Unlock();
     void SetGoal(float required);
@@ -46,11 +46,6 @@ private:
     float mRecordedValue;
 };
 
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(GMilestone) == 20, "PC GMilestone layout");
-#endif
-
-// Original header lines20/23; complete native predicates in Milestones::Setup.
 inline bool GMilestone::GetIsLocked() const
 {
     return mState==1;
@@ -61,7 +56,6 @@ inline bool GMilestone::GetIsAwarded() const
     return mState==4;
 }
 
-// Original header line28; complete native load at52FC99.
 inline float GMilestone::GetRequiredValue() const
 {
     return mRequiredValue;

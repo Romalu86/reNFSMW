@@ -3,7 +3,7 @@
 #include "../../../../feng/FEString.h"
 #include "../../../database/RaceDB.hpp"
 class uiRapSheetMain : public UIWidgetMenu {
-public: uiRapSheetMain(ScreenConstructorData*); ~uiRapSheetMain() ; void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+public: uiRapSheetMain(ScreenConstructorData* sd); ~uiRapSheetMain() ; void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ;
 private: void RefreshHeader(); unsigned int button_pressed; unsigned int focusedButtonHash_;
 };
 

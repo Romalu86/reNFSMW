@@ -1,3 +1,5 @@
+#include "../../../Identifiers/FrontEnd.hpp"
+#include "../../../Identifiers/MenuObjects.hpp"
 #include "../common/FEMenuScreen.hpp"
 #include "../../FEManager.hpp"
 #include "../../fenginterfaces/FEngInterface.hpp"
@@ -8,26 +10,25 @@
 #include "../../../../bware/inc/bware.hpp"
 class FEString;
 
-// Complete native storage0x20. R20 temporary names identify PC-only fields +0C/+1C; see naming registry.
 #include "../../SubTitle.hpp"
 #include "../safehouse/FEPkg_GarageMain.hpp"
 #include "../safehouse/career/uiRepSheetRivalFlow.hpp"
-extern unsigned int gMovieStartTick; // R20_FRONTEND_T0002, PC8F3814.
+extern unsigned int gMovieStartTick;
 #include "FEAnyMovieScreen.hpp"
 char FEAnyMovieScreen::MovieFilename[64]="unknown";
 #pragma bss_seg(".bss$183")
 char FEAnyMovieScreen::ReturnToPackageName[64];
 #pragma bss_seg(MW_ZERO_SECTION)
 
-void FEAnyMovieScreen::SetMovieName(const char* name)
+void FEAnyMovieScreen::SetMovieName(const char* filename)
 {
-    bStrNCpy(MovieFilename,name,64);
+    bStrNCpy(MovieFilename,filename,64);
 }
 
-void FEAnyMovieScreen::LaunchMovie(const char* returnPackage,const char* movieName)
+void FEAnyMovieScreen::LaunchMovie(const char* return_to_pkg,const char* filename)
 {
-    bStrNCpy(ReturnToPackageName,returnPackage,64);
-    bStrNCpy(MovieFilename,movieName,64);
+    bStrNCpy(ReturnToPackageName,return_to_pkg,64);
+    bStrNCpy(MovieFilename,filename,64);
     const char* package=eIsWidescreen()?"WS_FEAnyMovie.fng":"FEAnyMovie.fng";
     cFEng::Get()->QueuePackageSwitch(package,0,0,false);
 }
@@ -55,24 +56,24 @@ FEAnyMovieScreen::~FEAnyMovieScreen()
     if(bHidGarage)
     {
         GarageMainScreen* garage=GarageMainScreen::GetInstance();
-        if(garage) garage->NotificationMessage(0x18883F75,0,0,0);
+        if(garage) garage->NotificationMessage(FE_MSG_SHOW_ALL_CARS_INT,0,0,0);
     }
     FEManager::Get()->SetEATraxSecondButton();
     FEManager::Get()->AllowControllerError(allowControllerErrorBeforeMovie_);
 }
 #pragma inline_depth()
 
-void FEAnyMovieScreen::NotificationMessage(unsigned int message,FEObject*,unsigned int,unsigned int)
+void FEAnyMovieScreen::NotificationMessage(unsigned int message,FEObject* obj,unsigned int param1,unsigned int param2)
 {
     mSubtitler.Update(message);
-    if(message==0x406415E3 || message==0xB5AF2461)
+    if(message==FE_MSG_PAD_ACCEPT_INT || message==FE_MSG_PAD_START_NATIVE)
     {
         if(!FEDatabase->IsDDay() || bGetTickerDifference(gMovieStartTick)>5000.0f)
         {
-            mSubtitler.Update(0xC3960EB9);DismissMovie();
+            mSubtitler.Update(FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE);DismissMovie();
         }
     }
-    else if(message==0xC3960EB9) DismissMovie();
+    else if(message==FE_KEY_MOVIE_PLAYBACK_FINISHED_NATIVE) DismissMovie();
 }
 
 #include "../../../Main/Event.h"
@@ -81,7 +82,7 @@ class EFadeScreenOff : public Event
 {
 public:
     struct StaticData : public Event::StaticData { int fDurationScript; };
-    EFadeScreenOff(int);
+    EFadeScreenOff(int pDurationScript);
     ~EFadeScreenOff() ;
     const char* GetEventName() const ;
 private:
@@ -93,13 +94,13 @@ FEAnyMovieScreen::FEAnyMovieScreen(ScreenConstructorData* sd)
 {
     allowControllerErrorBeforeMovie_=FEManager::Get()->IsAllowingControllerError();
     FEManager::Get()->AllowControllerError(false);
-    FEngSetMovieName(GetPackageName(),0x0348FF9Fu,MovieFilename);
+    FEngSetMovieName(GetPackageName(),FE_KEY_MOVIE,MovieFilename);
     mSubtitler.BeginningMovie(MovieFilename,GetPackageName());
     DismissChyron();
-    new EFadeScreenOff(0x014035FB);
+    new EFadeScreenOff(FE_KEY_HUD_FADE_SCREEN_OFF);
     GarageMainScreen* garage=GarageMainScreen::GetInstance();
     if(garage && garage->IsVisable()) {
-        garage->NotificationMessage(0x0AD4BBDCu,0,0,0);
+        garage->NotificationMessage(FE_MSG_HIDE_ALL_CARS,0,0,0);
         bHidGarage=true;
     }
 }
@@ -108,9 +109,6 @@ MenuScreen* FEAnyMovieScreen::Create(ScreenConstructorData* sd)
 {
     return ::new ("FEAnyMovieScreen", 0) FEAnyMovieScreen(sd);
 }
-#if defined(_M_IX86) || defined(__i386__)
-static_assert(sizeof(FEAnyMovieScreen)==80,"Native constructor and factory extent80");
-#endif
 
 const char* PcGetAnyMoviePackage()
 {

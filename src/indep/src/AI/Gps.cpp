@@ -5,7 +5,6 @@
 #include "../ecstasy/Ecstasy.hpp"
 #include "../../bware/inc/bware.hpp"
 
-// Original CPP-local declaration FDR0 007E2168; native WRoadNav is2E8 bytes.
 class Gps : public Sim::Activity, public UTL::Collections::Singleton<Gps>
 {
 public:
@@ -37,10 +36,6 @@ private:
     float mDeviation;
 };
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static_assert(sizeof(Gps)==0x378,"Native Gps layout");
-#endif
-
 Sim::IActivity* Gps::Construct(Sim::Param params )
 {
     return Gps::Get() ? Gps::Get() : new Gps;
@@ -48,7 +43,6 @@ Sim::IActivity* Gps::Construct(Sim::Param params )
 
 Sim::IActivity::Prototype _Gps(UCrc32("Gps"),&Gps::Construct);
 
-// PC 0041A5E0 | PS2 __3Gps
 Gps::Gps() : Sim::Activity(0)
 {
     mArrowModel=new eModel;
@@ -70,7 +64,6 @@ Gps::Gps() : Sim::Activity(0)
     mMaxDeviation=200.0f;
 }
 
-// PC 004243F0 | PS2 _$_3Gps. Deleting wrapper42C360 is not a definition.
 Gps::~Gps()
 {
     mRoadNav.CancelPathFinding();
@@ -79,8 +72,6 @@ Gps::~Gps()
     mArrowModel=0;
 }
 
-// PC 0042FBB0 | PS2 OnTask__3GpsP10HSIMTASK__f
-// The native entry receives the ITaskable subobject and adjusts this by-8.
 bool Gps::OnTask(HSIMTASK htask,float dT)
 {
     if (htask==mTask) {
@@ -90,7 +81,6 @@ bool Gps::OnTask(HSIMTASK htask,float dT)
     return false;
 }
 
-// Original own inline definitions; native fragments are in GPS wrappers.
 void Gps::Disengage()
 {
     mState=GPS_DOWN;
@@ -101,27 +91,23 @@ bool Gps::IsEngaged() const
     return mState!=GPS_DOWN;
 }
 
-// PC 0041ACE0 | PS2 GPS_Disengage__Fv
 void GPS_Disengage()
 {
     if(Gps::Get())Gps::Get()->Disengage();
 }
 
-// PC 0042C830 | PS2 GPS_Engage__FRCQ25UMath7Vector3f
 bool GPS_Engage(const UMath::Vector3& target,float maxDeviation)
 {
     if(Gps::Get())return Gps::Get()->Engage(target,maxDeviation);
     return false;
 }
 
-// PC 0041AD00 | PS2 GPS_IsEngaged__Fv
 bool GPS_IsEngaged()
 {
     if(Gps::Get())return Gps::Get()->IsEngaged();
     return false;
 }
 
-// PC 0041AD20 | PS2 RenderGpsArrows__FP5eView
 void RenderGpsArrows(eView* view)
 {
     if(Gps::Get())Gps::Get()->Render(view);

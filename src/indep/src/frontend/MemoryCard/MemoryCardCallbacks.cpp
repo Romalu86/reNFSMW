@@ -1,3 +1,6 @@
+#include "../../Identifiers/InterfaceValues.hpp"
+#include "../../Identifiers/FrontEnd.hpp"
+#include "../../Identifiers/MenuObjects.hpp"
 #include "MemoryCardHelper.hpp"
 #include "MemoryCardImp.hpp"
 #include "../database/FEDatabase.hpp"
@@ -5,13 +8,10 @@
 #include "../menuscreens/Memcard/uiMemcardInterface.hpp"
 #include "../fenginterfaces/FEngInterface.hpp"
 #include "../../../bware/inc/bware.hpp"
-// Original MemcardCallbacks definitions are CPP-owned; no invented header.
-
 void MemcardCallbacks::ClearMessage()
 {
     if(!GetMemcard()->m_bInAutoSave) JLog(MJ_ClearMessage);
 }
-
 void MemcardCallbacks::SaveCheckDone(RealmcIface::TaskResult result ,RealmcIface::CardStatus status )
 {
     JLog(MJ_SaveCheckDone);
@@ -41,7 +41,7 @@ void MemcardCallbacks::DeleteDone(const char* filename)
         FEDatabase->DefaultProfile();FEDatabase->bProfileLoaded=false;
     }
     GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
-    cFEng::Get()->SendGameNotification(0x461A18EE,GetScreen()->GetPackageName(),0xFF);
+    cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_UPDATE,GetScreen()->GetPackageName(),FE_MSG_ALL_PLAYERS);
 }
 
 RealmcIface::TaskStatus MemcardCallbacks::LoadReady(const char* entryName,unsigned int headerSize,unsigned int bodySize,char*& headerData,char*& bodyData)
@@ -85,7 +85,7 @@ void MemcardCallbacks::FindEntriesDone(RealmcIface::CardStatus status)
         if(GetMemcard()->m_bFoundAutoSaveFile) GetMemcard()->HandleAutoSaveOverwriteMessage();
         else GetMemcard()->DoAutoSave();
     }
-    else cFEng::Get()->SendGameNotification(0x5A051729,GetScreen()->GetPackageName(),0xFF);
+    else cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_STATUS_CHANGED_INT,GetScreen()->GetPackageName(),FE_MSG_ALL_PLAYERS);
 }
 
 void MemcardCallbacks::BootupCheckDone(RealmcIface::CardStatus status,RealmcIface::BootupCheckResults res)
@@ -98,13 +98,13 @@ void MemcardCallbacks::BootupCheckDone(RealmcIface::CardStatus status,RealmcIfac
     GetMemcard()->m_pImp->BootupCheckDone(status,&res);
     GetMemcard()->m_bBootFoundFile=res.mEntryFound;
     if(GetMemcard()->m_bRetryBootCheck) GetScreen()->SetStringCheckingCard();
-    else cFEng::Get()->SendGameNotification(0x461A18EE,GetScreen()->GetPackageName(),0xFF);
+    else cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_UPDATE,GetScreen()->GetPackageName(),FE_MSG_ALL_PLAYERS);
 }
 
 void MemcardCallbacks::CardChecked(const RealmcIface::CardInfo* info)
 {
     JLog(MJ_CardChecked);JLog(info);
-    unsigned int message=0x8867412D;
+    unsigned int message=FE_KEY_MEMORY_CARD_OPERATION_CANCELLED;
     if(GetMemcard()->m_bCheckingCardForAutoSave)
     {
         GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
@@ -122,11 +122,11 @@ void MemcardCallbacks::CardChecked(const RealmcIface::CardInfo* info)
         }
     }
     GetMemcard()->m_pIMemcard->SetMessage(RealmcIface::MESSAGE_SHOW,1);
-    if(info->mStatus==RealmcIface::STATUS_OK) message=0x461A18EE;
+    if(info->mStatus==RealmcIface::STATUS_OK) message=FE_MSG_MEMORY_CARD_UPDATE;
     GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
     GetMemcard()->m_LastError=static_cast<unsigned short>(info->mStatus);
     UIMemcardBase* screen=GetScreen();
-    if(message && screen) cFEng::Get()->SendGameNotification(message,screen->GetPackageName(),0xFF);
+    if(message && screen) cFEng::Get()->SendGameNotification(message,screen->GetPackageName(),FE_MSG_ALL_PLAYERS);
 }
 
 void MemcardCallbacks::CardChanged(RealmcIface::TaskResult result, RealmcIface::CardStatus status)
@@ -142,7 +142,7 @@ void MemcardCallbacks::CardChanged(RealmcIface::TaskResult result, RealmcIface::
             if (packages)
             {
                 for (FEPackage* package = packages->GetFirstPackage(); package; package = package->GetNext())
-                    frontend->GetEngine()->QueueMessage(0x3A2BE557u, 0, package, MsgTarget_Game, 0);
+                    frontend->GetEngine()->QueueMessage(FE_MSG_PROFILE_OPERATION_COMPLETE, 0, package, MsgTarget_Game, 0);
             }
             return;
         }
@@ -154,7 +154,7 @@ void MemcardCallbacks::CardChanged(RealmcIface::TaskResult result, RealmcIface::
         if (packages)
         {
             for (FEPackage* package = packages->GetFirstPackage(); package; package = package->GetNext())
-                frontend->GetEngine()->QueueMessage(0x8867412Du, 0, package, MsgTarget_Game, 0);
+                frontend->GetEngine()->QueueMessage(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED_UINT, 0, package, MsgTarget_Game, 0);
         }
     }
 }
@@ -167,19 +167,19 @@ void MemcardCallbacks::CardRemoved()
     if(GetMemcard()->m_bCheckingCardForOverwrite)
     {
         UIMemcardBase* screen=GetScreen();
-        if(gMemcardSetup.GetCommand()!=0xB0 && !screen)
-            MemcardEnter(0,0,0x91,0,0,0,0);
+        if(gMemcardSetup.GetCommand()!=MCO_AutoSave && !screen)
+            MemcardEnter(0,0,FE_CARD_OPERATION_SHOW_AUTO_SAVE_ERROR,0,0,0,0);
         else screen->HandleAutoSaveError();
         return;
     }
     if(FEDatabase->GetGameplaySettings()->AutoSaveOn) GetMemcard()->m_bCardRemoved=true;
     FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
-    if(FEDatabase->IsOptionsMode()) FEngEnqueueGameMessage(cFEng::Get(), 0x7E998E5E,0,0xFF);
+    if(FEDatabase->IsOptionsMode()) FEngEnqueueGameMessage(cFEng::Get(), FE_KEY_MEMORY_CARD_OPERATION_COMPLETE_INT,0,FE_MSG_ALL_PLAYERS);
 }
 
-void MemcardCallbacks::SetAutosaveDone(RealmcIface::TaskResult result,RealmcIface::CardStatus status,RealmcIface::AutosaveState flag)
+void MemcardCallbacks::SetAutosaveDone(RealmcIface::TaskResult res,RealmcIface::CardStatus status,RealmcIface::AutosaveState flag)
 {
-    JLog(MJ_SetAutosaveDone);JLog(result);JLog(status);
+    JLog(MJ_SetAutosaveDone);JLog(res);JLog(status);
     flag=static_cast<RealmcIface::AutosaveState>(Joylog::AddOrGetData(static_cast<unsigned int>(flag),32,JOYLOG_CHANNEL_MEMORY_CARD));
     GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
     GetMemcard()->m_bAutoSave=flag==RealmcIface::AUTOSAVE_ENABLE;
@@ -190,15 +190,15 @@ void MemcardCallbacks::SetAutosaveDone(RealmcIface::TaskResult result,RealmcIfac
         GetMemcard()->m_bDisablingAutoSaveForSave=false;
         GetMemcard()->ShowMessages(true);
         const char* name=GetMemcard()->m_bMemcardScreenShowing?gMemcardSetup.mMemScreen:0;
-        cFEng::Get()->QueueGameMessage(0xC6C6B68F,name,0xFF);return;
+        cFEng::Get()->QueueGameMessage(FE_MSG_MEMORY_CARD_LIST_REFRESH_NATIVE,name,FE_MSG_ALL_PLAYERS);return;
     }
-    unsigned int message=0x461A18EE;
+    unsigned int message=FE_MSG_MEMORY_CARD_UPDATE;
     if(status!=RealmcIface::STATUS_OK && flag!=RealmcIface::AUTOSAVE_ENABLE)
     {
-        if(status==RealmcIface::STATUS_NO_CARD || status==RealmcIface::STATUS_CARD_REMOVED) message=0xB57FDB17;
+        if(status==RealmcIface::STATUS_NO_CARD || status==RealmcIface::STATUS_CARD_REMOVED) message=FE_MSG_MEMORY_CARD_REMOVED;
         FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
     }
-    if(gMemcardSetup.mPreviousCommand==0x20) message=0xA4BB7AE1;
+    if(gMemcardSetup.mPreviousCommand==MCO_BootList) message=FE_MSG_MEMORY_CARD_COMMAND_FINISHED;
     if(GetMemcard()->m_bInAutoSave)
     {
         if(flag!=RealmcIface::AUTOSAVE_ENABLE && FEDatabase->GetGameplaySettings()->AutoSaveOn)
@@ -208,7 +208,7 @@ void MemcardCallbacks::SetAutosaveDone(RealmcIface::TaskResult result,RealmcIfac
         }
         GetMemcard()->EndAutoSave();
     }
-    else FEngEnqueueGameMessage(cFEng::Get(), message,0,0xFF);
+    else FEngEnqueueGameMessage(cFEng::Get(), message,0,FE_MSG_ALL_PLAYERS);
     if(flag==RealmcIface::AUTOSAVE_ENABLE)
     {
         FEDatabase->GetGameplaySettings()->AutoSaveOn=true;
@@ -224,10 +224,10 @@ void MemcardCallbacks::SetMonitorDone(RealmcIface::CardStatus status,RealmcIface
     state=static_cast<RealmcIface::MonitorState>(Joylog::AddOrGetData(static_cast<unsigned int>(state),16,JOYLOG_CHANNEL_MEMORY_CARD));
     GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
     GetMemcard()->monitoringEnabled_=state==RealmcIface::MONITOR_ON || state==RealmcIface::MONITOR_ON_USER_CANCELLED;
-    if(state==RealmcIface::MONITOR_ON) message=checkedStatus==RealmcIface::STATUS_OK?0x54B3AC6C:0x8867412D;
-    else if(FEngPackageIsPushed(cFEng::Get(), "MC_List.fng")) message=0xEB29392A;
-    else if(GetMemcard()->m_bMemcardScreenShowing) message=0x8867412D;
-    FEngEnqueueGameMessage(cFEng::Get(), message,0,0xFF);
+    if(state==RealmcIface::MONITOR_ON) message=checkedStatus==RealmcIface::STATUS_OK?FE_MSG_MEMORY_CARD_CHECK_READY:FE_KEY_MEMORY_CARD_OPERATION_CANCELLED;
+    else if(FEngPackageIsPushed(cFEng::Get(), "MC_List.fng")) message=FE_MSG_MEMORY_CARD_LIST_RESPONSE;
+    else if(GetMemcard()->m_bMemcardScreenShowing) message=FE_KEY_MEMORY_CARD_OPERATION_CANCELLED;
+    FEngEnqueueGameMessage(cFEng::Get(), message,0,FE_MSG_ALL_PLAYERS);
 }
 
 void MemcardCallbacks::LoadDone(const char* filename)
@@ -236,9 +236,9 @@ void MemcardCallbacks::LoadDone(const char* filename)
     JLog(GetMemcard()->m_Header,8);
     char* data=GetMemcard()->m_pBuffer;int size=static_cast<int>(GetMemcard()->m_DataSize);
     JLog(data,size);
-    unsigned int version=GetMemcard()->m_Header[0],storedSize=GetMemcard()->m_Header[1];
+    unsigned int iStoredVersion=GetMemcard()->m_Header[0],iStoredSize=GetMemcard()->m_Header[1];
     GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
-    if(version==0x10D && storedSize==GetMemcard()->m_DataSize && GetMemcard()->m_Type==MemoryCard::ST_PROFILE)
+    if(iStoredVersion==FE_PROFILE_SAVE_VERSION && iStoredSize==GetMemcard()->m_DataSize && GetMemcard()->m_Type==MemoryCard::ST_PROFILE)
     {
         if(FEDatabase->LoadUserProfileFromBuffer(GetMemcard()->m_pBuffer,static_cast<int>(GetMemcard()->m_DataSize),GetMemcard()->m_nPlayer))
         {
@@ -246,7 +246,7 @@ void MemcardCallbacks::LoadDone(const char* filename)
             if(GetMemcard()->m_nPlayer!=0)
             {
                 if(GetMemcard()->m_pBuffer) { bFree(GetMemcard()->m_pBuffer);GetMemcard()->m_pBuffer=0; }
-                FEngEnqueueGameMessage(cFEng::Get(), 0x461A18EE,0,0xFF);return;
+                FEngEnqueueGameMessage(cFEng::Get(), FE_MSG_MEMORY_CARD_UPDATE,0,FE_MSG_ALL_PLAYERS);return;
             }
             FEDatabase->bProfileLoaded=true;GetMemcard()->m_bCardRemoved=false;
             if(FEDatabase->GetGameplaySettings()->AutoSaveOn)
@@ -256,7 +256,7 @@ void MemcardCallbacks::LoadDone(const char* filename)
             }
             else
             {
-                const unsigned int message=gMemcardSetup.GetCommand()==0x20?0xA4BB7AE1:0x461A18EE;
+                const unsigned int message=gMemcardSetup.GetCommand()==MCO_BootList?FE_MSG_MEMORY_CARD_COMMAND_FINISHED:FE_MSG_MEMORY_CARD_UPDATE;
                 cFEng* frontend=cFEng::Get();
                 FEPackageList* list=frontend->GetEngine()->GetPackageList();
                 if (list)
@@ -267,12 +267,12 @@ void MemcardCallbacks::LoadDone(const char* filename)
         else
         {
             GetMemcard()->ShowMessages(false);FEDatabase->RestoreFromBackupDB();
-            FEngEnqueueGameMessage(cFEng::Get(), 0xF35D144E,0,0xFF);
+            FEngEnqueueGameMessage(cFEng::Get(), FE_MSG_MEMORY_CARD_BUSY,0,FE_MSG_ALL_PLAYERS);
         }
     }
     else
     {
-        FEDatabase->RestoreFromBackupDB();FEngEnqueueGameMessage(cFEng::Get(), 0xF35D144E,0,0xFF);
+        FEDatabase->RestoreFromBackupDB();FEngEnqueueGameMessage(cFEng::Get(), FE_MSG_MEMORY_CARD_BUSY,0,FE_MSG_ALL_PLAYERS);
     }
     if(GetMemcard()->m_pBuffer) { bFree(GetMemcard()->m_pBuffer);GetMemcard()->m_pBuffer=0; }
     FEDatabase->DeallocBackupDB();
@@ -288,49 +288,49 @@ UIMemcardBase* MemcardCallbacks::GetScreen()
     return GetMemcard()->m_pFEScreen;
 }
 
-// Original DisplayUnicode PC operation, completely inline in DisplayMessage.
+
 void DisplayUnicode(const wchar_t* str)
 {
     const wchar_t* pWChar=str;
     while(*pWChar) ++pWChar;
 }
 
-// PC00519390..005193E0, original named DisplayMessage caller relationship.
+
 void DisplayMessage(const wchar_t* msg,unsigned int count,const wchar_t** str)
 {
     DisplayUnicode(msg);
     if (count) for(unsigned int i=0;i<count;++i) DisplayUnicode(str[i]);
 }
 
-// PC00560980..00560BC1. All three native options are read in the final UI call.
-void MemcardCallbacks::ShowMessage(const wchar_t* message,unsigned int count,const wchar_t** options)
+
+void MemcardCallbacks::ShowMessage(const wchar_t* message,unsigned int nOptions,const wchar_t** options)
 {
     JLog(MJ_ShowMesssage);
     JLog(message);
-    JLog(count);
-    for(unsigned int i=0;i<count;++i) JLog(options[i]);
-    DisplayMessage(message,count,options);
+    JLog(nOptions);
+    for(unsigned int i=0;i<nOptions;++i) JLog(options[i]);
+    DisplayMessage(message,nOptions,options);
     GetMemcard()->m_bWaitingForResponse=true;
-    if(GetMemcard()->m_bInAutoSave && gMemcardSetup.GetCommand()!=0xB0) {
-        if(!count) {
+    if(GetMemcard()->m_bInAutoSave && gMemcardSetup.GetCommand()!=MCO_AutoSave) {
+        if(!nOptions) {
             GetMemcard()->m_bWaitingForResponse=false;
             return;
         }
-        GetMemcard()->m_PendingMessage=::new (__FILE__,__LINE__) MemoryCardMessage(message,count,options);
+        GetMemcard()->m_PendingMessage=::new (__FILE__,__LINE__) MemoryCardMessage(message,nOptions,options);
         GetMemcard()->HandleAutoSaveError();
         return;
     }
-    if(GetMemcard()->m_MemOp>=MemoryCard::MO_FakeLoad && GetMemcard()->m_MemOp<=MemoryCard::MO_LoadYNCF && !count) return;
+    if(GetMemcard()->m_MemOp>=MemoryCard::MO_FakeLoad && GetMemcard()->m_MemOp<=MemoryCard::MO_LoadYNCF && !nOptions) return;
     UIMemcardBase* screen=GetScreen();
     if(!screen) return;
     if(screen->IsInButtonAnimation()) {
         GetMemcard()->ReleasePendingMessage();
-        GetMemcard()->m_PendingMessage=::new ("Memcard Msg", 0) MemoryCardMessage(message,count,options);
+        GetMemcard()->m_PendingMessage=::new ("Memcard Msg", 0) MemoryCardMessage(message,nOptions,options);
     } else
-        screen->ShowMessage(message,count,options[0],options[1],options[2]);
+        screen->ShowMessage(message,nOptions,options[0],options[1],options[2]);
 }
 
-// PC00526AC0..00526C8E. Original EndAutoSave whole-inline boundary retained.
+
 void MemcardCallbacks::SaveDone(const char* filename)
 {
     JLog(MJ_SaveDone);
@@ -343,16 +343,16 @@ void MemcardCallbacks::SaveDone(const char* filename)
     FEDatabase->SetOptionsDirty(false);
     GetMemcard()->m_bCardRemoved=false;
     unsigned int command=gMemcardSetup.GetCommand();
-    if(GetMemcard()->m_bManualSave && command!=0xB0) {
+    if(GetMemcard()->m_bManualSave && command!=MCO_AutoSave) {
         if(FEDatabase->GetGameplaySettings()->AutoSaveOn) {
             GetMemcard()->m_bRetryAutoSave=false;
             GetMemcard()->SetAutoSaveEnabled(true);
             return;
         }
-        FEngEnqueueGameMessage(cFEng::Get(), 0x461A18EEu,0,0);
+        FEngEnqueueGameMessage(cFEng::Get(), FE_MSG_MEMORY_CARD_UPDATE_UINT,0,0);
         return;
     }
-    if(!GetMemcard()->m_bInAutoSave && command!=0xB0) return;
+    if(!GetMemcard()->m_bInAutoSave && command!=MCO_AutoSave) return;
     GetMemcard()->m_bAutoSaveCardPulled=false;
     if(GetMemcard()->m_bRetryAutoSave) {
         GetMemcard()->ShowMessages(false);
@@ -360,17 +360,17 @@ void MemcardCallbacks::SaveDone(const char* filename)
         GetMemcard()->SetAutoSaveEnabled(true);
     }
     GetMemcard()->EndAutoSave();
-    if(gMemcardSetup.GetCommand()==0xB0)
-        FEngEnqueueGameMessage(cFEng::Get(), 0x461A18EEu,0,0);
+    if(gMemcardSetup.GetCommand()==MCO_AutoSave)
+        FEngEnqueueGameMessage(cFEng::Get(), FE_MSG_MEMORY_CARD_UPDATE_UINT,0,0);
 }
 
-// PC00526F60..005271C2; native seven-entry switch table5271C4 is separately audited.
+
 void MemcardCallbacks::Failed(RealmcIface::TaskResult result,RealmcIface::CardStatus status)
 {
     JLog(MJ_Failed);
     JLog(status);
     JLog(result);
-    unsigned int message=0x8867412Du;
+    unsigned int message=FE_KEY_MEMORY_CARD_OPERATION_CANCELLED_UINT;
     if(GetMemcard()->m_pBuffer) {
         bFree(GetMemcard()->m_pBuffer);
         GetMemcard()->m_pBuffer=0;
@@ -379,8 +379,8 @@ void MemcardCallbacks::Failed(RealmcIface::TaskResult result,RealmcIface::CardSt
     if(GetMemcard()->m_bInAutoSave || GetMemcard()->m_bCheckingCardForAutoSave) {
         GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
         GetMemcard()->EndAutoSave();
-        if(gMemcardSetup.GetCommand()==0xB0)
-            cFEng::Get()->SendGameNotification(0x8867412Du,0,0);
+        if(gMemcardSetup.GetCommand()==MCO_AutoSave)
+            cFEng::Get()->SendGameNotification(FE_KEY_MEMORY_CARD_OPERATION_CANCELLED_UINT,0,0);
         FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
         return;
     }
@@ -393,13 +393,13 @@ void MemcardCallbacks::Failed(RealmcIface::TaskResult result,RealmcIface::CardSt
         GetMemcard()->m_bRetryAutoSave=false;
         FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
         if(result==RealmcIface::RESULT_CANCELLED || status==RealmcIface::STATUS_CARD_UNFORMATTED)
-            message=0xFE202E3Bu;
+            message=FE_MSG_MEMORY_CARD_CONFIRMATION;
     }
     unsigned int command=gMemcardSetup.GetCommand();
-    if(command==0x60 && GetMemcard()->m_MemOp==MemoryCard::MO_List) {
+    if(command==MCO_CreateNew && GetMemcard()->m_MemOp==MemoryCard::MO_List) {
         GetMemcard()->m_bListingForCreate=false;
         GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
-        cFEng::Get()->SendGameNotification(0x5A051729u,GetScreen()->GetPackageName(),0xFF);
+        cFEng::Get()->SendGameNotification(FE_MSG_MEMORY_CARD_STATUS_CHANGED,GetScreen()->GetPackageName(),FE_MSG_ALL_PLAYERS);
         return;
     }
     switch(GetMemcard()->m_MemOp) {
@@ -407,46 +407,46 @@ void MemcardCallbacks::Failed(RealmcIface::TaskResult result,RealmcIface::CardSt
         GetMemcard()->m_pImp->DestructSaveInfo();
         break;
     case MemoryCard::MO_Save:
-        if((status==RealmcIface::STATUS_NO_CARD || (static_cast<int>(status)>4 && static_cast<int>(status)<=6)) && command==0x60)
+        if((status==RealmcIface::STATUS_NO_CARD || (static_cast<int>(status)>4 && static_cast<int>(status)<=6)) && command==MCO_CreateNew)
             FEDatabase->GetGameplaySettings()->AutoSaveOn=false;
-        message=0xDC12AF2Eu;
-        // Native save branch joins the load cleanup, including the second bFree.
-        
+        message=FE_MSG_MEMORY_CARD_RETURN;
+
+
     case MemoryCard::MO_Load:
         if(GetMemcard()->m_Type==MemoryCard::ST_PROFILE) bFree(GetMemcard()->m_pBuffer);
         GetMemcard()->m_pBuffer=0;
         GetMemcard()->m_SpecialError=static_cast<unsigned short>(status);
         break;
     case MemoryCard::MO_List:
-        if(status==RealmcIface::STATUS_CARD_UNFORMATTED) message=0x5A051729u;
+        if(status==RealmcIface::STATUS_CARD_UNFORMATTED) message=FE_MSG_MEMORY_CARD_STATUS_CHANGED;
         break;
     default: break;
     }
     GetMemcard()->m_LastError=static_cast<unsigned short>(status);
     GetMemcard()->m_MemOp=MemoryCard::MO_NONE;
-    cFEng::Get()->SendGameNotification(message,GetScreen()->GetPackageName(),0xFF);
+    cFEng::Get()->SendGameNotification(message,GetScreen()->GetPackageName(),FE_MSG_ALL_PLAYERS);
 }
 
-// Original singleton identity; storage initializer is not reconstructed here.
+
 MemcardCallbacks gMemcardCallbacks;
 
-// PC00560DC0..00561040, all18 native dispatch entries plus default cleanup.
+
 #pragma optimize("s", on)
 #pragma inline_depth(0)
 void IJoyHelper::EmulateMemoryCardLibrary(int aJoyOp)
 {
     char* pBuf=::new (__FILE__,__LINE__) char[1024];
     const wchar_t* pOptions[4]={
-        reinterpret_cast<const wchar_t*>(pBuf+0x338),
-        reinterpret_cast<const wchar_t*>(pBuf+0x36A),
-        reinterpret_cast<const wchar_t*>(pBuf+0x39C),
-        reinterpret_cast<const wchar_t*>(pBuf+0x3CE)
+        reinterpret_cast<const wchar_t*>(pBuf+MEMCARD_FIRST_OPTION_OFFSET),
+        reinterpret_cast<const wchar_t*>(pBuf+MEMCARD_SECOND_OPTION_OFFSET),
+        reinterpret_cast<const wchar_t*>(pBuf+MEMCARD_THIRD_OPTION_OFFSET),
+        reinterpret_cast<const wchar_t*>(pBuf+MEMCARD_FOURTH_OPTION_OFFSET)
     };
     RealmcIface::CardInfo lCardInfo;
     RealmcIface::EntryInfo lEntryInfo;
     lEntryInfo.mName=pBuf;
-    // These are the existing original public SDK virtual contracts. The concrete
-    // object's original private overrides and friendship remain unchanged.
+
+
     RealmcIface::IGameInterface& callbacks=gMemcardCallbacks;
     switch(aJoyOp) {
     case MJ_ShowMesssage: callbacks.ShowMessage(reinterpret_cast<const wchar_t*>(pBuf),0,pOptions); break;
@@ -476,7 +476,7 @@ void IJoyHelper::EmulateMemoryCardLibrary(int aJoyOp)
         break;
     case MJ_LoadReady: {
         char* pBuf1;
-        // Both actual reference arguments point to the same storage in PC.
+
         callbacks.LoadReady(pBuf,0,0,pBuf1,pBuf1);
         break;
     }

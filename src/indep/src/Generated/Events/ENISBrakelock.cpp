@@ -18,11 +18,10 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01209AF4.
 class ENISBrakelock : public Event
 {
 public:
-    // Original nested type record 0x01209AE8.
+
     struct StaticData : public Event::StaticData
     {
         unsigned int fFront;
@@ -37,42 +36,36 @@ private:
     unsigned int fhSimable;
 };
 
-// PC 0x00622A10; PS2 procedure 0x01209FA4.
 #pragma optimize("w", on)
 ENISBrakelock::~ENISBrakelock()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x00622A20; PS2 procedure 0x0120A01C.
 const char* ENISBrakelock::GetEventName() const
 {
     return "ENISBrakelock";
 }
 
-// PC 0x00622A30; PS2 procedure 0x0120A1A8.
-void ENISBrakelock_ResolveEvent_Callback(void* data , const UGroup* context )
+void ENISBrakelock_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
-// PC 0x00639090; PS2 procedure 0x0120A094.
 void ENISBrakelock_MakeEvent_Callback(const void* staticData)
 {
     const ENISBrakelock::StaticData* data = static_cast<const ENISBrakelock::StaticData*>(staticData);
     new (static_cast<int>(sizeof(ENISBrakelock))) ENISBrakelock(data->fFront, data->fRear, gEventDynamicData.fhSimable);
 }
 
-// PC 0x006390F0; PS2 procedure 0x0120A10C.
-int ENISBrakelock_MakeEvent_LuaBinding(lua_State* L)
+int ENISBrakelock_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 2)
+    if (lua_gettop(luaState) == 2)
     {
-        new (static_cast<int>(sizeof(ENISBrakelock))) ENISBrakelock(static_cast<unsigned int>(lua_tonumber(L, 1)), static_cast<unsigned int>(lua_tonumber(L, 2)), gEventDynamicData.fhSimable);
+        new (static_cast<int>(sizeof(ENISBrakelock))) ENISBrakelock(static_cast<unsigned int>(lua_tonumber(luaState, 1)), static_cast<unsigned int>(lua_tonumber(luaState, 2)), gEventDynamicData.fhSimable);
     }
     return 0;
 }
 
-// Complete original PC operation 0x638fb0; typed C++ control/data/lifetime.
 ENISBrakelock::ENISBrakelock(unsigned int pFront, unsigned int pRear, unsigned int phSimable)
     : Event(32), fFront(pFront), fRear(pRear), fhSimable(phSimable)
 {

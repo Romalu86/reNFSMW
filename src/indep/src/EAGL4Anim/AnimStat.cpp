@@ -1,7 +1,7 @@
 #include "../eagl4anim/AnimStat.h"
 #include "../eagl4anim/eagl4AnimBank.h"
 #include <cstring>
-namespace EAGL4 { int Print(const char*,...); }
+namespace EAGL4 { int Print(const char* format,...); }
 namespace EAGL4Anim {
 BankStat::~BankStat()
 {

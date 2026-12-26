@@ -1,3 +1,4 @@
+#include "../../Identifiers/Sound.hpp"
 #include <DMixInputs.hpp>
 extern int IsSoundEnabled;
 #include "../../../bware/inc/bware.hpp"
@@ -10,21 +11,17 @@ extern int IsSoundEnabled;
 #include "../SFXCTL/SFXCTL_Shifting.hpp"
 #include "../carsfx/CARSFX_Nitrous.hpp"
 
-// PC TypeInfo 0x8efb6c; all four original fields traced.
-SndBase::TypeInfo CARSFX_Nitrous::s_TypeInfo = {static_cast<int>(0x20050u), const_cast<char*>("CARSFX_Nitrous"), &SndBase::s_TypeInfo, &CARSFX_Nitrous::CreateObject};
-
+SndBase::TypeInfo CARSFX_Nitrous::s_TypeInfo = {static_cast<int>(AUDIO_EFFECT_KEY_NITROUS), const_cast<char*>("CARSFX_Nitrous"), &SndBase::s_TypeInfo, &CARSFX_Nitrous::CreateObject};
 
 SndBase::TypeInfo* CARSFX_Nitrous::GetTypeInfo() const
 {
     return &s_TypeInfo;
 }
 
-
 const char* CARSFX_Nitrous::GetTypeName() const
 {
     return s_TypeInfo.typeName;
 }
-
 
 int CARSFX_Nitrous::GetController(int index)
 {
@@ -36,16 +33,14 @@ int CARSFX_Nitrous::GetController(int index)
     }
 }
 
-
-void CARSFX_Nitrous::AttachController(SFXCTL* control)
+void CARSFX_Nitrous::AttachController(SFXCTL* psfxctl)
 {
-    switch (control->GetObjectIndex())
+    switch (psfxctl->GetObjectIndex())
     {
-    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(control); break;
-    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(control); break;
+    case 2: m_pShiftCtl = static_cast<SFXCTL_Shifting*>(psfxctl); break;
+    case 7: m_p3DCarPosCtl = static_cast<SFXCTL_3DCarPos*>(psfxctl); break;
     }
 }
-
 
 void CARSFX_Nitrous::Destroy()
 {
@@ -56,13 +51,11 @@ void CARSFX_Nitrous::Destroy()
     m_NitrousPurge = 0;
 }
 
-
 void CARSFX_Nitrous::InitSFX()
 {
     SndBase::InitSFX();
     Enable();
 }
-
 
 CARSFX_Nitrous::CARSFX_Nitrous()
 {
@@ -72,12 +65,10 @@ CARSFX_Nitrous::CARSFX_Nitrous()
     m_pShiftCtl = 0;
 }
 
-
 CARSFX_Nitrous::~CARSFX_Nitrous()
 {
     Destroy();
 }
-
 
 void CARSFX_Nitrous::SetupSFX(CSTATE_Base* state)
 {
@@ -85,7 +76,6 @@ void CARSFX_Nitrous::SetupSFX(CSTATE_Base* state)
     m_UGL=m_pEAXCar->m_NOSUGL;
     m_NitrousPitchBoost.Initialize(0.0f,0.0f,1,static_cast<eCURVETYPE>(0));
 }
-
 
 void CARSFX_Nitrous::Stop()
 {
@@ -96,8 +86,7 @@ void CARSFX_Nitrous::Stop()
     }
 }
 
-
-int CARSFX_Nitrous::Play(int type, int volume , int azimuth )
+int CARSFX_Nitrous::Play(int type, int Vol , int azimuth )
 {
     if (!IsEnabled() || IsSoundEnabled!=1) return 0;
     int mixerVolume=GetDMixLevelOutput(1);
@@ -109,7 +98,6 @@ int CARSFX_Nitrous::Play(int type, int volume , int azimuth )
     return 0;
 }
 
-
 void CARSFX_Nitrous::PlayPurge()
 {
     GetPhysCar()->SetNosEmptyFlag(false);
@@ -118,7 +106,6 @@ void CARSFX_Nitrous::PlayPurge()
     m_NitrousPurge=new Csis::FX_PURGE(0,0,0,0,25000,0,32767,0);
     GetOutputBlockPtr()[2]=INIS::Exists() ? 0 : 32767;
 }
-
 
 void CARSFX_Nitrous::UpdateParams(float t )
 {
@@ -139,7 +126,6 @@ void CARSFX_Nitrous::UpdateParams(float t )
     }
     if (GetPhysCar()->GetNosEmptyFlag() && !m_NitrousPurge) PlayPurge();
 }
-
 
 void CARSFX_Nitrous::ProcessUpdate()
 {
@@ -168,7 +154,6 @@ void CARSFX_Nitrous::ProcessUpdate()
         }
     }
 }
-
 
 SndBase* CARSFX_Nitrous::CreateObject(unsigned int allocator)
 {

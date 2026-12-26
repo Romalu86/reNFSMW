@@ -3,15 +3,15 @@
 #include "AttributeId.h"
 #include <cmath>
 namespace EAGL4Anim {
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,float&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,unsigned short&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,short&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,int&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,unsigned int&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,char&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,unsigned char&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,char*&);
-bool GetAttribute(FnDefaultAnimBank&,int,AttributeId,void*&);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,float& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,unsigned short& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,short& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,int& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,unsigned int& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,char& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,unsigned char& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,char*& result);
+bool GetAttribute(FnDefaultAnimBank& bank,int animIndex,AttributeId id,void*& result);
 }
 
 namespace EAGL4Anim {

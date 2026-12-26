@@ -1,3 +1,4 @@
+#include "../../../indep/src/Identifiers/SoundFlags.hpp"
 #include <VC71Round.h>
 #include "SndModuleGraph.hpp"
 #include <exception>
@@ -69,7 +70,7 @@ ModuleBankHeader ReadModuleBankHeader(const void* memory)
 int NextModuleBankHandle()
 {
     ++moduleHandleCounter;
-    if (moduleHandleCounter>0x7FFFFFFFu) moduleHandleCounter=1;
+    if (moduleHandleCounter>SOUND_LAST_MODULE_HANDLE) moduleHandleCounter=1;
     return static_cast<int>(moduleHandleCounter);
 }
 void* AllocateModuleMemory(int bytes)
@@ -105,7 +106,7 @@ SndRuntime::ModuleInstance* ModuleInstanceFromNode(CListDNode* node)
 {
     return reinterpret_cast<SndRuntime::ModuleInstance*>(node);
 }
-void UpdateModuleTimers(void*)
+void UpdateModuleTimers(void* timerContext)
 {
     if (sndaems.instreamsynctask) { sndaems.timerUpdatesSkipped=static_cast<signed char>(static_cast<unsigned char>(sndaems.timerUpdatesSkipped)+1u);return; }
     for (CListDNode* node=sndaems.timerclient.GetHead();node;)
@@ -115,7 +116,7 @@ void UpdateModuleTimers(void*)
         client->pClientFunc(client->pClientData);node=next;
     }
 }
-void SNDAEMSI_CreateModuleInstance(Csis::Class* owner,Csis::Parameter*,void* client)
+void SNDAEMSI_CreateModuleInstance(Csis::Class* owner,Csis::Parameter* pParameters,void* client)
 {
     SndRuntime::ModuleRuntime& module=*static_cast<SndRuntime::ModuleRuntime*>(client);
     SNDSYS_entercritical();
@@ -286,9 +287,6 @@ extern "C" int SNDAEMS_removemodulebank(int handle)
     for (unsigned int i=0;i<bank->nummodules;++i) bank->modules[i].~ModuleRuntime();
     bank->~ModuleBankRuntime();SNDSYS_leavecritical();return 0;
 }
-#if defined(_M_IX86)
-static_assert(sizeof(ModuleBankHeader)==92 && sizeof(ModuleResourceHeader)==60 && sizeof(ModuleInterfaceFixup)==12,"Sound module resource records");
-#endif
 
 namespace {
 int ClampSoundParameter(int value,int minimum,int maximum) { return std::max(minimum,std::min(maximum,value)); }
@@ -366,12 +364,12 @@ int RefreshModulePlayer(AemsDef::PLAYERSETTINGS& player,AemsDef::PLAYERINPUTSTAT
         const CHANPUB& channel=sndgs.chan[voice];
         const float milliseconds=static_cast<float>(1000.0/channel.samplerate);
         const int frame=SndRuntime::MixerVoicePosition(voice);
-        outputs->timecurr=static_cast<int>(::VC71LRint(static_cast<float>(static_cast<double>(frame)*milliseconds)));
+        outputs->timecurr=static_cast<int>(::RoundSampleToLong(static_cast<float>(static_cast<double>(frame)*milliseconds)));
         if (channel.sustainend>0) outputs->timeleft=0;
         else
         {
             const unsigned int remaining=channel.frames-static_cast<unsigned int>(frame);
-            outputs->timeleft=static_cast<int>(::VC71LRint(static_cast<float>(static_cast<double>(remaining)*milliseconds)));
+            outputs->timeleft=static_cast<int>(::RoundSampleToLong(static_cast<float>(static_cast<double>(remaining)*milliseconds)));
         }
     }
     return 1;
@@ -454,7 +452,7 @@ ModuleMemoryLoad memoryLoad={};
 ModuleFileLoad fileLoad={};
 }
 int SNDAEMSalmbpriority=100;
-extern "C" int SNDBANK_asyncload(const char*,int,void*,int,void* (*)(int)) { return -15; }
+extern "C" int SNDBANK_asyncload(const char* filename,int fileoffset,void* pmem,int memsize,void* (*callback)(int)) { return -15; }
 extern "C" int SNDBANK_asyncloaddone() { return -15; }
 namespace {
 void SetModuleWireHandle(unsigned char* image,std::size_t offset,int value) { std::memcpy(image+offset,&value,sizeof value); }

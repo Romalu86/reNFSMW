@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include <cstring>
 
-// Original enum spelling and values: FDR15/01061318.
 enum FoundationVideoMode
 {
     kFoundationVideoMode_Undefined = 0,

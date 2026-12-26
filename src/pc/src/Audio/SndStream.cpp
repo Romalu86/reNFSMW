@@ -1,3 +1,5 @@
+#include "../../../indep/src/Identifiers/SoundFlags.hpp"
+#include "../../../indep/src/Identifiers/Sound.hpp"
 #include <VC71Round.h>
 #include "SndRuntime.hpp"
 #include <new>
@@ -118,7 +120,7 @@ int StreamStateOverhead(int requests,int packets)
         static_cast<unsigned int>(requests)*40u+static_cast<unsigned int>(SNDPKTPLAY_overhead(packets)));
 }
 struct StreamPacketPrefix { STREAMCHUNKHDR* chunk; };
-void ReleaseStreamPacket(void* samples,void*)
+void ReleaseStreamPacket(void* samples,void* context)
 {
     StreamPacketPrefix prefix;
     std::memcpy(&prefix,static_cast<const unsigned char*>(samples)-sizeof(prefix),sizeof(prefix));
@@ -134,7 +136,7 @@ void ReturnStreamRequest(int handle)
     SNDLINKI_push(&channel->freerequests,&request->node);
     if (channel->parsingrequest==request) channel->parsingrequest=0;
 }
-void ConsumeStreamFrames(int,int frames,void* context)
+void ConsumeStreamFrames(int streamId,int frames,void* context)
 {
     SNDSTREAMCHANNEL* channel=static_cast<SNDSTREAMCHANNEL*>(context);
     unsigned int remaining=static_cast<unsigned int>(frames);
@@ -169,8 +171,8 @@ int QueueStreamRequest(int handle,int hold,void* source,int offset,int kind)
     if (!channel) return -8;
     if (!channel->freerequests.items) return -13;
     STREAMREQUESTID requestId;
-    if (!kind) requestId=STREAM_queuefile(channel->streamhandle,static_cast<const char*>(source),offset,0x6C454353);
-    else if (kind==1) requestId=STREAM_queuemem(channel->streamhandle,source,0,0x6C454353);
+    if (!kind) requestId=STREAM_queuefile(channel->streamhandle,static_cast<const char*>(source),offset,AUDIO_CHUNK_STREAM_END);
+    else if (kind==1) requestId=STREAM_queuemem(channel->streamhandle,source,0,AUDIO_CHUNK_STREAM_END);
     else requestId=offset;
     if (!requestId) return -1;
     SNDSYS_entercritical();
@@ -188,7 +190,7 @@ int QueueStreamRequest(int handle,int hold,void* source,int offset,int kind)
 }
 int FramesToMilliseconds(unsigned int frames,float millisecondsPerFrame)
 {
-    return static_cast<int>(::VC71LRint(static_cast<float>(static_cast<double>(frames)*millisecondsPerFrame)));
+    return static_cast<int>(::RoundSampleToLong(static_cast<float>(static_cast<double>(frames)*millisecondsPerFrame)));
 }
 }
 
@@ -505,7 +507,7 @@ extern "C" int SNDSTRM_setvol(int handle,Snd::Channel selected,float level)
     return 0;
 }
 #pragma optimize("",on)
-// PC 0081BDB2: compact SDK code preserves the float store/reload before timer insertion.
+
 #pragma optimize("s",on)
 extern "C" int SNDSTRM_autovol(int handle,int duration,int volume)
 {
@@ -539,7 +541,7 @@ extern "C" int SNDSTRM_setazimuth(int handle,Snd::Channel selected,float degrees
     if (!sndgs.installed) return -10;
     SNDSTREAMCHANNEL* stream=SndRuntime::FindStream(handle);
     if (!stream) return -8;
-    const unsigned short azimuth=static_cast<unsigned short>(::VC71LRint(degrees*182.04444885253906f));
+    const unsigned short azimuth=static_cast<unsigned short>(::RoundSampleToLong(degrees*182.04444885253906f));
     const bool reset=degrees==-1000000.0f;
     stream->useOldAzimuthBehaviour=0;
     if (selected==Snd::CHANNEL_ALL)
@@ -577,7 +579,6 @@ extern "C" int SNDSTRM_setazimuth(int handle,Snd::Channel selected,float degrees
     return 0;
 }
 
-
 void SNDSTRMI_startstream(SNDSTREAMCHANNEL* stream)
 {
     stream->shandle=SNDPKTPLAY_start(stream->packetinstancehandle,&stream->cursf,&stream->cursa,&stream->po);
@@ -606,7 +607,7 @@ void SNDSTRMI_startstream(SNDSTREAMCHANNEL* stream)
             if (state.azimuth==-1000000.0f) angle=SndRuntime::ConfiguredSourceAzimuth(stream->cursf.channels,source);
             else
             {
-                angle=static_cast<unsigned short>(::VC71LRint(state.azimuth*182.04444885253906f));
+                angle=static_cast<unsigned short>(::RoundSampleToLong(state.azimuth*182.04444885253906f));
                 if (!state.isDirect) angle=static_cast<unsigned short>(angle+SndRuntime::DefaultSourceAzimuth(stream->cursf.channels,source));
             }
             sndgs.chan[child].azimuth=angle;
@@ -701,7 +702,7 @@ int SNDSTRMI_parsedata(SNDSTREAMCHANNEL* stream,STREAMCHUNKHDR* chunk)
     } };
     SNDPACKET packet={};
     packet.ssf=stream->cursf;
-    packet.numframes=StreamWord::Read(content,request,8)&0x7FFFFFFFu;
+    packet.numframes=StreamWord::Read(content,request,8)&AUDIO_STREAM_FRAME_COUNT_MASK;
     packet.continuation=request->continuation;
     packet.sizeofsamples=chunk->size-static_cast<int>(12+4*channels);
     unsigned char* sampleBase=reinterpret_cast<unsigned char*>(chunk)+12+4*channels;
@@ -723,8 +724,8 @@ int SNDSTRMI_parsedata(SNDSTREAMCHANNEL* stream,STREAMCHUNKHDR* chunk)
 int SNDSTRMI_parsechunk(int slot,STREAMCHUNKHDR* chunk)
 {
     SNDSTREAMCHANNEL* stream=SndRuntime::FindStream(slot);
-    if (chunk->type==0x6C444353) return SNDSTRMI_parsedata(stream,chunk);
-    if (chunk->type==0x6C484353) { SNDSTRMI_parseheader(slot,chunk);return 0; }
+    if (chunk->type==AUDIO_CHUNK_STREAM_DATA) return SNDSTRMI_parsedata(stream,chunk);
+    if (chunk->type==AUDIO_CHUNK_STREAM_HEADER_INT) { SNDSTRMI_parseheader(slot,chunk);return 0; }
     STREAM_release(stream->streamhandle,chunk);
     return 1;
 }

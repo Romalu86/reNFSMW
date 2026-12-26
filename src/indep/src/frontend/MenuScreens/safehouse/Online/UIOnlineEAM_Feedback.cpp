@@ -1,3 +1,4 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "../../common/FEMenuScreen.hpp"
 #include "../../common/feScrollerina.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
@@ -8,12 +9,12 @@
 #include "../../../../online/LobbyUsers.hpp"
 #include "../../../../../bware/inc/bware.hpp"
 #include <cstdarg>
-char* GetLocalizedString(unsigned int);
-unsigned int FEngHashString(const char*,...);
+char* GetLocalizedString(unsigned int string_label);
+unsigned int FEngHashString(const char* fmt,...);
 extern BuddySettings gBuddySettings;
 int kFEEDBACK_DESCRIPTIONS[8]={
-    0,static_cast<int>(0xC33D7AE7u),static_cast<int>(0xDC764D91u),static_cast<int>(0xA403C822u),
-    static_cast<int>(0xC4C7EDBEu),static_cast<int>(0xBAC0F186u),static_cast<int>(0x10811591u),static_cast<int>(0xD152ED92u)
+    0,static_cast<int>(FE_TEXT_POSITIVE_FEEDBACK_SPORTSMANSHIP),static_cast<int>(FE_TEXT_POSITIVE_FEEDBACK_HELPFUL),static_cast<int>(FE_TEXT_REPORT_OFFENSIVE_NAME),
+    static_cast<int>(FE_TEXT_REPORT_CHEATING),static_cast<int>(FE_TEXT_REPORT_VOICE_DISRUPTION),static_cast<int>(FE_TEXT_REPORT_HARASSMENT),static_cast<int>(FE_TEXT_REPORT_ABUSIVE_LANGUAGE)
 };
 enum eDialogTitle { dialog_none=0,dialog_alert=1,dialog_info=2,dialog_confirmation=3 };
 enum eDialogFirstButtons { first_dialog_button1=0,first_dialog_button2=1,first_dialog_button3=2 };
@@ -50,8 +51,7 @@ public:
 };
 
 
-// Complete native244-byte receiver. The observed PC-only image atEC has
-// a separately recorded temporary member name; it is real storage.
+
 class UIOnlineEAM_Feedback : public MenuScreen
 {
 public:
@@ -77,13 +77,13 @@ UIOnlineEAM_Feedback::UIOnlineEAM_Feedback(ScreenConstructorData* sd)
       m_optionScroller(GetPackageName(),"ScrollBar","ScrollBar",true,false,false,true),
       m_exitToParent(false),m_returnCode(0)
 {
-    FEngSetLanguageHash(GetPackageName(),0xB2980BB0u,0x3E10EAB2u);
+    FEngSetLanguageHash(GetPackageName(),FE_MESSENGER_TERMS_LABEL,FE_TEXT_TERMS_REPORT_GUIDANCE);
     Setup();
-    FEPrintf(GetPackageName(),static_cast<int>(0x42AA5788u),"%s",gBuddySettings.buddyName);
+    FEPrintf(GetPackageName(),static_cast<int>(FE_KEY_HEADER_NAME),"%s",gBuddySettings.buddyName);
     ScrollOptions(0);
     m_optionScroller.GetScrollBarPointer()->SetArrow1Visibility(true);
     m_optionScroller.GetScrollBarPointer()->SetArrow2Visibility(true);
-    m_optionScroller.SetMouseDownMsg(0x0C407210u);
+    m_optionScroller.SetMouseDownMsg(FE_KEY_BUTTON_PRESSED);
     const char* currentPackageName=GetPackageName();
     backImage=FEngResolvePackageImage(currentPackageName,static_cast<int>(FEHashUpper("UI_PC_BACK")));
 }
@@ -103,7 +103,7 @@ void UIOnlineEAM_Feedback::ScrollOptions(int direction)
     unsigned int selectedEntry=m_optionScroller.GetSelectedNodeIndex();
     unsigned int hash=static_cast<unsigned int>(kFEEDBACK_DESCRIPTIONS[selectedEntry]);
     const char* currentPackageName=GetPackageName();
-    FEPrintf(currentPackageName,static_cast<int>(0xB2980BAFu),GetLocalizedString(hash));
+    FEPrintf(currentPackageName,static_cast<int>(FE_MESSENGER_REPORT_LABEL),GetLocalizedString(hash));
     m_optionScroller.HighlightSelected();
     m_optionScroller.Update(true);
     m_optionScroller.GetScrollBarPointer()->Update(7,7,static_cast<int>(selectedEntry),-1);
@@ -117,8 +117,8 @@ void UIOnlineEAM_Feedback::Setup()
         ScrollerSlot* slot=::new (__FILE__,__LINE__) ScrollerSlot();
         FEngSNPrintf(sztemp,32,"option_name_%d",i);
         currentPackageName=GetPackageName();
-        FEString* str=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
-        slot->AddData(str);
+        FEString* feString=FEngLookupString(currentPackageName,static_cast<int>(FEHashUpper(sztemp)));
+        slot->AddData(feString);
         FEngSNPrintf(sztemp,32,"option_mouse_%d",i);
         currentPackageName=GetPackageName();
         slot->SetBacking(FEngLookupObject(currentPackageName,FEHashUpper(sztemp)));
@@ -127,51 +127,51 @@ void UIOnlineEAM_Feedback::Setup()
     ScrollerDatum* datum;
     const char* text;
     datum=::new (__FILE__,__LINE__) ScrollerDatum();
-    datum->AddData(GetLocalizedString(0xC91D620Fu),0);
+    datum->AddData(GetLocalizedString(FE_TEXT_GOOD_ATTITUDE),0);
     currentPackageName=GetPackageName();
-    text=GetLocalizedString(0xC91D620Fu);
+    text=GetLocalizedString(FE_TEXT_GOOD_ATTITUDE);
     FEPrintf(currentPackageName,static_cast<int>(FEngHashString("option_name_1")),text);
     m_optionScroller.AddData(datum);
     m_optionScroller.Enable(datum);
     datum=::new (__FILE__,__LINE__) ScrollerDatum();
-    datum->AddData(GetLocalizedString(0xA5B53F2Bu),0);
+    datum->AddData(GetLocalizedString(FE_TEXT_GREAT_SESSION),0);
     currentPackageName=GetPackageName();
-    text=GetLocalizedString(0xA5B53F2Bu);
+    text=GetLocalizedString(FE_TEXT_GREAT_SESSION);
     FEPrintf(currentPackageName,static_cast<int>(FEngHashString("option_name_2")),text);
     m_optionScroller.AddData(datum);
     m_optionScroller.Enable(datum);
     datum=::new (__FILE__,__LINE__) ScrollerDatum();
-    datum->AddData(GetLocalizedString(0x0A276384u),0);
+    datum->AddData(GetLocalizedString(FE_TEXT_BAD_NAME),0);
     currentPackageName=GetPackageName();
-    text=GetLocalizedString(0x0A276384u);
+    text=GetLocalizedString(FE_TEXT_BAD_NAME);
     FEPrintf(currentPackageName,static_cast<int>(FEngHashString("option_name_3")),text);
     m_optionScroller.AddData(datum);
     m_optionScroller.Enable(datum);
     datum=::new (__FILE__,__LINE__) ScrollerDatum();
-    datum->AddData(GetLocalizedString(0xA0C5D893u),0);
+    datum->AddData(GetLocalizedString(FE_TEXT_CHEATING),0);
     currentPackageName=GetPackageName();
-    text=GetLocalizedString(0xA0C5D893u);
+    text=GetLocalizedString(FE_TEXT_CHEATING);
     FEPrintf(currentPackageName,static_cast<int>(FEngHashString("option_name_4")),text);
     m_optionScroller.AddData(datum);
     m_optionScroller.Enable(datum);
     datum=::new (__FILE__,__LINE__) ScrollerDatum();
-    datum->AddData(GetLocalizedString(0xDBFF7776u),0);
+    datum->AddData(GetLocalizedString(FE_TEXT_SCREAMING),0);
     currentPackageName=GetPackageName();
-    text=GetLocalizedString(0xDBFF7776u);
+    text=GetLocalizedString(FE_TEXT_SCREAMING);
     FEPrintf(currentPackageName,static_cast<int>(FEngHashString("option_name_5")),"%s",text);
     m_optionScroller.AddData(datum);
     m_optionScroller.Enable(datum);
     datum=::new (__FILE__,__LINE__) ScrollerDatum();
-    datum->AddData(GetLocalizedString(0x1C775494u),0);
+    datum->AddData(GetLocalizedString(FE_TEXT_THREATS_HARASSMENT),0);
     currentPackageName=GetPackageName();
-    text=GetLocalizedString(0x1C775494u);
+    text=GetLocalizedString(FE_TEXT_THREATS_HARASSMENT);
     FEPrintf(currentPackageName,static_cast<int>(FEngHashString("option_name_6")),text);
     m_optionScroller.AddData(datum);
     m_optionScroller.Enable(datum);
     datum=::new (__FILE__,__LINE__) ScrollerDatum();
-    datum->AddData(GetLocalizedString(0x017B2522u),0);
+    datum->AddData(GetLocalizedString(FE_TEXT_CURSING_LEWDNESS),0);
     currentPackageName=GetPackageName();
-    text=GetLocalizedString(0x017B2522u);
+    text=GetLocalizedString(FE_TEXT_CURSING_LEWDNESS);
     FEPrintf(currentPackageName,static_cast<int>(FEngHashString("option_name_6")),text);
     m_optionScroller.AddData(datum);
     m_optionScroller.Enable(datum);
@@ -183,7 +183,7 @@ void UIOnlineEAM_Feedback::Setup()
 void UIOnlineEAM_Feedback::SubmitComplaintCB(LobbyApiMsgT* msg)
 {
     m_returnCode=msg->code;
-    cFEng::Get()->SendGameNotification(0x4B52B8A1u,GetPackageName(),0xFFu);
+    cFEng::Get()->SendGameNotification(FE_MESSENGER_SEND_FEEDBACK,GetPackageName(),FE_MSG_ALL_PLAYERS_UINT);
 }
 
 MenuScreen* CreateUIOnlineEAM_Feedback(ScreenConstructorData* sd)
@@ -191,8 +191,8 @@ MenuScreen* CreateUIOnlineEAM_Feedback(ScreenConstructorData* sd)
     return ::new ("UIOnlineEAM_Feedback", 0) UIOnlineEAM_Feedback(sd);
 }
 
-// One original authored callback template. Other instantiations and native
-// argument adaptation do not add source definitions.
+
+
 template<void (UIOnlineEAM_Feedback::*method)(LobbyApiMsgT*)>
 struct EAMLobbyCmd_callback
 {
@@ -202,7 +202,7 @@ struct EAMLobbyCmd_callback
     }
 };
 
-// R25, PC005582F0. Provisional original spelling; full screen mouse boundary.
+
 void UIOnlineEAM_Feedback::UpdateMousePC()
 {
     unsigned int previous=m_optionScroller.GetSelectedDatumIndex();
@@ -212,7 +212,7 @@ void UIOnlineEAM_Feedback::UpdateMousePC()
     {
         unsigned int selected=m_optionScroller.GetSelectedDatumIndex();
         const char* package=GetPackageName();
-        FEPrintf(package,static_cast<int>(0xB2980BAFu),GetLocalizedString(static_cast<unsigned int>(kFEEDBACK_DESCRIPTIONS[selected])));
+        FEPrintf(package,static_cast<int>(FE_MESSENGER_REPORT_LABEL),GetLocalizedString(static_cast<unsigned int>(kFEEDBACK_DESCRIPTIONS[selected])));
         m_optionScroller.HighlightSelected();
         m_optionScroller.Update(true);
         m_optionScroller.GetScrollBarPointer()->Update(7,7,static_cast<int>(selected),-1);
@@ -221,90 +221,90 @@ void UIOnlineEAM_Feedback::UpdateMousePC()
     if (pcFrontendMouse.GetPrimaryPressed() && FEngTestForIntersection(
         static_cast<float>(pcFrontendMouse.GetXPosition())-320.0f,
         static_cast<float>(pcFrontendMouse.GetYPosition())-240.0f,back))
-        cFEng::Get()->SendGameNotification(0x911AB364u,GetPackageName(),255);
+        cFEng::Get()->SendGameNotification(FE_KEY_PAD_BACK,GetPackageName(),255);
 }
 
-// PC00541740, original OptionAction own scope. The native numeric API is
-// deliberately separate from the independently named string-feedback method.
+
+
 void UIOnlineEAM_Feedback::OptionAction()
 {
     unsigned int selected=m_optionScroller.GetSelectedDatumIndex();
     unsigned int feedback=0;
     switch (selected)
     {
-    case 1: feedback=0x100; break;
-    case 2: feedback=0x200; break;
-    case 3: feedback=0x300; break;
-    case 4: feedback=0x400; break;
-    case 5: feedback=0x500; break;
-    case 6: feedback=0x600; break;
-    case 7: feedback=0x700; break;
+    case 1: feedback=FE_FEEDBACK_RESPONSE1; break;
+    case 2: feedback=FE_FEEDBACK_RESPONSE2; break;
+    case 3: feedback=FE_FEEDBACK_RESPONSE3; break;
+    case 4: feedback=FE_FEEDBACK_RESPONSE4; break;
+    case 5: feedback=FE_FEEDBACK_RESPONSE5; break;
+    case 6: feedback=FE_FEEDBACK_RESPONSE6; break;
+    case 7: feedback=FE_FEEDBACK_RESPONSE7; break;
     }
     LobbyUsers::Instance().SubmitFeedbackCodePC(gBuddySettings.buddyName,feedback,
         EAMLobbyCmd_callback<&UIOnlineEAM_Feedback::SubmitComplaintCB>::call,this);
     char message[128]={0};
-    FEngSNPrintf(message,128,GetLocalizedString(0x5566D903u),gBuddySettings.buddyName);
+    FEngSNPrintf(message,128,GetLocalizedString(FE_TEXT_SUBMITTING_FEEDBACK_ABOUT),gBuddySettings.buddyName);
 }
 
-// Declaration-only provisional PC character storage. No size/initializer claim.
+
 extern char pcFeedbackReturnName[];
 
-// PC0055FEF0, complete original notification method with its mouse chain closed.
+
 void UIOnlineEAM_Feedback::NotificationMessage(unsigned int msg,FEObject* obj ,unsigned int param1 ,unsigned int param2 )
 {
     if (m_waitcomplete) {
         switch (msg) {
-        case 0xC98356BAu: case 0x34DC1BECu: case 0x35F8620Bu: case 0xE1FDE1D1u:
+        case FE_KEY_INPUT_NOTIFICATION: case dialog_message_ok: case FE_KEY_INIT_COMPLETE: case FE_KEY_EXIT_COMPLETE:
             break;
         default: return;
         }
     }
     switch (msg)
     {
-    case 0x0C407210u:
-    case 0x406415E3u:
+    case FE_KEY_BUTTON_PRESSED:
+    case FE_MSG_PAD_ACCEPT:
         OptionAction();
         return;
-    case 0x0226EC1Fu:
+    case FE_MESSENGER_CONFIRM_FEEDBACK:
     {
         if (msgHandle) { DialogInterface::DismissDialog(msgHandle); msgHandle=0; }
         if (m_returnCode)
-            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,
-                0x34DC1BECu,0x34DC1BECu,GetLocalizedString(0x04984589u));
+            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,
+                dialog_message_ok,dialog_message_ok,GetLocalizedString(FE_TEXT_UNABLE_SUBMIT_FEEDBACK));
         else
-            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,0x417B2601u,
-                0x34DC1BECu,0x34DC1BECu,GetLocalizedString(0xA19617BDu));
+            DialogInterface::ShowOneButton(GetPackageName(),"",dialog_alert,text_hash_ok,
+                dialog_message_ok,dialog_message_ok,GetLocalizedString(FE_TEXT_FEEDBACK_SUBMITTED));
         return;
     }
-    case 0x34DC1BECu:
-        FEngSetScript(GetPackageName(),0x47FF4E7Cu,0xDE6EFF34u,true);
+    case dialog_message_ok:
+        FEngSetScript(GetPackageName(),FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
         return;
-    case 0x4B52B8A1u:
-        cFEng::Get()->SendGameNotification(0x0226EC1Fu,GetPackageName(),255);
+    case FE_MESSENGER_SEND_FEEDBACK:
+        cFEng::Get()->SendGameNotification(FE_MESSENGER_CONFIRM_FEEDBACK,GetPackageName(),255);
         return;
-    case 0x72619778u: ScrollOptions(-1); break;
-    case 0x911C0A4Bu: ScrollOptions(1); break;
-    case 0x911AB364u:
+    case FE_KEY_PAD_UP: ScrollOptions(-1); break;
+    case FE_KEY_PAD_DOWN: ScrollOptions(1); break;
+    case FE_KEY_PAD_BACK:
     {
         const char* package=GetPackageName();
         m_waitcomplete=true;
-        FEngSetScript(package,0x47FF4E7Cu,0xDE6EFF34u,true);
+        FEngSetScript(package,FE_KEY_SCREEN_ANIMATION_TARGET,FE_KEY_FORWARD,true);
         return;
     }
-    case 0x9803F6E2u: UpdateMousePC(); break;
-    case 0xE1FDE1D1u: m_exitToParent=true; break;
-    case 0xC98356BAu:
+    case FE_KEY_UPDATE_MOUSE_SELECTION: UpdateMousePC(); break;
+    case FE_KEY_EXIT_COMPLETE: m_exitToParent=true; break;
+    case FE_KEY_INPUT_NOTIFICATION:
         if (m_exitToParent)
         {
             cFEng::Get()->QueuePackagePop(1);
             m_exitToParent=false;
             if (bStrCmp(pcFeedbackReturnName,"")) bStrCpy(pcFeedbackReturnName,"");
-            cFEng::Get()->SendGameNotification(0x7C42D6DBu,"OL_FriendDialogue.fng",255);
+            cFEng::Get()->SendGameNotification(FE_MESSENGER_CLOSE_FRIEND_DIALOG,"OL_FriendDialogue.fng",255);
         }
         return;
     }
 }
 
-// Native557FAC..557FB6 copies the complete16-byte string including NUL.
-// This is the required footprint; the original declared capacity is unknown.
+
+
 char pcFeedbackReturnName[sizeof("OLX_Message.fng")];

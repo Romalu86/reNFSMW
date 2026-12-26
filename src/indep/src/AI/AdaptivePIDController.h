@@ -13,16 +13,16 @@ public:
     static void operator delete(void* memory, std::size_t size);
     AdaptivePIDControllerBase(eAdaptationRule adaptation_rule, float coefficient_derivative_window);
     virtual ~AdaptivePIDControllerBase();
-    void ForceCoefficient(ePIDTerm term, float coefficient);
+    void ForceCoefficient(ePIDTerm term, float new_coefficient);
     float GetCoefficient(ePIDTerm term);
     virtual float GetTerm(ePIDTerm term)=0;
     float GetClampedTerm(ePIDTerm term);
     float GetOutput();
     void SetTimeSlice(float timeslice);
-    void SetCoefficientClamp(ePIDTerm term, float minimum, float maximum);
-    void SetTermClamp(ePIDTerm term, float minimum, float maximum);
-    void SetTuningThreshold(ePIDTerm term, float minimum);
-    void SetAdaptationGain(ePIDTerm term, float gain);
+    void SetCoefficientClamp(ePIDTerm term, float min_value, float max_value);
+    void SetTermClamp(ePIDTerm term, float min_value, float max_value);
+    void SetTuningThreshold(ePIDTerm term, float min_value);
+    void SetAdaptationGain(ePIDTerm term, float adaptation_gain);
     void SetAlpha(float alpha);
 protected:
     float TermClamp[NUM_PID_TERMS][2];
@@ -65,36 +65,30 @@ private:
     float CurrentTermValue[3];
 };
 
-
 inline AdaptivePIDControllerSimple::~AdaptivePIDControllerSimple()
 {
 
 }
-
 
 inline AdaptivePIDControllerComplicated::~AdaptivePIDControllerComplicated()
 {
 
 }
 
-
 inline float AdaptivePIDControllerComplicated::GetTerm(ePIDTerm term)
 {
     return CurrentTermValue[term];
 }
 
-
-inline void AdaptivePIDControllerBase::ForceCoefficient(ePIDTerm term, float coefficient)
+inline void AdaptivePIDControllerBase::ForceCoefficient(ePIDTerm term, float new_coefficient)
 {
-    Coefficient[term] = coefficient;
+    Coefficient[term] = new_coefficient;
 }
-
 
 inline float AdaptivePIDControllerBase::GetCoefficient(ePIDTerm term)
 {
     return Coefficient[term];
 }
-
 
 inline float AdaptivePIDControllerBase::GetClampedTerm(ePIDTerm term)
 {
@@ -108,43 +102,36 @@ inline float AdaptivePIDControllerBase::GetClampedTerm(ePIDTerm term)
     return value;
 }
 
-
 inline void AdaptivePIDControllerBase::SetTimeSlice(float timeslice)
 {
     TimeSlice = timeslice;
 }
 
-
-inline void AdaptivePIDControllerBase::SetCoefficientClamp(ePIDTerm term, float minimum, float maximum)
+inline void AdaptivePIDControllerBase::SetCoefficientClamp(ePIDTerm term, float min_value, float max_value)
 {
-    CoefficientClamp[term][0] = minimum;
-    CoefficientClamp[term][1] = maximum;
+    CoefficientClamp[term][0] = min_value;
+    CoefficientClamp[term][1] = max_value;
 }
 
-
-inline void AdaptivePIDControllerBase::SetTuningThreshold(ePIDTerm term, float minimum)
+inline void AdaptivePIDControllerBase::SetTuningThreshold(ePIDTerm term, float min_value)
 {
-    TuningThreshold[term] = minimum;
+    TuningThreshold[term] = min_value;
 }
 
-
-inline void AdaptivePIDControllerBase::SetAdaptationGain(ePIDTerm term, float gain)
+inline void AdaptivePIDControllerBase::SetAdaptationGain(ePIDTerm term, float adaptation_gain)
 {
-    AdaptationGain[term] = gain;
+    AdaptationGain[term] = adaptation_gain;
 }
-
 
 inline float AdaptivePIDControllerBase::GetSensitivityDerivative(ePIDTerm term)
 {
     return GetSensitivityDerivative(pCoefficientDerivative[term]->GetValue());
 }
 
-
 inline void* AdaptivePIDControllerBase::operator new(std::size_t size)
 {
     return gFastMem.Alloc(static_cast<unsigned int>(size), 0);
 }
-
 
 inline void AdaptivePIDControllerBase::operator delete(void* memory, std::size_t size)
 {
@@ -152,12 +139,10 @@ inline void AdaptivePIDControllerBase::operator delete(void* memory, std::size_t
         gFastMem.Free(memory, static_cast<unsigned int>(size), 0);
 }
 
-
 inline void AdaptivePIDControllerComplicated::SetTerm(ePIDTerm term, float value)
 {
     CurrentTermValue[term] = value;
 }
-
 
 inline AdaptivePIDControllerComplicated::AdaptivePIDControllerComplicated(eAdaptationRule adaptation_rule, float coefficient_derivative_window)
     : AdaptivePIDControllerBase(adaptation_rule, coefficient_derivative_window)

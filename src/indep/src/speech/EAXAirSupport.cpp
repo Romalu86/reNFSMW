@@ -5,7 +5,6 @@
 #include "../interfaces/simables/ISimable.h"
 #include "../interfaces/simables/IHelicopter.h"
 
-
 void EAXAirSupport::SelfStrategy(int type)
 {
     Csis::HeliSpecific_HeliSelfStrategyStruct data;
@@ -14,7 +13,6 @@ void EAXAirSupport::SelfStrategy(int type)
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliSelfStrategyId, Csis::gHeliSpecific_HeliSelfStrategyHandle, this);
 }
 
-
 void EAXAirSupport::JoinRB()
 {
     Csis::HeliSpecific_HeliSelfStrategyStruct data;
@@ -22,7 +20,6 @@ void EAXAirSupport::JoinRB()
     data.heli_self_strategy_type = Csis::Type_heli_self_strategy_type_heli_roadblock;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliSelfStrategyId, Csis::gHeliSpecific_HeliSelfStrategyHandle, this);
 }
-
 
 void EAXAirSupport::LostVisual()
 {
@@ -34,7 +31,6 @@ void EAXAirSupport::LostVisual()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliLostVisualId, Csis::gHeliSpecific_HeliLostVisualHandle, this);
 }
 
-
 void EAXAirSupport::IntentToBail()
 {
     Csis::HeliSpecific_HeliIntentToBailStruct data;
@@ -42,7 +38,6 @@ void EAXAirSupport::IntentToBail()
     data.heli_bailout_type = this->GetCauseOfBailout();
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliIntentToBailId, Csis::gHeliSpecific_HeliIntentToBailHandle, this);
 }
-
 
 void EAXAirSupport::Bailout()
 {
@@ -52,14 +47,12 @@ void EAXAirSupport::Bailout()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliBailoutId, Csis::gHeliSpecific_HeliBailoutHandle, this);
 }
 
-
 void EAXAirSupport::Swarming()
 {
     Csis::HeliSpecific_HeliSwarmingStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliSwarmingId, Csis::gHeliSpecific_HeliSwarmingHandle, this);
 }
-
 
 void EAXAirSupport::Spotter()
 {
@@ -68,7 +61,6 @@ void EAXAirSupport::Spotter()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliSpotterId, Csis::gHeliSpecific_HeliSpotterHandle, this);
 }
 
-
 void EAXAirSupport::HazardAlert(Csis::Type_heli_hazard_alert_type type)
 {
     Csis::HeliSpecific_HeliHazardAlertStruct data;
@@ -76,7 +68,6 @@ void EAXAirSupport::HazardAlert(Csis::Type_heli_hazard_alert_type type)
     data.heli_hazard_alert_type = type;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliHazardAlertId, Csis::gHeliSpecific_HeliHazardAlertHandle, this);
 }
-
 
 void EAXAirSupport::BullhornArrest()
 {
@@ -87,14 +78,12 @@ void EAXAirSupport::BullhornArrest()
     }
 }
 
-
 void EAXAirSupport::Quadrant()
 {
     Csis::HeliSpecific_HeliQuadrentStruct data;
     data.speaker_id = this->mSpeakerID;
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliQuadrentId, Csis::gHeliSpecific_HeliQuadrentHandle, this);
 }
-
 
 void EAXAirSupport::QuadrantMoving()
 {
@@ -103,20 +92,16 @@ void EAXAirSupport::QuadrantMoving()
     Speech::Manager::ScheduleSpeechPartII(sizeof(data), &data, Csis::HeliSpecific_HeliQuadrentMovingId, Csis::gHeliSpecific_HeliQuadrentMovingHandle, this);
 }
 
-
 EAXAirSupport::EAXAirSupport(int speakerID, HSIMABLE__* handle) : EAXCop(speakerID, handle, 64, 1)
 {
 
 }
-
 
 EAXAirSupport::~EAXAirSupport()
 {
 
 }
 
-
-// R25 complete PC reconstruction; see lane/evidence audit.
 void EAXAirSupport::Update()
 {
     EAXCop::Update();
@@ -130,7 +115,6 @@ void EAXAirSupport::Update()
     GetHandle();
 }
 
-// R25 complete PC reconstruction; see lane/evidence audit.
 Csis::Type_heli_bailout_type EAXAirSupport::GetCauseOfBailout()
 {
     Csis::Type_heli_bailout_type rval = Csis::Type_heli_bailout_type_fuel_low;

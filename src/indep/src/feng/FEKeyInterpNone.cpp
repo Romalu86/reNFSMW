@@ -2,32 +2,32 @@
 #include "FEScript.h"
 #include "FEngStandard.h"
 
-void FEInterpNone(FEKeyTrack*,int,void*);
+void FEInterpNone(FEKeyTrack* pTrack,int tTime,void* pOutDataPtr);
 
-void FEInterpNone(FEScript* script,unsigned char trackNumber,int time,void* output)
+void FEInterpNone(FEScript* pScript,unsigned char TrackNum,int tTime,void* pOutData)
 {
-    FEKeyTrack* track=script->pTracks+trackNumber;
-    FEInterpNone(track,time,static_cast<unsigned char*>(output)+track->LongOffset*4);
+    FEKeyTrack* track=pScript->pTracks+TrackNum;
+    FEInterpNone(track,tTime,static_cast<unsigned char*>(pOutData)+track->LongOffset*4);
 }
-void FEInterpNone(FEKeyTrack* track,int time,void* output)
+void FEInterpNone(FEKeyTrack* pTrack,int time,void* pOutDataPtr)
 {
-    unsigned int keySize=track->ParamSize+4;
+    unsigned int keySize=pTrack->ParamSize+4;
     FEKeyNode* key;
     FEKeyNode* neighbor;
-    if (time<=track->Length)
+    if (time<=pTrack->Length)
     {
-        key=track->GetKeyAt(time);
+        key=pTrack->GetKeyAt(time);
         neighbor=key->GetPrev();
         if (neighbor && key->tTime>time)
-            FEngMemCpy(output,&neighbor->GetKeyData()->Val,keySize-4);
+            FEngMemCpy(pOutDataPtr,&neighbor->GetKeyData()->Val,keySize-4);
         else
-            FEngMemCpy(output,&key->Val,keySize-4);
+            FEngMemCpy(pOutDataPtr,&key->Val,keySize-4);
         return;
     }
-    key=track->GetKeyAt(track->Length-time);
+    key=pTrack->GetKeyAt(pTrack->Length-time);
     neighbor=key->GetNext();
     if (neighbor && key->tTime<time)
-        FEngMemCpy(output,&neighbor->GetKeyData()->Val,keySize-4);
+        FEngMemCpy(pOutDataPtr,&neighbor->GetKeyData()->Val,keySize-4);
     else
-        FEngMemCpy(output,&key->Val,keySize-4);
+        FEngMemCpy(pOutDataPtr,&key->Val,keySize-4);
 }

@@ -1,21 +1,21 @@
+#include "../../../../Identifiers/Menus.hpp"
 #include "uiQRMainMenu.hpp"
 #include "../../../database/FEDatabase.hpp"
 #include "../../../fenginterfaces/FEngInterface.hpp"
 #include "../../../FEPackageData.hpp"
 int GetMikeMannBuild();
 int QRMode=0;
-static void _SetQRMode(int);
+static void _SetQRMode(int mode);
 class QuickPlay : public IconOption {
 public:
-    QuickPlay(unsigned int,unsigned int,unsigned int);
-    void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ;
+    QuickPlay(unsigned int texture,unsigned int name,unsigned int description);
+    void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ;
 };
 class CustomRace : public IconOption {
 public:
-    CustomRace(unsigned int,unsigned int,unsigned int);
-    void React(const char*,unsigned int,FEObject*,unsigned int,unsigned int) ;
+    CustomRace(unsigned int texture,unsigned int name,unsigned int description);
+    void React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) ;
 };
-
 
 UIQRMainMenu::UIQRMainMenu(ScreenConstructorData* data):IconScrollerMenu(data) { Setup();RefreshHeader(); }
 
@@ -23,20 +23,20 @@ UIQRMainMenu::UIQRMainMenu(ScreenConstructorData* data):IconScrollerMenu(data) {
 void UIQRMainMenu::RefreshHeader()
 {
     IconScrollerMenu::RefreshHeader();
-    FEngSetLanguageHash(GetPackageName(),0x03C458C1u,0xCDF0CC03u);
-    FEngSetLanguageHash(GetPackageName(),0xB5C74226u,0xCDF0CC03u);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE,FE_KEY_TITLE_QR);
+    FEngSetLanguageHash(GetPackageName(),FE_KEY_TITLE_SHADOW,FE_KEY_TITLE_QR);
 }
 
 
 void UIQRMainMenu::NotificationMessage(unsigned int msg,FEObject* object,unsigned int param1,unsigned int param2)
 {
     IconScrollerMenu::NotificationMessage(msg,object,param1,param2);
-    if(msg!=0xE1FDE1D1u) return;
+    if(msg!=FE_KEY_EXIT_COMPLETE) return;
     switch (PrevButtonMessage) {
-    case 0x911AB364u:
+    case FE_KEY_PAD_BACK:
         cFEng::Get()->QueuePackageSwitch("MainMenu.fng",0,0,false);
         return;
-    case 0x0C407210u:
+    case FE_KEY_BUTTON_PRESSED:
         break;
     default:
         return;
@@ -55,10 +55,10 @@ void UIQRMainMenu::NotificationMessage(unsigned int msg,FEObject* object,unsigne
 }
 
 
-void QuickPlay::React(const char*,unsigned int data,FEObject*,unsigned int,unsigned int) { if(data==0x0C407210u) _SetQRMode(0); }
+void QuickPlay::React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) { if(data==FE_KEY_BUTTON_PRESSED) _SetQRMode(0); }
 
 
-void CustomRace::React(const char*,unsigned int data,FEObject*,unsigned int,unsigned int) { if(data==0x0C407210u) _SetQRMode(1); }
+void CustomRace::React(const char* pkg_name,unsigned int data,FEObject* obj,unsigned int param1,unsigned int param2) { if(data==FE_KEY_BUTTON_PRESSED) _SetQRMode(1); }
 
 
 static void _SetQRMode(int mode) { QRMode=mode; }
@@ -72,8 +72,8 @@ CustomRace::CustomRace(unsigned int texture,unsigned int name,unsigned int descr
 void UIQRMainMenu::Setup()
 {
     if (!GetMikeMannBuild())
-        AddOption(::new (__FILE__, __LINE__) QuickPlay(0xE6313967u, 0xB5E8F82Fu, 0));
-    AddOption(::new ("CustomRace", 0) CustomRace(0x2A49B5E2u, 0x25BBD4C3u, 0));
+        AddOption(::new (__FILE__, __LINE__) QuickPlay(FE_TEXTURE_MODE_ICON_QUICK_SELECT, FE_TEXT_QUICK_PLAY, 0));
+    AddOption(::new ("CustomRace", 0) CustomRace(FE_TEXTURE_MODE_ICON_QUICK_RACE, FE_TEXT_CUSTOM_RACE, 0));
     SetInitialOption(FEngGetLastButton(GetPackageName()));
     FEDatabase->RefreshCurrentRide();
 }

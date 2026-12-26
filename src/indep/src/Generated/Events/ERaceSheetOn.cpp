@@ -12,24 +12,17 @@ namespace CARP { struct Trigger; struct CollisionObject; }
 namespace Physics { struct Tunings; }
 namespace UTL { namespace COM { class IUnknown; } }
 
-// Declaration names: PS2 type record 0x01222610.
-
-
-// PC 0x00624420; PS2 procedure 0x01222B44.
 #pragma optimize("w", on)
 ERaceSheetOn::~ERaceSheetOn()
 {
 }
 #pragma optimize("", on)
 
-// PC 0x00624430; PS2 procedure 0x01222BBC.
 const char* ERaceSheetOn::GetEventName() const
 {
     return "ERaceSheetOn";
 }
 
-
-// PC 0x0062FFE0; PS2 procedure 0x01222C34.
 void ERaceSheetOn_MakeEvent_Callback(const void* staticData)
 {
     const ERaceSheetOn::StaticData* data = static_cast<const ERaceSheetOn::StaticData*>(staticData);
@@ -42,7 +35,7 @@ void ERaceSheetOn_MakeEvent_Callback(const void* staticData)
 #include "../../frontend/menuscreens/ingame/FEPkg_PostRace.hpp"
 int FEngMapJoyportToJoyParam(int joyport);
 extern int iCurrentViewBin;
-// PC00624360..00624413.
+
 ERaceSheetOn::ERaceSheetOn(int pRivalFlow) : Event(16),fRivalFlow(pRivalFlow)
 {
     if(fRivalFlow!=2) {

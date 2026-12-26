@@ -9,13 +9,12 @@ public:
     virtual float GetInductionPSI() const=0;
     virtual float GetMaxInductionPSI() const=0;
 protected:
-    IInductable(UTL::COM::Object*);
+    IInductable(UTL::COM::Object* object);
     virtual ~IInductable();
 private:
-    IInductable(const IInductable&);
-    IInductable& operator=(const IInductable&);
+    IInductable(const IInductable& inductable);
+    IInductable& operator=(const IInductable& other);
 };
-
 
 inline void* IInductable::_IHandle() { return reinterpret_cast<void*>(&IInductable::_IHandle); }
 

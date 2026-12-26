@@ -3,13 +3,12 @@ namespace AnimationRuntime { struct Bindings; }
 namespace EAGL4Anim {
 class ScratchBuffer {
 public:
-    // Implicit value construction only. The three static native records are
-    // BSS-zero; no invented heap allocation or initialization routine.
+
     void* GetBuffer() { return mBuffer; }
     unsigned int GetSize() const;
-    void AllocateBuffer(unsigned int);
+    void AllocateBuffer(unsigned int bufferSize);
     void FreeBuffer();
-    static ScratchBuffer& GetScratchBuffer(int);
+    static ScratchBuffer& GetScratchBuffer(int i);
     static void FreeScratchBuffers();
 private:
     void* mBuffer;

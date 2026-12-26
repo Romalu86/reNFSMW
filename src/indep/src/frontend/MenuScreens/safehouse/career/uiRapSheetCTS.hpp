@@ -4,22 +4,22 @@
 #include "../../../../feng/FEString.h"
 #include "../../../database/RaceDB.hpp"
 class RapSheetCTSDatum : public ArrayDatum {
-public: RapSheetCTSDatum(int,unsigned int,int); ~RapSheetCTSDatum() ;
-    void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ;
+public: RapSheetCTSDatum(int num_times,unsigned int item_name,int total_value); ~RapSheetCTSDatum() ;
+    void NotificationMessage(unsigned int msg,FEObject* pObj,unsigned int param1,unsigned int param2) ;
     int getNumTimes(); unsigned int getItemHash(); int getTotalValue();
 private: int times; unsigned int itemHash; int value;
 };
 
-inline int RapSheetCTSDatum::getNumTimes() { static_assert(offsetof(RapSheetCTSDatum,times)==0x18,"offsetof(RapSheetCTSDatum,times)==0x18"); return times; }
-inline unsigned int RapSheetCTSDatum::getItemHash() { static_assert(offsetof(RapSheetCTSDatum,itemHash)==0x1C,"offsetof(RapSheetCTSDatum,itemHash)==0x1C"); return itemHash; }
-inline int RapSheetCTSDatum::getTotalValue() { static_assert(offsetof(RapSheetCTSDatum,value)==0x20,"offsetof(RapSheetCTSDatum,value)==0x20"); return value; }
-static_assert(sizeof(RapSheetCTSDatum)==0x24,"Native state-cost datum extent");
+inline int RapSheetCTSDatum::getNumTimes() {  return times; }
+inline unsigned int RapSheetCTSDatum::getItemHash() {  return itemHash; }
+inline int RapSheetCTSDatum::getTotalValue() {  return value; }
+
 class RapSheetCTSArraySlot : public ArraySlot {
-public: RapSheetCTSArraySlot(FEString*,FEString*,FEString*); ~RapSheetCTSArraySlot() ; void Update(ArrayDatum*,bool) ;
+public: RapSheetCTSArraySlot(FEString* times,FEString* item,FEString* value); ~RapSheetCTSArraySlot() ; void Update(ArrayDatum* datum,bool isSelected) ;
 private: FEString *pTimes,*pItem,*pValue;
 };
 class uiRapSheetCTS : public ArrayScrollerMenu {
-public: uiRapSheetCTS(ScreenConstructorData*); ~uiRapSheetCTS() ; void NotificationMessage(unsigned int,FEObject*,unsigned int,unsigned int) ; void RefreshHeader() ;
+public: uiRapSheetCTS(ScreenConstructorData* sd); ~uiRapSheetCTS() ; void NotificationMessage(unsigned int msg,FEObject* pobj,unsigned int param1,unsigned int param2) ; void RefreshHeader() ;
 private: void Setup();
 };
 

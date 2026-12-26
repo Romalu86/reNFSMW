@@ -1,3 +1,4 @@
+#include "../../Identifiers/Gameplay.hpp"
 #include <algorithm>
 #include "../../World/WorldConn.h"
 #include "../PhysicsObject.h"
@@ -8,14 +9,12 @@
 #include "../../World/WWorldPos.h"
 #include "../../interfaces/simentities/IPlayer.h"
 
-// Native006883E0..00688626, including its three COM registrations,
-// collector membership, owning behavior storage and collision participant.
 PhysicsObject::PhysicsObject(const Attrib::Instance& attribs, SimableType objType,
                              unsigned int wuid, unsigned int num_interfaces)
     : Sim::Object(num_interfaces + 3), ISimable(this), IBody(this), IAttachable(this),
       mWPos(new WWorldPos(0.025f)), mObjType(objType), mOwner(0),
       mAttributes(attribs.GetConstCollection(), 0, 0), mRigidBody(0), mEntity(0), mPlayer(0),
-      mBodyService(0), mWorldID(reinterpret_cast<unsigned int>(GetInstanceHandle()) | 0x01000000u),
+      mBodyService(0), mWorldID(reinterpret_cast<unsigned int>(GetInstanceHandle()) | WORLD_ID_BIT_PHYSICS_OBJECT),
       mAttachments(new Sim::Attachments(this))
 {
     if (wuid)
@@ -25,7 +24,6 @@ PhysicsObject::PhysicsObject(const Attrib::Instance& attribs, SimableType objTyp
     Sim::Collision::AddParticipant(GetInstanceHandle());
 }
 
-// Native0067B520..0067B641; the body connection is opened only once.
 void PhysicsObject::OnBehaviorChange(const UCrc32& mechanic)
 {
     if (mechanic == UCrc32(BEHAVIOR_MECHANIC_RIGIDBODY.GetHash32()))
@@ -40,13 +38,12 @@ void PhysicsObject::OnBehaviorChange(const UCrc32& mechanic)
             mat.v3.y = position.y;
             mat.v3.z = position.z;
             WorldConn::Pkt_Body_Open pkt(mWorldID, mat);
-            mBodyService = OpenService(UCrc32(0x998C21C0u), &pkt);
+            mBodyService = OpenService(UCrc32(WORLD_SERVICE_KEY_WORLD), &pkt);
         }
     }
     mBehaviors.Changed(mechanic);
 }
 
-// Native00686C20..00686DDA; ordinary reverse member/base destruction follows.
 PhysicsObject::~PhysicsObject()
 {
     ReleaseBehaviors();
@@ -62,7 +59,6 @@ PhysicsObject::~PhysicsObject()
     Sim::Collision::RemoveParticipant(GetInstanceHandle());
 }
 
-// Full native inline00686C96..00686CAC and00687EC3..00687EDD.
 void PhysicsObject::DetachAll()
 {
     if (mAttachments)
@@ -72,7 +68,6 @@ void PhysicsObject::DetachAll()
     }
 }
 
-// Native006809F0..00680AD1; map entries remain present with null values.
 #pragma optimize("y", off)
 #pragma auto_inline(off)
 void PhysicsObject::ReleaseBehaviors()
@@ -93,7 +88,6 @@ void PhysicsObject::ReleaseBehaviors()
 #pragma auto_inline(on)
 #pragma optimize("", on)
 
-// Native00684AE0..00684B5C.
 void PhysicsObject::ReleaseBehavior(const UCrc32& mechanic)
 {
     const unsigned int key = mechanic.GetValue();
@@ -110,7 +104,6 @@ void PhysicsObject::ReleaseBehavior(const UCrc32& mechanic)
     }
 }
 
-// Native00684BB0..00684C5C. Reusing a matching signature preserves its instance.
 Behavior* PhysicsObject::LoadBehavior(const UCrc32& mechanic,
                                      const UCrc32& behavior, Sim::Param params)
 {
@@ -135,7 +128,6 @@ Behavior* PhysicsObject::LoadBehavior(const UCrc32& mechanic,
     return 0;
 }
 
-
 void PhysicsObject::GetTransform(UMath::Matrix4& matrix) const
 {
     if(mRigidBody) {
@@ -144,7 +136,6 @@ void PhysicsObject::GetTransform(UMath::Matrix4& matrix) const
         matrix.v3.x=position.x;matrix.v3.y=position.y;matrix.v3.z=position.z;matrix.v3.w=1.0f;
     } else matrix=UMath::Matrix4::kIdentity;
 }
-
 
 void PhysicsObject::GetLinearVelocity(UMath::Vector3& velocity) const
 {
@@ -155,7 +146,6 @@ void PhysicsObject::GetLinearVelocity(UMath::Vector3& velocity) const
     velocity=UMath::Vector3::kZero;
 }
 
-
 void PhysicsObject::GetAngularVelocity(UMath::Vector3& velocity) const
 {
     if(mRigidBody) {
@@ -165,12 +155,10 @@ void PhysicsObject::GetAngularVelocity(UMath::Vector3& velocity) const
     velocity=UMath::Vector3::kZero;
 }
 
-
 void PhysicsObject::GetDimension(UMath::Vector3& dim) const
 {
     if(mRigidBody) mRigidBody->GetDimension(dim); else dim=UMath::Vector3::kZero;
 }
-
 
 float PhysicsObject::GetCausalityTime() const
 {
@@ -178,13 +166,11 @@ float PhysicsObject::GetCausalityTime() const
     return model ? model->GetCausalityTime() : 0.0f;
 }
 
-
 void PhysicsObject::SetCausality(HCAUSE from,float time)
 {
     IModel* model=GetModel();
     if(model) model->SetCausality(from,time);
 }
-
 
 HCAUSE PhysicsObject::GetCausality() const
 {
@@ -192,31 +178,26 @@ HCAUSE PhysicsObject::GetCausality() const
     return model ? model->GetCausality() : 0;
 }
 
-
 void PhysicsObject::DetachEntity()
 {
     if(mEntity) { Detach(mEntity);mPlayer=0;mEntity=0; }
 }
-
 
 void PhysicsObject::AttachEntity(Sim::IEntity* entity)
 {
     if(!entity) DetachEntity(); else Attach(entity);
 }
 
-
 void PhysicsObject::ProcessStimulus(unsigned int stimulus)
 {
     if(GetEventSequencer()) GetEventSequencer()->ProcessStimulus(stimulus,Sim::GetTime(),0,EventSequencer::QUEUE_ALLOW);
 }
 
-
-void PhysicsObject::SetOwnerObject(ISimable* owner)
+void PhysicsObject::SetOwnerObject(ISimable* pOwner)
 {
-    if (owner) mOwner=owner->GetInstanceHandle();
+    if (pOwner) mOwner=pOwner->GetInstanceHandle();
     else mOwner=0;
 }
-
 
 bool PhysicsObject::IsOwnedByPlayer() const
 {
@@ -232,7 +213,6 @@ bool PhysicsObject::IsOwnedByPlayer() const
     }
     return false;
 }
-
 
 bool PhysicsObject::IsOwnedBy(ISimable* queriedOwner) const
 {
@@ -251,18 +231,15 @@ bool PhysicsObject::IsOwnedBy(ISimable* queriedOwner) const
     return false;
 }
 
-
-void PhysicsObject::OnAttached(IAttachable* other)
+void PhysicsObject::OnAttached(IAttachable* pOther)
 {
-    mBehaviors.OnAttach(other);
+    mBehaviors.OnAttach(pOther);
 }
 
-
-void PhysicsObject::OnDetached(IAttachable* other)
+void PhysicsObject::OnDetached(IAttachable* pOther)
 {
-    mBehaviors.OnDetach(other);
+    mBehaviors.OnDetach(pOther);
 }
-
 
 bool PhysicsObject::OnService(HSIMSERVICE hConn, Sim::Packet* pkt)
 {
@@ -281,7 +258,6 @@ bool PhysicsObject::OnService(HSIMSERVICE hConn, Sim::Packet* pkt)
     return false;
 }
 
-
 void PhysicsObject::Behaviors::Add(Behavior* beh)
 {
     int pri = beh->GetPriority();
@@ -291,7 +267,6 @@ void PhysicsObject::Behaviors::Add(Behavior* beh)
     insert(iter,beh);
 }
 
-
 #pragma optimize("s", on)
 void PhysicsObject::Behaviors::Remove(Behavior* beh)
 {
@@ -299,7 +274,6 @@ void PhysicsObject::Behaviors::Remove(Behavior* beh)
     if (iter != end()) erase(iter);
 }
 #pragma optimize("", on)
-
 
 bool PhysicsObject::OnTask(HSIMTASK htask,float dT)
 {
@@ -314,7 +288,6 @@ bool PhysicsObject::OnTask(HSIMTASK htask,float dT)
     return false;
 }
 
-
 void PhysicsObject::PauseBehavior(const UCrc32& mechanic,bool pause)
 {
     unsigned int key = mechanic.GetValue();
@@ -324,7 +297,6 @@ void PhysicsObject::PauseBehavior(const UCrc32& mechanic,bool pause)
         if (beh) beh->Pause(pause);
     }
 }
-
 
 bool PhysicsObject::ResetBehavior(const UCrc32& mechanic)
 {
@@ -337,7 +309,6 @@ bool PhysicsObject::ResetBehavior(const UCrc32& mechanic)
     return true;
 }
 
-
 Behavior* PhysicsObject::FindBehavior(const UCrc32& mechanic)
 {
     unsigned int key = mechanic.GetValue();
@@ -349,14 +320,12 @@ Behavior* PhysicsObject::FindBehavior(const UCrc32& mechanic)
     return 0;
 }
 
-
 bool PhysicsObject::HasBehavior(const UCrc32& mechanic) const
 {
     unsigned int key = mechanic.GetValue();
     if (mMechanics.find(key) != mMechanics.end()) return true;
     return false;
 }
-
 
 bool PhysicsObject::IsBehaviorActive(const UCrc32& mechanic) const
 {
@@ -369,14 +338,12 @@ bool PhysicsObject::IsBehaviorActive(const UCrc32& mechanic) const
     return false;
 }
 
-
 void PhysicsObject::Kill()
 {
     ReleaseGC();
     if(mBodyService){CloseService(mBodyService);mBodyService=0;}
 }
 
-// Native00670820..006708AB; receiver is the actual ISimable subobject.
 bool PhysicsObject::Attach(UTL::COM::IUnknown* object)
 {
     if(!mAttachments) return false;
@@ -396,7 +363,6 @@ bool PhysicsObject::Attach(UTL::COM::IUnknown* object)
     return mAttachments->Attach(object);
 }
 
-// Native006697C0..00669811; both-null COM identities take the same clear path.
 bool PhysicsObject::Detach(UTL::COM::IUnknown* object)
 {
     if(!mAttachments) return false;
@@ -408,9 +374,7 @@ bool PhysicsObject::Detach(UTL::COM::IUnknown* object)
     return mAttachments->Detach(object);
 }
 
-// Native00669770..0066977F; no null check precedes the actual virtual call.
 void PhysicsObject::DebugObject()
 {
     GetRigidBody()->Debug();
 }
-

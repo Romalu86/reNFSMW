@@ -1,3 +1,6 @@
+#include "../Identifiers/FrontEndFlags.hpp"
+#include "../Identifiers/MenuFlags.hpp"
+#include "../Identifiers/FrontEnd.hpp"
 #include "FEKeyTrack.h"
 #include "FEObject.h"
 #include <cstring>
@@ -13,18 +16,18 @@ static bool Close(int a, int b, int tolerance)
         static_cast<int>(static_cast<unsigned int>(a) - tolerance) <= b;
 }
 
-void FEObject::SetName(const char* name)
+void FEObject::SetName(const char* pNewName)
 {
     if (pName)
     {
         delete[] pName;
         pName = 0;
     }
-    NameHash = 0xffffffffU;
-    if (name)
+    NameHash = DIALOG_MESSAGE_NOTHING;
+    if (pNewName)
     {
-        pName = new char[std::strlen(name) + 1];
-        std::strcpy(pName, name);
+        pName = new char[std::strlen(pNewName) + 1];
+        std::strcpy(pName, pNewName);
         NameHash = FEHashUpper(pName);
     }
 }
@@ -37,30 +40,29 @@ FEScript* FEObject::FindScript(unsigned int hash) const
     return script;
 }
 
-FEMessageResponse* FEObject::FindResponse(unsigned int hash) const
+FEMessageResponse* FEObject::FindResponse(unsigned int MsgID) const
 {
     FEMessageResponse* response = static_cast<FEMessageResponse*>(Responses.GetHead());
-    while (response && response->GetMsgID() != hash)
+    while (response && response->GetMsgID() != MsgID)
         response = response->GetNext();
     return response;
 }
-
 
 unsigned int FEObject::GetDataOffset(FEKeyTrack_Indices track)
 {
     switch (track)
     {
         case static_cast<FEKeyTrack_Indices>(0): return 0;
-        case FETrack_Pivot: return 0x10;
-        case FETrack_Position: return 0x1c;
-        case FETrack_Rotation: return 0x28;
-        case FETrack_Size: return 0x38;
-        case FETrack_UpperLeft: return 0x44;
-        case FETrack_LowerRight: return 0x4c;
-        case FETrack_FrameNumber: return 0x54;
-        case FETrack_Color2: return 0x64;
-        case FETrack_Color3: return 0x74;
-        case FETrack_Color4: return 0x84;
+        case FETrack_Pivot: return FE_TRACK_OFFSET_PIVOT;
+        case FETrack_Position: return FE_TRACK_OFFSET_POSITION;
+        case FETrack_Rotation: return FE_TRACK_OFFSET_ROTATION;
+        case FETrack_Size: return FE_TRACK_OFFSET_SIZE;
+        case FETrack_UpperLeft: return FE_TRACK_OFFSET_UPPER_LEFT;
+        case FETrack_LowerRight: return FE_TRACK_OFFSET_LOWER_RIGHT;
+        case FETrack_FrameNumber: return FE_TRACK_OFFSET_FRAME_NUMBER;
+        case FETrack_Color2: return FE_TRACK_OFFSET_COLOR2;
+        case FETrack_Color3: return FE_TRACK_OFFSET_COLOR3;
+        case FETrack_Color4: return FE_TRACK_OFFSET_COLOR4;
         default: return 0;
     }
 }
@@ -93,7 +95,7 @@ void FEObject::SetDataSize(unsigned int size)
     pData = ObjDataPool.Alloc(size);
     DataSize = size;
 }
-FEObject::FEObject(const FEObject& object, bool copyData)
+FEObject::FEObject(const FEObject& object, bool bReference)
     : NameHash(0), pName(0), Flags(0), Handle(0), UserParam(0), pData(0)
 {
     GUID = FEngine::GetNextGUID();
@@ -116,7 +118,7 @@ FEObject::FEObject(const FEObject& object, bool copyData)
         Responses.AddTail(response);
     }
     for (FEScript* script = object.GetFirstScript(); script; script = script->GetNext())
-        Scripts.AddTail(new FEScript(*script, copyData));
+        Scripts.AddTail(new FEScript(*script, bReference));
     if (GetFirstScript()) SetCurrentScript(FindScript(object.pCurrentScript->ID));
     else SetCurrentScript(0);
     FEScript* copy = GetFirstScript();
@@ -126,7 +128,7 @@ FEObject::FEObject(const FEObject& object, bool copyData)
         copy = copy->GetNext();
     }
 }
-FEObject* FEObject::Clone(bool copyData) { return new FEObject(*this, copyData); }
+FEObject* FEObject::Clone(bool bReference) { return new FEObject(*this, bReference); }
 void FEObject::SetScript(FEScript* script, bool force)
 {
     if (!force && script == pCurrentScript) return;
@@ -138,7 +140,6 @@ void FEObject::SetScript(unsigned int id, bool force)
     SetScript(FindScript(id), force);
 }
 
-// PC 005B7C30 | PS2 SetupMoveToTracks__8FEObject
 void FEObject::SetupMoveToTracks()
 {
     FEKeyTrack* tracks = pCurrentScript->pTracks;
@@ -146,10 +147,10 @@ void FEObject::SetupMoveToTracks()
     for (unsigned int index = 0; index < count; ++index)
     {
         FEKeyTrack& track = tracks[index];
-        track.InterpAction &= 0x7F;
+        track.InterpAction &= FE_TRACK_INTERPOLATION_ACTION_MASK;
         if (track.InterpType != 3 && track.InterpType != 4)
             continue;
-        unsigned char* data = pData + track.LongOffset * 4;
+        unsigned char* pDataPtr = pData + track.LongOffset * 4;
         FEKeyNode* base = track.GetBaseKey();
         FEKeyNode* key = track.GetFirstDeltaKey();
         if (!key)
@@ -157,32 +158,31 @@ void FEObject::SetupMoveToTracks()
         switch (track.ParamType)
         {
         case 1:
-            *reinterpret_cast<int*>(key->Val.Data) = *reinterpret_cast<int*>(data) - *reinterpret_cast<int*>(base->Val.Data);
+            *reinterpret_cast<int*>(key->Val.Data) = *reinterpret_cast<int*>(pDataPtr) - *reinterpret_cast<int*>(base->Val.Data);
             break;
         case 2:
-            *reinterpret_cast<float*>(key->Val.Data) = *reinterpret_cast<float*>(data) - *reinterpret_cast<float*>(base->Val.Data);
+            *reinterpret_cast<float*>(key->Val.Data) = *reinterpret_cast<float*>(pDataPtr) - *reinterpret_cast<float*>(base->Val.Data);
             break;
         case 3:
-            key->Val = *reinterpret_cast<FEVector2*>(data) - *reinterpret_cast<FEVector2*>(base->Val.Data);
+            key->Val = *reinterpret_cast<FEVector2*>(pDataPtr) - *reinterpret_cast<FEVector2*>(base->Val.Data);
             break;
         case 4:
-            key->Val = *reinterpret_cast<FEVector3*>(data) - *reinterpret_cast<FEVector3*>(base->Val.Data);
+            key->Val = *reinterpret_cast<FEVector3*>(pDataPtr) - *reinterpret_cast<FEVector3*>(base->Val.Data);
             break;
         case 5:
         {
             FEQuaternion inverse = *reinterpret_cast<FEQuaternion*>(base->Val.Data);
             inverse.Conjugate();
-            key->Val = *reinterpret_cast<FEQuaternion*>(data) * inverse;
+            key->Val = *reinterpret_cast<FEQuaternion*>(pDataPtr) * inverse;
             break;
         }
         case 6:
-            key->Val = *reinterpret_cast<FEColor*>(data) - *reinterpret_cast<FEColor*>(base->Val.Data);
+            key->Val = *reinterpret_cast<FEColor*>(pDataPtr) - *reinterpret_cast<FEColor*>(base->Val.Data);
             break;
         }
     }
 }
 
-// PC 005B7DE0 | PS2 SetTrackValue__8FEObject18FEKeyTrack_IndicesRC9FEVector3b
 void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEVector3& value, bool relative)
 {
     for (FEScript* script = GetFirstScript(); script; script = script->GetNext())
@@ -194,7 +194,7 @@ void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEVector3& value, b
                 *reinterpret_cast<FEVector3*>(track->BaseKey.Val.Data) += value;
             else
                 track->BaseKey.Val = value;
-            track->InterpAction &= 0x7F;
+            track->InterpAction &= FE_TRACK_INTERPOLATION_ACTION_MASK;
         }
     }
     FEVector3* data = reinterpret_cast<FEVector3*>(pData + GetDataOffset(index));
@@ -204,7 +204,6 @@ void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEVector3& value, b
         *data = value;
 }
 
-// PC 005B7EE0 | PS2 SetTrackValue__8FEObject18FEKeyTrack_IndicesRC9FEVector2b
 void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEVector2& value, bool relative)
 {
     for (FEScript* script = GetFirstScript(); script; script = script->GetNext())
@@ -216,7 +215,7 @@ void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEVector2& value, b
                 *reinterpret_cast<FEVector2*>(track->BaseKey.Val.Data) += value;
             else
                 track->BaseKey.Val = value;
-            track->InterpAction &= 0x7F;
+            track->InterpAction &= FE_TRACK_INTERPOLATION_ACTION_MASK;
         }
     }
     FEVector2* data = reinterpret_cast<FEVector2*>(pData + GetDataOffset(index));
@@ -226,7 +225,6 @@ void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEVector2& value, b
         *data = value;
 }
 
-// PC 005B7FE0 | PS2 SetTrackValue__8FEObject18FEKeyTrack_IndicesRC7FEColorb
 void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEColor& value, bool relative)
 {
     for (FEScript* script = GetFirstScript(); script; script = script->GetNext())
@@ -238,7 +236,7 @@ void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEColor& value, boo
                 *reinterpret_cast<FEColor*>(track->BaseKey.Val.Data) += value;
             else
                 track->BaseKey.Val = value;
-            track->InterpAction &= 0x7F;
+            track->InterpAction &= FE_TRACK_INTERPOLATION_ACTION_MASK;
         }
     }
     FEColor* data = reinterpret_cast<FEColor*>(pData + GetDataOffset(index));
@@ -248,12 +246,11 @@ void FEObject::SetTrackValue(FEKeyTrack_Indices index, const FEColor& value, boo
         *data = value;
 }
 
-// PC 005B8200 | PS2 SetRotation__8FEObjectRC12FEQuaternionb
 void FEObject::SetRotation(const FEQuaternion& rotation, bool bRelative)
 {
-    if (static_cast<int>(Type) >= 0x100)
+    if (static_cast<int>(Type) >= FE_UserMin)
         return;
-    Flags |= 0x400000;
+    Flags |= FF_DIRTY_CODE_INT;
     for (FEScript* pScript = GetFirstScript(); pScript; pScript = pScript->GetNext())
     {
         FEKeyTrack* pTrack = 0;
@@ -271,7 +268,7 @@ void FEObject::SetRotation(const FEQuaternion& rotation, bool bRelative)
                 *reinterpret_cast<FEQuaternion*>(pTrack->BaseKey.Val.Data) *= rotation;
             else
                 pTrack->BaseKey.Val = rotation;
-            pTrack->InterpAction &= 0x7F;
+            pTrack->InterpAction &= FE_TRACK_INTERPOLATION_ACTION_MASK;
         }
     }
     if (bRelative)
@@ -280,7 +277,6 @@ void FEObject::SetRotation(const FEQuaternion& rotation, bool bRelative)
         GetObjData()->Rot = rotation;
 }
 
-// Native PC scalar comparisons preserve ordered x87 comparisons and tolerance.
 static bool PcPositionVectorsClose(const FEVector3& value, const FEVector3& previous)
 {
     const long double tolerance = 0.0000009999999974752427078783512115478515625f;
@@ -298,20 +294,20 @@ static bool PcColorsClose(const FEColor& value, const FEColor& previous)
            Close(value.b, previous.b, 1) && Close(value.a, previous.a, 1);
 }
 
-void FEObject::SetPosition(const FEVector3& value, bool relative)
+void FEObject::SetPosition(const FEVector3& position, bool bRelative)
 {
     if (Type >= FE_UserMin) return;
     const FEVector3 zero(0.0f, 0.0f, 0.0f);
-    if (!PcPositionVectorsClose(value, relative ? zero : GetObjData()->Pos))
-        Flags |= 0x400000u;
-    SetTrackValue(static_cast<FEKeyTrack_Indices>(2), value, relative);
+    if (!PcPositionVectorsClose(position, bRelative ? zero : GetObjData()->Pos))
+        Flags |= FF_DIRTY_CODE;
+    SetTrackValue(static_cast<FEKeyTrack_Indices>(2), position, bRelative);
 }
 
-void FEObject::SetColor(const FEColor& value, bool relative)
+void FEObject::SetColor(const FEColor& color, bool bRelative)
 {
     if (Type >= FE_UserMin) return;
     const FEColor zero(0);
-    if (!PcColorsClose(value, relative ? zero : GetObjData()->Col))
-        Flags |= 0x400000u;
-    SetTrackValue(static_cast<FEKeyTrack_Indices>(0), value, relative);
+    if (!PcColorsClose(color, bRelative ? zero : GetObjData()->Col))
+        Flags |= FF_DIRTY_CODE;
+    SetTrackValue(static_cast<FEKeyTrack_Indices>(0), color, bRelative);
 }

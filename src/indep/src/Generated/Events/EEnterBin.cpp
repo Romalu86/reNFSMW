@@ -106,7 +106,7 @@ const char* EEnterBin::GetEventName() const
     return "EEnterBin";
 }
 
-void EEnterBin_ResolveEvent_Callback(void* data , const UGroup* context )
+void EEnterBin_ResolveEvent_Callback(void* staticData , const UGroup* context )
 {
 }
 
@@ -116,16 +116,14 @@ void EEnterBin_MakeEvent_Callback(const void* staticData)
     new (static_cast<int>(sizeof(EEnterBin))) EEnterBin(data->fBinIndex);
 }
 
-int EEnterBin_MakeEvent_LuaBinding(lua_State* L)
+int EEnterBin_MakeEvent_LuaBinding(lua_State* luaState)
 {
-    if (lua_gettop(L) == 1)
+    if (lua_gettop(luaState) == 1)
     {
-        new (static_cast<int>(sizeof(EEnterBin))) EEnterBin(static_cast<int>(lua_tonumber(L, 1)));
+        new (static_cast<int>(sizeof(EEnterBin))) EEnterBin(static_cast<int>(lua_tonumber(luaState, 1)));
     }
     return 0;
 }
-
-
 
 EEnterBin::EEnterBin(int pBinIndex)
     : Event(16), fBinIndex(pBinIndex)
