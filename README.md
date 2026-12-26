@@ -1,16 +1,41 @@
-# Need for Speed: Most Wanted
+# reNFSMW
 
-C++ source project for Need for Speed: Most Wanted (2005). Requires the original game data.
+A C++ source reconstruction of Need for Speed: Most Wanted (2005) for PC.
 
-The code comparison found no instruction differences in **87.7%** of 21,952 tracked entries.
+The project restores the original game with a high degree of code
+accuracy, preserving its gameplay, physics, graphics, audio and
+multiplayer functionality.
+
+**Status:** Stable Release
+
+## Code Accuracy
+
+The latest code comparison found no instruction differences in
+**87.85%** of 21,952 tracked entries, including entries pending
+further verification.
 
 ## Build
 
 - Windows 10 or 11 x64.
-- Visual C++ 7.1, Win32 / x86. Portable Python is included.
+- Microsoft Visual C++ 7.1.
+- Win32 / x86, DirectX 9.
 
-Extract the archive to a short path and run `build-vc71.bat`. The first build downloads the compiler and SDKs if needed.
+Run `build-vc71.bat` from the project directory.
 
-The build produces `build/speed.exe`.
+The build script automatically downloads the required compiler and
+SDKs if necessary. Portable Python is included.
 
-Python and Lua licenses are in `tools/python/LICENSE.txt` and `src/dependencies/lua-5.0.1/COPYRIGHT`.
+Output: `build/speed.exe`
+
+## Installation
+
+Copy the compiled `speed.exe` into your game directory, replacing
+the original executable. A backup is recommended.
+
+Original game data is required.
+
+Press **Alt+Enter** to toggle fullscreen and windowed mode.
+
+## License
+
+See [LICENSE](LICENSE) for copyright and third-party license notices.
